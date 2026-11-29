@@ -20,10 +20,14 @@ test("a signed-out visitor's setup link keeps the sign-in page, its session call
   // The token is read and dropped from the address bar.
   await expect(page).toHaveURL(/\/sign-in$/);
   await expect(page.getByRole("button", { name: /Sign in|Create account/ })).toBeVisible();
-  await expect.poll(() => calls.length).toBeGreaterThan(0);
+  // Every call of the whole load, once the page has stopped asking: at least the guard's
+  // getSession, and not one answered anything but 200.
+  await page.waitForLoadState("networkidle");
+  expect(calls.length, "the page's guard called getSession over HTTP").toBeGreaterThan(0);
   expect(
-    calls.every((call) => call.status === 200),
+    calls.filter((call) => call.status !== 200),
     JSON.stringify(calls),
-  ).toBe(true);
+  ).toEqual([]);
   await expect(page.getByText("Something went wrong")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Sign in|Create account/ })).toBeVisible();
 });
