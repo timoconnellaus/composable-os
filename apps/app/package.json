@@ -13,7 +13,8 @@
     "types": "wrangler types --strict-vars=false",
     "typecheck": "wrangler types --strict-vars=false --check && tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
     "test": "node scripts/test.mjs",
-    "test:e2e": "node ../../scripts/dev-setup.mjs && playwright test"
+    "test:e2e": "node ../../scripts/dev-setup.mjs && playwright test",
+    "test:built": "node ../../scripts/dev-setup.mjs && node scripts/check-built-server-fns.mjs"
   },
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "1.2.4",

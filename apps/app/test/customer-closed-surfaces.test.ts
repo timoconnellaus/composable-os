@@ -7,7 +7,7 @@ import { createCustomerAuth, customerIdentity } from "@composable-os/auth";
 import { inviteCustomer } from "@composable-os/core";
 import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
-import { authorize } from "../src/server/identity.ts";
+import { authorize, refusesAnonymous, unauthorized } from "../src/server/identity.ts";
 import { appFor, ORIGIN, signUp, type TestUser, testEnv, unique } from "./mcp-helpers.ts";
 
 const mcpEnv = testEnv();
@@ -68,9 +68,23 @@ const REQUESTS = [
   [
     "a server function (query.sql, dashboards, exports run through one)",
     "/_serverFn/x",
-    { handlerType: "serverFn", serverFnFile: "src/server/call-operation.ts" },
+    { handlerType: "serverFn" },
   ],
 ] as const;
+
+/**
+ * What the app answers: the request middleware's `authorize`, then for a server function its own
+ * middleware's check by its file (start.ts `serverFnAccessMiddleware`), here call-operation.ts.
+ */
+async function answer(request: Request, kind: (typeof REQUESTS)[number][2]) {
+  const result = await authorize(request, mcpEnv, kind);
+  if (result.ok && kind.handlerType === "serverFn") {
+    if (refusesAnonymous(result.principal, "src/server/call-operation.ts")) {
+      return { ok: false as const, response: unauthorized() };
+    }
+  }
+  return result;
+}
 
 describe("a customer session on the staff surfaces", () => {
   it("is a real session: the customer resolver knows it", async () => {
@@ -85,12 +99,12 @@ describe("a customer session on the staff surfaces", () => {
     it(`${name}: the answer no session gets`, async () => {
       const request = (cookie?: string) =>
         new Request(`${ORIGIN}${path}`, cookie ? { headers: { cookie } } : {});
-      const none = await said(await authorize(request(), mcpEnv, kind));
-      const customer = await said(await authorize(request(customerCookie), mcpEnv, kind));
+      const none = await said(await answer(request(), kind));
+      const customer = await said(await answer(request(customerCookie), kind));
       expect(none.ok).toBe(false);
       expect(customer).toEqual(none);
       // And it is the session that is refused, not the path: staff are let in.
-      const staff = await authorize(request(admin.cookie), mcpEnv, kind);
+      const staff = await answer(request(admin.cookie), kind);
       expect(staff.ok).toBe(true);
     });
   }

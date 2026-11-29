@@ -804,7 +804,15 @@ route, server route and server function call. Everything is private by default: 
 `/api/health`, the adapter's own routes (`/api/auth/*`) and server functions in `*.public.ts` files
 are reachable without one. The OAuth routes (`/oauth/*`, `/.well-known/oauth-*`) and `/mcp`
 are handled before TanStack Start by the OAuth provider, which checks Bearer tokens itself. A request without a Principal is redirected to sign-in (pages, Better
-Auth) or gets a 401 (APIs, server functions, and any request under Cloudflare Access).
+Auth) or gets a 401 (APIs, private server functions, and, under Cloudflare Access, every page and
+API route outside the public paths above). A `*.public.ts` server function answers a request with
+no Principal under either adapter, Cloudflare Access included (a request without an Access JWT,
+such as one to the `workers.dev` address, gets its answer as anyone would). A server
+function is judged by its file in the function middleware every server function runs
+(`serverFnAccessMiddleware` in `start.ts`), over HTTP or in-process while a page renders: the
+request middleware is never told which function a request names. A function whose file is not
+known is refused. `pnpm --filter @composable-os/app test:built` calls every server function of a
+production build with no session (CI runs it).
 
 **Staff accounts and invites** ([ADR 0455](adr/0455-staff-invites-and-native-sign-in-by-tokens.md)).
 Sign-up stays closed after the first user (`AUTH_ALLOW_SIGNUP=false`). A human admin invites a

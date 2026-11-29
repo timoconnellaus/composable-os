@@ -3,7 +3,7 @@ import { env } from "cloudflare:workers";
 import { ACCESS_JWT_HEADER, awaitingFirstUser, type IdentityEnv } from "@composable-os/auth";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { AUD, createAccessKeys, TEAM } from "../../../packages/auth/test/access-jwt.ts";
-import { authorize, isPublicPath } from "../src/server/identity.ts";
+import { authorize, isPublicPath, refusesAnonymous } from "../src/server/identity.ts";
 
 const ORIGIN = "https://crm.example.com";
 const page = { handlerType: "router" } as const;
@@ -61,12 +61,10 @@ describe("with IDENTITY_PROVIDER=cloudflare-access", () => {
     if (!result.ok) expect(result.response.status).toBe(401);
   });
 
-  it("rejects a server function call without a JWT", async () => {
-    const result = await authorize(get("/_serverFn/x"), accessEnv, {
-      handlerType: "serverFn",
-      serverFnFile: "src/server/system.ts",
-    });
-    expect(result.ok).toBe(false);
+  it("passes a server function call without a JWT on with no Principal", async () => {
+    // Its own middleware (start.ts) refuses it unless its file is *.public.ts.
+    const result = await authorize(get("/_serverFn/x"), accessEnv, { handlerType: "serverFn" });
+    expect(result).toEqual({ ok: true, principal: null });
   });
 });
 
@@ -89,16 +87,10 @@ describe("with IDENTITY_PROVIDER=better-auth", () => {
     }
   });
 
-  it("returns 401 for signed-out API and private server function calls", async () => {
+  it("returns 401 for signed-out API calls", async () => {
     const api = await authorize(get("/api/private"), authEnv, page);
-    const fn = await authorize(get("/_serverFn/x"), authEnv, {
-      handlerType: "serverFn",
-      serverFnFile: "src/server/system.ts",
-    });
-    for (const result of [api, fn]) {
-      expect(result.ok).toBe(false);
-      if (!result.ok) expect(result.response.status).toBe(401);
-    }
+    expect(api.ok).toBe(false);
+    if (!api.ok) expect(api.response.status).toBe(401);
   });
 
   it("lets anyone reach public paths and *.public.ts server functions", async () => {
@@ -112,10 +104,8 @@ describe("with IDENTITY_PROVIDER=better-auth", () => {
     ]) {
       expect(await authorize(get(path), authEnv, page)).toEqual({ ok: true, principal: null });
     }
-    const fn = await authorize(get("/_serverFn/x"), authEnv, {
-      handlerType: "serverFn",
-      serverFnFile: "src/server/session.public.ts",
-    });
+    // A server function call goes on with no Principal; its file decides (refusesAnonymous).
+    const fn = await authorize(get("/_serverFn/x"), authEnv, { handlerType: "serverFn" });
     expect(fn).toEqual({ ok: true, principal: null });
   });
 
@@ -165,5 +155,40 @@ describe("/blocks, a pack's web block mounted on its own (stage 41)", () => {
     expect(isPublicPath("/blocks", true)).toBe(true);
     expect(isPublicPath("/blocks", false)).toBe(false);
     expect(isPublicPath("/sign-in", false)).toBe(true);
+  });
+});
+
+describe("refusesAnonymous: a server function is private unless its file is *.public.ts", () => {
+  /** Every file under src/server that defines a server function, as TanStack Start names it. */
+  const files = Object.entries(
+    import.meta.glob<string>("../src/server/**/*.ts", {
+      query: "?raw",
+      import: "default",
+      eager: true,
+    }),
+  )
+    .filter(([, text]) => text.includes("createServerFn("))
+    .map(([path]) => path.replace(/^\.\.\//, ""));
+  const principal = { userId: "u-1", email: "ada@example.com", name: "Ada", roles: [] };
+
+  it("refuses a caller with no Principal every function outside a *.public.ts file", () => {
+    expect(files).toEqual(
+      expect.arrayContaining([
+        "src/server/session.public.ts",
+        "src/server/system.ts",
+        "src/server/call-operation.ts",
+      ]),
+    );
+    for (const file of files) {
+      expect(refusesAnonymous(null, file), file).toBe(!file.endsWith(".public.ts"));
+      expect(refusesAnonymous(principal, file), file).toBe(false);
+    }
+  });
+
+  it("fails closed: a function whose file is not known is refused", () => {
+    expect(refusesAnonymous(null, undefined)).toBe(true);
+    expect(refusesAnonymous(null, "")).toBe(true);
+    expect(refusesAnonymous(null, "src/server/session.public.ts.evil/system.ts")).toBe(true);
+    expect(refusesAnonymous(null, "src/server/session.public.tsx")).toBe(false);
   });
 });
