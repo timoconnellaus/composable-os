@@ -1721,7 +1721,10 @@ no zone says first which steps are not proved.
    Cloudflare proves it, the holding page served there, and `cos client hostname remove`. Without
    one, 3b is partial.
 3. Requests: the app's `workers.dev` address (it answers the unknown hostname's 404: a client is
-   decided only by its hostname); each client's staff sign-in page; a staff account signed up at
+   decided only by its hostname); each client's staff sign-in page, and its own server functions
+   (`session.public.ts`, their ids read from the page's script) called with no cookie, as a
+   signed-out browser calls them: each must answer 200 (release beta.16 refused them 401, and the
+   first admin's setup link showed "Something went wrong!"); a staff account signed up at
    each, whose session works at its own address and is answered at the other's as no session is
    (the same status and error code), and whose password at the other's is the wrong-password
    answer, 401; the host's health on the callback hostname; a picture uploaded at alpha, which must

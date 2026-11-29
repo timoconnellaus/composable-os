@@ -747,6 +747,38 @@ async function settledOrFail(ctx, hostname) {
   return got.seconds;
 }
 
+/**
+ * The sign-in page's own server functions (`session.public.ts`: the session and the sign-in
+ * methods), called as the page calls them from the browser, with no cookie: each must answer 200.
+ * The page renders them in-process, so a 200 page proves nothing about them; the setup link's page
+ * calls `getSession` over HTTP once it has read the token, and beta.16 refused it 401 on every
+ * client (the request middleware is never told the function's file). Their ids are read from the
+ * page's own script, as the browser finds them. Returns the problems, empty when all answered.
+ */
+export async function signInServerFnProblems(fetchImpl, hostname) {
+  const origin = `https://${hostname}`;
+  const page = await request(fetchImpl, `${origin}/sign-in`);
+  if (page.status !== 200) return [`its sign-in page answered ${said(page)}`];
+  const html = await page.response.text();
+  const script = /\/assets\/session\.public-[\w-]+\.js/.exec(html)?.[0];
+  if (!script) return ["its sign-in page names no session.public script"];
+  const chunk = await request(fetchImpl, `${origin}${script}`);
+  if (chunk.status !== 200) return [`${script} answered ${said(chunk)}`];
+  const ids = [...new Set((await chunk.response.text()).match(/\b[a-f0-9]{64}\b/g) ?? [])];
+  if (ids.length < 2) return [`${script} names ${ids.length} server functions, not 2`];
+  const problems = [];
+  for (const id of ids) {
+    const answer = await request(fetchImpl, `${origin}/_serverFn/${id}`, {
+      headers: { "x-tsr-serverFn": "true", origin },
+    });
+    if (answer.status !== 200) {
+      const body = answer.response ? (await answer.response.text()).slice(0, 80) : "";
+      problems.push(`server function ${id.slice(0, 8)}… answered ${said(answer)} ${body}`.trim());
+    }
+  }
+  return problems;
+}
+
 /** An answer in words for a step's result: its status, or what the fetch threw. */
 export function said(answer) {
   return answer.status === 0 ? `0 (no answer: ${answer.error})` : String(answer.status);
@@ -1872,6 +1904,13 @@ export function checkSteps() {
             fail(`${id}'s staff sign-in page did not answer 200 (last: ${said(answer)})`);
         }
         notes.push("both staff sign-in pages answer 200");
+        // The page's server functions, signed out, as the browser calls them (beta.16's 401).
+        for (const id of [a, b]) {
+          const problems = await signInServerFnProblems(ctx.fetch, ctx.hosts.staff[id]);
+          if (problems.length)
+            fail(`${id}'s sign-in page's server functions, signed out: ${problems.join("; ")}`);
+        }
+        notes.push("each sign-in page's server functions answer 200 signed out");
         for (const id of [a, b]) {
           const email = staffEmail(ctx, id);
           const password = randomBytes(18).toString("base64url");

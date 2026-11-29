@@ -37,6 +37,7 @@ import {
   STAGING_MIGRATION,
   sanitize,
   settled,
+  signInServerFnProblems,
   summaryTable,
   targetPrefix,
   teardown,
@@ -1203,6 +1204,91 @@ test("teardown removes the email-send gatekeeper's Worker with its namespace, an
   );
 });
 
+const SESSION_FN = "d4e43849be776d24a0c680bb52fe5d4d0833bc851f591bab694b5ad64778aa27";
+const METHODS_FN = "8b7ee9267f61402cd863706488095d38eb01127e71ca8f80c5f8fb927a6ce0bf";
+
+/**
+ * A staff hostname's sign-in page, its session.public script (minified as a release builds it)
+ * and its two server functions, answering `fnStatus` to a call with no cookie; null for any other
+ * address.
+ */
+function signInPage(url, init = {}, fnStatus = 200) {
+  const { pathname } = new URL(url);
+  if (pathname === "/sign-in") {
+    return new Response(
+      '<link rel="modulepreload" href="/assets/session.public-Ciy_xBiJ.js"><p>Sign in</p>',
+    );
+  }
+  if (pathname === "/assets/session.public-Ciy_xBiJ.js") {
+    return new Response(
+      `var n=t({method:\`GET\`}).handler(e(\`${SESSION_FN}\`)),r=t({method:\`GET\`}).handler(e(\`${METHODS_FN}\`));`,
+    );
+  }
+  if (pathname.startsWith("/_serverFn/")) {
+    assert.equal(init.headers?.["x-tsr-serverFn"], "true");
+    assert.equal(init.headers?.origin, new URL(url).origin);
+    assert.equal(init.headers?.cookie, undefined);
+    return fnStatus === 200
+      ? new Response('{"t":10}', { status: 200 })
+      : new Response('{"error":"unauthorized"}', { status: fnStatus });
+  }
+  return null;
+}
+
+test("the sign-in page's server functions must answer a signed-out caller 200 (beta.16's 401)", async () => {
+  const host = "alpha-admin.fleet.example";
+  const asked = [];
+  const fetchWith = (fnStatus) => async (url, init) => {
+    asked.push(new URL(url).pathname);
+    return signInPage(url, init, fnStatus) ?? new Response("nope", { status: 404 });
+  };
+  assert.deepEqual(await signInServerFnProblems(fetchWith(200), host), []);
+  assert.deepEqual(asked, [
+    "/sign-in",
+    "/assets/session.public-Ciy_xBiJ.js",
+    `/_serverFn/${SESSION_FN}`,
+    `/_serverFn/${METHODS_FN}`,
+  ]);
+  // Release v0.1.0-beta.16 on staging: both answered 401 to a browser with no session.
+  assert.deepEqual(await signInServerFnProblems(fetchWith(401), host), [
+    'server function d4e43849… answered 401 {"error":"unauthorized"}',
+    'server function 8b7ee926… answered 401 {"error":"unauthorized"}',
+  ]);
+  // A page that names no such script, or a script with no ids, is a problem too, never a pass.
+  const bare = async () => new Response("<p>Sign in</p>");
+  assert.deepEqual(await signInServerFnProblems(bare, host), [
+    "its sign-in page names no session.public script",
+  ]);
+  const empty = async (url) =>
+    new URL(url).pathname === "/sign-in" ? signInPage(url) : new Response("");
+  assert.deepEqual(await signInServerFnProblems(empty, host), [
+    "/assets/session.public-Ciy_xBiJ.js names 0 server functions, not 2",
+  ]);
+
+  // In the requests step, for each client before its sign-up: a 401 fails the step.
+  const requests = (fnStatus) =>
+    step("requests").run({
+      ...stepCtx({ answer: () => ({ code: 0, out: "", ms: 1 }) }),
+      subdomain: "x",
+      fetch: async (url, init = {}) => {
+        if (url.endsWith("/api/auth/sign-up/email")) {
+          return new Response("{}", {
+            status: 200,
+            headers: { "set-cookie": "__Host-cos.session_token=s; Path=/" },
+          });
+        }
+        return (
+          signInPage(url, init, fnStatus) ??
+          new Response("ok", { status: url.includes("workers.dev") ? 404 : 200 })
+        );
+      },
+    });
+  await assert.rejects(
+    requests(401),
+    /alpha's sign-in page's server functions, signed out: server function d4e43849… answered 401/,
+  );
+});
+
 test("the requests step: B's password at A must be the wrong-password answer, not any refusal (review of #541, F5)", async () => {
   // Each client's session cookie names its client; it is a session only at that client's address.
   const host = (url) => new URL(url).hostname.split("-admin.")[0];
@@ -1227,7 +1313,10 @@ test("the requests step: B's password at A must be the wrong-password answer, no
       if (url.endsWith("/api/health"))
         return new Response(JSON.stringify({ host: true, version: VERSIONS.from }));
       if (url.includes("/api/media")) return new Response("{}", { status: 201 });
-      return new Response("ok", { status: url.includes("workers.dev") ? 404 : 200 });
+      return (
+        signInPage(url, init) ??
+        new Response("ok", { status: url.includes("workers.dev") ? 404 : 200 })
+      );
     };
   const run = (crossed) =>
     step("requests").run({
@@ -1410,7 +1499,10 @@ test("a client's first operation must answer within FIRST_OP_BOUND_MS: a fresh c
       if (url.endsWith("/api/health"))
         return new Response(JSON.stringify({ host: true, version: version() }));
       if (url.includes("/api/media")) return new Response("{}", { status: 201 });
-      return new Response("ok", { status: url.includes("workers.dev") ? 404 : 200 });
+      return (
+        signInPage(url, init) ??
+        new Response("ok", { status: url.includes("workers.dev") ? 404 : 200 })
+      );
     };
   mock.timers.enable({ apis: ["Date"], now: Date.now() });
   try {
@@ -1677,7 +1769,10 @@ test("each client's first admin is named at add with only its token's hash: no l
       if (url.endsWith("/api/health"))
         return new Response(JSON.stringify({ host: true, version: VERSIONS.from }));
       if (url.includes("/api/media")) return new Response("{}", { status: 201 });
-      return new Response("ok", { status: url.includes("workers.dev") ? 404 : 200 });
+      return (
+        signInPage(url, init) ??
+        new Response("ok", { status: url.includes("workers.dev") ? 404 : 200 })
+      );
     },
   });
   assert.deepEqual(signedUp, ctx.setupTokens);

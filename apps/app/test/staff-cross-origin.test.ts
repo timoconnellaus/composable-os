@@ -287,14 +287,7 @@ describe("the other places a staff cookie is read", () => {
 
   it("TanStack Start's server functions, /api/* routes and the assistant's socket", async () => {
     const asks = [
-      {
-        path: "/_serverFn/x",
-        kind: { handlerType: "serverFn", serverFnFile: "src/server/system.ts" },
-      },
-      {
-        path: "/_serverFn/x",
-        kind: { handlerType: "serverFn", serverFnFile: "src/server/session.public.ts" },
-      },
+      { path: "/_serverFn/x", kind: { handlerType: "serverFn" } },
       { path: "/api/assistant/thread", kind: { handlerType: "router" } },
       { path: "/api/auth/get-session", kind: { handlerType: "router" } },
       { path: SOCKET_PATH, kind: { handlerType: "router" } },

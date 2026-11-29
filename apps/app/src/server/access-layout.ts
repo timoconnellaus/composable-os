@@ -161,7 +161,7 @@ export const ACCESS_BYPASS: readonly BypassedPath[] = [
     when: "customers-on-host",
     authenticates:
       "Server functions: every one needs a verified staff principal except those in *.public.ts " +
-      "(identity.ts), so the bypass only lets the guest pages' public ones through.",
+      "(start.ts and identity.ts), so the bypass only lets the guest pages' public ones through.",
   },
   {
     path: "/assets/*",

@@ -22,13 +22,15 @@ const PUBLIC_PREFIXES = ["/api/auth/", "/gatekeeper/", "/order/"];
 
 /**
  * Server functions callable without a Principal live in files named `*.public.ts`. Every other
- * server function is denied to anonymous callers, so a new one is private by default.
+ * server function is denied to anonymous callers, so a new one is private by default. The rule is
+ * applied by `refusesAnonymous`, in the middleware every server function runs (start.ts): the
+ * request middleware is not told which function a request names (TanStack Start 1.169 never sets
+ * `serverFnMeta` there, whatever its types say), so it cannot judge a function by its file.
  */
 const PUBLIC_SERVER_FN_FILE = /\.public\.tsx?$/;
 
 export interface RequestKind {
   handlerType: "serverFn" | "router";
-  serverFnFile?: string | undefined;
 }
 
 export type AuthorizeResult =
@@ -77,12 +79,9 @@ export async function authorize(
     return { ok: true, principal };
   }
 
-  if (kind.handlerType === "serverFn") {
-    if (kind.serverFnFile && PUBLIC_SERVER_FN_FILE.test(kind.serverFnFile)) {
-      return { ok: true, principal: null };
-    }
-    return { ok: false, response: unauthorized() };
-  }
+  // An anonymous server function call goes on with no Principal, and the function's own
+  // middleware (start.ts) refuses it unless its file is `*.public.ts` (`refusesAnonymous`).
+  if (kind.handlerType === "serverFn") return { ok: true, principal: null };
   if (isPublicPath(url.pathname)) return { ok: true, principal: null };
   if (url.pathname.startsWith("/api/")) return { ok: false, response: unauthorized() };
 
@@ -132,6 +131,15 @@ export async function refusesFixedRole(
   return holdsPackRole(env.DB, principal);
 }
 
+/**
+ * Whether to refuse this server function to a caller with no Principal: its file (TanStack Start's
+ * `serverFnMeta.filename`, src-relative) is not `*.public.ts`. A function whose file is not known
+ * is refused, so the rule fails closed.
+ */
+export function refusesAnonymous(principal: Principal | null, filename: string | undefined) {
+  return !principal && !PUBLIC_SERVER_FN_FILE.test(filename ?? "");
+}
+
 /** Whether the signed-in account holds a pack role. */
 async function holdsPackRole(db: D1Database, principal: Principal): Promise<boolean> {
   // By id first, one row of the primary key; the OR with lower(email) reads the whole table.
@@ -154,6 +162,7 @@ function forbidden(): Response {
   return Response.json({ error: "forbidden" }, { status: 403 });
 }
 
-function unauthorized(): Response {
+/** The answer a request with no Principal gets where it needs one. */
+export function unauthorized(): Response {
   return Response.json({ error: "unauthorized" }, { status: 401 });
 }
