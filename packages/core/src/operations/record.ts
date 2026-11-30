@@ -47,6 +47,7 @@ import {
 import { FIELD_TYPE_REGISTRY, formulaFromStorage } from "../fields/field-types.ts";
 import { getObject, isCoreObject, listObjects } from "../fields/index.ts";
 import { mediaObject } from "../fields/media.ts";
+import { isCountryCode, postcodeProblem, regionProblem } from "../fields/places.ts";
 import type { FieldDefinition, ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
 import {
@@ -103,6 +104,7 @@ import {
   setRecurringWriter,
 } from "../recurring/index.ts";
 import { type ChangeMarks, CREATED, type MarkSource } from "../routine-mail/marks.ts";
+import { loadGeneralSettings } from "../settings.ts";
 import { hostRoomFor } from "../staffing/free.ts";
 import {
   assertFollowerRoom,
@@ -822,6 +824,7 @@ export async function createRecord(
   // At most so many shifts follow one record's times (ADR 0751), counted when one is made.
   await assertFollowerRoom(ctx, object, null, valuesOf(prepared));
   assertOneOf(object, valuesOf(prepared));
+  assertPlaceValues(object, valuesOf(prepared), new Set(Object.keys(valuesOf(prepared))));
   assertRuleValues(object, valuesOf(prepared));
   // A form's questions, with its anonymous flag and destination (ADR 0720).
   assertFormQuestions(object, valuesOf(prepared));
@@ -1035,10 +1038,14 @@ async function applyDefaults(
 ): Promise<Record<string, unknown>> {
   // A located record given no location is at the only open one; its empty zone is its
   // location's (ADR 0911).
-  const named = await withZoneDefaults(
+  const named = await withCountryDefaults(
     ctx,
     object,
-    await withLocationDefault(ctx, object, await withDefaultTitle(ctx, object, values)),
+    await withZoneDefaults(
+      ctx,
+      object,
+      await withLocationDefault(ctx, object, await withDefaultTitle(ctx, object, values)),
+    ),
   );
   const fields = object.fields.filter(
     (f) =>
@@ -1085,6 +1092,61 @@ async function withZoneDefaults(
   if (!empty.length) return values;
   const timezone = await defaultZoneOf(ctx, object, values);
   return { ...values, ...Object.fromEntries(empty.map((f) => [f.name, timezone])) };
+}
+
+/**
+ * A `country` field left empty on a new record, with no default of its own, is the business's
+ * country (Settings → General, `country`; ADR 0023, amended 2026-12-01), when one is set: an event
+ * made by a gym in Australia is taxed in Australia until someone says it is held elsewhere.
+ */
+async function withCountryDefaults(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  values: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const empty = object.fields.filter(
+    (f) =>
+      f.fieldType === "country" &&
+      f.options?.default === undefined &&
+      !f.options?.defaultSetting &&
+      (values[f.name] === undefined || values[f.name] === null || values[f.name] === ""),
+  );
+  if (!empty.length) return values;
+  const { country } = await loadGeneralSettings(ctx.db);
+  if (!country) return values;
+  return { ...values, ...Object.fromEntries(empty.map((f) => [f.name, country])) };
+}
+
+/**
+ * A region or a postcode (formats `region`, `postcode`; ADR 0023, amended 2026-12-01) fits the
+ * country its `countryField` holds: a region one of the country's where its list is known, a
+ * postcode the country's format where that is known. Checked when either is written, so a value
+ * from before the check stays until someone changes it or its country.
+ */
+function assertPlaceValues(
+  object: ObjectDefinition,
+  values: Record<string, unknown>,
+  written: ReadonlySet<string>,
+): void {
+  for (const field of object.fields) {
+    const format = field.options?.format;
+    const countryField = field.options?.countryField;
+    if ((format !== "region" && format !== "postcode") || !countryField) continue;
+    if (!written.has(field.name) && !written.has(countryField)) continue;
+    const value = values[field.name];
+    const country = values[countryField];
+    if (typeof value !== "string" || typeof country !== "string" || !isCountryCode(country)) {
+      continue;
+    }
+    const problem =
+      format === "region" ? regionProblem(country, value) : postcodeProblem(country, value);
+    if (problem) {
+      throw new ValidationError(`${field.label}: ${problem}`, {
+        field: field.name,
+        reason: format === "region" ? "region_of_country" : "postcode_format",
+      });
+    }
+  }
 }
 
 /** `titleDefault` (ADR 0246): a record left untitled is named after its first filled relation. */
@@ -1276,6 +1338,11 @@ export async function updateRecord(
     await assertFollowerRoom(ctx, object, id, valuesOf(prepared));
   }
   assertRuleValues(object, { ...before.values, ...valuesOf(prepared) });
+  assertPlaceValues(
+    object,
+    { ...before.values, ...valuesOf(prepared) },
+    new Set(prepared.map((p) => p.field.name)),
+  );
   assertFormQuestions(object, { ...before.values, ...valuesOf(prepared) });
   await assertSlugsFree(ctx, object, id, valuesOf(prepared));
   assertChoiceRequirements(object, prepared, {

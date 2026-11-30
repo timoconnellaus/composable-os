@@ -103,6 +103,7 @@ export function FieldsCard({
                   object={object}
                   field={field}
                   value={field.readOnly ? values[field.name] : draft[field.name]}
+                  values={{ ...values, ...draft }}
                   onChange={(value) => setDraft((d) => ({ ...d, [field.name]: value }))}
                 />
               </Field>

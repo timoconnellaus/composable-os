@@ -1353,6 +1353,7 @@ function registryField(field: FieldState, object: string): FieldDefinition {
     ...(field.type === "currency" && def.currency ? { currency: def.currency } : {}),
     ...(def.format ? { format: def.format } : {}),
     ...(def.refersTo ? { refersTo: [...def.refersTo] } : {}),
+    ...(def.countryField ? { countryField: def.countryField } : {}),
     ...(def.snapshotOf ? { snapshotOf: def.snapshotOf } : {}),
     ...(field.type === "formula"
       ? { expression: def.expression ?? "", resultType: def.resultType ?? "text" }

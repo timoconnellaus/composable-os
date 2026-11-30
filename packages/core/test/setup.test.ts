@@ -70,6 +70,8 @@ describe("setup wizard", () => {
       orgName: "Acme Ltd",
       logo,
       timezone: "Europe/London",
+      // Not set yet: the business's country is set in the wizard or Settings → General.
+      country: null,
       baseCurrency: "GBP",
       assistantName: "Assistant",
     });

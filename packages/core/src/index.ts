@@ -150,6 +150,7 @@ export * from "./extensions/tools.ts";
 export { FEED_MAX_EVENTS, feedWindow, newFeedToken } from "./feeds/token.ts";
 export * from "./fields/field-types.ts";
 export * from "./fields/index.ts";
+export * from "./fields/places.ts";
 export * from "./filter.ts";
 export { PAYOUT_CALLS_PER_RUN } from "./finance/payout-sync.ts";
 export * from "./gate.ts";

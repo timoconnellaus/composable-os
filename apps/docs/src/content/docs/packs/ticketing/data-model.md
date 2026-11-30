@@ -30,7 +30,7 @@ Something tickets are sold for: a camp, a workshop, a night.
 | `endsAt` | `datetime` | Ends |   |   |   |
 | `timezone` | `timezone` | Time zone | yes |   | The event's own time zone, e.g. Asia/Bangkok for a camp in Thailand. Its dates are shown, and its reminders sent, on this zone's days. Empty: this deployment's zone. |
 | `venue` | `text` | Venue |   |   |   |
-| `taxCountry` | `text` | Country (for tax) |   |   | Two letters, e.g. AU. Needed to sell tickets while tax at checkout is on: tickets are taxed where the event is held. |
+| `taxCountry` | `country` | Country (for tax) |   |   | Where the event is held. Needed to sell tickets while tax at checkout is on: tickets are taxed where the event is held. Empty: the business's country. |
 | `taxRegion` | `text` | State or region (for tax) |   |   |   |
 | `taxPostcode` | `text` | Postcode (for tax) |   |   |   |
 | `taxCity` | `text` | City (for tax) |   |   |   |

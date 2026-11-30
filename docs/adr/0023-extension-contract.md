@@ -49,3 +49,41 @@ More display settings, under the same rule (storage, validation and filters stay
 
 The CSV export writes a time as `HH:MM` (`24:00` for the end of the day) and a weekday by name,
 and the import reads them back; the filter builder chooses them as a time or a day.
+
+## Note, 2026-12-01: a value with a known set is picked, not typed
+
+The owner, on staging: an event's time zone, its country for tax, its state and its postcode were
+all text boxes. A value that has a known set, or a strict format, is now a type or a checked format
+of the contract, so every form, the API, the import and the assistant's tools get the same rule.
+
+- **A `country` field type**: the ISO 3166-1 alpha-2 code in capitals (`AU`), checked against the
+  249 assigned codes (`COUNTRY_CODES`, `packages/core/src/fields/places.ts`) on every write. It
+  reads as text in formulas and filters. The admin picks it by its name (the browser's
+  `Intl.DisplayNames`); no names are kept in the host.
+- **Formats `region` and `postcode` on a text field, with `countryField`** naming a `country`
+  field of the same object (`cos ext check` refuses one without the other, a `countryField` that is
+  not a country field, and either format on another type). Unlike the display formats above these
+  are checked: when the field or its country is written, a region must be one of the country's
+  ISO 3166-2 codes without the country (`NSW`, `ON`, `AUK`, `CA`) where the host keeps that
+  country's list (Australia, Canada, New Zealand and the United States), and a postcode must fit
+  the country's format where the host keeps one (about thirty countries: Australia's 4 digits,
+  the United States' 5 or 5+4, Canada's and the United Kingdom's letters and digits). Elsewhere
+  either is free text. The United Kingdom has no list: a UK address names no region and tax does
+  not ask for one. What is wrong is said in words ("A postcode in Australia is 4 digits, like
+  2000"), and the screen shows the same line before saving, from the same rule.
+- **A text field may become a `timezone` or a `country`** (`LOSSLESS_TYPE_CHANGES`): nothing is
+  rewritten. A value written before stays and is shown; the screen asks for a proper one ("“New
+  South Wales” was typed, not picked. Pick New South Wales from the list to keep it."), and it is
+  checked once someone writes it or its country again. Another field still saves around it.
+- **The business's country** (Settings → General, `country`, the `org_country` setting; set in the
+  setup wizard too, suggested from the business's time zone): a `country` field left empty on a
+  new record, with no default of its own, is the business's when one is set, as a `timezone` field
+  is the business's zone (ADR 0460). The pickers list the business's zone and country first.
+- **Core's own:** an organisation's address is checked the same way (`organisation.create` and
+  `.update`), and a person's time zone must be one the runtime knows (`person.create`, `.update`).
+- Ticketing's event (ADR 0479) now has `taxCountry` as a `country`, `taxRegion` as a `region` and
+  `taxPostcode` as a `postcode` of it. `sellable.tax.place.country` may name a `country` field.
+
+Only codes and patterns are in the host (about 4 KiB); the names of regions and the country of
+each time zone (for finding a zone by its country) are in the shared parts
+(`@composable-os/ui/lib/places`), which the host and the runner never import.

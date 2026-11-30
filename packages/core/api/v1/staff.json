@@ -69093,7 +69093,7 @@
                   ]
                 },
                 "region": {
-                  "description": "State, province or county",
+                  "description": "State, province or county. In AU, CA, NZ and the US its ISO 3166-2 code without the country, e.g. NSW, ON, AUK, CA",
                   "anyOf": [
                     {
                       "type": "string",
@@ -69105,6 +69105,7 @@
                   ]
                 },
                 "postalCode": {
+                  "description": "In the country's format, e.g. 2000 in AU",
                   "anyOf": [
                     {
                       "type": "string",
@@ -69116,7 +69117,7 @@
                   ]
                 },
                 "country": {
-                  "description": "ISO 3166-1 alpha-2 country code, e.g. AU",
+                  "description": "ISO 3166-1 alpha-2 country code, e.g. AU (kept in capitals)",
                   "anyOf": [
                     {
                       "type": "string",
@@ -70787,7 +70788,7 @@
                   ]
                 },
                 "region": {
-                  "description": "State, province or county",
+                  "description": "State, province or county. In AU, CA, NZ and the US its ISO 3166-2 code without the country, e.g. NSW, ON, AUK, CA",
                   "anyOf": [
                     {
                       "type": "string",
@@ -70799,6 +70800,7 @@
                   ]
                 },
                 "postalCode": {
+                  "description": "In the country's format, e.g. 2000 in AU",
                   "anyOf": [
                     {
                       "type": "string",
@@ -70810,7 +70812,7 @@
                   ]
                 },
                 "country": {
-                  "description": "ISO 3166-1 alpha-2 country code, e.g. AU",
+                  "description": "ISO 3166-1 alpha-2 country code, e.g. AU (kept in capitals)",
                   "anyOf": [
                     {
                       "type": "string",
@@ -91453,7 +91455,7 @@
     },
     {
       "name": "settings.get",
-      "description": "Get the org's general settings: the base currency every currency field (deal values, budgets) is shown in, the organisation's name, logo and timezone, and the assistant's name. Read-only.",
+      "description": "Get the org's general settings: the base currency every currency field (deal values, budgets) is shown in, the organisation's name, logo, timezone and country, and the assistant's name. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -91501,6 +91503,13 @@
             "maxLength": 64,
             "description": "IANA timezone the organisation works in, e.g. Europe/London"
           },
+          "country": {
+            "description": "The country the business is in, as its ISO 3166-1 alpha-2 code (e.g. AU), or null. A new record's country fields (an event's country for tax) start with it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "assistantName": {
             "type": "string",
             "minLength": 1,
@@ -91513,6 +91522,7 @@
           "orgName",
           "logo",
           "timezone",
+          "country",
           "assistantName"
         ],
         "additionalProperties": false
@@ -91521,7 +91531,7 @@
     },
     {
       "name": "settings.update",
-      "description": "Change the org's general settings (admins). baseCurrency is the ISO 4217 code currency fields display in; changing it relabels amounts and does not convert them. orgName, logo (a data: URL) and timezone describe the organisation; assistantName renames the in-app assistant. AI models are chosen in Settings → AI, not here.",
+      "description": "Change the org's general settings (admins). baseCurrency is the ISO 4217 code currency fields display in; changing it relabels amounts and does not convert them. orgName, logo (a data: URL), timezone and country describe the organisation; assistantName renames the in-app assistant. AI models are chosen in Settings → AI, not here.",
       "risk": "write",
       "audiences": [
         "staff"
@@ -91564,6 +91574,13 @@
             "type": "string",
             "maxLength": 64,
             "description": "IANA timezone the organisation works in, e.g. Europe/London"
+          },
+          "country": {
+            "description": "The country the business is in, as its ISO 3166-1 alpha-2 code (e.g. AU), or null. A new record's country fields (an event's country for tax) start with it.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "assistantName": {
             "type": "string",
@@ -91611,6 +91628,13 @@
             "maxLength": 64,
             "description": "IANA timezone the organisation works in, e.g. Europe/London"
           },
+          "country": {
+            "description": "The country the business is in, as its ISO 3166-1 alpha-2 code (e.g. AU), or null. A new record's country fields (an event's country for tax) start with it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "assistantName": {
             "type": "string",
             "minLength": 1,
@@ -91623,6 +91647,7 @@
           "orgName",
           "logo",
           "timezone",
+          "country",
           "assistantName"
         ],
         "additionalProperties": false

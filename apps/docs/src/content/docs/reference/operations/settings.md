@@ -8,7 +8,7 @@ editUrl: false
 
 ## settings.get
 
-Get the org's general settings: the base currency every currency field (deal values, budgets) is shown in, the organisation's name, logo and timezone, and the assistant's name. Read-only.
+Get the org's general settings: the base currency every currency field (deal values, budgets) is shown in, the organisation's name, logo, timezone and country, and the assistant's name. Read-only.
 
 |  |  |
 | --- | --- |
@@ -28,11 +28,12 @@ No fields.
 | `orgName` | string or null | yes |   | The organisation's name |
 | `logo` | string or null | yes |   | A small logo image as a data: URL (PNG, JPEG, GIF, WebP or SVG), or null |
 | `timezone` | string | yes | max length 64 | IANA timezone the organisation works in, e.g. Europe/London |
+| `country` | string or null | yes |   | The country the business is in, as its ISO 3166-1 alpha-2 code (e.g. AU), or null. A new record's country fields (an event's country for tax) start with it. |
 | `assistantName` | string | yes | min length 1, max length 40 | The in-app assistant's display name, shown in the UI (default "Assistant") |
 
 ## settings.update
 
-Change the org's general settings (admins). baseCurrency is the ISO 4217 code currency fields display in; changing it relabels amounts and does not convert them. orgName, logo (a data: URL) and timezone describe the organisation; assistantName renames the in-app assistant. AI models are chosen in Settings → AI, not here.
+Change the org's general settings (admins). baseCurrency is the ISO 4217 code currency fields display in; changing it relabels amounts and does not convert them. orgName, logo (a data: URL), timezone and country describe the organisation; assistantName renames the in-app assistant. AI models are chosen in Settings → AI, not here.
 
 |  |  |
 | --- | --- |
@@ -48,6 +49,7 @@ Change the org's general settings (admins). baseCurrency is the ISO 4217 code cu
 | `orgName` | string or null |   |   | The organisation's name |
 | `logo` | string or null |   |   | A small logo image as a data: URL (PNG, JPEG, GIF, WebP or SVG), or null |
 | `timezone` | string |   | max length 64 | IANA timezone the organisation works in, e.g. Europe/London |
+| `country` | string or null |   |   | The country the business is in, as its ISO 3166-1 alpha-2 code (e.g. AU), or null. A new record's country fields (an event's country for tax) start with it. |
 | `assistantName` | string |   | min length 1, max length 40 | The in-app assistant's display name, shown in the UI (default "Assistant") |
 
 ### Output
@@ -58,4 +60,5 @@ Change the org's general settings (admins). baseCurrency is the ISO 4217 code cu
 | `orgName` | string or null | yes |   | The organisation's name |
 | `logo` | string or null | yes |   | A small logo image as a data: URL (PNG, JPEG, GIF, WebP or SVG), or null |
 | `timezone` | string | yes | max length 64 | IANA timezone the organisation works in, e.g. Europe/London |
+| `country` | string or null | yes |   | The country the business is in, as its ISO 3166-1 alpha-2 code (e.g. AU), or null. A new record's country fields (an event's country for tax) start with it. |
 | `assistantName` | string | yes | min length 1, max length 40 | The in-app assistant's display name, shown in the UI (default "Assistant") |

@@ -96,3 +96,33 @@ describe("an end-of-day time, another record's id and a kept name", () => {
     ]);
   });
 });
+
+describe("a country, and a region or postcode of it (ADR 0023, amended 2026-12-01)", () => {
+  it("are taken where the region and postcode name a country field of the object", () => {
+    expect(
+      issues({
+        country: { type: "country", label: "Country" },
+        state: { type: "text", label: "State", format: "region", countryField: "country" },
+        postcode: { type: "text", label: "Postcode", format: "postcode", countryField: "country" },
+      }),
+    ).toEqual([]);
+  });
+
+  it("refuse a region without its country, a country that is not one, and a country field elsewhere", () => {
+    expect(
+      issues({
+        place: { type: "text", label: "Place" },
+        state: { type: "text", label: "State", format: "region" },
+        postcode: { type: "text", label: "Postcode", format: "postcode", countryField: "place" },
+        other: { type: "text", label: "Other", countryField: "place" },
+        zip: { type: "number", label: "Zip", format: "postcode", countryField: "place" },
+      }),
+    ).toEqual([
+      "objects.visit.fields.state.countryField: A region or postcode format names the country field it is of (countryField), and only it does",
+      'objects.visit.fields.postcode.countryField: "place" is not a country field of this object',
+      "objects.visit.fields.other.countryField: A region or postcode format names the country field it is of (countryField), and only it does",
+      "objects.visit.fields.zip.format: The postcode format is for text fields",
+      'objects.visit.fields.zip.countryField: "place" is not a country field of this object',
+    ]);
+  });
+});

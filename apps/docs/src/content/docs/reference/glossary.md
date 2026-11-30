@@ -3565,8 +3565,18 @@ _Avoid_: re-authentication, step-up (the staff approvals' second step)
 
 A `timezone` field (ADR 0460): an IANA zone name the runtime knows, the deployment's zone when a
 new record leaves it empty. A record's datetimes are shown, and a date trigger with `zoneField`
-counts its days, in it.
+counts its days, in it. Picked from the list, never typed (ADR 0023, note of 2026-12-01).
 _Avoid_: offset (an offset changes with daylight saving), locale
+
+### Country
+
+(field), **region** and **postcode** (formats)
+
+A `country` field holds an ISO 3166-1 alpha-2 code (`AU`), picked by its name; empty on a new
+record, the business's country (Settings → General) when one is set. A text field with `format:
+"region"` or `"postcode"` and `countryField` holds a state or a postcode of that country, checked
+against the country's list or format where the host keeps one (ADR 0023, note of 2026-12-01).
+_Avoid_: nation, locale; "state" for the field (it is a region of any country)
 
 ### Signed-in scope
 

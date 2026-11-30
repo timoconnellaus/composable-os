@@ -13,6 +13,7 @@ import { assertRecordCapacity } from "../entitlements.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { organisationObject } from "../fields/organisation.ts";
+import { isCountryCode, postcodeProblem, regionProblem } from "../fields/places.ts";
 import { newId } from "../ids.ts";
 import { listInputSchema, pageSchema, runListQuery, selectFields } from "../list.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
@@ -57,16 +58,38 @@ export const domainInputSchema = z.object({
   primary: z.boolean().optional().describe("Exactly one domain is primary; default the first."),
 });
 
-export const addressInputSchema = z.object({
-  label: shortText(50).nullish().describe("e.g. HQ, billing"),
-  line1: shortText(200).nullish(),
-  line2: shortText(200).nullish(),
-  city: shortText(100).nullish(),
-  region: shortText(100).nullish().describe("State, province or county"),
-  postalCode: shortText(20).nullish(),
-  country: shortText(2).nullish().describe("ISO 3166-1 alpha-2 country code, e.g. AU"),
-  primary: z.boolean().optional().describe("Exactly one address is primary; default the first."),
-});
+// The country is an ISO code, the region one of the country's where its list is known, the
+// postcode in the country's format where that is known (ADR 0023, amended 2026-12-01).
+export const addressInputSchema = z
+  .object({
+    label: shortText(50).nullish().describe("e.g. HQ, billing"),
+    line1: shortText(200).nullish(),
+    line2: shortText(200).nullish(),
+    city: shortText(100).nullish(),
+    region: shortText(100)
+      .nullish()
+      .describe(
+        "State, province or county. In AU, CA, NZ and the US its ISO 3166-2 code without the " +
+          "country, e.g. NSW, ON, AUK, CA",
+      ),
+    postalCode: shortText(20).nullish().describe("In the country's format, e.g. 2000 in AU"),
+    country: shortText(2)
+      .nullish()
+      .refine(
+        (code) => !code || isCountryCode(code.trim().toUpperCase()),
+        "Not a country: use its two-letter ISO code, such as AU",
+      )
+      .describe("ISO 3166-1 alpha-2 country code, e.g. AU (kept in capitals)"),
+    primary: z.boolean().optional().describe("Exactly one address is primary; default the first."),
+  })
+  .superRefine((address, ctx) => {
+    const country = address.country?.trim().toUpperCase();
+    if (!country || !isCountryCode(country)) return;
+    const region = address.region ? regionProblem(country, address.region) : null;
+    if (region) ctx.addIssue({ code: "custom", path: ["region"], message: region });
+    const postcode = address.postalCode ? postcodeProblem(country, address.postalCode) : null;
+    if (postcode) ctx.addIssue({ code: "custom", path: ["postalCode"], message: postcode });
+  });
 
 const organisationWritableFields = {
   name: shortText(200).min(1).optional(),
