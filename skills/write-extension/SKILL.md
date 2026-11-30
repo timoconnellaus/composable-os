@@ -98,7 +98,10 @@ Read these before writing. They are the source of truth; this skill only gives t
    `tab` it is a section of, a key packs share (U26, ADR 1000). On a person, join `overview`,
    `bookings`, `training`, `payments`, `messages` or `paperwork` (`RECORD_TAB_KEYS`); bring a new
    key only for a new question about the record, and a preset must then place it. `label` is the
-   section's heading inside the tab. A panel with a `tab` is a section of that tab, not a card; `settings` for what an admin chooses. See Deals from
+   section's heading inside the tab. A table tab may say `link: true` to offer "Link a <record>",
+   setting one of your object's existing records' single `relation` to the page's record (a
+   variant's usual supplier); never on a relation that owns its records (a deal's participants).
+   A panel with a `tab` is a section of that tab, not a card; `settings` for what an admin chooses. See Deals from
    `views:` down. The host renders all of it. Nothing of the machinery may show (U14,
    `docs/ui-rules.md`): a number of minutes after midnight declares `format: "timeOfDay"`, a
    weekday number `format: "weekday"`, an upper bound of the day `format: "timeOfDayEnd"` (with

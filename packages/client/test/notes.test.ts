@@ -5,8 +5,11 @@
 import { describe, expect, it } from "vitest";
 import {
   blankDraft,
+  blankDraftAbout,
   createNotesHooks,
   draftForKind,
+  kindsAbout,
+  levelsAbout,
   missingFromDraft,
   NOTES_HOOKS_CALL,
   type NoteKind,
@@ -76,6 +79,30 @@ describe("a note draft", () => {
     const moved = draftForKind(draft, plain);
     expect(moved).toMatchObject({ kindId: "nkd_note", level: "staff", body: "Squats" });
     expect(draftForKind(moved, session).sections).toEqual({});
+  });
+});
+
+describe("the levels a note may have about what it is on", () => {
+  const organisation = [{ object: "organisation", id: "org_1" }];
+  const kept: NoteKind = {
+    ...session,
+    id: "nkd_kept",
+    lowestLevel: "coaches",
+    levels: ["coaches", "sensitive"],
+  };
+
+  it("offers a client's coaches and sensitive only about exactly one Person", () => {
+    expect(levelsAbout(session, about)).toEqual(["staff", "coaches", "sensitive"]);
+    expect(levelsAbout(session, organisation)).toEqual(["staff"]);
+    expect(levelsAbout(session, [...about, { object: "person", id: "per_2" }])).toEqual(["staff"]);
+    expect(levelsAbout(session, [...about, ...organisation])).toEqual(session.levels);
+  });
+
+  it("leaves out a kind kept above the staff, and starts a draft at a level it may have", () => {
+    expect(kindsAbout([session, kept], organisation).map((k) => k.id)).toEqual(["nkd_session"]);
+    expect(kindsAbout([session, kept], about)).toHaveLength(2);
+    expect(blankDraftAbout(session, organisation).level).toBe("staff");
+    expect(blankDraftAbout(session, about).level).toBe("coaches");
   });
 });
 

@@ -403,6 +403,11 @@ describe("who changes a note and its level", () => {
       log(author, "sensitive", "Nobody", [{ object: "organisation", id: "org_none" }]),
     );
     expect(none.details?.rule).toBe("note_one_person");
+    // A supplier's Messages tab: a client's coaches is about a person, never an organisation.
+    const onOrganisation = await refusal(
+      log(author, "coaches", "Supplier", [{ object: "organisation", id: "org_none" }]),
+    );
+    expect(onOrganisation.details?.rule).toBe("note_one_person");
     const call = await invoke(
       "activity.log",
       { type: "call", subject: "A call", links: [{ object: "person", id: person }] },

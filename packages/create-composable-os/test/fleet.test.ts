@@ -2208,6 +2208,92 @@ describe("cos fleet install for the staging check (fleet-staging-check.yml)", ()
     }
   });
 
+  it("turns AI on by a re-run, with every client's model roles, and never off (ADR 1003)", async () => {
+    const { buildFixtureRelease } = await import("@composable-os/release/testing");
+    const { modelRolesVar } = await import("@composable-os/core/ai-roles");
+    const { runIn, startWorld } = await import("./world.ts");
+    const world = await startWorld();
+    try {
+      await world.github.publish(
+        await buildFixtureRelease({ version: "1.0.0", fleet: true, clientGatekeepers: true }),
+      );
+      const dir = mkdtempSync(join(tmpdir(), "s66s7-ai-"));
+      const keysPath = join(dir, "staging.json");
+      expect(
+        (await runIn(world, "fleet", "keys", "--env", "staging", "--out", keysPath)).code,
+      ).toBe(0);
+      const args = [
+        "fleet",
+        "install",
+        "--env",
+        "staging",
+        "--keys-file",
+        keysPath,
+        "--callback-hostname",
+        "callback.staging.example",
+        "--domain",
+        "staging.example",
+      ];
+      const first = await runIn(world, ...args, "--ai", "off");
+      expect(first.code, first.output).toBe(0);
+      // Model roles need AI on, and a bad preset is refused before anything changes.
+      const without = await runIn(world, ...args, "--model-roles", "workers-deepseek-flash");
+      expect(without.code).toBe(1);
+      expect(without.output).toContain("needs AI on");
+      const typo = await runIn(world, ...args, "--ai", "on", "--model-roles", "workers-deepseek");
+      expect(typo.code).toBe(1);
+      expect(typo.output).toContain('no preset or file "workers-deepseek"');
+      expect(world.cf.vectorize.size).toBe(0);
+      // A re-run with --ai on: the index and the bindings, and the preset on every Worker that
+      // reads AI_MODEL_ROLES.
+      const on = await runIn(
+        world,
+        ...args,
+        "--ai",
+        "on",
+        "--model-roles",
+        "workers-deepseek-flash",
+      );
+      expect(on.code, on.output).toBe(0);
+      expect(on.output).toContain("AI: turned on");
+      expect(on.output).toContain("model roles: workers-deepseek-flash");
+      expect(world.cf.vectorize.size).toBe(1);
+      expect(world.cf.liveBinding("demo-runner-staging", "AI")).toEqual({ type: "ai", name: "AI" });
+      expect(world.cf.liveBinding("demo-app-staging", "AI_MODEL_ROLES")?.text).toBe(
+        modelRolesVar("workers-deepseek-flash"),
+      );
+      expect(world.cf.liveBinding("demo-runner-staging", "AI_MODEL_ROLES")?.text).toBe(
+        modelRolesVar("workers-deepseek-flash"),
+      );
+      // A plain re-run keeps it.
+      expect((await runIn(world, ...args)).code).toBe(0);
+      expect(world.cf.liveBinding("demo-app-staging", "AI_MODEL_ROLES")?.text).toBe(
+        modelRolesVar("workers-deepseek-flash"),
+      );
+      // Never off this way.
+      const off = await runIn(world, ...args, "--ai", "off");
+      expect(off.code).toBe(1);
+      expect(off.output).toContain("does not turn it off");
+      // An upgrade with nothing newer deploys nothing, so it refuses to change the roles.
+      const same = await runIn(
+        world,
+        "fleet",
+        "upgrade",
+        "--env",
+        "staging",
+        "--keys-file",
+        keysPath,
+        "--model-roles",
+        "default",
+        "--yes",
+      );
+      expect(same.code).toBe(1);
+      expect(same.output).toContain("run cos fleet install again with --model-roles");
+    } finally {
+      world.server.close();
+    }
+  });
+
   it("takes from a file only a throwaway product whose every name is its own (review of #541, F4)", async () => {
     const { FIXTURE_PRODUCT_DEFINITION } = await import("@composable-os/release/testing");
     const { runIn, startWorld } = await import("./world.ts");

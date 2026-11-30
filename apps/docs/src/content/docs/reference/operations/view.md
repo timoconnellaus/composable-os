@@ -154,6 +154,7 @@ List the tabs and side panels extensions add to an object's record page: each is
 | `tabs[].tab` | string or null | yes |   |   |
 | `tabs[].order` | number | yes |   |   |
 | `tabs[].relation` | string | yes |   |   |
+| `tabs[].link` | boolean | yes |   |   |
 | `tabs[].spec` | object or null | yes |   |   |
 | `tabs[].error` | string or null | yes |   |   |
 | `panels` | array of object | yes |   |   |
@@ -164,6 +165,7 @@ List the tabs and side panels extensions add to an object's record page: each is
 | `panels[].tab` | string or null | yes |   |   |
 | `panels[].order` | number | yes |   |   |
 | `panels[].relation` | string | yes |   |   |
+| `panels[].link` | boolean | yes |   |   |
 | `panels[].spec` | object or null | yes |   |   |
 | `panels[].error` | string or null | yes |   |   |
 | `actions` | array of object | yes |   |   |

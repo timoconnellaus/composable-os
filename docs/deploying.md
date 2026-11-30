@@ -860,7 +860,7 @@ backfill), new and changed ones by the automation events consumer seconds after 
 | --- | --- | --- |
 | `AI_GATEWAY_ID` | var | Send every model call through this AI Gateway (needed for usage and spend per role, and BYOK). Set by `create-composable-os` and the updater to the gateway they create |
 | `CLOUDFLARE_ACCOUNT_ID` | var | Your account id: AI Gateway's unified endpoint for non-Workers-AI providers (without it they are called directly), and Settings → Platform → AI's Cloudflare API calls |
-| `AI_MODEL_ROLES` | var | Deploy-config layer of the registry: JSON, e.g. `{"summarise":{"provider":"openai","model":"gpt-4.1-mini"}}`. Admin overrides in Settings → Platform → AI win over it. Set per deployment with `create-composable-os --model-roles` or `COS_AI_MODEL_ROLES` (a preset such as `deepseek-flash`, a JSON file or inline JSON); leave the committed value empty |
+| `AI_MODEL_ROLES` | var | Deploy-config layer of the registry: JSON, e.g. `{"summarise":{"provider":"openai","model":"gpt-4.1-mini"}}`. Admin overrides in Settings → Platform → AI win over it. Set per deployment with `create-composable-os --model-roles` or `COS_AI_MODEL_ROLES` (a preset such as `deepseek-flash` or `workers-deepseek-flash`, a JSON file or inline JSON); on a host of many clients, `cos fleet install --model-roles` for every client; leave the committed value empty |
 | `AI_PROVIDERS` | var | Base URL for `openai-compatible`: `{"openai-compatible":{"baseURL":"https://…/v1"}}` |
 | `AI_GATEWAY_BYOK` | var | Providers whose key AI Gateway holds as BYOK, comma-separated, e.g. `deepseek`. Set by `create-composable-os --provider-key`, or `COS_AI_GATEWAY_BYOK` for `pnpm run deploy`. Names only, never keys |
 | `VECTORIZE_DIMENSIONS` | var | The Vectorize index's size. Default `384` |
@@ -1055,6 +1055,44 @@ The deploy script does not create a gateway (ADR 0180), so choose one way to sup
 - If DeepSeek has no key (no BYOK and no `AI_KEY_DEEPSEEK`), its roles fail with "not
   configured" rather than falling back. The fallback is used when a DeepSeek call fails.
 
+### DeepSeek on Workers AI, with no key (`workers-deepseek-flash`)
+
+The same model, DeepSeek V4.1 Flash, is also hosted by Cloudflare as a Workers AI model,
+`@cf/deepseek-ai/deepseek-v4.1-flash-1017`. The **`workers-deepseek-flash` preset** puts the text
+roles on it through the deployment's own Workers AI (the `AI` binding, or Workers AI's REST endpoint
+through the deployment's gateway): **no DeepSeek key, no BYOK, no third-party provider**
+([ADR 1003](adr/1003-deepseek-flash-on-workers-ai-and-a-fleets-model-roles.md)). It is a different
+preset from `deepseek-flash` (DeepSeek's own platform), which is unchanged.
+
+| Role | Model | Fallback | Thinking |
+| --- | --- | --- | --- |
+| build, summarise, extract, classify, vision, dictation.cleanup | DeepSeek V4.1 Flash (Workers AI) | the role's Workers AI default | off (`reasoning_effort: none`) |
+| assistant.core, assistant.subagent | DeepSeek V4.1 Flash (Workers AI) | the role's Workers AI default | the model's default (`high`) |
+| review | gpt-oss 120B (the shipped default) | Llama 3.3 70B | |
+| embed | bge-small-en-v1.5 (Workers AI) | none | |
+| transcribe, speak | AssemblyAI (needs `AI_KEY_ASSEMBLYAI`) | none | |
+
+- **`review` keeps its own model**, so the policy adjudicator is independent of the assistant
+  (ADR 0031), unlike `deepseek-flash`.
+- **It needs the Workers Paid plan** (or prepaid AI Gateway credits): Cloudflare does not serve
+  this model on Workers Free. Without it, its calls fail and each role answers from its fallback.
+- **Price**: $0.30 per million input tokens, $0.006 per million cached input tokens, $1.20 per
+  million output tokens (Cloudflare's model page and pricing page, read 2026-12-01).
+- **What is from the documentation and not probed yet** (no account was used to build this):
+  `json_schema` output, image input, thinking with multi-turn tool calls (DeepSeek's own API needs
+  the reasoning passed back; Workers AI's schema has no field for it), and whether
+  `reasoning_effort: "none"` alone turns thinking off (the model also lists
+  `chat_template_kwargs.enable_thinking`). Press **Test** on each role in Settings → Platform → AI,
+  and ask the assistant something that calls two tools in a row, before relying on it.
+- Thinking (ADR 0351) is sent as the model's `reasoning_effort`: off is `none`, `low` is `low`,
+  `medium` and `high` are `high`; on sends nothing (the model's default, `high`).
+
+On one deployment: `npx @composable-os/cli install --model-roles workers-deepseek-flash` (a re-run),
+or `COS_AI_MODEL_ROLES=workers-deepseek-flash` for `pnpm run deploy`. On a host of many clients:
+`cos fleet install --model-roles workers-deepseek-flash` ([A host of many
+clients](#a-host-of-many-clients-stage-66-steps-7-and-8)), from GitHub the `model_roles` input of
+[Fleet operate](#operating-a-host-of-many-clients-from-github-stage-66).
+
 **Real-model checks.** The semantic search relevance set runs against the real embedding model
 with `CLOUDFLARE_ACCOUNT_ID=… CLOUDFLARE_API_TOKEN=… pnpm --filter @composable-os/core relevance:real`
 (a token with Workers AI Read). The eval harnesses in `evals/` take their default model from the
@@ -1223,7 +1261,9 @@ P="--product composable"
 cos fleet keys --env staging --out ~/fleet-keys/staging.json
 # The host, its registry (migrated), cos-client-db, the operator's Worker, cos-front, every fleet
 # binding; the zone the domain is on, the callback hostname and clients.<domain> attached.
-# --location <hint> and --ai off are chosen here, at the first install only.
+# --location <hint> is chosen here, at the first install only. --ai off too, except that a re-run
+# with --ai on turns AI on later (never off); --model-roles <preset> sets every client's model
+# roles (AI_MODEL_ROLES; a client cannot set its own), kept by upgrades (ADR 1003).
 cos fleet install $P --env staging --keys-file ~/fleet-keys/staging.json \
   --callback-hostname callback.staging.<fleet domain> --domain staging.<fleet domain> --location oc
 # A client: its registry rows, its database made and migrated, its staff (and desk) hostnames
@@ -1279,6 +1319,27 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
     staff.json`) and the refusals tools return to the model (`integrations/consent.ts`,
     `outbound.ts`, `outbound-check.ts`, `approvals/queue.ts`).
 
+- **AI on a fleet** ([ADR 1003](adr/1003-deepseek-flash-on-workers-ai-and-a-fleets-model-roles.md))
+  is the fleet's, for every client at once. `--ai off` at the first install leaves it off; a
+  re-run of `cos fleet install` with `--ai on` turns it on (it is never turned off this way: the
+  index and every client's vectors would be left behind). Turning it on makes, in the account:
+  - the **Vectorize index** for semantic search (each client's vectors kept apart in it), and the
+    **Workers AI binding** on the app and the runner (no Cloudflare permission beyond Workers
+    Scripts Edit and Vectorize Edit);
+  - the deployment's **AI Gateway** and its own token, as for a single-client install ([AI
+    Gateway](#ai-gateway)), when the install token has AI Gateway Edit and can make tokens.
+    Without them the install still finishes, with a warning: no gateway (and Workers AI over the
+    binding, unlogged), or a gateway without its token (Workers AI over the binding *through* the
+    gateway, which then logs prompts and replies: ADR 0330). So give the token both or neither.
+
+  **`--model-roles <preset|file|default>`** (on `install`, a re-run included, and on `upgrade`
+  with the new release) sets the deployment's `AI_MODEL_ROLES`, which every client inherits:
+  a client cannot have its own (`cos client setting` refuses it; per-client AI waits for usage to
+  be counted per client). `workers-deepseek-flash` needs no provider key, which a fleet has no way
+  to store for every client; `deepseek-flash` would need one. **What it costs**: every client's
+  calls are billed to the fleet's account, with no limit per client and no count per client
+  (usage is counted per client only on a hosted deployment); the gateway, if any, shows spend per
+  role for all clients together. `workers-deepseek-flash` needs the Workers Paid plan.
 - **The keys file** holds the root key, the sealing key pair, the binding key and the props key.
   `cos fleet keys` writes it once, refuses a path inside a git working tree, and never prints a
   key; every `cos fleet install` and `upgrade` reads it (the props of the host's bindings are signed
@@ -1890,8 +1951,8 @@ is no free-form command line:
 | `sender-add`, `sender-verify`, `sender-unverify`, `sender-remove` | `cos client sender <verb> <client> <domain>` | `client`, `sender_domain`; `confirm` for all but add |
 | `hostname-list`, `hostname-add`, `hostname-verify`, `hostname-remove` | `cos client hostname …`, never `--adopt` (a cos without the command is refused, saying so) | `client`, `hostname`; `confirm` for verify and remove |
 | `client-setting-list`, `client-setting-set`, `client-setting-unset` | `cos client setting list <client>` (never `--show-email`), `set <client> <NAME> <value>`, `unset <client> <NAME>`; `COS_PACKS` is never `*` and never unset | `client`, `setting_name`, `setting_value` for set; `confirm` = the client's id, or **`<client id>:<NAME>`** for an identity or approval setting |
-| `fleet-install` | `cos fleet install --keys-file … --callback-hostname --domain --version [--ai] [--location] [--zone]`, and Stream's five flags when the environment has them (below) | `version`, `domain`, `callback_hostname`, `confirm` = the domain; `zone` |
-| `fleet-upgrade` | `cos fleet upgrade --keys-file … --version` | `version`; on live, `confirm` = the version |
+| `fleet-install` | `cos fleet install --keys-file … --callback-hostname --domain --version [--ai] [--model-roles] [--location] [--zone]`, and Stream's five flags when the environment has them (below) | `version`, `domain`, `callback_hostname`, `confirm` = the domain; `zone`; `ai` (`on` on a re-run turns AI on); `model_roles` |
+| `fleet-upgrade` | `cos fleet upgrade --keys-file … --version [--model-roles]` | `version`; on live, `confirm` = the version; `model_roles` |
 
 `confirm` is the client's id, the version or the domain, as the table says; `take_over` (taking the
 operator's session from a command that was killed) needs it too, or the environment's name for a
@@ -1901,6 +1962,12 @@ command with neither.
 - **Every input is checked**: first by a job of its own with no secret, then again by the script before anything runs. The client id is checked against the registry's rule; a version is `x.y.z[-beta.n]` and a domain a hostname. A setting must be one an operator writes (`COS_PACKS`, `API_ALLOWED_ORIGINS`, `NATIVE_REDIRECT_URIS`, `APPROVAL_EXPIRY_DAYS`, `COS_PRODUCT_LABEL`, `COS_PRESET`) with a plain value, and a secret name a given secret's. `client-add` needs `COS_PACKS` and refuses `*`; a label is the registry's (1 to 60 characters, spaces allowed); an address is an email address and a token's hash 64 lowercase hex characters. An input meant for another command is refused. Inputs reach the script only through the environment, never a shell line.
 - **A client's first admin** is the SHA-256 of a setup token the owner made on his own machine (`cos client first-admin-token`, which the workflow never offers), an input, and an address: nothing a run holds can make a client's first account. The address is a client's personal data and the repository is public, so it is never an input (a run keeps its inputs): it is the environment secret `CLIENT_<ID>_ADMIN_EMAIL` (`CLIENT_GYMA_ADMIN_EMAIL`), read only for `client-add` and `client-first-admin` with a hash. A hash without the secret is refused before `cos`, naming it; a client id with a hyphen cannot have one (as for `client-secret-set`). The runner masks it as a secret, the script never puts it in the command line it shows, and the summary has it redacted (`o***@g***`).
 - **A hostname that does not answer yet.** `cos` prints a fixed line for each hostname it waited for that still does not answer (`cos-status: hostname-not-answering <hostname>`) and still succeeds; the run then says so first, in the log and at the top of the summary, and for `client-add` with a first admin that the setup link must not be sent until a `client-list` or `hostname-verify` run shows it answering. `cos` runs with `CI=true`, so its own refusal of anything that prints a setup link holds here too; `--print-link`, `first-admin-token`, `--show-email` and `--adopt` are never mapped.
+- **AI and model roles** (ADR 1003). `ai` is `as-installed` (nothing passed), `off` (a first
+  install only) or `on` (a first install, or a re-run that turns AI on). `model_roles` is
+  `as-installed` (nothing passed), `default` (the shipped defaults) or `workers-deepseek-flash`:
+  a preset's name only, never JSON or a file, and only presets that need no provider key; it needs
+  AI on, and is taken by `fleet-install` and `fleet-upgrade` only. The dry run of an install says
+  whether the fleet has AI on and which roles it has, and whether this run turns AI on.
 - **Stream on a fleet install.** When the environment has them, `fleet-install` passes the operator's Stream account (the five flags, "Videos (Stream) on a fleet" above): the account id, the token and the signing key from the environment's **secrets** `FLEET_STREAM_ACCOUNT_ID`, `FLEET_STREAM_API_TOKEN` and `FLEET_STREAM_SIGNING_JWK` (the JWK as JSON or its base64), and the customer code and the signing key's id from its **variables** `FLEET_STREAM_CUSTOMER_CODE` and `FLEET_STREAM_SIGNING_KEY_ID`, which are public by nature (the code is in every playback address, the key's id in every playback token) but never committed. The token and the key are taken out of the script's environment like the keys, written to 0600 files and deleted after; all three secrets are masked and cut out of everything written. All five or none: some without the rest are refused before `cos`, in a dry run too. With none, the install is without Stream (a re-run without them keeps what an earlier install set).
 - **`dry_run` is on by default.** Where `cos` has a dry run, the run makes one. `fleet install` has none, so while `dry_run` is on it is only planned. Its plan says whether the fleet exists and what is recorded (version, domain, callback hostname), and whether `cos` would refuse, so a live reviewer never approves it blind. `cos fleet install` itself refuses a fleet that exists unless all three equal what is installed: a re-run, to finish an install that stopped. An upgrade is `fleet-upgrade`, which migrates every client.
 - **The confirm rule** (the table). Without the right `confirm`, the run stops before `cos`. `client-secret-set` without `confirm` stores a new value and never replaces a stored one. `--skip-staging` is never offered.
@@ -1951,7 +2018,7 @@ His decision, as of 2026-11-27: he approves live runs (`fleet-live` has him as r
 2. **The token**, account-owned, on the fleet's account (Cloudflare's own names):
    - account: Workers Scripts Edit, D1 Edit, Workers R2 Storage Edit, Workers KV Storage Edit, Queues Edit, Vectorize Edit, and Account Settings Read (what `cos`'s `--help` asks for; with the account id given it may not be needed);
    - zone `composableos.app`: Zone Read, Workers Routes Edit, DNS Write ("DNS Edit" in the dashboard), and SSL and Certificates Edit (Workers Custom Domains for the staff and callback hostnames; Cloudflare for SaaS custom hostnames for a client's own web domain, PR #543);
-   - with AI on (the workflow's `ai=on`): also AI Gateway Edit, and a permission to make the gateway's own token through the account's tokens endpoint. Cloudflare's docs do not say clearly which permission that is for an account-owned token, or whether one can hold it, so this is unconfirmed. Install with `ai=off` until it is;
+   - with AI on (the workflow's `ai=on`): also AI Gateway Edit, and a permission to make the gateway's own token through the account's tokens endpoint. Cloudflare's docs do not say clearly which permission that is for an account-owned token, or whether one can hold it, so this is unconfirmed. Without both the install warns and goes on (AI on, no gateway); with AI Gateway Edit alone the gateway is made with no token, and Workers AI then goes through it over the binding, which logs prompts (ADR 0330): give both or neither. AI can be turned on later by a re-run (below);
    - Stream Edit, only if an import must re-stamp a client's videos.
 3. **The zone.** Turn on Cloudflare for SaaS on `composableos.app` (SSL/TLS → Custom Hostnames) before the first client's own domain is added. Its fallback origin must be a proxied DNS record and show Active; PR #543's `cos fleet install` makes `clients.<domain>` for it.
 4. **The environments** (done, 2026-11-27: the three exist with their markers and `main`-only branch policies; the owner is the required reviewer on `fleet-live` only, his decision above). In Settings → Environments, three:
@@ -1992,6 +2059,17 @@ gh workflow run fleet-operate.yml --ref main -f env=staging -f command=client-ad
   -f client=ghetto -f location=oc -f settings=COS_PACKS=ticketing -f "label=<label>" \
   -f admin_token_sha256=<sha256> -f dry_run=false
 gh workflow run fleet-operate.yml --ref main -f env=staging -f command=client-list
+# AI on for every client of an installed staging fleet, on DeepSeek V4.1 Flash on Workers AI (ADR
+# 1003): a re-run of the install at the version it has, its dry run first (it says whether AI is
+# on), then for real. The account needs the Workers Paid plan for this model.
+gh workflow run fleet-operate.yml --ref main -f env=staging -f command=fleet-install \
+  -f version=<the installed version> -f domain=staging.composableos.app \
+  -f callback_hostname=callback.staging.composableos.app -f zone=composableos.app \
+  -f ai=on -f model_roles=workers-deepseek-flash
+gh workflow run fleet-operate.yml --ref main -f env=staging -f command=fleet-install \
+  -f version=<the installed version> -f domain=staging.composableos.app \
+  -f callback_hostname=callback.staging.composableos.app -f zone=composableos.app \
+  -f ai=on -f model_roles=workers-deepseek-flash -f dry_run=false -f confirm=staging.composableos.app
 # The mobile app's sign-in redirect: an identity setting, the owner's own reviewed change. Its
 # dry run shows the exact value; the real run is confirmed by <client id>:<NAME>.
 gh workflow run fleet-operate.yml --ref main -f env=staging -f command=client-setting-set \
