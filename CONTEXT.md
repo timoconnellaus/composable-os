@@ -1348,7 +1348,7 @@ _Avoid_: section, group, nav group (a pack names no section of its own), module,
 list
 
 **Preset**
-The menu of one kind of business, in code (ADR 1000; stage 79 step 3, not built): its places in
+The menu of one kind of business, in code (ADR 1000; `packages/presets`, stage 79 step 3): its places in
 order, what each holds, which role sees which, and the order and labels of a record page's tabs.
 Named for a kind of business (`gym`, `crm`), never for a client, checked at build against every
 pack the release carries, and picked per client by the client setting `COS_PRESET`. Its structure
