@@ -441,7 +441,7 @@ One person's place in one class.
 | `holder` | `text` | Paid from |   |   | The membership or pass the booking spent a use of (its id). Left empty, the host chooses the one whose use would lapse first. |
 | `classType` | `relation` | Class type |   | to `bookings.classtype`; read-only | The class's type, copied by the host: what a membership's limits read. |
 | `weekday` | `number` | Weekday |   | read-only | The class's local weekday (1 Monday to 7 Sunday), set by the host. |
-| `minute` | `number` | Local minute |   | read-only | The class's local start, in minutes after midnight, set by the host. |
+| `minute` | `number` | Local start time |   | read-only | The class's local start, in minutes after midnight, set by the host. |
 | `paidOtherwise` | `boolean` | Paid another way |   | read-only | Paid at the desk (a walk-in staff booked) or as a drop-in on the website: it spends no use. Set when it is made. |
 | `dropInPrice` | `number` | Drop-in paid |   | read-only | What the drop-in cost, set by the host when it was bought. |
 | `dropInOrder` | `text` | Drop-in order |   | read-only | The order that pays for this drop-in, set by the host. |
@@ -930,7 +930,7 @@ One booked one-to-one session: a client, a coach, a service, a start and an end,
 | `holder` | `text` | Paid from |   |   | The pass or membership the appointment spent a session of (its id). Left empty, the host chooses the one whose session would lapse first. |
 | `serviceId` | `text` | Service (for passes) |   | read-only | The service, copied by the host: what a pass's services are compared with. |
 | `weekday` | `number` | Weekday |   | read-only | The local weekday (1 Monday to 7 Sunday), set by the host. |
-| `minute` | `number` | Local minute |   | read-only | The local start, in minutes after midnight, set by the host. |
+| `minute` | `number` | Local start time |   | read-only | The local start, in minutes after midnight, set by the host. |
 | `paidOtherwise` | `boolean` | Paid at the desk |   | read-only | Paid at the desk or another way: it spends no session. Set when it is made. |
 | `bookedBy` | `user` | Booked by |   | read-only | The staff account that booked it. |
 | `movedFrom` | `relation` | Moved from |   | to `bookings.appointment`; read-only | The appointment this one replaced when it was moved to another time. |

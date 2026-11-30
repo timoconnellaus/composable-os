@@ -1350,6 +1350,7 @@ function registryField(field: FieldState, object: string): FieldDefinition {
     ...(def.many !== undefined ? { many: def.many } : {}),
     // No currency of its own: the deployment's base currency applies (ADR 0101).
     ...(field.type === "currency" && def.currency ? { currency: def.currency } : {}),
+    ...(def.format ? { format: def.format } : {}),
     ...(field.type === "formula"
       ? { expression: def.expression ?? "", resultType: def.resultType ?? "text" }
       : {}),
@@ -1391,6 +1392,7 @@ function registryField(field: FieldState, object: string): FieldDefinition {
     fieldType: field.type,
     options,
     ...(field.type === "formula" || def.readOnly ? { readOnly: true } : {}),
+    ...(def.internal ? { internal: true } : {}),
     ...(def.required ? { required: true } : {}),
     ...(def.description ? { description: def.description } : {}),
   };

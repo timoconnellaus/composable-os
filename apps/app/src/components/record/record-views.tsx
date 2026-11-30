@@ -92,7 +92,7 @@ function RecordViewTable({
                 {fields.map((f, i) => (
                   <td key={f.name} className="max-w-64 truncate px-3 py-2">
                     {i === 0 || f.name === info.titleField ? (
-                      <RecordTitleLink object={info.name} record={row} />
+                      <RecordTitleLink info={info} record={row} />
                     ) : (
                       <CardValue field={f} value={row.values[f.name]} />
                     )}

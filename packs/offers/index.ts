@@ -248,6 +248,7 @@ export default defineExtension({
           type: "text",
           label: "Code (its hash)",
           readOnly: true,
+          internal: true,
           description: "What the host keeps of the code: its hash, never the code.",
         },
         uses: {

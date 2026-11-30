@@ -17,3 +17,17 @@ A single typed entry point is easy for a model to write and for the host to vali
 "Extend, don't modify" is enforced on the extension's id: a shipped extension cannot be written,
 checked or proposed in place until it is ejected, while other extensions may add fields to its
 objects, views over them and tools that write them within their permissions. See ADR 0041.
+
+## Note, 2026-11-30 (U14, never show the machinery)
+Two optional field settings say how a field reads to a person, without a new field type: storage,
+validation, filters and the API value stay the type's.
+
+- `format`: `timeOfDay` on a number field holding minutes after local midnight (shown as "12:38
+  pm", edited with a time input), `weekday` on a number field holding 1 Monday to 7 Sunday (shown as
+  the day's name), `order` on a text field holding an order's id (shown as a link to the order).
+- `internal: true`: the host's own bookkeeping (a key, a hash, an id it chooses). The admin's
+  generic record pages, lists, filters, forms and history never show it; operations, MCP clients
+  and a pack's own blocks still read it. It cannot be `required`, since no form asks for it.
+
+A formula field shows its value only, never its expression, and a document field its summary in
+words with a link to the screen that edits its object, never its JSON (`docs/ui-rules.md`, U14).

@@ -1,6 +1,7 @@
 // Display and edit widgets for every extension field type (ADR 0023), picked by the field-type
-// registry's widget descriptor (`FIELD_TYPE_REGISTRY[type].widget`). Formula fields are read-only
-// and show their expression in a tooltip.
+// registry's widget descriptor (`FIELD_TYPE_REGISTRY[type].widget`) and the field's declared
+// `format` (a clock time, a weekday, an order). Nothing of the machinery shows (U14): a formula
+// shows its value only, a document its summary in words, never its JSON.
 
 import { FIELD_TYPE_REGISTRY } from "@composable-os/core/client";
 import { Badge } from "@composable-os/ui/components/badge";
@@ -14,11 +15,18 @@ import {
   SelectValue,
 } from "@composable-os/ui/components/select";
 import { Textarea } from "@composable-os/ui/components/textarea";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@composable-os/ui/components/tooltip";
-import { SigmaIcon } from "lucide-react";
 import { HrefLink } from "#/components/href-link";
 import { RecordPicker } from "#/components/record-picker";
-import { formatDate, formatDateTime } from "#/lib/format";
+import {
+  documentSummary,
+  formatDate,
+  formatDateTime,
+  formatTimeOfDay,
+  formatWeekday,
+  minutesOf,
+  timeInputOf,
+  WEEKDAY_NAMES,
+} from "#/lib/format";
 import { useOp } from "#/lib/query";
 import { richTextSummary } from "#/lib/rich-text-map";
 import type { FieldInfo } from "#/lib/schema";
@@ -45,6 +53,19 @@ function widgetOf(field: FieldInfo) {
 }
 
 const Empty = () => <span className="text-muted-foreground">—</span>;
+
+/** The field's declared display format (ADR 0023, amended 2026-11-30), if any. */
+function formatOf(field: FieldInfo): string | undefined {
+  return field.options?.format as string | undefined;
+}
+
+/** A number in the field's format: a clock time, a weekday, or the number. */
+function formatNumberAs(field: FieldInfo, value: number, kind: string): string {
+  const format = formatOf(field);
+  if (format === "timeOfDay") return formatTimeOfDay(value);
+  if (format === "weekday") return formatWeekday(value);
+  return formatNumber(value, kind);
+}
 
 /** The deployment's base currency (Settings → General, ADR 0101). */
 export function useBaseCurrency(): string {
@@ -148,7 +169,7 @@ export function FieldDisplay({ field, value }: { field: FieldInfo; value: unknow
       );
     case "number":
     case "percent":
-      return <>{typeof value === "number" ? formatNumber(value, kind) : String(value)}</>;
+      return <>{typeof value === "number" ? formatNumberAs(field, value, kind) : String(value)}</>;
     case "date":
       return <time dateTime={String(value)}>{formatDate(String(value))}</time>;
     case "datetime":
@@ -231,21 +252,24 @@ export function FieldDisplay({ field, value }: { field: FieldInfo; value: unknow
       return video?.media ? <span className="font-mono text-xs">{video.media}</span> : <>—</>;
     }
     case "document":
-      // A structured document (ADR 0445): shown as its JSON here; a pack's block edits it.
-      return (
-        <pre className="max-h-64 overflow-auto rounded bg-muted p-2 text-xs">
-          {JSON.stringify(value, null, 2)}
-        </pre>
-      );
+      // A structured document (ADR 0445): its summary in words; a pack's screen edits it.
+      return <span data-document-summary="">{documentSummary(value) || "Filled in"}</span>;
     default:
+      // An order's id (an order has no name of its own): a link to the order, never the id.
+      if (formatOf(field) === "order") {
+        return (
+          <HrefLink href={recordHref("order", String(value))} className="hover:underline">
+            View order
+          </HrefLink>
+        );
+      }
       return <>{String(value)}</>;
   }
 }
 
-/** A formula's value with its expression in a tooltip. Never editable. */
+/** A formula's value in its result type. Never editable; its expression never shows (U14). */
 function FormulaValue({ field, value }: { field: FieldInfo; value: unknown }) {
   const resultType = String(field.options?.resultType ?? "text");
-  const expression = String(field.options?.expression ?? "");
   let text: string;
   if (value === null || value === undefined || value === "") text = "—";
   else if (resultType === "number" && typeof value === "number")
@@ -254,23 +278,7 @@ function FormulaValue({ field, value }: { field: FieldInfo; value: unknown }) {
   else if (resultType === "date") text = formatDate(String(value));
   else if (resultType === "datetime") text = formatDateTime(String(value));
   else text = String(value);
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span
-          className="inline-flex cursor-help items-center gap-1"
-          data-testid={`formula-${field.name}`}
-        >
-          <SigmaIcon className="size-3 text-muted-foreground" aria-hidden />
-          {text}
-          <span className="sr-only">(computed: {expression})</span>
-        </span>
-      </TooltipTrigger>
-      <TooltipContent>
-        <span className="font-mono text-xs">= {expression}</span>
-      </TooltipContent>
-    </Tooltip>
-  );
+  return <span data-testid={`formula-${field.name}`}>{text}</span>;
 }
 
 function RelationEditor({
@@ -450,6 +458,36 @@ export function FieldEditor({
     case "number":
     case "currency":
     case "percent":
+      if (formatOf(field) === "timeOfDay") {
+        return (
+          <Input
+            id={id}
+            type="time"
+            value={typeof value === "number" ? timeInputOf(value) : ""}
+            onChange={(e) => onChange(minutesOf(e.target.value))}
+          />
+        );
+      }
+      if (formatOf(field) === "weekday") {
+        return (
+          <Select
+            value={typeof value === "number" ? String(value) : NONE}
+            onValueChange={(v) => onChange(v === NONE ? null : Number(v))}
+          >
+            <SelectTrigger id={id} className="w-full">
+              <SelectValue placeholder="None" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={NONE}>None</SelectItem>
+              {WEEKDAY_NAMES.map((name, i) => (
+                <SelectItem key={name} value={String(i + 1)}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        );
+      }
       return (
         <Input
           id={id}

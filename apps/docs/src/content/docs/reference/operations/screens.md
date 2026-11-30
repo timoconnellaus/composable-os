@@ -36,3 +36,4 @@ No fields.
 | `screens[].record` | object or null | yes |   |   |
 | `screens[].record.object` | string | yes |   |   |
 | `screens[].record.as` | string | yes |   |   |
+| `screens[].writes` | array of string | yes |   |   |

@@ -129,6 +129,15 @@ const optionSchema = z.object({
   fixed: z.boolean().optional(),
 });
 
+/** Display formats a field may declare (`format`), and the field types each one fits. */
+export const FIELD_FORMATS = ["timeOfDay", "weekday", "order"] as const;
+export type FieldFormat = (typeof FIELD_FORMATS)[number];
+const FORMAT_TYPES: Record<FieldFormat, readonly FieldTypeName[]> = {
+  timeOfDay: ["number"],
+  weekday: ["number"],
+  order: ["text"],
+};
+
 export const fieldManifestSchema = z.object({
   type: z.enum(FIELD_TYPES),
   label: z.string().min(1).max(100),
@@ -153,6 +162,15 @@ export const fieldManifestSchema = z.object({
   to: z.string().max(80).optional(),
   many: z.boolean().optional(),
   expression: z.string().max(2000).optional(),
+  // How a value reads to a person (ADR 0023, amended 2026-11-30): a number field holding minutes
+  // after midnight shows as a clock time (`timeOfDay`), one holding 1 Monday to 7 Sunday as the
+  // day's name (`weekday`); a text field holding an order's id shows as a link to the order
+  // (`order`). Storage, validation and filters are the type's, unchanged.
+  format: z.enum(FIELD_FORMATS).optional(),
+  // The host's own bookkeeping (a key, a hash, an id it chose): never shown on the admin's
+  // generic record pages, lists or forms (ADR 0023, amended 2026-11-30). Operations, MCP and a
+  // pack's blocks still read it.
+  internal: z.boolean().optional(),
   // Number fields' bounds (stage 41).
   min: z.number().finite().optional(),
   max: z.number().finite().optional(),
@@ -1717,6 +1735,18 @@ export function validateManifest(
       }
       if (field.readOnly && field.required) {
         contract(`${path}.readOnly`, "A read-only field is set by the host and cannot be required");
+      }
+      if (field.format !== undefined && !FORMAT_TYPES[field.format].includes(field.type)) {
+        contract(
+          `${path}.format`,
+          `The ${field.format} format is for ${FORMAT_TYPES[field.format].join(" or ")} fields`,
+        );
+      }
+      if (field.internal && field.required) {
+        contract(
+          `${path}.internal`,
+          "An internal field cannot be required: no form shows it to fill in",
+        );
       }
       checkDocumentField(path, name, field, fields, known, contract);
       if (["number", "currency", "percent"].includes(field.type)) {

@@ -146,7 +146,8 @@ A course of lessons a studio sells: its outline, price, trailer and cover.
         "holder": "order.person",
         "course": "item",
         "order": "order",
-        "code": "code"
+        "code": "code",
+        "title": "line.title"
       },
       "void": "void"
     }
@@ -261,7 +262,8 @@ A fixed set of courses sold together at one price.
         "holder": "order.person",
         "bundle": "item",
         "order": "order",
-        "code": "code"
+        "code": "code",
+        "title": "line.title"
       },
       "void": "void"
     }
@@ -343,7 +345,7 @@ A student's access to a course or a bundle: bought (granted by a paid order), gi
 |  |  |
 | --- | --- |
 | Plural | Enrolments |
-| Title field | `code` |
+| Title field | `title` |
 | Listed in | main |
 | Behaviours | [`states`](/reference/behaviours/#states), [`agreements`](/reference/behaviours/#agreements), [`customer`](/reference/behaviours/#customer) |
 | Indexes | `holder`; `course`; `bundle`; `order` |
@@ -352,6 +354,7 @@ A student's access to a course or a bundle: bought (granted by a paid order), gi
 
 | Field | Type | Label | Required | Details | Description |
 | --- | --- | --- | --- | --- | --- |
+| `title` | `text` | Name |   |   |   |
 | `code` | `text` | Code |   | read-only |   |
 | `holder` | `relation` | Student |   | to `person` |   |
 | `course` | `relation` | Course |   | to `courses.course` |   |

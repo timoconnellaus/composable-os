@@ -8,8 +8,16 @@ import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { PencilIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
+import { HrefLink } from "#/components/href-link";
+import { useEditingScreen } from "#/components/screens/screens";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
-import { type FieldInfo, fieldsByExtension, useObjectInfo } from "#/lib/schema";
+import {
+  type FieldInfo,
+  fieldsByExtension,
+  recordErrorMessage,
+  recordHref,
+  useObjectInfo,
+} from "#/lib/schema";
 import { FieldDisplay, FieldEditor } from "./field-widgets.tsx";
 
 export interface FieldsCardProps {
@@ -27,11 +35,15 @@ export function FieldsCard({
   title,
   object,
   id,
-  fields,
+  fields: declared,
   values,
   readOnly,
   testId,
 }: FieldsCardProps) {
+  // The host's own bookkeeping (a key, a hash) is never shown (U14).
+  const fields = declared.filter((f) => !f.internal);
+  const editor = useEditingScreen(object);
+  const { object: info } = useObjectInfo(object);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<Record<string, unknown>>({});
   const update = useOpMutation("record.update", { invalidates: ["record.", "schema."] });
@@ -54,7 +66,7 @@ export function FieldsCard({
         await update.mutateAsync({ object, id, values: changed });
         toast.success("Saved");
       } catch (error) {
-        toast.error(errorMessage(error));
+        toast.error(info ? recordErrorMessage(error, info) : errorMessage(error));
         return;
       }
     }
@@ -102,6 +114,19 @@ export function FieldsCard({
                 <dt className="text-muted-foreground">{field.label}</dt>
                 <dd className="min-w-0 truncate" data-field={field.name}>
                   <FieldDisplay field={field} value={values[field.name]} />
+                  {field.fieldType === "document" && editor && (
+                    <HrefLink
+                      href={
+                        "tab" in editor
+                          ? `${recordHref(object, id)}?tab=${encodeURIComponent(editor.tab)}`
+                          : editor.route
+                      }
+                      className="ml-2 text-primary hover:underline"
+                      data-testid={`open-editor-${field.name}`}
+                    >
+                      Open in {editor.label}
+                    </HrefLink>
+                  )}
                 </dd>
               </div>
             ))}
@@ -126,7 +151,9 @@ export function ExtensionFieldsCards({
   readOnly?: boolean;
 }) {
   const { object: info } = useObjectInfo(object);
-  const groups = info ? fieldsByExtension(info) : [];
+  const groups = info
+    ? fieldsByExtension(info).filter(([, fields]) => fields.some((f) => !f.internal))
+    : [];
   const record = useOp("record.get", { object, id }, { enabled: groups.length > 0 });
   if (!groups.length) return null;
   if (record.isPending) return <Skeleton className="h-24 w-full" />;

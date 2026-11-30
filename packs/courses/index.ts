@@ -170,7 +170,13 @@ export default defineExtension({
         finance: { category: { key: "courses", label: "Courses" }, earned: "at_sale" },
         grants: {
           object: "enrolment",
-          set: { holder: "order.person", course: "item", order: "order", code: "code" },
+          set: {
+            holder: "order.person",
+            course: "item",
+            order: "order",
+            code: "code",
+            title: "line.title",
+          },
           void: "void",
         },
       },
@@ -231,7 +237,13 @@ export default defineExtension({
         finance: { category: { key: "courses", label: "Courses" }, earned: "at_sale" },
         grants: {
           object: "enrolment",
-          set: { holder: "order.person", bundle: "item", order: "order", code: "code" },
+          set: {
+            holder: "order.person",
+            bundle: "item",
+            order: "order",
+            code: "code",
+            title: "line.title",
+          },
           void: "void",
         },
       },
@@ -276,14 +288,18 @@ export default defineExtension({
       label: "Enrolment",
       plural: "Enrolments",
       icon: "badge-check",
-      titleField: "code",
+      // Named after its course or bundle (U14): the grant copies the line's title, and one made
+      // by staff or an import is named by `titleDefault`. The code is the host's own.
+      titleField: "title",
+      titleDefault: { from: ["course", "bundle"] },
       description:
         "A student's access to a course or a bundle: bought (granted by a paid order), given by " +
         "staff, or imported. Voided when its order is refunded in full.",
       navigation: "main",
       navigationOrder: 17,
       fields: {
-        code: { type: "text", label: "Code", readOnly: true },
+        title: { type: "text", label: "Name" },
+        code: { type: "text", label: "Code", readOnly: true, internal: true },
         holder: { type: "relation", label: "Student", to: "person" },
         course: { type: "relation", label: "Course", to: "courses.course" },
         bundle: { type: "relation", label: "Bundle", to: "courses.bundle" },
@@ -291,6 +307,7 @@ export default defineExtension({
         order: {
           type: "text",
           label: "Order",
+          format: "order",
           readOnly: true,
           description: "The order that granted this enrolment, set by the host.",
         },

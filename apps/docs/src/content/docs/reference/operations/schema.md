@@ -45,6 +45,7 @@ List every object in the field registry (core objects and extension objects) wit
 | `objects[].fields[].filterable` | boolean | yes |   |   |
 | `objects[].fields[].sortable` | boolean | yes |   |   |
 | `objects[].fields[].readOnly` | boolean | yes |   |   |
+| `objects[].fields[].internal` | boolean | yes |   |   |
 | `objects[].fields[].required` | boolean | yes |   |   |
 | `objects[].fields[].track` | boolean | yes |   |   |
 | `objects[].fields[].extension` | string or null | yes |   |   |

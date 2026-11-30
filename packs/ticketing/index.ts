@@ -273,6 +273,7 @@ export default defineExtension({
         order: {
           type: "text",
           label: "Order",
+          format: "order",
           readOnly: true,
           description: "The order that granted this ticket, set by the host.",
         },

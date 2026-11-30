@@ -10,6 +10,7 @@ import { cn } from "@composable-os/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { FieldDisplay } from "#/components/fields/field-widgets";
+import { useRecordName } from "#/components/record/record-name";
 import { listOperationOf } from "#/lib/count";
 import { formatDate, formatDateTime, initials } from "#/lib/format";
 import { callOp, OperationCallError } from "#/lib/operations";
@@ -119,15 +120,16 @@ export function choiceLabel(field: FieldInfo, value: string | null): string {
 
 /** A record's page, or null when the object has none (tasks, activities). */
 export function RecordTitleLink({
-  object,
+  info,
   record,
   className,
 }: {
-  object: string;
+  info: ObjectInfo;
   record: ViewRecord;
   className?: string;
 }) {
-  const title = record.title || (record.values.title as string | undefined) || "(untitled)";
+  const object = info.name;
+  const title = useRecordName(info, record);
   const cls = cn("font-medium hover:underline", className);
   if (object === "person") {
     return (
@@ -191,10 +193,10 @@ export function RecordCard({
   actions?: ReactNode;
   className?: string;
 } & React.HTMLAttributes<HTMLDivElement>) {
-  const title = record.title || (record.values.title as string | undefined) || "(untitled)";
+  const title = useRecordName(info, record);
   const shown = fields
     .map((name) => info.fields.find((f) => f.name === name))
-    .filter((f): f is FieldInfo => Boolean(f) && f?.name !== info.titleField);
+    .filter((f): f is FieldInfo => Boolean(f) && f?.name !== info.titleField && !f?.internal);
   return (
     <div
       className={cn(
@@ -212,7 +214,7 @@ export function RecordCard({
             <AvatarFallback className="text-[10px]">{initials(title)}</AvatarFallback>
           </Avatar>
         )}
-        <RecordTitleLink object={info.name} record={record} className="min-w-0 flex-1 truncate" />
+        <RecordTitleLink info={info} record={record} className="min-w-0 flex-1 truncate" />
         {actions}
       </div>
       {!compact &&

@@ -44,7 +44,8 @@ export function toObjectDefinition(info: ObjectInfo): ObjectDefinition {
     type: f.type as FieldType,
     ...(f.enumValues ? { enumValues: f.enumValues } : {}),
     ...(f.multi ? { related: { from: "", link: "", column: "" } } : { column: f.name }),
-    filterable: f.filterable,
+    // The host's own bookkeeping is never offered as a filter (U14).
+    filterable: f.filterable && !f.internal,
     sortable: f.sortable,
     ...(f.track ? { track: "timeline" as const } : {}),
     ...(f.extension ? { extension: f.extension } : {}),
@@ -99,4 +100,19 @@ export function recordHref(object: string, id: string): string {
     default:
       return `/x/${object}/${id}`;
   }
+}
+
+/**
+ * An error from writing a record of `info`, in the person's terms (U19): the host names a field
+ * as `<object>.<field>` (for the assistant and MCP clients), which a person reads as its label.
+ */
+export function recordErrorMessage(error: unknown, info: ObjectInfo): string {
+  const message = error instanceof Error ? error.message : "Something went wrong";
+  const prefix = `${info.name}.`;
+  let out = message;
+  for (const field of [...info.fields].sort((a, b) => b.name.length - a.name.length)) {
+    out = out.replaceAll(`${prefix}${field.name}`, field.label);
+  }
+  // "Ticket type is required": say what to do about it.
+  return /^[^.]+ is required$/.test(out) ? `${out}. Fill it in, then save again.` : out;
 }

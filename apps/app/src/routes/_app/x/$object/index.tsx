@@ -26,6 +26,7 @@ import { RecordImportDialog } from "#/components/import/record-import-dialog";
 import { PageCount, PageLayout } from "#/components/layout/page-layout";
 import { AssignByRules } from "#/components/list/assign-by-rules";
 import { exportListCsv } from "#/components/list/export-csv";
+import { RecordName } from "#/components/record/record-name";
 import { ObjectViewBody, scrollFor, ViewTypeSwitcher } from "#/components/views/object-views";
 import { SavedViewsMenu } from "#/components/views/saved-views-menu";
 import {
@@ -61,8 +62,8 @@ function ExtensionListPage() {
       <PageLayout title="Not found">
         <EmptyState
           icon={BoxIcon}
-          title="No such object"
-          description={`${name} is not an object here. Its extension may have been removed.`}
+          title="This page isn’t here"
+          description="What it listed may belong to an extension that was removed. Choose another page from the menu."
         />
       </PageLayout>
     );
@@ -80,11 +81,12 @@ function ObjectList({ info }: { info: ObjectInfo }) {
   );
   const available = useMemo(
     () => [
-      ...definition.fields.filter((f) => f.extension).map((f) => f.name),
+      // The host's own bookkeeping (internal fields) is never a column (U14).
+      ...info.fields.filter((f) => f.extension && !f.internal).map((f) => f.name),
       "createdAt",
       "updatedAt",
     ],
-    [definition],
+    [info],
   );
   const defaults: ViewDefaults = useMemo(
     () => ({ sort: definition.defaultSort, columns: available.slice(0, 6) }),
@@ -148,7 +150,10 @@ function ObjectList({ info }: { info: ObjectInfo }) {
         params={{ object: info.name, id: row.id }}
         className="font-medium hover:underline"
       >
-        {String(row[titleField] ?? row.title ?? "(untitled)")}
+        <RecordName
+          info={info}
+          record={{ title: (row[titleField] ?? row.title) as string | null, values: row }}
+        />
       </Link>
     );
     return cells;

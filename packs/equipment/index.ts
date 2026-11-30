@@ -296,6 +296,7 @@ export default defineExtension({
           type: "text",
           label: "Report key",
           readOnly: true,
+          internal: true,
           description:
             "Set by the report: the same report again, or a retry, finds this fault while it is open.",
         },

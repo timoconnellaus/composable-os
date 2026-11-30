@@ -678,9 +678,11 @@ export default defineExtension({
         // payment is verified (`sellable.moves.guest`: the host keeps it set in every other state).
         person: { type: "relation", label: "Person", to: "person" },
         state: { type: "select", label: "State", track: "timeline", options: BOOKING_STATES },
+        // The holder's id: the host's to choose and read, never shown on a generic page (U14).
         holder: {
           type: "text",
           label: "Paid from",
+          internal: true,
           description:
             "The membership or pass the booking spent a use of (its id). Left empty, the host " +
             "chooses the one whose use would lapse first.",
@@ -700,12 +702,14 @@ export default defineExtension({
         weekday: {
           type: "number",
           label: "Weekday",
+          format: "weekday",
           readOnly: true,
           description: "The class's local weekday (1 Monday to 7 Sunday), set by the host.",
         },
         minute: {
           type: "number",
-          label: "Local minute",
+          label: "Local start time",
+          format: "timeOfDay",
           readOnly: true,
           description: "The class's local start, in minutes after midnight, set by the host.",
         },
@@ -727,6 +731,7 @@ export default defineExtension({
         dropInOrder: {
           type: "text",
           label: "Drop-in order",
+          format: "order",
           readOnly: true,
           description: "The order that pays for this drop-in, set by the host.",
         },
@@ -1171,9 +1176,11 @@ export default defineExtension({
           track: "timeline",
           options: APPOINTMENT_STATES,
         },
+        // The holder's id: the host's to choose and read, never shown on a generic page (U14).
         holder: {
           type: "text",
           label: "Paid from",
+          internal: true,
           description:
             "The pass or membership the appointment spent a session of (its id). Left empty, the " +
             "host chooses the one whose session would lapse first.",
@@ -1183,17 +1190,20 @@ export default defineExtension({
           type: "text",
           label: "Service (for passes)",
           readOnly: true,
+          internal: true,
           description: "The service, copied by the host: what a pass's services are compared with.",
         },
         weekday: {
           type: "number",
           label: "Weekday",
+          format: "weekday",
           readOnly: true,
           description: "The local weekday (1 Monday to 7 Sunday), set by the host.",
         },
         minute: {
           type: "number",
-          label: "Local minute",
+          label: "Local start time",
+          format: "timeOfDay",
           readOnly: true,
           description: "The local start, in minutes after midnight, set by the host.",
         },

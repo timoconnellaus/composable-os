@@ -417,6 +417,7 @@ export default defineExtension({
         order: {
           type: "text",
           label: "Order",
+          format: "order",
           readOnly: true,
           description: "The order that granted it, set by the host.",
         },
