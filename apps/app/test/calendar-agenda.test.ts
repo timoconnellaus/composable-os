@@ -1,0 +1,26 @@
+// The calendar's agenda lists from today on, including a date-only value of today in a datetime
+// field (a task's due date). workerd's clock is UTC, where an ISO bound alone dropped it: the
+// views-dashboards e2e failed on the last day of a month, when its task ends on today.
+import { describe, expect, it } from "vitest";
+import { agendaBound, onOrAfterDay } from "../src/components/views/calendar-view.tsx";
+
+describe("the agenda's bound", () => {
+  const start = new Date(2026, 10, 30); // local midnight, 30 November
+
+  it("lets in today's date-only value in a datetime field", () => {
+    const bound = agendaBound(start, "datetime");
+    expect("2026-11-30" >= bound).toBe(true);
+    expect(onOrAfterDay("2026-11-30", "2026-11-30")).toBe(true);
+  });
+
+  it("keeps a date field's bound as the day", () => {
+    expect(agendaBound(start, "date")).toBe("2026-11-30");
+  });
+
+  it("drops what falls before today once loaded", () => {
+    expect(onOrAfterDay("2026-11-29", "2026-11-30")).toBe(false);
+    expect(onOrAfterDay(new Date(2026, 10, 29, 23).toISOString(), "2026-11-30")).toBe(false);
+    expect(onOrAfterDay(new Date(2026, 10, 30, 1).toISOString(), "2026-11-30")).toBe(true);
+    expect(onOrAfterDay(null, "2026-11-30")).toBe(false);
+  });
+});
