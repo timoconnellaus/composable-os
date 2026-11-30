@@ -88,10 +88,15 @@ on:
         description: fleet install and client add only, a location hint (oc, apac, wnam, enam, weur, eeur), or empty
         default: ""
       ai:
-        description: fleet install only, AI at the first install (as-installed passes nothing, for a re-run)
+        description: fleet install only, AI at the first install, or on to turn it on by a re-run (never off once on); as-installed passes nothing
         type: choice
         default: as-installed
         options: [as-installed, "off", "on"]
+      model_roles:
+        description: fleet install and upgrade only, every client's model roles (a preset; needs AI on); as-installed passes nothing
+        type: choice
+        default: as-installed
+        options: [as-installed, default, workers-deepseek-flash]
       settings:
         description: client add only, client settings as NAME=VALUE separated by spaces; COS_PACKS is required (COS_PACKS=ticketing; COS_PACKS= for base records only; never *)
         default: ""
@@ -151,6 +156,7 @@ jobs:
           OP_ZONE: ${{ inputs.zone }}
           OP_LOCATION: ${{ inputs.location }}
           OP_AI: ${{ inputs.ai }}
+          OP_MODEL_ROLES: ${{ inputs.model_roles }}
           OP_SETTINGS: ${{ inputs.settings }}
           OP_HOSTNAME: ${{ inputs.hostname }}
           OP_SENDER_DOMAIN: ${{ inputs.sender_domain }}
@@ -230,6 +236,7 @@ jobs:
           OP_ZONE: ${{ inputs.zone }}
           OP_LOCATION: ${{ inputs.location }}
           OP_AI: ${{ inputs.ai }}
+          OP_MODEL_ROLES: ${{ inputs.model_roles }}
           OP_SETTINGS: ${{ inputs.settings }}
           OP_HOSTNAME: ${{ inputs.hostname }}
           OP_SENDER_DOMAIN: ${{ inputs.sender_domain }}
