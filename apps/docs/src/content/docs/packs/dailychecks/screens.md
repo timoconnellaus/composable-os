@@ -6,14 +6,14 @@ sidebar:
 editUrl: false
 ---
 
-Screens a shipped pack declares are built into the admin and shown to whoever could call every tool in `opens`. Blocks are the pack's screens for client apps, copied with `cos add`.
+Screens a shipped pack declares are built into the admin and shown to whoever could call every tool in `opens`. A screen suggests the place of the menu it goes in by a key packs share. Blocks are the pack's screens for client apps, copied with `cos add`.
 
 ## Staff screens
 
-| Screen | Label | Block | Navigation | Opens | On a record |
+| Screen | Label | Block | Suggested place | Opens | On a record |
 | --- | --- | --- | --- | --- | --- |
-| `today` | Today's checklists | [dailychecks-today](/reference/blocks/dailychecks-today/) (`TodaysChecklists`) | Checklists, 10 | [today](/packs/dailychecks/tools/#today), [tick](/packs/dailychecks/tools/#tick) |   |
-| `history` | Checklist history | [dailychecks-history](/reference/blocks/dailychecks-history/) (`ChecklistHistory`) | Checklists, 20 | [history](/packs/dailychecks/tools/#history) |   |
+| `today` | Today's checklists | [dailychecks-today](/reference/blocks/dailychecks-today/) (`TodaysChecklists`) | `team`, 150 | [today](/packs/dailychecks/tools/#today), [tick](/packs/dailychecks/tools/#tick) |   |
+| `history` | Checklist history | [dailychecks-history](/reference/blocks/dailychecks-history/) (`ChecklistHistory`) | `team`, 160 | [history](/packs/dailychecks/tools/#history) |   |
 
 ## Blocks
 

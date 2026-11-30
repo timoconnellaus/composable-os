@@ -417,7 +417,7 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
 - **Leads** ([ADR 0246](adr/0246-leads-as-an-extension-and-assignment-rules-in-core.md)) is built on
   the public contract like Deals. A relation to `deals.deal` refuses the install where Deals is
   missing. Conversion is a tool making several CRM calls, written to be run again. The contract
-  keys it added are general: `owner`, `navigationOrder`, `requireOneOf`, `titleDefault`, field
+  keys it added are general: `owner`, `requireOneOf`, `titleDefault`, field
   `default`, `defaultSetting` and `editableOptions`, tool `recordAction`, automation `enabled`.
 - **Assignment rules** (`packages/core/src/assignment`, ADR 0246) are core, because they apply to
   people and organisations too and must set the owner in the create's own insert. Every create path
@@ -440,7 +440,8 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   searches more, chosen ones as chips; on a record form an admin adds to a field with
   `editableOptions` from its picker with `fieldOptions.add`; `docs/ui-rules.md` U4, U5), extension
   fields on core record pages, Settings → Extensions, set-up objects (`navigation: "settings"`,
-  e.g. pipelines) under Settings, and Settings → General (the
+  e.g. pipelines) under Settings, an object's list in the menu only when it suggests a place
+  (`place`, ADR 1000), and Settings → General (the
   base currency, [ADR 0101](adr/0101-base-currency.md)).
 - **Shipped views and dashboards** ([ADR 0103](adr/0103-shipped-views-dashboards-and-relative-filters.md)):
   `view.list` adds active extensions' `views` (read-only, `vw_x_…`) and `dashboard.*` their
@@ -3258,9 +3259,9 @@ gym's training, requires Bookings; Bookings requires nothing). Courses still req
 until its session lesson is optional (stage 78 step 6); the tier is not yet declared or checked.
 
 **Screens in the admin** (stage 47, [ADR 0660](adr/0660-pack-screens-in-the-admin.md)): a shipped
-pack declares its staff screens (`screens` in its manifest: label, web block and export, `nav`,
-the tools in `opens` that gate it, and `record` for a tab on a record page); a runtime extension
-declaring any is refused. `apps/app/screens-plugin.ts` reads every pack's declaration at build
+pack declares its staff screens (`screens` in its manifest: label, web block and export, the
+`place` it suggests, the tools in `opens` that gate it, and `record` for a tab on a record page);
+a runtime extension declaring any is refused. `apps/app/screens-plugin.ts` reads every pack's declaration at build
 time and emits `virtual:cos-screens`, one lazy chunk per screen (a missing block or export fails
 the build; the server's build holds none), so the admin's source names no pack. The core read
 `screens.mine` answers which screens the caller may open (the pack active and shipped, and the
@@ -3275,6 +3276,20 @@ every other server function and `/api/*` route refuses it, and MCP holds it to i
 (ADR 0436). `/s/<pack>/<screen>?record=<id>` opens a record screen on that record, and the small
 shell sends a record's page (`/x/<object>/<id>`, a notice's link) to the record screen listed for
 it on that object (ADR 0708).
+
+**Places** (stage 79, [ADR 1000](adr/1000-places-and-presets-how-a-business-sees-the-admin.md);
+step 2 of 14 built): a pack offers and suggests, and names no menu section of its own. A screen
+and an object's list each suggest a place by a neutral key packs share (`place: { key, order }`:
+`bookings`, `people`, `sales`, `payments`, `courses`, `events`, `shop`, `team`, `equipment`,
+`website`; a domain pack may bring its own, as Programs' `programs`), an object with no place is
+reached by links and search only, and a pack's settings name the place they are about
+(`settingsPlace`). The contract check refuses what this replaced (`nav` on a screen,
+`navigation: "main"` and `navigationOrder` on an object) by name. `screens.mine` and
+`schema.objects` carry the suggestion (`place`), and a screen's placement is not part of its gate
+fingerprint. Until a preset decides the menu (`packages/presets` and `places.mine`, not built),
+the admin's sidebar and the fixed-role shell show one section per suggested place
+(`components/screens/places-nav.tsx`, `placeGroups`), headed by the key's words (`placeLabel`),
+after the core entries.
 
 **Today items** (stage 60, [ADR 0870](adr/0870-todays-items-and-the-today-items-declaration.md)): a
 shipped pack declares the numbers it adds to the owner's Today (`todayItems` in its manifest: a

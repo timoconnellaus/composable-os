@@ -16,7 +16,8 @@ A membership paid every month: unlimited classes, or a number a week or a month,
 | --- | --- |
 | Plural | Membership plans |
 | Title field | `title` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `people`, position 30 |
 | Behaviours | [`public`](/reference/behaviours/#public), [`sellable`](/reference/behaviours/#sellable), [`agreements`](/reference/behaviours/#agreements) |
 
 ### Fields
@@ -149,7 +150,8 @@ A member's membership: granted by the host when their subscription to a plan sta
 | --- | --- |
 | Plural | Memberships |
 | Title field | `title` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `people`, position 31 |
 | Behaviours | [`states`](/reference/behaviours/#states), [`customer`](/reference/behaviours/#customer), [`allowance`](/reference/behaviours/#allowance) |
 | Indexes | `person`; `plan`; `subscription`; `status` |
 
@@ -371,7 +373,8 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
 | --- | --- |
 | Plural | Pass types |
 | Title field | `title` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `people`, position 32 |
 | Behaviours | [`public`](/reference/behaviours/#public), [`sellable`](/reference/behaviours/#sellable), [`agreements`](/reference/behaviours/#agreements) |
 
 ### Fields
@@ -486,7 +489,8 @@ A member's pass: granted by a paid order (or given by staff), with its classes a
 | --- | --- |
 | Plural | Passes |
 | Title field | `title` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `people`, position 33 |
 | Behaviours | [`states`](/reference/behaviours/#states), [`agreements`](/reference/behaviours/#agreements), [`customer`](/reference/behaviours/#customer), [`allowance`](/reference/behaviours/#allowance) |
 | Indexes | `person`; `passtype`; `order`; `status` |
 

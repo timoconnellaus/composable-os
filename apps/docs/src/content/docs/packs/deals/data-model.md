@@ -16,7 +16,8 @@ A sales process: an ordered set of stages deals move through.
 | --- | --- |
 | Plural | Pipelines |
 | Title field | `name` |
-| Listed in | settings |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `sales` |
 | Indexes | `position` |
 
 ### Fields
@@ -35,7 +36,8 @@ One step of a pipeline: its order, whether deals in it are open, won or lost, th
 | --- | --- |
 | Plural | Stages |
 | Title field | `name` |
-| Listed in | settings |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `sales` |
 | Indexes | `pipeline, position` |
 
 ### Fields
@@ -61,7 +63,8 @@ A potential sale moving through a pipeline.
 | --- | --- |
 | Plural | Deals |
 | Title field | `name` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `sales`, position 20 |
 | Behaviours | [`stages`](/reference/behaviours/#stages) |
 | Indexes | `stage`; `pipeline, status`; `status, expectedClose`; `status, closedAt`; `organisation`; `owner, status`; `status, updatedAt` |
 | Owner field | `owner` |
@@ -136,7 +139,7 @@ A person involved in a deal, and their role in it.
 | --- | --- |
 | Plural | Deal participants |
 | Title field | `role` |
-| Listed in | none |
+| Listed in | no menu: reached by links and search |
 | Indexes | `deal`; `person` |
 
 ### Fields

@@ -16,7 +16,8 @@ Inbound interest: a person and/or organisation who may buy, with a status, a sou
 | --- | --- |
 | Plural | Leads |
 | Title field | `name` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `sales`, position 10 |
 | Indexes | `owner, status`; `status, createdAt`; `person`; `organisation` |
 | Owner field | `owner` |
 

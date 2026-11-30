@@ -90229,6 +90229,31 @@
                     "additionalProperties": false
                   }
                 },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "order": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "order"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "navigation": {
                   "type": "string",
                   "enum": [
@@ -90418,6 +90443,7 @@
                 "description",
                 "view",
                 "fields",
+                "place",
                 "navigation",
                 "stages",
                 "capacity",
@@ -90442,7 +90468,7 @@
     },
     {
       "name": "screens.mine",
-      "description": "The staff screens of the installed packs the signed-in person may open in the admin: each one's pack, key, label, where it sits in the navigation, its route, and the object whose record page shows it as a tab. A screen is listed only when the person could call every tool that gates it. Empty for anyone but a person. Read-only.",
+      "description": "The staff screens of the installed packs the signed-in person may open in the admin: each one's pack, key, label, the place it is suggested for, its route, and the object whose record page shows it as a tab. A screen is listed only when the person could call every tool that gates it. Empty for anyone but a person. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -90468,6 +90494,31 @@
                 },
                 "label": {
                   "type": "string"
+                },
+                "place": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "order": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "order"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "nav": {
                   "anyOf": [
@@ -90531,6 +90582,7 @@
                 "pack",
                 "key",
                 "label",
+                "place",
                 "nav",
                 "route",
                 "record",

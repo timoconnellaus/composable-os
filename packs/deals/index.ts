@@ -69,6 +69,7 @@ export default defineExtension({
       titleField: "name",
       description: "A sales process: an ordered set of stages deals move through.",
       navigation: "settings",
+      place: { key: "sales" },
       fields: {
         name: { type: "text", label: "Name", required: true },
         position: { type: "number", label: "Order" },
@@ -89,6 +90,7 @@ export default defineExtension({
         "One step of a pipeline: its order, whether deals in it are open, won or lost, the " +
         "default probability, and the deal fields required to enter it (stage rules).",
       navigation: "settings",
+      place: { key: "sales" },
       fields: {
         name: { type: "text", label: "Name", required: true },
         pipeline: { type: "relation", label: "Pipeline", to: "deals.pipeline", required: true },
@@ -141,7 +143,7 @@ export default defineExtension({
       description: "A potential sale moving through a pipeline.",
       // The deal's owner, which assignment rules set for deals created without one (ADR 0246).
       owner: "owner",
-      navigationOrder: 20,
+      place: { key: "sales", order: 20 },
       fields: {
         name: { type: "text", label: "Name", required: true },
         value: {
@@ -387,6 +389,7 @@ export default defineExtension({
       },
     },
   },
+  settingsPlace: "sales",
   settings: {
     defaultPipeline: {
       type: "text",

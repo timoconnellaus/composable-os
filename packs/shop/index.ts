@@ -108,8 +108,7 @@ export default defineExtension({
       description:
         "A thing in the shop (a club hoodie, a protein bar), with its pictures and where it is " +
         "sold. What is bought and counted is its variants: an item with one version has one.",
-      navigation: "main",
-      navigationOrder: 10,
+      place: { key: "shop", order: 10 },
       fields: {
         name: { type: "text", label: "Name", required: true },
         slug: { type: "slug", label: "Address" },
@@ -194,8 +193,7 @@ export default defineExtension({
       description:
         "One version of an item that is bought and counted (large, black), with its price, " +
         "stock, reorder level and usual supplier.",
-      navigation: "main",
-      navigationOrder: 11,
+      place: { key: "shop", order: 11 },
       fields: {
         // Pointing a variant at another item changes where it is sold and whether the public
         // sees it (its item's published state), so an AI's change of it waits for a person.
@@ -311,6 +309,7 @@ export default defineExtension({
         "A way an order's goods reach the buyer: posted, collected, or taken now at the gym. Its " +
         "price is the host's postage; a paid post or collect order gets a shipment to pack.",
       navigation: "settings",
+      place: { key: "shop" },
       fields: {
         name: { type: "text", label: "Name", required: true },
         kind: {
@@ -410,8 +409,7 @@ export default defineExtension({
       description:
         "What a paid order to post or collect gives staff to do: pack it, then send it or have it " +
         "ready to collect. Made by the host when the order is paid; the buyer sees their own.",
-      navigation: "main",
-      navigationOrder: 12,
+      place: { key: "shop", order: 12 },
       fields: {
         name: { type: "text", label: "Name", required: true },
         order: {
@@ -568,6 +566,7 @@ export default defineExtension({
       order: 40,
     },
   },
+  settingsPlace: "shop",
   settings: {
     // The host keeps no home country (ADR 0682): a new post option posts to this one.
     country: {

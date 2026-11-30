@@ -6,11 +6,11 @@ sidebar:
 editUrl: false
 ---
 
-Screens a shipped pack declares are built into the admin and shown to whoever could call every tool in `opens`. Blocks are the pack's screens for client apps, copied with `cos add`.
+Screens a shipped pack declares are built into the admin and shown to whoever could call every tool in `opens`. A screen suggests the place of the menu it goes in by a key packs share. Blocks are the pack's screens for client apps, copied with `cos add`.
 
 ## Staff screens
 
-| Screen | Label | Block | Navigation | Opens | On a record |
+| Screen | Label | Block | Suggested place | Opens | On a record |
 | --- | --- | --- | --- | --- | --- |
 | `holdings` | Memberships | [memberships-staff-holdings](/reference/blocks/memberships-staff-holdings/) (`PersonMemberships`) |   | [holdings](/packs/memberships/tools/#holdings), [givePass](/packs/memberships/tools/#givepass) | `person` |
 

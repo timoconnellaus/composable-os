@@ -159,7 +159,7 @@ test("a member reads and confirms what is theirs to read, and the owner sees who
     const id = await publishedProcedure(page, title, ["member"], unique("incident"));
 
     // The member: To read, from the admin's navigation.
-    await openScreen(member.page, "Knowledge", "To read");
+    await openScreen(member.page, "team", "To read");
     const toRead = member.page.getByRole("region", { name: "To read" });
     await toRead.getByRole("button", { name: `Read ${title}` }).click();
     const reader = member.page.getByRole("article", { name: title });
@@ -179,7 +179,7 @@ test("a member reads and confirms what is theirs to read, and the owner sees who
     ).toBeVisible();
 
     // The owner: Read status, who has confirmed this version and who has not.
-    await openScreen(page, "Knowledge", "Read status");
+    await openScreen(page, "team", "Read status");
     await page.getByRole("button", { name: `Who has read ${title}` }).click();
     await waitForScreen(page);
     const table = page.getByRole("table", { name: `Who has read ${title}` });
@@ -247,11 +247,14 @@ test("a coach follows the notice's link from their small shell, reads and confir
     const watch = watchRefusals(coach.page);
     await open(coach.page, "/");
     await expect(coach.page.locator('[data-shell="fixed-role"]')).toBeVisible();
-    const knowledge = coach.page.getByTestId("screens-nav-Knowledge").getByRole("link");
-    await expect(knowledge).toHaveText(["Procedures", "To read"]);
+    // Knowledge's screens for a coach, in the place they suggest (beside what else suggests it).
+    const team = coach.page.getByTestId("place-nav-team").getByRole("link");
+    await expect(team.filter({ hasText: /^Procedures$/ })).toHaveCount(1);
+    await expect(team.filter({ hasText: /^To read$/ })).toHaveCount(1);
+    await expect(team.filter({ hasText: /^Read status$/ })).toHaveCount(0);
 
     // The list groups it under its section's name, which came with the procedure.
-    await openScreen(coach.page, "Knowledge", "Procedures");
+    await openScreen(coach.page, "team", "Procedures");
     await expect(
       coach.page.getByRole("region", { name: sectionName }).getByRole("button", {
         name: `Open ${title}`,
@@ -274,7 +277,7 @@ test("a coach follows the notice's link from their small shell, reads and confir
     await expect(reader.getByRole("status")).toContainText("Confirmed");
 
     // Nothing of it left to read.
-    await openScreen(coach.page, "Knowledge", "To read");
+    await openScreen(coach.page, "team", "To read");
     const toRead = coach.page.getByRole("region", { name: "To read" });
     await expect(toRead.getByRole("button", { name: `Read ${title}` })).toHaveCount(0);
 
@@ -290,7 +293,7 @@ test("a coach follows the notice's link from their small shell, reads and confir
       readAgain: true,
     });
     expect(two.version).toBe(2);
-    await openScreen(coach.page, "Knowledge", "To read");
+    await openScreen(coach.page, "team", "To read");
     await toRead.getByRole("button", { name: `Read ${title}` }).click();
     await expect(reader).toContainText("Version 2, published");
 

@@ -204,9 +204,9 @@ step 3. Steps 6, 7 and 11 run in parallel after step 5.
 
 Spec agreed (owner, 2026-11-30). Each build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — The notes and the words
+- **Step 1** — in progress — branch `feat/stage-79-places-contract` — The notes and the words
 
-- **Step 2** — not built — Places in the contract
+- **Step 2** — in progress — branch `feat/stage-79-places-contract` — Places in the contract
 
 - **Step 3** — not built — needs: step 2 — The preset package and its check
 

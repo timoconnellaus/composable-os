@@ -2179,7 +2179,16 @@ export const objectInfoSchema = z.object({
   /** The rec_* view, for query.sql. */
   view: z.string(),
   fields: z.array(fieldInfoSchema),
-  /** Where the UI lists it: main navigation, Settings, or nowhere (ADR 0100). */
+  /**
+   * The place its list is suggested for (ADR 1000): the place's key and the list's position among
+   * what else suggests it. Null: the object is in no menu, reached by links and search only. On a
+   * set-up object (`navigation: "settings"`) it is the place its list sits under in Settings.
+   */
+  place: z.object({ key: z.string(), order: z.number().int() }).nullable(),
+  /**
+   * `settings` for a set-up list (ADR 0100), `main` for a list in the menu (one with a `place`),
+   * else `none`. Derived from `place` since ADR 1000; read `place` for where.
+   */
   navigation: z.enum(["main", "settings", "none"]),
   /** The stage behaviour, when it has one (ADR 0100). */
   stages: z.record(z.string(), z.unknown()).nullable(),
@@ -2214,7 +2223,7 @@ export const objectInfoSchema = z.object({
   timelineLinks: z.array(z.string()),
   /** The owner field assignment rules set (ADR 0246), when the object has one. */
   ownerField: z.string().nullable(),
-  /** Sidebar order among extension objects (lower first). */
+  /** `place.order` (100 with no place). Kept for clients compiled before ADR 1000; read `place`. */
   navigationOrder: z.number(),
   /** The relations an untitled record is named after (ADR 0246), when it has any. */
   titleDefaultFrom: z.array(z.string()),
@@ -2231,7 +2240,8 @@ export function objectInfo(object: ObjectDefinition): ObjectInfo {
     extension: object.extension ?? null,
     description: object.description ?? null,
     view: object.source,
-    navigation: object.navigation ?? "main",
+    place: object.place ? { key: object.place.key, order: object.place.order ?? 100 } : null,
+    navigation: object.navigation === "settings" ? "settings" : object.place ? "main" : "none",
     stages: object.stages ? { ...object.stages } : null,
     capacity: object.capacity
       ? {
@@ -2255,7 +2265,7 @@ export function objectInfo(object: ObjectDefinition): ObjectInfo {
       : null,
     timelineLinks: [...(object.timelineLinks ?? [])],
     ownerField: object.ownerField ?? null,
-    navigationOrder: object.navigationOrder ?? 100,
+    navigationOrder: object.place?.order ?? 100,
     titleDefaultFrom: [...(object.titleDefault?.from ?? [])],
     fields: object.fields.map((f) => ({
       name: f.name,

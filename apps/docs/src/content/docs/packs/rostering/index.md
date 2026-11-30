@@ -75,6 +75,12 @@ The rules are platform behaviour, the screens and duties are the pack's:
 - **The screens are the pack's blocks** over its headless client, declared as staff screens in the
   admin and shown to whoever may open each.
 
+**In the admin's menu** the pack names no section of its own (ADR 1000): its screens (Roster, My
+shifts, Offers, My time off, My calendar, Patterns, Who may do what, Time off, Checklists, Pay) and
+its lists (duty shifts, duty series) suggest the place `team`, which its settings and its set-up
+list (Duties) are about too. The admin's menu shows each suggested place as one section, named by
+the key's words, holding whatever suggests it.
+
 ## Main flows
 
 1. **Set the regular week.** A rosterer makes duties and duty series with their regular person

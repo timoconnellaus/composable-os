@@ -40,12 +40,13 @@ export function isPhone(page: Page): boolean {
 }
 
 /**
- * Opens a shipped pack's staff screen through the admin's own navigation (stage 47): its section
- * (`group`) and its link, as a person does, then waits until the screen has drawn.
+ * Opens a shipped pack's staff screen through the admin's own menu (stage 47): the place it
+ * suggests (`place`, its key: stage 79, ADR 1000) and its link, as a person does, then waits
+ * until the screen has drawn.
  */
-export async function openScreen(page: Page, group: string, label: string): Promise<void> {
+export async function openScreen(page: Page, place: string, label: string): Promise<void> {
   await open(page, "/");
-  const link = page.getByTestId(`screens-nav-${group}`).getByRole("link", {
+  const link = page.getByTestId(`place-nav-${place}`).getByRole("link", {
     name: label,
     exact: true,
   });

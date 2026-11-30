@@ -97,3 +97,20 @@ caller can enter the stage until the host has set it. The refusal names such fie
 carries `setByHost`. Such a fact is written only by the host or a person's own tool, and the
 stages that wait on one are changed only by an admin in person. See
 [ADR 0750](0750-stage-rules-on-host-facts.md).
+
+## Amended 2026-11-30 (stage 79 step 2, [ADR 1000](1000-places-and-presets-how-a-business-sees-the-admin.md))
+An object no longer enters the menu by default.
+- **`place` replaces `navigation: "main"` and `navigationOrder`.** An object suggests the place
+  its list goes in: `place: { key, order? }`, a neutral camelCase place key (`bookings`, `people`,
+  `team`) that packs share and a business's preset maps to its own place, and the list's position
+  among what else suggests that place (default 100). An object with no `place` is in no menu: it
+  is reached by links and by search only.
+- **`navigation` is `settings` or `none`** (the default). A set-up object (`settings`) may name
+  the `place` its list sits under in Settings. `none` with a `place` is refused.
+- **The old keys are refused by name.** The contract check answers `navigation: "main"` and
+  `navigationOrder` with what replaced them, so `cos ext check` and an install say what to write.
+  A definition stored before this (an organisation's own extension) is still read: its list is in
+  no menu until its manifest names a place.
+- **`schema.objects`** gives `place` (`{ key, order }` or null). It still gives `navigation`
+  (`main` now means "has a place") and `navigationOrder` (the place's order), derived, so a client
+  compiled against the API before this reads what it read (ADR 0417).

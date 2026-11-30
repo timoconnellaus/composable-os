@@ -63,7 +63,7 @@ nothing.
   criterion 6's host half).
   No migration.
 
-- **Step 7** — not built — needs: step 3, step 6, stage 47 step 2, stage 47 step 3 — Web Today and the Home choice
+- **Step 7** — superseded — by stage 79 step 8 (Today is always the first screen, ADR 1000; "Set as Home" goes) — Web Today and the Home choice
 
 - **Step 8** — not built — needs: step 3, step 6 — Native blocks `owner-today`, `owner-approvals`
 
@@ -374,8 +374,9 @@ todayItems: {
   line, tap to open the record's native screen if the app has one); "Waiting for you" opens
   `owner-approvals`. Signed in through the staff session (ADR 0455). Query data for money and rows
   `gcTime: 0`, cleared when the app goes to the background (ADR 0629's pattern).
-- **Web (the admin)**: the same cards as a page, `/today`, which a person may choose as Home beside
-  the dashboards; a card opens its pack screen (stage 47) when it declares one, else its rows.
+- **Web (the admin)** (replaced 2026-11-30 by [stage 79](79-places-and-presets.md) step 8: Today
+  is always the first screen, and "Set as Home" goes, ADR 1000): the same cards as a page,
+  `/today`, which a person may choose as Home beside the dashboards; a card opens its pack screen (stage 47) when it declares one, else its rows.
   Works at phone width.
 - **Customer side**: nothing. What a customer needs to act on is stage 48's `me.attention`.
 

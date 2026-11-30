@@ -141,8 +141,13 @@ export interface ObjectDefinition {
   /** Field shown as the record's title. */
   titleField?: string;
   description?: string;
-  /** Extension objects: where the UI lists it (ADR 0100). Default `main`. */
+  /**
+   * Extension objects: `settings` for a set-up list (ADR 0100). `main`, which a definition stored
+   * before ADR 1000 may hold, means nothing now: the menu reads `place`.
+   */
   navigation?: "main" | "settings" | "none";
+  /** Extension objects: the place the list is suggested for (ADR 1000). None: links and search only. */
+  place?: { key: string; order?: number };
   /** Extension objects: relation fields whose records also get this object's timeline posts. */
   timelineLinks?: readonly string[];
   /** Extension objects: the stage behaviour (ADR 0100), with registry (local) field names. */
@@ -235,8 +240,6 @@ export interface ObjectDefinition {
    * organisations, the declared `owner` of an extension object. Assignment rules set it.
    */
   ownerField?: string;
-  /** Extension objects: sidebar position among extension objects (lower first). */
-  navigationOrder?: number;
   /** Extension objects: groups of fields of which a record must have at least one. */
   requireOneOf?: readonly (readonly string[])[];
   /** Extension objects: how a record created without a title is named (ADR 0246). */

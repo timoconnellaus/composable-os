@@ -104,6 +104,10 @@ It requires no other pack.
   (`Sec-Fetch-Site: same-origin`, else its own or a `null` Origin): another site's form, or a page on
   a sibling subdomain, is refused.
 
+**In the admin's menu** the pack names no section of its own (ADR 1000): its lists, Forms and
+Submissions, suggest the place `website`, which its settings are about too. The admin's menu shows
+each suggested place as one section, named by the key's words, holding whatever suggests it.
+
 ## Main flows
 
 1. **Build and publish a form.** Staff create a form, write its questions, open it and publish

@@ -16,7 +16,8 @@ What courses are grouped by in the catalogue: handstands, mobility.
 | --- | --- |
 | Plural | Themes |
 | Title field | `name` |
-| Listed in | settings |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `courses` |
 | Behaviours | [`public`](/reference/behaviours/#public) |
 
 ### Fields
@@ -58,7 +59,8 @@ A course of lessons a studio sells: its outline, price, trailer and cover.
 | --- | --- |
 | Plural | Courses |
 | Title field | `title` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `courses`, position 15 |
 | Behaviours | [`publishable`](/reference/behaviours/#publishable), [`public`](/reference/behaviours/#public), [`agreements`](/reference/behaviours/#agreements), [`sellable`](/reference/behaviours/#sellable), [`access`](/reference/behaviours/#access) |
 | Indexes | `theme` |
 
@@ -193,7 +195,8 @@ A fixed set of courses sold together at one price.
 | --- | --- |
 | Plural | Bundles |
 | Title field | `title` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `courses`, position 16 |
 | Behaviours | [`publishable`](/reference/behaviours/#publishable), [`public`](/reference/behaviours/#public), [`agreements`](/reference/behaviours/#agreements), [`sellable`](/reference/behaviours/#sellable) |
 
 ### Fields
@@ -281,7 +284,8 @@ A subscription to every published course, paid every month, with a free trial wh
 | --- | --- |
 | Plural | Course plans |
 | Title field | `title` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `courses`, position 18 |
 | Behaviours | [`public`](/reference/behaviours/#public), [`agreements`](/reference/behaviours/#agreements), [`sellable`](/reference/behaviours/#sellable) |
 
 ### Fields
@@ -346,7 +350,8 @@ A student's access to a course or a bundle: bought (granted by a paid order), gi
 | --- | --- |
 | Plural | Enrolments |
 | Title field | `title` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `courses`, position 17 |
 | Behaviours | [`states`](/reference/behaviours/#states), [`agreements`](/reference/behaviours/#agreements), [`customer`](/reference/behaviours/#customer) |
 | Indexes | `holder`; `course`; `bundle`; `order` |
 
@@ -450,7 +455,8 @@ One student's progress on one lesson: started or done, and where a video was lef
 | --- | --- |
 | Plural | Progress |
 | Title field | `lessonKey` |
-| Listed in | settings |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `courses` |
 | Behaviours | [`customer`](/reference/behaviours/#customer) |
 | Indexes | `holder, course`; `course, lessonKey` |
 

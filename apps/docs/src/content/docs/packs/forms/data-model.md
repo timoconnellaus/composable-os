@@ -16,7 +16,8 @@ Questions the business asks, published as versions: an enquiry, a sign-up, a sur
 | --- | --- |
 | Plural | Forms |
 | Title field | `title` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `website`, position 40 |
 | Behaviours | [`states`](/reference/behaviours/#states), [`publishable`](/reference/behaviours/#publishable), [`intake`](/reference/behaviours/#intake) |
 | Indexes | `status`; `kind` |
 
@@ -113,7 +114,8 @@ One set of answers to one version of a form, made only by the answers someone se
 | --- | --- |
 | Plural | Submissions |
 | Title field | `title` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `website`, position 41 |
 | Behaviours | [`states`](/reference/behaviours/#states), [`intake`](/reference/behaviours/#intake) |
 | Indexes | `form, createdAt`; `createdAt`; `status, createdAt`; `person`; `about` |
 | Owner field | `owner` |

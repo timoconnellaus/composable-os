@@ -94,6 +94,7 @@ Rules worth knowing before the first check:
 | `dashboards` | Dashboards shipped with the extension (ADR 0103): `{ title, description?, home?, filters, widgets }` in the dashboard spec's shape (ADR 0057: widgets with read-only SQL over `rec_*` views, named params, a chart mapping and a click-through). Read-only, copyable; `home: true` makes it the default Home. |
 | `recordTabs` | Tabs on another object's record page (ADR 0058): `{ label, on, view, order? }`. `on` is the page's object; `view` is `{ type: "table" \| "board" \| "calendar" \| "gallery", object, relation, filter?, sort?, columns?, groupBy?, sumField?, dateField?, mode?, imageField?, cardFields? }`, listing `object` records whose `relation` field equals the shown record's id. The host renders it; extensions ship no UI. |
 | `recordPanels` | The same shape, shown as a card in the record page's side panel. |
+| `settingsPlace` | The place key the extension's `settings` are about (ADR 1000), so Settings can show them under that place. Only with `settings`. |
 | `settings` | Typed settings, edited by admins in Settings → Extensions: `{ type: "text" \| "number" \| "boolean" \| "select", label, description?, required?, default?, min?, max?, options? }`. Read them with `extensionSettings.list`. |
 | `tools` | Operations named `x.<ext>.<tool>` (zod input/output, description, risk `read`/`write`/`bulk-write`/`destructive`). They run in the sandbox. `permission: "<ext>:<word>"` names the tool for a role (below); `humanOnly: true` lets only a person call it (ADR 0512); `redact` lists input fields the audit log never keeps (ADR 0626); `ctx.caller` says who started it (ADR 0436). |
 | `public` | On an object (ADR 0438): `{ read, when? }`, the fields the public may read, of the records whose state (`when: { field, in }`, or `{ via, field, in }` through one relation) is one of `in`; no `when`, every live record. Nothing is public by default. A customer reads it too. The public reaches it only through a tool calling `public.list` / `public.get`. Not with `customer` on the same object. Only a pack or the org's own extension may declare it. |
@@ -124,7 +125,8 @@ On `objects.<name>`, next to `fields`:
 | `timelineLinks` | Relation fields whose records also get this object's timeline posts (`["organisation"]`). |
 | `indexes` | `[["stage"], ["owner", "status"]]`: indexes on own single-valued fields (or `createdAt`/`updatedAt`), live rows only. Declare one for each field your lists filter or sort by. |
 | `seed` | `{ key: { field: value } }`: records created once when the object is installed; `{ seed: "key" }` points a relation at another seed record. |
-| `navigation` | `main` (sidebar, default), `settings` (Settings → set-up) or `none`. |
+| `place` | `{ key, order? }`: the place the object's list is suggested for (ADR 1000). `key` is a neutral camelCase word packs share (`people`, `sales`, `bookings`, `team`): the menu shows one place per key; `order` is the position among what else suggests it (default 100). Left out, the object is in no menu: reached by links and search only. |
+| `navigation` | `settings` (a set-up list, in Settings, under its `place` when it names one) or `none` (the default). `main` and `navigationOrder` are refused: `place` replaced them. |
 
 A field may be `readOnly: true`: set only by the host (a stage behaviour's status or closed date),
 refused by record operations.

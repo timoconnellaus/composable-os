@@ -74,6 +74,10 @@ It requires no other pack.
   item back in service is a person's own act: it is refused to them.
 - **Costs** (what an item cost to buy) are read by every staff member.
 
+**In the admin's menu** the pack names no section of its own (ADR 1000): its lists, Equipment and
+Faults, suggest the place `equipment`. The admin's menu shows each suggested place as one section,
+named by the key's words, holding whatever suggests it.
+
 ## Main flows
 
 1. **Build the register.** A manager adds items, or imports them from a spreadsheet, each with its

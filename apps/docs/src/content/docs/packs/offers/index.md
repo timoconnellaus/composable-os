@@ -65,6 +65,11 @@ that is not installed covers nothing.
   retried included). A guest never gets anything but a discount for anyone with no limit per
   person, whatever address they type; addresses with a `+tag` count as one person.
 
+**In the admin's menu** the pack names no section of its own (ADR 1000): Discounts suggests the
+place `payments`. The admin's menu shows each suggested place as one section, named by the key's
+words, holding whatever suggests it. Single-use codes are in no menu: they are reached from their
+discount.
+
 ## Main flows
 
 1. **A campaign code.** `draftDiscount` with a name, a percentage and a `code`; check it with

@@ -31,6 +31,7 @@ export default defineExtension({
       plural: "Posts",
       icon: "newspaper",
       titleField: "title",
+      place: { key: "website", order: 10 },
       description:
         "A blog post. Its working copy is what staff edit; the public reads the version last " +
         "published.",
@@ -117,6 +118,7 @@ export default defineExtension({
       icon: "tags",
       titleField: "name",
       navigation: "settings",
+      place: { key: "website" },
       fields: {
         name: { type: "text", label: "Name", required: true },
         slug: { type: "slug", label: "Address" },
