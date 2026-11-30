@@ -130,6 +130,8 @@ test("summarise a person from their record page", async ({ page }) => {
   await composer.getByRole("button", { name: "Add note" }).click();
   await expect(page.getByRole("list", { name: "Timeline" })).toContainText(token);
 
+  // The summary is on the Overview.
+  await page.getByRole("tab", { name: /Overview/ }).click();
   const card = page.getByTestId("record-summary");
   await expect(card.getByRole("button", { name: "Summarise" })).toBeVisible();
   await card.getByRole("button", { name: "Summarise" }).click();
@@ -138,6 +140,7 @@ test("summarise a person from their record page", async ({ page }) => {
 
   // Cached: it is there again after a reload, without generating.
   await page.reload();
+  await page.getByRole("tab", { name: /Overview/ }).click();
   await expect(page.getByTestId("record-summary").getByTestId("summary-text")).not.toBeEmpty();
   await expect(
     page.getByTestId("record-summary").getByRole("button", { name: "Refresh" }),

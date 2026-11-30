@@ -21,7 +21,11 @@ import { PublishCard } from "#/components/record/publish-card";
 import { RecordActionButtons } from "#/components/record/record-actions";
 import { RecordLayout, RecordLayoutSkeleton } from "#/components/record/record-layout";
 import { useRecordName } from "#/components/record/record-name";
-import { isRecordViewTab, useRecordViews } from "#/components/record/record-views";
+import {
+  type CoreSections,
+  isRecordTabValue,
+  useRecordTabs,
+} from "#/components/record/record-tabs";
 import { Timeline } from "#/components/record/timeline";
 import { formatDateTime } from "#/lib/format";
 import { OperationCallError } from "#/lib/operations";
@@ -35,15 +39,10 @@ import {
   useObjectInfo,
 } from "#/lib/schema";
 
-const TABS = ["overview", "timeline", "history"] as const;
-type Tab = (typeof TABS)[number] | `x:${string}`;
-
 export const Route = createFileRoute("/_app/x/$object/$id")({
-  validateSearch: (search: Record<string, unknown>): { tab?: Tab } =>
-    (TABS.includes(search.tab as (typeof TABS)[number]) && search.tab !== "overview") ||
-    isRecordViewTab(search.tab)
-      ? { tab: search.tab as Tab }
-      : {},
+  // A tab key (`bookings`), or a value from before named tabs, which opens the tab holding it.
+  validateSearch: (search: Record<string, unknown>): { tab?: string } =>
+    isRecordTabValue(search.tab) ? { tab: search.tab } : {},
   component: ExtensionRecordPage,
 });
 
@@ -65,16 +64,81 @@ function ExtensionRecordPage() {
 }
 
 function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
-  const { tab = "overview" } = Route.useSearch();
+  const { tab } = Route.useSearch();
   const navigate = useNavigate({ from: "/x/$object/$id" });
   const record = useOp("record.get", { object: info.name, id });
   const timeline = useTimeline(info.name, id);
-  const recordViews = useRecordViews(info.name, id);
   const history = useRecordHistory(info.name, id);
   const definition = useMemo(() => toObjectDefinition(info), [info]);
   const remove = useOpMutation("record.delete", { invalidates: ["record."] });
   const name = useRecordName(info, record.data ?? { values: {} });
   const extensionLabel = useExtensionLabel();
+  const data = record.data;
+  const groups = fieldsByExtension(info);
+  const own = groups.find(([ext]) => ext === info.extension)?.[1] ?? [];
+  const others = groups.filter(
+    ([ext, fields]) => ext !== info.extension && fields.some((f) => !f.internal),
+  );
+  // Core's own sections, by the id the host places in a tab (CORE_RECORD_SECTIONS).
+  const core: CoreSections = {
+    fields: data
+      ? {
+          content: (
+            <>
+              <FieldsCard
+                title="Details"
+                object={info.name}
+                id={id}
+                fields={own}
+                values={data.values}
+                testId="record-fields"
+              />
+              {others.map(([extension, fields]) => (
+                <FieldsCard
+                  key={extension}
+                  title={extensionLabel(extension)}
+                  object={info.name}
+                  id={id}
+                  fields={fields}
+                  values={data.values}
+                  testId={`extension-fields-${extension}`}
+                />
+              ))}
+            </>
+          ),
+          titled: true,
+        }
+      : null,
+    timeline: {
+      content: (
+        <Timeline
+          items={timeline.data}
+          isPending={timeline.isPending}
+          error={timeline.error}
+          hasMore={timeline.hasMore}
+          onLoadMore={timeline.loadMore}
+          isLoadingMore={timeline.isLoadingMore}
+          loadMoreFailed={timeline.loadMoreFailed}
+        />
+      ),
+    },
+    history: {
+      content: (
+        <HistoryList
+          object={definition}
+          info={info}
+          entries={history.data}
+          isPending={history.isPending}
+          error={history.error}
+          hasMore={history.hasMore}
+          onLoadMore={history.loadMore}
+          isLoadingMore={history.isLoadingMore}
+          loadMoreFailed={history.loadMoreFailed}
+        />
+      ),
+    },
+  };
+  const page = useRecordTabs(info.name, id, core);
 
   if (record.isPending) return <RecordLayoutSkeleton />;
   if (record.error || !record.data) {
@@ -104,12 +168,9 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
       />
     );
   }
-  const data = record.data;
-  const groups = fieldsByExtension(info);
-  const own = groups.find(([ext]) => ext === info.extension)?.[1] ?? [];
-  const others = groups.filter(
-    ([ext, fields]) => ext !== info.extension && fields.some((f) => !f.internal),
-  );
+  const values = record.data.values;
+  const createdAt = record.data.createdAt;
+  const updatedAt = record.data.updatedAt;
 
   async function onDelete() {
     try {
@@ -133,7 +194,7 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
       }
       actions={
         <>
-          <RecordActionButtons object={info.name} id={id} values={data.values} />
+          <RecordActionButtons object={info.name} id={id} values={values} />
           <ManualAutomationButtons object={info.name} id={id} />
           <AskAiButton record={{ object: info.name, id, label: name }} />
           <Button variant="outline" onClick={onDelete} disabled={remove.isPending}>
@@ -142,72 +203,12 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
           </Button>
         </>
       }
-      tab={tab}
+      tab={page.resolve(tab)}
       onTabChange={(next) =>
-        navigate({ search: next === "overview" ? {} : { tab: next as Tab }, replace: true })
+        navigate({ search: next === page.tabs[0]?.value ? {} : { tab: next }, replace: true })
       }
-      tabs={[
-        {
-          value: "overview",
-          label: "Overview",
-          content: (
-            <>
-              <FieldsCard
-                title="Details"
-                object={info.name}
-                id={id}
-                fields={own}
-                values={data.values}
-                testId="record-fields"
-              />
-              {others.map(([extension, fields]) => (
-                <FieldsCard
-                  key={extension}
-                  title={extensionLabel(extension)}
-                  object={info.name}
-                  id={id}
-                  fields={fields}
-                  values={data.values}
-                  testId={`extension-fields-${extension}`}
-                />
-              ))}
-            </>
-          ),
-        },
-        {
-          value: "timeline",
-          label: "Timeline",
-          content: (
-            <Timeline
-              items={timeline.data}
-              isPending={timeline.isPending}
-              error={timeline.error}
-              hasMore={timeline.hasMore}
-              onLoadMore={timeline.loadMore}
-              isLoadingMore={timeline.isLoadingMore}
-              loadMoreFailed={timeline.loadMoreFailed}
-            />
-          ),
-        },
-        {
-          value: "history",
-          label: "History",
-          content: (
-            <HistoryList
-              object={definition}
-              info={info}
-              entries={history.data}
-              isPending={history.isPending}
-              error={history.error}
-              hasMore={history.hasMore}
-              onLoadMore={history.loadMore}
-              isLoadingMore={history.isLoadingMore}
-              loadMoreFailed={history.loadMoreFailed}
-            />
-          ),
-        },
-        ...recordViews.tabs,
-      ]}
+      tabs={page.tabs}
+      tabsPending={page.isPending}
       side={
         <>
           {info.name === "deals.deal" && <RecordSummaryCard object="deals.deal" id={id} />}
@@ -216,19 +217,19 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
             <PublishCard
               object={info.name}
               id={id}
-              values={data.values}
+              values={values}
               slugField={info.publishable.slug}
               hasPreview={info.publishable.public}
               acknowledged={info.publishable.acknowledged}
             />
           )}
-          {recordViews.panels}
+          {page.panels}
           <RecordAutomationsCard object={info.name} id={id} />
           <dl className="grid gap-1 rounded-lg border p-4 text-sm">
             <dt className="text-muted-foreground">Created</dt>
-            <dd>{formatDateTime(data.createdAt)}</dd>
+            <dd>{formatDateTime(createdAt)}</dd>
             <dt className="text-muted-foreground">Updated</dt>
-            <dd>{formatDateTime(data.updatedAt)}</dd>
+            <dd>{formatDateTime(updatedAt)}</dd>
             <dt className="text-muted-foreground">Extension</dt>
             <dd>{extensionLabel(info.extension)}</dd>
           </dl>
