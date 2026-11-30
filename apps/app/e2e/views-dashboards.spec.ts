@@ -55,6 +55,9 @@ test("calendar: dragging a task to another day changes its due date", { tag: "@p
     await page.getByLabel("New date").fill(dayKey(other));
     await page.getByRole("button", { name: "Move", exact: true }).click();
   } else {
+    // Both days in view before the drag: scrolling while dragging drops nothing (the month's last
+    // row can sit below the fold under a place's tab strip).
+    await to.scrollIntoViewIfNeeded();
     await event.dragTo(to);
   }
   await expect(to.getByTestId("calendar-event").filter({ hasText: title })).toBeVisible();

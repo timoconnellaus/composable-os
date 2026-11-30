@@ -18,7 +18,11 @@ export function PlaceTabs() {
   const here = whereIs(mine.data?.places ?? [], pathname, view);
   if (!here || !here.exact || here.place.tabs.length < 2) return null;
   return (
-    <nav aria-label={here.place.label} className="border-b px-4 md:px-6" data-testid="place-tabs">
+    <nav
+      aria-label={here.place.label}
+      className="shrink-0 border-b px-4 md:px-6"
+      data-testid="place-tabs"
+    >
       <Tabs value={here.tab.key}>
         <TabsList variant="line" className="h-11 w-full justify-start gap-4 overflow-x-auto p-0">
           {here.place.tabs.map((tab) => (

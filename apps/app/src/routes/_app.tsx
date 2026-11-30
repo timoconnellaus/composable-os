@@ -138,13 +138,16 @@ function FullLayout() {
                 <SupportBanner />
                 <AppHeader />
                 <div
-                  className="min-h-0 min-w-0 flex-1 overflow-y-auto [view-transition-name:page]"
+                  className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto [view-transition-name:page]"
                   id="main"
                   tabIndex={-1}
                 >
-                  {/* A place's tabs, over the page of each (stage 79 step 6). */}
+                  {/* A place's tabs, over the page of each (stage 79 step 6); the page fills
+                      the rest, as it filled the whole before. */}
                   <PlaceTabs />
-                  <Outlet />
+                  <div className="min-h-0 min-w-0 flex-1">
+                    <Outlet />
+                  </div>
                 </div>
               </SidebarInset>
               <AssistantPanel canApprove={user.role !== "viewer"} />
