@@ -1383,7 +1383,10 @@ describe("one notice per person for a change of many shifts", () => {
     expect(await offerState(offer.id)).toBe("cancelled");
     const told = await notices(staff.id);
     expect(told.map((n) => [n.title, n.body])).toEqual([
-      ["You are on a shift: Removed duty", "admin user put you on Removed duty, Thu 18 Jun, 6:00 pm."],
+      [
+        "You are on a shift: Removed duty",
+        "admin user put you on Removed duty, Thu 18 Jun, 6:00 pm.",
+      ],
       ["Your offer was cancelled: Removed duty", "The shift was removed."],
       [
         "Your shift was removed: Removed duty",
