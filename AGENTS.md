@@ -75,7 +75,7 @@ extension code is never acceptable (ADR 0405).
 - **A new behaviour is platform work.** A pack composes behaviours and does not hook writes.
 - **Web and native share logic, not screens.**
 - **Screens follow [`docs/ui-rules.md`](docs/ui-rules.md).** A PR that adds or changes a screen names
-  the rules it applies (U1 to U24); a finding no rule covers adds a rule, with the owner's agreement.
+  the rules it applies; a finding no rule covers adds a rule, with the owner's agreement.
 - Vendored code (see `UPSTREAMS.md`) is edited deliberately. Note local changes in `UPSTREAMS.md`.
 
 ## The site

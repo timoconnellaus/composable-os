@@ -95,8 +95,8 @@ of checkboxes or a dropdown of 100.
 **Why:** a person recognises a short list at a glance, and finds an item in a long one by typing
 it, not by scanning.
 
-**Check:** no picker shows more than about 7 options at once without a search box; chosen items
-show as chips.
+**Check:** a picker of up to about 7 options shows them all; a picker of more is a search box, with
+the chosen items as chips; none is a wall of checkboxes or a long dropdown.
 
 **Example:** an exercise's equipment is a search box with chips, not 40 checkboxes.
 
@@ -105,13 +105,13 @@ show as chips.
 ### U6. The words are the business's
 
 **Rule:** no developer words (record, object, extension, pack, field, operation, schema) in front of
-staff or customers. General packs use no words of one trade; a business's product names its own.
+staff or customers. General packs use no gym-only words; a business's product names its own.
 
 **Why:** a screen in the platform's words makes people learn the platform before they can do their
 work.
 
 **Check:** read every label, heading, button, message and empty state on the screen; none uses a
-developer word, and a general pack's screen uses no word of one trade.
+developer word, and a general pack's screen uses no gym-only word.
 
 **Example:** "No records in this object" breaks it; "No classes yet" follows it.
 
@@ -154,8 +154,8 @@ Cloudflare account, docs/deploying.md, command-line flags).
 **Why:** a client on a host of many clients can't act on them, and they suggest the client must run
 infrastructure.
 
-**Check:** signed in to a client on a shared host, no screen, message or email mentions Cloudflare,
-the repository's docs, a command or a flag.
+**Check:** signed in to a client on a shared host, no screen, message or email tells the client to
+do something in a Cloudflare account, read the repository's docs, or run a command or set a flag.
 
 **Example:** "Set the secret with wrangler secret put" on a shared-host client's settings breaks it;
 "Ask your provider to connect email" follows it.
@@ -170,7 +170,8 @@ the repository's docs, a command or a flag.
 desk.
 
 **Check:** at 375px wide, every action of a coach's or the desk's in-class work is reachable with
-a thumb, with targets at least 44px, no sideways scroll and no hover.
+a thumb, with targets at least 44px, no sideways scroll and no hover. The 44px is ours, from Apple's
+Human Interface Guidelines; WCAG 2.2 AA asks only 24px.
 
 **Example:** ticking who came to a class is a list of names with a tap target each, not a table
 with a checkbox column at the far right.
@@ -179,15 +180,18 @@ with a checkbox column at the far right.
 
 ### U11. Dangerous and lasting actions say what will happen
 
-**Rule:** before an action that can't be undone, tells people or charges money, the screen says
-what will happen, in plain words: what can't be undone, who is told, what is charged.
+**Rule:** dangerous and lasting actions say what will happen before they happen, in plain words
+(can't be undone, who is told, what is charged).
 
 **Why:** people stop a mistake when they see its effects, not when they see "Are you sure?".
 
-**Check:** for each such action, the confirmation names its effects; none is just "Are you sure?".
+**Check:** for each dangerous or lasting action (one that can't be undone, tells people, charges
+money or changes who may do what, such as a role change), the confirmation names its effects; none
+is just "Are you sure?".
 
-**Example:** "Cancel this class? The 12 people booked are emailed and get their class back. This
-can't be undone."
+**Example:** "Cancel this class? The 12 people booked are emailed. Those who booked with a
+membership or pass get the class back; anyone who paid on the website is refunded once a member of
+staff approves it. This can't be undone."
 
 **Source:** Nielsen, error prevention.
 
@@ -214,8 +218,8 @@ an id or a timestamp the system sets; the order follows the task.
 **Why:** when one word means several things, people can't tell which one a screen or a message is
 about.
 
-**Check:** for each noun in the menu and in the screen's headings, it names the same thing
-everywhere it is used.
+**Check:** each noun in the menu and in the screen's headings, buttons and messages names the same
+thing everywhere it is used.
 
 **Example:** "Bookings" as a list, a menu heading, a person's tab, a class's tab and a dashboard
 breaks it; so do "Desk" and "Plan" each meaning three things.
@@ -307,7 +311,7 @@ approval.
 **Check:** cause each error the screen can show; each says what happened and what to do next, with
 no code, stack or internal name.
 
-**Example:** "This class is full. Add them to the waiting list?" instead of "409 CONFLICT".
+**Example:** "This class is full. Add them to the waitlist?" instead of "409 CONFLICT".
 
 **Source:** Nielsen, help users recognise, diagnose and recover from errors.
 
@@ -319,8 +323,8 @@ can't be undone (U11).
 **Why:** confirmations on every action are clicked through without reading; undo catches the slip
 afterwards.
 
-**Check:** each everyday action (archive, remove, move) offers undo; a confirmation appears only on
-actions U11 covers.
+**Check:** each everyday action (archive, remove, move) offers undo; a confirmation is allowed only for
+what U11 covers.
 
 **Example:** "Booking removed. Undo" instead of a dialog before removing it.
 
@@ -363,9 +367,9 @@ nothing told by colour alone.
 **Why:** staff and customers include people who can't see colour, use a keyboard or use a screen
 reader.
 
-**Check:** the screen meets WCAG 2.2 AA: contrast of at least 4.5:1 for text, every control reached
-and used by keyboard with visible focus, every control and image labelled, every state told in
-words or a shape as well as colour.
+**Check:** the screen meets WCAG 2.2 AA in full. Its main points: contrast of at least 4.5:1 for
+text, every control reached and used by keyboard with visible focus, every control and image
+labelled, every state told in words or a shape as well as colour.
 
 **Example:** a late cancel shown as a red dot breaks it; a red dot with "Late cancel" follows it.
 
