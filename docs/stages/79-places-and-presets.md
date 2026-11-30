@@ -263,7 +263,7 @@ Spec agreed (owner, 2026-11-30). Each build step changes its own line here (CONT
 
 - **Step 11** — not built — needs: step 2, step 5 — Settings in three sections
 
-- **Step 12** — in progress — branch `timoconnellaus/stage-79-step-12-coach` — Part A built (the PR naming this step): the coach's menu and its reach, but for
+- **Step 12** — in progress — branch `timoconnellaus/stage-79-step-12-coach` — Part A built (PR #595): the coach's menu and its reach, but for
   Programs: the small shell draws `places.mine`; Bookings' coach reads every day's classes and
   lists and ticks only today's (`today` with `only: "changes"`), books someone in and finds anyone
   by name with the basics (`people: "basics"`: `person.find`, `person.basics`); Rostering gives the
