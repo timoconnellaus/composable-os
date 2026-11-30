@@ -219,7 +219,10 @@ Spec agreed (owner, 2026-11-30). Each build step changes its own line here (CONT
   product (`crm` for products/crm), the client scope's `preset`, read per request by core's
   `currentPreset`. No migration, no ADR. Left: no `preset` on a client repository's product
 
-- **Step 5** — not built — needs: step 2, step 3, step 4 — `places.mine`
+- **Step 5** — built — PR #587 — `places.mine`: the caller's menu from the preset, the installed
+  packs, the gates and the role (a pack role without a menu gets the places holding what it
+  passes), unmentioned screens and lists placed by suggestion, Settings → Your business by place;
+  two statements; every pack role reaches it. No migration, no ADR
 
 - **Step 6** — not built — needs: step 5 — The sidebar and a place's tabs
 

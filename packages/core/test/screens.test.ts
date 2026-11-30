@@ -19,6 +19,7 @@ import {
   invoke,
   invokeByName,
   loadPackRole,
+  PACK_ROLE_CORE_READS,
   PACK_ROLE_READS,
   packRoleReaches,
   personMayCall,
@@ -477,14 +478,14 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
       // already call.
       const todays = ["today.get", "today.rows"];
       expect(reached.sort()).toEqual(
-        [...before, ...anyStaff, "screens.mine", ...own, ...staffReads, ...todays].sort(),
+        [...before, ...anyStaff, ...PACK_ROLE_CORE_READS, ...own, ...staffReads, ...todays].sort(),
       );
       // And no core operation but those.
       const core = reached.filter((n) => !n.startsWith("x."));
       expect(core.sort()).toEqual(
         [
           ...(role.read.length ? PACK_ROLE_READS : []),
-          "screens.mine",
+          ...PACK_ROLE_CORE_READS,
           ...own,
           ...staffReads,
           ...todays,

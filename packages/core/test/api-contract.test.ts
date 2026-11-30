@@ -222,6 +222,8 @@ describe("the committed roles file", () => {
       "content.search",
       "content.staffGet",
       "content.staffList",
+      // Its menu of them (stage 79, ADR 1000): every pack role reaches it, as screens.mine.
+      "places.mine",
       "record.get",
       "record.list",
       // The screens of the admin it may open (stage 47, ADR 0660): every pack role reaches it.
