@@ -2,6 +2,7 @@
 // health form has a yes, where a health notice sends staff. Only a person with
 // agreements:health opens it (the host refuses anyone else), and every opening is audited.
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
+import { FieldError } from "@composable-os/ui/components/field";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { PageLayout } from "#/components/layout/page-layout";
@@ -29,7 +30,7 @@ function HealthFormsPage() {
           {list.isLoading ? (
             <Skeleton className="h-16 w-full" />
           ) : list.isError ? (
-            <p className="text-destructive text-sm">{errorMessage(list.error)}</p>
+            <FieldError>{errorMessage(list.error)}</FieldError>
           ) : list.data?.items.length ? (
             <ul className="divide-y" data-testid="health-reviews">
               {list.data.items.map((item) => (

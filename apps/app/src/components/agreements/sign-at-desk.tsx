@@ -11,8 +11,8 @@ import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
+import { FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { useState } from "react";
@@ -98,7 +98,7 @@ export function SignAtDeskScreen() {
             setAsked(query.trim());
           }}
         >
-          <Label htmlFor="desk-find">Their full name, or their email address</Label>
+          <FieldLabel htmlFor="desk-find">Their full name, or their email address</FieldLabel>
           <div className="flex gap-2">
             <Input
               id="desk-find"
@@ -111,7 +111,7 @@ export function SignAtDeskScreen() {
             </Button>
           </div>
         </form>
-        {found.isError && <p className="text-sm text-destructive">{errorMessage(found.error)}</p>}
+        {found.isError && <FieldError>{errorMessage(found.error)}</FieldError>}
         <ul className="grid gap-1" aria-label="People found">
           {found.data?.people.map((p) => (
             <li key={p.personId}>
@@ -145,8 +145,7 @@ function Prepare({
   const [children, setChildren] = useState<string[]>([]);
   const [deviceId, setDeviceId] = useState<string>("");
   if (prepared.isLoading || devices.isLoading) return <Skeleton className="h-32 w-full" />;
-  if (prepared.isError)
-    return <p className="text-sm text-destructive">{errorMessage(prepared.error)}</p>;
+  if (prepared.isError) return <FieldError>{errorMessage(prepared.error)}</FieldError>;
   const p = prepared.data;
   const list = devices.data?.devices ?? [];
   const chosenDevice = deviceId || (list.length === 1 ? (list[0]?.id ?? "") : "");
@@ -183,24 +182,24 @@ function Prepare({
                     )
                   }
                 />
-                <Label htmlFor={`desk-child-${child.personId}`} className="font-normal">
+                <FieldLabel htmlFor={`desk-child-${child.personId}`} className="font-normal">
                   {child.name}
                   {child.due.length ? ` (${child.due.join(", ")})` : " (nothing due)"}
-                </Label>
+                </FieldLabel>
               </div>
             ))}
           </fieldset>
         )}
         {p.refused === "minor" && (
-          <p className="text-destructive">
+          <FieldError>
             A parent or guardian signs for them: start the session for their parent or guardian.
-          </p>
+          </FieldError>
         )}
         {p.refused === "no_address" && (
-          <p className="text-destructive">
+          <FieldError>
             They have no email address, and the copy goes there every time. Add one, or they sign on
             paper or on their own phone.
-          </p>
+          </FieldError>
         )}
         {p.copyTo && <p className="text-muted-foreground">The copy goes to {p.copyTo}.</p>}
         <div className="grid gap-2">
@@ -214,10 +213,10 @@ function Prepare({
               {list.map((d) => (
                 <div key={d.id} className="flex items-center gap-2">
                   <RadioGroupItem id={`desk-device-${d.id}`} value={d.id} />
-                  <Label htmlFor={`desk-device-${d.id}`} className="font-normal">
+                  <FieldLabel htmlFor={`desk-device-${d.id}`} className="font-normal">
                     {d.name}
                     {d.lastSeenAt ? ` (last seen ${formatDateTime(d.lastSeenAt)})` : ""}
-                  </Label>
+                  </FieldLabel>
                 </div>
               ))}
             </RadioGroup>

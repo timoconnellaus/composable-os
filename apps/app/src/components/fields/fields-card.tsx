@@ -3,7 +3,7 @@
 // "extension fields on a core record" cards, one per extension.
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
-import { Label } from "@composable-os/ui/components/label";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { PencilIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
@@ -96,8 +96,8 @@ export function FieldsCard({
         {editing ? (
           <form className="grid gap-3" onSubmit={save}>
             {fields.map((field) => (
-              <div key={field.name} className="grid gap-1.5">
-                <Label htmlFor={`f-${field.name}`}>{field.label}</Label>
+              <Field key={field.name} className="grid gap-1.5">
+                <FieldLabel htmlFor={`f-${field.name}`}>{field.label}</FieldLabel>
                 <FieldEditor
                   id={`f-${field.name}`}
                   object={object}
@@ -105,7 +105,7 @@ export function FieldsCard({
                   value={field.readOnly ? values[field.name] : draft[field.name]}
                   onChange={(value) => setDraft((d) => ({ ...d, [field.name]: value }))}
                 />
-              </div>
+              </Field>
             ))}
             <div className="flex justify-end gap-2">
               <Button type="button" variant="ghost" onClick={() => setEditing(false)}>

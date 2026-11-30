@@ -16,7 +16,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import { Label } from "@composable-os/ui/components/label";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import { cn } from "@composable-os/ui/lib/utils";
 import {
   AudioLinesIcon,
@@ -255,37 +256,39 @@ export function VoiceList({
 }) {
   const preview = useVoicePreview();
   return (
-    <ul className="divide-y rounded-md border" data-testid="voice-list">
-      {prefs.voices.map((voice) => (
-        <li key={voice.id} className="flex items-center gap-2 p-2">
-          <label className="flex flex-1 cursor-pointer items-center gap-2 text-sm">
-            <input
-              type="radio"
-              name="voice"
-              checked={value === voice.id}
-              onChange={() => onChange(voice.id)}
-              data-testid={`voice-${voice.id}`}
-            />
-            <span className="font-medium">{voice.name}</span>
-            <span className="text-muted-foreground">{voice.description}</span>
-          </label>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            onClick={() => void preview.play(voice.id)}
-            aria-label={`Preview ${voice.name}`}
-          >
-            {preview.playing === voice.id ? (
-              <LoaderCircleIcon className="animate-spin" />
-            ) : (
-              <PlayIcon />
-            )}
-            Preview
-          </Button>
-        </li>
-      ))}
-    </ul>
+    <RadioGroup
+      asChild
+      className="gap-0 divide-y rounded-md border"
+      value={value ?? ""}
+      onValueChange={onChange}
+      aria-label="Voice"
+    >
+      <ul data-testid="voice-list">
+        {prefs.voices.map((voice) => (
+          <li key={voice.id} className="flex items-center gap-2 p-2">
+            <FieldLabel className="flex flex-1 cursor-pointer items-center gap-2 text-sm">
+              <RadioGroupItem value={voice.id} data-testid={`voice-${voice.id}`} />
+              <span className="font-medium">{voice.name}</span>
+              <span className="text-muted-foreground">{voice.description}</span>
+            </FieldLabel>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => void preview.play(voice.id)}
+              aria-label={`Preview ${voice.name}`}
+            >
+              {preview.playing === voice.id ? (
+                <LoaderCircleIcon className="animate-spin" />
+              ) : (
+                <PlayIcon />
+              )}
+              Preview
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </RadioGroup>
   );
 }
 
@@ -309,28 +312,30 @@ export function ModeChoice({
     },
   ];
   return (
-    <div className="grid gap-2 sm:grid-cols-2">
+    <RadioGroup
+      className="grid gap-2 sm:grid-cols-2"
+      value={value}
+      onValueChange={(mode) => onChange(mode as VoiceMode)}
+      aria-label="How you talk"
+    >
       {options.map((option) => (
-        <label
+        <FieldLabel
           key={option.id}
           className={cn(
             "cursor-pointer rounded-md border p-3 text-sm",
             value === option.id && "border-primary bg-primary/5",
           )}
         >
-          <input
-            type="radio"
-            name="voice-mode"
+          <RadioGroupItem
+            value={option.id}
             className="sr-only"
-            checked={value === option.id}
-            onChange={() => onChange(option.id)}
             data-testid={`voice-mode-${option.id}`}
           />
           <span className="block font-medium">{option.title}</span>
           <span className="block text-muted-foreground">{option.body}</span>
-        </label>
+        </FieldLabel>
       ))}
-    </div>
+    </RadioGroup>
   );
 }
 
@@ -342,8 +347,8 @@ export function SpeedSlider({
   onChange: (speed: number) => void;
 }) {
   return (
-    <div className="space-y-1">
-      <Label htmlFor="voice-speed">Speed {value.toFixed(1)}×</Label>
+    <Field className="space-y-1">
+      <FieldLabel htmlFor="voice-speed">Speed {value.toFixed(1)}×</FieldLabel>
       <input
         id="voice-speed"
         type="range"
@@ -354,7 +359,7 @@ export function SpeedSlider({
         value={value}
         onChange={(event) => onChange(Number(event.target.value))}
       />
-    </div>
+    </Field>
   );
 }
 
@@ -405,19 +410,19 @@ function VoiceSetup({
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
-          <div className="space-y-1">
-            <Label>Voice</Label>
+          <Field className="space-y-1">
+            <FieldLabel>Voice</FieldLabel>
             <VoiceList prefs={prefs} value={chosen} onChange={setVoiceId} />
-          </div>
+          </Field>
           {prefs.supportsSpeed && <SpeedSlider value={speed} onChange={setSpeed} />}
-          <div className="space-y-1">
-            <Label>How you'll talk</Label>
+          <Field className="space-y-1">
+            <FieldLabel>How you'll talk</FieldLabel>
             <ModeChoice value={mode} onChange={setMode} />
             <p className="text-xs text-muted-foreground">
               This choice starts the same on all your devices. If you change it later on one device,
               only that device changes.
             </p>
-          </div>
+          </Field>
           <p className="text-xs text-muted-foreground">
             Your browser will ask to use the microphone.
           </p>
@@ -616,7 +621,7 @@ export function VoiceBar() {
       <p className="truncate text-sm" aria-live="polite" data-testid="voice-status">
         {statusLine(chat, mode)}
       </p>
-      {chat.error && <p className="text-xs text-destructive">{chat.error}</p>}
+      {chat.error && <FieldError className="text-xs">{chat.error}</FieldError>}
       <CallControls />
     </div>
   );
@@ -789,8 +794,8 @@ export function DictationButton({ dictation }: { dictation: ComposerDictation })
       variant={dictation.listening ? "default" : "outline"}
       onClick={dictation.toggle}
       disabled={dictation.cleaning}
+      // Its words say what it does now ("Stop dictating"), so it is a button, not a toggle.
       aria-label={dictation.listening ? "Stop dictating" : "Dictate"}
-      aria-pressed={dictation.listening}
       data-testid="dictation-mic"
     >
       {dictation.cleaning ? (
@@ -814,7 +819,7 @@ export function DictationStatus({ dictation }: { dictation: ComposerDictation })
       </p>
     );
   }
-  if (dictation.error) return <p className="text-xs text-destructive">{dictation.error}</p>;
+  if (dictation.error) return <FieldError className="text-xs">{dictation.error}</FieldError>;
   if (!dictation.canUndo) return null;
   return (
     <Button

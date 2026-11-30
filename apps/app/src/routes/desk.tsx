@@ -15,8 +15,8 @@
 import type { AgreeInput, AgreementVersion, DueReason } from "@composable-os/client";
 import { NetworkError } from "@composable-os/client";
 import { Button } from "@composable-os/ui/components/button";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { createFileRoute } from "@tanstack/react-router";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { deskCall, deskRule } from "#/lib/desk-api";
@@ -197,8 +197,8 @@ function EnterCode({
           {notice}
         </p>
       )}
-      <div className="grid gap-2">
-        <Label htmlFor="desk-code">Code</Label>
+      <Field className="grid gap-2">
+        <FieldLabel htmlFor="desk-code">Code</FieldLabel>
         <Input
           id="desk-code"
           value={code}
@@ -212,12 +212,8 @@ function EnterCode({
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? "desk-code-error" : undefined}
         />
-        {error && (
-          <p id="desk-code-error" role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-      </div>
+        {error && <FieldError id="desk-code-error">{error}</FieldError>}
+      </Field>
       <Button type="submit" size="lg" disabled={busy || code.trim().length < 4}>
         {busy ? "Checking…" : "Continue"}
       </Button>

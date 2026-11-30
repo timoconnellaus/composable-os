@@ -8,6 +8,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
+import { FieldError } from "@composable-os/ui/components/field";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { useNavigate } from "@tanstack/react-router";
 import {
@@ -102,9 +103,7 @@ export function SimilarRecordsCard({ object, id }: { object: string; id: string 
         {similar.isPending ? (
           <Skeleton className="h-12 w-full" />
         ) : similar.isError || !data ? (
-          <p className="text-destructive" role="alert">
-            {errorMessage(similar.error)}
-          </p>
+          <FieldError>{errorMessage(similar.error)}</FieldError>
         ) : data.status === "unavailable" ? (
           <p className="text-muted-foreground">
             Semantic search is not configured, so similar records can't be found.

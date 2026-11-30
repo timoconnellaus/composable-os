@@ -9,8 +9,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
@@ -148,8 +148,8 @@ function PhoneCard() {
           <Skeleton className="h-10" />
         ) : (
           <form onSubmit={onSubmit} className="flex items-end gap-2" key={limit}>
-            <div className="grid gap-2">
-              <Label htmlFor="phone-share-limit">People per number</Label>
+            <Field className="grid gap-2">
+              <FieldLabel htmlFor="phone-share-limit">People per number</FieldLabel>
               <Input
                 id="phone-share-limit"
                 name="phoneShareLimit"
@@ -158,9 +158,9 @@ function PhoneCard() {
                 max={50}
                 required
                 defaultValue={limit}
-                className="w-28"
+                className="max-w-28"
               />
-            </div>
+            </Field>
             <Button type="submit" variant="outline" disabled={update.isPending}>
               {update.isPending ? "Saving…" : "Save"}
             </Button>

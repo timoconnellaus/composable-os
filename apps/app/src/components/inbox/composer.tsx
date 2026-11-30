@@ -129,13 +129,16 @@ export function Composer({
               {mentions.map((id) => (
                 <Badge key={id} variant="secondary">
                   @{named(id)}
-                  <button
+                  <Button
+                    variant="ghost"
+                    size="inline"
+                    className="h-auto font-normal"
                     type="button"
                     aria-label={`Do not mention ${named(id)}`}
                     onClick={() => setMentions((m) => m.filter((x) => x !== id))}
                   >
                     <XIcon className="size-3" />
-                  </button>
+                  </Button>
                 </Badge>
               ))}
             </div>

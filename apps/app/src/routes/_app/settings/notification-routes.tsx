@@ -14,8 +14,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -306,8 +306,8 @@ function RouteDialog({
               Each matching change posts the label, the record's title and a link.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-1.5">
-            <Label htmlFor="route-label">Label</Label>
+          <Field className="grid gap-1.5">
+            <FieldLabel htmlFor="route-label">Label</FieldLabel>
             <Input
               id="route-label"
               value={label}
@@ -315,10 +315,10 @@ function RouteDialog({
               placeholder="Deal won"
               onChange={(e) => setLabel(e.target.value)}
             />
-          </div>
+          </Field>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="grid gap-1.5">
-              <Label htmlFor="route-object">When a</Label>
+            <Field className="grid gap-1.5">
+              <FieldLabel htmlFor="route-object">When a</FieldLabel>
               <Select
                 value={object}
                 onValueChange={(v) => {
@@ -338,9 +338,9 @@ function RouteDialog({
                   ))}
                 </SelectContent>
               </Select>
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="route-event">Event</Label>
+            </Field>
+            <Field className="grid gap-1.5">
+              <FieldLabel htmlFor="route-event">Event</FieldLabel>
               <Select value={event} onValueChange={(v) => setEvent(v as RouteEvent)}>
                 <SelectTrigger id="route-event" className="w-full">
                   <SelectValue />
@@ -353,12 +353,12 @@ function RouteDialog({
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </Field>
           </div>
           {event === "updated" && (
             <div className="grid gap-3">
-              <div className="grid gap-1.5">
-                <Label htmlFor="route-condition">Only when</Label>
+              <Field className="grid gap-1.5">
+                <FieldLabel htmlFor="route-condition">Only when</FieldLabel>
                 <Select value={condition} onValueChange={(v) => setCondition(v as Condition)}>
                   <SelectTrigger id="route-condition" className="w-full">
                     <SelectValue />
@@ -370,11 +370,11 @@ function RouteDialog({
                     <SelectItem value="value">A field changes to a value</SelectItem>
                   </SelectContent>
                 </Select>
-              </div>
+              </Field>
               {condition === "value" && (
                 <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="route-field">Field</Label>
+                  <Field className="grid gap-1.5">
+                    <FieldLabel htmlFor="route-field">Field</FieldLabel>
                     <Select value={field} onValueChange={setField}>
                       <SelectTrigger id="route-field" className="w-full">
                         <SelectValue placeholder="Choose a field" />
@@ -387,21 +387,21 @@ function RouteDialog({
                         ))}
                       </SelectContent>
                     </Select>
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="route-value">Becomes</Label>
+                  </Field>
+                  <Field className="grid gap-1.5">
+                    <FieldLabel htmlFor="route-value">Becomes</FieldLabel>
                     <Input
                       id="route-value"
                       value={value}
                       onChange={(e) => setValue(e.target.value)}
                     />
-                  </div>
+                  </Field>
                 </div>
               )}
             </div>
           )}
-          <div className="grid gap-1.5">
-            <Label htmlFor="route-channel">Slack channel</Label>
+          <Field className="grid gap-1.5">
+            <FieldLabel htmlFor="route-channel">Slack channel</FieldLabel>
             <Input
               id="route-channel"
               value={channel}
@@ -409,7 +409,7 @@ function RouteDialog({
               placeholder="#sales"
               onChange={(e) => setChannel(e.target.value)}
             />
-          </div>
+          </Field>
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={onClose}>
               Cancel

@@ -4,9 +4,12 @@
 // shows what happened: dependent actions rejected with it, failures and skips with reasons.
 import type { CoreOutput } from "@composable-os/core";
 import { combinedStep } from "@composable-os/core/client";
+import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
 import { Button } from "@composable-os/ui/components/button";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { ToggleGroup, ToggleGroupItem } from "@composable-os/ui/components/toggle-group";
 import { cn } from "@composable-os/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
 import { AlertTriangleIcon, CheckIcon, ChevronRightIcon, XIcon } from "lucide-react";
@@ -74,9 +77,11 @@ export function ChangeSetCard({
   if (!set) {
     if (detail.isError) {
       return (
-        <div className="rounded-xl border p-4 text-sm text-destructive" role="alert">
-          Could not load change set {changeSetId}: {errorMessage(detail.error)}
-        </div>
+        <Alert variant="destructive">
+          <AlertDescription>
+            Could not load change set {changeSetId}: {errorMessage(detail.error)}
+          </AlertDescription>
+        </Alert>
       );
     }
     return <Skeleton className="h-32 rounded-xl" />;
@@ -267,14 +272,14 @@ function ChangeSetView({
         )}
       </header>
       {error && (
-        <div
-          className="flex items-start gap-2 border-b bg-destructive/5 px-3.5 py-2.5 text-sm text-destructive"
-          role="alert"
+        <Alert
+          variant="destructive"
+          className="rounded-none border-x-0 border-t-0"
           data-testid="decision-error"
         >
-          <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <span>{error}</span>
-        </div>
+          <AlertTriangleIcon aria-hidden />
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
       )}
       {outcome && (
         <div
@@ -379,13 +384,16 @@ function ActionItem({
         )}
       </div>
       <div className="grid min-w-0 flex-1 gap-1.5">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-          <label htmlFor={pending ? checkboxId : undefined} className="font-semibold">
+        <Field
+          orientation="horizontal"
+          className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm"
+        >
+          <FieldLabel htmlFor={pending ? checkboxId : undefined} className="font-semibold">
             {title}
-          </label>
+          </FieldLabel>
           <RiskBadge risk={action.risk} />
           {!pending && <StatusBadge status={action.status} />}
-        </div>
+        </Field>
         <p className="text-sm text-muted-foreground">Agent's reason: {action.reason}</p>
         {action.adjudication && <VerdictNote verdict={action.adjudication} />}
         {action.outbound ? (
@@ -521,20 +529,22 @@ function ReadAgainChoice({
       <legend className="text-muted-foreground">
         Asked for: {suggested ? "everyone confirms again" : "a small fix"}. You choose:
       </legend>
-      <div className="flex flex-wrap gap-2">
+      <ToggleGroup
+        type="single"
+        variant="outline"
+        size="sm"
+        spacing={2}
+        className="flex-wrap"
+        value={String(value)}
+        // Pressing the one already chosen leaves it chosen.
+        onValueChange={(v) => v && onChange(v === "true")}
+      >
         {options.map((o) => (
-          <Button
-            key={String(o.value)}
-            type="button"
-            size="sm"
-            variant={value === o.value ? "default" : "outline"}
-            aria-pressed={value === o.value}
-            onClick={() => onChange(o.value)}
-          >
+          <ToggleGroupItem key={String(o.value)} value={String(o.value)}>
             {o.label}
-          </Button>
+          </ToggleGroupItem>
         ))}
-      </div>
+      </ToggleGroup>
     </fieldset>
   );
 }

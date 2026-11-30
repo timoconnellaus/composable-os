@@ -10,8 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -80,17 +80,17 @@ export function CreateTaskDialog({ open, onOpenChange, link }: CreateTaskDialogP
               {link ? `A follow-up about ${link.title ?? "this record"}.` : "A follow-up to do."}
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-2">
-            <Label htmlFor="new-task-title">Title</Label>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="new-task-title">Title</FieldLabel>
             <Input id="new-task-title" name="title" required maxLength={500} autoFocus />
-          </div>
+          </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-2">
-              <Label htmlFor="new-task-due">Due date</Label>
+            <Field className="grid gap-2">
+              <FieldLabel htmlFor="new-task-due">Due date</FieldLabel>
               <Input id="new-task-due" name="dueAt" type="date" />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="new-task-assignee">Assignee</Label>
+            </Field>
+            <Field className="grid gap-2">
+              <FieldLabel htmlFor="new-task-assignee">Assignee</FieldLabel>
               <Select value={assignee} onValueChange={setAssignee}>
                 <SelectTrigger id="new-task-assignee" className="w-full">
                   <SelectValue />
@@ -104,17 +104,13 @@ export function CreateTaskDialog({ open, onOpenChange, link }: CreateTaskDialogP
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </Field>
           </div>
-          <div className="grid gap-2">
-            <Label htmlFor="new-task-notes">Notes</Label>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="new-task-notes">Notes</FieldLabel>
             <Textarea id="new-task-notes" name="notes" maxLength={50_000} className="min-h-16" />
-          </div>
-          {error && (
-            <p className="text-sm text-destructive" role="alert">
-              {error}
-            </p>
-          )}
+          </Field>
+          {error && <FieldError>{error}</FieldError>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel

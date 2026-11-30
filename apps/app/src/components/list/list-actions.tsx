@@ -26,7 +26,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
-import { Label } from "@composable-os/ui/components/label";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import {
   Select,
   SelectContent,
@@ -250,19 +250,19 @@ function BulkTagsAndOwner({
                 Changes apply to every selected {NOUNS[object].one}.
               </DialogDescription>
             </DialogHeader>
-            <div className="grid gap-1.5">
-              <Label htmlFor="bulk-add-tags">Add tags</Label>
+            <Field className="grid gap-1.5">
+              <FieldLabel htmlFor="bulk-add-tags">Add tags</FieldLabel>
               <TagInput id="bulk-add-tags" value={addTags} onChange={setAddTags} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="bulk-remove-tags">Remove tags</Label>
+            </Field>
+            <Field className="grid gap-1.5">
+              <FieldLabel htmlFor="bulk-remove-tags">Remove tags</FieldLabel>
               <TagInput id="bulk-remove-tags" value={removeTags} onChange={setRemoveTags} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="bulk-owner">
+            </Field>
+            <Field className="grid gap-1.5">
+              <FieldLabel htmlFor="bulk-owner">
                 <UserCogIcon className="size-4" aria-hidden />
                 Owner
-              </Label>
+              </FieldLabel>
               <Select value={owner} onValueChange={setOwner}>
                 <SelectTrigger id="bulk-owner" className="w-full">
                   <SelectValue />
@@ -277,12 +277,8 @@ function BulkTagsAndOwner({
                   ))}
                 </SelectContent>
               </Select>
-            </div>
-            {error && (
-              <p className="text-sm text-destructive" role="alert">
-                {error}
-              </p>
-            )}
+            </Field>
+            {error && <FieldError>{error}</FieldError>}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => reset(false)}>
                 Cancel

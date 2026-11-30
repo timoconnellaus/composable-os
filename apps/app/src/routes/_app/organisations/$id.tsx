@@ -67,22 +67,21 @@ import {
 } from "#/components/record/adapters";
 import { HistoryList } from "#/components/record/history";
 import { RecordLayout, RecordLayoutSkeleton } from "#/components/record/record-layout";
-import { isRecordViewTab, useRecordViews } from "#/components/record/record-views";
-import { TaskList, TasksCard } from "#/components/record/tasks";
+import {
+  type CoreSections,
+  isRecordTabValue,
+  useRecordTabs,
+} from "#/components/record/record-tabs";
+import { TasksCard } from "#/components/record/tasks";
 import { ActivityComposer, Timeline, TimelineFilter } from "#/components/record/timeline";
 import { formatDate } from "#/lib/format";
 import { callOp, OperationCallError } from "#/lib/operations";
 import { errorMessage, opKey, useOp, useOpMutation } from "#/lib/query";
 
-const TABS = ["overview", "timeline", "people", "tasks", "history"] as const;
-type Tab = (typeof TABS)[number] | `x:${string}`;
-
 export const Route = createFileRoute("/_app/organisations/$id")({
-  validateSearch: (search: Record<string, unknown>): { tab?: Tab } =>
-    (TABS.includes(search.tab as (typeof TABS)[number]) && search.tab !== "overview") ||
-    isRecordViewTab(search.tab)
-      ? { tab: search.tab as Tab }
-      : {},
+  // A tab key (`people`), or a value from before named tabs, which opens the tab holding it.
+  validateSearch: (search: Record<string, unknown>): { tab?: string } =>
+    isRecordTabValue(search.tab) ? { tab: search.tab } : {},
   // Intent preloading: hovering a link to this record warms the record and its timeline.
   loader: ({ context, params }) => {
     if (typeof window === "undefined") return;
@@ -100,7 +99,7 @@ export const Route = createFileRoute("/_app/organisations/$id")({
 
 function OrganisationPage() {
   const { id } = Route.useParams();
-  const { tab = "overview" } = Route.useSearch();
+  const { tab } = Route.useSearch();
   const navigate = useNavigate({ from: "/organisations/$id" });
   const organisation = useOp("organisation.get", { id, includeDeleted: true });
 
@@ -129,8 +128,8 @@ function OrganisationPage() {
     <OrganisationRecord
       organisation={organisation.data}
       tab={tab}
-      onTabChange={(next) =>
-        navigate({ search: next === "overview" ? {} : { tab: next as Tab }, replace: true })
+      onTabChange={(next, first) =>
+        navigate({ search: next === first ? {} : { tab: next }, replace: true })
       }
     />
   );
@@ -144,13 +143,12 @@ function OrganisationRecord({
   onTabChange,
 }: {
   organisation: OrganisationData;
-  tab: Tab;
-  onTabChange: (tab: string) => void;
+  tab: string | undefined;
+  onTabChange: (tab: string, first: string | undefined) => void;
 }) {
   const deleted = Boolean(org.deletedAt);
   const [types, setTypes] = useState<ActivityType[]>([]);
   const timeline = useTimeline("organisation", org.id, { types });
-  const recordViews = useRecordViews("organisation", org.id);
   const composer = useLogActivity("organisation", org.id);
   const tasks = useRecordTasks("organisation", org.id);
   const taskActions = useTaskActions("organisation", org.id);
@@ -201,7 +199,7 @@ function OrganisationRecord({
     </span>
   );
 
-  const timelineContent = (limit?: number) => (
+  const timelineContent = () => (
     <>
       {!deleted && <ActivityComposer onSubmit={composer.log} isPending={composer.isPending} />}
       <TimelineFilter value={types} onChange={setTypes} />
@@ -214,10 +212,48 @@ function OrganisationRecord({
         isLoadingMore={timeline.isLoadingMore}
         loadMoreFailed={timeline.loadMoreFailed}
         emptyTitle={types.length ? "No matching activity" : "No activity yet"}
-        {...(limit ? { limit } : {})}
       />
     </>
   );
+
+  // Core's own sections, by the id the host places in a tab (CORE_RECORD_SECTIONS).
+  const core: CoreSections = {
+    summary: { content: <RecordSummaryCard object="organisation" id={org.id} />, titled: true },
+    attention: {
+      titled: true,
+      count: openTasks,
+      content: (
+        <TasksCard
+          tasks={tasks.data}
+          isPending={tasks.isPending}
+          error={tasks.error}
+          onToggle={toggleTask}
+          onAdd={addTask}
+        />
+      ),
+    },
+    timeline: { content: timelineContent() },
+    people: {
+      count: currentPeople,
+      content: <OrganisationPeopleList affiliations={people.data} isPending={people.isPending} />,
+    },
+    history: {
+      content: (
+        <HistoryList
+          object={organisationObject}
+          entries={history.data}
+          isPending={history.isPending}
+          error={history.error}
+          hasMore={history.hasMore}
+          onLoadMore={history.loadMore}
+          isLoadingMore={history.isLoadingMore}
+          loadMoreFailed={history.loadMoreFailed}
+        />
+      ),
+    },
+  };
+  const page = useRecordTabs("organisation", org.id, core);
+  const first = page.tabs[0]?.value;
 
   return (
     <RecordLayout
@@ -275,70 +311,20 @@ function OrganisationRecord({
           </div>
         )
       }
-      tab={tab}
-      onTabChange={onTabChange}
-      tabs={[
-        { value: "overview", label: "Overview", content: timelineContent(10) },
-        { value: "timeline", label: "Timeline", content: timelineContent() },
-        {
-          value: "people",
-          label: "People",
-          count: currentPeople,
-          content: (
-            <OrganisationPeopleList affiliations={people.data} isPending={people.isPending} />
-          ),
-        },
-        {
-          value: "tasks",
-          label: "Tasks",
-          count: openTasks,
-          content: (
-            <>
-              {addTask && (
-                <Button variant="outline" size="sm" className="w-fit" onClick={addTask}>
-                  <PlusIcon />
-                  Add task
-                </Button>
-              )}
-              <TaskList
-                tasks={tasks.data}
-                isPending={tasks.isPending}
-                error={tasks.error}
-                onToggle={toggleTask}
-                emptyTitle="No tasks"
-              />
-            </>
-          ),
-        },
-        {
-          value: "history",
-          label: "History",
-          content: (
-            <HistoryList
-              object={organisationObject}
-              entries={history.data}
-              isPending={history.isPending}
-              error={history.error}
-              hasMore={history.hasMore}
-              onLoadMore={history.loadMore}
-              isLoadingMore={history.isLoadingMore}
-              loadMoreFailed={history.loadMoreFailed}
-            />
-          ),
-        },
-        ...recordViews.tabs,
-      ]}
+      tab={page.resolve(tab)}
+      onTabChange={(next) => onTabChange(next, first)}
+      tabs={page.tabs}
+      tabsPending={page.isPending}
       side={
         <>
           <OrganisationDetailsCard organisation={org} readOnly={deleted} />
-          <RecordSummaryCard object="organisation" id={org.id} />
-          {recordViews.panels}
+          {page.panels}
           <RecordAutomationsCard object={"organisation"} id={org.id} />
           <ExtensionFieldsCards object="organisation" id={org.id} readOnly={deleted} />
           <OrganisationPeopleCard
             affiliations={people.data}
             isPending={people.isPending}
-            onShowAll={() => onTabChange("people")}
+            onShowAll={() => onTabChange(page.resolve("people"), first)}
           />
           <OrganisationFamilyCard
             parent={
@@ -346,13 +332,6 @@ function OrganisationRecord({
             }
             childOrganisations={children.data}
             isPending={children.isPending}
-          />
-          <TasksCard
-            tasks={tasks.data}
-            isPending={tasks.isPending}
-            error={tasks.error}
-            onToggle={toggleTask}
-            onAdd={addTask}
           />
           <SimilarRecordsCard object="organisation" id={org.id} />
         </>

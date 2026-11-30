@@ -1,7 +1,7 @@
 // Stage 4b: the shipped Deals extension through the UI, on desktop and phone.
 // - Create a deal for an organisation and move it through stages: the stage rules refuse a move
 //   without its required fields, naming them. "Moved to …" shows on the deal's and the
-//   organisation's timelines, and the deal on the organisation's Deals tab and panel.
+//   organisation's timelines, and the deal in the organisation's Sales tab and panel.
 // - Drag a deal across the board by stage and mark it lost: the dialog asks for the lost reason.
 // - Win a deal; the Sales overview dashboard reflects it after a refresh, and clicking the
 //   KPI lands on the list of exactly those deals.
@@ -77,10 +77,14 @@ test("create a deal, move it through stages, and see it on both timelines", asyn
   await open(page, `/organisations/${orgId}?tab=timeline`);
   await expect(page.getByRole("list", { name: "Timeline" })).toContainText("Moved to Qualified");
 
-  // The organisation's Deals tab (recordTabs) lists it, and so does its Open deals panel.
-  await page.getByRole("tab", { name: "Deals" }).click();
-  await expect(page).toHaveURL(/tab=x%3Adeals\.organisationDeals|tab=x:deals\.organisationDeals/);
-  await expect(page.getByTestId("record-main")).toContainText(`Platform ${token}`);
+  // The organisation's Sales tab lists it (Deals' section, beside Leads'), and so does its Open
+  // deals panel.
+  await page.getByRole("tab", { name: "Sales" }).click();
+  await expect(page).toHaveURL(/tab=sales/);
+  await expect(page.getByTestId("record-section-deals.organisationDeals")).toContainText(
+    `Platform ${token}`,
+  );
+  await expect(page.getByTestId("record-section-leads.organisationLeads")).toBeVisible();
   if (!isPhone(page)) {
     await page.getByRole("tab", { name: "Overview" }).click();
     await expect(page.getByTestId("record-panel-deals.organisationOpenDeals")).toContainText(

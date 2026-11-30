@@ -15,6 +15,7 @@ import {
 } from "@composable-os/ui/components/alert-dialog";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
+import { FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import {
   Select,
   SelectContent,
@@ -213,7 +214,7 @@ export function SlotBinder({
 
   if (list.isPending) return <Skeleton className="h-9" />;
   if (list.error) {
-    return <p className="text-xs text-destructive">{errorMessage(list.error)}</p>;
+    return <FieldError className="text-xs">{errorMessage(list.error)}</FieldError>;
   }
   if (!selected) {
     return (
@@ -240,9 +241,9 @@ export function SlotBinder({
 
   return (
     <div className="grid min-w-0 gap-1.5" data-testid="connection-binder">
-      <label htmlFor={id} className="text-xs text-muted-foreground">
+      <FieldLabel htmlFor={id} className="text-xs text-muted-foreground">
         Connection for {slot.slot}
-      </label>
+      </FieldLabel>
       <Select value={selected.id} onValueChange={setChosen} disabled={bind.isPending}>
         <SelectTrigger id={id} className="w-full min-w-0">
           <SelectValue className="min-w-0">

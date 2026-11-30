@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import { Label } from "@composable-os/ui/components/label";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { useOpMutation } from "#/lib/query";
@@ -78,13 +78,13 @@ export function CreateRecordDialog({
             {object.description && <DialogDescription>{object.description}</DialogDescription>}
           </DialogHeader>
           {fields.map((field) => (
-            <div key={field.name} className="grid gap-1.5">
-              <Label htmlFor={`new-${field.name}`}>
+            <Field key={field.name} className="grid gap-1.5">
+              <FieldLabel htmlFor={`new-${field.name}`}>
                 {field.label}
                 {field.required && !(namedFrom && field.name === object.titleField) && (
-                  <span className="text-destructive"> *</span>
+                  <FieldError> *</FieldError>
                 )}
-              </Label>
+              </FieldLabel>
               <FieldEditor
                 id={`new-${field.name}`}
                 object={object.name}
@@ -97,7 +97,7 @@ export function CreateRecordDialog({
                   Leave blank to name it after the {namedFrom}.
                 </p>
               )}
-            </div>
+            </Field>
           ))}
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>

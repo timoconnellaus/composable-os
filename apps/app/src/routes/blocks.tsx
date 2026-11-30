@@ -43,6 +43,7 @@ import {
 type FullClient<C> = C & { operations: Record<string, unknown> };
 
 import { PACK_HOOKS } from "virtual:cos-screens";
+import { FieldError } from "@composable-os/ui/components/field";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { type ComponentType, createElement, type ReactNode, useEffect, useState } from "react";
@@ -291,7 +292,7 @@ function BlocksPage() {
   }, [block, component, pack, base]);
   if (!import.meta.env.DEV) return <p>Blocks are mounted here in development only.</p>;
   if (!block || !component) return <p>Name a block and its export: /blocks?block=…&component=…</p>;
-  if (failed) return <p role="alert">{failed}</p>;
+  if (failed) return <FieldError>{failed}</FieldError>;
   if (!Component || (!hooks && !base)) return <p aria-busy="true">Loading {block}…</p>;
   const extra = props ? (JSON.parse(props) as Record<string, unknown>) : {};
   if (extra.signIn === "customer") extra.signIn = customerSignIn;

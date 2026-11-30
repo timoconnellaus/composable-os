@@ -15,8 +15,8 @@ import {
 } from "@composable-os/ui/components/alert-dialog";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -184,10 +184,10 @@ export function ConnectionCard({
             )}
           </p>
           {connection.error && connection.status !== "active" && (
-            <p className="flex items-start gap-1.5 text-sm text-destructive" role="alert">
+            <FieldError className="flex items-start gap-1.5">
               <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
               <span className="break-words">{connection.error}</span>
-            </p>
+            </FieldError>
           )}
         </div>
         {manageable && (
@@ -235,8 +235,8 @@ function SharingLevelField({ connection }: { connection: Connection }) {
   }
 
   return (
-    <div className="grid gap-1.5">
-      <Label htmlFor={id}>Sharing level</Label>
+    <Field className="grid gap-1.5">
+      <FieldLabel htmlFor={id}>Sharing level</FieldLabel>
       <Select
         value={connection.sharingLevel}
         onValueChange={(value) => void change(value)}
@@ -257,7 +257,7 @@ function SharingLevelField({ connection }: { connection: Connection }) {
         {current?.help} Writing into the shared records is the point of disclosure: colleagues see
         what syncs at this level. A new level applies to what syncs from now on.
       </p>
-    </div>
+    </Field>
   );
 }
 
@@ -399,8 +399,8 @@ function SyncControls({
     const off = `Don't sync ${kind === "mail" ? "mail" : "meetings"}`;
     const label = value === OFF ? off : (choices.find((r) => r.key === value)?.title ?? value);
     return (
-      <div className="grid min-w-0 content-start gap-1.5">
-        <Label htmlFor={id}>{kind === "mail" ? "Mailbox" : "Calendar"} to sync</Label>
+      <Field className="grid min-w-0 content-start gap-1.5">
+        <FieldLabel htmlFor={id}>{kind === "mail" ? "Mailbox" : "Calendar"} to sync</FieldLabel>
         <Select value={value} onValueChange={onChange} disabled={setSync.isPending}>
           <SelectTrigger id={id} className="w-full min-w-0">
             {/* Long resource titles truncate instead of widening the trigger. */}
@@ -422,7 +422,7 @@ function SyncControls({
             Add a {kind === "mail" ? "mailbox" : "calendar"} resource first.
           </p>
         )}
-      </div>
+      </Field>
     );
   };
 
@@ -438,8 +438,8 @@ function SyncControls({
       <div className="grid gap-3 sm:grid-cols-3">
         {syncs.includes("mail") && picker("mail", mail, setMail)}
         {syncs.includes("calendar") && picker("calendar", calendar, setCalendar)}
-        <div className="grid min-w-0 content-start gap-1.5">
-          <Label htmlFor={`${base}-days`}>First sync reads back (days)</Label>
+        <Field className="grid min-w-0 content-start gap-1.5">
+          <FieldLabel htmlFor={`${base}-days`}>First sync reads back (days)</FieldLabel>
           <Input
             id={`${base}-days`}
             type="number"
@@ -450,7 +450,7 @@ function SyncControls({
             onChange={(e) => setDays(e.target.value)}
             aria-invalid={daysValid ? undefined : true}
           />
-        </div>
+        </Field>
       </div>
       <div className="flex flex-wrap gap-2">
         <Button
@@ -495,11 +495,7 @@ function KindLine({ label, status }: { label: string; status: KindStatus }) {
       <dt className="text-muted-foreground">{label}</dt>
       <dd className="grid gap-0.5" data-testid={`sync-status-${label.toLowerCase()}`}>
         <span>{parts.join(" · ")}</span>
-        {status.lastError && (
-          <span className="text-destructive" role="alert">
-            {status.lastError}
-          </span>
-        )}
+        {status.lastError && <FieldError>{status.lastError}</FieldError>}
       </dd>
     </>
   );

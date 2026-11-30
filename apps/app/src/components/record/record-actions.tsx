@@ -12,7 +12,7 @@ import {
   AlertDialogTitle,
 } from "@composable-os/ui/components/alert-dialog";
 import { Button } from "@composable-os/ui/components/button";
-import { Label } from "@composable-os/ui/components/label";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import {
   Select,
   SelectContent,
@@ -80,8 +80,8 @@ function ActionButton({ action, id }: { action: RecordAction; id: string }) {
               {action.confirm && <AlertDialogDescription>{action.confirm}</AlertDialogDescription>}
             </AlertDialogHeader>
             {action.ask && (
-              <div className="grid gap-1.5">
-                <Label htmlFor={`action-${action.id}`}>{action.ask.label}</Label>
+              <Field className="grid gap-1.5">
+                <FieldLabel htmlFor={`action-${action.id}`}>{action.ask.label}</FieldLabel>
                 <Select value={choice ?? ""} onValueChange={setChoice}>
                   <SelectTrigger id={`action-${action.id}`} className="w-full">
                     <SelectValue placeholder="Choose…" />
@@ -94,7 +94,7 @@ function ActionButton({ action, id }: { action: RecordAction; id: string }) {
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
+              </Field>
             )}
             <AlertDialogFooter>
               <AlertDialogCancel>Cancel</AlertDialogCancel>

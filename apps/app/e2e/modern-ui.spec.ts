@@ -221,6 +221,15 @@ test.describe
       await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
       await expect(page.getByTestId("record-compact-title")).toHaveCount(0);
 
+      // Give the page something to scroll: its summary and tasks are in tabs now, not beside it.
+      const composer = page.getByRole("form", { name: "Add activity" });
+      for (let i = 0; i < 4; i++) {
+        await composer.getByLabel("Activity text").fill(`Phone note ${i} ${token}`);
+        await composer.getByRole("button", { name: "Add note" }).click();
+        await expect(page.getByText(`Phone note ${i} ${token}`)).toBeVisible();
+        await expect(composer.getByLabel("Activity text")).toHaveValue("");
+      }
+
       // One scroll for the whole page: the header scrolls away, the tab bar sticks.
       await page.getByTestId("record-page").evaluate((el) => el.scrollTo({ top: 600 }));
       await expect(page.getByTestId("record-compact-title")).toHaveText(name);

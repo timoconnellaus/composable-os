@@ -5,7 +5,8 @@
 // leaves this file: what is saved is `toRichText` of it, the platform's schema (rich-text-map.ts),
 // which the host checks again on save. No HTML is stored, and none is pasted through.
 import { isDocumentHref } from "@composable-os/sdk";
-import { Button } from "@composable-os/ui/components/button";
+import { FieldError } from "@composable-os/ui/components/field";
+import { Toggle } from "@composable-os/ui/components/toggle";
 import { mergeAttributes, Node } from "@tiptap/core";
 import { type Editor, EditorContent, useEditor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
@@ -146,17 +147,9 @@ function ToolButton({
   onClick: () => void;
 }) {
   return (
-    <Button
-      type="button"
-      variant={active ? "secondary" : "ghost"}
-      size="icon"
-      aria-label={label}
-      aria-pressed={active ?? false}
-      title={label}
-      onClick={onClick}
-    >
+    <Toggle aria-label={label} title={label} pressed={active ?? false} onPressedChange={onClick}>
       <Icon />
-    </Button>
+    </Toggle>
   );
 }
 
@@ -312,11 +305,7 @@ export function RichTextEditor({
     <div className="rounded-md border" data-testid="rich-text-field">
       <Toolbar editor={editor} onPicture={() => setPicking(true)} />
       <EditorContent editor={editor} />
-      {problem ? (
-        <p role="alert" className="border-t p-2 text-sm text-destructive">
-          {problem}
-        </p>
-      ) : null}
+      {problem ? <FieldError className="border-t p-2">{problem}</FieldError> : null}
       <MediaPicker
         open={picking}
         onOpenChange={setPicking}

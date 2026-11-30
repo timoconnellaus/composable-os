@@ -81,7 +81,8 @@ extension code is never acceptable (ADR 0405).
   screen names its kind and meets that kind's standard, or says which line it leaves out and why.
   Screens are built from the shared parts: never hand-write an element or pattern a shared part
   holds; add the part when it is missing. `pnpm lint` refuses a hand-written `<select>`,
-  `<textarea>`, `<table>`, `<input>` or `<button>` in a web block or the app
+  `<textarea>`, `<table>`, `<input>` or `<button>` in a web block or the app, and a hand-written
+  `<label>`, error line (`role="alert"`, or words in the destructive colour) or `aria-pressed` button
   (`scripts/check-shared-parts.mjs`; the parts are listed in `packages/ui/README.md`), and a
   block whose `dependsOn` does not match its imports.
 - Vendored code (see `UPSTREAMS.md`) is edited deliberately. Note local changes in `UPSTREAMS.md`.

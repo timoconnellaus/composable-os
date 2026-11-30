@@ -11,8 +11,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import {
   Table,
@@ -61,9 +61,7 @@ export function CacheSection() {
         {settings.isPending ? (
           <Skeleton className="h-32 w-full" />
         ) : settings.isError || !data ? (
-          <p className="text-sm text-destructive" role="alert">
-            {errorMessage(settings.error)}
-          </p>
+          <FieldError>{errorMessage(settings.error)}</FieldError>
         ) : (
           <>
             <Estimates estimates={data.estimates} />
@@ -143,33 +141,33 @@ function RailsForm({ rails }: { rails: Settings["rails"] }) {
   return (
     <form className="grid gap-3" onSubmit={save} aria-label="Compaction limits">
       <div className="grid gap-3 sm:grid-cols-3">
-        <div className="grid gap-1.5">
-          <Label htmlFor="cache-min-tokens">Never compact below (tokens)</Label>
+        <Field className="grid gap-1.5">
+          <FieldLabel htmlFor="cache-min-tokens">Never compact below (tokens)</FieldLabel>
           <Input
             id="cache-min-tokens"
             inputMode="numeric"
             value={minTokens}
             onChange={(e) => setMinTokens(e.target.value)}
           />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="cache-max-share">Always compact before (% of window)</Label>
+        </Field>
+        <Field className="grid gap-1.5">
+          <FieldLabel htmlFor="cache-max-share">Always compact before (% of window)</FieldLabel>
           <Input
             id="cache-max-share"
             inputMode="numeric"
             value={share}
             onChange={(e) => setShare(e.target.value)}
           />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="cache-fallback">Idle wait with no lifetime (minutes)</Label>
+        </Field>
+        <Field className="grid gap-1.5">
+          <FieldLabel htmlFor="cache-fallback">Idle wait with no lifetime (minutes)</FieldLabel>
           <Input
             id="cache-fallback"
             inputMode="numeric"
             value={minutes}
             onChange={(e) => setMinutes(e.target.value)}
           />
-        </div>
+        </Field>
       </div>
       <div>
         <Button type="submit" variant="outline" size="sm" disabled={update.isPending}>

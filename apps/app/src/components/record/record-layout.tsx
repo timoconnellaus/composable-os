@@ -1,6 +1,7 @@
 // Record page layout B (stage 1 interview, docs/stages/assets/01-record-page-layout-b.html): a
-// compact header (avatar, name, primary title/org, actions), underline tabs (Overview, Timeline,
-// Tasks, History), a main column, and a right side panel of cards.
+// compact header (avatar, name, primary title/org, actions), underline tabs, a main column, and a
+// right side panel of cards. The tabs are the page's questions, named by key (ADR 1000, U26,
+// record-tabs.tsx), the first answering what people most often open the page for.
 //
 // Desktop (lg and up): the header and tabs stay fixed; the main column and the side panel scroll
 // independently. Narrower: one scroll for the whole page. The header scrolls away and the tab bar
@@ -40,7 +41,10 @@ export interface RecordLayoutProps {
   actions?: ReactNode;
   /** A banner above the tabs (e.g. "In Trash"). */
   banner?: ReactNode;
+  /** The page's tabs, each a question about the record (U26; the host names them, ADR 1000). */
   tabs: RecordTab[];
+  /** The tabs are still loading: the bar and the main column show their outline. */
+  tabsPending?: boolean;
   /** Selected tab (controlled, e.g. from the URL). */
   tab: string;
   onTabChange: (tab: string) => void;
@@ -60,6 +64,7 @@ export function RecordLayout({
   actions,
   banner,
   tabs,
+  tabsPending,
   tab,
   onTabChange,
   side,
@@ -151,6 +156,13 @@ export function RecordLayout({
             </p>
           )}
           <TabsList variant="line" className="h-10 w-full justify-start gap-4 overflow-x-auto p-0">
+            {tabsPending && (
+              <>
+                <Skeleton className="h-4 w-16" />
+                <Skeleton className="h-4 w-16" />
+                <Skeleton className="h-4 w-14" />
+              </>
+            )}
             {tabs.map((t) => (
               <TabsTrigger key={t.value} value={t.value} className="flex-none px-0">
                 {t.label}
@@ -175,6 +187,7 @@ export function RecordLayout({
           className="min-w-0 px-4 pt-4 pb-6 sm:px-6 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain"
           data-testid="record-main"
         >
+          {tabsPending && <Skeleton className="h-64" data-testid="record-tabs-pending" />}
           {tabs.map((t) => (
             <TabsContent key={t.value} value={t.value} className="mt-0 grid gap-4">
               {t.content}

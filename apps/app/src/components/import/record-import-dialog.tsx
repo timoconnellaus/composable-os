@@ -11,8 +11,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -129,15 +129,15 @@ export function RecordImportDialog({
             hold names (an organisation's name, a pipeline's name) or ids.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-1.5">
-          <Label htmlFor="record-import-file">CSV file</Label>
+        <Field className="grid gap-1.5">
+          <FieldLabel htmlFor="record-import-file">CSV file</FieldLabel>
           <Input
             id="record-import-file"
             type="file"
             accept=".csv,text/csv"
             onChange={(e) => void onFile(e.target.files?.[0])}
           />
-        </div>
+        </Field>
         {preview && (
           <div className="grid gap-4" data-testid="record-import-preview">
             <div className="grid gap-2">
@@ -188,7 +188,7 @@ export function RecordImportDialog({
                 checked={skipInvalid}
                 onCheckedChange={(v) => setSkipInvalid(v === true)}
               />
-              <Label htmlFor="record-import-skip">Skip rows with problems</Label>
+              <FieldLabel htmlFor="record-import-skip">Skip rows with problems</FieldLabel>
             </div>
           </div>
         )}

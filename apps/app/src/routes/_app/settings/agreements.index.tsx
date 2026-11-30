@@ -5,8 +5,8 @@
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -128,8 +128,8 @@ function NewDocument() {
       </CardHeader>
       <CardContent>
         <form className="flex flex-wrap items-end gap-3" onSubmit={submit}>
-          <div className="grid min-w-60 flex-1 gap-1">
-            <Label htmlFor="agreement-title">Title</Label>
+          <Field className="grid min-w-60 flex-1 gap-1">
+            <FieldLabel htmlFor="agreement-title">Title</FieldLabel>
             <Input
               id="agreement-title"
               value={title}
@@ -137,9 +137,9 @@ function NewDocument() {
               required
               maxLength={200}
             />
-          </div>
-          <div className="grid gap-1">
-            <Label htmlFor="agreement-kind">Kind</Label>
+          </Field>
+          <Field className="grid gap-1">
+            <FieldLabel htmlFor="agreement-kind">Kind</FieldLabel>
             <Select value={kind} onValueChange={(v) => setKind(v)}>
               <SelectTrigger id="agreement-kind" className="w-56">
                 <SelectValue />
@@ -152,7 +152,7 @@ function NewDocument() {
                 ))}
               </SelectContent>
             </Select>
-          </div>
+          </Field>
           <Button type="submit" disabled={create.isPending || !title.trim()}>
             Create draft
           </Button>

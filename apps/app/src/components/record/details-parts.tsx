@@ -1,6 +1,7 @@
 // What the person and organisation details cards share: a labelled value, the empty dash, the
 // "Primary" radio on an email, phone or domain row, and the owner picker.
-import { Label } from "@composable-os/ui/components/label";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
+import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import {
   Select,
   SelectContent,
@@ -32,16 +33,14 @@ export function PrimaryToggle({
   onChange: () => void;
 }) {
   return (
-    <label className="flex items-center gap-1 text-xs text-muted-foreground">
-      <input
-        type="radio"
-        checked={checked}
-        onChange={onChange}
-        aria-label={label}
-        className="accent-primary"
-      />
-      Primary
-    </label>
+    // One radio of its own per row: choosing it makes this row the primary one, and the rows'
+    // own list keeps only one chosen.
+    <RadioGroup value={checked ? "primary" : ""} onValueChange={onChange} className="flex">
+      <FieldLabel className="flex items-center gap-1 text-xs text-muted-foreground">
+        <RadioGroupItem value="primary" aria-label={label} />
+        Primary
+      </FieldLabel>
+    </RadioGroup>
   );
 }
 
@@ -64,8 +63,8 @@ export function OwnerField({
     owners.push({ id: saved, name: saved, email: "" });
   }
   return (
-    <div className="grid gap-1.5">
-      <Label htmlFor={id}>Owner</Label>
+    <Field className="grid gap-1.5">
+      <FieldLabel htmlFor={id}>Owner</FieldLabel>
       <Select
         value={value ?? NO_OWNER}
         onValueChange={(next) => onChange(next === NO_OWNER ? null : next)}
@@ -82,6 +81,6 @@ export function OwnerField({
           ))}
         </SelectContent>
       </Select>
-    </div>
+    </Field>
   );
 }

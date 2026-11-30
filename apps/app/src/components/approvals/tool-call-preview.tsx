@@ -1,5 +1,7 @@
 // What a reviewer sees for a queued extension tool, and the dry run's notes on any action, in the
 // Approvals inbox and the chat's card.
+
+import { FieldError } from "@composable-os/ui/components/field";
 import { toolInputs } from "./describe.ts";
 
 /**
@@ -37,11 +39,11 @@ export function ToolCallPreview({
       {tool &&
         pending &&
         (ranAtQueue ? (
-          <p className="text-destructive" data-testid="tool-ran-at-queue">
+          <FieldError data-testid="tool-ran-at-queue">
             Queued before an update that fixed how tools are checked: this tool already ran when it
             was queued, so its changes may already have been made. Approving runs it again and would
             repeat them. Rejecting it is recommended; check the records it names first.
-          </p>
+          </FieldError>
         ) : (
           <p className="text-muted-foreground">
             Nothing has run yet. The tool runs once you approve, and what it changes is decided

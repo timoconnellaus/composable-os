@@ -4,7 +4,7 @@
 import type { CoreOutput } from "@composable-os/core";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
-import { Label } from "@composable-os/ui/components/label";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import {
   Select,
   SelectContent,
@@ -195,8 +195,8 @@ function ModeSelect({
 }) {
   const id = useId();
   return (
-    <div className="grid gap-1.5">
-      <Label htmlFor={id}>Mode</Label>
+    <Field className="grid gap-1.5">
+      <FieldLabel htmlFor={id}>Mode</FieldLabel>
       <Select
         value={item.mode ?? "off"}
         onValueChange={(value) => onChange(value as Mode)}
@@ -213,6 +213,6 @@ function ModeSelect({
           ))}
         </SelectContent>
       </Select>
-    </div>
+    </Field>
   );
 }

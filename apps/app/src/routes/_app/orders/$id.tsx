@@ -23,8 +23,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import {
   Table,
@@ -263,11 +263,7 @@ function OrderActions({
   const open = order.state === "pending" || order.state === "part_paid";
   return (
     <>
-      {error && (
-        <p className="w-full text-sm text-destructive sm:w-auto" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <FieldError className="w-full sm:w-auto">{error}</FieldError>}
       {canHonour && (
         <Button size="sm" onClick={() => void onHonour()} disabled={honour.isPending}>
           Honour late payment
@@ -358,8 +354,8 @@ function ExtendDialog({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} className="grid gap-4">
-          <div className="grid gap-2">
-            <Label htmlFor="balance-due">Balance due</Label>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="balance-due">Balance due</FieldLabel>
             <Input
               id="balance-due"
               name="due"
@@ -367,12 +363,8 @@ function ExtendDialog({
               required
               defaultValue={order.balanceDueAt?.slice(0, 10)}
             />
-          </div>
-          {error && (
-            <p className="text-sm text-destructive" role="alert">
-              {error}
-            </p>
-          )}
+          </Field>
+          {error && <FieldError>{error}</FieldError>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
@@ -427,11 +419,7 @@ function SetPersonDialog({
           autoFocus
           onSelect={(record) => void onSelect(record.id)}
         />
-        {error && (
-          <p className="text-sm text-destructive" role="alert">
-            {error}
-          </p>
-        )}
+        {error && <FieldError>{error}</FieldError>}
       </DialogContent>
     </Dialog>
   );

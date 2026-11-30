@@ -17,6 +17,7 @@ import {
 } from "@composable-os/gatekeeper-configurator-ui/options";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button as UIButton } from "@composable-os/ui/components/button";
+import { FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
@@ -545,9 +546,7 @@ function Picker({
         ) : null}
         {listing.more.status === "failed" ? (
           <div className="flex items-center gap-2 px-3 py-2 text-sm">
-            <span role="alert" className="flex-1 text-destructive">
-              {listing.more.message}
-            </span>
+            <FieldError className="flex-1">{listing.more.message}</FieldError>
             <UIButton type="button" variant="outline" size="sm" onClick={loadMore}>
               Retry
             </UIButton>
@@ -646,7 +645,7 @@ function ChoiceRow({
   checked: boolean;
 }) {
   return (
-    <label
+    <FieldLabel
       htmlFor={id}
       className={cn(
         "flex cursor-pointer items-center gap-3 px-3 py-2 text-sm",
@@ -663,7 +662,7 @@ function ChoiceRow({
           </span>
         ) : null}
       </span>
-    </label>
+    </FieldLabel>
   );
 }
 
@@ -691,7 +690,7 @@ function LeafRow({
   const detail = selectable ? item.subtitle : (item.unselectableReason ?? item.subtitle);
   const where = showPath ? pathText(item) : undefined;
   return (
-    <label
+    <FieldLabel
       htmlFor={id}
       className={cn(
         "flex items-center gap-3 px-3 py-2 text-sm",
@@ -707,7 +706,7 @@ function LeafRow({
       />
       <NodeIcon icons={icons} name={item.icon} kind="leaf" />
       <RowText item={item} detail={detail} where={where} detailId={`${id}d`} />
-    </label>
+    </FieldLabel>
   );
 }
 
@@ -726,10 +725,12 @@ function ContainerRow({
 }) {
   const where = showPath ? pathText(item) : undefined;
   return (
-    <button
+    <UIButton
+      variant="ghost"
+      size="inline"
       type="button"
       disabled={disabled}
-      className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm outline-none hover:bg-accent/50 focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
+      className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm outline-none hover:bg-accent/50 focus-visible:bg-accent focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 h-auto justify-start whitespace-normal font-normal"
       onClick={onOpen}
     >
       <span className="size-4 shrink-0" aria-hidden="true" />
@@ -740,7 +741,7 @@ function ContainerRow({
         className="ml-auto size-4 shrink-0 text-muted-foreground"
         aria-hidden="true"
       />
-    </button>
+    </UIButton>
   );
 }
 
