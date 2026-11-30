@@ -148,14 +148,20 @@ async function emptyParts(): Promise<string[]> {
         let count: number | null = null;
         if (part.kind === "list") {
           const object = part.ref.split("@")[0] as string;
-          count = (await run<{ items: unknown[] }>("record.list", { object, limit: 1 })).items.length;
+          count = (await run<{ items: unknown[] }>("record.list", { object, limit: 1 })).items
+            .length;
         } else if (part.kind === "core" && CORE_LISTS[part.ref]) {
-          const [op, input, field] = CORE_LISTS[part.ref] as [string, Record<string, unknown>, string];
+          const [op, input, field] = CORE_LISTS[part.ref] as [
+            string,
+            Record<string, unknown>,
+            string,
+          ];
           const out = await run<Record<string, unknown>>(op, input);
           count = Array.isArray(out[field]) ? (out[field] as unknown[]).length : 1;
         } else if (part.kind === "screen" && SCREEN_LISTS[part.ref]) {
           const object = SCREEN_LISTS[part.ref] as string;
-          count = (await run<{ items: unknown[] }>("record.list", { object, limit: 1 })).items.length;
+          count = (await run<{ items: unknown[] }>("record.list", { object, limit: 1 })).items
+            .length;
         }
         if (count === 0) empty.push(at);
       }
@@ -186,9 +192,15 @@ describe("the demo gym", () => {
     expect(loaded.done).toBe(loaded.total);
     expect(loaded.records).toBeGreaterThan(1000);
     // History happened on its days, through Bookings' own tools: attended, no-shows, a waitlist.
-    expect(await count("SELECT count(*) AS n FROM x_bookings_booking WHERE state = 'attended'")).toBeGreaterThan(1000);
-    expect(await count("SELECT count(*) AS n FROM x_bookings_booking WHERE state = 'no_show'")).toBeGreaterThan(20);
-    expect(await count("SELECT count(*) AS n FROM x_bookings_booking WHERE state = 'waiting'")).toBeGreaterThan(0);
+    expect(
+      await count("SELECT count(*) AS n FROM x_bookings_booking WHERE state = 'attended'"),
+    ).toBeGreaterThan(1000);
+    expect(
+      await count("SELECT count(*) AS n FROM x_bookings_booking WHERE state = 'no_show'"),
+    ).toBeGreaterThan(20);
+    expect(
+      await count("SELECT count(*) AS n FROM x_bookings_booking WHERE state = 'waiting'"),
+    ).toBeGreaterThan(0);
     const earliest = await env.DB.prepare(
       "SELECT min(created_at) AS at FROM x_bookings_booking",
     ).first<{ at: string }>();
@@ -197,8 +209,12 @@ describe("the demo gym", () => {
     const carried = await env.DB.prepare(
       "SELECT origin FROM core_audit WHERE origin LIKE '%\"carried\"%' LIMIT 1",
     ).first<{ origin: string }>();
-    const origin = JSON.parse(carried?.origin ?? "{}") as { carried?: { at: string; realAt: string } };
-    expect(Date.parse(origin.carried?.realAt ?? "") > Date.parse(origin.carried?.at ?? "")).toBe(true);
+    const origin = JSON.parse(carried?.origin ?? "{}") as {
+      carried?: { at: string; realAt: string };
+    };
+    expect(Date.parse(origin.carried?.realAt ?? "") > Date.parse(origin.carried?.at ?? "")).toBe(
+      true,
+    );
   }, 1_800_000);
 
   it("leaves something in every place and tab of the gym's menu, but the paid parts and the inbox", async () => {
@@ -211,11 +227,16 @@ describe("the demo gym", () => {
     const people = await count("SELECT count(*) AS n FROM core_person WHERE deleted_at IS NULL");
     const again = await run<Job>("demo.step", { dataset: "gym" });
     expect(again).toMatchObject({ state: "loaded", records: loaded.records });
-    expect(await count("SELECT count(*) AS n FROM core_person WHERE deleted_at IS NULL")).toBe(people);
+    expect(await count("SELECT count(*) AS n FROM core_person WHERE deleted_at IS NULL")).toBe(
+      people,
+    );
   });
 
   it("clears exactly what it made", async () => {
-    const before = await run<{ id: string }>("person.create", { givenName: "Not", familyName: "Demo" });
+    const before = await run<{ id: string }>("person.create", {
+      givenName: "Not",
+      familyName: "Demo",
+    });
     for (let i = 0; i < 200; i++) {
       const job = await run<{ state: string; failed: string[] }>("demo.clear", { dataset: "gym" });
       if (job.failed.length) console.log("DEMO-FAILED", JSON.stringify(job.failed.slice(0, 60)));
@@ -224,9 +245,15 @@ describe("the demo gym", () => {
     }
     expect(await count("SELECT count(*) AS n FROM core_demo_records")).toBe(0);
     expect(
-      await count("SELECT count(*) AS n FROM core_person WHERE deleted_at IS NULL AND id != '" + before.id + "' AND display_name != 'admin user'"),
+      await count(
+        "SELECT count(*) AS n FROM core_person WHERE deleted_at IS NULL AND id != '" +
+          before.id +
+          "' AND display_name != 'admin user'",
+      ),
     ).toBe(0);
-    expect(await count("SELECT count(*) AS n FROM x_bookings_booking WHERE deleted_at IS NULL")).toBe(0);
+    expect(
+      await count("SELECT count(*) AS n FROM x_bookings_booking WHERE deleted_at IS NULL"),
+    ).toBe(0);
     // What it did not make is still there.
     expect(await count(`SELECT count(*) AS n FROM core_person WHERE id = '${before.id}'`)).toBe(1);
   }, 1_800_000);
@@ -234,7 +261,9 @@ describe("the demo gym", () => {
   it("is refused on a live client", async () => {
     setDeployedTestEnvironment(null);
     try {
-      await expect(run("demo.step", { dataset: "gym" })).rejects.toMatchObject({ code: "forbidden" });
+      await expect(run("demo.step", { dataset: "gym" })).rejects.toMatchObject({
+        code: "forbidden",
+      });
       const status = await run<{ refused: string | null }>("demo.status", {});
       expect(status.refused).toBe("live");
     } finally {
@@ -268,7 +297,9 @@ describe("a carried clock from extension code", () => {
       ),
     );
     await refreshSchemaRegistry(db.query);
-    const out = await run<{ id: string }>("x.stampers.stamp", { carriedAt: "2026-01-05T09:00:00.000Z" });
+    const out = await run<{ id: string }>("x.stampers.stamp", {
+      carriedAt: "2026-01-05T09:00:00.000Z",
+    });
     const row = await env.DB.prepare("SELECT created_at FROM x_stampers_note WHERE id = ?")
       .bind(out.id)
       .first<{ created_at: string }>();

@@ -112,7 +112,10 @@ export function DemoDataCard() {
                   </p>
                 )}
                 {!running && dataset.state === "loaded" && (
-                  <div className="grid gap-1 text-sm text-muted-foreground" data-testid="demo-loaded">
+                  <div
+                    className="grid gap-1 text-sm text-muted-foreground"
+                    data-testid="demo-loaded"
+                  >
                     <p>Loaded: {dataset.records} records.</p>
                     {dataset.gaps.map((gap) => (
                       <p key={gap}>{gap}</p>

@@ -65,7 +65,10 @@ export const gym: DemoDataset = {
       {
         field: "status",
         from: ["active"],
-        call: { op: "x.memberships.voidPass", input: { passId: "$id", reason: "Demo data cleared" } },
+        call: {
+          op: "x.memberships.voidPass",
+          input: { passId: "$id", reason: "Demo data cleared" },
+        },
       },
     ],
   },

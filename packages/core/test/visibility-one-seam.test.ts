@@ -242,6 +242,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "operations/agreement-acceptance.ts": [6, WHY.agreements],
   "operations/agreement.ts": [1, WHY.agreements],
   "operations/duplicate.ts": [3, WHY.later],
+  // A demo's load and Clear (an admin's): how many people it did not make, and whether one it
+  // made is still there to remove.
+  "operations/demo.ts": [1, WHY.write],
   "operations/invoice.ts": [2, WHY.invoices],
   "operations/enrichment.ts": [8, WHY.write],
   "operations/erasure.ts": [2, WHY.write],

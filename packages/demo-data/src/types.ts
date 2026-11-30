@@ -70,7 +70,12 @@ export interface DemoDataset {
    */
   release?: Record<
     string,
-    { field: string; from: string[]; to?: string; call?: { op: string; input: Record<string, unknown> } }[]
+    {
+      field: string;
+      from: string[];
+      to?: string;
+      call?: { op: string; input: Record<string, unknown> };
+    }[]
   >;
   /** The operations to run, in order, for this anchor day, zone and seed. */
   steps(options: DemoOptions): DemoStep[];
