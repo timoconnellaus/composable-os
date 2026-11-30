@@ -103,7 +103,7 @@ and the notice to the old address ("Your … sign-in address was changed", the n
 `<first character>•••@<domain>`). The rest of the rule is unchanged: only the host's sign-in queue,
 only the exact words, one recipient, plain text.
 
-## Amended 2026-11-30 (ADR 0990: the host's built-in mail)
+## Amended 2026-11-30 (ADR 0991: the host's built-in mail)
 On a host of many clients, through the host's built-in mail (`no-reply@` a sender domain the
 operator verified for the client, the integration host `con_host_mail`), the operator's
 verification stands for the sign-in kind's switch until a human admin sets it either way

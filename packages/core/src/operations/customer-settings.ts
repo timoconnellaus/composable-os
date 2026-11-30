@@ -80,12 +80,12 @@ const signInMail = z.object({
     .boolean()
     .describe(
       "True when the sign-in kind applies without review only by the host's default: its " +
-        "built-in mail, whose switch no admin has set (ADR 0990)",
+        "built-in mail, whose switch no admin has set (ADR 0991)",
     ),
   ready: z.boolean(),
   problem: z.string().nullable(),
 });
-/** The host's built-in mail on a host of many clients (ADR 0990); null on any other host. */
+/** The host's built-in mail on a host of many clients (ADR 0991); null on any other host. */
 const hostMail = z
   .object({
     address: z

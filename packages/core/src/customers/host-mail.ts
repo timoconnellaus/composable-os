@@ -1,4 +1,4 @@
-// The host's built-in mail on a host of many clients (ADR 0990): once the operator has verified a
+// The host's built-in mail on a host of many clients (ADR 0991): once the operator has verified a
 // sender domain for a client (`cos client sender verify`, ADR 0616), the client's host sends its
 // own mail (sign-in codes, invite notices, a declined erase request) from `no-reply@<domain>`,
 // with no admin setting anything up.

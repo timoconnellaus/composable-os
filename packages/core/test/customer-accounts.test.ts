@@ -78,7 +78,7 @@ describe("the sign-up setting", () => {
         ready: false,
         problem: expect.any(String),
       },
-      // A single-client deployment has no built-in mail (ADR 0990).
+      // A single-client deployment has no built-in mail (ADR 0991).
       hostMail: null,
       planOnSale: false,
     });

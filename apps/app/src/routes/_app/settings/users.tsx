@@ -71,7 +71,7 @@ const ROLE_COPY: Record<Role, { label: string; description: string }> = {
 };
 
 const NONE = "__none__";
-/** The host's built-in sender in the host's mail list (ADR 0990): choosing it chooses none. */
+/** The host's built-in sender in the host's mail list (ADR 0991): choosing it chooses none. */
 const HOST_SENDER = "__host__";
 
 /** A friendlier line for the refusals user.updateRole and user.setPackRole can give. */
@@ -639,7 +639,7 @@ function HostMailCard() {
       c.resources.some((r) => CHANNEL_RESOURCE_PATTERNS.email.includes(r.pattern)),
   );
   const selected = settings.data?.emailConnectionId ?? null;
-  // On a host of many clients the host sets up its own mail (ADR 0990): no-reply@ the domain it
+  // On a host of many clients the host sets up its own mail (ADR 0991): no-reply@ the domain it
   // verified for this business, used while no other connection is chosen.
   const hostMail = settings.data?.hostMail ?? null;
   // Which card this is depends on the host: none until the settings say.

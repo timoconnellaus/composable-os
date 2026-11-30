@@ -1,4 +1,4 @@
-// The host's built-in mail on a host of many clients (ADR 0990): `no-reply@<domain>` for a client
+// The host's built-in mail on a host of many clients (ADR 0991): `no-reply@<domain>` for a client
 // whose sender domain the operator verified (`cos client sender verify`, ADR 0616), kept by the
 // runner in that client's integration host object `con_host_mail`, with no admin setting anything
 // up. The domain comes from the client's own environment (`COS_SENDER_DOMAINS`, the registry's

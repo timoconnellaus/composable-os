@@ -68,7 +68,7 @@ the steps are in [docs/deploying.md](https://github.com/timoconnellaus/composabl
   `no-reply@<domain>`, its built-in mail, with nothing for the client's admin to set up; nobody can
   reply to it. A client that wants an address of its own connects Email sending, binds a sender on
   that domain and chooses it as "The host's mail" on Settings → Users
-  ([ADR 0990](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0990-the-hosts-built-in-mail-on-a-host-of-many-clients.md)).
+  ([ADR 0991](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0991-the-hosts-built-in-mail-on-a-host-of-many-clients.md)).
 
   Until a domain is verified a sign-in code request answers 503 `sign_in_not_set_up`. A client sends only from its
   own verified domains: never from another client's, the fleet's own or an unverified one. A pause,

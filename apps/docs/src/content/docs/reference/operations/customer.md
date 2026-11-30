@@ -286,7 +286,7 @@ No fields.
 | `signInMail.kind.tag` | string | yes |   |   |
 | `signInMail.kind.label` | string | yes |   |   |
 | `signInMail.autoApproved` | boolean | yes |   |   |
-| `signInMail.byHost` | boolean | yes |   | True when the sign-in kind applies without review only by the host's default: its built-in mail, whose switch no admin has set (ADR 0990) |
+| `signInMail.byHost` | boolean | yes |   | True when the sign-in kind applies without review only by the host's default: its built-in mail, whose switch no admin has set (ADR 0991) |
 | `signInMail.ready` | boolean | yes |   |   |
 | `signInMail.problem` | string or null | yes |   |   |
 | `hostMail` | object or null | yes |   | The host's built-in mail on a host of many clients: set up by the host from the sender domain it verified for this business, used while no emailConnectionId is chosen. It has no inbox: nobody reads replies to it. Null on any other host. |

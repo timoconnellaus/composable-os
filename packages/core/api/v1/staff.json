@@ -32169,7 +32169,7 @@
               },
               "byHost": {
                 "type": "boolean",
-                "description": "True when the sign-in kind applies without review only by the host's default: its built-in mail, whose switch no admin has set (ADR 0990)"
+                "description": "True when the sign-in kind applies without review only by the host's default: its built-in mail, whose switch no admin has set (ADR 0991)"
               },
               "ready": {
                 "type": "boolean"

@@ -158,7 +158,7 @@ function IntegrationsPage() {
 }
 
 /**
- * The host's built-in mail on a host of many clients (ADR 0990): not a connection anyone made, so
+ * The host's built-in mail on a host of many clients (ADR 0991): not a connection anyone made, so
  * it is not in the list above; said here so the page tells the whole truth about email.
  */
 function HostMailNotice() {

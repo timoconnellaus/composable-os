@@ -1,4 +1,4 @@
-// The host's built-in mail on a host of many clients (ADR 0990), through the runner's real
+// The host's built-in mail on a host of many clients (ADR 0991), through the runner's real
 // integration host and the real email-send gatekeeper (SENDER_DOMAINS_PER_CLIENT). A client the
 // operator verified a sender domain for sends its sign-in codes from `no-reply@<domain>` at once,
 // with no admin connecting, binding, choosing or switching anything; its invites wait for review as

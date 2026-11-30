@@ -1026,7 +1026,7 @@ async function staffOp(ctx, hostname, cookie, name, input = {}) {
 }
 
 /**
- * Asks `id`'s customer.settings.get, as its admin, until its `hostMail` (ADR 0990) passes `ok`,
+ * Asks `id`'s customer.settings.get, as its admin, until its `hostMail` (ADR 0991) passes `ok`,
  * up to HOST_MAIL_BOUND_MS: a running host reads a registry change at its next check.
  */
 export const HOST_MAIL_BOUND_MS = 60_000;
@@ -2138,7 +2138,7 @@ export function checkSteps() {
         const notes = [];
         await must(ctx, ["client", "sender", "add", a, ctx.hosts.sender, "--yes"]);
         await must(ctx, ["client", "sender", "verify", a, ctx.hosts.sender, "--yes"]);
-        // ADR 0990: once verified, the client's host mail is no-reply@ the domain, with nothing
+        // ADR 0991: once verified, the client's host mail is no-reply@ the domain, with nothing
         // set up in the app; the admin's settings say so within the registry check.
         const address = `no-reply@${ctx.hosts.sender}`;
         const on = await hostMailUntil(ctx, a, (m) => m?.address === address);
@@ -2170,7 +2170,7 @@ export function checkSteps() {
       name: "4b. A send (refused unverified, or real)",
       async run(ctx) {
         // `cos fleet install` installs the email-send gatekeeper (step 4a) and step 4 checks the
-        // host's built-in mail follows the verified domain (ADR 0990), but a real send needs a
+        // host's built-in mail follows the verified domain (ADR 0991), but a real send needs a
         // domain onboarded to Email Sending in this account: not automated here.
         return {
           status: "not checked",

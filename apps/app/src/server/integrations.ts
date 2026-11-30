@@ -21,7 +21,7 @@ const METHODS = [
   "call",
   // Stage 25 (ADR 0429): the host's own calls, for order checkouts and confirmation emails.
   "callAsHost",
-  // ADR 0990: the host's built-in mail on a host of many clients.
+  // ADR 0991: the host's built-in mail on a host of many clients.
   "hostMail",
   "types",
   "applyOutbound",

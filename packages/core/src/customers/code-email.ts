@@ -31,7 +31,7 @@ export function customerCodeEmail(code: string): { subject: string; text: string
 /**
  * Where the host's mail (sign-in codes, invite notices, a declined erase request) is sent from:
  * the connection a human admin chose (customer.settings, stage 23); with none chosen, on a host of
- * many clients, its built-in mail (`builtIn`, from `loadHostMailSender`, ADR 0990); or why there
+ * many clients, its built-in mail (`builtIn`, from `loadHostMailSender`, ADR 0991); or why there
  * is none.
  */
 export async function customerCodeTarget(
@@ -114,7 +114,7 @@ export async function sendCustomerCode(
 
 /**
  * The email telling a person that staff declined to erase them, with the reason. Plain text.
- * `replies` false: it goes from an address nobody reads (the built-in mail's no-reply, ADR 0990),
+ * `replies` false: it goes from an address nobody reads (the built-in mail's no-reply, ADR 0991),
  * so it does not ask for a reply.
  */
 export function eraseDeclinedEmail(

@@ -1,4 +1,4 @@
-# ADR 0990: The host's built-in mail on a host of many clients
+# ADR 0991: The host's built-in mail on a host of many clients
 
 Status: accepted, 2026-11-30 (`feat/fleet-builtin-host-mail`). Builds on ADRs
 [0456](0456-the-hosts-sign-in-mail.md) (the sign-in kind),

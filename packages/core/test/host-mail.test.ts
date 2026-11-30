@@ -1,4 +1,4 @@
-// The host's built-in mail on a host of many clients (ADR 0990): with no connection chosen, the
+// The host's built-in mail on a host of many clients (ADR 0991): with no connection chosen, the
 // host's mail goes from the sender the runner keeps (`no-reply@<verified domain>`), and its sign-in
 // kind applies without review by the host's default until a human admin sets the switch. Only the
 // integration host's flag gives that default, only for the sign-in kind the gatekeeper gave, and

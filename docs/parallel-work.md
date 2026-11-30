@@ -97,7 +97,7 @@ here is what made parallel PRs conflict.
 | CE | 1490–1509 | 0960–0969 | Screen versions and the desktop app (specs `docs/stages/75-screen-versions.md` and `76-desktop-app.md`, `docs/screen-versions-and-desktop`): ADR 0960 written; the stages' build steps take the block's other ADRs and its migrations | specced |
 | CF | 1510–1529 | 0970–0979 | Stage 77, An organisation's own admin screens (spec `docs/stages/77-admin-screens.md`, `docs/stage-77-admin-screens`): regions, the screen record, custom blocks run on the host, edit mode, the admin as a version; each step's numbers are in its Status | specced |
 | CG | 1530–1549 | 0980–0989 | Stage 78, General packs (spec `docs/stages/78-general-packs.md`, `feat/stage-78-general-packs`, issue #545): the two tiers of packs, the class type moved into Bookings; each step's numbers are in its Status | specced |
-| CH | 1550–1569 | 0990–0999 | The host's built-in mail on a host of many clients (`feat/fleet-builtin-host-mail`): ADR 0990, no migration | in flight |
+| CH | 1550–1569 | 0990–0999 | The host's built-in mail on a host of many clients (`feat/fleet-builtin-host-mail`): ADR 0991, no migration | in flight |
 
 **`core_write_guard` remakes come in order.** Each kind added drops and recreates the table and its
 trigger, carrying every earlier kind. Stage 44 step 2's remake (migration 0851, kind `agreements`)

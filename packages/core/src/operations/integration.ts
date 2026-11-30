@@ -1019,7 +1019,7 @@ const kindSchema = z.object({
   autoApprovable: z.boolean(),
   autoApprove: z.boolean(),
   /**
-   * On only by the host's default (ADR 0990): the sign-in kind of a host of many clients' built-in
+   * On only by the host's default (ADR 0991): the sign-in kind of a host of many clients' built-in
    * mail, while it is the host's mail and no admin has set the switch.
    */
   byHost: z.boolean(),
@@ -1045,7 +1045,7 @@ export const outboundKinds = defineOperation({
       .orderBy("vendor")
       .orderBy("tag")
       .execute();
-    // The host's built-in mail (ADR 0990): while it is the host's mail, its sign-in kind applies
+    // The host's built-in mail (ADR 0991): while it is the host's mail, its sign-in kind applies
     // by the host's default until an admin sets it, and the list says so.
     const builtIn =
       rows.some((r) => SIGN_IN_MAIL_TAGS.has(r.tag)) &&

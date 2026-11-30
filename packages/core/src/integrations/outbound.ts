@@ -85,7 +85,7 @@ export interface OutboundSubmission {
    */
   routineMail?: { routine: boolean; ordinary?: boolean } | undefined;
   /**
-   * The host's sign-in mail through its built-in mail on a host of many clients (ADR 0990): set
+   * The host's sign-in mail through its built-in mail on a host of many clients (ADR 0991): set
    * only by the integration host, for the queue `callAsHost` opens with purpose `sign-in` on the
    * built-in connection (`con_host_mail`) of a client with a verified sender domain. A sign-in
    * kind (the gatekeeper's, for its fixed template only) then applies without review while no
@@ -302,7 +302,7 @@ export async function submitOutbound(db: CrmDb, s: OutboundSubmission): Promise<
         .where("tag", "=", input.actionKind.tag)
         .executeTakeFirst()
     : undefined;
-  // The host's sign-in mail through its built-in mail on a host of many clients (ADR 0990): the
+  // The host's sign-in mail through its built-in mail on a host of many clients (ADR 0991): the
   // operator's verified domain stands for the kind's switch until a human admin sets it. Only the
   // integration host says so (the queue `callAsHost` opens for sign-in, on `con_host_mail`), and
   // only for a kind the gatekeeper gave this send: the sign-in template, word for word.

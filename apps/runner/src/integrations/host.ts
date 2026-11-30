@@ -90,7 +90,7 @@ interface Meta {
   ownerUserId: string;
   title: string;
   /**
-   * The host's built-in mail (ADR 0990): written only by `ensureHostMail`, on the object
+   * The host's built-in mail (ADR 0991): written only by `ensureHostMail`, on the object
    * `con_host_mail`, which has no row in core_integration_connection.
    */
   builtIn?: true;
@@ -671,7 +671,7 @@ export class IntegrationHost extends ClientDurableObject(DurableObject<Env>) {
   }
 
   /**
-   * The host's built-in mail (ADR 0990), kept to `address` (`no-reply@<the client's first verified
+   * The host's built-in mail (ADR 0991), kept to `address` (`no-reply@<the client's first verified
    * sender domain>`), or with no sender while there is none. Only the runtime's `hostMail` calls
    * it, on the object `con_host_mail`, with an address it made from the client's own environment.
    * The account is the email-send gatekeeper's, as an admin's Email sending connection's is; the
@@ -993,7 +993,7 @@ export class IntegrationHost extends ClientDurableObject(DurableObject<Env>) {
     if (meta.scope === "personal" && input.caller.userId !== meta.ownerUserId) {
       throw new Error("A personal connection is used only by its owner's actors");
     }
-    // The built-in mail sends the host's own mail (ADR 0990): the host itself, or a person's send
+    // The built-in mail sends the host's own mail (ADR 0991): the host itself, or a person's send
     // host code makes for them (a declined erase request). No assistant, agent, MCP client,
     // automation or extension: none can name it anyway (it has no connection row), and this
     // holds if one ever could.

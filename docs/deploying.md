@@ -1372,7 +1372,7 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
   2. The operator runs `cos client sender add <id> <domain>`, then `cos client sender verify <id>
      <domain>`.
 
-  That is all (ADR 0990): within 10 seconds the client's host sends its sign-in codes, invites and
+  That is all (ADR 0991): within 10 seconds the client's host sends its sign-in codes, invites and
   other host mail from **`no-reply@<domain>`**, its built-in mail, with nothing for its admin to
   set up, and its sign-in codes go out without review (under the Balanced approval policy and an
   `APPROVAL_FLOOR` that does not review the host's sends, "Customer sign-in" above). Nobody can

@@ -8,7 +8,7 @@
 // - The kind is auto-approvable, never auto-approved by default: a human admin turns it on, as for
 //   any kind (outbound.setAutoApprove). Until the gate would apply it at once, sign-in by code says
 //   it is not set up, and no code is made.
-// - One exception (ADR 0990): through the host's built-in mail on a host of many clients, the
+// - One exception (ADR 0991): through the host's built-in mail on a host of many clients, the
 //   operator's verified sender domain stands for that switch until a human admin sets it either
 //   way. The approval policy and the deploy-time floor still decide, as for any kind.
 import type { CoreDatabase } from "@composable-os/db";
@@ -36,7 +36,7 @@ export interface SignInMailState {
   /** Whether the kind applies without review: a human admin's switch, or the host's default. */
   autoApproved: boolean;
   /**
-   * True when it applies only by the host's default (ADR 0990): the built-in mail of a host of
+   * True when it applies only by the host's default (ADR 0991): the built-in mail of a host of
    * many clients, whose switch no human admin has set yet.
    */
   byHost: boolean;
@@ -52,7 +52,7 @@ export const SIGN_IN_MAIL_TAGS: ReadonlySet<string> = new Set(
 );
 
 /**
- * Whether a sign-in kind applies without review before the policy and the floor (ADR 0456, 0990):
+ * Whether a sign-in kind applies without review before the policy and the floor (ADR 0456, 0991):
  * a human admin turned it on (`outbound.setAutoApprove`); or, through the host's built-in mail,
  * no human admin has set it either way (its row's `updated_by` is unset, as migration 0491 and
  * the gatekeeper's first sight leave it), so the operator's verified domain stands for the switch.
@@ -80,7 +80,7 @@ export async function signInMailState(
 ): Promise<SignInMailState> {
   const none = { kind: null, autoApproved: false, byHost: false, ready: false } as const;
   const chosen = await loadCustomerEmailConnection(db);
-  // No admin's choice: the built-in mail of a host of many clients, when it has one (ADR 0990).
+  // No admin's choice: the built-in mail of a host of many clients, when it has one (ADR 0991).
   const usingBuiltIn = !chosen && builtIn != null;
   let vendor: string | null;
   if (usingBuiltIn) {

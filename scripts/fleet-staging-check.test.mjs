@@ -1414,7 +1414,7 @@ test("the requests step: B's password at A must be the wrong-password answer, no
   }
 });
 
-test("the sender step: the host's built-in mail follows the verified domain within HOST_MAIL_BOUND_MS (ADR 0990)", async () => {
+test("the sender step: the host's built-in mail follows the verified domain within HOST_MAIL_BOUND_MS (ADR 0991)", async () => {
   /** A fetch whose customer.settings.get answers `answers[n]` (the last one after). */
   const ctxWith = (answers) => {
     let asked = 0;

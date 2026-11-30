@@ -79,7 +79,7 @@ export function integrationRuntime(env: Env): IntegrationRuntime {
         purpose: i.purpose,
         ...(i.origin ? { origin: i.origin } : {}),
       }),
-    // The host's built-in mail on a host of many clients (ADR 0990), from the client's own env.
+    // The host's built-in mail on a host of many clients (ADR 0991), from the client's own env.
     hostMail: () => hostMail(env),
     // A host kind's routine message (ADR 0670): the row's own words, as a pack's routine email.
     sendRoutineMessage: (i) =>

@@ -211,7 +211,7 @@ describe("gym-a's host mail", () => {
     connection = await hostMailConnection(aEnv, "hello@mail.gym-a.test");
   });
 
-  /** The runner calls made since `before`, the method `integration` only (not `hostMail`, ADR 0990: the built-in mail asked about, which a chosen connection overrides). */
+  /** The runner calls made since `before`, the method `integration` only (not `hostMail`, ADR 0991: the built-in mail asked about, which a chosen connection overrides). */
   const since = async (before: number) =>
     (await recorded())
       .slice(before)

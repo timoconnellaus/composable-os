@@ -1404,7 +1404,7 @@ A domain a client of a host that serves many clients sends its email from, held 
 for that client alone (none under or over another client's), and used only once the operator has
 verified it: onboarded to Email Sending in the deployment's Cloudflare account, and the client's.
 The email-send gatekeeper refuses a sender on any other domain. Verifying one gives the client its
-built-in mail, `no-reply@` that domain (ADR 0990).
+built-in mail, `no-reply@` that domain (ADR 0991).
 _Avoid_: allowed sender domains (that is a single-client deployment's list)
 
 ### First admin
@@ -1879,11 +1879,11 @@ _Avoid_: sign-up link, invitation token
 Mail the host sends as itself (the system user) through the one email connection a human admin
 chose: customer and staff sign-in codes, invite notices, a declined erase request (ADRs 0419,
 0455). No staff member is its sender. With none chosen, on a host of many clients, it goes from the
-**built-in mail** (ADR 0990).
+**built-in mail** (ADR 0991).
 
 ### Built-in mail
 
-(ADR 0990)
+(ADR 0991)
 
 On a host of many clients, the host mail of a client whose sender domain the operator verified:
 from `no-reply@<domain>`, kept by the runner in the client's integration host object
@@ -1911,7 +1911,7 @@ integration host says the send is its own (`callAsHost`, purpose `sign-in`) and 
 of its fixed templates (the sign-in code; an address change's code and its notice to the old
 address, ADR 0712). A human admin lets it apply without review; until then sign-in by code is not
 set up (ADR 0456). Through the built-in mail of a host of many clients, the operator's verified
-sender domain stands for that switch until a human admin sets it (ADR 0990).
+sender domain stands for that switch until a human admin sets it (ADR 0991).
 _Avoid_: system email, transactional email
 
 ### Routine message

@@ -1,7 +1,7 @@
 // The host's own mail (ADRs 0419, 0455, 0456), on the one connection a human admin chose for it
 // (`customer.settings` `emailConnectionId`), sent by the system user, never by a staff member. With
 // none chosen, on a host of many clients, the host's built-in mail: `no-reply@` the sender domain
-// the operator verified for the client (ADR 0990), which the runner keeps.
+// the operator verified for the client (ADR 0991), which the runner keeps.
 //
 // - Sign-in codes, staff and customer: `signInMailCall`, the host's `callAsHost` with purpose
 //   `sign-in`, so the gatekeeper gives the send its sign-in kind. They are ready only while that

@@ -174,7 +174,7 @@ export interface IntegrationRuntime {
     origin?: "system.customer-mail" | "system.staff-mail";
   }): Promise<IntegrationCallResult>;
   /**
-   * The host's built-in mail on a host of many clients (ADR 0990): kept by the runner from the
+   * The host's built-in mail on a host of many clients (ADR 0991): kept by the runner from the
    * client's own verified sender domains (`no-reply@<domain>`, the integration host object
    * `con_host_mail`), made, rebound or unbound as they change, and returned as it is now. Null on
    * a single-client deployment. Platform code only: no operation input reaches it. Optional: a
