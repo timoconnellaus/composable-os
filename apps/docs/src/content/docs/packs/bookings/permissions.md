@@ -21,7 +21,7 @@ A tool with no permission of its own is held by admins and members as any tool i
 
 ### Coach (`bookings.coach`)
 
-Sees the day's classes and each class's list, and ticks who came (or marks who did not). Nothing else: no money, no other people, no booking or cancelling, no settings.
+Classes: sees the day's classes and each class's list, and ticks who came (or marks who did not); no booking, cancelling or money.
 
 |  |  |
 | --- | --- |

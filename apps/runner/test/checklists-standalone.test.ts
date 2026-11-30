@@ -843,6 +843,67 @@ describe("with Rostering installed", () => {
   });
 });
 
+describe("with Bookings and Programs installed: one coach role (ADR 0990)", () => {
+  beforeAll(async () => {
+    for (const id of ["bookings", "programs"]) {
+      await run("extension.install", { id, shipped: true }, staff());
+    }
+    await refreshSchemaRegistry(db.query);
+  }, 180_000);
+
+  it("the coaches' checklist is any coach's, whichever pack's spelling of the role they hold", async () => {
+    const choices = await run<{ roles: { role: string; label: string }[] }>(
+      "checklist.whoChoices",
+      {},
+      staff(),
+    );
+    // One Coach to choose, not one per pack.
+    expect(choices.roles.filter((r) => r.label === "Coach")).toEqual([
+      { role: "bookings.coach", label: "Coach" },
+    ]);
+    const id = await scheduled([{ text: "Set out the mats" }], {
+      kind: "role",
+      role: "programs.coach",
+    });
+    // Saved as the role is listed.
+    const saved = await env.DB.prepare("SELECT doers_value FROM core_checklist WHERE id = ?")
+      .bind(id)
+      .first<{ doers_value: string }>();
+    expect(saved?.doers_value).toBe("bookings.coach");
+    const coach = await fixedRole(unique("Coach Co"), "programs.coach");
+    // Given as either pack's spelling, the account holds the role as it is listed.
+    const stored = await env.DB.prepare("SELECT pack_role FROM core_user WHERE id = ?")
+      .bind(coach.id)
+      .first<{ pack_role: string }>();
+    expect(stored?.pack_role).toBe("bookings.coach");
+    // An account that held Programs' spelling before (no row changes): a coach all the same.
+    const earlier = await fixedRole(unique("Coach Ea"), "bookings.coach");
+    await env.DB.prepare("UPDATE core_user SET pack_role = 'programs.coach' WHERE id = ?")
+      .bind(earlier.id)
+      .run();
+    await cron();
+    expect((await itemOf(coach, id))?.mayDo).toBe(true);
+    expect((await itemOf(earlier, id))?.mayDo).toBe(true);
+    const doers = (await dayOf(coach, id)).doers?.map((d) => d.id) ?? [];
+    expect(doers).toEqual(expect.arrayContaining([coach.id, earlier.id]));
+    // The database's own rule (migration 1550) compares the role by its key too.
+    const open = await runRow(id);
+    expect(
+      await dbError(
+        "INSERT INTO core_checklist_tick (id, run_id, position, state, ticked_by, ticked_for, on_behalf, ticked_at) VALUES (?, ?, 0, 'done', ?, ?, 0, ?)",
+        newId("checklistTick"),
+        open?.id,
+        earlier.id,
+        earlier.id,
+        new Date().toISOString(),
+      ),
+    ).toBeNull();
+    // Another role's account is not a coach.
+    const cleaner = await fixedRole(unique("Cleaner Cl"), "rostering.team");
+    expect(await itemOf(cleaner, id)).toBeUndefined();
+  });
+});
+
 // --- What one call reads -----------------------------------------------------------------------------
 
 /** Well under D1's 1,000 a call, for the largest input each takes. */

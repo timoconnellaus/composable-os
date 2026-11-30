@@ -1,0 +1,241 @@
+// ADR 0990: a pack role is named by its key. Bookings' `coach` and Programs' `coach` are one role:
+// an admin sees one Coach, a holder gets both packs' parts added up whichever pack's spelling it
+// holds, and each part's limits hold on that pack's tools alone. Each pack alone still gives only
+// its own part. And the release never presents one label for two different roles (UI rule U13).
+import { env } from "cloudflare:workers";
+import { toManifest } from "@composable-os/sdk";
+import { beforeAll, describe, expect, it } from "vitest";
+import {
+  type ActingUser,
+  type AnyOperation,
+  coreRegistry,
+  invoke,
+  loadStaffRights,
+  packRoleLabelClashes,
+  packRoleReaches,
+  roleLimitsFor,
+  roleLooksAfterFor,
+  samePackRole,
+} from "../src/index.ts";
+import { mustReadIncludes } from "../src/records/acknowledge.ts";
+import { context, createUser, db } from "./helpers.ts";
+import { releasePackExtensions, releasePackTools } from "./release-packs.ts";
+
+const NOW = new Date().toISOString();
+const manifests = releasePackExtensions.map((e) => toManifest(e));
+const manifestOf = (id: string) => {
+  const m = manifests.find((x) => x.id === id);
+  if (!m) throw new Error(`no pack ${id}`);
+  return m;
+};
+const tool = (name: string): AnyOperation => {
+  const op = releasePackTools.find((o) => o.name === name);
+  if (!op) throw new Error(`no tool ${name}`);
+  return op;
+};
+const core = (name: string): AnyOperation => {
+  const op = coreRegistry.get(name);
+  if (!op) throw new Error(`no operation ${name}`);
+  return op;
+};
+
+let owner: ActingUser;
+
+async function install(id: string, status = "active") {
+  await env.DB.prepare("DELETE FROM core_extensions WHERE id = ?").bind(id).run();
+  await db.query
+    .insertInto("core_extensions")
+    .values({
+      id,
+      source: "shipped",
+      status,
+      version: manifestOf(id).version,
+      commit_oid: "test",
+      manifest: JSON.stringify(manifestOf(id)),
+      user_id: owner.id,
+      installed_at: NOW,
+      updated_at: NOW,
+    } as never)
+    .execute();
+}
+
+async function holding(packRole: string): Promise<ActingUser> {
+  const user = await createUser("viewer");
+  await env.DB.prepare("UPDATE core_user SET pack_role = ? WHERE id = ?")
+    .bind(packRole, user.id)
+    .run();
+  return user;
+}
+
+const rightsOf = async (user: ActingUser) => loadStaffRights(db.query, user.id);
+
+beforeAll(async () => {
+  owner = await createUser("admin");
+  for (const id of ["bookings", "programs", "ticketing", "rostering", "shop"]) await install(id);
+});
+
+describe("the release's roles (U13: one word, one meaning)", () => {
+  it("no two different roles share a label, and a key shared by packs has one label", () => {
+    expect(packRoleLabelClashes(manifests)).toEqual([]);
+    // The coach is the one key two packs share; the door, stockroom and team are their pack's own.
+    const declaring = (key: string) =>
+      manifests.filter((m) => Object.hasOwn(m.roles ?? {}, key)).map((m) => m.id);
+    expect(declaring("coach")).toEqual(["bookings", "programs"]);
+    for (const key of ["door", "stockroom", "team"]) expect(declaring(key)).toHaveLength(1);
+  });
+
+  it("finds a label used for two different roles, and one role under two labels", () => {
+    const role = (label: string) => ({ label });
+    expect(
+      packRoleLabelClashes([
+        { id: "a", roles: { coach: role("Coach") } },
+        { id: "b", roles: { trainer: role("coach ") } },
+      ]),
+    ).toEqual([expect.stringMatching(/"coach " names two different roles, coach and trainer/)]);
+    expect(
+      packRoleLabelClashes([
+        { id: "a", roles: { coach: role("Coach") } },
+        { id: "b", roles: { coach: role("Trainer") } },
+      ]),
+    ).toEqual([expect.stringMatching(/The role coach is one role across a, b/)]);
+    // The same key under the same label: one role, no problem.
+    expect(
+      packRoleLabelClashes([
+        { id: "a", roles: { coach: role("Coach") } },
+        { id: "b", roles: { coach: role("Coach") } },
+      ]),
+    ).toEqual([]);
+  });
+});
+
+describe("one role per key", () => {
+  it("an admin is offered one Coach, from both packs, described by both", async () => {
+    const out = await invoke("user.packRoles", {}, context(owner));
+    const coaches = out.items.filter((r) => r.label === "Coach");
+    expect(coaches).toHaveLength(1);
+    const coach = coaches[0];
+    expect(coach).toMatchObject({ name: "bookings.coach", packs: ["bookings", "programs"] });
+    expect(coach?.permissions).toEqual(["bookings:coach", "programs:coach"]);
+    expect(coach?.read).toEqual(["bookings.class", "programs.assignment", "programs.session"]);
+    expect(coach?.description).toMatch(/^Classes: .* Clients: /);
+    // Every label is listed once.
+    const labels = out.items.map((r) => r.label);
+    expect(new Set(labels).size).toBe(labels.length);
+    expect(labels).toEqual(expect.arrayContaining(["Door", "Stockroom", "Rostered team"]));
+  });
+
+  it("is given as either pack's spelling and stored as it is listed", async () => {
+    const user = await createUser("member");
+    const out = await invoke(
+      "user.setPackRole",
+      { id: user.id, role: "programs.coach" },
+      context(owner),
+    );
+    expect(out.packRole).toBe("bookings.coach");
+    const row = await env.DB.prepare("SELECT pack_role FROM core_user WHERE id = ?")
+      .bind(user.id)
+      .first<{ pack_role: string }>();
+    expect(row?.pack_role).toBe("bookings.coach");
+  });
+
+  it("a holder of either spelling has both parts, each limited on its own pack's tools", async () => {
+    for (const name of ["bookings.coach", "programs.coach"]) {
+      const { packRole } = await rightsOf(await holding(name));
+      expect(packRole?.name).toBe(name);
+      expect(packRole?.label).toBe("Coach");
+      expect(packRole?.parts?.map((p) => p.extension)).toEqual(["bookings", "programs"]);
+      if (!packRole) throw new Error("no role");
+      for (const op of ["x.bookings.roster", "x.bookings.markAttended", "x.programs.logAdd"]) {
+        expect(packRoleReaches(packRole, tool(op)), op).toBe(true);
+      }
+      // Not the desk's, not a builder's.
+      for (const op of ["x.bookings.bookFor", "x.programs.importText"]) {
+        expect(packRoleReaches(packRole, tool(op)), op).toBe(false);
+      }
+    }
+    const user = await holding("programs.coach");
+    const rights = await rightsOf(user);
+    // Bookings' tools: today's classes, and not held to the clients Programs' part looks after.
+    expect(roleLimitsFor(rights, tool("x.bookings.roster"))).toHaveProperty("bookings.class");
+    expect(roleLooksAfterFor(rights, tool("x.bookings.roster"), user.id)).toBeUndefined();
+    // Programs' tools: the clients it looks after, and no limit to today.
+    expect(roleLimitsFor(rights, tool("x.programs.logAdd"))).toBeUndefined();
+    expect(roleLooksAfterFor(rights, tool("x.programs.logAdd"), user.id)?.reach).toHaveProperty(
+      "programs.session",
+    );
+    // A record read holds every part's limits, each on its own pack's objects.
+    expect(roleLimitsFor(rights, core("record.list"))).toHaveProperty("bookings.class");
+    expect(roleLooksAfterFor(rights, core("record.list"), user.id)?.reach).toHaveProperty(
+      "programs.assignment",
+    );
+    // Another pack's tool every staff account may call (Rostering's, ADR 0652): no looks-after.
+    const other = releasePackTools.find((o) => o.name.startsWith("x.rostering."));
+    if (other) expect(roleLooksAfterFor(rights, other, user.id)).toBeUndefined();
+  });
+
+  it("each pack alone gives its own part, and the role holds while either is installed", async () => {
+    const bookings = await holding("bookings.coach");
+    await install("programs", "disabled");
+    try {
+      const { packRole } = await rightsOf(bookings);
+      expect(packRole?.parts?.map((p) => p.extension)).toEqual(["bookings"]);
+      expect(packRole?.permissions).toEqual(["bookings:coach"]);
+      expect(packRole && packRoleReaches(packRole, tool("x.programs.logAdd"))).toBe(false);
+      const offered = await invoke("user.packRoles", {}, context(owner));
+      expect(offered.items.find((r) => r.label === "Coach")).toMatchObject({
+        name: "bookings.coach",
+        packs: ["bookings"],
+      });
+    } finally {
+      await install("programs");
+    }
+    await install("bookings", "disabled");
+    try {
+      // Bookings' spelling, Bookings off: Programs' part, and nothing of Bookings.
+      const { packRole } = await rightsOf(bookings);
+      expect(packRole?.permissions).toEqual(["programs:coach"]);
+      expect(packRole && packRoleReaches(packRole, tool("x.bookings.roster"))).toBe(false);
+      const offered = await invoke("user.packRoles", {}, context(owner));
+      expect(offered.items.find((r) => r.label === "Coach")?.name).toBe("programs.coach");
+    } finally {
+      await install("bookings");
+    }
+    // Neither installed: it holds nothing (fail closed).
+    await install("bookings", "disabled");
+    await install("programs", "disabled");
+    try {
+      const { packRole } = await rightsOf(bookings);
+      expect(packRole?.permissions).toEqual([]);
+      expect(packRole?.read).toEqual([]);
+    } finally {
+      await install("bookings");
+      await install("programs");
+    }
+  });
+
+  it("other roles are as they were: the door, the stockroom, the rostered team", async () => {
+    const door = (await rightsOf(await holding("ticketing.door"))).packRole;
+    expect(door).toMatchObject({ label: "Door", permissions: ["ticketing:checkin"] });
+    expect(door?.parts?.map((p) => p.extension)).toEqual(["ticketing"]);
+    const stock = (await rightsOf(await holding("shop.stockroom"))).packRole;
+    expect(stock).toMatchObject({ label: "Stockroom", permissions: ["shop:stock"] });
+    const team = (await rightsOf(await holding("rostering.team"))).packRole;
+    expect(team).toMatchObject({ label: "Rostered team", permissions: ["rostering:team"] });
+  });
+
+  it("names the same role by key wherever a stored name is compared (must read)", () => {
+    expect(samePackRole("programs.coach", "bookings.coach")).toBe(true);
+    expect(samePackRole("bookings.coach", "ticketing.door")).toBe(false);
+    expect(samePackRole("member", "member")).toBe(false);
+    const account = {
+      id: "usr_x",
+      name: "X",
+      email: "x@example.com",
+      role: "viewer",
+      packRole: "programs.coach",
+      grants: [],
+    };
+    expect(mustReadIncludes({ everyone: false, roles: ["bookings.coach"] }, account)).toBe(true);
+    expect(mustReadIncludes({ everyone: false, roles: ["ticketing.door"] }, account)).toBe(false);
+  });
+});

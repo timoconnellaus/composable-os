@@ -158,3 +158,9 @@ refused. Proof: `apps/runner/test/programs-coach.test.ts`.
 The class types `useClassTypes` reads are Bookings' `bookings.classtype` now (ADR
 [0980](0980-general-and-domain-packs.md)); `my.list` serves them to every signed-in member as it
 served Programs' (`signedIn`, name and order). Nothing else here changes.
+
+## Amendment, 2026-11-30 (ADR 0990)
+`programs.coach` and `bookings.coach` are one role (the same key). Its looks-after limit is
+Programs' part's: it holds on Programs' tools and on record operations naming Programs' objects,
+and not on Bookings' tools, which carry Bookings' part's limit to today. See
+[ADR 0990](0990-a-pack-role-is-named-by-its-key.md).

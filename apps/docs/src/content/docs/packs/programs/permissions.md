@@ -18,7 +18,7 @@ A tool with no permission of its own is held by admins and members as any tool i
 
 ### Coach (`programs.coach`)
 
-Sees the clients they coach (an active program naming them their coach): their sessions, sets, history and progress, and logs sets and marks sessions for them. Nothing else: no other clients, no class sessions, no programs, no assigning, no people.
+Clients: sees the clients they coach (an active program naming them their coach), their sessions, sets, history and progress, and logs sets and marks sessions for them; no other clients, programs or assigning.
 
 |  |  |
 | --- | --- |

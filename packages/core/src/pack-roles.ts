@@ -1,6 +1,13 @@
 // Pack roles (stage 27, ADR 0436): a fixed staff role a pack declares (`roles` in its manifest),
 // such as Ticketing's door role, which an admin gives to a staff account.
 //
+// A role is named by its key (ADR 0990): packs that declare a role with the same key (Bookings'
+// `coach` and Programs' `coach`) contribute to one role, whose holder gets what each installed
+// pack's part gives, added up, and each part's limits on that pack's records. Stored as
+// `<pack>.<key>` (`bookings.coach`), any pack's spelling of the key names the same role: a holder
+// keeps it while any installed pack declares the key. An admin sees one role per key, under the
+// label every pack gives it (the release refuses two different roles under one label).
+//
 // A staff account's permissions come from its role (admin, member, viewer; principals.ts), and
 // every one of those roles reads every record. A pack role is the one way for an account to hold
 // less: while `core_user.pack_role` is set, the account may call exactly
@@ -18,10 +25,10 @@
 // and is refused every other operation, by the pipeline, before its input is looked at. Its own
 // `role` grants nothing while the pack role is held.
 //
-// The pipeline reads the column on every staff call (one statement, joined to the pack's
-// manifest), rather than trusting what an adapter put in `ActingUser`: an account built from a
+// The pipeline reads the column on every staff call (one statement, with the manifests of the packs
+// declaring its key), rather than trusting what an adapter put in `ActingUser`: an account built from a
 // `core_user` row anywhere (MCP, the assistant, run-as, approvals) is held to it all the same.
-// An unknown role, or one whose pack is not installed, active and shipped, holds nothing.
+// An unknown role, or one whose key no installed, active and shipped pack declares, holds nothing.
 //
 // Roles and grants add up (ADR 0600): an account holding a pack role may also be granted pack
 // permissions a pack declares grantable (Bookings' `bookings:desk`), and the few core permissions
@@ -46,16 +53,34 @@ import {
   staffPrincipal,
 } from "./principals.ts";
 
-/** A pack role as an account holds it. */
+/**
+ * One installed pack's part of a pack role (ADR 0990): its limits, which hold on that pack's
+ * tools. A role only one pack declares has one part.
+ */
+export interface PackRolePart {
+  readonly extension: string;
+  readonly today?: import("./pack-role-today.ts").TodayLimits;
+  readonly looksAfter?: LooksAfter;
+  readonly mine?: Readonly<Record<string, MineReach>>;
+}
+
+/** A pack role as an account holds it: every installed pack's part of it, added up (ADR 0990). */
 export interface HeldPackRole {
   /** `<extension>.<role>`, as stored on the account. */
   readonly name: string;
+  /** The stored name's pack. */
   readonly extension: string;
+  /** The role's key (`coach`): what names it, whichever pack's spelling is stored. */
+  readonly key?: string;
+  /** The installed packs declaring it, each with its limits; absent: the one pack, `extension`. */
+  readonly parts?: readonly PackRolePart[];
   readonly label: string;
-  /** Tool permissions (`<extension>:<word>`) the role holds. */
+  /** Tool permissions (`<extension>:<word>`) the role holds, from every part. */
   readonly permissions: readonly string[];
-  /** Objects (`<extension>.<object>`) whose records the role may read. */
+  /** Objects (`<extension>.<object>`) whose records the role may read, from every part. */
   readonly read: readonly string[];
+  // Its limits, every part's together (each names its own pack's objects). A call of one part's
+  // pack's tool carries that part's alone (`limitsOn`).
   /** Objects reached only on the organisation's local today, by the datetime path (ADR 0553). */
   readonly today?: import("./pack-role-today.ts").TodayLimits;
   /** Objects reached only for the People the holder looks after, and the teams saying so (ADR 0889). */
@@ -129,11 +154,6 @@ function manifestOf(row: ManifestRow | undefined): Partial<ExtensionManifest> | 
   return JSON.parse(row.manifest) as Partial<ExtensionManifest>;
 }
 
-/** The roles an installed manifest declares, if its extension may declare any (shipped). */
-function rolesOf(row: ManifestRow | undefined): Record<string, RoleManifest> {
-  return manifestOf(row)?.roles ?? {};
-}
-
 /** The objects of the manifest that say who looks after whom (`team`, ADR 0831). */
 function teamsOf(extension: string, manifest: Partial<ExtensionManifest> | null): LooksAfterTeam[] {
   return Object.entries(manifest?.objects ?? {}).flatMap(([local, object]) => {
@@ -192,21 +212,31 @@ function mineOf(
   );
 }
 
-function held(
-  name: string,
-  role: RoleManifest | undefined,
-  manifest: Partial<ExtensionManifest> | null = null,
-): HeldPackRole {
-  const extension = PACK_ROLE_NAME_RE.exec(name)?.[1] ?? "";
-  // Fail closed: a role that cannot be found holds nothing.
+/** The role's key: the part of a stored name after its pack (`coach` of `bookings.coach`). */
+export function packRoleKey(name: string): string | null {
+  return PACK_ROLE_NAME_RE.exec(name)?.[2] ?? null;
+}
+
+/** Whether two stored names name the same role (ADR 0990): the same key, whichever pack. */
+export function samePackRole(a: string | null, b: string | null): boolean {
+  if (a === null || b === null) return false;
+  const key = packRoleKey(a);
+  return key !== null && key === packRoleKey(b);
+}
+
+/** One installed pack's declaration of a role, as `held` adds it up. */
+interface Declared {
+  readonly extension: string;
+  readonly role: RoleManifest;
+  readonly manifest: Partial<ExtensionManifest> | null;
+}
+
+/** One pack's part of a role: its limits, read from its manifest. */
+function partOf({ extension, role, manifest }: Declared): PackRolePart {
   return Object.freeze({
-    name,
     extension,
-    label: role?.label ?? name,
-    permissions: Object.freeze([...(role?.permissions ?? [])]),
-    read: Object.freeze([...(role?.read ?? [])]),
-    ...(role?.today ? { today: Object.freeze({ ...role.today }) } : {}),
-    ...(role?.looksAfter
+    ...(role.today ? { today: Object.freeze({ ...role.today }) } : {}),
+    ...(role.looksAfter
       ? {
           looksAfter: Object.freeze({
             teams: Object.freeze(teamsOf(extension, manifest)),
@@ -214,13 +244,69 @@ function held(
           }),
         }
       : {}),
-    ...(role?.mine ? { mine: Object.freeze(mineOf(extension, role, manifest)) } : {}),
+    ...(role.mine ? { mine: Object.freeze(mineOf(extension, role, manifest)) } : {}),
   });
+}
+
+/** Several parts' limits as one: each names its own pack's objects, so they never overlap. */
+function mergedLimits(parts: readonly PackRolePart[]): Omit<PackRolePart, "extension"> {
+  const today = parts.flatMap((p) => (p.today ? [p.today] : []));
+  const looksAfter = parts.flatMap((p) => (p.looksAfter ? [p.looksAfter] : []));
+  const mine = parts.flatMap((p) => (p.mine ? [p.mine] : []));
+  return {
+    ...(today.length ? { today: Object.freeze(Object.assign({}, ...today)) } : {}),
+    ...(looksAfter.length
+      ? {
+          looksAfter: Object.freeze({
+            teams: Object.freeze(looksAfter.flatMap((l) => l.teams)),
+            reach: Object.freeze(Object.assign({}, ...looksAfter.map((l) => l.reach))),
+          }),
+        }
+      : {}),
+    ...(mine.length ? { mine: Object.freeze(Object.assign({}, ...mine)) } : {}),
+  };
+}
+
+/**
+ * The role `name` as the installed packs declaring its key give it (ADR 0990): their permissions
+ * and reads added up, each pack's limits as its part. `declared` is in pack id order. With none,
+ * it holds nothing (fail closed: a role no installed pack declares).
+ */
+function held(name: string, declared: readonly Declared[]): HeldPackRole {
+  const extension = PACK_ROLE_NAME_RE.exec(name)?.[1] ?? "";
+  const key = packRoleKey(name) ?? "";
+  const parts = declared.map(partOf);
+  const union = (pick: (role: RoleManifest) => readonly string[] | undefined) =>
+    Object.freeze([...new Set(declared.flatMap((d) => pick(d.role) ?? []))]);
+  return Object.freeze({
+    name,
+    extension,
+    key,
+    parts: Object.freeze(parts),
+    label: declared[0]?.role.label ?? name,
+    permissions: union((r) => r.permissions),
+    read: union((r) => r.read),
+    ...mergedLimits(parts),
+  });
+}
+
+/** The installed packs' declarations of the role `key`, in pack id order. */
+function declaredOf(
+  rows: readonly { id: string; manifest: Partial<ExtensionManifest> | null }[],
+  key: string,
+): Declared[] {
+  return rows
+    .flatMap(({ id, manifest }) => {
+      const roles = manifest?.roles ?? {};
+      const role = Object.hasOwn(roles, key) ? roles[key] : undefined;
+      return role ? [{ extension: id, role, manifest }] : [];
+    })
+    .sort((a, b) => (a.extension < b.extension ? -1 : a.extension > b.extension ? 1 : 0));
 }
 
 /**
  * The pack role the account `userId` holds, or null. One statement: the account's column and
- * its pack's manifest.
+ * the manifests of the packs declaring its key.
  */
 export async function loadPackRole(
   db: Kysely<CoreDatabase>,
@@ -238,32 +324,40 @@ export interface StaffRights {
 
 /**
  * The account's pack role (ADR 0436) and its granted permissions (ADR 0449), in one statement:
- * the account's row and its pack's manifest. The grants are columns of the same row, so reading
+ * the account's row and the manifests of the installed packs declaring its role's key. The grants are columns of the same row, so reading
  * them costs nothing beyond the pack role's read.
  */
 export async function loadStaffRights(
   db: Kysely<CoreDatabase>,
   userId: string,
 ): Promise<StaffRights> {
+  // The installed packs declaring the role's key are read in the same statement, and only for an
+  // account holding one (a CASE: nobody else's call reads core_extensions). The key is letters
+  // and digits (PACK_ROLE_NAME_RE), so it is a plain step of the JSON path.
   const result = await sql<{
     pack_role: string | null;
     granted_permissions: string | null;
-    manifest: string | null;
-    status: string | null;
-    source: string | null;
+    declared: string | null;
   }>`
-    SELECT u.pack_role, u.granted_permissions, e.manifest, e.status, e.source
+    SELECT u.pack_role, u.granted_permissions,
+      CASE WHEN u.pack_role IS NULL THEN NULL ELSE (
+        SELECT json_group_array(json_object('id', e.id, 'manifest', e.manifest))
+        FROM core_extensions e
+        WHERE e.status = 'active' AND e.source = 'shipped' AND json_valid(e.manifest)
+          AND json_type(e.manifest, '$.roles.' || substr(u.pack_role, instr(u.pack_role, '.') + 1)) = 'object'
+      ) END AS declared
     FROM core_user u
-    LEFT JOIN core_extensions e
-      ON u.pack_role IS NOT NULL AND e.id = substr(u.pack_role, 1, instr(u.pack_role, '.') - 1)
     WHERE u.id = ${userId}
   `.execute(db);
   const row = result.rows[0];
   const grants = parseGrants(row?.granted_permissions ?? null);
   if (!row?.pack_role) return { packRole: null, grants };
-  const local = PACK_ROLE_NAME_RE.exec(row.pack_role)?.[2] ?? "";
-  const manifest = manifestOf(row);
-  return { packRole: held(row.pack_role, manifest?.roles?.[local], manifest), grants };
+  const key = packRoleKey(row.pack_role);
+  if (key === null) return { packRole: held(row.pack_role, []), grants };
+  const rows = (JSON.parse(row.declared ?? "[]") as { id: string; manifest: string }[]).map(
+    (r) => ({ id: r.id, manifest: JSON.parse(r.manifest) as Partial<ExtensionManifest> }),
+  );
+  return { packRole: held(row.pack_role, declaredOf(rows, key)), grants };
 }
 
 /** The stored grants: a JSON list of permission names; anything else is none (fail closed). */
@@ -277,10 +371,14 @@ export function parseGrants(stored: string | null): string[] {
   }
 }
 
-/** Every pack role an admin can give now: those of installed, active, shipped packs. */
+/**
+ * Every pack role an admin can give now, once per key (ADR 0990): those of installed, active,
+ * shipped packs, each named by the first pack (by id) declaring its key, with every declaring
+ * pack (`packs`) and its parts' descriptions together.
+ */
 export async function availablePackRoles(
   db: CrmDb["query"],
-): Promise<(HeldPackRole & { description: string })[]> {
+): Promise<(HeldPackRole & { description: string; packs: readonly string[] })[]> {
   const rows = await db
     .selectFrom("core_extensions")
     .select(["id", "manifest", "status", "source"])
@@ -288,12 +386,55 @@ export async function availablePackRoles(
     .where("source", "=", "shipped")
     .orderBy("id")
     .execute();
-  return rows.flatMap((row) =>
-    Object.entries(rolesOf(row)).map(([local, role]) => ({
-      ...held(`${row.id}.${local}`, role, manifestOf(row)),
-      description: role.description,
-    })),
-  );
+  const installed = rows.map((row) => ({ id: row.id, manifest: manifestOf(row) }));
+  const keys = [...new Set(installed.flatMap((r) => Object.keys(r.manifest?.roles ?? {})))];
+  return keys
+    .map((key) => {
+      const declared = declaredOf(installed, key);
+      const first = declared[0] as Declared;
+      return {
+        ...held(`${first.extension}.${key}`, declared),
+        description: declared.map((d) => d.role.description).join(" "),
+        packs: Object.freeze(declared.map((d) => d.extension)),
+      };
+    })
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+}
+
+/**
+ * Where packs present one label for two different roles (ADR 0990), a problem each: an admin
+ * could not tell them apart (UI rule U13). Roles with the same key are one role, so they must
+ * share their label. `packs` is each pack's id and its declared roles.
+ */
+export function packRoleLabelClashes(
+  packs: readonly { id: string; roles?: Readonly<Record<string, { label: string }>> }[],
+): string[] {
+  const byKey = new Map<string, { pack: string; label: string }[]>();
+  for (const pack of packs) {
+    for (const [key, role] of Object.entries(pack.roles ?? {})) {
+      byKey.set(key, [...(byKey.get(key) ?? []), { pack: pack.id, label: role.label }]);
+    }
+  }
+  const problems: string[] = [];
+  const byLabel = new Map<string, string>();
+  for (const [key, declared] of byKey) {
+    const labels = [...new Set(declared.map((d) => d.label))];
+    if (labels.length > 1) {
+      problems.push(
+        `The role ${key} is one role across ${declared.map((d) => d.pack).join(", ")}, but they label it ${labels.map((l) => `"${l}"`).join(" and ")}: give it one label.`,
+      );
+    }
+    for (const label of labels) {
+      const normal = label.trim().toLowerCase();
+      const other = byLabel.get(normal);
+      if (other !== undefined && other !== key) {
+        problems.push(
+          `"${label}" names two different roles, ${other} and ${key}: give one of them another label, or both the same key if they are one role.`,
+        );
+      } else byLabel.set(normal, key);
+    }
+  }
+  return problems;
 }
 
 /**
@@ -386,8 +527,23 @@ export function roleLimitsFor(
   rights: StaffRights,
   op: AnyOperation,
 ): import("./pack-role-today.ts").TodayLimits | undefined {
-  if (!rights.packRole?.today) return undefined;
-  return grantOpens(rights.grants, op) ? undefined : rights.packRole.today;
+  const role = rights.packRole;
+  if (!role) return undefined;
+  // On a tool of one of the role's packs, that pack's part's limit (ADR 0990); else every part's.
+  const today = (partOn(role, op) ?? role).today;
+  if (!today) return undefined;
+  return grantOpens(rights.grants, op) ? undefined : today;
+}
+
+/**
+ * The part of `role` whose pack's tool `op` is (ADR 0990), or null: a core operation, or another
+ * pack's tool (an every-staff tool, ADR 0652). A role with no parts listed is its one pack's.
+ */
+function partOn(role: HeldPackRole, op: AnyOperation): PackRolePart | null {
+  const pack = /^x\.([a-z][a-z0-9]*)\./.exec(op.name)?.[1];
+  if (!pack) return null;
+  const parts = role.parts ?? [role];
+  return parts.find((p) => p.extension === pack) ?? null;
 }
 
 /**
@@ -401,12 +557,16 @@ export function roleLooksAfterFor(
   userId: string,
 ): LooksAfterLimit | undefined {
   const role = rights.packRole;
-  const looksAfter = role?.looksAfter;
-  if (!role || !looksAfter) return undefined;
+  if (!role) return undefined;
   // Another pack's tool the role reaches (`anyStaff`, ADR 0652: Daily checklists') answers for
-  // the account by its own host operations: the limit is about the role's own pack's records,
-  // and holding it there would refuse those operations (it fails closed).
-  if (op.name.startsWith("x.") && !op.name.startsWith(`x.${role.extension}.`)) return undefined;
+  // the account by its own host operations: the limit is about the role's own packs' records,
+  // and holding it there would refuse those operations (it fails closed). On a tool of one of
+  // the role's packs, that pack's part's limit alone (ADR 0990): Bookings' class list is not
+  // held to the clients Programs' part looks after.
+  const part = partOn(role, op);
+  if (op.name.startsWith("x.") && !part) return undefined;
+  const looksAfter = (part ?? role).looksAfter;
+  if (!looksAfter) return undefined;
   return grantOpens(rights.grants, op) ? undefined : { userId, ...looksAfter };
 }
 
@@ -421,9 +581,11 @@ export function roleMineFor(
   userId: string,
 ): MineLimit | undefined {
   const role = rights.packRole;
-  const mine = role?.mine;
-  if (!role || !mine) return undefined;
-  if (op.name.startsWith("x.") && !op.name.startsWith(`x.${role.extension}.`)) return undefined;
+  if (!role) return undefined;
+  const part = partOn(role, op);
+  if (op.name.startsWith("x.") && !part) return undefined;
+  const mine = (part ?? role).mine;
+  if (!mine) return undefined;
   return grantOpens(rights.grants, op) ? undefined : Object.freeze({ userId, reach: mine });
 }
 

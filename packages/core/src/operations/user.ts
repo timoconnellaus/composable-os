@@ -8,7 +8,7 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from ".
 import { defineObject } from "../fields/types.ts";
 import { listInputSchema, pageQuery, pageSchema, selectFields } from "../list.ts";
 import { defineOperation } from "../operation.ts";
-import { availablePackRoles, PACK_ROLE_NAME_RE, parseGrants } from "../pack-roles.ts";
+import { availablePackRoles, PACK_ROLE_NAME_RE, parseGrants, samePackRole } from "../pack-roles.ts";
 import {
   FIXED_ROLE_CORE_GRANTS,
   GRANTABLE_PERMISSIONS,
@@ -196,7 +196,9 @@ export const userPackRoles = defineOperation({
   description:
     "List the fixed staff roles the installed packs declare that an admin can give to a staff " +
     "account (for example Ticketing's door role: check tickets in and read events, ticket types " +
-    "and tickets, nothing else), with what each holds. Read-only.",
+    "and tickets, nothing else), with what each holds. A role several packs declare (the coach: " +
+    "Bookings' class list and Programs' clients) is listed once, with every pack giving it. " +
+    "Read-only.",
   input: z.object({}),
   output: z.object({
     items: z.array(
@@ -206,6 +208,8 @@ export const userPackRoles = defineOperation({
         description: z.string(),
         permissions: z.array(z.string()),
         read: z.array(z.string()),
+        /** The installed packs giving it (ADR 0990): one role however many declare it. */
+        packs: z.array(z.string()),
       }),
     ),
   }),
@@ -221,6 +225,7 @@ export const userPackRoles = defineOperation({
         description: role.description,
         permissions: [...role.permissions],
         read: [...role.read],
+        packs: [...role.packs],
       })),
     };
   },
@@ -228,19 +233,22 @@ export const userPackRoles = defineOperation({
 
 /**
  * Refuses a pack role that is not `<pack>.<role>`, that no installed pack declares, or that would
- * go to an admin (ADR 0436). Shared by user.setPackRole and the invites (ADR 0455).
+ * go to an admin (ADR 0436). Shared by user.setPackRole and the invites (ADR 0455). Returns the
+ * name to store: the role as user.packRoles names it, whichever pack's spelling was given (ADR
+ * 0990: `programs.coach` is the one coach role, listed as `bookings.coach` while Bookings is in).
  */
 export async function checkPackRole(
   ctx: Pick<Parameters<typeof userPackRoles.handler>[1], "db">,
   packRole: string,
   accountRole: (typeof ROLES)[number],
   field: string,
-): Promise<void> {
+): Promise<string> {
   if (!PACK_ROLE_NAME_RE.test(packRole)) {
     throw new ValidationError("A pack role is named <pack>.<role>", { field });
   }
   const roles = await availablePackRoles(ctx.db);
-  if (!roles.some((role) => role.name === packRole)) {
+  const found = roles.find((role) => samePackRole(role.name, packRole));
+  if (!found) {
     throw new ValidationError(
       `No installed pack declares the role ${packRole}. user.packRoles lists them.`,
       { field, available: roles.map((role) => role.name) },
@@ -252,6 +260,7 @@ export async function checkPackRole(
       { field },
     );
   }
+  return found.name;
 }
 
 /**
@@ -312,8 +321,9 @@ export const userSetPackRole = defineOperation({
       .where("id", "=", input.id)
       .executeTakeFirst();
     if (!before) throw new NotFoundError("user", input.id);
-    if (input.role !== null) {
-      await checkPackRole(ctx, input.role, before.role, "role");
+    const packRole =
+      input.role === null ? null : await checkPackRole(ctx, input.role, before.role, "role");
+    if (packRole !== null) {
       // Its grants must be ones a fixed role's account may hold (ADR 0600): a core grant would
       // count for nothing beside the role, so it is taken away by a person first, not silently.
       const core = parseGrants(before.granted_permissions).filter(
@@ -328,27 +338,27 @@ export const userSetPackRole = defineOperation({
         );
       }
     }
-    const role = input.role === null ? before.role : "viewer";
+    const role = packRole === null ? before.role : "viewer";
     let update = ctx.db
       .updateTable("core_user")
-      .set({ pack_role: input.role, role, updated_at: ctx.now })
+      .set({ pack_role: packRole, role, updated_at: ctx.now })
       .where("id", "=", input.id);
     // Never an admin row: an admin cannot hold a pack role, even if promoted meanwhile.
-    if (input.role !== null) update = update.where("role", "<>", "admin");
+    if (packRole !== null) update = update.where("role", "<>", "admin");
     ctx.write(
       update,
       // A calendar feed the new pack role no longer lets them have is revoked with it (ADR 0628).
-      ...(await feedRevocations(ctx.db, input.id, { role, packRole: input.role })),
+      ...(await feedRevocations(ctx.db, input.id, { role, packRole })),
     );
     ctx.recordChange({
       object: "user",
       id: input.id,
       action: "update",
       before: { packRole: before.pack_role, role: before.role },
-      after: { packRole: input.role, role },
+      after: { packRole, role },
     });
     return {
-      ...toUser({ ...before, role, pack_role: input.role }),
+      ...toUser({ ...before, role, pack_role: packRole }),
       previousPackRole: before.pack_role,
     };
   },
