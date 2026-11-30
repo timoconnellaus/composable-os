@@ -222,6 +222,19 @@ describe("who is reading (x.rostering.me)", () => {
       rosters: false,
       pays: false,
     });
+    // A coach's own shifts (stage 79 step 12): Rostering's part of the coach role gives the team's
+    // own tools, and nothing of the rosterers' or pay.
+    const coach = await fixedRole(unique("Coach Cam"), "rostering.coach");
+    expect(await run("x.rostering.me", {}, asUser(coach))).toMatchObject({
+      account: coach.id,
+      rosters: false,
+      pays: false,
+    });
+    await run("x.rostering.mine", {}, asUser(coach));
+    for (const name of ["x.rostering.assign", "x.rostering.payBases", "x.rostering.uncovered"]) {
+      const error = await refusal(run(name, {}, asUser(coach)));
+      expect([name, error.code]).toEqual([name, "forbidden"]);
+    }
     // Pay is a person's: an assistant acting for an admin is told no.
     expect(
       await run(

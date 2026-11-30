@@ -17,7 +17,16 @@
 // (who must read: every member) are read from the host just before they are compared. Every name
 // here is invented.
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
-import { open, openScreen, staffAccount, unique, waitForScreen, watchRefusals } from "./helpers.ts";
+import {
+  open,
+  openPlace,
+  openScreen,
+  placeTabs,
+  staffAccount,
+  unique,
+  waitForScreen,
+  watchRefusals,
+} from "./helpers.ts";
 
 async function op<T>(
   request: APIRequestContext,
@@ -247,8 +256,10 @@ test("a coach follows the notice's link from their small shell, reads and confir
     const watch = watchRefusals(coach.page);
     await open(coach.page, "/");
     await expect(coach.page.locator('[data-shell="fixed-role"]')).toBeVisible();
-    // Knowledge's screens for a coach, in the place they suggest (beside what else suggests it).
-    const team = coach.page.getByTestId("place-nav-team").getByRole("link");
+    // Knowledge's screens for a coach, as tabs of the place they suggest (stage 79 step 12: the
+    // small shell draws the places), beside what else suggests it.
+    await openPlace(coach.page, "team");
+    const team = placeTabs(coach.page);
     await expect(team.filter({ hasText: /^Procedures$/ })).toHaveCount(1);
     await expect(team.filter({ hasText: /^To read$/ })).toHaveCount(1);
     await expect(team.filter({ hasText: /^Read status$/ })).toHaveCount(0);

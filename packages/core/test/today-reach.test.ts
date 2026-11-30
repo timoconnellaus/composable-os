@@ -12,6 +12,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { viewOf } from "../src/extensions/naming.ts";
 import { toolOperation } from "../src/extensions/tools.ts";
 import { schemaObjectNames, tokenize, validateReadOnlySql } from "../src/operations/query.ts";
+import { readLimited } from "../src/pack-role-today.ts";
 import { loadStaffRights, type StaffRights } from "../src/pack-roles.ts";
 import { type Viewer, windowsOf } from "../src/today/items.ts";
 import { type PackItem, visiblePackItem } from "../src/today/pack.ts";
@@ -92,7 +93,8 @@ function checkPair(viewer: Viewer, item: PackItem): string | null {
       (o) => view(o) ?? [],
     ),
   );
-  const todays = new Set(Object.keys(role.today ?? {}).flatMap((o) => view(o) ?? []));
+  // A limit holding changes only leaves its object's reads open (stage 79 step 12).
+  const todays = new Set(readLimited(role.today).flatMap((o) => view(o) ?? []));
   const value = viewsRead(item.spec.sql);
   const where = `${role.name} sees ${item.key}`;
   if (value.some((v) => !reads.has(v))) return `${where}, reading a view it does not read`;

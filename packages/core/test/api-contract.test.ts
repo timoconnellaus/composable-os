@@ -69,6 +69,8 @@ const computedRoles: PackRolesFile = {
           label: role.label,
           permissions: role.permissions,
           read: role.read,
+          // Anyone's basics (stage 79): person.find and person.basics.
+          ...(role.people ? { people: role.people } : {}),
         };
         return {
           name: held.name,

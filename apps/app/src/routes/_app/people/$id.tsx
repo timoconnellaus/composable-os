@@ -40,6 +40,7 @@ import { useInboxAccess } from "#/components/inbox/access";
 import { PersonConversations } from "#/components/inbox/person-conversations";
 import { useEnrichAction } from "#/components/integrations/enrich-action";
 import { useMergeAction } from "#/components/merge/merge-action";
+import { CoachPersonBasics } from "#/components/people/coach-members";
 import { CustomerAccountCard } from "#/components/people/customer-account-card";
 import { PersonAttention } from "#/components/people/person-attention";
 import { PersonDetailsCard } from "#/components/people/person-details-card";
@@ -81,7 +82,8 @@ export const Route = createFileRoute("/_app/people/$id")({
     isRecordTabValue(search.tab) ? { tab: search.tab } : {},
   // Intent preloading: hovering a link to this record warms the record and its timeline.
   loader: ({ context, params }) => {
-    if (typeof window === "undefined") return;
+    // A coach reads a person's basics only (stage 79 step 12).
+    if (typeof window === "undefined" || context.packRole) return;
     const input = { id: params.id, includeDeleted: true };
     void context.queryClient.ensureQueryData({
       queryKey: opKey("person.get", input),
@@ -89,8 +91,15 @@ export const Route = createFileRoute("/_app/people/$id")({
     });
     void context.queryClient.ensureInfiniteQueryData(timelineQueryOptions("person", params.id));
   },
-  component: PersonPage,
+  component: PersonRoute,
 });
+
+/** A person's page, or for a fixed-role account their basics (`person.basics`). */
+function PersonRoute() {
+  const { packRole } = Route.useRouteContext();
+  const { id } = Route.useParams();
+  return packRole ? <CoachPersonBasics id={id} /> : <PersonPage />;
+}
 
 function PersonPage() {
   const { id } = Route.useParams();

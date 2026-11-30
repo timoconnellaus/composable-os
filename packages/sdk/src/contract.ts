@@ -838,8 +838,22 @@ export interface RoleSpec {
    * "timezone" } }`. A record is today's when its start falls on today's date in its zone (the
    * organisation's when empty), or it has started and not yet ended. The host holds it on every
    * call the account makes and every call of a tool run it started. Other staff are not limited.
+   *
+   * With `only: "changes"` (stage 79) the limit holds a change to a record and nothing else: the
+   * role reads every day's records and makes new ones, and changes only today's (Bookings' coach
+   * reads the whole timetable and books anyone in, and ticks names on today's classes only).
    */
-  today?: Readonly<Record<string, string | { at: string; until?: string; zone?: string }>>;
+  today?: Readonly<
+    Record<string, string | { at: string; until?: string; zone?: string; only?: "changes" }>
+  >;
+  /**
+   * The role finds anyone on file by name or email and reads their basics (stage 79, ADR 1000
+   * note): their name and email, what they hold (each pass or membership with its state and the
+   * uses left, never a price) and their bookings, through the host's `person.find` and
+   * `person.basics`. Their notes come with them only for the People the holder looks after (a
+   * part's `looksAfter`). Never their payments, orders, agreements, history or other fields.
+   */
+  people?: "basics";
   /**
    * Objects whose records the role reaches only for the People its holder looks after (ADR
    * 0889), by object: its relation (one record) to `person`. Its holder looks after a Person

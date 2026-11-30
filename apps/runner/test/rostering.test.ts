@@ -368,11 +368,12 @@ describe("duty series and duty shifts", () => {
 // --- Criterion 6: the coach's reach -----------------------------------------------------------
 
 describe("the coach's reach (criterion 6)", () => {
-  it("with rostering:roster a coach reads every future shift and their own, offers and takes, and still reaches class lists only today", async () => {
+  it("a coach reads every future shift and their own, offers and takes, and reads any day's class list", async () => {
     const kim = await coach("Coach Kim");
     const lee = await coach("Coach Lee");
-    // Kim cannot read the roster until an admin grants it.
-    expect((await refusal(run("x.rostering.week", {}, asUser(kim.user)))).code).toBe("forbidden");
+    // A coach reads the roster with no grant (stage 79 step 12: Rostering's part of the coach
+    // role); the grant, which a coach once needed, still adds nothing beyond it.
+    await run("x.rostering.week", {}, asUser(kim.user));
     await grant(kim.user, [ROSTER]);
     await grant(lee.user, [ROSTER]);
     // Both may coach the class type (an admin, a rosterer, applies it).
@@ -403,13 +404,11 @@ describe("the coach's reach (criterion 6)", () => {
     expect(text).not.toMatch(/"(places|taken|available|bookings?)"/);
     const mine = await run<{ shifts: { id: string }[] }>("x.rostering.mine", {}, asUser(kim.user));
     expect(mine.shifts.map((s) => s.id)).toContain(ahead);
-    // The coach role's own reach is unchanged: another day's list and class are not found.
+    // The coach reads another day's list and class (stage 79 step 12: the whole timetable).
+    await run("x.bookings.roster", { classId: ahead }, asUser(kim.user));
     expect(
-      JSON.stringify(await refusal(run("x.bookings.roster", { classId: ahead }, asUser(kim.user)))),
-    ).toContain("not_found");
-    expect(
-      (await refusal(run("record.get", { object: CLASS, id: ahead }, asUser(kim.user)))).code,
-    ).toBe("not_found");
+      (await run<{ id: string }>("record.get", { object: CLASS, id: ahead }, asUser(kim.user))).id,
+    ).toBe(ahead);
     // Kim offers it; Lee sees it and takes it; nobody approves; the shift is Lee's.
     const since = new Date().toISOString();
     const offered = await run<{ offer: { id: string } }>(
@@ -442,15 +441,15 @@ describe("the coach's reach (criterion 6)", () => {
     );
   });
 
-  it("a registry walk of a coach's account, before and after the grant, differs only by Rostering's team tools", async () => {
+  it("a registry walk of a coach's account: Rostering's team tools with no grant, and the grant adds nothing", async () => {
+    // Stage 79 step 12: Rostering declares a part of the coach role (ADR 0990).
     const { user } = await coach("Coach Walk");
     const before = await reach(asUser(user));
+    for (const tool of TEAM_TOOLS) expect([tool, before.has(tool)]).toEqual([tool, true]);
     await grant(user, [ROSTER]);
     const after = await reach(asUser(user));
-    const added = [...after].filter((n) => !before.has(n)).sort();
-    const lost = [...before].filter((n) => !after.has(n));
-    expect(lost).toEqual([]);
-    expect(added).toEqual([...TEAM_TOOLS].sort());
+    expect([...after].filter((n) => !before.has(n))).toEqual([]);
+    expect([...before].filter((n) => !after.has(n))).toEqual([]);
   }, 240_000);
 });
 
@@ -1748,7 +1747,7 @@ describe("the calendar feed on the shipped pack (step 5, criterion 9)", () => {
     });
   });
 
-  it("a coach's feed by the grant: the grant taken away revokes it", async () => {
+  it("a coach's feed comes with the role (stage 79 step 12): a grant taken away leaves it", async () => {
     const { user, profile } = await coach("Coach Feed");
     await grant(user, [ROSTER]);
     const own = await klass(2 * DAY, profile);
@@ -1759,8 +1758,11 @@ describe("the calendar feed on the shipped pack (step 5, criterion 9)", () => {
     expect(feed?.shifts.map((s) => s.id)).toEqual([own]);
     // A class's own title and the class type are the business's; the feed's title is the kind.
     expect(feed?.shifts[0]?.object).toBe(CLASS);
+    // Rostering's part of the coach role still gives the team's tools: the feed stays.
     await grant(user, []);
-    expect(await readStaffFeed(db.query, token, new Date())).toBeNull();
+    expect((await readStaffFeed(db.query, token, new Date()))?.shifts.map((s) => s.id)).toEqual([
+      own,
+    ]);
   });
 
   it("deactivating a cleaner revokes it with their shifts", async () => {

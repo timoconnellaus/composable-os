@@ -454,6 +454,16 @@ export default defineExtension({
       permissions: ["rostering:team"],
       read: [],
     },
+    // A coach's own shifts (stage 79 step 12, ADR 0990: one role with Bookings' and Programs'
+    // coach): what the rostered team gets, so every coach is rostered without a grant.
+    coach: {
+      label: "Coach",
+      description:
+        "Shifts: sees the roster and their own shifts, offers and takes shifts, says when they " +
+        "are away, has their own calendar feed and sees their own hours for each pay period.",
+      permissions: ["rostering:team"],
+      read: [],
+    },
   },
   // The team's tools for an account with another role (a coach), and the rosterers' permission
   // (decision 16: the owner and admins hold it; it is granted to nobody at first).

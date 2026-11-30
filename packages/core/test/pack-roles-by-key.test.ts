@@ -84,7 +84,7 @@ describe("the release's roles (U13: one word, one meaning)", () => {
     // The coach is the one key two packs share; the door, stockroom and team are their pack's own.
     const declaring = (key: string) =>
       manifests.filter((m) => Object.hasOwn(m.roles ?? {}, key)).map((m) => m.id);
-    expect(declaring("coach")).toEqual(["bookings", "programs"]);
+    expect(declaring("coach")).toEqual(["bookings", "programs", "rostering"]);
     for (const key of ["door", "stockroom", "team"]) expect(declaring(key)).toHaveLength(1);
   });
 
@@ -115,15 +115,18 @@ describe("the release's roles (U13: one word, one meaning)", () => {
 });
 
 describe("one role per key", () => {
-  it("an admin is offered one Coach, from both packs, described by both", async () => {
+  it("an admin is offered one Coach, from every pack declaring it, described by each", async () => {
     const out = await invoke("user.packRoles", {}, context(owner));
     const coaches = out.items.filter((r) => r.label === "Coach");
     expect(coaches).toHaveLength(1);
     const coach = coaches[0];
-    expect(coach).toMatchObject({ name: "bookings.coach", packs: ["bookings", "programs"] });
-    expect(coach?.permissions).toEqual(["bookings:coach", "programs:coach"]);
+    expect(coach).toMatchObject({
+      name: "bookings.coach",
+      packs: ["bookings", "programs", "rostering"],
+    });
+    expect(coach?.permissions).toEqual(["bookings:coach", "programs:coach", "rostering:team"]);
     expect(coach?.read).toEqual(["bookings.class", "programs.assignment", "programs.session"]);
-    expect(coach?.description).toMatch(/^Classes: .* Clients: /);
+    expect(coach?.description).toMatch(/^Classes: .* Clients: .* Shifts: /);
     // Every label is listed once.
     const labels = out.items.map((r) => r.label);
     expect(new Set(labels).size).toBe(labels.length);
@@ -153,13 +156,21 @@ describe("one role per key", () => {
       const { packRole } = await rightsOf(await holding(name));
       expect(packRole?.name).toBe(name);
       expect(packRole?.label).toBe("Coach");
-      expect(packRole?.parts?.map((p) => p.extension)).toEqual(["bookings", "programs"]);
+      expect(packRole?.parts?.map((p) => p.extension)).toEqual([
+        "bookings",
+        "programs",
+        "rostering",
+      ]);
       if (!packRole) throw new Error("no role");
       for (const op of ["x.bookings.roster", "x.bookings.markAttended", "x.programs.logAdd"]) {
         expect(packRoleReaches(packRole, tool(op)), op).toBe(true);
       }
-      // Not the desk's, not a builder's.
-      for (const op of ["x.bookings.bookFor", "x.programs.importText"]) {
+      // A coach books someone in (stage 79 step 12), and shifts are theirs (Rostering's part).
+      for (const op of ["x.bookings.bookFor", "x.bookings.findPeople", "x.rostering.mine"]) {
+        expect(packRoleReaches(packRole, tool(op)), op).toBe(true);
+      }
+      // Not the desk's cancelling or moving, not a builder's.
+      for (const op of ["x.bookings.cancelFor", "x.bookings.move", "x.programs.importText"]) {
         expect(packRoleReaches(packRole, tool(op)), op).toBe(false);
       }
     }
@@ -188,13 +199,13 @@ describe("one role per key", () => {
     await install("programs", "disabled");
     try {
       const { packRole } = await rightsOf(bookings);
-      expect(packRole?.parts?.map((p) => p.extension)).toEqual(["bookings"]);
-      expect(packRole?.permissions).toEqual(["bookings:coach"]);
+      expect(packRole?.parts?.map((p) => p.extension)).toEqual(["bookings", "rostering"]);
+      expect(packRole?.permissions).toEqual(["bookings:coach", "rostering:team"]);
       expect(packRole && packRoleReaches(packRole, tool("x.programs.logAdd"))).toBe(false);
       const offered = await invoke("user.packRoles", {}, context(owner));
       expect(offered.items.find((r) => r.label === "Coach")).toMatchObject({
         name: "bookings.coach",
-        packs: ["bookings"],
+        packs: ["bookings", "rostering"],
       });
     } finally {
       await install("programs");
@@ -203,16 +214,17 @@ describe("one role per key", () => {
     try {
       // Bookings' spelling, Bookings off: Programs' part, and nothing of Bookings.
       const { packRole } = await rightsOf(bookings);
-      expect(packRole?.permissions).toEqual(["programs:coach"]);
+      expect(packRole?.permissions).toEqual(["programs:coach", "rostering:team"]);
       expect(packRole && packRoleReaches(packRole, tool("x.bookings.roster"))).toBe(false);
       const offered = await invoke("user.packRoles", {}, context(owner));
       expect(offered.items.find((r) => r.label === "Coach")?.name).toBe("programs.coach");
     } finally {
       await install("bookings");
     }
-    // Neither installed: it holds nothing (fail closed).
+    // None installed: it holds nothing (fail closed).
     await install("bookings", "disabled");
     await install("programs", "disabled");
+    await install("rostering", "disabled");
     try {
       const { packRole } = await rightsOf(bookings);
       expect(packRole?.permissions).toEqual([]);
@@ -220,6 +232,7 @@ describe("one role per key", () => {
     } finally {
       await install("bookings");
       await install("programs");
+      await install("rostering");
     }
   });
 
@@ -231,6 +244,20 @@ describe("one role per key", () => {
     expect(stock).toMatchObject({ label: "Stockroom", permissions: ["shop:stock"] });
     const team = (await rightsOf(await holding("rostering.team"))).packRole;
     expect(team).toMatchObject({ label: "Rostered team", permissions: ["rostering:team"] });
+    // Anyone's basics (stage 79 step 12) is the coach's alone: a part declares it.
+    const coach = (await rightsOf(await holding("bookings.coach"))).packRole;
+    expect(coach?.people).toBe("basics");
+    for (const name of ["person.find", "person.basics"]) {
+      const op = { name } as AnyOperation;
+      expect([name, coach && packRoleReaches(coach, op)]).toEqual([name, true]);
+      for (const role of [door, stock, team]) {
+        expect([name, role?.name, role && packRoleReaches(role, op)]).toEqual([
+          name,
+          role?.name,
+          false,
+        ]);
+      }
+    }
   });
 
   it("names the same role by key wherever a stored name is compared (must read)", () => {
@@ -318,7 +345,7 @@ describe("the role's read (review of #571, L3)", () => {
     `.execute(db.query);
     const declared = rows[0]?.declared ?? "";
     const parts = JSON.parse(declared) as { id: string }[];
-    expect(parts.map((p) => p.id).sort()).toEqual(["bookings", "programs"]);
+    expect(parts.map((p) => p.id).sort()).toEqual(["bookings", "programs", "rostering"]);
     // The two manifests are well over 150 KB together; this is their roles and teams.
     expect(declared.length).toBeLessThan(20_000);
     // What the looks-after limit needs is there: Programs' assignment says who looks after whom.

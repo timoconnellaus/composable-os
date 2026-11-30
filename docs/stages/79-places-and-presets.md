@@ -190,6 +190,17 @@ step 3. Steps 6, 7 and 11 run in parallel after step 5.
 - **A coach can book someone into a class and see their own shifts** by default, because the first
   client has no front desk.
 - **An unset `COS_PRESET` means no preset**: a menu from the packs' suggestions.
+- **A coach's "basics" under Members** (step 12, the coordinator's reading for the owner to
+  confirm): a person's name and email, what they hold (each pass or membership with its state and
+  the uses left, never a price) and their bookings (coming up and the last month). No phone,
+  address, birthday or custom fields; training and notes only for the people the coach looks
+  after; never payments, orders, agreements or the history.
+- **What a coach may change in Programs** (step 12, the coordinator's reading for the owner to
+  confirm): a coach creates client programs (never a class or course program), and changes a
+  client program only when they made it or it is assigned to someone they look after; another
+  coach's client program is read-only to them if they see it at all. They assign a program only
+  to people they look after, and add to the exercise bank without changing or removing what is
+  there.
 
 ## Risks
 
@@ -258,7 +269,13 @@ Spec agreed (owner, 2026-11-30). Each build step changes its own line here (CONT
   categories, routine email, duplicate rules) are Your business entries under the place each
   suggests. Left: S4's links from each place's screens to their set-up (stage 80)
 
-- **Step 12** — not built — needs: step 5, step 8 — The coach's menu
+- **Step 12** — in progress — branch `timoconnellaus/stage-79-step-12-coach` — Part A built (PR #595): the coach's menu and its reach, but for
+  Programs: the small shell draws `places.mine`; Bookings' coach reads every day's classes and
+  lists and ticks only today's (`today` with `only: "changes"`), books someone in and finds anyone
+  by name with the basics (`people: "basics"`: `person.find`, `person.basics`); Rostering gives the
+  coach their own shifts. Dated notes on ADRs 0436, 0553, 0600, 0660, 0990 and 1000. No migration.
+  Left: Programs for a coach (building client programs, adding to the bank), a reach of its own
+  with ADR 1001
 
 - **Step 13** — not built — needs: step 5, an owner decision — A client's own words for places and tabs
 

@@ -584,11 +584,15 @@ export const roleManifestSchema = z.object({
             at: z.string().max(122),
             until: z.string().max(122).optional(),
             zone: z.string().max(122).optional(),
+            /** The limit holds changes only: reading and new records are open (stage 79). */
+            only: z.literal("changes").optional(),
           })
           .strict(),
       ]),
     )
     .optional(),
+  /** The role finds anyone by name and reads their basics (stage 79, ADR 1000 note). */
+  people: z.literal("basics").optional(),
   /** Objects whose records the role reaches only for the People its holder looks after (ADR 0889). */
   looksAfter: z.record(z.string().max(80), z.string().max(40)).optional(),
   /** Objects whose records the role reaches only through a live record naming its holder (ADR 0755). */
@@ -1233,6 +1237,7 @@ export function toManifest(extension: Extension): ExtensionManifest {
           permissions: [...role.permissions],
           read: [...role.read],
           ...(role.today ? { today: { ...role.today } } : {}),
+          ...(role.people ? { people: role.people } : {}),
           ...(role.looksAfter ? { looksAfter: { ...role.looksAfter } } : {}),
           // Plain data: copied so the manifest shares nothing with the definition.
           ...(role.mine ? { mine: JSON.parse(JSON.stringify(role.mine)) } : {}),

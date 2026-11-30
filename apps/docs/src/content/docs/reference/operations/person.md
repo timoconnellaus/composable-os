@@ -6,6 +6,53 @@ sidebar:
 editUrl: false
 ---
 
+## person.basics
+
+One person's basics, as a coach sees them under Members: their name and email, what they hold (each pass or membership with its state and the uses left, never a price), and their bookings coming up and in the last month. Notes about them come only for the people the caller looks after (null otherwise), never a sensitive one. Never their phone, address, payments, orders, agreements or history. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `name` | string or null | yes |   |   |
+| `email` | string or null | yes |   |   |
+| `holds` | array of object | yes |   |   |
+| `holds[].object` | string | yes |   |   |
+| `holds[].kind` | string | yes |   |   |
+| `holds[].id` | string | yes |   |   |
+| `holds[].title` | string or null | yes |   |   |
+| `holds[].state` | string or null | yes |   |   |
+| `holds[].left` | number or null | yes |   |   |
+| `bookings` | array of object | yes |   |   |
+| `bookings[].object` | string | yes |   |   |
+| `bookings[].kind` | string | yes |   |   |
+| `bookings[].id` | string | yes |   |   |
+| `bookings[].title` | string or null | yes |   |   |
+| `bookings[].at` | string or null | yes |   |   |
+| `bookings[].state` | string or null | yes |   |   |
+| `looksAfter` | boolean | yes |   |   |
+| `notes` | array of object or null | yes |   |   |
+| `notes.id` | string | yes |   |   |
+| `notes.at` | string | yes |   |   |
+| `notes.subject` | string or null | yes |   |   |
+| `notes.body` | string or null | yes |   |   |
+| `notes.author` | string or null | yes |   |   |
+
 ## person.changeJob
 
 Record that a person changed jobs: their current primary affiliation ends (it stays in their job history), a new current affiliation at organisationId starts and becomes primary, so their job title and organisation follow it. Posts a 'Job change' system activity on the person's, the old organisation's and the new organisation's timelines. Works for a promotion within the same organisation too. Returns the person, the ended and the started affiliation.
@@ -363,6 +410,32 @@ Permanently delete a person now, for GDPR erasure requests (admins only). Works 
 | `subscriptionsEnding.now` | number | yes |   | Asked to end at once (past due, paused, unpaid, or waiting for a payment) |
 | `subscriptionsEnding.leftForStaff` | number | yes |   | Could not be asked at the provider: the admins are told to end them |
 | `invoicesKept` | number | yes |   | Issued invoices billed to them (stage 35): kept, no longer theirs, with their number, amounts and the bill-to as printed (the name, address and email they were sent to), for the books until the retention period decides (stage 35 step 11); staff credit or void one still owed |
+
+## person.find
+
+Look people on file up by name or email: at most 20 live People whose name or an email contains the text, with their name and email only. For a coach finding a member under Members, or booking someone in. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `query` | string | yes | min length 2, max length 100 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].name` | string or null | yes |   |   |
+| `items[].email` | string or null | yes |   |   |
 
 ## person.get
 

@@ -518,10 +518,18 @@ describe("attendance (criterion 7)", () => {
     expect(
       await run<Out>("x.bookings.markAttended", { bookingId: desk.bookingId }, asCoach(kim)),
     ).toMatchObject({ result: "attended" });
-    // Yesterday's class, over: not the coach's.
-    expect((await refusal(run("record.get", { object: CLASS, id: over }, asCoach(kim)))).code).toBe(
-      "not_found",
-    );
+    // Yesterday's class, over: the coach reads it (stage 79 step 12: the whole timetable), and
+    // changes nothing on it.
+    expect(
+      (await run<{ id: string }>("record.get", { object: CLASS, id: over }, asCoach(kim))).id,
+    ).toBe(over);
+    expect(
+      (
+        await refusal(
+          run("record.update", { object: CLASS, id: over, values: { places: 6 } }, asCoach(kim)),
+        )
+      ).code,
+    ).toBe("forbidden");
   });
 
   it("a tool run is held to the day of the call that started it, not the clock its own calls read (#290)", async () => {
@@ -532,16 +540,21 @@ describe("attendance (criterion 7)", () => {
     const who = await member("runday");
     await givePass(who);
     const booking = await booked(who, k);
-    // Started on the day before: the run's nested reads hold to that day, so the class is not
-    // today's, whatever the real clock reads when they are made.
+    // Started on the day before: the run's nested changes hold to that day, so the class is not
+    // today's, whatever the real clock reads when they are made. Its list is read (stage 79 step
+    // 12: the whole timetable); a tick is refused.
     expect(
-      JSON.stringify(
-        await refusal(run("x.bookings.roster", { classId: k }, asCoach(kim, dayBefore))),
-      ),
-    ).toContain("not_found");
+      (
+        await run<{ bookings: unknown[] }>(
+          "x.bookings.roster",
+          { classId: k },
+          asCoach(kim, dayBefore),
+        )
+      ).bookings,
+    ).toHaveLength(1);
     expect(
       await run<Out>("x.bookings.markAttended", { bookingId: booking }, asCoach(kim, dayBefore)),
-    ).toMatchObject({ result: "refused", reason: "not_found" });
+    ).toMatchObject({ result: "refused", reason: "not_today" });
     // Started on the class's day: the same run reaches it.
     expect(
       (
@@ -557,7 +570,7 @@ describe("attendance (criterion 7)", () => {
     ).toMatchObject({ result: "attended" });
   });
 
-  it("the coach role: the day, the list and ticking; nothing else", async () => {
+  it("the coach role: the timetable, the list, booking in and ticking today; nothing else", async () => {
     const kim = await coach("Coach Kim");
     const k = await klass(type, 2 * MINUTE);
     const clock = await startOf(k);
@@ -585,24 +598,23 @@ describe("attendance (criterion 7)", () => {
     expect(await run<Out>("x.bookings.markAttended", { bookingId: booking }, asKim)).toMatchObject({
       result: "attended",
     });
-    // Its own class records it may read, today's only; nothing else.
+    // The whole timetable (stage 79 step 12): any day's class and its list are read; a change is
+    // today's only (`only: "changes"`).
     await run("record.get", { object: CLASS, id: k }, asKim);
     const ahead = await klass(type, 5 * DAY);
     const later = await booked(who, ahead);
-    expect((await refusal(run("record.get", { object: CLASS, id: ahead }, asKim))).code).toBe(
-      "not_found",
+    expect((await run<{ id: string }>("record.get", { object: CLASS, id: ahead }, asKim)).id).toBe(
+      ahead,
     );
     const listed = await run<{ items: { id: string }[] }>(
       "record.list",
       { object: CLASS, filter: { field: "id", op: "in", value: [k, ahead] }, limit: 10 },
       asKim,
     );
-    expect(listed.items.map((c) => c.id)).toContain(k);
-    expect(listed.items.map((c) => c.id)).not.toContain(ahead);
-    // Through its tools too: not another day's list, its classes or its names.
+    expect(listed.items.map((c) => c.id).sort()).toEqual([k, ahead].sort());
     expect(
-      JSON.stringify(await refusal(run("x.bookings.roster", { classId: ahead }, asKim))),
-    ).toContain("not_found");
+      (await run<{ bookings: unknown[] }>("x.bookings.roster", { classId: ahead }, asKim)).bookings,
+    ).toHaveLength(1);
     const aheadDate = new Intl.DateTimeFormat("en-CA", { timeZone: ZONE }).format(
       new Date(Date.now() + 5 * DAY),
     );
@@ -611,31 +623,34 @@ describe("attendance (criterion 7)", () => {
       { date: aheadDate, timeZone: ZONE },
       asKim,
     );
-    expect(aheadDay.classes).toEqual([]);
+    expect(aheadDay.classes.map((c) => c.id)).toContain(ahead);
+    // Ticking another day's names is refused, with a reason a coach can read.
     expect(await run<Out>("x.bookings.markAttended", { bookingId: later }, asKim)).toMatchObject({
       result: "refused",
-      reason: "not_found",
+      reason: "not_today",
     });
-    // A list's limit is in its query: a page of one, newest first, is today's class, with no
-    // cursor pointing at another day's; a projection without the date still finds it.
-    const page = await run<{ items: { id: string }[]; nextCursor: string | null }>(
-      "record.list",
-      {
-        object: CLASS,
-        filter: { field: "id", op: "in", value: [k, ahead] },
-        sort: { field: "startsAt", direction: "desc" },
-        limit: 1,
-      },
-      asKim,
-    );
-    expect(page.items.map((c) => c.id)).toEqual([k]);
-    expect(page.nextCursor).toBeNull();
-    const projected = await run<{ items: { id: string }[] }>(
-      "record.list",
-      { object: CLASS, filter: { field: "id", op: "in", value: [k, ahead] }, fields: ["title"] },
-      asKim,
-    );
-    expect(projected.items.map((c) => c.id)).toEqual([k]);
+    expect(
+      (
+        await refusal(
+          run("record.update", { object: CLASS, id: ahead, values: { places: 9 } }, asKim),
+        )
+      ).code,
+    ).toBe("forbidden");
+    // Booking someone in, on any day (stage 79 step 12): someone on file, found by name.
+    const newcomer = await member("newcomer");
+    await givePass(newcomer);
+    expect(
+      await run<{ people: { id: string }[] }>(
+        "x.bookings.findPeople",
+        { query: "newcomer" },
+        asKim,
+      ),
+    ).toMatchObject({
+      people: expect.arrayContaining([expect.objectContaining({ id: newcomer.personId })]),
+    });
+    expect(
+      await run<Out>("x.bookings.bookFor", { classId: ahead, personId: newcomer.personId }, asKim),
+    ).toMatchObject({ result: "booked" });
     // The limit follows a tool run into the tools it calls, and refuses what it cannot check.
     const limit = {
       "bookings.class": { at: "startsAt", until: "endsAt", zone: "timezone" },
@@ -658,7 +673,7 @@ describe("attendance (criterion 7)", () => {
     // Without the limit the same nested call reaches it (staff are not limited).
     expect(
       (await run<{ bookings: unknown[] }>("x.relay.relay", { classId: ahead }, staff())).bookings,
-    ).toHaveLength(1);
+    ).toHaveLength(2);
     expect(
       (await refusal(run("record.count", { object: CLASS }, staff({ roleToday: limit, clock }))))
         .code,
@@ -667,14 +682,12 @@ describe("attendance (criterion 7)", () => {
     expect(
       (await run<{ bookings: unknown[] }>("x.bookings.roster", { classId: ahead }, staff()))
         .bookings,
-    ).toHaveLength(1);
+    ).toHaveLength(2);
     for (const [name, input] of [
       ["x.bookings.classList", { classId: k }],
-      ["x.bookings.bookFor", { classId: k, personId: who.personId }],
       ["x.bookings.cancelFor", { bookingId: booking }],
       ["x.bookings.move", { bookingId: booking, toClassId: k }],
       ["x.bookings.cancelClass", { classId: k, reason: "No coach" }],
-      ["x.bookings.findPeople", { query: "Given" }],
       ["x.bookings.returnUse", { bookingId: booking, reason: "Coach was ill" }],
       ["x.memberships.givePass", { personId: who.personId, passTypeId: "x", reason: "Free" }],
       ["person.list", {}],
@@ -949,10 +962,11 @@ describe("moving people (criterion 11)", () => {
       as(parent),
     );
     expect(mineKid.bookings.map((b) => b.id)).toContain(booked.bookingId);
-    // As the coach (the staff sign-in), today's limit holds, and there is no family scope.
+    // As the coach (the staff sign-in), today's limit holds on a tick, and there is no family
+    // scope: the coach reads the class's list as any coach does (stage 79 step 12).
     expect(
-      JSON.stringify(await refusal(run("x.bookings.roster", { classId: ahead }, asCoach(kim)))),
-    ).toContain("not_found");
+      await run<Out>("x.bookings.markAttended", { bookingId: booked.bookingId }, asCoach(kim)),
+    ).toMatchObject({ result: "refused", reason: "not_today" });
     expect((await refusal(run("x.bookings.mine", { personId: kid }, asCoach(kim)))).code).toMatch(
       /forbidden|unknown_operation/,
     );

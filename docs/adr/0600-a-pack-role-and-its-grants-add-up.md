@@ -227,3 +227,9 @@ operations; it adds nothing to these reads and they add nothing to it.
 **Amended 2026-11-24** (stage 39 step 3, [ADR 0755](0755-the-mine-reach-for-pack-roles.md)):
 the role's "mine" reach (`roleMineFor`) travels as its other limits do: only on a call the role
 allows, never on one a grant of the tool's permission allows, and not on another pack's tool.
+
+## Amendment, 2026-11-30 (stage 79 step 12: a coach books someone in)
+- Bookings' `bookFor` and `findPeople` name `bookings:coach` beside `bookings:desk` (with
+  `grantLiftsRoleLimits`): a coach books an existing person or a walk-in into any class through
+  the role, held to its limits; the desk's grant still opens them with no coach limit, and still
+  alone gives cancelling, moving, giving a use back and appointments.

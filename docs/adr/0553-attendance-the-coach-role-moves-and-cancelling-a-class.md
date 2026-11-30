@@ -167,3 +167,14 @@ name its holder within a window (Jobs' crew on the jobs it has a crew place on, 
 of the visit). An object takes one limit: the contract check refuses `mine` on an object already
 limited to today. Unlike today's, its list predicate is a subquery with the account bound once,
 not a list of ids. See [ADR 0755](0755-the-mine-reach-for-pack-roles.md).
+
+## Amendment, 2026-11-30 (stage 79 step 12: the whole timetable)
+- **A limit may hold changes only.** `today` takes `only: "changes"` on an object: the role reads
+  every day's records of it and makes new ones (a booking), and a `record.update` of one is
+  refused (forbidden, `rule: "role_today"`) unless it is on today as before; any other operation
+  naming the object is still refused. Without `only`, the limit is as this ADR says.
+- **Bookings' coach holds changes only**, on classes and bookings (the owner's decision: a coach
+  sees the whole timetable and ticks only today's classes). Reading another day's class, its list
+  (`day`, `roster`, its health-note list) and booking someone into it are open; a tick, an untick
+  or a no-show on another day's class is refused, and the tools answer `not_today`. Tested in
+  `apps/runner/test/bookings-attendance.test.ts` and `bookings-coach-desk.test.ts`.

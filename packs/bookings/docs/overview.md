@@ -42,9 +42,11 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
 - **Closure** (`bookings.closure`): dates on which a series makes no classes.
 - **Room** and **coach** (`bookings.room`, `bookings.coach`): where a class is and who coaches it.
   A coach is a staff account with a coach profile.
-- **The coach role** (`bookings.coach`): a staff role that sees the day's classes and their lists
-  and ticks names, and nothing else. Programs gives a part of the same role (the same key, `coach`):
-  with both installed, a coach also sees the clients they coach, and an admin gives one Coach.
+- **The coach role** (`bookings.coach`): a staff role that sees the whole timetable and every
+  class's list, books someone in (someone on file or a walk-in), finds anyone by name with what they
+  hold and their bookings, and ticks names on today's classes only; no cancelling, moving or money.
+  Programs and Rostering give parts of the same role (the same key, `coach`): with them installed,
+  a coach also sees the clients they coach and their own shifts, and an admin gives one Coach.
 - **Service** (`bookings.service`): a kind of one-to-one session: its length, a buffer before and
   after, the rooms it may use in order, the step its start times keep, and its own booking rules
   when they differ from the business's. Who gives it is a qualification (Rostering's), not a list

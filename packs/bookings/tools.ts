@@ -980,8 +980,11 @@ export const findPeople = defineTool({
     ),
   }),
   risk: "read",
-  // The front desk (ADR 0600): any staff member holds it as any tool; a coach is granted it.
-  permission: "bookings:desk",
+  // The front desk (ADR 0600): any staff member holds it as any tool. A coach finds people to
+  // book in too (stage 79 step 12).
+  permission: ["bookings:desk", "bookings:coach"],
+  // The desk's grant opens it with no coach limit, as it opens the rest of the desk.
+  grantLiftsRoleLimits: true,
   async handler(input, ctx) {
     const found = new Map<string, { id: string; name: string | null; email: string | null }>();
     for (const filter of [
@@ -1042,7 +1045,10 @@ export const bookFor = defineTool({
   ]),
   risk: "write",
   // The front desk (ADR 0600): any staff member holds it as any tool; a coach is granted it.
-  permission: "bookings:desk",
+  // A coach books someone in too (stage 79 step 12): through the role, held to its limits.
+  permission: ["bookings:desk", "bookings:coach"],
+  // The desk's grant opens it with no coach limit, as it opens the rest of the desk.
+  grantLiftsRoleLimits: true,
   async handler(input, ctx) {
     if (!input.personId && !input.newPerson) {
       throw new OpsCallError("invalid_input", "Give personId, or newPerson for a walk-in");
@@ -1394,11 +1400,12 @@ const alreadyMarked = z.object({
 const listRefused = z.object({
   result: z.literal("refused"),
   reason: z
-    .enum(["not_found", "not_started", "not_booked", "changed"])
+    .enum(["not_found", "not_started", "not_booked", "changed", "not_today"])
     .describe(
       "not_started: the list opens an hour before the class (see opensAt). not_booked: the " +
         "booking is not one that can be marked (cancelled, waiting, moved…; see state). changed: " +
-        "it changed meanwhile; look again.",
+        "it changed meanwhile; look again. not_today: a coach marks names on today's classes " +
+        "only; another day's are the desk's.",
     ),
   state: z.string().nullable(),
   opensAt: z.string().nullable(),
@@ -1476,6 +1483,9 @@ async function markBooking(
   } catch (error) {
     if (!(error instanceof OpsCallError)) throw error;
     const details = detailsOf(error);
+    if (details.rule === "role_today") {
+      return no("not_today", "A coach marks names on today's classes only.", state);
+    }
     if (details.rule === "state_window_not_open") {
       return no(
         "not_started",
@@ -1585,7 +1595,11 @@ export const markAll = defineTool({
       const out = await markBooking(ctx, booking.id, "attended", ["booked"]);
       if (out.result === "attended") ticked += 1;
       else if (out.result === "already") already += 1;
-      else if (out.result === "refused" && out.reason === "not_started") return out;
+      else if (
+        out.result === "refused" &&
+        (out.reason === "not_started" || out.reason === "not_today")
+      )
+        return out;
       else skipped += 1;
     }
     return { result: "marked" as const, classId: input.classId, ticked, already, skipped };

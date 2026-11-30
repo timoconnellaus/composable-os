@@ -22,6 +22,7 @@ import { EmptyState } from "#/components/empty-state";
 import { FilterBuilder } from "#/components/filter-builder/filter-builder";
 import { PageCount, PageLayout } from "#/components/layout/page-layout";
 import { BulkActions, ListActionsMenu } from "#/components/list/list-actions";
+import { CoachMemberFinder } from "#/components/people/coach-members";
 import { PERSON_COLUMNS, PERSON_LIST_DEFAULTS, type PersonRow } from "#/components/people/config";
 import { ObjectViewBody, scrollFor, ViewTypeSwitcher } from "#/components/views/object-views";
 import { SavedViewsMenu } from "#/components/views/saved-views-menu";
@@ -49,7 +50,8 @@ export const Route = createFileRoute("/_app/people/")({
   // Intent preloading: warm the first page and the count (browser only; data is never fetched
   // during the server render).
   loader: ({ context, deps }) => {
-    if (typeof window === "undefined") return;
+    // A coach's Members is the finder (stage 79 step 12): nothing of the list is theirs.
+    if (typeof window === "undefined" || context.packRole) return;
     const state = searchToViewState(personObject, deps.search, PERSON_LIST_DEFAULTS);
     const { fields } = listFields(personObject, state.columns, PERSON_COLUMNS, EXTRA_FIELDS);
     void context.queryClient.ensureInfiniteQueryData(
@@ -63,8 +65,14 @@ export const Route = createFileRoute("/_app/people/")({
     );
     void context.queryClient.ensureQueryData(countQueryOptions("person", state.filter));
   },
-  component: PeoplePage,
+  component: PeopleRoute,
 });
+
+/** Everyone, or for a fixed-role account the finder by name (`person.find`). */
+function PeopleRoute() {
+  const { packRole } = Route.useRouteContext();
+  return packRole ? <CoachMemberFinder /> : <PeoplePage />;
+}
 
 function PeoplePage() {
   const search = Route.useSearch();

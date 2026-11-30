@@ -257,6 +257,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "operations/me-phone.ts": [1, WHY.part],
   "operations/organisation.ts": [9, WHY.write],
   "operations/person.ts": [7, WHY.write],
+  // Stage 79 step 12: a coach's basics read a note's link to its one Person, a part of the note
+  // read through the seam's note scope (`visibleTable(ctx, "activity")`).
+  "operations/person-basics.ts": [1, WHY.part],
   // Stage 53 step 7 (ADR 0803): the caller's own birthday (the Person the principal names).
   "operations/me.ts": [1, WHY.birthday],
   "operations/person-code.ts": [2, WHY.codes],

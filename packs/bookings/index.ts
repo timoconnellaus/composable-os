@@ -1760,26 +1760,36 @@ export default defineExtension({
       personApproves: true,
     },
   },
-  // The coach role (spec 31, decision 10; ADR 0436): the day's classes and their lists, and ticking
-  // names. Nothing else: no money (no holders, no desk payments, no orders), no people beyond the
-  // names on a list, no bookings made or cancelled, no settings. One role with Programs' coach
-  // (ADR 0990: the same key): with both installed, a coach holds both parts, and an admin sees
-  // one Coach, described by both parts' sentences.
+  // The coach role (spec 31, decision 10; ADR 0436; stage 79 step 12, the owner's decisions of
+  // 2026-11-30): the whole timetable and every class's list, booking someone in, finding anyone by
+  // name with their basics, and ticking names on today's classes only. Nothing else: no money (no
+  // holders' prices, desk payments or orders), no cancelling, moving or giving a use back (the
+  // desk's grant), no settings. One role with Programs' and Rostering's coach (ADR 0990: the same
+  // key): an admin sees one Coach, described by every part's sentence.
   roles: {
     coach: {
       label: "Coach",
       description:
-        "Classes: sees the day's classes and each class's list, and ticks who came (or marks " +
-        "who did not); no booking, cancelling or money.",
+        "Classes: sees the timetable and each class's list, books someone in, finds anyone by " +
+        "name with what they hold and their bookings, and ticks who came on today's classes " +
+        "(or marks who did not); no cancelling, moving or money.",
       permissions: ["bookings:coach"],
       read: ["bookings.class"],
-      // Today's classes and lists only (spec 31: "read today's classes and their lists"): a class
-      // starting today in its own zone, or running now (past midnight until it ends). Another
-      // day's corrections are the desk's.
+      // Ticks are today's (spec 31): a change to a class or a booking only when the class starts
+      // today in its own zone or is running now. Reading any day's classes and lists, and booking
+      // someone in, are open (`only: "changes"`, stage 79).
       today: {
-        "bookings.class": { at: "startsAt", until: "endsAt", zone: "timezone" },
-        "bookings.booking": { at: "class.startsAt", until: "class.endsAt", zone: "class.timezone" },
+        "bookings.class": { at: "startsAt", until: "endsAt", zone: "timezone", only: "changes" },
+        "bookings.booking": {
+          at: "class.startsAt",
+          until: "class.endsAt",
+          zone: "class.timezone",
+          only: "changes",
+        },
       },
+      // Members by name with the basics (stage 79): what they hold and their bookings, never a
+      // price, a payment or the rest of their record.
+      people: "basics",
     },
   },
   // The front desk's tools (ADR 0600): find people, book anyone (a walk-in too) into any class,

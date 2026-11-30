@@ -34,6 +34,7 @@ import { noteKindsList, noteKindsSave } from "./note-kind.ts";
 import { orderList, orderSettingsGet, orderSettingsUpdate } from "./order.ts";
 import { organisationList } from "./organisation.ts";
 import { personList } from "./person.ts";
+import { personFind } from "./person-basics.ts";
 import { recordCreate, recordList } from "./record.ts";
 import { routineMailGet, routineMailSettingsUpdate } from "./routine-mail.ts";
 import { myScreens } from "./screens.ts";
@@ -158,7 +159,9 @@ function offersOf(
         ? false
         : gate === "staff"
           ? rights.packRole === null
-          : personMayCall(gate, user, rights);
+          : personMayCall(gate, user, rights) ||
+            // Members for a role that finds anyone by name with the basics (stage 79 step 12).
+            (id === "people" && personMayCall(personFind as AnyOperation, user, rights));
     offers.set(id, corePageOffer(id, passes));
   }
   for (const screen of myScreens(
@@ -221,7 +224,9 @@ function offersOf(
         }
         continue;
       }
-      const passes = mayList(ref);
+      // A pack role's small shell has no record pages (ADR 0660): its menu holds screens and the
+      // core pages it reaches, never a list, whatever its role reads.
+      const passes = !isPackRole && mayList(ref);
       offers.set(ref, {
         part: { kind: "list", ref, label: object.plural, route: listRoute(ref) },
         pack: row.id,

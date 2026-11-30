@@ -998,15 +998,21 @@ describe("bookings pack (test host)", () => {
     expect(m.roles?.coach).toMatchObject({
       permissions: ["bookings:coach"],
       read: ["bookings.class"],
+      // Members by name with the basics (stage 79 step 12).
+      people: "basics",
     });
     for (const tool of ["roster", "markAttended", "undoAttended", "markNoShow", "markAll"]) {
       expect(m.tools[tool]?.permission).toBe("bookings:coach");
     }
-    // The day view is the coach's (today) and the desk's (any day, ADR 0600).
+    // The day view is the coach's and the desk's (ADR 0600); booking someone in and finding them
+    // are the coach's too (stage 79 step 12).
     expect(m.tools.day?.permission).toEqual(["bookings:coach", "bookings:desk"]);
-    // Not the coach's: the desk's (ADR 0600): its list (holders, desk payments), booking,
-    // cancelling, moving, finding people, giving a use back. Grantable, so a coach can be given it.
-    for (const tool of ["classList", "bookFor", "cancelFor", "move", "findPeople", "returnUse"]) {
+    for (const tool of ["bookFor", "findPeople"]) {
+      expect(m.tools[tool]?.permission).toEqual(["bookings:desk", "bookings:coach"]);
+    }
+    // Not the coach's: the desk's (ADR 0600): its list (holders, desk payments), cancelling,
+    // moving, giving a use back. Grantable, so a coach can be given it.
+    for (const tool of ["classList", "cancelFor", "move", "returnUse"]) {
       expect(m.tools[tool]?.permission).toBe("bookings:desk");
     }
     expect(m.grantable).toEqual(["bookings:desk", "bookings:appointments"]);
@@ -1302,9 +1308,15 @@ describe("bookings pack (test host)", () => {
       window: { until: "endsAt" },
       bindsStaff: true,
     });
+    // Changes only (stage 79 step 12): every day is read, ticks are today's.
     expect(m.roles?.coach?.today).toEqual({
-      "bookings.class": { at: "startsAt", until: "endsAt", zone: "timezone" },
-      "bookings.booking": { at: "class.startsAt", until: "class.endsAt", zone: "class.timezone" },
+      "bookings.class": { at: "startsAt", until: "endsAt", zone: "timezone", only: "changes" },
+      "bookings.booking": {
+        at: "class.startsAt",
+        until: "class.endsAt",
+        zone: "class.timezone",
+        only: "changes",
+      },
     });
   });
 
