@@ -43,7 +43,8 @@ any pack's spelling names the same role (`samePackRole`, `packRoleKey` in
   id) declaring it, with every declaring pack (`packs`) and their descriptions in pack order. A
   pack writing a part words its description to sit beside the others' ("Classes: …", "Clients:
   …"); the screen adds that this is all the account may do. `user.setPackRole`, invites and a
-  checklist's "who may do it" accept either spelling and store the name as listed. The Users and
+  checklist's "who may do it" accept the spelling of any installed pack declaring the key (never a
+  pack that does not: `ticketing.coach` is refused) and store the name as listed. The Users and
   roles screen matches an account's stored name to the listed role by key and shows its label,
   never the stored name.
 - **Every comparison of stored names is by key**: a checklist's doers (in the host and in the

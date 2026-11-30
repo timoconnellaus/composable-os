@@ -8,7 +8,7 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from ".
 import { defineObject } from "../fields/types.ts";
 import { listInputSchema, pageQuery, pageSchema, selectFields } from "../list.ts";
 import { defineOperation } from "../operation.ts";
-import { availablePackRoles, PACK_ROLE_NAME_RE, parseGrants, samePackRole } from "../pack-roles.ts";
+import { availablePackRoles, PACK_ROLE_NAME_RE, parseGrants, spells } from "../pack-roles.ts";
 import {
   FIXED_ROLE_CORE_GRANTS,
   GRANTABLE_PERMISSIONS,
@@ -247,7 +247,8 @@ export async function checkPackRole(
     throw new ValidationError("A pack role is named <pack>.<role>", { field });
   }
   const roles = await availablePackRoles(ctx.db);
-  const found = roles.find((role) => samePackRole(role.name, packRole));
+  // Either declaring pack's spelling (ADR 0990), and no other: a pack that does not declare it is refused.
+  const found = roles.find((role) => spells(role, packRole));
   if (!found) {
     throw new ValidationError(
       `No installed pack declares the role ${packRole}. user.packRoles lists them.`,

@@ -30,6 +30,8 @@ import { packFiles } from "./pack-files.ts";
 const files: Record<string, Record<string, string>> = {
   dailychecks: packFiles("dailychecks"),
   rostering: packFiles("rostering"),
+  bookings: packFiles("bookings"),
+  programs: packFiles("programs"),
 };
 const OURS = new Set(Object.keys(files));
 
@@ -39,6 +41,8 @@ const shippedHost: ExtensionHost = {
     ...(await host.shipped()).filter((s) => !OURS.has(s.id)),
     { id: "dailychecks", version: "0.1.0" },
     { id: "rostering", version: "0.1.0" },
+    { id: "bookings", version: "0.1.0" },
+    { id: "programs", version: "0.1.0" },
   ],
   commitShipped: (id) =>
     files[id]
@@ -884,7 +888,8 @@ describe("with Bookings and Programs installed: one coach role (ADR 0990)", () =
     await cron();
     expect((await itemOf(coach, id))?.mayDo).toBe(true);
     expect((await itemOf(earlier, id))?.mayDo).toBe(true);
-    const doers = (await dayOf(coach, id)).doers?.map((d) => d.id) ?? [];
+    // Who may do it, as a manager sees them: both coaches.
+    const doers = (await dayOf(admin, id)).doers?.map((d) => d.id) ?? [];
     expect(doers).toEqual(expect.arrayContaining([coach.id, earlier.id]));
     // The database's own rule (migration 1550) compares the role by its key too.
     const open = await runRow(id);

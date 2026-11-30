@@ -136,6 +136,10 @@ describe("one role per key", () => {
       .bind(user.id)
       .first<{ pack_role: string }>();
     expect(row?.pack_role).toBe("bookings.coach");
+    // A pack that does not declare the key is no spelling of it.
+    await expect(
+      invoke("user.setPackRole", { id: user.id, role: "ticketing.coach" }, context(owner)),
+    ).rejects.toMatchObject({ code: "invalid_input" });
   });
 
   it("a holder of either spelling has both parts, each limited on its own pack's tools", async () => {

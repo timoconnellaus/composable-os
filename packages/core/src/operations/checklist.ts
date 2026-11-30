@@ -56,7 +56,7 @@ import type { GateFloor } from "../gate.ts";
 import { newId } from "../ids.ts";
 import { invoke } from "../invoke.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
-import { availablePackRoles, samePackRole } from "../pack-roles.ts";
+import { availablePackRoles, spells } from "../pack-roles.ts";
 import { jsonList } from "../records/common.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { isRosterer, toolCaller } from "../staffing/rosterers.ts";
@@ -425,7 +425,7 @@ async function scheduleColumns(
   let who = schedule.who;
   if (who.kind === "role" && who.role !== "admin" && who.role !== "member") {
     const named = who.role;
-    const found = (await availablePackRoles(ctx.db)).find((r) => samePackRole(r.name, named));
+    const found = (await availablePackRoles(ctx.db)).find((r) => spells(r, named));
     if (!found) {
       throw new ValidationError(
         `${named} is not a role: name admin, member or a pack's fixed role that is installed.`,

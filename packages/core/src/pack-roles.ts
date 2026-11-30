@@ -217,6 +217,19 @@ export function packRoleKey(name: string): string | null {
   return PACK_ROLE_NAME_RE.exec(name)?.[2] ?? null;
 }
 
+/**
+ * Whether `name` is a spelling of the listed role an admin may give (ADR 0990): its key, and a
+ * pack that declares it (`programs.coach` for the coach listed as `bookings.coach`; never
+ * `nopack.coach`).
+ */
+export function spells(
+  role: { readonly name: string; readonly packs: readonly string[] },
+  name: string,
+): boolean {
+  const pack = PACK_ROLE_NAME_RE.exec(name)?.[1];
+  return samePackRole(role.name, name) && pack !== undefined && role.packs.includes(pack);
+}
+
 /** Whether two stored names name the same role (ADR 0990): the same key, whichever pack. */
 export function samePackRole(a: string | null, b: string | null): boolean {
   if (a === null || b === null) return false;
