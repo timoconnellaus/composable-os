@@ -1,0 +1,23 @@
+---
+title: "ui-hooks"
+editUrl: false
+---
+
+Its files say nothing about what it shows.
+
+|  |  |
+| --- | --- |
+| Skin | web |
+| Pack | the base layer |
+| Add it | `cos add ui-hooks` |
+| Files | `use-forget-on-leave.ts`, `LICENSE` |
+| Depends on | nothing |
+| Packages | none |
+
+## Operations it calls
+
+Through its hooks; the host decides what each caller may do.
+
+None.
+
+Source: [blocks/ui-hooks](https://github.com/timoconnellaus/composable-os/tree/main/blocks/ui-hooks).

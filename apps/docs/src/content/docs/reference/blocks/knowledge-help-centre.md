@@ -6,7 +6,7 @@ editUrl: false
 
 The help centre (stage 38 step 6, ADR 0708), for a business's own website: a search box with results as the visitor types, and the help topics with their pages; a topic's own page. Anyone reads it, signed in or not: help pages are public in their published wording only (ADR 0442), and search is the host's `content.search` over published words (ADR 0700), asked for help pages, so it never returns a procedure or a draft. The visitor's words go to the host only as the query and are kept nowhere here. A search box calls the host as the visitor types: the template's operation route passes each call with the visitor's address (`forVisitor`), and the host limits public calls per address. Allow `x.knowledge.helpTopics`, `content.list` and `content.search` on that route.
 
-<img class="cos-screen" src="/screens/knowledge-help-centre.png" alt="knowledge-help-centre, drawn with dummy data" width="860" height="708" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/knowledge-help-centre.png" alt="knowledge-help-centre, drawn with dummy data" width="860" height="707" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 
@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [knowledge](/packs/knowledge/screens/) |
 | Add it | `cos add knowledge-help-centre` |
 | Files | `help-centre.tsx`, `LICENSE` |
-| Depends on | [ui-input](/reference/blocks/ui-input/) |
+| Depends on | [ui-input](/reference/blocks/ui-input/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/) |
 | Packages | `@composable-os/pack-knowledge` |
 
 ## Operations it calls

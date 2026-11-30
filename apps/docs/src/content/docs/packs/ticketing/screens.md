@@ -20,7 +20,7 @@ Each drawn with dummy data.
 
 Web. Choosing tickets and paying, for a site (stage 27): quantities per ticket type, pay in full or by deposit when every chosen type offers one, then the payment provider's page. [The block](/reference/blocks/ticketing-checkout/).
 
-<img class="cos-screen" src="/screens/ticketing-checkout.png" alt="ticketing-checkout, drawn with dummy data" width="560" height="508" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/ticketing-checkout.png" alt="ticketing-checkout, drawn with dummy data" width="560" height="561" loading="lazy" decoding="async" />
 
 ### ticketing-events
 

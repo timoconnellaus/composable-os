@@ -17,6 +17,8 @@ import {
   followableUrl,
 } from "@composable-os/client";
 import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 
 type Hooks = Pick<AccountHooks, "useAttention"> & Partial<Pick<AccountHooks, "useSubscriptions">>;
 
@@ -38,7 +40,7 @@ export function NeedsAttention({
   const subscriptions = account.useSubscriptions?.();
   if (attention.isPending) return <p aria-busy="true">Checking what needs your attention…</p>;
   if (attention.error || !attention.data) {
-    return <p role="alert">We could not check what needs your attention.</p>;
+    return <FieldError>We could not check what needs your attention.</FieldError>;
   }
   const items = attention.data.items;
   const go = (target: AttentionTarget) => {
@@ -88,7 +90,7 @@ export function NeedsAttention({
           })}
         </ul>
       ) : (
-        <p className="text-muted-foreground text-sm">Nothing needs your attention.</p>
+        <EmptyState title="Nothing needs your attention." />
       )}
     </section>
   );

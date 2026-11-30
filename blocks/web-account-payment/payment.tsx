@@ -5,6 +5,7 @@
 import { type AccountHooks, accountErrorWords } from "@composable-os/client";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 
 export function PaymentMethod({
   account,
@@ -39,7 +40,7 @@ export function PaymentMethod({
           Change card and see invoices
         </Button>
       </div>
-      {problem ? <p role="alert">{problem}</p> : null}
+      {problem ? <FieldError>{problem}</FieldError> : null}
     </div>
   );
 }

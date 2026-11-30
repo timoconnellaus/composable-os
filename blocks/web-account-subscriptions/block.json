@@ -4,7 +4,7 @@
   "skin": "web",
   "operations": ["subscription.list", "subscription.cancel", "subscription.resume"],
   "files": ["subscriptions.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-card"],
+  "dependsOn": ["ui-button", "ui-card", "ui-field"],
   "packages": {
     "@composable-os/client": "*"
   }

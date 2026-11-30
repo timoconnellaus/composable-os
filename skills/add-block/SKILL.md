@@ -52,8 +52,9 @@ buttons, fields, lists, sheets, or a pack's screens. Blocks ship inside the plat
    Native `<Text>`, which draws black. Change the copied files freely (layout, wording); keep their calls to
    operations as they are. A control you add to a copied web block is a base-layer part
    (`cos add ui-select`, `ui-field`, `ui-textarea`, `ui-checkbox`, `ui-radio-group`, `ui-table`,
-   `ui-toggle-group`, `ui-item`, `ui-empty`, ...), never a hand-written `<select>`, `<textarea>`
-   or `<table>`: the parts carry the look, the keyboard and the 44px phone targets. With no brand given, leave the defaults.
+   `ui-toggle-group`, `ui-picker`, `ui-item`, `ui-empty-state`, `ui-alert`, ...), never a
+   hand-written `<select>`, `<textarea>`, `<table>`, `<label>`, error line or row of toggling
+   buttons: the parts carry the look, the keyboard and the 44px phone targets. With no brand given, leave the defaults.
 5. **Wire it** to a route. In the template web app, replace the body of the route file, for
    example `apps/web/src/routes/sign-in.tsx`:
    `<SignInForm onSignedIn={() => window.location.assign("/account")} />`. In the Expo app, render

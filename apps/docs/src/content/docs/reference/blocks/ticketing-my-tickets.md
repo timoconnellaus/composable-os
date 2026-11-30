@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [ticketing](/packs/ticketing/screens/) |
 | Add it | `cos add ticketing-my-tickets` |
 | Files | `my-tickets.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-field](/reference/blocks/ui-field/) |
 | Packages | `@composable-os/pack-ticketing` |
 
 ## Operations it calls

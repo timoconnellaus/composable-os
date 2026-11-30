@@ -11,6 +11,9 @@ import { dayWords, knowledgeRefusal, versionLine } from "@composable-os/pack-kno
 import { useState } from "react";
 import { ProcedureReader, type ReaderHooks } from "../knowledge-procedures/procedures.tsx";
 import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
+import { FieldError } from "../ui-field/field.tsx";
+import { ItemButton } from "../ui-item/item.tsx";
 
 export type ToReadHooks = ReaderHooks & Pick<KnowledgeHooks, "useToRead">;
 
@@ -45,11 +48,7 @@ export function ToRead({
   if (mine.isPending) return <p aria-busy="true">Loading what you have to read…</p>;
   if (mine.error) {
     const refusal = knowledgeRefusal(mine.error);
-    return (
-      <p role="alert" data-refusal={refusal.kind}>
-        {refusal.message}
-      </p>
-    );
+    return <FieldError data-refusal={refusal.kind}>{refusal.message}</FieldError>;
   }
   const toRead = mine.data?.toRead ?? [];
   const confirmed = mine.data?.confirmed ?? [];
@@ -83,7 +82,7 @@ export function ToRead({
             ))}
           </ul>
         ) : (
-          <p role="status">Nothing to read: you are up to date.</p>
+          <EmptyState role="status" title="Nothing to read: you are up to date." />
         )}
       </section>
       {confirmed.length ? (
@@ -92,9 +91,9 @@ export function ToRead({
           <ul className="grid gap-2">
             {confirmed.map((p) => (
               <li key={p.id} className="rounded-md border p-3" data-confirmed-item={p.id}>
-                <button
-                  type="button"
-                  className="grid gap-1 text-left"
+                <ItemButton
+                  variant="default"
+                  className="grid gap-1 p-0"
                   onClick={() => setOpen(p.id)}
                   aria-label={`Open ${p.title ?? "the procedure"}`}
                 >
@@ -102,7 +101,7 @@ export function ToRead({
                   <span className="text-xs text-muted-foreground">
                     Confirmed on {dayWords(p.confirmedAt, locale)}: counts for version {p.version}
                   </span>
-                </button>
+                </ItemButton>
               </li>
             ))}
           </ul>

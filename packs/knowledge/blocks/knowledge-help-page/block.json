@@ -4,7 +4,7 @@
   "skin": "web",
   "operations": ["content.get", "content.list"],
   "files": ["help-page.tsx", "LICENSE"],
-  "dependsOn": ["content-rich-text"],
+  "dependsOn": ["content-rich-text", "ui-field"],
   "packages": {
     "@composable-os/pack-knowledge": "*"
   }

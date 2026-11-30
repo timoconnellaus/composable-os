@@ -15,6 +15,7 @@ import type { KnowledgeHooks, Published } from "@composable-os/pack-knowledge/cl
 import { helpHref, helpPageHead, slugOf, titleOf } from "@composable-os/pack-knowledge/client";
 import { useEffect, useId } from "react";
 import { RichText } from "../content-rich-text/rich-text.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 
 export type HelpPageHooks = Pick<KnowledgeHooks, "useHelpPage" | "useHelpPages">;
 
@@ -116,7 +117,9 @@ export function HelpPage({
   }, [movedTo, onRedirect]);
   if (isPending) return <p aria-busy="true">Loading…</p>;
   if (error || !data) {
-    return <p role="alert">This help page is not here. It may have moved or been taken down.</p>;
+    return (
+      <FieldError>This help page is not here. It may have moved or been taken down.</FieldError>
+    );
   }
   if (data.kind === "redirect") {
     return (

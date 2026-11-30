@@ -4,6 +4,8 @@ import type { ContentHooks, PublicPost } from "@composable-os/pack-content/clien
 import { mediaPath, plainText, postDate } from "@composable-os/pack-content/client";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 
 /** A post's summary: its excerpt, else the start of its body. */
 function summary(post: PublicPost): string {
@@ -40,8 +42,8 @@ export function PostList({
     ...(after ? { cursor: after } : {}),
   });
   if (isPending) return <p aria-busy="true">Loading posts…</p>;
-  if (error) return <p role="alert">We could not load the posts. Try again in a moment.</p>;
-  if (!data?.items.length) return <p>Nothing has been posted yet.</p>;
+  if (error) return <FieldError>We could not load the posts. Try again in a moment.</FieldError>;
+  if (!data?.items.length) return <EmptyState title="Nothing has been posted yet." />;
   return (
     <div className="grid gap-6">
       <ul className="grid gap-4">

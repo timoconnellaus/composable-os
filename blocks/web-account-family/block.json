@@ -4,7 +4,7 @@
   "skin": "web",
   "operations": ["me.family"],
   "files": ["family.tsx", "LICENSE"],
-  "dependsOn": [],
+  "dependsOn": ["ui-field"],
   "packages": {
     "@composable-os/client": "*"
   }

@@ -143,7 +143,7 @@ function unwrap(node) {
       ts.isParenthesizedExpression(value) ||
       ts.isTypeAssertionExpression(value) ||
       ts.isNonNullExpression(value) ||
-      (ts.isSatisfiesExpression && ts.isSatisfiesExpression(value)))
+      ts.isSatisfiesExpression?.(value))
   ) {
     value = value.expression;
   }

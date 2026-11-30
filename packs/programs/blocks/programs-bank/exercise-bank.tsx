@@ -5,8 +5,10 @@ import type { ProgramsHooks, RecordOut } from "@composable-os/pack-programs/clie
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui-card/card.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
+import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
-import { Label } from "../ui-label/label.tsx";
+import { Picker } from "../ui-picker/picker.tsx";
 import {
   Select,
   SelectContent,
@@ -14,6 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui-select/select.tsx";
+import { Textarea } from "../ui-textarea/textarea.tsx";
 
 const MEASURES = [
   { value: "weight_reps", label: "Weight and reps" },
@@ -72,8 +75,8 @@ export function ExerciseBank({
             </span>
           </li>
         ))}
-        {bank.data && !bank.data.items.length ? <li>No exercise matches.</li> : null}
       </ul>
+      {bank.data && !bank.data.items.length ? <EmptyState title="No exercise matches." /> : null}
     </div>
   );
 }
@@ -100,8 +103,6 @@ function ExerciseForm({
   const [harder, setHarder] = useState<string[]>((v.harder as string[] | null) ?? []);
   const [error, setError] = useState<string | null>(null);
   const others = bank.filter((e) => e.id !== exercise?.id);
-  const toggle = (list: string[], id: string) =>
-    list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
   const save = async () => {
     setError(null);
     const values = {
@@ -127,25 +128,25 @@ function ExerciseForm({
         <CardTitle>{exercise ? `Edit ${String(v.name ?? "")}` : "New exercise"}</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-3 text-sm">
-        <div className="grid gap-1">
-          <Label htmlFor="exercise-name">Name</Label>
+        <Field className="gap-1">
+          <FieldLabel htmlFor="exercise-name">Name</FieldLabel>
           <Input id="exercise-name" value={name} onChange={(e) => setName(e.target.value)} />
-        </div>
-        <div className="grid gap-1">
-          <Label htmlFor="exercise-video">Demo video (a link)</Label>
+        </Field>
+        <Field className="gap-1">
+          <FieldLabel htmlFor="exercise-video">Demo video (a link)</FieldLabel>
           <Input id="exercise-video" value={video} onChange={(e) => setVideo(e.target.value)} />
-        </div>
-        <div className="grid gap-1">
-          <Label htmlFor="exercise-cues">Coaching cues</Label>
-          <textarea
+        </Field>
+        <Field className="gap-1">
+          <FieldLabel htmlFor="exercise-cues">Coaching cues</FieldLabel>
+          <Textarea
             id="exercise-cues"
-            className="min-h-16 rounded-md border p-2"
+            className="min-h-16"
             value={cues}
             onChange={(e) => setCues(e.target.value)}
           />
-        </div>
-        <div className="grid gap-1">
-          <Label htmlFor="exercise-measure">Measured by</Label>
+        </Field>
+        <Field className="gap-1">
+          <FieldLabel htmlFor="exercise-measure">Measured by</FieldLabel>
           <Select value={measure} onValueChange={setMeasure}>
             <SelectTrigger id="exercise-measure">
               <SelectValue />
@@ -158,33 +159,25 @@ function ExerciseForm({
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </Field>
         {[
           ["Easier versions", easier, setEasier] as const,
           ["Harder versions", harder, setHarder] as const,
         ].map(([label, list, set]) => (
-          <fieldset key={label} className="grid gap-1">
-            <legend className="text-xs text-muted-foreground">{label}</legend>
-            <div className="flex flex-wrap gap-1">
-              {others.map((e) => (
-                <Button
-                  key={e.id}
-                  size="xs"
-                  variant={list.includes(e.id) ? "default" : "outline"}
-                  aria-pressed={list.includes(e.id)}
-                  onClick={() => set(toggle(list, e.id))}
-                >
-                  {String(e.values.name)}
-                </Button>
-              ))}
-            </div>
-          </fieldset>
+          <FieldSet key={label} className="gap-1">
+            <FieldLegend variant="label" className="mb-0 text-muted-foreground text-xs">
+              {label}
+            </FieldLegend>
+            <Picker
+              label={label}
+              placeholder="Search the bank"
+              options={others.map((e) => ({ value: e.id, label: String(e.values.name) }))}
+              value={list}
+              onValueChange={set}
+            />
+          </FieldSet>
         ))}
-        {error ? (
-          <p role="alert" className="text-destructive">
-            {error}
-          </p>
-        ) : null}
+        {error ? <FieldError>{error}</FieldError> : null}
         <div className="flex gap-2">
           <Button
             disabled={!name.trim() || create.isPending || update.isPending}

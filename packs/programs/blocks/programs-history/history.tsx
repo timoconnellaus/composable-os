@@ -20,6 +20,8 @@ import {
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 
 type HistoryHooks = PastSessionsHooks & Pick<ProgramsHooks, "useSession" | "useUpdateSet">;
@@ -46,7 +48,7 @@ export function SessionHistory({
   });
   const [open, setOpen] = useState<string | null>(null);
   if (page.isPending) return <p aria-busy="true">Loading past sessions…</p>;
-  if (page.error || !page.data) return <p role="alert">We could not load past sessions.</p>;
+  if (page.error || !page.data) return <FieldError>We could not load past sessions.</FieldError>;
   const { sessions, nextCursor } = page.data;
   return (
     <div className="grid gap-3" data-testid="session-history">
@@ -77,7 +79,7 @@ export function SessionHistory({
           </li>
         ))}
       </ol>
-      {!sessions.length && !cursor ? <p>No past sessions yet.</p> : null}
+      {!sessions.length && !cursor ? <EmptyState title="No past sessions yet." /> : null}
       <div className="flex gap-2">
         {cursor ? (
           <Button variant="ghost" size="sm" onClick={() => setCursors((c) => c.slice(0, -1))}>
@@ -113,7 +115,7 @@ function PastSession({
 }) {
   const detail = programs.useSession({ sessionId, ...(personId ? { personId } : {}) });
   if (detail.isPending) return <p aria-busy="true">Loading the session…</p>;
-  if (detail.error || !detail.data) return <p role="alert">We could not load this session.</p>;
+  if (detail.error || !detail.data) return <FieldError>We could not load this session.</FieldError>;
   const { session, exercises, logged } = detail.data;
   const names = new Map(exercises.map((e) => [e.id, e.name]));
   const sets = sessionSets(session.plan as unknown as Session | null, logged);
@@ -261,11 +263,7 @@ function LoggedRow({
       <Button size="sm" variant="ghost" type="button" onClick={() => setEditing(false)}>
         Cancel
       </Button>
-      {error ? (
-        <p role="alert" className="w-full text-xs text-destructive">
-          {error}
-        </p>
-      ) : null}
+      {error ? <FieldError className="w-full text-xs">{error}</FieldError> : null}
     </form>
   );
 }

@@ -14,7 +14,8 @@ import {
   newsAndOffersWords,
 } from "@composable-os/client";
 import { useState } from "react";
-import { Button } from "../ui-button/button.tsx";
+import { FieldError } from "../ui-field/field.tsx";
+import { Toggle } from "../ui-toggle/toggle.tsx";
 
 type Hooks = Pick<AccountHooks, "useContactChoices" | "useSetContactChoices">;
 
@@ -24,7 +25,7 @@ export function ContactPreferences({ account }: { account: Hooks }) {
   const [error, setError] = useState<string | null>(null);
   if (choices.isPending) return <p aria-busy="true">Loading your contact preferences…</p>;
   if (choices.error || !choices.data) {
-    return <p role="alert">We could not load your contact preferences.</p>;
+    return <FieldError>We could not load your contact preferences.</FieldError>;
   }
 
   async function toggle(personId: string, line: ContactLine, channel: ContactLineChannel) {
@@ -62,22 +63,21 @@ export function ContactPreferences({ account }: { account: Hooks }) {
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {line.channels.map((channel) => (
-                    <Button
+                    <Toggle
                       key={channel.channel}
-                      type="button"
-                      variant={contactAllows(channel.value) ? "default" : "outline"}
-                      aria-pressed={contactAllows(channel.value)}
+                      variant="outline"
+                      pressed={contactAllows(channel.value)}
                       disabled={channel.fixed || set.isPending}
                       title={
                         line.scope === "news_and_offers" && !contactAllows(channel.value)
                           ? newsAndOffersWords(channel.channel)
                           : undefined
                       }
-                      onClick={() => void toggle(person.personId, line, channel)}
+                      onPressedChange={() => void toggle(person.personId, line, channel)}
                       data-channel={channel.channel}
                     >
                       {contactChannelWords(channel)}
-                    </Button>
+                    </Toggle>
                   ))}
                 </div>
                 {line.essential ? (
@@ -90,7 +90,7 @@ export function ContactPreferences({ account }: { account: Hooks }) {
           </ul>
         </section>
       ))}
-      {error ? <p role="alert">{error}</p> : null}
+      {error ? <FieldError>{error}</FieldError> : null}
     </div>
   );
 }

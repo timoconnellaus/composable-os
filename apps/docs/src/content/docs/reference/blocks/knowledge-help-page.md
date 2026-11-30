@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [knowledge](/packs/knowledge/screens/) |
 | Add it | `cos add knowledge-help-page` |
 | Files | `help-page.tsx`, `LICENSE` |
-| Depends on | [content-rich-text](/reference/blocks/content-rich-text/) |
+| Depends on | [content-rich-text](/reference/blocks/content-rich-text/), [ui-field](/reference/blocks/ui-field/) |
 | Packages | `@composable-os/pack-knowledge` |
 
 ## Operations it calls

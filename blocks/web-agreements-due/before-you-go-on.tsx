@@ -5,6 +5,8 @@
 import { type AgreementsHooks, copyWords, dueSteps, forgetAfter } from "@composable-os/client";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 import { Agree, GuardianAgrees } from "../web-agree/agree.tsx";
 
 /** No account page to go on to (the block mounted on its own): stay here. */
@@ -33,11 +35,13 @@ export function BeforeYouGoOn({
   }, [nothingAtAll, onDone]);
 
   if (due.isPending) return <p aria-busy="true">Loading…</p>;
-  if (nothingAtAll) return <p role="status">Nothing to agree to.</p>;
+  if (nothingAtAll) return <EmptyState role="status" title="Nothing to agree to." />;
   if (due.error || !steps) {
     return (
       <section className="grid gap-3" aria-label="Before you go on">
-        <p role="alert">We could not check what is left to agree to. You can carry on for now.</p>
+        <FieldError>
+          We could not check what is left to agree to. You can carry on for now.
+        </FieldError>
         <Button type="button" onClick={onDone}>
           Go to your account
         </Button>

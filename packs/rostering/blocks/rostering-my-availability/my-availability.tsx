@@ -20,8 +20,13 @@ import {
   WEEKDAYS,
   type Weekday,
 } from "@composable-os/pack-rostering/client";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "../ui-field/field.tsx";
+import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
+import { Input } from "../ui-input/input.tsx";
+import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
+import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 
 type Hooks = Pick<RosteringHooks, "useMe" | "useMyAway" | "useAway" | "useBack" | "useOffer">;
 
@@ -48,26 +53,6 @@ const EMPTY: AwayForm = {
   untilDate: "",
   note: "",
 };
-
-/** Forgets what was typed when the page is left, or brought back from the back-forward cache. */
-function useForgetOnLeave(forget: () => void, cameBack: () => void): void {
-  const latest = useRef({ forget, cameBack });
-  latest.current = { forget, cameBack };
-  useEffect(() => {
-    const hide = () => latest.current.forget();
-    const show = (event: PageTransitionEvent) => {
-      if (!event.persisted) return;
-      latest.current.forget();
-      latest.current.cameBack();
-    };
-    window.addEventListener("pagehide", hide);
-    window.addEventListener("pageshow", show);
-    return () => {
-      window.removeEventListener("pagehide", hide);
-      window.removeEventListener("pageshow", show);
-    };
-  }, []);
-}
 
 /** What the form asks the host for (the host checks it, and says what is wrong). */
 function inputOf(form: AwayForm): AwayInput {
@@ -120,7 +105,7 @@ export function MyAvailability({
     () => void Promise.resolve(list.refetch?.()).then(() => setHidden(false)),
   );
   if (me.isPending) return <p aria-busy="true">Loading your availability…</p>;
-  if (me.error || !me.data) return <p role="alert">{rosterRefusal(me.error).message}</p>;
+  if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   const zone = me.data.zone;
   const set = (patch: Partial<AwayForm>) => setForm((f) => ({ ...f, ...patch }));
 
@@ -177,11 +162,7 @@ export function MyAvailability({
           {said}
         </p>
       ) : null}
-      {refusal ? (
-        <p role="alert" className="text-sm" data-refusal={refusal.kind}>
-          {refusal.message}
-        </p>
-      ) : null}
+      {refusal ? <FieldError data-refusal={refusal.kind}>{refusal.message}</FieldError> : null}
       {answer?.count ? (
         <section className="grid gap-2 rounded-md border p-3" aria-label="Your shifts then">
           <p className="text-sm">
@@ -218,45 +199,57 @@ export function MyAvailability({
         onSubmit={submit}
         aria-label="Add time off"
       >
-        <fieldset className="grid gap-1">
-          <legend className="text-sm font-medium">What kind</legend>
-          {(["leave", "other", "regular"] as const).map((kind) => (
-            <label key={kind} className="flex items-center gap-2 text-sm">
-              <input
-                type="radio"
-                name={f("kind")}
-                checked={form.kind === kind}
-                onChange={() => set({ kind })}
-              />
-              {kind === "leave"
-                ? "Leave"
-                : kind === "other"
-                  ? "Another one-off time"
-                  : "Every week"}
-            </label>
-          ))}
-        </fieldset>
+        <FieldSet className="gap-1">
+          <FieldLegend variant="label" className="mb-1">
+            What kind
+          </FieldLegend>
+          <RadioGroup
+            className="gap-1"
+            value={form.kind}
+            onValueChange={(kind) => set({ kind: kind as typeof form.kind })}
+          >
+            {(["leave", "other", "regular"] as const).map((kind) => (
+              <Field key={kind} orientation="horizontal" className="min-h-11">
+                <RadioGroupItem id={f(`kind-${kind}`)} value={kind} />
+                <FieldLabel htmlFor={f(`kind-${kind}`)} className="font-normal">
+                  {kind === "leave"
+                    ? "Leave"
+                    : kind === "other"
+                      ? "Another one-off time"
+                      : "Every week"}
+                </FieldLabel>
+              </Field>
+            ))}
+          </RadioGroup>
+        </FieldSet>
         {form.kind === "regular" ? (
           <>
-            <fieldset className="flex flex-wrap gap-3">
-              <legend className="text-sm font-medium">Days</legend>
-              {WEEKDAYS.map(([value, label]) => (
-                <label key={value} className="flex items-center gap-1 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={form.weekdays.includes(value)}
-                    onChange={(e) =>
-                      set({
-                        weekdays: e.target.checked
-                          ? [...form.weekdays, value]
-                          : form.weekdays.filter((d) => d !== value),
-                      })
-                    }
-                  />
-                  {label}
-                </label>
-              ))}
-            </fieldset>
+            <FieldSet className="gap-1">
+              <FieldLegend variant="label" className="mb-1">
+                Days
+              </FieldLegend>
+              <ToggleGroup
+                type="multiple"
+                variant="outline"
+                spacing={1}
+                className="flex-wrap"
+                aria-label="Days"
+                value={form.weekdays.map(String)}
+                onValueChange={(days) =>
+                  set({
+                    weekdays: WEEKDAYS.map(([value]) => value).filter((d) =>
+                      days.includes(String(d)),
+                    ),
+                  })
+                }
+              >
+                {WEEKDAYS.map(([value, label]) => (
+                  <ToggleGroupItem key={value} value={String(value)}>
+                    {label}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </FieldSet>
             <div className="grid gap-2 sm:grid-cols-2">
               <TextField
                 id={f("st")}
@@ -334,7 +327,7 @@ export function MyAvailability({
       <section className="grid gap-2" aria-label="My time off">
         <h3 className="text-sm font-medium">My time off</h3>
         {list.isPending || hidden ? <p aria-busy="true">Loading…</p> : null}
-        {list.error ? <p role="alert">{rosterRefusal(list.error).message}</p> : null}
+        {list.error ? <FieldError>{rosterRefusal(list.error).message}</FieldError> : null}
         {list.data && !hidden && !list.data.items.length ? (
           <p className="text-sm">None from today on.</p>
         ) : null}
@@ -386,19 +379,16 @@ function TextField({
   maxLength?: number;
 }) {
   return (
-    <div className="grid gap-1">
-      <label htmlFor={id} className="text-sm">
-        {label}
-      </label>
-      <input
+    <Field className="gap-1">
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
+      <Input
         id={id}
         type={type}
         value={value}
         maxLength={maxLength}
         autoComplete="off"
-        className="rounded-md border border-input px-2 py-1 text-sm"
         onChange={(e) => onChange(e.target.value)}
       />
-    </div>
+    </Field>
   );
 }

@@ -24,13 +24,13 @@ Each drawn with dummy data.
 
 Web. The exercise bank (stage 41): browse and search the gym's exercises, add one, and edit one with its easier and harder versions. [The block](/reference/blocks/programs-bank/).
 
-<img class="cos-screen" src="/screens/programs-bank.png" alt="programs-bank, drawn with dummy data" width="880" height="1498" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/programs-bank.png" alt="programs-bank, drawn with dummy data" width="880" height="1519" loading="lazy" decoding="async" />
 
 ### programs-builder
 
 Web. The coach's program builder (stage 41): weeks, sessions, blocks and items, by drag and by keyboard; exercises picked from the bank; typed sets; levels; notes, for coaches or shown to members; copying a week or a session; the working copy saved as the coach goes, with the host's faults shown where they are; versions, restoring one, publishing, and assigning. [The block](/reference/blocks/programs-builder/).
 
-<img class="cos-screen" src="/screens/programs-builder.png" alt="programs-builder, drawn with dummy data" width="1024" height="2610" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/programs-builder.png" alt="programs-builder, drawn with dummy data" width="1024" height="2927" loading="lazy" decoding="async" />
 
 ### programs-class-today
 
@@ -42,7 +42,7 @@ Web. A class type's session for a day (stage 41): its plan with every level, for
 
 Web. The coach's view of one client (stage 41): their sessions, newest first, each opened to see what was logged and to log on their behalf, and their progress. [The block](/reference/blocks/programs-coach-client/).
 
-<img class="cos-screen" src="/screens/programs-coach-client.png" alt="programs-coach-client, drawn with dummy data" width="880" height="776" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/programs-coach-client.png" alt="programs-coach-client, drawn with dummy data" width="880" height="919" loading="lazy" decoding="async" />
 
 ### programs-history
 
@@ -90,16 +90,16 @@ Native. A member's day, for the mobile app (stage 41): their own sessions on a d
 
 Web. History and progress (stage 41): per exercise, a person's sets over time and their bests; per program, sessions done against planned. [The block](/reference/blocks/programs-progress/).
 
-<img class="cos-screen" src="/screens/programs-progress.png" alt="programs-progress, drawn with dummy data" width="820" height="886" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/programs-progress.png" alt="programs-progress, drawn with dummy data" width="820" height="1256" loading="lazy" decoding="async" />
 
 ### programs-session
 
 Web. One session to do (stage 41): the workout logger, built on the web base layer. [The block](/reference/blocks/programs-session/).
 
-<img class="cos-screen" src="/screens/programs-session.png" alt="programs-session, drawn with dummy data" width="820" height="1566" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/programs-session.png" alt="programs-session, drawn with dummy data" width="820" height="1568" loading="lazy" decoding="async" />
 
 ### programs-today
 
 Web. A member's day (stage 41): their own sessions on a date, each opened to do it. [The block](/reference/blocks/programs-today/).
 
-<img class="cos-screen" src="/screens/programs-today.png" alt="programs-today, drawn with dummy data" width="880" height="1706" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/programs-today.png" alt="programs-today, drawn with dummy data" width="880" height="1708" loading="lazy" decoding="async" />

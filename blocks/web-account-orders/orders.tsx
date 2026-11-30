@@ -27,6 +27,7 @@ import {
 } from "@composable-os/client";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 
 type Hooks = Pick<AccountHooks, "useOrders"> & Partial<Pick<AccountHooks, "useCheckoutOrder">>;
 
@@ -74,7 +75,7 @@ function OrdersPage({
 }) {
   const page = account.useOrders(cursor);
   if (page.isPending) return <p aria-busy="true">Loading your orders…</p>;
-  if (page.error || !page.data) return <p role="alert">We could not load your orders.</p>;
+  if (page.error || !page.data) return <FieldError>We could not load your orders.</FieldError>;
   const { orders, nextCursor } = page.data;
   if (first && !orders.length) {
     return <p className="text-muted-foreground text-sm">You have no orders yet.</p>;
@@ -177,7 +178,7 @@ function PayOrder({
           {payWords(order)}
         </Button>
       </div>
-      {problem ? <p role="alert">{problem}</p> : null}
+      {problem ? <FieldError>{problem}</FieldError> : null}
     </div>
   );
 }

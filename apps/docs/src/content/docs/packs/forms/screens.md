@@ -20,7 +20,7 @@ Each drawn with dummy data.
 
 Web. A form to fill in, for the business's own website (stage 29 step 4): any published form, with every question kind the question schema has, then its thank-you. [The block](/reference/blocks/forms-form/).
 
-<img class="cos-screen" src="/screens/forms-form.png" alt="forms-form, drawn with dummy data" width="640" height="1000" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/forms-form.png" alt="forms-form, drawn with dummy data" width="640" height="1021" loading="lazy" decoding="async" />
 
 ### forms-native-form
 

@@ -3,11 +3,12 @@
 // them (ADR 0540), so linking a child is a sentence here, not a form. Who is linked is the host's
 // answer (me.family).
 import type { AccountHooks } from "@composable-os/client";
+import { FieldError } from "../ui-field/field.tsx";
 
 export function YourFamily({ account }: { account: Pick<AccountHooks, "useFamily"> }) {
   const family = account.useFamily();
   if (family.isPending) return <p aria-busy="true">Loading your family…</p>;
-  if (family.error || !family.data) return <p role="alert">We could not load your family.</p>;
+  if (family.error || !family.data) return <FieldError>We could not load your family.</FieldError>;
   const { dependants, guardians } = family.data;
   return (
     <div className="grid gap-3">

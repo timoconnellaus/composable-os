@@ -20,8 +20,8 @@ import {
 } from "@composable-os/client";
 import { type FormEvent, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
-import { Label } from "../ui-label/label.tsx";
 
 type Hooks = Pick<AccountHooks, "useMe" | "useChangeEmail" | "useConfirmEmail">;
 
@@ -127,8 +127,10 @@ export function ChangeSignInAddress({
         <p className="text-sm">
           {`We emailed a code to ${step.newEmail}. Enter it here within 15 minutes. Until you do, you still sign in with ${current}.`}
         </p>
-        <div className="grid gap-1">
-          <Label htmlFor="account-email-code">The code we emailed to the new address</Label>
+        <Field className="gap-1">
+          <FieldLabel htmlFor="account-email-code">
+            The code we emailed to the new address
+          </FieldLabel>
           <Input
             id="account-email-code"
             inputMode="numeric"
@@ -136,7 +138,7 @@ export function ChangeSignInAddress({
             value={code}
             onChange={(e) => setCode(e.target.value)}
           />
-        </div>
+        </Field>
         <div className="flex flex-wrap items-center gap-3">
           <Button type="submit" disabled={confirm.isPending || !code.trim()}>
             Change my sign-in address
@@ -152,7 +154,7 @@ export function ChangeSignInAddress({
             Use another address
           </Button>
         </div>
-        {problem ? <p role="alert">{problem}</p> : null}
+        {problem ? <FieldError>{problem}</FieldError> : null}
       </form>
     );
   }
@@ -177,8 +179,8 @@ export function ChangeSignInAddress({
         void ask();
       }}
     >
-      <div className="grid gap-1">
-        <Label htmlFor="account-new-email">New sign-in address</Label>
+      <Field className="gap-1">
+        <FieldLabel htmlFor="account-new-email">New sign-in address</FieldLabel>
         <Input
           id="account-new-email"
           type="email"
@@ -190,7 +192,7 @@ export function ChangeSignInAddress({
         <span className="text-muted-foreground text-sm">
           We email a code to it. Your address changes only once you enter the code.
         </span>
-      </div>
+      </Field>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={change.isPending}>
           Email me a code
@@ -207,7 +209,7 @@ export function ChangeSignInAddress({
           Keep my address
         </Button>
       </div>
-      {problem ? <p role="alert">{problem}</p> : null}
+      {problem ? <FieldError>{problem}</FieldError> : null}
     </form>
   );
 }
@@ -260,8 +262,8 @@ export function SignInAgain({
         {SIGN_IN_AGAIN_WORDS}
       </p>
       {sent ? (
-        <div className="grid gap-1">
-          <Label htmlFor="account-sign-in-again-code">{`The code we emailed to ${email}`}</Label>
+        <Field className="gap-1">
+          <FieldLabel htmlFor="account-sign-in-again-code">{`The code we emailed to ${email}`}</FieldLabel>
           <Input
             id="account-sign-in-again-code"
             inputMode="numeric"
@@ -269,7 +271,7 @@ export function SignInAgain({
             value={code}
             onChange={(e) => setCode(e.target.value)}
           />
-        </div>
+        </Field>
       ) : null}
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={busy || (sent && !code.trim())}>
@@ -279,7 +281,7 @@ export function SignInAgain({
           Not now
         </Button>
       </div>
-      {problem ? <p role="alert">{problem}</p> : null}
+      {problem ? <FieldError>{problem}</FieldError> : null}
     </form>
   );
 }

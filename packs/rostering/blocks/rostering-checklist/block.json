@@ -15,7 +15,7 @@
     "x.rostering.myPay"
   ],
   "files": ["checklist.tsx", "my-shifts-with-checklist.tsx", "LICENSE"],
-  "dependsOn": ["rostering-my-shifts", "ui-button"],
+  "dependsOn": ["rostering-my-shifts", "ui-button", "ui-input", "ui-hooks", "ui-field"],
   "packages": {
     "@composable-os/pack-rostering": "*"
   }

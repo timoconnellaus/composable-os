@@ -289,7 +289,8 @@ async function memberLogsTheirSession(
   const set = view.getByTestId("set-row").first();
   await expect(set.getByLabel("Set 1 load")).toHaveAttribute("placeholder", "20");
   await set.getByRole("button", { name: "Set 1 effort" }).click();
-  await set.getByRole("button", { name: "8.5", exact: true }).click();
+  // The efforts are a toggle group that takes one: each is a radio.
+  await set.getByRole("radio", { name: "8.5", exact: true }).click();
   // Typed and ticked straight away, with the field still focused.
   await set.getByLabel("Set 1 reps done").fill("7");
   await set.getByRole("button", { name: "Set 1 done" }).click();

@@ -37,6 +37,7 @@ import {
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import {
   Select,
   SelectContent,
@@ -79,7 +80,7 @@ export function MyMemberships({
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   if (mine.isPending) return <p aria-busy="true">Loading your memberships…</p>;
-  if (mine.error || !mine.data) return <p role="alert">We could not load your memberships.</p>;
+  if (mine.error || !mine.data) return <FieldError>We could not load your memberships.</FieldError>;
   const statusOf = (id: string): CoolingOffStatus | undefined =>
     cooling.data?.items.find((c) => c.subscriptionId === id);
   // One ended in its cooling-off period stays shown, with where its refund is.
@@ -154,21 +155,23 @@ export function MyMemberships({
         ) : null}
         {choosing === sub.id ? (
           <div className="grid max-w-sm gap-2">
-            <label htmlFor={`change-plan-${sub.id}`}>Move to</label>
-            <Select value={planId} onValueChange={setPlanId}>
-              <SelectTrigger id={`change-plan-${sub.id}`}>
-                <SelectValue placeholder="Choose a plan" />
-              </SelectTrigger>
-              <SelectContent>
-                {(plans.data?.plans ?? [])
-                  .filter((p) => p.id !== sub.planId)
-                  .map((p) => (
-                    <SelectItem key={p.id} value={p.id}>
-                      {`${p.title ?? ""}: ${formatPrice(p.price, plans.data?.currency)} a month`}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
+            <Field className="gap-2">
+              <FieldLabel htmlFor={`change-plan-${sub.id}`}>Move to</FieldLabel>
+              <Select value={planId} onValueChange={setPlanId}>
+                <SelectTrigger id={`change-plan-${sub.id}`}>
+                  <SelectValue placeholder="Choose a plan" />
+                </SelectTrigger>
+                <SelectContent>
+                  {(plans.data?.plans ?? [])
+                    .filter((p) => p.id !== sub.planId)
+                    .map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {`${p.title ?? ""}: ${formatPrice(p.price, plans.data?.currency)} a month`}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </Field>
             <p className="text-sm">
               A dearer plan starts now and the rest of this month is charged to your card; a cheaper
               one starts when this month ends.
@@ -259,7 +262,7 @@ export function MyMemberships({
         />
       ) : null}
       {said ? <p role="status">{said}</p> : null}
-      {problem ? <p role="alert">{problem}</p> : null}
+      {problem ? <FieldError>{problem}</FieldError> : null}
     </section>
   );
 }

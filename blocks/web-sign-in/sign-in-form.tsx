@@ -3,8 +3,8 @@
 // template's src/host.ts serves them) and says what happened.
 import { type FormEvent, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
-import { Label } from "../ui-label/label.tsx";
 
 async function post(path: string, body: unknown): Promise<boolean> {
   const response = await fetch(path, {
@@ -42,8 +42,8 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
 
   return (
     <form onSubmit={submit} className="grid max-w-sm gap-4">
-      <div className="grid gap-2">
-        <Label htmlFor="sign-in-email">Email</Label>
+      <Field className="gap-2">
+        <FieldLabel htmlFor="sign-in-email">Email</FieldLabel>
         <Input
           id="sign-in-email"
           type="email"
@@ -53,10 +53,10 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
           disabled={sent}
           onChange={(e) => setEmail(e.target.value)}
         />
-      </div>
+      </Field>
       {sent ? (
-        <div className="grid gap-2">
-          <Label htmlFor="sign-in-code">The code we emailed you</Label>
+        <Field className="gap-2">
+          <FieldLabel htmlFor="sign-in-code">The code we emailed you</FieldLabel>
           <Input
             id="sign-in-code"
             inputMode="numeric"
@@ -65,16 +65,12 @@ export function SignInForm({ onSignedIn }: { onSignedIn: () => void }) {
             value={code}
             onChange={(e) => setCode(e.target.value)}
           />
-        </div>
+        </Field>
       ) : null}
       <Button type="submit" disabled={busy}>
         {sent ? "Sign in" : "Email me a code"}
       </Button>
-      {error ? (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      ) : null}
+      {error ? <FieldError>{error}</FieldError> : null}
     </form>
   );
 }

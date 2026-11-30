@@ -1,0 +1,12 @@
+{
+  "name": "ui-hooks",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "use-forget-on-leave.ts",
+    "LICENSE"
+  ],
+  "dependsOn": [],
+  "packages": {}
+}
