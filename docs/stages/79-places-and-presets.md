@@ -269,7 +269,7 @@ Spec agreed (owner, 2026-11-30). Each build step changes its own line here (CONT
   categories, routine email, duplicate rules) are Your business entries under the place each
   suggests. Left: S4's links from each place's screens to their set-up (stage 80)
 
-- **Step 12** — in progress — branch `timoconnellaus/stage-79-step-12-programs` — The coach's menu and its reach: the
+- **Step 12** — built — PRs #595, #596 — The coach's menu and its reach: the
   small shell draws `places.mine` (the preset's coach menu whole); Bookings' coach reads every
   day's classes and lists and ticks only today's, books someone in and finds anyone by name with
   the basics; Rostering gives the coach their own shifts; a coach makes client programs and
