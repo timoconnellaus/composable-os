@@ -1366,7 +1366,7 @@ describe("an event's own time zone", () => {
       // The emails say Bangkok's day and time, and the zone.
       const mail = eventTimeText(shown.startsAt, shown.timeZone) ?? "";
       expect(mail).toContain("2 March 2027");
-      expect(mail).toContain("06:30");
+      expect(mail).toContain("6:30 am");
       expect(mail).toContain("(Asia/Bangkok time)");
 
       // The reminder is due on Bangkok's 1 March, not on the day the UTC date says.
