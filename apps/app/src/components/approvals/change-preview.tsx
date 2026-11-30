@@ -1,6 +1,7 @@
 // The pieces of a pending action a reviewer reads: risk and status badges, record links, and the
 // human-readable diff (added, removed and changed fields; bulk groups with a "show list" expander).
 import { Badge } from "@composable-os/ui/components/badge";
+import { Button } from "@composable-os/ui/components/button";
 import { cn } from "@composable-os/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -194,14 +195,16 @@ function PreviewGroupView({
       {many && (
         <div className="font-sans text-xs text-muted-foreground">
           on {group.ids.length} records ·{" "}
-          <button
+          <Button
+            variant="link"
+            size="inline"
             type="button"
             className="underline underline-offset-2 hover:text-foreground"
             aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
           >
             {open ? "hide list" : "show list"}
-          </button>
+          </Button>
           {open && (
             <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1" data-testid="record-list">
               {group.ids.map((id) => (

@@ -10,8 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { FieldError, FieldLabel, Field as FieldPart } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { localDay } from "#/lib/format";
@@ -60,11 +60,7 @@ function FormDialog({
             <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
           {children}
-          {error && (
-            <p className="text-sm text-destructive" role="alert">
-              {error}
-            </p>
-          )}
+          {error && <FieldError>{error}</FieldError>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel
@@ -81,10 +77,10 @@ function FormDialog({
 
 function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   return (
-    <div className="grid gap-2">
-      <Label htmlFor={id}>{label}</Label>
+    <FieldPart className="grid gap-2">
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
       {children}
-    </div>
+    </FieldPart>
   );
 }
 

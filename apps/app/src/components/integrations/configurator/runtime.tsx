@@ -30,8 +30,8 @@ import {
   CommandItem,
   CommandList,
 } from "@composable-os/ui/components/command";
+import { FieldError, FieldLabel, Field as FieldPart } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@composable-os/ui/components/popover";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
@@ -99,19 +99,19 @@ export function Field({ label, description, optional = false, children }: FieldP
 
   return (
     <div className="grid min-w-0 gap-2">
-      <div className="grid gap-1">
-        <Label id={labelId} htmlFor={forId}>
+      <FieldPart className="grid gap-1">
+        <FieldLabel id={labelId} htmlFor={forId}>
           {label}
           {optional ? (
             <span className="font-normal text-muted-foreground text-xs">(optional)</span>
           ) : null}
-        </Label>
+        </FieldLabel>
         {description ? (
           <p id={descriptionId} className="text-muted-foreground text-sm">
             {description}
           </p>
         ) : null}
-      </div>
+      </FieldPart>
       {hasControl ? (
         <FieldContext.Provider value={{ controlId, labelId, descriptionId, optional }}>
           <div ref={body} className="min-w-0">
@@ -167,7 +167,7 @@ export function RadioCards({ value, options, onChange, compact }: RadioCardsProp
         const id = `${base}${index}`;
         const checked = option.value === value;
         return (
-          <Label
+          <FieldLabel
             key={option.value}
             htmlFor={id}
             className={cn(
@@ -200,7 +200,7 @@ export function RadioCards({ value, options, onChange, compact }: RadioCardsProp
                 </span>
               </span>
             )}
-          </Label>
+          </FieldLabel>
         );
       })}
     </RadioGroup>
@@ -239,9 +239,7 @@ function LoadingRows({ rows = 3, label = "Loading…" }: { rows?: number; label?
 function LoadFailed({ message, onRetry }: { message: string; onRetry(): void }) {
   return (
     <div className="flex items-center gap-3 rounded-md border border-destructive/40 px-3 py-2 text-sm">
-      <span role="alert" className="flex-1 text-destructive">
-        {message}
-      </span>
+      <FieldError className="flex-1">{message}</FieldError>
       <UIButton type="button" variant="outline" size="sm" onClick={onRetry}>
         Retry
       </UIButton>
@@ -367,7 +365,7 @@ function CheckboxListControl({
           {visible.map((option, index) => {
             const id = `${base}${index}`;
             return (
-              <label
+              <FieldLabel
                 key={option.value}
                 htmlFor={id}
                 className={cn(
@@ -383,7 +381,7 @@ function CheckboxListControl({
                   onCheckedChange={(checked) => toggle(option.value, checked === true)}
                 />
                 <OptionText option={option} />
-              </label>
+              </FieldLabel>
             );
           })}
           {visible.length === 0 ? (
@@ -527,9 +525,7 @@ function AutocompleteControl({
                 </div>
               ) : load.status === "failed" ? (
                 <div className="grid justify-items-center gap-2 px-3 py-4 text-sm">
-                  <span role="alert" className="text-center text-destructive">
-                    {load.message}
-                  </span>
+                  <FieldError className="text-center">{load.message}</FieldError>
                   <UIButton
                     type="button"
                     variant="outline"

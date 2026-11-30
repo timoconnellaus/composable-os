@@ -2,8 +2,8 @@
 // switch and select inputs, saved with extensionSettings.update (admins only).
 import { Button } from "@composable-os/ui/components/button";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
+import { FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -55,7 +55,7 @@ export function ExtensionSettingsForm({
         return (
           <div key={name} className="grid gap-1">
             {setting.type === "boolean" ? (
-              <Label className="flex items-center gap-2 font-normal">
+              <FieldLabel className="flex items-center gap-2 font-normal">
                 <Checkbox
                   id={id}
                   disabled={!canEdit}
@@ -63,10 +63,10 @@ export function ExtensionSettingsForm({
                   onCheckedChange={(c) => setDraft((d) => ({ ...d, [name]: c === true }))}
                 />
                 {setting.label}
-              </Label>
+              </FieldLabel>
             ) : (
               <>
-                <Label htmlFor={id}>{setting.label}</Label>
+                <FieldLabel htmlFor={id}>{setting.label}</FieldLabel>
                 {setting.type === "select" ? (
                   <Select
                     disabled={!canEdit}

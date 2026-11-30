@@ -7,6 +7,7 @@
 import { formatMinuteOfDay } from "@composable-os/client";
 import type { CoreOutput } from "@composable-os/core";
 import { CHANNEL_RESOURCE_PATTERNS, CHANNEL_VENDORS } from "@composable-os/core/client";
+import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
 import { Button } from "@composable-os/ui/components/button";
 import {
   Card,
@@ -16,8 +17,8 @@ import {
   CardTitle,
 } from "@composable-os/ui/components/card";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -171,18 +172,16 @@ function DeliverySettingsForm() {
             </span>
           </p>
           {settings.data.problems.length > 0 && (
-            <ul
-              className="grid gap-1 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm"
-              role="alert"
-              data-testid="delivery-problems"
-            >
-              {settings.data.problems.map((problem) => (
-                <li key={problem} className="flex items-start gap-2">
-                  <TriangleAlertIcon className="mt-0.5 size-4 shrink-0 text-destructive" />
-                  {problem}
-                </li>
-              ))}
-            </ul>
+            <Alert variant="destructive" data-testid="delivery-problems">
+              <TriangleAlertIcon />
+              <AlertDescription className="text-foreground">
+                <ul className="grid gap-1">
+                  {settings.data.problems.map((problem) => (
+                    <li key={problem}>{problem}</li>
+                  ))}
+                </ul>
+              </AlertDescription>
+            </Alert>
           )}
           <Card>
             <CardHeader>
@@ -203,10 +202,10 @@ function DeliverySettingsForm() {
                 const selected = value(channel) ?? null;
                 const known = options.some((o) => o.id === selected);
                 return (
-                  <div key={channel} className="grid gap-1.5">
-                    <Label htmlFor={`delivery-${channel}`}>
+                  <Field key={channel} className="grid gap-1.5">
+                    <FieldLabel htmlFor={`delivery-${channel}`}>
                       {CHANNEL_LABELS[channel]} connection
-                    </Label>
+                    </FieldLabel>
                     <Select
                       value={selected ?? NONE}
                       onValueChange={(v) =>
@@ -234,7 +233,7 @@ function DeliverySettingsForm() {
                         No org connection can send {channel === "email" ? "email" : "to Slack"} yet.
                       </p>
                     )}
-                  </div>
+                  </Field>
                 );
               })}
             </CardContent>
@@ -248,23 +247,23 @@ function DeliverySettingsForm() {
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-4">
-              <div className="grid gap-1.5">
-                <Label htmlFor="delivery-escalation">Minutes</Label>
+              <Field className="grid gap-1.5">
+                <FieldLabel htmlFor="delivery-escalation">Minutes</FieldLabel>
                 <Input
                   id="delivery-escalation"
                   type="number"
                   inputMode="numeric"
                   min={0}
                   step={1}
-                  className="w-full sm:w-40"
+                  className="sm:max-w-40"
                   value={minutesText ?? String(current?.escalationMinutes ?? 0)}
                   onChange={(event) => setMinutesText(event.target.value)}
                   aria-invalid={!minutesValid || undefined}
                 />
                 {!minutesValid && (
-                  <p className="text-xs text-destructive">0 (off) or at least 5 minutes.</p>
+                  <FieldError className="text-xs">0 (off) or at least 5 minutes.</FieldError>
                 )}
-              </div>
+              </Field>
               <fieldset className="grid gap-2">
                 <legend className="mb-1 text-sm font-medium">Escalate by</legend>
                 {(["email", "slack"] as const).map((channel) => (
@@ -282,9 +281,9 @@ function DeliverySettingsForm() {
                         }))
                       }
                     />
-                    <Label htmlFor={`escalate-${channel}`} className="font-normal">
+                    <FieldLabel htmlFor={`escalate-${channel}`} className="font-normal">
                       {channel === "email" ? "Email" : "Slack DM"}
-                    </Label>
+                    </FieldLabel>
                   </div>
                 ))}
               </fieldset>
@@ -303,7 +302,7 @@ function DeliverySettingsForm() {
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-1.5">
-              <Label htmlFor="delivery-digest-hour">Hour</Label>
+              <FieldLabel htmlFor="delivery-digest-hour">Hour</FieldLabel>
               <Select
                 value={String(value("digestHour") ?? 8)}
                 onValueChange={(v) => setDraft((d) => ({ ...d, digestHour: Number(v) }))}

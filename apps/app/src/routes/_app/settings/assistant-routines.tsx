@@ -30,8 +30,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
@@ -73,25 +73,25 @@ function EditDialog({ routine, onClose }: { routine: Routine; onClose: () => voi
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3">
-          <div className="grid gap-1.5">
-            <Label htmlFor="routine-name">Name</Label>
+          <Field className="grid gap-1.5">
+            <FieldLabel htmlFor="routine-name">Name</FieldLabel>
             <Input
               id="routine-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               data-testid="routine-edit-name"
             />
-          </div>
+          </Field>
           {routine.cron !== null && (
-            <div className="grid gap-1.5">
-              <Label htmlFor="routine-cron">Schedule (cron)</Label>
+            <Field className="grid gap-1.5">
+              <FieldLabel htmlFor="routine-cron">Schedule (cron)</FieldLabel>
               <Input
                 id="routine-cron"
                 value={cron}
                 onChange={(e) => setCron(e.target.value)}
                 data-testid="routine-edit-cron"
               />
-            </div>
+            </Field>
           )}
         </div>
         <DialogFooter>
@@ -247,18 +247,18 @@ function MinInterval({ value }: { value: number }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-wrap items-end gap-2">
-        <div className="grid gap-1.5">
-          <Label htmlFor="routine-min-interval">Minutes</Label>
+        <Field className="grid gap-1.5">
+          <FieldLabel htmlFor="routine-min-interval">Minutes</FieldLabel>
           <Input
             id="routine-min-interval"
             type="number"
             min={15}
             max={1440}
-            className="w-28"
+            className="max-w-28"
             value={minutes}
             onChange={(e) => setMinutes(e.target.value)}
           />
-        </div>
+        </Field>
         <Button
           variant="outline"
           disabled={update.isPending}

@@ -10,7 +10,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
-import { Label } from "@composable-os/ui/components/label";
+import { FieldLabel } from "@composable-os/ui/components/field";
+import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import {
   Table,
@@ -166,23 +167,24 @@ function VoiceSettingsPage() {
               <CardTitle>When you can see the screen</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-sm">
-              {(
-                [
-                  ["short", "Say a short version, show the full answer and cards in the chat"],
-                  ["full", "Read everything out"],
-                ] as const
-              ).map(([id, label]) => (
-                <Label key={id} className="flex items-center gap-2 font-normal">
-                  <input
-                    type="radio"
-                    name="read-out"
-                    checked={data.readOut === id}
-                    onChange={() => void change({ readOut: id })}
-                    data-testid={`voice-read-${id}`}
-                  />
-                  {label}
-                </Label>
-              ))}
+              <RadioGroup
+                className="gap-3"
+                value={data.readOut}
+                onValueChange={(id) => void change({ readOut: id as "short" | "full" })}
+                aria-label="When you can see the screen"
+              >
+                {(
+                  [
+                    ["short", "Say a short version, show the full answer and cards in the chat"],
+                    ["full", "Read everything out"],
+                  ] as const
+                ).map(([id, label]) => (
+                  <FieldLabel key={id} className="flex items-center gap-2 font-normal">
+                    <RadioGroupItem value={id} data-testid={`voice-read-${id}`} />
+                    {label}
+                  </FieldLabel>
+                ))}
+              </RadioGroup>
               <p className="text-xs text-muted-foreground">
                 In the full-screen phone view the chat is hidden, so I always read cards out. You
                 can also just say "read me everything" during a chat.

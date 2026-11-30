@@ -27,9 +27,15 @@ function Line({ children, testId }: { children: ReactNode; testId: string }) {
 
 function LinkButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" className="underline hover:text-foreground" onClick={onClick}>
+    <Button
+      variant="link"
+      size="inline"
+      type="button"
+      className="underline hover:text-foreground"
+      onClick={onClick}
+    >
       {children}
-    </button>
+    </Button>
   );
 }
 

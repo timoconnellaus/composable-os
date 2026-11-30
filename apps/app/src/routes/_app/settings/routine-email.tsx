@@ -12,8 +12,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Switch } from "@composable-os/ui/components/switch";
 import { createFileRoute } from "@tanstack/react-router";
@@ -123,13 +123,13 @@ function KindsCard() {
                 data-testid={`routine-kind-${kind.id}`}
               >
                 <div className="grid gap-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Label htmlFor={`routine-${kind.id}`} className="font-medium">
+                  <Field orientation="horizontal" className="flex flex-wrap items-center gap-2">
+                    <FieldLabel htmlFor={`routine-${kind.id}`} className="font-medium">
                       {kind.label}
-                    </Label>
+                    </FieldLabel>
                     <Badge variant="secondary">{kind.extensionLabel}</Badge>
                     {!kind.on && <Badge variant="outline">Off: not sent, not queued</Badge>}
-                  </div>
+                  </Field>
                   <p className="text-sm text-muted-foreground">{kind.description}</p>
                   <p className="text-xs text-muted-foreground">
                     Last 7 days: {kind.lastWeek.sent} sent, {kind.lastWeek.waiting} waiting for
@@ -186,14 +186,15 @@ function PacksCard() {
       </CardHeader>
       <CardContent className="grid gap-3">
         {packs.map((pack) => (
-          <div
+          <Field
+            orientation="horizontal"
             key={pack.id}
             className="flex items-center justify-between gap-4 rounded-md border p-3"
             data-testid={`routine-pack-${pack.id}`}
           >
-            <Label htmlFor={`routine-pack-${pack.id}`} className="font-medium">
+            <FieldLabel htmlFor={`routine-pack-${pack.id}`} className="font-medium">
               {pack.label}: {pack.on ? "sent on its own" : "off, each waits for approval"}
-            </Label>
+            </FieldLabel>
             <Switch
               id={`routine-pack-${pack.id}`}
               checked={pack.on}
@@ -201,7 +202,7 @@ function PacksCard() {
               onCheckedChange={(on) => void toggle(pack.id, pack.label, on)}
               aria-label={`Send ${pack.label}'s routine email without approval`}
             />
-          </div>
+          </Field>
         ))}
       </CardContent>
     </Card>
@@ -238,8 +239,8 @@ function SiteCard() {
           <Skeleton className="h-10" />
         ) : (
           <form onSubmit={onSubmit} className="flex items-end gap-2" key={site ?? ""}>
-            <div className="grid flex-1 gap-2">
-              <Label htmlFor="routine-site">Site address</Label>
+            <Field className="grid flex-1 gap-2">
+              <FieldLabel htmlFor="routine-site">Site address</FieldLabel>
               <Input
                 id="routine-site"
                 name="siteOrigin"
@@ -247,7 +248,7 @@ function SiteCard() {
                 placeholder="https://www.example.com"
                 defaultValue={site ?? ""}
               />
-            </div>
+            </Field>
             <Button type="submit" variant="outline" disabled={update.isPending}>
               {update.isPending ? "Saving…" : "Save"}
             </Button>
@@ -292,8 +293,8 @@ function ReplyToCard() {
           <Skeleton className="h-10" />
         ) : (
           <form onSubmit={onSubmit} className="flex items-end gap-2" key={replyTo ?? ""}>
-            <div className="grid flex-1 gap-2">
-              <Label htmlFor="routine-reply-to">Reply address</Label>
+            <Field className="grid flex-1 gap-2">
+              <FieldLabel htmlFor="routine-reply-to">Reply address</FieldLabel>
               <Input
                 id="routine-reply-to"
                 name="replyTo"
@@ -301,7 +302,7 @@ function ReplyToCard() {
                 placeholder="hello@example.com"
                 defaultValue={replyTo ?? ""}
               />
-            </div>
+            </Field>
             <Button type="submit" variant="outline" disabled={update.isPending}>
               {update.isPending ? "Saving…" : "Save"}
             </Button>
@@ -342,7 +343,7 @@ function LogCard() {
         {log.isPending ? (
           <Skeleton className="h-24" />
         ) : log.isError ? (
-          <p className="text-sm text-destructive">{errorMessage(log.error)}</p>
+          <FieldError>{errorMessage(log.error)}</FieldError>
         ) : log.data.items.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nothing yet.</p>
         ) : (

@@ -15,6 +15,7 @@ import {
   SheetTitle,
 } from "@composable-os/ui/components/sheet";
 import { useSidebar } from "@composable-os/ui/components/sidebar";
+import { Toggle } from "@composable-os/ui/components/toggle";
 import { useIsMobile } from "@composable-os/ui/hooks/use-mobile";
 import { cn } from "@composable-os/ui/lib/utils";
 import { Link, useRouterState } from "@tanstack/react-router";
@@ -54,7 +55,9 @@ import { VoiceStartButton } from "./voice.tsx";
 /** "Show earlier messages", above the first loaded message when there are earlier ones. */
 export function EarlierButton({ onClick }: { onClick: () => void }) {
   return (
-    <button
+    <Button
+      variant="link"
+      size="inline"
       type="button"
       className="mx-auto flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
       onClick={onClick}
@@ -62,7 +65,7 @@ export function EarlierButton({ onClick }: { onClick: () => void }) {
     >
       <ChevronUpIcon className="size-3" />
       Show earlier messages
-    </button>
+    </Button>
   );
 }
 
@@ -131,17 +134,15 @@ export function AssistantPanel({ canApprove }: { canApprove: boolean }) {
   const actions = (
     <>
       <VoiceStartButton />
-      <Button
-        variant={searching ? "secondary" : "ghost"}
-        size="icon"
+      <Toggle
         aria-label="Search this chat"
         title="Search this chat"
-        aria-pressed={searching}
-        onClick={() => setSearching((s) => !s)}
+        pressed={searching}
+        onPressedChange={setSearching}
         data-testid="assistant-search-toggle"
       >
         <SearchIcon />
-      </Button>
+      </Toggle>
       <Button
         variant="ghost"
         size="icon"

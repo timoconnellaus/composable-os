@@ -6,10 +6,12 @@
 //   4. Import: one commit (all rows in one transaction), then a summary
 
 import type { CoreOutput } from "@composable-os/core";
+import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
-import { Label } from "@composable-os/ui/components/label";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { ItemButton } from "@composable-os/ui/components/item";
 import {
   Select,
   SelectContent,
@@ -17,7 +19,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@composable-os/ui/components/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@composable-os/ui/components/table";
 import { Textarea } from "@composable-os/ui/components/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@composable-os/ui/components/toggle-group";
 import { cn } from "@composable-os/ui/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -192,18 +203,10 @@ export function ImportWizard({ initialObject = "person" }: { initialObject?: Imp
       }
     >
       {error && (
-        <div
-          role="alert"
-          data-testid="import-error"
-          className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm"
-        >
-          {error.gate ? (
-            <ShieldAlertIcon className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
-          ) : (
-            <InfoIcon className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden />
-          )}
-          <span>{error.message}</span>
-        </div>
+        <Alert variant="destructive" data-testid="import-error">
+          {error.gate ? <ShieldAlertIcon aria-hidden /> : <InfoIcon aria-hidden />}
+          <AlertDescription className="text-foreground">{error.message}</AlertDescription>
+        </Alert>
       )}
 
       {step === 0 && (
@@ -297,14 +300,13 @@ function SourceStep({
         >
           {(Object.keys(OBJECTS) as ImportObject[]).map((key) => (
             // biome-ignore lint/a11y/useSemanticElements: a card-style radio.
-            <button
+            <ItemButton
               key={key}
-              type="button"
               role="radio"
               aria-checked={object === key}
               onClick={() => onObjectChange(key)}
               className={cn(
-                "grid gap-0.5 rounded-md border p-3 text-left hover:bg-accent",
+                "grid gap-0.5 p-3",
                 object === key && "border-primary ring-2 ring-primary/30",
               )}
             >
@@ -314,13 +316,13 @@ function SourceStep({
                   ? "Deduped by email. An organisation column links them to organisations."
                   : "Deduped by domain, or by name without one."}
               </span>
-            </button>
+            </ItemButton>
           ))}
         </div>
 
         <div className="grid min-w-0 grid-cols-1 gap-2">
-          <Label htmlFor="import-file">Upload a CSV file</Label>
-          <label
+          <FieldLabel htmlFor="import-file">Upload a CSV file</FieldLabel>
+          <FieldLabel
             htmlFor="import-file"
             className="flex cursor-pointer items-center gap-3 rounded-md border border-dashed px-4 py-5 text-sm hover:bg-accent"
           >
@@ -328,7 +330,7 @@ function SourceStep({
             <span className="min-w-0 flex-1 truncate">
               {fileName ?? "Choose a .csv file (comma, semicolon or tab separated, up to 10 MB)"}
             </span>
-          </label>
+          </FieldLabel>
           <input
             id="import-file"
             type="file"
@@ -338,8 +340,8 @@ function SourceStep({
           />
         </div>
 
-        <div className="grid min-w-0 grid-cols-1 gap-2">
-          <Label htmlFor="import-paste">Or paste CSV text</Label>
+        <Field className="grid min-w-0 grid-cols-1 gap-2">
+          <FieldLabel htmlFor="import-paste">Or paste CSV text</FieldLabel>
           <Textarea
             id="import-paste"
             value={fileName ? "" : csv}
@@ -348,12 +350,12 @@ function SourceStep({
             className="max-h-64 min-h-28 font-mono text-xs"
             spellCheck={false}
           />
-        </div>
+        </Field>
 
         {(problem || tooBig) && (
-          <p role="alert" className="text-sm text-destructive">
+          <FieldError>
             {problem ?? `This CSV is ${formatBytes(byteSize(csv))}; the limit is 10 MB.`}
-          </p>
+          </FieldError>
         )}
         {csv && !tooBig && (
           <p className="text-sm text-muted-foreground" data-testid="import-source-summary">
@@ -427,14 +429,14 @@ function MappingStep({
                 key={column}
                 className="grid gap-2 rounded-md border p-3 sm:grid-cols-[minmax(0,1fr)_14rem] sm:items-center"
               >
-                <div className="grid min-w-0 gap-0.5">
-                  <Label htmlFor={id} className="truncate font-medium">
+                <Field className="grid min-w-0 gap-0.5">
+                  <FieldLabel htmlFor={id} className="truncate font-medium">
                     {column}
-                  </Label>
+                  </FieldLabel>
                   <span className="truncate text-xs text-muted-foreground">
                     {examples.length ? examples.join(" · ") : "No values in the first rows"}
                   </span>
-                </div>
+                </Field>
                 <div className="flex items-center gap-2">
                   <Select
                     value={value}
@@ -467,9 +469,9 @@ function MappingStep({
           })}
         </ul>
         {clash.length > 0 && (
-          <p role="alert" className="text-sm text-destructive">
+          <FieldError>
             {clash.map((f) => f.label).join(", ")} can come from one column only.
-          </p>
+          </FieldError>
         )}
         <div className="flex flex-wrap justify-between gap-2">
           <Button variant="outline" onClick={onBack}>
@@ -563,54 +565,65 @@ function ReviewStep({
           <p data-testid="dedupe-help">{DEDUPE_HELP[object]}</p>
         </div>
 
-        <fieldset className="flex flex-wrap items-center gap-1" aria-label="Show rows">
+        <ToggleGroup
+          type="single"
+          size="sm"
+          spacing={1}
+          className="flex-wrap"
+          aria-label="Show rows"
+          value={filter}
+          onValueChange={(v) => {
+            if (!v) return;
+            setFilter(v as Action | "all");
+            setPage(0);
+          }}
+        >
           {(["all", "create", "update", "skip"] as const).map((key) => (
-            <Button
-              key={key}
-              size="sm"
-              variant={filter === key ? "secondary" : "ghost"}
-              aria-pressed={filter === key}
-              onClick={() => {
-                setFilter(key);
-                setPage(0);
-              }}
-            >
+            <ToggleGroupItem key={key} value={key}>
               {key === "all" ? "All" : ACTION_LABEL[key]}{" "}
               <span className="text-muted-foreground">
                 {key === "all" ? plan.rows.length : counts[key]}
               </span>
-            </Button>
+            </ToggleGroupItem>
           ))}
-        </fieldset>
+        </ToggleGroup>
 
         <div className="overflow-x-auto rounded-md border">
-          <table className="w-full min-w-[40rem] text-sm" aria-label="Import rows">
-            <thead className="bg-muted/50 text-left text-xs text-muted-foreground">
-              <tr>
-                <th className="w-12 px-3 py-2 font-medium">Row</th>
-                <th className="px-3 py-2 font-medium">
+          <Table className="w-full min-w-[40rem] text-sm" aria-label="Import rows">
+            <TableHeader className="bg-muted/50 text-left text-xs text-muted-foreground">
+              <TableRow>
+                <TableHead className="w-12 px-3 py-2 font-medium whitespace-normal">Row</TableHead>
+                <TableHead className="px-3 py-2 font-medium whitespace-normal">
                   {object === "person" ? "Person" : "Organisation"}
-                </th>
-                {object === "person" && <th className="px-3 py-2 font-medium">Organisation</th>}
-                <th className="w-32 px-3 py-2 font-medium">Decision</th>
-                <th className="px-3 py-2 font-medium">Why</th>
-              </tr>
-            </thead>
-            <tbody>
+                </TableHead>
+                {object === "person" && (
+                  <TableHead className="px-3 py-2 font-medium whitespace-normal">
+                    Organisation
+                  </TableHead>
+                )}
+                <TableHead className="w-32 px-3 py-2 font-medium whitespace-normal">
+                  Decision
+                </TableHead>
+                <TableHead className="px-3 py-2 font-medium whitespace-normal">Why</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {current.map((r) => {
                 const { title, detail } = rowTitle(object, r);
                 const action = actionOf(r);
                 return (
-                  <tr key={r.row} className="border-t align-top" data-testid="import-row">
-                    <td className="px-3 py-2 text-muted-foreground">{r.row}</td>
-                    <td className="max-w-64 px-3 py-2">
+                  <TableRow key={r.row} className="border-t align-top" data-testid="import-row">
+                    <TableCell className="px-3 py-2 text-muted-foreground whitespace-normal">
+                      {r.row}
+                    </TableCell>
+                    <TableCell className="max-w-64 px-3 py-2 whitespace-normal">
                       <div className="truncate font-medium">{title}</div>
                       {detail && (
                         <div className="truncate text-xs text-muted-foreground">{detail}</div>
                       )}
-                    </td>
+                    </TableCell>
                     {object === "person" && (
-                      <td className="max-w-48 px-3 py-2">
+                      <TableCell className="max-w-48 px-3 py-2 whitespace-normal">
                         {r.organisation ? (
                           <span className="flex min-w-0 items-center gap-1.5">
                             <span className="truncate">{r.organisation.name}</span>
@@ -621,9 +634,9 @@ function ReviewStep({
                         ) : (
                           <span className="text-muted-foreground">—</span>
                         )}
-                      </td>
+                      </TableCell>
                     )}
-                    <td className="px-3 py-2">
+                    <TableCell className="px-3 py-2 whitespace-normal">
                       {r.options.length > 1 ? (
                         <Select
                           value={action}
@@ -649,8 +662,8 @@ function ReviewStep({
                           {ACTION_LABEL[action]}
                         </Badge>
                       )}
-                    </td>
-                    <td className="px-3 py-2 text-xs text-muted-foreground">
+                    </TableCell>
+                    <TableCell className="px-3 py-2 text-xs text-muted-foreground whitespace-normal">
                       {action === "update" && r.matchId ? (
                         <>
                           {r.reason}
@@ -671,19 +684,22 @@ function ReviewStep({
                       ) : (
                         (r.reason ?? (action === "create" ? "New record." : ""))
                       )}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 );
               })}
               {current.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="px-3 py-6 text-center text-muted-foreground">
+                <TableRow>
+                  <TableCell
+                    colSpan={5}
+                    className="px-3 py-6 text-center text-muted-foreground whitespace-normal"
+                  >
                     No rows.
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               )}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
         {pages > 1 && (
           <div className="flex items-center justify-end gap-2 text-sm">

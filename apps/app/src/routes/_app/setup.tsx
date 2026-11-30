@@ -13,8 +13,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import {
   Select,
@@ -292,17 +292,17 @@ function OrganisationStep({
       onNext={save}
       busy={update.isPending}
     >
-      <div className="grid gap-1.5">
-        <Label htmlFor="org-name">Organisation name</Label>
+      <Field className="grid gap-1.5">
+        <FieldLabel htmlFor="org-name">Organisation name</FieldLabel>
         <Input
           id="org-name"
           value={name ?? current.orgName ?? ""}
           onChange={(e) => setName(e.target.value)}
           placeholder="Acme Ltd"
         />
-      </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="org-logo">Logo (optional)</Label>
+      </Field>
+      <Field className="grid gap-1.5">
+        <FieldLabel htmlFor="org-logo">Logo (optional)</FieldLabel>
         <div className="flex flex-wrap items-center gap-3">
           {shownLogo && (
             <img
@@ -324,10 +324,10 @@ function OrganisationStep({
             </Button>
           )}
         </div>
-      </div>
+      </Field>
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="grid gap-1.5">
-          <Label htmlFor="org-currency">Base currency</Label>
+        <Field className="grid gap-1.5">
+          <FieldLabel htmlFor="org-currency">Base currency</FieldLabel>
           <Select value={currency ?? current.baseCurrency} onValueChange={setCurrency}>
             <SelectTrigger id="org-currency" className="w-full">
               <SelectValue />
@@ -340,9 +340,9 @@ function OrganisationStep({
               ))}
             </SelectContent>
           </Select>
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="org-timezone">Timezone</Label>
+        </Field>
+        <Field className="grid gap-1.5">
+          <FieldLabel htmlFor="org-timezone">Timezone</FieldLabel>
           <Select value={tz} onValueChange={setTimezone}>
             <SelectTrigger id="org-timezone" className="w-full">
               <SelectValue />
@@ -355,7 +355,7 @@ function OrganisationStep({
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </Field>
       </div>
     </StepCard>
   );
@@ -385,9 +385,7 @@ function AiStep({
       ) : settings.data ? (
         <AiSetupSummaryView settings={settings.data} />
       ) : (
-        <p className="text-sm text-destructive" role="alert">
-          {errorMessage(settings.error)}
-        </p>
+        <FieldError>{errorMessage(settings.error)}</FieldError>
       )}
       <div className="grid gap-2 text-sm text-muted-foreground">
         <p>
@@ -449,7 +447,7 @@ function PolicyStep({
         className="grid gap-2"
       >
         {POLICY_PRESETS.map((preset) => (
-          <Label
+          <FieldLabel
             key={preset}
             htmlFor={`setup-preset-${preset}`}
             className="flex cursor-pointer items-start gap-3 rounded-lg border p-3"
@@ -461,7 +459,7 @@ function PolicyStep({
                 {PRESET_COPY[preset].description}
               </span>
             </div>
-          </Label>
+          </FieldLabel>
         ))}
       </RadioGroup>
     </StepCard>

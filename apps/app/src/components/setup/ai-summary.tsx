@@ -2,6 +2,7 @@
 // resolve to, from the same data as Settings → AI (ai.settings: provider, model, source and
 // readiness per role). It describes; it changes nothing. Changes are made in Settings → AI.
 import type { CoreOutput } from "@composable-os/core";
+import { FieldError } from "@composable-os/ui/components/field";
 import { CheckCircle2Icon, CircleAlertIcon, CpuIcon } from "lucide-react";
 
 type Settings = CoreOutput<"ai.settings">;
@@ -181,15 +182,13 @@ export function AiSetupSummaryView({ settings }: { settings: Settings }) {
       {summary.problems.length > 0 ? (
         <ul className="grid gap-1.5 text-sm" aria-label="AI readiness problems">
           {summary.problems.map((p) => (
-            <li
-              key={p.provider}
-              className="flex items-start gap-2 text-destructive"
-              data-testid="setup-ai-problem"
-            >
-              <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
-              <span className="min-w-0 break-words">
-                {p.label}: {p.reason}. Affects {list(p.roles)}.
-              </span>
+            <li key={p.provider} data-testid="setup-ai-problem">
+              <FieldError className="flex items-start gap-2">
+                <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
+                <span className="min-w-0 break-words">
+                  {p.label}: {p.reason}. Affects {list(p.roles)}.
+                </span>
+              </FieldError>
             </li>
           ))}
         </ul>

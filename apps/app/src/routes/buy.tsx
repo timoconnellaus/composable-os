@@ -2,6 +2,8 @@
 // buyer gives an email address, a quantity and how they pay; the host starts the order, prices
 // it from the record, and the buyer goes on to their order page to pay. Client apps have their
 // own; this one is for development and for a deployment without one.
+
+import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
 import { Button } from "@composable-os/ui/components/button";
 import {
   Card,
@@ -10,8 +12,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
@@ -90,13 +92,13 @@ function BuyPage() {
         </CardHeader>
         <CardContent>
           {!object || !id ? (
-            <p className="text-sm text-muted-foreground" role="alert">
-              This link does not say what to buy.
-            </p>
+            <Alert>
+              <AlertDescription>This link does not say what to buy.</AlertDescription>
+            </Alert>
           ) : (
             <form onSubmit={onSubmit} className="grid gap-4">
-              <div className="grid gap-2">
-                <Label htmlFor="buy-email">Email</Label>
+              <Field className="grid gap-2">
+                <FieldLabel htmlFor="buy-email">Email</FieldLabel>
                 <Input
                   id="buy-email"
                   name="email"
@@ -105,9 +107,9 @@ function BuyPage() {
                   required
                   maxLength={320}
                 />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="buy-quantity">Quantity</Label>
+              </Field>
+              <Field className="grid gap-2">
+                <FieldLabel htmlFor="buy-quantity">Quantity</FieldLabel>
                 <Input
                   id="buy-quantity"
                   name="quantity"
@@ -116,31 +118,27 @@ function BuyPage() {
                   max={1000}
                   defaultValue={1}
                   required
-                  className="w-28"
+                  className="max-w-28"
                 />
-              </div>
+              </Field>
               <fieldset className="grid gap-2">
                 <legend className="mb-2 text-sm font-medium">How you pay</legend>
                 <RadioGroup value={pay} onValueChange={(v) => setPay(v as "full" | "deposit")}>
                   <div className="flex items-center gap-2">
                     <RadioGroupItem value="full" id="buy-pay-full" />
-                    <Label htmlFor="buy-pay-full" className="font-normal">
+                    <FieldLabel htmlFor="buy-pay-full" className="font-normal">
                       Pay in full
-                    </Label>
+                    </FieldLabel>
                   </div>
                   <div className="flex items-center gap-2">
                     <RadioGroupItem value="deposit" id="buy-pay-deposit" />
-                    <Label htmlFor="buy-pay-deposit" className="font-normal">
+                    <FieldLabel htmlFor="buy-pay-deposit" className="font-normal">
                       Pay a deposit
-                    </Label>
+                    </FieldLabel>
                   </div>
                 </RadioGroup>
               </fieldset>
-              {error && (
-                <p className="text-sm text-destructive" role="alert">
-                  {error}
-                </p>
-              )}
+              {error && <FieldError>{error}</FieldError>}
               <Button type="submit" data-testid="buy-continue" disabled={!hydrated || pending}>
                 {pending ? "Starting your order…" : "Continue"}
               </Button>

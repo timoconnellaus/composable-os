@@ -9,8 +9,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
+import { FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -83,7 +83,7 @@ function GeneralPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-1.5">
-          <Label htmlFor="base-currency">Currency</Label>
+          <FieldLabel htmlFor="base-currency">Currency</FieldLabel>
           {settings.isPending ? (
             <Skeleton className="h-9 w-64" />
           ) : (
@@ -156,7 +156,7 @@ function AssistantNameCard({ isAdmin }: { isAdmin: boolean }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-1.5">
-        <Label htmlFor="assistant-name">Name</Label>
+        <FieldLabel htmlFor="assistant-name">Name</FieldLabel>
         <div className="flex flex-wrap gap-2">
           <Input
             id="assistant-name"
