@@ -32087,7 +32087,7 @@
     },
     {
       "name": "customer.settings.get",
-      "description": "Get the customer account settings: whether customer sign-up is open or invite only, whether anyone starting a subscription may sign in too (and whether a plan is on sale), how many days staff have to action a deleted account's erase request, how many days ahead a customer's Needs your attention looks, which email connection the host's mail goes out from, and whether sign-in codes go out through it now (signInMail: not until an admin lets its sign-in kind apply without review). Read-only.",
+      "description": "Get the customer account settings: whether customer sign-up is open or invite only, whether anyone starting a subscription may sign in too (and whether a plan is on sale), how many days staff have to action a deleted account's erase request, how many days ahead a customer's Needs your attention looks, which email connection the host's mail goes out from (or, on a host of many clients, its built-in no-reply mail, hostMail), and whether sign-in codes go out through it now (signInMail: not until its sign-in kind applies without review). Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -32136,7 +32136,7 @@
                 "type": "null"
               }
             ],
-            "description": "The org email-send connection (con_…) the host's mail goes out from: customer and staff sign-in codes, invite notices and a declined erase request. The host sends it itself, as no staff member. Null: nobody can sign in by code, and is told sign-in is not set up."
+            "description": "The org email-send connection (con_…) the host's mail goes out from: customer and staff sign-in codes, invite notices and a declined erase request. The host sends it itself, as no staff member. Null: on a host of many clients, the host's built-in mail (hostMail) when it has one; otherwise nobody can sign in by code, and is told sign-in is not set up."
           },
           "signInMail": {
             "type": "object",
@@ -32167,6 +32167,10 @@
               "autoApproved": {
                 "type": "boolean"
               },
+              "byHost": {
+                "type": "boolean",
+                "description": "True when the sign-in kind applies without review only by the host's default: its built-in mail, whose switch no admin has set (ADR 0990)"
+              },
               "ready": {
                 "type": "boolean"
               },
@@ -32180,10 +32184,48 @@
             "required": [
               "kind",
               "autoApproved",
+              "byHost",
               "ready",
               "problem"
             ],
             "additionalProperties": false
+          },
+          "hostMail": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "address": {
+                    "description": "The sender, no-reply@ a domain the host verified; null while there is none",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "problem": {
+                    "description": "Why there is no sender yet",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "inUse": {
+                    "type": "boolean",
+                    "description": "Whether the host's mail goes out from it now (no other connection chosen)"
+                  }
+                },
+                "required": [
+                  "address",
+                  "problem",
+                  "inUse"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The host's built-in mail on a host of many clients: set up by the host from the sender domain it verified for this business, used while no emailConnectionId is chosen. It has no inbox: nobody reads replies to it. Null on any other host."
           },
           "planOnSale": {
             "type": "boolean",
@@ -32197,6 +32239,7 @@
           "attentionDays",
           "emailConnectionId",
           "signInMail",
+          "hostMail",
           "planOnSale"
         ],
         "additionalProperties": false
@@ -32250,7 +32293,7 @@
                 "type": "null"
               }
             ],
-            "description": "The org email-send connection (con_…) the host's mail goes out from: customer and staff sign-in codes, invite notices and a declined erase request. The host sends it itself, as no staff member. Null: nobody can sign in by code, and is told sign-in is not set up."
+            "description": "The org email-send connection (con_…) the host's mail goes out from: customer and staff sign-in codes, invite notices and a declined erase request. The host sends it itself, as no staff member. Null: on a host of many clients, the host's built-in mail (hostMail) when it has one; otherwise nobody can sign in by code, and is told sign-in is not set up."
           }
         }
       },
@@ -32293,7 +32336,7 @@
                 "type": "null"
               }
             ],
-            "description": "The org email-send connection (con_…) the host's mail goes out from: customer and staff sign-in codes, invite notices and a declined erase request. The host sends it itself, as no staff member. Null: nobody can sign in by code, and is told sign-in is not set up."
+            "description": "The org email-send connection (con_…) the host's mail goes out from: customer and staff sign-in codes, invite notices and a declined erase request. The host sends it itself, as no staff member. Null: on a host of many clients, the host's built-in mail (hostMail) when it has one; otherwise nobody can sign in by code, and is told sign-in is not set up."
           },
           "previous": {
             "type": "object",
@@ -32334,7 +32377,7 @@
                     "type": "null"
                   }
                 ],
-                "description": "The org email-send connection (con_…) the host's mail goes out from: customer and staff sign-in codes, invite notices and a declined erase request. The host sends it itself, as no staff member. Null: nobody can sign in by code, and is told sign-in is not set up."
+                "description": "The org email-send connection (con_…) the host's mail goes out from: customer and staff sign-in codes, invite notices and a declined erase request. The host sends it itself, as no staff member. Null: on a host of many clients, the host's built-in mail (hostMail) when it has one; otherwise nobody can sign in by code, and is told sign-in is not set up."
               }
             },
             "required": [
@@ -70868,6 +70911,9 @@
                 "autoApprove": {
                   "type": "boolean"
                 },
+                "byHost": {
+                  "type": "boolean"
+                },
                 "firstSeenAt": {
                   "type": "string"
                 },
@@ -70881,6 +70927,7 @@
                 "label",
                 "autoApprovable",
                 "autoApprove",
+                "byHost",
                 "firstSeenAt",
                 "updatedAt"
               ],
@@ -70938,6 +70985,9 @@
           "autoApprove": {
             "type": "boolean"
           },
+          "byHost": {
+            "type": "boolean"
+          },
           "firstSeenAt": {
             "type": "string"
           },
@@ -70951,6 +71001,7 @@
           "label",
           "autoApprovable",
           "autoApprove",
+          "byHost",
           "firstSeenAt",
           "updatedAt"
         ],

@@ -134,7 +134,9 @@ export function OutboundKinds() {
 
 function KindRow({ kind }: { kind: Kind }) {
   const [confirming, setConfirming] = useState(false);
-  const set = useOpMutation("outbound.setAutoApprove");
+  const set = useOpMutation("outbound.setAutoApprove", {
+    invalidates: ["outbound.kinds", "customer.settings.get"],
+  });
 
   async function apply(enabled: boolean) {
     try {
@@ -154,6 +156,11 @@ function KindRow({ kind }: { kind: Kind }) {
         <div className="grid gap-0.5">
           <span className="font-medium">{kind.label}</span>
           <code className="text-xs text-muted-foreground">{kind.tag}</code>
+          {kind.byHost && (
+            <span className="text-xs text-muted-foreground">
+              On for your host's mail, turned on by your host
+            </span>
+          )}
         </div>
       </td>
       <td className="hidden px-3 py-2 text-muted-foreground sm:table-cell">{kind.vendor}</td>

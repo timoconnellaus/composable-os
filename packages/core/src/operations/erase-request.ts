@@ -11,6 +11,7 @@ import {
   eraseDeclinedEmail,
   sendCustomerEmail,
 } from "../customers/code-email.ts";
+import { HOST_MAIL_CONNECTION_ID, loadHostMailSender } from "../customers/host-mail.ts";
 import { ConflictError, NotFoundError } from "../errors.ts";
 import { errorForLog } from "../log.ts";
 import type { CallIntegration } from "../notifications/channels.ts";
@@ -165,14 +166,18 @@ export const eraseRequestDecline = defineOperation({
           problem: "The integration host is not available here",
         };
       }
-      const target = await customerCodeTarget(ctx.db);
+      const target = await customerCodeTarget(ctx.db, await loadHostMailSender(ctx.integrations));
       if ("problem" in target) {
         return { ...declined, email: "not_sent" as const, problem: target.problem };
       }
       try {
         const sent = await sendCustomerEmail(call, target.target, {
           to,
-          ...eraseDeclinedEmail(input.reason),
+          // The built-in mail's no-reply has no inbox: the email does not ask for a reply.
+          ...eraseDeclinedEmail(
+            input.reason,
+            target.target.connectionId !== HOST_MAIL_CONNECTION_ID,
+          ),
         });
         return { ...declined, email: sent };
       } catch (error) {

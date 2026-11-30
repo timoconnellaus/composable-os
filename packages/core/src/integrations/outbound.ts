@@ -8,6 +8,7 @@ import type { CrmDb } from "@composable-os/db";
 import type { Compilable } from "kysely";
 import { OUTBOUND_OPERATION } from "../approvals/describe.ts";
 import { addDays, DEFAULT_APPROVAL_EXPIRY_DAYS, targetChangeSet } from "../approvals/queue.ts";
+import { SIGN_IN_MAIL_TAGS, signInKindApplies } from "../customers/sign-in-mail.ts";
 import type { PendingApproval } from "../errors.ts";
 import { evaluateGate, type GateDecision, type GateFloor } from "../gate.ts";
 import { findIds, findProvisionalIds, newId } from "../ids.ts";
@@ -83,6 +84,14 @@ export interface OutboundSubmission {
    * Anything else from that queue, a held one included, always waits for a person.
    */
   routineMail?: { routine: boolean; ordinary?: boolean } | undefined;
+  /**
+   * The host's sign-in mail through its built-in mail on a host of many clients (ADR 0990): set
+   * only by the integration host, for the queue `callAsHost` opens with purpose `sign-in` on the
+   * built-in connection (`con_host_mail`) of a client with a verified sender domain. A sign-in
+   * kind (the gatekeeper's, for its fixed template only) then applies without review while no
+   * human admin has set its switch; the policy and the floor decide as for any kind.
+   */
+  hostSignInDefault?: boolean | undefined;
   /**
    * Consent to be contacted (ADR 0678): how the host checked a caller's message to people when it
    * was submitted (`contactAtSubmit`), kept on a pending one so approving it asks again. Set only
@@ -289,17 +298,27 @@ export async function submitOutbound(db: CrmDb, s: OutboundSubmission): Promise<
   const kind = input.actionKind
     ? await db.query
         .selectFrom("core_outbound_kind")
-        .select(["auto_approve", "auto_approvable"])
+        .select(["auto_approve", "auto_approvable", "updated_by"])
         .where("tag", "=", input.actionKind.tag)
         .executeTakeFirst()
     : undefined;
+  // The host's sign-in mail through its built-in mail on a host of many clients (ADR 0990): the
+  // operator's verified domain stands for the kind's switch until a human admin sets it. Only the
+  // integration host says so (the queue `callAsHost` opens for sign-in, on `con_host_mail`), and
+  // only for a kind the gatekeeper gave this send: the sign-in template, word for word.
+  const byHost =
+    s.hostSignInDefault === true &&
+    input.autoApprovable &&
+    input.actionKind !== null &&
+    SIGN_IN_MAIL_TAGS.has(input.actionKind.tag) &&
+    signInKindApplies(kind, true).enabled;
   const gate = evaluateGate(
     {
       actor: s.actor,
       risk: "outbound",
       outbound: {
         autoApprovable: input.autoApprovable,
-        enabled: kind?.auto_approve === 1 && kind.auto_approvable === 1,
+        enabled: (kind?.auto_approve === 1 && kind.auto_approvable === 1) || byHost,
         routine,
       },
     },

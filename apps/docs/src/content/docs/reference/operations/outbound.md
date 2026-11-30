@@ -30,6 +30,7 @@ No fields.
 | `items[].label` | string | yes |   |   |
 | `items[].autoApprovable` | boolean | yes |   |   |
 | `items[].autoApprove` | boolean | yes |   |   |
+| `items[].byHost` | boolean | yes |   |   |
 | `items[].firstSeenAt` | string | yes |   |   |
 | `items[].updatedAt` | string | yes |   |   |
 
@@ -61,5 +62,6 @@ Let an outbound action kind auto-apply under the Balanced preset (or require rev
 | `label` | string | yes |   |   |
 | `autoApprovable` | boolean | yes |   |   |
 | `autoApprove` | boolean | yes |   |   |
+| `byHost` | boolean | yes |   |   |
 | `firstSeenAt` | string | yes |   |   |
 | `updatedAt` | string | yes |   |   |

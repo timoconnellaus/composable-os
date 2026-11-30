@@ -610,3 +610,11 @@ redeploy the host, and today the operator holds both. The signed audit and a sig
   gets the email-send gatekeeper from `cos fleet install`, ADR 0618.)
 - **One new dependency**, `@hpke/core` (with `@hpke/common`), in packages/db.
 - **A registry outage or a rotation** behaves as ADR 0613 and "Rotation" above say.
+
+## Amended 2026-11-30 (ADR 0990)
+"What the first client needs" said a verified sender domain *and an email-send connection bound to
+an address on it* are enough. Since ADR 0990 the verified domain alone is: the client's host keeps
+a built-in sender, `no-reply@<domain>`, in its integration host object `con_host_mail`, from
+`COS_SENDER_DOMAINS` as every bind, send and apply here reads it, and uses it while no admin has
+chosen a connection of their own. Unverifying or removing the domain unbinds it at the next
+registry check, and the gatekeeper's per-client checks are unchanged.

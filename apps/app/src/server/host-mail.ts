@@ -1,5 +1,7 @@
 // The host's own mail (ADRs 0419, 0455, 0456), on the one connection a human admin chose for it
-// (`customer.settings` `emailConnectionId`), sent by the system user, never by a staff member.
+// (`customer.settings` `emailConnectionId`), sent by the system user, never by a staff member. With
+// none chosen, on a host of many clients, the host's built-in mail: `no-reply@` the sender domain
+// the operator verified for the client (ADR 0990), which the runner keeps.
 //
 // - Sign-in codes, staff and customer: `signInMailCall`, the host's `callAsHost` with purpose
 //   `sign-in`, so the gatekeeper gives the send its sign-in kind. They are ready only while that
@@ -12,6 +14,7 @@ import {
   customerCodeTarget,
   type HostMail,
   hostMailCall,
+  loadHostMailSender,
   parseFloor,
   practitionerInviteEmail,
   STAFF_MAIL_ORIGIN,
@@ -38,8 +41,13 @@ type MailEnv = OperationsEnv & {
 
 /** Null when sign-in codes go out at once now, or why not, for an admin to act on. */
 export async function signInMailProblem(env: MailEnv): Promise<string | null> {
-  if (!integrationRuntimeFor(env)) return "the integration host is not bound";
-  const state = await signInMailState(createCrmDb(env.DB).query, parseFloor(env.APPROVAL_FLOOR));
+  const runtime = integrationRuntimeFor(env);
+  if (!runtime) return "the integration host is not bound";
+  const state = await signInMailState(
+    createCrmDb(env.DB).query,
+    parseFloor(env.APPROVAL_FLOOR),
+    await loadHostMailSender(runtime),
+  );
   return state.problem;
 }
 
@@ -54,10 +62,13 @@ export async function sendSignInCode(
   audience: "customer" | "staff" | "practitioner",
   message: { to: string; code: string },
 ): Promise<void> {
-  const target = await customerCodeTarget(createCrmDb(env.DB).query);
-  if ("problem" in target) throw new Error(target.problem);
   const runtime = integrationRuntimeFor(env);
   if (!runtime) throw new Error("The integration host is not bound");
+  const target = await customerCodeTarget(
+    createCrmDb(env.DB).query,
+    await loadHostMailSender(runtime),
+  );
+  if ("problem" in target) throw new Error(target.problem);
   const call = signInMailCall(
     runtime,
     audience === "customer" ? CUSTOMER_MAIL_ORIGIN.automationId : STAFF_MAIL_ORIGIN.automationId,
@@ -105,9 +116,13 @@ export function hostMailFor(env: MailEnv, requestOrigin: string | undefined): Ho
     sendSignInCode: (message) => sendSignInCode(env, "staff", message),
     async sendPractitionerInvite({ to, invitedBy, discipline }) {
       try {
-        const target = await customerCodeTarget(createCrmDb(env.DB).query);
         const runtime = integrationRuntimeFor(env);
-        if ("problem" in target || !runtime) return "not_sent";
+        if (!runtime) return "not_sent";
+        const target = await customerCodeTarget(
+          createCrmDb(env.DB).query,
+          await loadHostMailSender(runtime),
+        );
+        if ("problem" in target) return "not_sent";
         const call = hostMailCall(
           runtime,
           `${invitedBy} invited a practitioner`,
@@ -133,9 +148,13 @@ export function hostMailFor(env: MailEnv, requestOrigin: string | undefined): Ho
     },
     async sendStaffInvite({ to, invitedBy }) {
       try {
-        const target = await customerCodeTarget(createCrmDb(env.DB).query);
         const runtime = integrationRuntimeFor(env);
-        if ("problem" in target || !runtime || !appOrigin) return "not_sent";
+        if (!runtime || !appOrigin) return "not_sent";
+        const target = await customerCodeTarget(
+          createCrmDb(env.DB).query,
+          await loadHostMailSender(runtime),
+        );
+        if ("problem" in target) return "not_sent";
         const call = hostMailCall(
           runtime,
           `${invitedBy} invited a staff member`,

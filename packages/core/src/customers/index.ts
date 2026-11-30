@@ -6,6 +6,7 @@ export * from "./attention.ts";
 export * from "./code-email.ts";
 export * from "./email-change.ts";
 export * from "./erase-requests.ts";
+export * from "./host-mail.ts";
 export * from "./limits.ts";
 export * from "./merge.ts";
 export * from "./plan-on-sale.ts";

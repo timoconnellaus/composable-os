@@ -71,7 +71,15 @@ describe("the sign-up setting", () => {
       attentionDays: 7,
       emailConnectionId: null,
       // Nothing to send sign-in codes through yet (ADR 0456).
-      signInMail: { kind: null, autoApproved: false, ready: false, problem: expect.any(String) },
+      signInMail: {
+        kind: null,
+        autoApproved: false,
+        byHost: false,
+        ready: false,
+        problem: expect.any(String),
+      },
+      // A single-client deployment has no built-in mail (ADR 0990).
+      hostMail: null,
       planOnSale: false,
     });
     await env.DB.prepare(

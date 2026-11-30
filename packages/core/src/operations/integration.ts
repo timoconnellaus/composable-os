@@ -8,6 +8,9 @@ import type { CoreDatabase, CoreIntegrationConnectionTable } from "@composable-o
 import type { Kysely, Selectable } from "kysely";
 import { z } from "zod";
 import { revokeBindingsPlan } from "../automations/bindings.ts";
+import { loadHostMailSender } from "../customers/host-mail.ts";
+import { loadCustomerEmailConnection } from "../customers/settings.ts";
+import { SIGN_IN_MAIL_TAGS, signInKindApplies } from "../customers/sign-in-mail.ts";
 import { ForbiddenError, NotFoundError, OperationError, ValidationError } from "../errors.ts";
 import { newId } from "../ids.ts";
 import {
@@ -1015,6 +1018,11 @@ const kindSchema = z.object({
   label: z.string(),
   autoApprovable: z.boolean(),
   autoApprove: z.boolean(),
+  /**
+   * On only by the host's default (ADR 0990): the sign-in kind of a host of many clients' built-in
+   * mail, while it is the host's mail and no admin has set the switch.
+   */
+  byHost: z.boolean(),
   firstSeenAt: z.string(),
   updatedAt: z.string(),
 });
@@ -1037,16 +1045,31 @@ export const outboundKinds = defineOperation({
       .orderBy("vendor")
       .orderBy("tag")
       .execute();
+    // The host's built-in mail (ADR 0990): while it is the host's mail, its sign-in kind applies
+    // by the host's default until an admin sets it, and the list says so.
+    const builtIn =
+      rows.some((r) => SIGN_IN_MAIL_TAGS.has(r.tag)) &&
+      (await loadCustomerEmailConnection(ctx.db)) === null
+        ? await loadHostMailSender(ctx.integrations)
+        : null;
     return {
-      items: rows.map((r) => ({
-        tag: r.tag,
-        vendor: r.vendor,
-        label: r.label,
-        autoApprovable: r.auto_approvable === 1,
-        autoApprove: r.auto_approve === 1,
-        firstSeenAt: r.first_seen_at,
-        updatedAt: r.updated_at,
-      })),
+      items: rows.map((r) => {
+        const byHost =
+          builtIn?.address != null &&
+          r.vendor === "email-send" &&
+          SIGN_IN_MAIL_TAGS.has(r.tag) &&
+          signInKindApplies(r, true).byHost;
+        return {
+          tag: r.tag,
+          vendor: r.vendor,
+          label: r.label,
+          autoApprovable: r.auto_approvable === 1,
+          autoApprove: r.auto_approve === 1 || byHost,
+          byHost,
+          firstSeenAt: r.first_seen_at,
+          updatedAt: r.updated_at,
+        };
+      }),
     };
   },
 });
@@ -1096,6 +1119,7 @@ export const outboundSetAutoApprove = defineOperation({
       label: row.label,
       autoApprovable: row.auto_approvable === 1,
       autoApprove: input.enabled,
+      byHost: false,
       firstSeenAt: row.first_seen_at,
       updatedAt: ctx.now,
     };

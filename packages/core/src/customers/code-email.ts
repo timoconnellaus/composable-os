@@ -13,6 +13,7 @@ import {
   sendEmail,
 } from "../notifications/channels.ts";
 import { SYSTEM_USER } from "../users.ts";
+import { HOST_MAIL_CONNECTION_ID, type HostMailSender } from "./host-mail.ts";
 import { loadCustomerEmailConnection } from "./settings.ts";
 
 /** The subject and text of a sign-in code email. Plain text; the code is the only variable. */
@@ -28,14 +29,22 @@ export function customerCodeEmail(code: string): { subject: string; text: string
 }
 
 /**
- * Where customer mail (sign-in codes, a declined erase request) is sent from: the connection
- * customer.settings names (stage 23), or why there is none.
+ * Where the host's mail (sign-in codes, invite notices, a declined erase request) is sent from:
+ * the connection a human admin chose (customer.settings, stage 23); with none chosen, on a host of
+ * many clients, its built-in mail (`builtIn`, from `loadHostMailSender`, ADR 0990); or why there
+ * is none.
  */
 export async function customerCodeTarget(
   db: Kysely<CoreDatabase>,
+  builtIn: HostMailSender | null = null,
 ): Promise<{ target: ChannelTarget } | { problem: string }> {
   const connectionId = await loadCustomerEmailConnection(db);
   if (!connectionId) {
+    if (builtIn) {
+      return builtIn.address !== null
+        ? { target: { connectionId: HOST_MAIL_CONNECTION_ID, resource: builtIn.resource } }
+        : { problem: builtIn.problem };
+    }
     return {
       problem:
         "no email connection is chosen for customer mail (an admin sets it in the customer settings)",
@@ -103,8 +112,15 @@ export async function sendCustomerCode(
   }
 }
 
-/** The email telling a person that staff declined to erase them, with the reason. Plain text. */
-export function eraseDeclinedEmail(reason: string): { subject: string; text: string } {
+/**
+ * The email telling a person that staff declined to erase them, with the reason. Plain text.
+ * `replies` false: it goes from an address nobody reads (the built-in mail's no-reply, ADR 0990),
+ * so it does not ask for a reply.
+ */
+export function eraseDeclinedEmail(
+  reason: string,
+  replies = true,
+): { subject: string; text: string } {
   const name = productName(product);
   return {
     subject: `Your ${name} erasure request`,
@@ -112,7 +128,9 @@ export function eraseDeclinedEmail(reason: string): { subject: string; text: str
       `You deleted your ${name} account and asked for your personal data to be erased. ` +
       "We cannot erase all of it, because we must keep a record of it:\n\n" +
       `${reason}\n\n` +
-      "Your account stays closed. Reply to this email if you have a question.",
+      (replies
+        ? "Your account stays closed. Reply to this email if you have a question."
+        : `Your account stays closed. Contact ${name} if you have a question: replies to this email are not read.`),
   };
 }
 
