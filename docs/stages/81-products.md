@@ -411,7 +411,10 @@ shows changes.
 
 Spec proposed (2026-12-01). Each build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — needs: an owner decision — The host: the rename
+- **Step 1** — built — PR #601 — The host: the rename. `HostDefinition`, `defineHost`,
+  `hosts/<id>/host.ts`, `@composable-os/hosts`, `hosts/active`, `COS_HOST`, `--host`; the old
+  flag, variable and export still read for one release with a warning; the wire ids kept; seven
+  stray-name rules. No migration, no ADR beyond 1002
 
 - **Step 2** — not built — needs: step 1 — Products in code
 
