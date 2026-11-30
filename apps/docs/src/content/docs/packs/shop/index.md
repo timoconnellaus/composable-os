@@ -37,7 +37,8 @@ It requires no other pack.
 - **Shipment** (`shop.shipment`): what a paid post or collect order gives staff to do: to pack,
   packed, then sent (with a tracking reference) or ready to collect, then collected.
 - **Supplier**: an Organisation with the Shop's fields: marked a supplier, an account number, an
-  email for orders, a lead time in days and notes.
+  email for orders, a lead time in days and notes. Its page's Supplies tab lists the variants it
+  is the usual supplier of, and links another one to it ("Link a variant").
 
 ## How the pieces fit
 

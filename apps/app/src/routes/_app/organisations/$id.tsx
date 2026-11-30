@@ -201,7 +201,13 @@ function OrganisationRecord({
 
   const timelineContent = () => (
     <>
-      {!deleted && <ActivityComposer onSubmit={composer.log} isPending={composer.isPending} />}
+      {!deleted && (
+        <ActivityComposer
+          onSubmit={composer.log}
+          isPending={composer.isPending}
+          on={{ object: "organisation", id: org.id }}
+        />
+      )}
       <TimelineFilter value={types} onChange={setTypes} />
       <Timeline
         items={timeline.data}

@@ -694,6 +694,8 @@ export const recordViewManifestSchema = z.object({
    * reads (the host then gives it a tab of its own); the check requires it on a record tab.
    */
   tab: z.string().regex(TAB_KEY_RE, TAB_KEY_MESSAGE).optional(),
+  /** A table offers "Link a <record>", setting its relation to this record. */
+  link: z.boolean().optional(),
   order: z.number().int().min(0).max(10_000).default(100),
 });
 export type RecordViewManifest = z.infer<typeof recordViewManifestSchema>;
@@ -3201,6 +3203,11 @@ export function validateManifest(
             `${path}.view.relation`,
             `${entry.view.object}.${entry.view.relation} must be a relation to ${entry.on}`,
           );
+        } else if (entry.link && (relation.many || relation.readOnly)) {
+          contract(
+            `${path}.link`,
+            `link sets ${entry.view.object}.${entry.view.relation}: it must be a single relation a person may set`,
+          );
         }
         for (const key of ["groupBy", "sumField", "dateField", "imageField"] as const) {
           const field = entry.view[key];
@@ -3208,6 +3215,12 @@ export function validateManifest(
             contract(`${path}.view.${key}`, `${entry.view.object} has no field "${field}"`);
           }
         }
+      }
+      if (entry.link && entry.view.type !== "table") {
+        contract(`${path}.link`, "link is offered on a table view only");
+      }
+      if (entry.link && !own) {
+        contract(`${path}.link`, "link sets a relation of one of this extension's own objects");
       }
       if (entry.view.type === "board" && !entry.view.groupBy) {
         contract(`${path}.view.groupBy`, "board views need groupBy");

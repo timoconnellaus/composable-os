@@ -1,7 +1,11 @@
 // Record tabs and side panels that extensions declare (ADR 0058, `recordTabs` / `recordPanels`):
 // each is a view spec of another object, filtered to records whose relation field points at the
 // record being shown, rendered with our own table, board, calendar and gallery components. Which
-// tab each is a section of is record-tabs.tsx's (stage 79 step 10).
+// tab each is a section of is record-tabs.tsx's (stage 79 step 10). A table its pack declares
+// `link` on offers "Link a <record>": search the object's records the person may change
+// (`access.mine`) and point the picked one's relation at this record.
+import { Button } from "@composable-os/ui/components/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@composable-os/ui/components/popover";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import {
   Table,
@@ -11,10 +15,13 @@ import {
   TableHeader,
   TableRow,
 } from "@composable-os/ui/components/table";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
+import { LinkIcon } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import { EmptyState } from "#/components/empty-state";
 import { LoadMoreSentinel } from "#/components/layout/infinite";
+import { type PickedRecord, RecordSearch } from "#/components/record-picker";
 import { BoardView } from "#/components/views/board-view";
 import { CalendarView } from "#/components/views/calendar-view";
 import { GalleryView } from "#/components/views/gallery-view";
@@ -25,6 +32,8 @@ import {
   RecordTitleLink,
   viewKey,
 } from "#/components/views/records";
+import { callOp } from "#/lib/operations";
+import { errorMessage, invalidateOps, useOp } from "#/lib/query";
 import { type ObjectInfo, useObjectInfo } from "#/lib/schema";
 
 type RecordViewsOutput = Awaited<
@@ -32,14 +41,91 @@ type RecordViewsOutput = Awaited<
 >;
 export type RecordView = RecordViewsOutput["tabs"][number];
 
+/**
+ * "Link a <record>": offered when the pack declares `link` on the table, its relation is a single
+ * field and the person may write the object (the host's `access.mine`), searching only the
+ * records they may change.
+ */
+function LinkRecord({
+  info,
+  view,
+  recordId,
+  linked,
+}: {
+  info: ObjectInfo;
+  view: RecordView;
+  recordId: string;
+  linked: readonly string[];
+}) {
+  const client = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const field = info.fields.find((f) => f.name === view.relation);
+  const settable = Boolean(
+    view.link && field && field.fieldType === "relation" && !field.multi && !field.readOnly,
+  );
+  const access = useOp(
+    "access.mine",
+    { operations: [], records: [{ object: info.name, ids: [] }] },
+    { enabled: settable },
+  );
+  if (!field || !settable || !access.data?.records[0]?.create) return null;
+  const noun = info.label.toLowerCase();
+  const changeable = async (hits: PickedRecord[]) => {
+    if (!hits.length) return hits;
+    const mine = await callOp("access.mine", {
+      operations: [],
+      records: [{ object: info.name, ids: hits.map((h) => h.id) }],
+    });
+    const may = new Set(mine.records[0]?.change ?? []);
+    return hits.filter((h) => may.has(h.id));
+  };
+  async function link(hit: PickedRecord) {
+    setOpen(false);
+    try {
+      await callOp("record.update", {
+        object: info.name,
+        id: hit.id,
+        values: { [view.relation]: recordId },
+      });
+      await invalidateOps(client, "record.");
+      toast.success(`${hit.title} linked`);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  }
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button type="button" variant="outline" size="sm">
+          <LinkIcon />
+          Link {/^[aeiou]/.test(noun) ? "an" : "a"} {noun}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-[min(22rem,calc(100vw-2rem))] p-0" align="start">
+        <RecordSearch
+          object={info.name}
+          {...(info.titleField ? { titleField: info.titleField } : {})}
+          exclude={linked}
+          only={changeable}
+          label={`Search for ${noun}`}
+          autoFocus
+          onSelect={link}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 function RecordViewTable({
   info,
   view,
   filter,
+  recordId,
 }: {
   info: ObjectInfo;
   view: RecordView;
   filter: ReturnType<typeof andFilters>;
+  recordId: string;
 }) {
   const spec = view.spec;
   const columns = spec?.type === "table" ? spec.columns : [];
@@ -68,13 +154,21 @@ function RecordViewTable({
     .map((c) => info.fields.find((f) => f.name === c))
     .filter((f): f is NonNullable<typeof f> => Boolean(f) && !f?.internal);
   if (query.isPending) return <Skeleton className="h-32" />;
+  const linking = (
+    <LinkRecord info={info} view={view} recordId={recordId} linked={rows.map((r) => r.id)} />
+  );
   if (!rows.length) {
     return (
-      <EmptyState title={`No ${(info.plural ?? info.label).toLowerCase()} yet`} className="py-8" />
+      <EmptyState
+        title={`No ${(info.plural ?? info.label).toLowerCase()} yet`}
+        action={linking}
+        className="py-8"
+      />
     );
   }
   return (
     <div className="grid gap-2">
+      <div className="flex justify-end">{linking}</div>
       <div className="overflow-x-auto rounded-lg border">
         <Table className="w-full text-sm" aria-label={view.label} data-testid="record-view-table">
           <TableHeader>
@@ -139,7 +233,7 @@ export function RecordViewBody({
   const spec = view.spec;
   switch (spec.type) {
     case "table":
-      return <RecordViewTable info={info} view={view} filter={filter} />;
+      return <RecordViewTable info={info} view={view} filter={filter} recordId={recordId} />;
     case "board":
       return (
         <div className={compact ? "h-80" : "h-[32rem]"}>

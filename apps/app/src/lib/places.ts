@@ -3,7 +3,7 @@
 // a person sees; it only finds which place and tab the current page is.
 import type { MyPlaces } from "@composable-os/core";
 import { useQuery } from "@tanstack/react-query";
-import { useRouteContext } from "@tanstack/react-router";
+import { useRouteContext, useRouterState } from "@tanstack/react-router";
 import {
   BookOpenIcon,
   Building2Icon,
@@ -70,6 +70,26 @@ export const PLACE_ICONS: Readonly<Record<string, LucideIcon>> = {
 
 export function placeIcon(name: string | null): LucideIcon {
   return (name && PLACE_ICONS[name]) || LayoutGridIcon;
+}
+
+/** The place and tab the current page is in (`whereIs`), from the caller's `places.mine`. */
+export function useWhere(): Where | null {
+  const mine = useMyPlaces();
+  const { pathname, search } = useRouterState({ select: (s) => s.location });
+  const view =
+    typeof (search as { view?: unknown }).view === "string"
+      ? (search as { view: string }).view
+      : null;
+  return whereIs(mine.data?.places ?? [], pathname, view);
+}
+
+/**
+ * A list page's title in the business's words: the label its tab has in the preset (the gym's
+ * Shop → "Suppliers" for the organisations list), else the page's own name.
+ */
+export function useTabTitle(fallback: string): string {
+  const here = useWhere();
+  return here?.exact ? here.tab.label : fallback;
 }
 
 /** A route's path and the saved view it names (`?view=`), if any. */

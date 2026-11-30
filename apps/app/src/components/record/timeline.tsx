@@ -3,8 +3,10 @@
 // and the Activity page (the feed across records, with links shown).
 
 import {
-  blankDraft,
+  blankDraftAbout,
   draftForKind,
+  kindsAbout,
+  levelsAbout,
   levelWords,
   missingFromDraft,
   type NoteDraft,
@@ -588,6 +590,11 @@ export interface ActivityComposerProps {
   onSubmit: ((activity: NewActivity, also: RecordRef[]) => Promise<void>) | null;
   isPending?: boolean;
   /**
+   * The record whose timeline this is. A note on anything but a Person is kept to the staff: the
+   * host refuses a client's coaches or sensitive on it (`note_one_person`), so they are not offered.
+   */
+  on: RecordRef;
+  /**
    * Another record the activity can go on as well, offered as a ticked checkbox: a person's
    * current organisation, so a note about them shows on both timelines.
    */
@@ -698,7 +705,7 @@ export function draftToActivity(
   }
 }
 
-export function ActivityComposer({ onSubmit, isPending, alsoOn }: ActivityComposerProps) {
+export function ActivityComposer({ onSubmit, isPending, on, alsoOn }: ActivityComposerProps) {
   const [type, setType] = useState<HumanActivityType>("note");
   const [linkAlso, setLinkAlso] = useState(true);
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
@@ -710,11 +717,13 @@ export function ActivityComposer({ onSubmit, isPending, alsoOn }: ActivityCompos
   // the same draft logic as the note composer block (@composable-os/client). The body of a kind
   // with no template is the composer's own text box.
   const kinds = useOp("note.kinds.list", {}, { enabled: !disabled });
-  const kindList = kinds.data?.items ?? [];
+  const about = [on];
+  const kindList = kindsAbout(kinds.data?.items ?? [], about);
   const [chosen, setChosen] = useState<NoteDraft | null>(null);
   const kind = kindList.find((k) => k.id === chosen?.kindId) ?? kindList[0] ?? null;
+  const levels = kind ? levelsAbout(kind, about) : [];
   const noteDraft: NoteDraft | null = kind
-    ? { ...(chosen?.kindId === kind.id ? chosen : blankDraft(kind)), body: draft.body }
+    ? { ...(chosen?.kindId === kind.id ? chosen : blankDraftAbout(kind, about)), body: draft.body }
     : null;
   const canSubmit = note
     ? kind && noteDraft
@@ -741,7 +750,7 @@ export function ActivityComposer({ onSubmit, isPending, alsoOn }: ActivityCompos
         alsoOn && linkAlso ? [{ object: alsoOn.object, id: alsoOn.id }] : [],
       );
       setDraft(EMPTY_DRAFT);
-      if (kind) setChosen(blankDraft(kind));
+      if (kind) setChosen(blankDraftAbout(kind, about));
       toast.success(`${ACTIVITY_TYPE_LABELS[type]} logged`);
     } catch (error) {
       toast.error(errorMessage(error));
@@ -788,7 +797,15 @@ export function ActivityComposer({ onSubmit, isPending, alsoOn }: ActivityCompos
                   value={kind.id}
                   onValueChange={(id) => {
                     const next = kindList.find((k) => k.id === id);
-                    if (next) setChosen(draftForKind(noteDraft, next));
+                    if (next) {
+                      const moved = draftForKind(noteDraft, next);
+                      const allowed = levelsAbout(next, about);
+                      setChosen(
+                        allowed.includes(moved.level)
+                          ? moved
+                          : { ...moved, level: allowed[0] ?? moved.level },
+                      );
+                    }
                   }}
                   disabled={disabled}
                 >
@@ -804,26 +821,29 @@ export function ActivityComposer({ onSubmit, isPending, alsoOn }: ActivityCompos
                   </SelectContent>
                 </Select>,
               )}
-              {field(
-                "composer-level",
-                "Who can read it",
-                <Select
-                  value={noteDraft.level}
-                  onValueChange={(level) => setChosen({ ...noteDraft, level: level as NoteLevel })}
-                  disabled={disabled}
-                >
-                  <SelectTrigger id="composer-level" size="sm" className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {kind.levels.map((level) => (
-                      <SelectItem key={level} value={level}>
-                        {levelWords(level).label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>,
-              )}
+              {levels.length > 1 &&
+                field(
+                  "composer-level",
+                  "Who can read it",
+                  <Select
+                    value={noteDraft.level}
+                    onValueChange={(level) =>
+                      setChosen({ ...noteDraft, level: level as NoteLevel })
+                    }
+                    disabled={disabled}
+                  >
+                    <SelectTrigger id="composer-level" size="sm" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {levels.map((level) => (
+                        <SelectItem key={level} value={level}>
+                          {levelWords(level).label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>,
+                )}
               {noteDraft.level !== "staff" && (
                 <p className="text-xs text-muted-foreground sm:col-span-2">
                   {levelWords(noteDraft.level).hint}
