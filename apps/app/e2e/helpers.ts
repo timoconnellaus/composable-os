@@ -51,6 +51,10 @@ export async function openScreen(page: Page, group: string, label: string): Prom
   });
   if (isPhone(page)) await page.getByRole("button", { name: "Toggle navigation" }).click();
   await link.click();
+  // Today (`/`) shows a screen of its own, today's checklists, and stays drawn until the opened
+  // screen's page is ready: wait for Today to go, so what follows is the screen that was opened.
+  await page.waitForURL(/\/s\//);
+  await expect(page.getByTestId("today")).toHaveCount(0, { timeout: 30_000 });
   await waitForScreen(page);
 }
 
