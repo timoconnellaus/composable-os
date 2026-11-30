@@ -21,7 +21,7 @@ node packages/create-composable-os/dist/cli.js install
 The CLI asks for a scoped Cloudflare API token, your account and hostname (`workers.dev` or your own
 domain) and the sign-in method, downloads a release, **verifies its sha256 and its GitHub build
 attestation**, then provisions D1, R2 and KV, uploads the Workers, sets secrets, runs migrations and
-prints the URL. Re-running it repairs an install. Update from **Settings → Updates** (with an optional
+prints the URL. Re-running it repairs an install. Update from **Settings → Platform → Updates** (with an optional
 stored token) or with `npx @composable-os/cli upgrade`; roll back from either. Requires Workers Paid.
 
 The Deploy button above is the developer path: it forks the repository and deploys from source.
@@ -32,7 +32,7 @@ token permissions, rollback and the other routes: [`docs/deploying.md`](docs/dep
 
 The CRM never phones home. A deployment sends nothing about itself, its users or its data to us or
 anyone else. The only outbound request it makes on its own is reading the **public GitHub Releases**
-of this repository (cached for an hour) when an admin opens Settings → Updates; the installer and
+of this repository (cached for an hour) when an admin opens Settings → Platform → Updates; the installer and
 `cos upgrade` talk only to the Cloudflare API with your token and to GitHub Releases. AI calls go to
 Workers AI in your own account unless you configure another provider. See ADR 0166.
 

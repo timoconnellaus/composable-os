@@ -32,13 +32,13 @@ there (in your fork) to switch adapter. Everything else is a **secret** on `crm-
 | Name | Kind | Needed when | Purpose |
 | --- | --- | --- | --- |
 | `IDENTITY_PROVIDER` | var | always | `better-auth` (default) or `cloudflare-access` |
-| `AUTH_ALLOW_SIGNUP` | var | Better Auth | `false` (default): only the first user can sign up; everyone else is invited (Settings → Users). `true`: open password and Google sign-up to anyone. Keep it `false` |
+| `AUTH_ALLOW_SIGNUP` | var | Better Auth | `false` (default): only the first user can sign up; everyone else is invited (Settings → People and access → Users and roles). `true`: open password and Google sign-up to anyone. Keep it `false` |
 | `NATIVE_REDIRECT_URIS` | var | optional | The app addresses (`gymapp://signed-in`) a native app's browser-based staff sign-in may hand its code to, exactly, comma separated (ADR 0455), and `http://127.0.0.1/cos-sign-in`, `cos content import`'s door on any port (ADR 0470). `cos deploy` sets both (the app's only with a mobile app); the installer sets the loopback one when unset. The page asks the person to confirm before the code goes (ADR 0457). Empty: `/native/staff-sign-in` is not served |
 | `APPROVAL_FLOOR` | var | optional | Approval-policy floor the org's preset can never loosen (ADR 0011/0018). JSON keyed by actor (`human`, `assistant`, `mcp`, `automation`, `extension` or `*`) then risk class (or `*`), with `auto`, `review`, `deny` or `{"autoUpTo": n, "above": "review"}`. Example: `{"*":{"destructive":"review"}}`. Empty: no floor. Malformed: every operation is refused |
 | `APPROVAL_EXPIRY_DAYS` | var | optional | Days before a pending action (an AI change waiting for approval) expires. Default `7` |
 | `API_ALLOWED_ORIGINS` | var | optional | Origins a browser may call the HTTP surface (`/api/v1`) from, comma separated, such as a client app's site, for its customers and the public only: a staff session from it is refused. Phones and servers send no origin and are not affected. Empty (default): none but the app's own |
 | `DESK_HOSTNAME` | var | for desk signing | The desk origin's hostname, `desk.` before the host's (stage 44 step 6, ADR 0649): the business's enrolled tablet runs there, on the same Worker, which serves it only the tablet's pages and calls. `cos deploy` and the installer set it, and add the hostname as a custom domain, when the host is on a custom domain; empty (workers.dev, a hosted tenant): no desk signing and no enrolled devices. Locally `pnpm dev` sets `desk.localhost` |
-| `DESK_SECRET` | secret | for desk signing | The key enrolment codes, enrolled devices' credentials, desk codes and desk session tokens are kept under (HMAC, ADR 0780). At least 32 random characters, different from every other secret; the installer and `cos deploy` make it once on a custom domain (a host updated only from Settings → Updates gets it at its next `cos deploy`, or by `wrangler secret put DESK_SECRET`). Changing it revokes every enrolled device in effect (their credentials no longer match): enrol them again |
+| `DESK_SECRET` | secret | for desk signing | The key enrolment codes, enrolled devices' credentials, desk codes and desk session tokens are kept under (HMAC, ADR 0780). At least 32 random characters, different from every other secret; the installer and `cos deploy` make it once on a custom domain (a host updated only from Settings → Platform → Updates gets it at its next `cos deploy`, or by `wrangler secret put DESK_SECRET`). Changing it revokes every enrolled device in effect (their credentials no longer match): enrol them again |
 | `CUSTOMER_AUTH_SECRET` | secret | for customers | Signs customer sessions (stage 22). Must differ from `BETTER_AUTH_SECRET`. Unset: no customer session exists, and every caller of the HTTP surface who is not staff is the public |
 | `MCP_ACCESS_TOKEN_TTL` | var | optional | MCP access token lifetime in seconds. Default `3600`; refresh tokens last 30 days |
 | `MCP_RESOURCE` | var | optional | The public `/mcp` URL tokens are bound to, e.g. `https://crm.example.com/mcp`. Default: the request's origin + `/mcp`. Set it when the app answers on several hostnames |
@@ -76,12 +76,12 @@ checks this against Wrangler's own loader. Plain `wrangler dev` on `apps/app` is
 The first user of a deployment (Better Auth sign-up, or the first Cloudflare Access user to load
 the app) becomes its admin; an installed pack's principal is not a user here. On a host of many
 clients only the first admin the operator named, by the setup link (see "A client's first admin"
-under "A host of many clients"). After that, an admin adds people on Settings → Users with an invite
+under "A host of many clients"). After that, an admin adds people on Settings → People and access → Users and roles with an invite
 (ADR 0455): the address, the role, and optionally a pack role or permissions the account holds from
 the start. With Better Auth the person signs in on the sign-in page with "Email me a code"; the
-code, and the invite email, go out from the host's mail connection (also on Settings → Users, the
+code, and the invite email, go out from the host's mail connection (also on Settings → People and access → Users and roles, the
 same one customer codes use), and that connection's sends must be set to apply without review on
-Settings → Integrations. Under Cloudflare Access, add the person to the Access policy: their first
+Settings → Platform → Integrations. Under Cloudflare Access, add the person to the Access policy: their first
 visit makes the account with what the invite says. Without an invite, a first Access visit is a
 member.
 
@@ -191,17 +191,17 @@ on a live host.
 
 Customers sign in at `/api/customer-auth/*` with a code sent by email. It needs
 `CUSTOMER_AUTH_SECRET` (a secret, different from `BETTER_AUTH_SECRET`) and an org email-send
-connection chosen for the host's mail (Settings → Users, "The host's mail"; or
+connection chosen for the host's mail (Settings → People and access → Users and roles, "The host's mail"; or
 `customer.settings.update` `emailConnectionId`). The host sends the codes itself, through that
 connection, as the system user, as its own kind of send, "Send sign-in codes" (`email.signin`,
-ADR 0456). A human admin turns on "Send sign-in codes without review" on Settings → Users (or that
-kind's auto-approval on Settings → Integrations); it needs the Balanced approval policy, and an
+ADR 0456). A human admin turns on "Send sign-in codes without review" on Settings → People and access → Users and roles (or that
+kind's auto-approval on Settings → Platform → Integrations); it needs the Balanced approval policy, and an
 `APPROVAL_FLOOR` that does not review automations' outbound sends. Until all of this holds, a code
 request, customer's or staff member's, answers that sign-in is not set up, and no code is made:
 a code that would wait for review is never sent. Only the host's fixed code email goes out this
 way; every other email still follows the approval policy. `cos deploy` does not turn it on.
 
-Who may sign in as a customer is a human admin's choice on Settings → Users ("Who can sign in as a
+Who may sign in as a customer is a human admin's choice on Settings → People and access → Users and roles ("Who can sign in as a
 customer", `customer.settings.update` `signup`, ADR 0458): **only people you invite** (the
 default), **people you invite and anyone who has bought** (the buyer's address of an order that was
 paid, in full or in part, even if refunded since; a checkout only started does not count), or
@@ -306,7 +306,7 @@ provisioned by name on deploy:
 | cron `* * * * *` | crm-runner | Schedule triggers and the daily date-relative scan |
 
 `pnpm run deploy` and `create-composable-os` create the four queues when they are missing; Workflows need no setup. Queues and Workflows are billed per use (see ADR 0130). The kill switch, the automation
-timezone and the debounce window are in Settings → Automations; only human admins can engage the
+timezone and the debounce window are in Settings → Platform → Automation settings; only human admins can engage the
 kill switch.
 
 Semantic search (ADR 0154) also consumes these events: the queue consumer embeds the records a
@@ -475,7 +475,7 @@ A product with no web app gets neither.
 **What `cos deploy` does not do: sending the codes.** Sign-in codes (customers' and staff's, on the
 web app and in the mobile app) go out only through the host's mail connection, and only once a
 human admin of that environment's host has chosen it and turned on **Send sign-in codes without
-review** for it in Settings → Users. Until then a code request answers `503`
+review** for it in Settings → People and access → Users and roles. Until then a code request answers `503`
 (`sign_in_not_set_up`). It is a human admin's decision, per environment, and no deploy makes it.
 
 **Rotating it** signs every customer out of that environment (their sessions no longer verify):
@@ -494,7 +494,7 @@ the scheme being `mobile.scheme` (default the product's id; per environment,
 (an adopted app's `app.json` must match it). The
 native sign-in routes the app uses are ADR 0455's (`/api/v1/auth/{customer,staff}/code` and
 `/sign-in`, `/api/v1/auth/staff/exchange`, `/api/v1/auth/sign-out`); they answer with tokens and
-never a cookie. Staff need an invite with the role first (Settings → Users).
+never a cookie. Staff need an invite with the role first (Settings → People and access → Users and roles).
 
 ### The mobile app in the phone app stores
 The app's store identity is `mobile.app` in `product.ts` (stage 63, ADR 0900): its name, version,
@@ -533,8 +533,8 @@ environments).
 2. In `product.ts`, set `ALLOWED_SENDER_DOMAINS` to that domain and `INTERNAL_DOMAINS` to the org's
    own, and if you want the binding limited to some addresses, `sendEmail.allowedSenderAddresses`.
 3. `pnpm cos deploy --env <name>`.
-4. As a human admin on the host, Settings → Integrations: enable email sending, create the org
-   connection, then on Settings → Users choose it as the host's mail and turn on "Send sign-in
+4. As a human admin on the host, Settings → Platform → Integrations: enable email sending, create the org
+   connection, then on Settings → People and access → Users and roles choose it as the host's mail and turn on "Send sign-in
    codes without review" (ADR 0456). Staff and customer sign-in codes go out from it, to any
    address; until it is on, sign-in by code says it is not set up. `cos deploy` never does
    this step, in any environment.
@@ -559,14 +559,14 @@ The design is ADR 0429; the platform's own test-mode run is
    and `refund.updated`. Set its signing secret:
    `npx wrangler secret put STRIPE_WEBHOOK_SECRET --name <id>-staging-gatekeeper-payments`.
 4. Take `PAYMENTS_FAKE_PROVIDER` out (or set it `false`) and `pnpm cos deploy --env staging`.
-5. As an admin on the host, Settings → Integrations: enable Payments, create the org connection,
-   add the resource Payment account → Stripe. Settings → Orders: the currency, and under "Sites a
+5. As an admin on the host, Settings → Platform → Integrations: enable Payments, create the org connection,
+   add the resource Payment account → Stripe. Settings → Your business → Order settings: the currency, and under "Sites a
    buyer may come back to" the web app's origin.
 6. Then checks 2 to 11 of the platform runbook, on the web app. Repeat 2 to 5 for live with live
    keys, on `<id>-gatekeeper-payments`.
 7. Tax at checkout (ADR 0479) stays off until the company has set up Stripe Tax in its own
    account (the runbook's "Tax at checkout" part: the head office address and a registration for
-   each place it must collect). Then a human admin turns it on in Settings → Orders. A restricted
+   each place it must collect). Then a human admin turns it on in Settings → Your business → Order settings. A restricted
    key then also needs to create tax locations (for events) and read Checkout Session line items.
 
 ### Publishing to npm
@@ -680,7 +680,7 @@ npx @composable-os/cli install --yes --token "$CF_TOKEN" --account "$CF_ACCOUNT_
 ```
 
 Gatekeepers (integrations, ADR 0169) are optional: add them with `--gatekeepers` (now or on a later
-re-run) and enable them in Settings → Integrations.
+re-run) and enable them in Settings → Platform → Integrations.
 
 `--location oc` asks Cloudflare to create the database and bucket in Oceania where it can: a
 preference, not a guarantee, set at the first install only. See
@@ -694,12 +694,12 @@ creates for you (see [AI Gateway](#ai-gateway)). `--ai-gateway <id>` picks its i
 `--ai-gateway off` skips it, and `--provider-key deepseek=<key>` stores a provider key in it.
 `--model-roles <preset|file|default>` sets this deployment's model roles (see
 [Using DeepSeek for every role](#using-deepseek-for-every-role)).
-`--ai-admin-token <t>` (or `COS_AI_ADMIN_TOKEN`) stores Settings → AI's token as crm-app's
+`--ai-admin-token <t>` (or `COS_AI_ADMIN_TOKEN`) stores Settings → Platform → AI's token as crm-app's
 `CLOUDFLARE_API_TOKEN`.
 
 ## Updates
 
-New releases are listed in **Settings → Updates** (admins), from the public GitHub Releases of this
+New releases are listed in **Settings → Platform → Updates** (admins), from the public GitHub Releases of this
 repository, with their changelogs. Pick the **channel** there: **stable** (default) or **beta**.
 
 Every update runs the same procedure, whether from the app or the CLI (ADR 0164):
@@ -720,7 +720,7 @@ the install token), or `wrangler secret put COS_UPDATE_TOKEN --name crm-app`. Th
 **Preflight** → **Update**. Only human admins can update; every update is audited and listed under
 History.
 
-**From your machine (no stored token):** Settings → Updates shows the command:
+**From your machine (no stored token):** Settings → Platform → Updates shows the command:
 
 ```sh
 npx @composable-os/cli upgrade                  # newest release on the deployment's channel
@@ -747,7 +747,7 @@ Nothing is rejected for you.
 Release note: _Dashboards now count days in your business's time zone._ Until this release every
 dashboard's "today", "last 7 days", "this month" and the other date ranges started at midnight UTC,
 and `:today` in a widget's SQL was the UTC date. They now start at midnight in the time zone set in
-Settings → General (the first-run wizard's), and a day across a change of clocks is 23 or 25
+Settings → Your business → General (the first-run wizard's), and a day across a change of clocks is 23 or 25
 hours. **Every dashboard's figures shift on the day you upgrade** if the business is not on UTC:
 nothing in the data changes, only which day each record is counted on. A deployment with no time
 zone set keeps UTC.
@@ -859,24 +859,24 @@ backfill), new and changed ones by the automation events consumer seconds after 
 | Name | Kind | Purpose |
 | --- | --- | --- |
 | `AI_GATEWAY_ID` | var | Send every model call through this AI Gateway (needed for usage and spend per role, and BYOK). Set by `create-composable-os` and the updater to the gateway they create |
-| `CLOUDFLARE_ACCOUNT_ID` | var | Your account id: AI Gateway's unified endpoint for non-Workers-AI providers (without it they are called directly), and Settings → AI's Cloudflare API calls |
-| `AI_MODEL_ROLES` | var | Deploy-config layer of the registry: JSON, e.g. `{"summarise":{"provider":"openai","model":"gpt-4.1-mini"}}`. Admin overrides in Settings → AI win over it. Set per deployment with `create-composable-os --model-roles` or `COS_AI_MODEL_ROLES` (a preset such as `deepseek-flash`, a JSON file or inline JSON); leave the committed value empty |
+| `CLOUDFLARE_ACCOUNT_ID` | var | Your account id: AI Gateway's unified endpoint for non-Workers-AI providers (without it they are called directly), and Settings → Platform → AI's Cloudflare API calls |
+| `AI_MODEL_ROLES` | var | Deploy-config layer of the registry: JSON, e.g. `{"summarise":{"provider":"openai","model":"gpt-4.1-mini"}}`. Admin overrides in Settings → Platform → AI win over it. Set per deployment with `create-composable-os --model-roles` or `COS_AI_MODEL_ROLES` (a preset such as `deepseek-flash`, a JSON file or inline JSON); leave the committed value empty |
 | `AI_PROVIDERS` | var | Base URL for `openai-compatible`: `{"openai-compatible":{"baseURL":"https://…/v1"}}` |
 | `AI_GATEWAY_BYOK` | var | Providers whose key AI Gateway holds as BYOK, comma-separated, e.g. `deepseek`. Set by `create-composable-os --provider-key`, or `COS_AI_GATEWAY_BYOK` for `pnpm run deploy`. Names only, never keys |
 | `VECTORIZE_DIMENSIONS` | var | The Vectorize index's size. Default `384` |
-| `AI_SECRET_SCRIPTS` | var | Workers that Settings → AI stores provider keys on. Default `crm-app,crm-runner` |
-| `CLOUDFLARE_API_TOKEN` | secret (crm-app) | Settings → AI's token (deploy script: set `COS_AI_ADMIN_TOKEN`). See permissions below |
+| `AI_SECRET_SCRIPTS` | var | Workers that Settings → Platform → AI stores provider keys on. Default `crm-app,crm-runner` |
+| `CLOUDFLARE_API_TOKEN` | secret (crm-app) | Settings → Platform → AI's token (deploy script: set `COS_AI_ADMIN_TOKEN`). See permissions below |
 | `AI_GATEWAY_TOKEN` | secret (both Workers) | The gateway's token (AI Gateway Run and Workers AI Read), sent as `cf-aig-authorization`, and as `Authorization` for Workers AI over REST. Generated by `create-composable-os` and the updater |
 | `AI_GATEWAY_REST` | var | `true` when `AI_GATEWAY_TOKEN` can call Workers AI: Workers AI then goes over REST through the gateway with prompt and response logging off ([ADR 0330](adr/0330-self-hosted-workers-ai-over-rest.md)). Set by `create-composable-os` and the updater; empty keeps Workers AI on the binding |
-| `AI_KEY_OPENAI`, `AI_KEY_GOOGLE`, `AI_KEY_OPENROUTER`, `AI_KEY_DEEPSEEK`, `AI_KEY_ANTHROPIC`, `AI_KEY_CUSTOM` | secrets (both Workers) | Provider keys, when not held by AI Gateway (BYOK, the default with a gateway). Sent as `Authorization: Bearer …`. Set from Settings → AI, or with `wrangler secret put` on both Workers. Never stored in D1 |
-| `AI_KEY_ASSEMBLYAI` | secret (both Workers) | AssemblyAI's key, for the speech roles `transcribe` and `speak` ([ADR 0351](adr/0351-assistant-model-roles.md)). Voice is off until it is set; it does not make text AI "configured". Stored as a secret (AssemblyAI is called directly, not through AI Gateway). Set from Settings → AI or with `wrangler secret put`. Never stored in D1 |
-| `TYPESAFE_API_KEY` | secret (both Workers) | The judge's key (Jev, [ADR 0230](adr/0230-jev-as-the-typed-judge.md)), when AI Gateway does not hold it. `wrangler secret put TYPESAFE_API_KEY` on both Workers, or Add key in Settings → AI's Judge section (needs the Cloudflare API access that provider keys need; [ADR 0234](adr/0234-judge-settings-spend-and-key.md)). Without it and without `JUDGE_BYOK`, the judge is off and nothing changes. Never stored in D1, logged or returned |
+| `AI_KEY_OPENAI`, `AI_KEY_GOOGLE`, `AI_KEY_OPENROUTER`, `AI_KEY_DEEPSEEK`, `AI_KEY_ANTHROPIC`, `AI_KEY_CUSTOM` | secrets (both Workers) | Provider keys, when not held by AI Gateway (BYOK, the default with a gateway). Sent as `Authorization: Bearer …`. Set from Settings → Platform → AI, or with `wrangler secret put` on both Workers. Never stored in D1 |
+| `AI_KEY_ASSEMBLYAI` | secret (both Workers) | AssemblyAI's key, for the speech roles `transcribe` and `speak` ([ADR 0351](adr/0351-assistant-model-roles.md)). Voice is off until it is set; it does not make text AI "configured". Stored as a secret (AssemblyAI is called directly, not through AI Gateway). Set from Settings → Platform → AI or with `wrangler secret put`. Never stored in D1 |
+| `TYPESAFE_API_KEY` | secret (both Workers) | The judge's key (Jev, [ADR 0230](adr/0230-jev-as-the-typed-judge.md)), when AI Gateway does not hold it. `wrangler secret put TYPESAFE_API_KEY` on both Workers, or Add key in Settings → Platform → AI's Judge section (needs the Cloudflare API access that provider keys need; [ADR 0234](adr/0234-judge-settings-spend-and-key.md)). Without it and without `JUDGE_BYOK`, the judge is off and nothing changes. Never stored in D1, logged or returned |
 | `JUDGE_BYOK` | var | `true` when AI Gateway holds TypeSafe's key as BYOK under the custom provider `custom-typesafe` (installs create it, inert without a key). Set by `create-composable-os --provider-key typesafe=…` |
-| `JUDGE_PLACEMENTS` | var | The deploy layer of the judge's placement switches, JSON, e.g. `{"summary.statements":true,"outbound.message":true,"sync.jobChange":true}` to turn on the placements that send record content (off in a fresh install; [ADR 0232](adr/0232-judge-defaults-and-user-decisions.md)). Set it on both Workers: crm-app checks summaries, crm-runner checks outbound messages and synced signatures. Ignored for record-content placements on a hosted deployment Admins override it in Settings → AI. TypeSafe processes in the US with zero retention only on request: ask for it before turning record-content placements on for anyone else's data |
+| `JUDGE_PLACEMENTS` | var | The deploy layer of the judge's placement switches, JSON, e.g. `{"summary.statements":true,"outbound.message":true,"sync.jobChange":true}` to turn on the placements that send record content (off in a fresh install; [ADR 0232](adr/0232-judge-defaults-and-user-decisions.md)). Set it on both Workers: crm-app checks summaries, crm-runner checks outbound messages and synced signatures. Ignored for record-content placements on a hosted deployment Admins override it in Settings → Platform → AI. TypeSafe processes in the US with zero retention only on request: ask for it before turning record-content placements on for anyone else's data |
 | `AI_FAKE_VOICE` | var | Local development and e2e only (`.dev.vars`): stand-in speech providers, with no key and no network. Wins over `AI_KEY_ASSEMBLYAI`. Never set it in production |
 | `AI_FAKE_MODEL` | var | Local development and e2e only (`.dev.vars`): deterministic stand-ins for every role and in-memory vectors when there is no `ai` binding. Never set it in production |
 
-**Settings → AI's API token** (`CLOUDFLARE_API_TOKEN` on crm-app). Create a custom token scoped
+**Settings → Platform → AI's API token** (`CLOUDFLARE_API_TOKEN` on crm-app). Create a custom token scoped
 to your account with:
 
 - Account → **AI Gateway → Edit** and Account → **Secrets Store → Edit**: store keys in AI Gateway
@@ -885,7 +885,7 @@ to your account with:
   creates a new version of crm-app and crm-runner with the secret);
 - Account → **AI Gateway → Read**: usage and spend per role.
 
-Leave it unset and Settings → AI shows these instructions instead of the key form; keys can still
+Leave it unset and Settings → Platform → AI shows these instructions instead of the key form; keys can still
 be set with `wrangler secret put AI_KEY_OPENAI --name crm-app` (and `--name crm-runner`).
 No role defaults to a third-party provider: every shipped default is a Workers AI model, so a
 deployment needs no third-party key.
@@ -893,7 +893,7 @@ deployment needs no third-party key.
 ### AI Gateway
 
 All AI calls go through AI Gateway by default (ADR 0180), and provider keys are stored there as
-BYOK. With AI on, `create-composable-os` (install and re-run), `cos upgrade` and Settings → Updates each
+BYOK. With AI on, `create-composable-os` (install and re-run), `cos upgrade` and Settings → Platform → Updates each
 check the following and create whatever is missing:
 
 - **A gateway per deployment**, named after the install (`crm` for `crm-app`; `--ai-gateway <id>`
@@ -909,7 +909,7 @@ check the following and create whatever is missing:
   one is deployed. Other providers send it as `cf-aig-authorization`.
 - **`AI_GATEWAY_REST=true`** on both, once the token can call Workers AI (ADR 0330). Workers AI
   (the default for every role) then goes over REST through the gateway with prompt and response
-  logging off. Metadata, tokens and cost are still logged, so Settings → AI's usage works.
+  logging off. Metadata, tokens and cost are still logged, so Settings → Platform → AI's usage works.
 
 **How calls are routed** (ADR 0203, ADR 0330). Workers AI, with `AI_GATEWAY_REST`:
 `https://api.cloudflare.com/client/v4/accounts/<account>/ai/v1/chat/completions` (and
@@ -944,7 +944,7 @@ npx @composable-os/cli install --provider-key openai=<OPENAI_API_KEY>
 ```
 
 This also adds the provider to `AI_GATEWAY_BYOK` on both Workers, so the model registry knows the
-gateway holds its key. You can also add a key later in **Settings → AI** (it stores keys in the
+gateway holds its key. You can also add a key later in **Settings → Platform → AI** (it stores keys in the
 gateway by default, the same way, and records the provider itself), or in the dashboard (AI
 Gateway → your gateway → Provider keys). In the dashboard case, also add the provider to
 `AI_GATEWAY_BYOK`. A key is replaced, never
@@ -961,7 +961,7 @@ calls `setGatewayProviderKey(accountId, gatewayId, provider, key)` on `@composab
 
 The slug is lowercase, without the `custom-` prefix, and the base URL is the API root (`https://`
 only): the gateway appends the request path to it. It is called as `custom-<slug>`, and
-`--provider-key example-llm=<key>` stores its key under that name, and so does Settings → AI's key
+`--provider-key example-llm=<key>` stores its key under that name, and so does Settings → Platform → AI's key
 form (provider "AI Gateway custom provider", slug `example-llm`). You can also create one by hand
 in the dashboard (AI Gateway → Custom providers). In the model registry a role names it with the
 provider `custom` and the gateway's model id, `custom-<slug>/<model>`, and declares the model's
@@ -1014,14 +1014,14 @@ release's Workers do not know the `deepseek` provider and ignore the preset.
    - stores the key in the deployment's AI Gateway as BYOK, under the built-in `deepseek`
      provider;
    - sets `AI_GATEWAY_BYOK=deepseek` and the preset's `AI_MODEL_ROLES` on crm-app and crm-runner;
-   - records both in the deployment state, so `cos upgrade` and Settings → Updates keep them.
+   - records both in the deployment state, so `cos upgrade` and Settings → Platform → Updates keep them.
 
    The key is never printed or written to D1 or a Worker.
-4. Open **Settings → AI**. Each role except `embed` shows `deepseek-flash` with source
+4. Open **Settings → Platform → AI**. Each role except `embed` shows `deepseek-flash` with source
    "deploy", and DeepSeek shows as ready (BYOK). Press **Test** on a role to check it.
 
 To go back to the shipped defaults, run `npx @composable-os/cli install --model-roles default`. The key stays in
-the gateway until you delete it there. Settings → AI overrides still win role by role, and
+the gateway until you delete it there. Settings → Platform → AI overrides still win role by role, and
 `--model-roles` also takes a JSON file or inline JSON in the same shape as `AI_MODEL_ROLES`. It is
 checked when you run it, and a model a role cannot use fails the command.
 
@@ -1046,7 +1046,7 @@ The deploy script does not create a gateway (ADR 0180), so choose one way to sup
 - **The `review` role is no longer independent.** The policy adjudicator (ADR 0031) is meant to
   judge with a different model from the assistant's. With this preset both are `deepseek-flash`.
   Before you switch the adjudicator from shadow to active, consider overriding `review` in
-  Settings → AI (for example, back to `@cf/openai/gpt-oss-120b`).
+  Settings → Platform → AI (for example, back to `@cf/openai/gpt-oss-120b`).
 - `deepseek-flash` is an alias that tracks DeepSeek's latest Flash model, so its behaviour can
   change under the same name.
 - DeepSeek supports JSON mode but not `json_schema`, tool calls, image input and a
@@ -1152,7 +1152,7 @@ for.
 | `/mcp`, `/oauth/token`, `/oauth/register`, `/.well-known/*` | MCP clients | MCP's own OAuth 2.1 bearer tokens and PKCE codes |
 | `/buy`, `/order/*`, `/_serverFn/*`, `/assets/*` | customers buy on the host's own pages | The guest pages call the surface as the public; an order page needs the order's token; a server function needs a verified staff principal unless it is in a `*.public.ts` file; assets are public |
 | `/f/*` | the Forms pack is installed | A form's own page (stage 29, ADR 0728), for a link or a QR code: public by nature. Its calls go to the HTTP surface through the client-app binding's door, as a customer by their verified cookie or the public, never staff; the form door checks the form is open to them, Turnstile, the fill time and the caps. Never framed or cached, no cookie set |
-| `/form` | the Forms pack is installed (personal links are emailed whatever else the host serves) | A personal link's page (ADR 0723), when Settings → Routine email names the host's own address as the business's site: the 32-byte random token in its address (only its SHA-256 kept) is the only credential, for one Person and one form, used once and only by the send. **Bypass it**: behind Access the token would go into Access's login redirect. Cloudflare's own request logs record the first request's address, token included, when Workers Logs are on, so an account member reading them could see an unused link: turn invocation logs off if that matters (on the host and on the web app's Worker, which serves the same page) |
+| `/form` | the Forms pack is installed (personal links are emailed whatever else the host serves) | A personal link's page (ADR 0723), when Settings → Your business → Routine email names the host's own address as the business's site: the 32-byte random token in its address (only its SHA-256 kept) is the only credential, for one Person and one form, used once and only by the send. **Bypass it**: behind Access the token would go into Access's login redirect. Cloudflare's own request logs record the first request's address, token included, when Workers Logs are on, so an account member reading them could see an unused link: turn invocation logs off if that matters (on the host and on the web app's Worker, which serves the same page) |
 | `/gatekeeper/payments/fake/pay/*` | test environments only | The fake provider's checkout page (`PAYMENTS_FAKE_PROVIDER=true`), never live |
 
 Behind Access: the staff app (every page), `/sign-in`, `/api/auth/*`, the assistant
@@ -1183,7 +1183,7 @@ app's address.
 
 For the button and checkout installs: pull the new release (or merge upstream into your fork) and run
 `pnpm run deploy` again (Workers Builds does this on push). Migrations apply before the new `crm-app`
-is deployed, so `/api/health` reports `upToDate: true` once the deploy finishes. Settings → Updates
+is deployed, so `/api/health` reports `upToDate: true` once the deploy finishes. Settings → Platform → Updates
 says the deployment is from source and does not offer in-app updates.
 
 ## Building a release yourself
@@ -1378,9 +1378,9 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
   does not review automations' outbound sends ("Customer sign-in" above). Everything else it sends
   from there (staff and practitioner invites, a declined erase request) waits for a person's
   approval each time, as the host's ordinary mail does. Nobody can
-  reply to `no-reply@`; Settings → Users says so. A client wanting an address of its own (one that
+  reply to `no-reply@`; Settings → People and access → Users and roles says so. A client wanting an address of its own (one that
   takes replies) connects Email sending with a sender on its verified domain and chooses it as "The
-  host's mail" on Settings → Users; it then turns on "Send sign-in codes without review" for that
+  host's mail" on Settings → People and access → Users and roles; it then turns on "Send sign-in codes without review" for that
   connection itself. Its admin can turn sign-in codes without review off on the built-in mail too.
   Until a domain is verified, a sign-in code request answers 503 `sign_in_not_set_up` and no code
   is made. A client sends only from its own verified domains, never another client's or the fleet's
@@ -1430,7 +1430,7 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
   5. **The admin signs up** at the link, then sets up mail in the app (the sign-in mail steps
      above: the operator's `command=sender-add` with `client` and `sender_domain`, then
      `command=sender-verify` with the same and, for real, `confirm=gyma`; then Settings →
-     Integrations and Settings → Users).
+     Integrations and Settings → People and access → Users and roles).
   6. **Packs, origins and redirects** (`cos client setting`, below): `command=client-setting-set`
      with `client`, `setting_name` and `setting_value`. `COS_PACKS` (only wider) is confirmed by
      `confirm=gyma`; `API_ALLOWED_ORIGINS`, `NATIVE_REDIRECT_URIS` and `APPROVAL_EXPIRY_DAYS`,
@@ -1478,7 +1478,7 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
   one, the client has no preset and its menu is built from its packs' suggested places. A
   single-client deployment takes its `COS_PRESET` var, else its product's `preset` (`crm` for the
   CRM).
-- **Routine mail's reply address** is the client's admin's (Settings → Routine email, "Replies"):
+- **Routine mail's reply address** is the client's admin's (Settings → Your business → Routine email, "Replies"):
   routine email (a booking's confirmation, a reminder) carries it as its Reply-To and still goes on
   its own. A Reply-To from anywhere else makes an email an ordinary send that waits for a person;
   sign-in codes never carry one.
@@ -2011,9 +2011,9 @@ Save a screenshot of each numbered step to `docs/stages/assets/stage-8-manual/NN
 3. Open the printed URL, sign up; the setup wizard opens. Walk every step: organisation (name, logo,
    currency, timezone), AI (check it states the deployment's real models and any missing key), a
    policy preset, skip connect, install sample data. (`02-wizard-*.png`)
-4. Check People and Organisations show the "(sample)" records; remove them from Settings → General. (`03-sample.png`)
+4. Check People and Organisations show the "(sample)" records; remove them from Settings → Your business → General. (`03-sample.png`)
 5. Connect Claude over MCP (`docs/mcp.md`) and create a person from Claude. (`04-mcp.png`)
-6. Settings → Updates: version, channel, changelog; switch to beta and back. (`05-updates.png`)
+6. Settings → Platform → Updates: version, channel, changelog; switch to beta and back. (`05-updates.png`)
 7. When a newer release exists: Preflight, then `npx @composable-os/cli upgrade` (no stored token). (`06-upgrade-cli.png`)
 8. Store a token (`npx @composable-os/cli install --update-token …`), then update or roll back from Settings →
    Updates. (`07-update-app.png`, `08-rollback.png`)
@@ -2044,6 +2044,6 @@ before relying on "no prompts in AI Gateway logs".
    the call still works and logs nothing, but usage for `embed` is missing.
 4. **Usage.** Settings → AI → Usage shows Workers AI calls per role with tokens and cost.
 5. **Upgrade of an older install.** On an install from before ADR 0330, `npx @composable-os/cli install
-   upgrade` (or Settings → Updates) prints `AI_GATEWAY_TOKEN: replaced`; the old token is gone from
+   upgrade` (or Settings → Platform → Updates) prints `AI_GATEWAY_TOKEN: replaced`; the old token is gone from
    the dashboard afterwards and `AI_GATEWAY_REST` is `true` on crm-app and crm-runner.
 6. **`--ai-gateway off`.** Workers AI still answers (binding), and `AI_GATEWAY_REST` is empty.

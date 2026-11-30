@@ -94,8 +94,10 @@ and nothing stronger than the repository shows:
   e2e journey drives them (stage 30 step 7).
 - Staff use packs' own screens on the web in the product's admin (stage 47, ADR 0660): Bookings'
   front desk and class list, Memberships' staff view, Courses' builder, Programs' builder, exercise
-  bank and coach's client view, and Rostering's screens, each listed only for whoever may use it; a
-  fixed-role account (a coach, a rostered cleaner) sees just its screens. The e2e suite drives the
+  bank and coach's client view, and Rostering's screens, each listed only for whoever may use it, in
+  the places of the business's menu (stage 79, ADR 1000); a fixed-role account (a coach, a rostered
+  cleaner) sees just its own places, a coach the preset's coach menu (row 5 and G4 say what it
+  holds). The e2e suite drives the
   desk, the class list (a coach), the roster week, offers and pay through the admin's navigation;
   the Bookings and Rostering lines in row 5 and G4 say so. Checklists on their own (ADR 0651) are
   the Daily checklists pack's two screens, Today's checklists (every staff account, a cleaner's or

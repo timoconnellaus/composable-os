@@ -46,6 +46,18 @@ An extension adds objects, fields, views, tools, automations and dashboards thro
 **pack** is a shipped extension with its headless client hooks and its blocks
 ([ADR 0401](../adr/0401-platform-packs-screens.md)). See [Extensions and packs](extensions.md).
 
+## The admin
+
+The staff admin is a short menu of **places** in the business's words (Today, Classes, Members), each
+holding a few tabs: pack screens, lists and core pages
+([ADR 1000](../adr/1000-places-and-presets-how-a-business-sees-the-admin.md)). Packs suggest a place
+for what they offer; a **preset** per kind of business arranges them, chosen per client by
+`COS_PRESET` (see [Presets](presets.md)). The host decides each person's menu (`places.mine`),
+holding only what they may open, so a coach sees the preset's coach menu and nothing that would
+refuse them. A record page has a few named tabs, each a question about the record, that packs add
+sections to. Settings has three sections: Your business (grouped like the menu), People and access,
+and Platform for admins.
+
 ## Gatekeepers
 
 Extension code runs with no network of its own (`globalOutbound: null`). External access goes

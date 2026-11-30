@@ -68,7 +68,7 @@ the steps are in [docs/deploying.md](https://github.com/timoconnellaus/composabl
   connection for the client's admin to set up; nobody can reply to it. Its sign-in codes go out at
   once (under the Balanced approval policy, where the deployment's approval floor allows); its
   invites and a declined erase request wait for a person's approval each time. A client that wants an address of its own connects Email sending, binds a sender on
-  that domain and chooses it as "The host's mail" on Settings → Users
+  that domain and chooses it as "The host's mail" on Settings → People and access → Users and roles
   ([ADR 0991](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0991-the-hosts-built-in-mail-on-a-host-of-many-clients.md)).
 
   Until a domain is verified a sign-in code request answers 503 `sign_in_not_set_up`. A client sends only from its

@@ -16,6 +16,7 @@
 - [Client apps and blocks](https://docs.composableos.dev/guides/client-apps-and-blocks/): A company's own web and mobile apps, the typed client, and blocks copied with cos add.
 - [Deploying](https://docs.composableos.dev/guides/deploying/): Installing a product, a company's own repository and cos deploy, upgrades and rollback.
 - [Extensions and packs](https://docs.composableos.dev/guides/extensions/): What an extension declares, how a pack is made, and how both are checked.
+- [Presets](https://docs.composableos.dev/guides/presets/): How a preset gives a kind of business its menu, record tabs and Settings, how one is written, and how a client picks it.
 
 ## Packs
 

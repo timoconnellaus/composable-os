@@ -42,7 +42,7 @@ Each operation's actors and each tool's flags are on their reference pages.
 ## Model roles
 
 Code asks for a model **role** (such as `review`), never a model id. A deployment maps roles to
-models in Settings → AI; calls go through AI Gateway.
+models in Settings → Platform → AI; calls go through AI Gateway.
 
 ## MCP and the assistant
 

@@ -61,7 +61,7 @@ gatekeepers.
  GitHub Release: composable-os-crm-X.Y.Z.tar.gz · composable-os-crm-X.Y.Z.manifest.json · SHA256SUMS · build attestation
                     │ downloaded + verified (sha256, attestation, every file vs manifest)
         ┌───────────┴─────────────┐
- npx @composable-os/cli install / cos upgrade    Settings → Updates (self-updater, optional COS_UPDATE_TOKEN)
+ npx @composable-os/cli install / cos upgrade    Settings → Platform → Updates (self-updater, optional COS_UPDATE_TOKEN)
         └───────────┬─────────────┘
           packages/release: Cloudflare REST API (no wrangler) — provision, migrate, stage versions,
           switch all Workers, smoke-check; bookmark + restore for rollback
@@ -341,14 +341,14 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
   [ADR 0749](adr/0749-saved-replies-inbox-categories-and-the-inbox-screens.md)) are core, not pack
   screens: the inbox (`/inbox`, mine, unassigned and all), a conversation (`/inbox/<id>`), saved
   replies (`core_saved_reply`, migration 1051: a staff member's own or shared, fixed slots the
-  host fills) and Settings → Inbox (the categories, in `core_settings` under `inbox`), and a
+  host fills) and Settings → Your business → Inbox settings (the categories, in `core_settings` under `inbox`), and a
   Person's Conversations tab. They show only what the operations return.
 - **Storage retention** ([ADR 0090](adr/0090-storage-retention.md)): D1 stops at 10 GB, so the same
   cron keeps growth bounded. Successful reads by AI, extensions and automations are counted per
   hour (`core_audit_read_counts`) rather than audited row by row. Write audits are kept forever by
   default; an admin can choose 1, 2 or 7 years, and `audit.purge` then deletes older rows through
   a second sanctioned path (purge markers). Run history goes after 30 days (failures 90), decided
-  pending actions are compacted to a summary after 30 days, and Settings → Storage shows the
+  pending actions are compacted to a summary after 30 days, and Settings → Platform → Storage shows the
   database size against the cap.
 - **Extension schema** (`x_<extension>_*` tables): declared in extension code (`defineObject`) and
   reconciled into D1 by the host, additive-first. Core migrations never touch `x_` tables.
@@ -444,14 +444,15 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   `editableOptions` from its picker with `fieldOptions.add`; `docs/ui-rules.md` U4, U5), extension
   fields on core record pages, Settings → Platform → Installed features, set-up objects
   (`navigation: "settings"`, e.g. pipelines) under Settings → Your business, an object's list in the menu only when it suggests a place
-  (`place`, ADR 1000), and Settings → General (the
+  (`place`, ADR 1000), and Settings → Your business → General (the
   base currency, [ADR 0101](adr/0101-base-currency.md)).
 - **Presets** (stage 79, ADR 1000; `packages/presets`): the menu of one kind of business as a
   typed value (`definePreset`): its places in order, each with a label, a lucide icon and its tabs
   (a pack screen `<pack>/<key>`, a list `<pack>.<object>` with an optional saved view, or a core
   page from `CORE_PAGES`), each role's menu by role key, where each pack's settings and set-up
-  lists sit, how a pack's suggested place key maps onto its places (`absorbs`), and the order of
-  record-page tab keys (empty until step 9). `gym` and `crm` ship. `checkPreset` holds a preset
+  lists sit, how a pack's suggested place key maps onto its places (`absorbs`), and the order and
+  labels of record-page tab keys (`recordTabs`). `gym` (an owner's 14 places, a coach's 6) and
+  `crm` ship; [the presets guide](guides/presets.md) says how one is written and chosen. `checkPreset` holds a preset
   to every pack the release carries; the package's tests run it, so a pack that adds a screen or
   list fails CI until each preset that `covers` the pack holds it or names it as left to search.
   A client picks its preset with the client setting `COS_PRESET` (step 4; `currentPreset` in core
@@ -621,7 +622,7 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   email showed. A shipped pack's tool a person runs writes as the host except the values they gave
   it; a runtime extension's tool or automation, a run that used a model or read outside text, and a
   tool called by such a run write as an AI. The daily caps (20 per mailbox, 2,000 for the
-  organisation) are counted where a row is claimed. Each kind has a human admin's switch (Settings →
+  organisation) are counted where a row is claimed. Each kind has a human admin's switch (Settings → Your business →
   Routine email), with the log, kept 12 months by default. A routine email's one Reply-To is the
   business's own reply address a human admin sets there (stage 66 step 9, ADR 0618): the host's
   routine queue names it to the email-send gatekeeper, which gives the routine kind to no other.
@@ -638,7 +639,7 @@ Stage 6a ([ADR 0110](adr/0110-integration-host-per-connection.md) to
   until the business's window ends; the runner's minute cron releases them or marks them
   `expired`. **Host kinds** (`core.<name>`) are declared in core and asked for by host code
   (`sendHostRoutineMessage`) with an occasion, their email sent through the host's email channel
-  (Settings → Notification delivery) on the same routine queue.
+  (the account menu's Notifications → Notification delivery) on the same routine queue.
 - **Texts** ([ADR 0672](adr/0672-the-text-gatekeeper.md),
   [ADR 0673](adr/0673-which-number-is-textable.md), stage 30 step 3): a routine message's text
   goes through `gatekeeper-text`, on the business's own text provider account (one provider
@@ -798,14 +799,15 @@ approval re-runs each action through the pipeline as the original actor, binding
 real ids, and fails an action cleanly if its record changed or was deleted meanwhile. Rejection
 cascades to dependents; pending actions expire after `APPROVAL_EXPIRY_DAYS` (default 7).
 People review in the **Approvals inbox** (`/approvals`: change sets with readable diffs, approve or
-reject whole or per item), with a count in the sidebar and **pending-change badges** on record
+reject whole or per item, in the place holding Approvals: the gym's Today, as "Waiting for you"),
+with a count on that place's menu entry and **pending-change badges** on record
 headers and list rows (`approval.pendingForRecord`). An erase also scrubs pending actions that
 mention the erased record (ADR 0032 amendment).
 
 **Policy adjudicator** (stage 7b, [ADR 0031](adr/0031-policy-adjudicator.md),
 [ADR 0204](adr/0204-policy-adjudicator.md)). Admins set its mode (`off` / `shadow` / `active`,
 core_settings `adjudicator`), a confidence threshold and the **written policy**
-(`core_written_policy`, versioned and hashed) under Settings → Policy adjudicator, all through
+(`core_written_policy`, versioned and hashed) under Settings → Platform → Policy adjudicator, all through
 human-only `adjudicator.*` operations. The pipeline records on each pending action *why* it went to
 review (`review_source`: the preset, the floor, `alwaysReview`, or a pending dependency) and, after
 the review batch commits, calls the context's `onQueued` hook; cos-app's runs the adjudicator in
@@ -869,7 +871,7 @@ production build with no session (CI runs it).
 
 **Staff accounts and invites** ([ADR 0455](adr/0455-staff-invites-and-native-sign-in-by-tokens.md)).
 Sign-up stays closed after the first user (`AUTH_ALLOW_SIGNUP=false`). A human admin invites a
-person by address on Settings → Users (`user.invite`, not on MCP), with the role, pack role and
+person by address on Settings → People and access → Users and roles (`user.invite`, not on MCP), with the role, pack role and
 grants the account will hold. With Better Auth, they accept by signing in with a code the host
 emails to that address (Better Auth's email OTP plugin, two of its routes served); the account is
 made in one insert with what the invite says, and an invite never applies to an account that
@@ -893,7 +895,7 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
 [ADR 0150](adr/0150-model-role-registry-and-ai-sdk.md)). Code asks for a role, never a model.
 
 ```
- operation ── ctx.models.run("summarise", …) ──► registry: shipped (Workers AI) → AI_MODEL_ROLES → Settings → AI
+ operation ── ctx.models.run("summarise", …) ──► registry: shipped (Workers AI) → AI_MODEL_ROLES → Settings → Platform → AI
                                                     │ capability check (tools, JSON, context, vision, embeddings)
                                                     ▼
                                 AI SDK ── @ai-sdk/openai-compatible ── api.cloudflare.com/…/ai/v1 + cf-aig-gateway-id ──► AI Gateway ─► Workers AI
@@ -928,7 +930,7 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   state, and `AI_GATEWAY_BYOK` says which providers' keys the gateway holds
   ([ADR 0192](adr/0192-deepseek-provider-and-model-role-presets.md)). The shipped defaults stay
   on Workers AI.
-- **Settings → AI** (`ai.*` operations, admins): per role provider, model, fallback, capability
+- **Settings → Platform → AI** (`ai.*` operations, admins): per role provider, model, fallback, capability
   badges, a Test button and a warning when `review` shares the assistant's model (ADR 0031);
   provider keys stored as AI Gateway BYOK (the default with a gateway, through
   `CloudflareClient.setGatewayProviderKey`) or as Workers secrets, **never in D1** ([ADR 0151](adr/0151-provider-keys-as-workers-secrets-or-byok.md));
@@ -958,7 +960,7 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   through the control plane over the signed deployment channel
   ([ADR 0250](adr/0250-deployment-to-control-plane-channel.md)), called directly (or through
   their own connected gateway), never billed. Usage is counted in `core_ai_usage` and shown in
-  Settings → AI, split into billed and own-key.
+  Settings → Platform → AI, split into billed and own-key.
 - **Summaries** (`summary.*`, [ADR 0153](adr/0153-ai-summaries.md)): record summaries (people,
   organisations, deals), meeting prep, one-liners for long emails and notes, and change-set
   summaries for approvers. Cached in `core_ai_summary` by a SHA-256 of their facts and the model,
@@ -1078,7 +1080,7 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   `thread.finishTurn` into `core_ai_cache_observation`, `core_ai_compaction_decision` and
   `core_ai_cache_estimate` (migrations 0358 to 0360; observations and decisions kept 180 days by
   the daily cron); an idle alarm or a compaction writes through `ai.recordCacheReview`.
-  `ai.cacheReport` exports it for `pnpm ai:replay-cache`. Settings → AI shows the lifetimes
+  `ai.cacheReport` exports it for `pnpm ai:replay-cache`. Settings → Platform → AI shows the lifetimes
   read-only and the admin rails (`ai.cacheSettings`, `ai.updateCacheRails`).
   In the app (ADR 0030 amendment) the panel is docked on the right of the shell on tablets and
   desktops, beside the page, and stays mounted across page changes; on phones it is a sheet.
@@ -1133,7 +1135,7 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   the user the agent acts for (name and role) in its state; approve only where nothing stops it
   and a rule allows it; if Jev cannot answer, a person decides
   ([ADR 0235](adr/0235-adjudicator-acting-user-and-change-based-policy.md)). Its raw
-  answer is on the verdict row. Settings → AI's Judge section ([ADR 0234](adr/0234-judge-settings-spend-and-key.md))
+  answer is on the verdict row. Settings → Platform → AI's Judge section ([ADR 0234](adr/0234-judge-settings-spend-and-key.md))
   holds the key (a Workers secret, or on a hosted workspace one set through the control plane), a
   Test call, the placement switches, the reviewer, and spend per placement, counted in
   `core_judge_usage` by an upsert in the batch each placement already writes (`widget.shape` and
@@ -1217,7 +1219,7 @@ fakes; switched on by `docs/saas-go-live.md`. Below, `<crm-domain>` is the hoste
   Business / Enterprise. The control plane writes one `core_entitlements` row; the deployment
   enforces users, records and platform AI (`PlanLimitError`). Self-hosted: no row, no limits.
 - **Support grants** ([ADR 0212](adr/0212-customer-approved-support-grants.md)): requested by
-  staff, approved by the customer's admin in Settings → Support access, time-limited, a dedicated
+  staff, approved by the customer's admin in Settings → People and access → Support access, time-limited, a dedicated
   support user, audited on both sides; entry by an Ed25519-signed token (`/support/enter`).
 - **AI billing** ([ADR 0213](adr/0213-ai-usage-billing.md) and its amendment) from the shared
   platform gateway's logs, filtered by tenant tag (`crm-platform`, created by provisioning with
@@ -1455,7 +1457,7 @@ As built (stage 22; ADRs [0410](adr/0410-the-seams-first-door-as-built.md),
   and creates an erase request with a due date for staff, who erase the person or decline with a
   reason; admins are told what was left (`customers/account-delete.ts`).
   (`core_erase_request`, migration 0402; due after `customer.settings` `eraseDueDays`, default
-  30; `eraseRequest.list` / `eraseRequest.decline`, shown under Settings → Storage; the daily
+  30; `eraseRequest.list` / `eraseRequest.decline`, shown under Settings → Platform → Storage; the daily
   maintenance cron reminds admins once a day about an overdue one.)
 - **Erase and merge:** `person.erase` deletes the person's customer account, its sessions,
   sign-in codes and address changes, invites for their addresses and their erase requests, and
@@ -1966,7 +1968,7 @@ window, one statement per declaring object.
 `packages/core/src/checklists/`, `operations/checklist.ts`, migration 0815): a platform piece any
 pack composes. Templates (`core_checklist`, `core_checklist_step`) are read by every staff account
 and written with `checklists:write` (a grantable core permission; an AI's save waits for a person
-who holds it); Settings → Checklists is their admin screen. A `checklist` field names an active
+who holds it); Settings → Your business → Checklists is their admin screen. A `checklist` field names an active
 template; an object declares `checklists: { template, who, opens, closes, live }` (shipped packs and
 the org's own only), as Rostering's duty shift does through `duty.checklist`. Each live record with a
 template gets one **run** (`core_checklist_run`), its steps copied as they were, made by the minute
@@ -2216,7 +2218,7 @@ migration 1010's trigger fails it when it is already used or expired, so of two 
 commits. Every refusal is one answer; opening a link uses nothing; `link` is redacted from the audit
 log. Erase deletes links with their Person (the cascade); merge moves them to the survivor. A
 routine kind declaring `receipt: true` (about an intake submission, the form's fields and the
-business's name from Settings → Routine email only) goes to whoever sent the answers: their sign-in
+business's name from Settings → Your business → Routine email only) goes to whoever sent the answers: their sign-in
 address, whoever answered the link (`used_by`: the token's recipient or the signed-in customer),
 or the address they typed, which may carry the public's mark (the amendment to ADR 0590); never for
 staff's answers, spam or an anonymous form; the fourth in a day to one mailbox is kept
@@ -2769,7 +2771,7 @@ then the host ignores `reader` events.
 
 **Tax at checkout** ([ADR 0479](adr/0479-tax-at-checkout.md), `orders/tax.ts`). Prices are
 tax-inclusive. When a human admin has turned it on and the lines' objects declare a product tax
-code (`sellable.tax`, overridable per object in Settings → Orders), `openCheckout` splits the
+code (`sellable.tax`, overridable per object in Settings → Your business → Order settings), `openCheckout` splits the
 payment over the lines in proportion and sends each share with its code, and an event's place,
 to the gatekeeper, which asks Stripe for automatic tax (a performance location for an event).
 The verified payment carries the provider's tax; `applyVerifiedPayment` stores it on the payment,
@@ -3366,7 +3368,8 @@ shell sends a record's page (`/x/<object>/<id>`, a notice's link) to the record 
 it on that object (ADR 0708).
 
 **Places** (stage 79, [ADR 1000](adr/1000-places-and-presets-how-a-business-sees-the-admin.md);
-step 2 of 14 built): a pack offers and suggests, and names no menu section of its own. A screen
+steps 1 to 12 and 14 built, step 13, a client's own words for places and tabs, waits on the
+owner): a pack offers and suggests, and names no menu section of its own. A screen
 and an object's list each suggest a place by a neutral key packs share (`place: { key, order }`:
 `bookings`, `people`, `sales`, `payments`, `courses`, `events`, `shop`, `team`, `equipment`,
 `website`; a domain pack may bring its own, as Programs' `programs`), an object with no place is
@@ -3380,9 +3383,10 @@ the page (`components/places/place-tabs.tsx`, links to today's routes, so URLs d
 list opened on a saved view by `?view=` applies that view), the approvals count on the place
 holding Approvals and the duplicates count on the place holding Duplicates, and no entry for the
 machinery (Assistant: the header's Ask AI; Automations, Trash, System status: their addresses and
-search; Installed features: Settings, all in Settings → Platform from step 11). Until step 12 the
-fixed-role shell still shows one section per suggested place
-(`components/screens/places-nav.tsx`, `placeGroups`), headed by the key's words (`placeLabel`).
+search; Installed features: Settings, all in Settings → Platform). The fixed-role shell draws the
+same places (`PlacesSidebar`, step 12): a coach's are the preset's coach menu, each holding only
+what the role may open and no record list, and the route guard opens only the routes its places
+give.
 
 **Search over places** (stage 79 step 7): the command palette's Navigate group is built from
 `places.mine` (`placeCommands`, `apps/app/src/lib/places.ts`): every place, every tab of a place
@@ -3436,7 +3440,7 @@ tile opens `today.rows` in a sheet, the changes waiting, the notice inbox or the
 host names), then the person's tasks that are overdue or due today (`task.listMine`, ticked with
 undo), the changes waiting (`approval.list`, approved or rejected in place) and today's checklists
 (the Daily checklists screen, for whoever `screens.mine` lists it for). A fixed-role account has
-the numbers and the checklists only, and keeps its screens page when it has neither. No dashboard
+the numbers and the checklists only, and a page of its places when it has neither. No dashboard
 is "Home": dashboards are at `/dashboards`.
 
 **My account** (stage 48, [spec](stages/48-my-account.md)) is base-layer blocks over a base

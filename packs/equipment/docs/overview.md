@@ -71,8 +71,7 @@ It requires no other pack.
 - **Costs** (what an item cost to buy) are read by every staff member.
 
 **In the admin's menu** the pack names no section of its own (ADR 1000): its lists, Equipment and
-Faults, suggest the place `equipment`. The admin's menu shows each suggested place as one section,
-named by the key's words, holding whatever suggests it.
+Faults, suggest the place `equipment`. Where they sit is the client's preset's (the gym's Equipment), each place a few tabs over the routes that exist; with no preset, the menu has one place per suggested key. Its settings and set-up lists are edited in Settings → Your business, under the same place.
 
 ## Main flows
 
