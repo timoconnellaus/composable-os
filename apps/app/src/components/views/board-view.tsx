@@ -449,6 +449,7 @@ export function MissingFieldDialog({
             <Label htmlFor="missing-field">{missing.field.label}</Label>
             <FieldEditor
               id="missing-field"
+              object={info.name}
               field={missing.field}
               value={value}
               onChange={setValue}

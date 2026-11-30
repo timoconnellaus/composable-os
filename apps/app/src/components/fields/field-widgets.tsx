@@ -1,7 +1,9 @@
 // Display and edit widgets for every extension field type (ADR 0023), picked by the field-type
 // registry's widget descriptor (`FIELD_TYPE_REGISTRY[type].widget`) and the field's declared
 // `format` (a clock time, a weekday, an order). Nothing of the machinery shows (U14): a formula
-// shows its value only, a document its summary in words, never its JSON.
+// shows its value only, a document its summary in words, never its JSON. Selects and
+// multi-selects use the option pickers (option-picker.tsx): all options when few, a search when
+// many, and an admin's "Add" (U4, U5).
 
 import { FIELD_TYPE_REGISTRY } from "@composable-os/core/client";
 import { Badge } from "@composable-os/ui/components/badge";
@@ -15,6 +17,8 @@ import {
   SelectValue,
 } from "@composable-os/ui/components/select";
 import { Textarea } from "@composable-os/ui/components/textarea";
+import { useRouteContext } from "@tanstack/react-router";
+import { toast } from "sonner";
 import { HrefLink } from "#/components/href-link";
 import { RecordPicker } from "#/components/record-picker";
 import {
@@ -27,12 +31,13 @@ import {
   timeInputOf,
   WEEKDAY_NAMES,
 } from "#/lib/format";
-import { useOp } from "#/lib/query";
+import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 import { richTextSummary } from "#/lib/rich-text-map";
 import type { FieldInfo } from "#/lib/schema";
 import { recordHref } from "#/lib/schema";
 import { useUserLabel, useUsers } from "#/lib/users-adapter";
 import { ImageFieldEditor } from "./media-picker.tsx";
+import { type AddOption, MultiOptionPicker, SingleOptionPicker } from "./option-picker.tsx";
 import { RichTextEditor } from "./rich-text-editor.tsx";
 import { VideoFieldEditor } from "./video-picker.tsx";
 
@@ -419,6 +424,99 @@ function UserEditor({
   );
 }
 
+interface ChoiceEditorProps {
+  field: FieldInfo;
+  value: unknown;
+  onChange: (value: unknown) => void;
+  multiple: boolean;
+  id?: string;
+  object?: string;
+}
+
+/** A select or multi-select: every option when few, a search when many (U5). */
+function ChoiceEditor(props: ChoiceEditorProps) {
+  if (props.object && props.field.options?.editableOptions) {
+    return <AddableChoiceEditor {...props} object={props.object} />;
+  }
+  return <ChoicePicker {...props} />;
+}
+
+/**
+ * A field whose options the business keeps: an admin (fieldOptions.add needs extensions:manage)
+ * adds a missing one from the picker, and it is picked (U4, U17, U18). The host appends it to the
+ * stored list, so an edit another admin made since this form loaded stays. Others are told who
+ * can add one.
+ */
+function AddableChoiceEditor(props: ChoiceEditorProps & { object: string }) {
+  const { isAdmin } = useRouteContext({ from: "/_app" });
+  const save = useOpMutation("fieldOptions.add", { invalidates: ["schema.", "record."] });
+  const { field, object, multiple, value, onChange } = props;
+  async function add(option: { value: string; label: string }) {
+    let result: Awaited<ReturnType<typeof save.mutateAsync>>;
+    try {
+      result = await save.mutateAsync({ object, field: field.name, label: option.label });
+    } catch (error) {
+      const message = errorMessage(error);
+      toast.error(message);
+      throw new Error(message);
+    }
+    const picked = result.option.value;
+    if (multiple) {
+      const current = Array.isArray(value) ? (value as string[]) : [];
+      onChange(current.includes(picked) ? current : [...current, picked]);
+    } else {
+      onChange(picked);
+    }
+    toast.success(
+      result.added
+        ? `Added “${result.option.label}” to ${field.label}`
+        : `“${result.option.label}” was already in ${field.label}; picked it`,
+    );
+  }
+  return (
+    <ChoicePicker
+      {...props}
+      {...(isAdmin ? { onAdd: add } : { addHint: `An admin can add it to ${field.label}.` })}
+    />
+  );
+}
+
+function ChoicePicker({
+  field,
+  value,
+  onChange,
+  multiple,
+  id,
+  onAdd,
+  addHint,
+}: ChoiceEditorProps & { onAdd?: AddOption; addHint?: string }) {
+  const options = choices(field);
+  if (multiple) {
+    return (
+      <MultiOptionPicker
+        id={id}
+        label={field.label}
+        options={options}
+        value={Array.isArray(value) ? (value as string[]) : []}
+        onChange={onChange}
+        onAdd={onAdd}
+        addHint={addHint}
+      />
+    );
+  }
+  return (
+    <SingleOptionPicker
+      id={id}
+      label={field.label}
+      options={options}
+      value={typeof value === "string" ? value : null}
+      onChange={onChange}
+      onAdd={onAdd}
+      addHint={addHint}
+    />
+  );
+}
+
 function toLocalInput(value: unknown): string {
   if (typeof value !== "string" || !value) return "";
   const date = new Date(value);
@@ -427,17 +525,23 @@ function toLocalInput(value: unknown): string {
   return new Date(date.getTime() - offset).toISOString().slice(0, 16);
 }
 
-/** An input for a writable field. `onChange` receives the API value (null clears). */
+/**
+ * An input for a writable field. `onChange` receives the API value (null clears). `object` is the
+ * record's object: given (a record's form), an admin can add to a field's editable options from
+ * its picker (U4); left out (a rule's condition, a test value), the options are only picked.
+ */
 export function FieldEditor({
   field,
   value,
   onChange,
   id,
+  object,
 }: {
   field: FieldInfo;
   value: unknown;
   onChange: (value: unknown) => void;
   id?: string;
+  object?: string;
 }) {
   const kind = widgetOf(field).edit;
   const text = (v: string) => onChange(v === "" ? null : v);
@@ -525,46 +629,17 @@ export function FieldEditor({
         />
       );
     case "select":
+    case "multiSelect":
       return (
-        <Select
-          value={(value as string | null) ?? NONE}
-          onValueChange={(v) => onChange(v === NONE ? null : v)}
-        >
-          <SelectTrigger id={id} className="w-full">
-            <SelectValue placeholder="None" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NONE}>None</SelectItem>
-            {choices(field).map((c) => (
-              <SelectItem key={c.value} value={c.value}>
-                {c.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <ChoiceEditor
+          field={field}
+          value={value}
+          onChange={onChange}
+          multiple={kind === "multiSelect"}
+          {...(id ? { id } : {})}
+          {...(object ? { object } : {})}
+        />
       );
-    case "multiSelect": {
-      const selected = new Set((value as string[] | null) ?? []);
-      return (
-        <div className="flex flex-wrap gap-3" id={id}>
-          {choices(field).map((c) => (
-            <div key={c.value} className="flex items-center gap-1.5 text-sm">
-              <Checkbox
-                aria-label={c.label}
-                checked={selected.has(c.value)}
-                onCheckedChange={(on) => {
-                  const next = new Set(selected);
-                  if (on) next.add(c.value);
-                  else next.delete(c.value);
-                  onChange(next.size ? [...next] : null);
-                }}
-              />
-              <span aria-hidden>{c.label}</span>
-            </div>
-          ))}
-        </div>
-      );
-    }
     case "relation":
       return (
         <RelationEditor field={field} value={value} onChange={onChange} {...(id ? { id } : {})} />
