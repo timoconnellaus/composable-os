@@ -6,22 +6,22 @@ sidebar:
 editUrl: false
 ---
 
-Screens a shipped pack declares are built into the admin and shown to whoever could call every tool in `opens`. Blocks are the pack's screens for client apps, copied with `cos add`.
+Screens a shipped pack declares are built into the admin and shown to whoever could call every tool in `opens`. A screen suggests the place of the menu it goes in by a key packs share. Blocks are the pack's screens for client apps, copied with `cos add`.
 
 ## Staff screens
 
-| Screen | Label | Block | Navigation | Opens | On a record |
+| Screen | Label | Block | Suggested place | Opens | On a record |
 | --- | --- | --- | --- | --- | --- |
-| `roster` | Roster | [rostering-week](/reference/blocks/rostering-week/) (`RosterWeek`) | Rostering, 10 | [week](/packs/rostering/tools/#week) |   |
-| `myShifts` | My shifts | [rostering-checklist](/reference/blocks/rostering-checklist/) (`MyShiftsWithChecklist`) | Rostering, 20 | [mine](/packs/rostering/tools/#mine), [offer](/packs/rostering/tools/#offer) |   |
-| `offers` | Offers | [rostering-offers](/reference/blocks/rostering-offers/) (`OffersToMe`) | Rostering, 30 | [offers](/packs/rostering/tools/#offers), [take](/packs/rostering/tools/#take) |   |
-| `myTimeOff` | My time off | [rostering-my-availability](/reference/blocks/rostering-my-availability/) (`MyAvailability`) | Rostering, 40 | [myAway](/packs/rostering/tools/#myaway), [away](/packs/rostering/tools/#away) |   |
-| `myCalendar` | My calendar | [rostering-my-calendar](/reference/blocks/rostering-my-calendar/) (`MyCalendar`) | Rostering, 50 | [feed](/packs/rostering/tools/#feed), [feedRotate](/packs/rostering/tools/#feedrotate) |   |
-| `patterns` | Patterns | [rostering-patterns](/reference/blocks/rostering-patterns/) (`Patterns`) | Rostering, 60 | [patterns](/packs/rostering/tools/#patterns), [setPattern](/packs/rostering/tools/#setpattern) |   |
-| `qualifications` | Who may do what | [rostering-qualifications](/reference/blocks/rostering-qualifications/) (`Qualifications`) | Rostering, 70 | [qualifications](/packs/rostering/tools/#qualifications), [qualify](/packs/rostering/tools/#qualify) |   |
-| `timeOff` | Time off | [rostering-away](/reference/blocks/rostering-away/) (`TimeOff`) | Rostering, 80 | [awayList](/packs/rostering/tools/#awaylist), [awayFor](/packs/rostering/tools/#awayfor) |   |
-| `pay` | Pay | [rostering-pay](/reference/blocks/rostering-pay/) (`Pay`) | Rostering, 90 | [periods](/packs/rostering/tools/#periods), [lock](/packs/rostering/tools/#lock) |   |
-| `checklists` | Checklists | [rostering-checklists](/reference/blocks/rostering-checklists/) (`ChecklistRuns`) | Rostering, 85 | [checklistRuns](/packs/rostering/tools/#checklistruns), [checklistCorrect](/packs/rostering/tools/#checklistcorrect) |   |
+| `roster` | Roster | [rostering-week](/reference/blocks/rostering-week/) (`RosterWeek`) | `team`, 10 | [week](/packs/rostering/tools/#week) |   |
+| `myShifts` | My shifts | [rostering-checklist](/reference/blocks/rostering-checklist/) (`MyShiftsWithChecklist`) | `team`, 20 | [mine](/packs/rostering/tools/#mine), [offer](/packs/rostering/tools/#offer) |   |
+| `offers` | Offers | [rostering-offers](/reference/blocks/rostering-offers/) (`OffersToMe`) | `team`, 30 | [offers](/packs/rostering/tools/#offers), [take](/packs/rostering/tools/#take) |   |
+| `myTimeOff` | My time off | [rostering-my-availability](/reference/blocks/rostering-my-availability/) (`MyAvailability`) | `team`, 40 | [myAway](/packs/rostering/tools/#myaway), [away](/packs/rostering/tools/#away) |   |
+| `myCalendar` | My calendar | [rostering-my-calendar](/reference/blocks/rostering-my-calendar/) (`MyCalendar`) | `team`, 50 | [feed](/packs/rostering/tools/#feed), [feedRotate](/packs/rostering/tools/#feedrotate) |   |
+| `patterns` | Patterns | [rostering-patterns](/reference/blocks/rostering-patterns/) (`Patterns`) | `team`, 60 | [patterns](/packs/rostering/tools/#patterns), [setPattern](/packs/rostering/tools/#setpattern) |   |
+| `qualifications` | Who may do what | [rostering-qualifications](/reference/blocks/rostering-qualifications/) (`Qualifications`) | `team`, 70 | [qualifications](/packs/rostering/tools/#qualifications), [qualify](/packs/rostering/tools/#qualify) |   |
+| `timeOff` | Time off | [rostering-away](/reference/blocks/rostering-away/) (`TimeOff`) | `team`, 80 | [awayList](/packs/rostering/tools/#awaylist), [awayFor](/packs/rostering/tools/#awayfor) |   |
+| `pay` | Pay | [rostering-pay](/reference/blocks/rostering-pay/) (`Pay`) | `team`, 90 | [periods](/packs/rostering/tools/#periods), [lock](/packs/rostering/tools/#lock) |   |
+| `checklists` | Checklists | [rostering-checklists](/reference/blocks/rostering-checklists/) (`ChecklistRuns`) | `team`, 85 | [checklistRuns](/packs/rostering/tools/#checklistruns), [checklistCorrect](/packs/rostering/tools/#checklistcorrect) |   |
 
 ## Blocks
 

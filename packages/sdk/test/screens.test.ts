@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import {
   defineExtension,
   defineTool,
+  placeLabel,
   screenGateFingerprint,
   toManifest,
   validateManifest,
@@ -53,14 +54,14 @@ const ok = {
   label: "Front desk",
   block: "desk-front",
   export: "FrontDesk",
-  nav: { group: "Desk", order: 10 },
+  place: { key: "frontDesk", order: 10 },
   opens: ["day", "book"],
 };
 
 describe("a pack's screens (ADR 0660)", () => {
   it("a good declaration passes, and the manifest carries it", () => {
     expect(issues({ front: ok })).toEqual([]);
-    const record = { ...ok, nav: undefined, record: { object: "desk.visit", as: "visitId" } };
+    const record = { ...ok, place: undefined, record: { object: "desk.visit", as: "visitId" } };
     expect(
       issues({
         visit: record,
@@ -175,6 +176,52 @@ describe("a pack's screens (ADR 0660)", () => {
     // A tool no gate names, or a description, changes nothing.
     expect(changed((c) => ((c.tools.both as { risk: string }).risk = "write"))).toBe(base);
     expect(changed((c) => (c.description = "Another description"))).toBe(base);
+  });
+
+  // Stage 79, ADR 1000: placement gates nothing, so a host goes on listing a pack's screens
+  // whatever place they are moved to.
+  it("a screen's placement is not part of the gate fingerprint", () => {
+    const m = toManifest(pack({ front: ok }));
+    const base = screenGateFingerprint(m);
+    const placed = (place: unknown) =>
+      screenGateFingerprint(toManifest(pack({ front: { ...ok, place } })));
+    expect(placed({ key: "people", order: 10 })).toBe(base);
+    expect(placed({ key: "frontDesk", order: 90 })).toBe(base);
+    expect(placed(undefined)).toBe(base);
+    // A manifest stored before the change, with `nav`, reads the same too.
+    const stored = structuredClone(m) as unknown as { screens: Record<string, unknown> };
+    stored.screens.front = { ...ok, place: undefined, nav: { group: "Desk", order: 10 } };
+    expect(screenGateFingerprint(stored as never)).toBe(base);
+    // What the gate is judged by still changes it.
+    expect(placed({ key: "frontDesk", order: 10 })).not.toBe(
+      screenGateFingerprint(toManifest(pack({ front: { ...ok, opens: ["day"] } }))),
+    );
+  });
+
+  it("a screen suggests a place by key, and `nav` is refused by name", () => {
+    expect(issues({ front: { ...ok, place: { key: "people" } } })).toEqual([]);
+    const { place: _place, ...unplaced } = ok;
+    expect(issues({ front: { ...unplaced, nav: { group: "Desk", order: 10 } } })).toEqual([
+      "screens.front.nav: `nav` was replaced by `place: { key, order }` (ADR 1000): a screen suggests a place, and no longer names a section of its own",
+    ]);
+    for (const key of ["Front desk", "front-desk", "Desk", ""]) {
+      expect(issues({ front: { ...ok, place: { key } } })).toEqual([
+        "screens.front.place.key: A place key is one camelCase word of letters and digits, starting lowercase (bookings, people)",
+      ]);
+    }
+    // The manifest as a host reads it: a heading of the pack's own is refused, never kept.
+    const raw = {
+      ...toManifest(pack({})),
+      screens: { front: { ...ok, place: { key: "people", group: "Desk" } } },
+    };
+    expect(validateManifest(raw).issues.map((i) => `${i.path}: ${i.message}`)).toEqual([
+      'screens.front.place: Unrecognized key: "group"',
+    ]);
+  });
+
+  it("a place with no name of its own reads as its key's words", () => {
+    expect(placeLabel("people")).toBe("People");
+    expect(placeLabel("frontDesk")).toBe("Front desk");
   });
 
   it("refuses a bad key and fields it does not know", () => {

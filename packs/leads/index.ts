@@ -44,7 +44,7 @@ export default defineExtension({
       description:
         "Inbound interest: a person and/or organisation who may buy, with a status, a source and " +
         "an owner. Converting a lead creates a deal for the same organisation and person.",
-      navigationOrder: 10,
+      place: { key: "sales", order: 10 },
       owner: "owner",
       requireOneOf: [["person", "organisation"]],
       titleDefault: { from: ["person", "organisation"], suffix: " lead" },
@@ -203,6 +203,7 @@ export default defineExtension({
       },
     },
   },
+  settingsPlace: "sales",
   settings: {
     defaultSource: {
       type: "select",

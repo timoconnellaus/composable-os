@@ -30,3 +30,13 @@ version bump: every addition is optional.
 ## Why
 Extensions ship no UI (ADR 0005); declaring tabs as view specs reuses every view type and its
 tests. Settings as typed declarations keep values validated and editable without code.
+
+## Amended 2026-11-30 (stage 79 step 2, [ADR 1000](1000-places-and-presets-how-a-business-sees-the-admin.md))
+- **Settings name their place.** An extension's settings name the place they are about
+  (`settingsPlace`, a place key as an object's or a screen's `place.key`; refused when the
+  extension declares no settings), so that Settings can show them under that place of the
+  business (Your business, stage 79 step 11). Until that step is built they are still edited
+  under Settings → Extensions.
+- **A tab per declaration goes.** ADR 1000 decision 6 (U26) replaces one tab per `recordTabs`
+  entry with a few named tabs that packs add sections to. That is stage 79 steps 9 and 10, not
+  built: `recordTabs` and `recordPanels` are as this ADR describes until then.

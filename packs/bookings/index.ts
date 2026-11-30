@@ -276,6 +276,7 @@ export default defineExtension({
         "A kind of class (Strength, Yoga, Kids): what a series and its classes are of, with its " +
         "booking rules when they differ from the organisation's.",
       navigation: "settings",
+      place: { key: "bookings" },
       // Every signed-in member reads a class type's name and order (a class program assigned to
       // it, a member's timetable); its rules are read through the class by the host.
       signedIn: { read: ["name", "order"] },
@@ -372,6 +373,7 @@ export default defineExtension({
       titleField: "name",
       description: "Where classes are held.",
       navigation: "settings",
+      place: { key: "bookings" },
       fields: {
         name: { type: "text", label: "Name", required: true },
         places: {
@@ -402,6 +404,7 @@ export default defineExtension({
       titleField: "name",
       description: "Who teaches classes. Name, photo and bio are shown on the timetable.",
       navigation: "settings",
+      place: { key: "bookings" },
       fields: {
         name: { type: "text", label: "Name", required: true },
         photo: { type: "url", label: "Photo" },
@@ -427,8 +430,7 @@ export default defineExtension({
       description:
         "One line of the timetable: a class type on chosen weekdays at a local time, from a " +
         "date. The host makes its classes ahead.",
-      navigation: "main",
-      navigationOrder: 31,
+      place: { key: "bookings", order: 31 },
       fields: {
         title: { type: "text", label: "Title" },
         classType: {
@@ -514,8 +516,7 @@ export default defineExtension({
       description:
         "One dated class: made by a series, or a one-off. Members book its places; its record " +
         "page is its list.",
-      navigation: "main",
-      navigationOrder: 30,
+      place: { key: "bookings", order: 30 },
       fields: {
         title: { type: "text", label: "Title" },
         series: {
@@ -656,6 +657,7 @@ export default defineExtension({
         "Dates the gym is closed (holidays): no classes are made on them, and classes already " +
         "made are cancelled (a person confirms when any have bookings).",
       navigation: "settings",
+      place: { key: "bookings" },
       fields: {
         name: { type: "text", label: "Reason", required: true },
         fromDate: { type: "date", label: "From", required: true },
@@ -669,8 +671,7 @@ export default defineExtension({
       titleField: "title",
       titleDefault: { from: ["person"] },
       description: "One person's place in one class.",
-      navigation: "main",
-      navigationOrder: 32,
+      place: { key: "bookings", order: 32 },
       fields: {
         title: { type: "text", label: "Title" },
         class: { type: "relation", label: "Class", to: "bookings.class", required: true },
@@ -1035,6 +1036,7 @@ export default defineExtension({
         "length, buffers, the rooms it may use and its booking rules. Who gives it is a " +
         "qualification, not a list here.",
       navigation: "settings",
+      place: { key: "bookings" },
       fields: {
         title: { type: "text", label: "Title", required: true },
         description: { type: "longText", label: "Description" },
@@ -1144,8 +1146,7 @@ export default defineExtension({
       description:
         "One booked one-to-one session: a client, a coach, a service, a start and an end, and " +
         "the room it takes.",
-      navigation: "main",
-      navigationOrder: 33,
+      place: { key: "bookings", order: 33 },
       fields: {
         title: { type: "text", label: "Title" },
         service: { type: "relation", label: "Service", to: "bookings.service", required: true },
@@ -1618,6 +1619,7 @@ export default defineExtension({
   },
   // The organisation's booking rules, which a class type's own values override. Changed by a
   // person with the extensions permission (Settings → Extensions → Bookings).
+  settingsPlace: "bookings",
   settings: {
     opensDays: {
       type: "number",
@@ -1837,14 +1839,14 @@ export default defineExtension({
       label: "Front desk",
       block: "bookings-desk",
       export: "FrontDesk",
-      nav: { group: "Bookings", order: 10 },
+      place: { key: "bookings", order: 10 },
       opens: ["findPeople", "bookFor"],
     },
     classList: {
       label: "Class list",
       block: "bookings-class-list",
       export: "TodayClassList",
-      nav: { group: "Bookings", order: 20 },
+      place: { key: "bookings", order: 20 },
       opens: ["roster", "markAttended"],
       record: { object: "bookings.class", as: "classId" },
     },

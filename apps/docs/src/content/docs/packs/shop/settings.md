@@ -6,7 +6,7 @@ sidebar:
 editUrl: false
 ---
 
-Settings are typed, edited in Settings → Extensions. A setting that is a person's to change waits for a person when anyone else changes it.
+Settings are typed, edited in Settings → Extensions. They are about the place `shop` of the menu. A setting that is a person's to change waits for a person when anyone else changes it.
 
 | Setting | Type | Label | Default | Limits | Description |
 | --- | --- | --- | --- | --- | --- |

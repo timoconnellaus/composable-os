@@ -86,7 +86,7 @@ test("the owner sets a checklist's days, a member ticks today's off, and the own
     });
     expect(signedIn.ok(), await signedIn.text()).toBe(true);
     const member = await context.newPage();
-    await openScreen(member, "Checklists", "Today's checklists");
+    await openScreen(member, "team", "Today's checklists");
     const card = member.locator(`[data-day-checklist="${id}"]`);
     await expect(card).toContainText(name);
     await expect(card).toHaveAttribute("data-state", "not_started");
@@ -101,7 +101,7 @@ test("the owner sets a checklist's days, a member ticks today's off, and the own
     await expectNoHorizontalScroll(member);
     // How every day went is not a member's: no Checklist history, and its address is not found.
     await expect(
-      member.getByTestId("screens-nav-Checklists").getByRole("link", { name: "Checklist history" }),
+      member.getByTestId("place-nav-team").getByRole("link", { name: "Checklist history" }),
     ).toHaveCount(0);
     await member.goto("/s/dailychecks/history");
     await expect(member.getByTestId("not-found")).toBeVisible();
@@ -110,7 +110,7 @@ test("the owner sets a checklist's days, a member ticks today's off, and the own
   }
 
   // The owner sees the day done, by whom.
-  await openScreen(page, "Checklists", "Checklist history");
+  await openScreen(page, "team", "Checklist history");
   const row = page.locator("[data-history-run]").filter({ hasText: name });
   await expect(row).toHaveAttribute("data-state", "done");
   await expect(row).toContainText(`by ${who}`);

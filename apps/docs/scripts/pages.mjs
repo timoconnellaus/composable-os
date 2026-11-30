@@ -199,7 +199,24 @@ function dataModelPage(id, m, ctx) {
     const facts = [
       ["Plural", cell(o.plural)],
       ["Title field", code(o.titleField)],
-      ["Listed in", cell(o.navigation ?? "main")],
+      [
+        "Listed in",
+        cell(
+          o.navigation === "settings"
+            ? "Settings (a set-up list)"
+            : o.place
+              ? "the menu, in its suggested place"
+              : "no menu: reached by links and search",
+        ),
+      ],
+      ...(o.place
+        ? [
+            [
+              "Suggested place",
+              `${code(o.place.key)}${o.place.order !== undefined ? `, position ${o.place.order}` : ""}`,
+            ],
+          ]
+        : []),
     ];
     if (declared.length) {
       facts.push([
@@ -406,14 +423,16 @@ function permissionsPage(id, m) {
 function screensPage(id, m, ctx) {
   const screens = Object.entries(m.screens ?? {});
   const parts = [
-    "Screens a shipped pack declares are built into the admin and shown to whoever could call every tool in `opens`. Blocks are the pack's screens for client apps, copied with `cos add`.",
+    "Screens a shipped pack declares are built into the admin and shown to whoever could call every tool in `opens`. A screen suggests the place of the menu it goes in by a key packs share. Blocks are the pack's screens for client apps, copied with `cos add`.",
     `## Staff screens\n\n${table(
-      ["Screen", "Label", "Block", "Navigation", "Opens", "On a record"],
+      ["Screen", "Label", "Block", "Suggested place", "Opens", "On a record"],
       screens.map(([k, s]) => [
         code(k),
         cell(s.label),
         `[${s.block}](${blockLink(s.block)}) (${code(s.export)})`,
-        s.nav ? cell(`${s.nav.group}${s.nav.order !== undefined ? `, ${s.nav.order}` : ""}`) : "",
+        s.place
+          ? `${code(s.place.key)}${s.place.order !== undefined ? `, ${s.place.order}` : ""}`
+          : "",
         list(s.opens)
           .map((t) => `[${t}](${toolLink(id, t)})`)
           .join(", ") + (s.writes ? ` writes ${codes(s.writes)}` : ""),
@@ -463,7 +482,10 @@ function messagesPage(_id, m) {
 }
 
 function settingsPage(_id, m) {
-  return `Settings are typed, edited in Settings → Extensions. A setting that is a person's to change waits for a person when anyone else changes it.\n\n${table(
+  const place = m.settingsPlace
+    ? ` They are about the place ${code(m.settingsPlace)} of the menu.`
+    : "";
+  return `Settings are typed, edited in Settings → Extensions.${place} A setting that is a person's to change waits for a person when anyone else changes it.\n\n${table(
     ["Setting", "Type", "Label", "Default", "Limits", "Description"],
     Object.entries(m.settings ?? {}).map(([k, s]) => [
       code(k),

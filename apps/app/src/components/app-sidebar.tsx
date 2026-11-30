@@ -6,7 +6,6 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuBadge,
@@ -15,22 +14,14 @@ import {
   useSidebar,
 } from "@composable-os/ui/components/sidebar";
 import { Link, useRouteContext } from "@tanstack/react-router";
-import {
-  ActivitySquareIcon,
-  BoxIcon,
-  BriefcaseIcon,
-  FolderKanbanIcon,
-  HandshakeIcon,
-  type LucideIcon,
-  TargetIcon,
-} from "lucide-react";
+import { ActivitySquareIcon } from "lucide-react";
 import { MAIN_NAV, type NavItem, navItemShown, SETTINGS_NAV } from "#/lib/nav";
 import { useExtensionObjects } from "#/lib/schema";
 import { usePendingCount } from "./approvals/hooks.ts";
 import { useThreadUnread } from "./assistant/thread-provider.tsx";
 import { useDuplicateCount } from "./duplicates/hooks.ts";
 import { useProductName } from "./product-name.ts";
-import { ScreensNav } from "./screens/screens-nav.tsx";
+import { PlacesNav } from "./screens/places-nav.tsx";
 
 function NavLink({
   item,
@@ -70,48 +61,6 @@ function NavLink({
   );
 }
 
-const OBJECT_ICONS: Record<string, LucideIcon> = {
-  "folder-kanban": FolderKanbanIcon,
-  briefcase: BriefcaseIcon,
-  handshake: HandshakeIcon,
-  target: TargetIcon,
-};
-
-/** Extension objects (from the field registry), each with a generic list page. */
-function ExtensionObjectsNav() {
-  const { setOpenMobile } = useSidebar();
-  const objects = useExtensionObjects().filter((o) => o.navigation === "main");
-  if (!objects.length) return null;
-  return (
-    <SidebarGroup>
-      <SidebarGroupLabel>Extensions</SidebarGroupLabel>
-      <SidebarGroupContent>
-        <SidebarMenu>
-          {objects.map((object) => {
-            const Icon = (object.icon && OBJECT_ICONS[object.icon]) || BoxIcon;
-            const label = object.plural ?? object.label;
-            return (
-              <SidebarMenuItem key={object.name}>
-                <SidebarMenuButton asChild tooltip={label}>
-                  <Link
-                    to="/x/$object"
-                    params={{ object: object.name }}
-                    activeProps={{ "data-active": true, "aria-current": "page" }}
-                    onClick={() => setOpenMobile(false)}
-                  >
-                    <Icon />
-                    <span>{label}</span>
-                  </Link>
-                </SidebarMenuButton>
-              </SidebarMenuItem>
-            );
-          })}
-        </SidebarMenu>
-      </SidebarGroupContent>
-    </SidebarGroup>
-  );
-}
-
 export function AppSidebar() {
   const productName = useProductName();
   const { setOpenMobile } = useSidebar();
@@ -120,6 +69,7 @@ export function AppSidebar() {
   const unread = useThreadUnread().unread;
   const { navPermissions } = useRouteContext({ from: "/_app" });
   const nav = MAIN_NAV.filter((item) => navItemShown(item, navPermissions));
+  const lists = useExtensionObjects();
   return (
     <Sidebar
       aria-label="Main navigation"
@@ -160,9 +110,8 @@ export function AppSidebar() {
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
-        <ExtensionObjectsNav />
-        {/* The shipped packs' screens this person may open (stage 47). */}
-        <ScreensNav />
+        {/* What the installed packs offer, by the place each suggests (stage 79, ADR 1000). */}
+        <PlacesNav lists={lists} />
       </SidebarContent>
       <SidebarFooter>
         <SidebarMenu>

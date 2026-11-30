@@ -57,8 +57,7 @@ export default defineExtension({
       description:
         "Questions the business asks, published as versions: an enquiry, a sign-up, a survey, " +
         "feedback or a staff report. People answer the version last published.",
-      navigation: "main",
-      navigationOrder: 40,
+      place: { key: "website", order: 40 },
       fields: {
         title: { type: "text", label: "Title", required: true },
         slug: {
@@ -211,8 +210,7 @@ export default defineExtension({
       description:
         "One set of answers to one version of a form, made only by the answers someone sends " +
         "(or staff enter). Read by staff only, never by the person who sent it.",
-      navigation: "main",
-      navigationOrder: 41,
+      place: { key: "website", order: 41 },
       owner: "owner",
       fields: {
         title: {
@@ -407,6 +405,7 @@ export default defineExtension({
       order: 10,
     },
   },
+  settingsPlace: "website",
   settings: {
     // The door's hourly cap across every form (ADR 0722): an abuse setting, a person's to change.
     hourlyCap: {

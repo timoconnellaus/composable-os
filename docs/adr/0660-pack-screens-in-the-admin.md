@@ -216,3 +216,18 @@ page does (the route still takes ids only and renders only a listed screen). The
 shell's layout sends a record's page (`/x/<object>/<id>`, what the host's notices link to) to the
 record screen `screens.mine` lists for the account on that object, before answering "not found":
 Knowledge's reader for a procedure, Bookings' Class list for a class.
+
+**Amended 2026-11-30** (stage 79 step 2, [ADR 1000](1000-places-and-presets-how-a-business-sees-the-admin.md)):
+a screen no longer names a section of its own. `nav: { group, order }` is replaced by
+`place: { key, order? }`: the screen suggests a place by a neutral key that packs share (as an
+object's list does, ADR 0100 amended), and the contract check refuses `nav` with what replaced it.
+A screen with no `place` is reached from a record or a link, as one with no `nav` was. Where a
+screen is placed is no longer part of the gate fingerprint (`screenGateFingerprint`): placement
+gates nothing, so moving a screen never makes a host stop listing a pack's screens, and a
+manifest stored with `nav` gives the string the build gives. `screens.mine` gives each screen's
+`place` (`{ key, order }` or null) and still gives `nav`, derived from it (the place's name as the
+group), for a client compiled before this (ADR 0417). Core's Sign at the desk suggests `people`.
+Until the menu is read from a preset (`places.mine`, stage 79 steps 5 and 6), the admin's menu and
+the fixed-role shell show one section per suggested place, headed by the key's words and holding
+the screens and the lists that suggest it; the "Extensions" heading and the packs' own headings
+are gone.

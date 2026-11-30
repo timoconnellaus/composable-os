@@ -16,7 +16,8 @@ Money off: a percentage, an amount or a set price, on what it covers, for whom, 
 | --- | --- |
 | Plural | Discounts |
 | Title field | `name` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `payments`, position 30 |
 | Behaviours | [`states`](/reference/behaviours/#states), [`discount`](/reference/behaviours/#discount) |
 | Indexes | `state`; `automatic, state` |
 
@@ -137,7 +138,7 @@ One of a batch of codes made for a discount, each good for a set number of order
 | --- | --- |
 | Plural | Single-use codes |
 | Title field | `label` |
-| Listed in | none |
+| Listed in | no menu: reached by links and search |
 | Indexes | `discount, batch` |
 
 ### Fields

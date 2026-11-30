@@ -279,6 +279,29 @@ const ackNotice = z
   })
   .strict();
 
+/** A place key (ADR 1000): one camelCase word, as a screen's key. */
+export const PLACE_KEY_RE = /^[a-z][a-zA-Z0-9]{0,39}$/;
+const PLACE_KEY_MESSAGE =
+  "A place key is one camelCase word of letters and digits, starting lowercase (bookings, people)";
+
+/** Where a screen or a list is suggested for (ADR 1000): see `PlaceSuggestion`. */
+export const placeManifestSchema = z
+  .object({
+    key: z.string().regex(PLACE_KEY_RE, PLACE_KEY_MESSAGE),
+    order: z.number().int().min(0).max(10_000).optional(),
+  })
+  .strict();
+export type PlaceManifest = z.infer<typeof placeManifestSchema>;
+
+/**
+ * A place's name when nothing gives it one (no preset, or a key the preset does not hold): the
+ * key's words, the first capitalised. `people` reads "People", `frontOfHouse` "Front of house".
+ */
+export function placeLabel(key: string): string {
+  const words = key.replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase();
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+}
+
 const objectManifestSchema = z.object({
   label: z.string().min(1).max(100),
   plural: z.string().min(1).max(100),
@@ -287,7 +310,16 @@ const objectManifestSchema = z.object({
   description: z.string().max(1000).optional(),
   renamedFrom: z.string().max(40).optional(),
   fields: z.record(z.string(), fieldManifestSchema),
-  navigation: z.enum(["main", "settings", "none"]).optional(),
+  place: placeManifestSchema.optional(),
+  navigation: z
+    .enum(["settings", "none"], {
+      // A manifest written before ADR 1000 is told what replaced the sidebar's default.
+      error: (issue) =>
+        issue.input === "main"
+          ? '`navigation: "main"` was replaced by `place: { key }` (ADR 1000): an object is in the menu only when it suggests a place'
+          : 'navigation is "settings" or "none"',
+    })
+    .optional(),
   indexes: z
     .array(z.array(z.string().max(40)).min(1).max(4))
     .max(16)
@@ -422,7 +454,9 @@ const objectManifestSchema = z.object({
     })
     .strict()
     .optional(),
-  navigationOrder: z.number().int().min(0).max(10_000).optional(),
+  navigationOrder: z
+    .never({ error: "`navigationOrder` was replaced by `place: { key, order }` (ADR 1000)" })
+    .optional(),
   requireOneOf: z
     .array(z.array(z.string().max(40)).min(2).max(8))
     .max(8)
@@ -641,12 +675,12 @@ export const screenManifestSchema = z
     label: z.string().min(1).max(60),
     block: z.string().min(1).max(80),
     export: z.string().min(1).max(60),
+    place: placeManifestSchema.optional(),
     nav: z
-      .object({
-        group: z.string().min(1).max(40),
-        order: z.number().int().min(0).max(1000).optional(),
+      .never({
+        error:
+          "`nav` was replaced by `place: { key, order }` (ADR 1000): a screen suggests a place, and no longer names a section of its own",
       })
-      .strict()
       .optional(),
     opens: z.array(z.string().max(80)).max(10).default([]),
     writes: z.array(z.string().max(81)).max(10).optional(),
@@ -747,6 +781,8 @@ export const manifestSchema = z.object({
   recordTabs: z.record(z.string(), recordViewManifestSchema).default({}),
   recordPanels: z.record(z.string(), recordViewManifestSchema).default({}),
   settings: z.record(z.string(), settingManifestSchema).default({}),
+  /** The place the settings are about (ADR 1000). */
+  settingsPlace: z.string().regex(PLACE_KEY_RE, PLACE_KEY_MESSAGE).optional(),
   dashboards: z.record(z.string(), dashboardManifestSchema).default({}),
   tools: z.record(z.string(), toolManifestSchema).default({}),
   automations: z.record(z.string(), automationManifestSchema).default({}),
@@ -957,6 +993,7 @@ export function toManifest(extension: Extension): ExtensionManifest {
     dashboards: extension.dashboards ?? {},
     recordTabs: extension.recordTabs ?? {},
     recordPanels: extension.recordPanels ?? {},
+    ...(extension.settingsPlace !== undefined ? { settingsPlace: extension.settingsPlace } : {}),
     settings: Object.fromEntries(
       Object.entries(extension.settings ?? {}).map(([name, setting]) => [
         name,
@@ -1039,11 +1076,13 @@ export function toManifest(extension: Extension): ExtensionManifest {
                 label: screen.label,
                 block: screen.block,
                 export: screen.export,
-                ...(screen.nav
+                // `nav` (before ADR 1000) is carried only so the check can refuse it by name.
+                ...("nav" in screen ? { nav: (screen as { nav?: unknown }).nav } : {}),
+                ...(screen.place
                   ? {
-                      nav: {
-                        group: screen.nav.group,
-                        ...(screen.nav.order !== undefined ? { order: screen.nav.order } : {}),
+                      place: {
+                        key: screen.place.key,
+                        ...(screen.place.order !== undefined ? { order: screen.place.order } : {}),
                       },
                     }
                   : {}),
@@ -3034,6 +3073,23 @@ export function validateManifest(
         contract(`${path}.view.dateField`, "calendar views need dateField");
       }
     }
+  }
+
+  // Places (ADR 1000). An object that is reached by links only names no place, and the place of
+  // an extension's settings needs settings to be about.
+  for (const [name, object] of Object.entries(m.objects)) {
+    if (object.place && object.navigation === "none") {
+      contract(
+        `objects.${name}.place`,
+        'An object with `navigation: "none"` is in no menu: leave out `navigation` to suggest a place',
+      );
+    }
+  }
+  if (m.settingsPlace !== undefined && !Object.keys(m.settings).length) {
+    contract(
+      "settingsPlace",
+      "settingsPlace names the place of this extension's settings: it declares none",
+    );
   }
 
   for (const [name, setting] of Object.entries(m.settings)) {

@@ -8,7 +8,7 @@ editUrl: false
 
 ## screens.mine
 
-The staff screens of the installed packs the signed-in person may open in the admin: each one's pack, key, label, where it sits in the navigation, its route, and the object whose record page shows it as a tab. A screen is listed only when the person could call every tool that gates it. Empty for anyone but a person. Read-only.
+The staff screens of the installed packs the signed-in person may open in the admin: each one's pack, key, label, the place it is suggested for, its route, and the object whose record page shows it as a tab. A screen is listed only when the person could call every tool that gates it. Empty for anyone but a person. Read-only.
 
 |  |  |
 | --- | --- |
@@ -29,6 +29,9 @@ No fields.
 | `screens[].pack` | string | yes |   |   |
 | `screens[].key` | string | yes |   |   |
 | `screens[].label` | string | yes |   |   |
+| `screens[].place` | object or null | yes |   |   |
+| `screens[].place.key` | string | yes |   |   |
+| `screens[].place.order` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `screens[].nav` | object or null | yes |   |   |
 | `screens[].nav.group` | string | yes |   |   |
 | `screens[].nav.order` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |

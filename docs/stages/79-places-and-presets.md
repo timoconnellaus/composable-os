@@ -204,9 +204,9 @@ step 3. Steps 6, 7 and 11 run in parallel after step 5.
 
 Spec agreed (owner, 2026-11-30). Each build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — The notes and the words
+- **Step 1** — built — PR #582 — The notes and the words: dated notes on ADRs 0058, 0100 and 0660; stage 60 step 7 superseded and stage 78 step 9 pointed here; Place, Preset and Tab key in `CONTEXT.md`
 
-- **Step 2** — not built — Places in the contract
+- **Step 2** — built — PR #582 — Places in the contract: `place: { key, order }` on a screen and an object, `settingsPlace`; `nav`, `navigation: "main"` and `navigationOrder` refused by name; placement out of the gate fingerprint; every pack and core's screen declare places; the sidebar grouped by suggested place. No migration, no new ADR
 
 - **Step 3** — not built — needs: step 2 — The preset package and its check
 

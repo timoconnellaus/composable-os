@@ -96,6 +96,8 @@ export interface ObjectDefinitionJson {
   fieldOrder: string[];
   /** Behaviour keys (ADR 0100), as declared. */
   navigation?: "main" | "settings" | "none";
+  /** The place the list is suggested for (ADR 1000). */
+  place?: { key: string; order?: number };
   indexes?: string[][];
   timelineLinks?: string[];
   stages?: StagesManifest;
@@ -174,7 +176,6 @@ export interface ObjectDefinitionJson {
     staffRead?: boolean | undefined;
     staffNames?: (string | { field: string; order: string })[] | undefined;
   };
-  navigationOrder?: number;
   requireOneOf?: string[][];
   titleDefault?: { from: string[]; suffix?: string | undefined };
 }
@@ -1512,6 +1513,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       fields,
       defaultSort: { field: object.definition.titleField, direction: "asc" },
       ...(object.definition.navigation ? { navigation: object.definition.navigation } : {}),
+      ...(object.definition.place ? { place: object.definition.place } : {}),
       ...(object.definition.timelineLinks?.length
         ? { timelineLinks: object.definition.timelineLinks }
         : {}),
@@ -1578,9 +1580,6 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
               ...(publishable.staffNames ? { staffNames: [...publishable.staffNames] } : {}),
             },
           }
-        : {}),
-      ...(object.definition.navigationOrder !== undefined
-        ? { navigationOrder: object.definition.navigationOrder }
         : {}),
       ...(object.definition.titleDefault ? { titleDefault: object.definition.titleDefault } : {}),
       ...(object.definition.requireOneOf?.length

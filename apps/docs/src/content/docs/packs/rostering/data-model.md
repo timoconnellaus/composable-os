@@ -16,7 +16,8 @@ A kind of work that is not a class: cleaning, opening up. Its shifts are made by
 | --- | --- |
 | Plural | Duties |
 | Title field | `name` |
-| Listed in | settings |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `team` |
 
 ### Fields
 
@@ -38,7 +39,8 @@ A duty on chosen weekdays at a local time, from a date, with its regular person.
 | --- | --- |
 | Plural | Duty series |
 | Title field | `title` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `team`, position 96 |
 | Behaviours | [`states`](/reference/behaviours/#states), [`recurring`](/reference/behaviours/#recurring) |
 | Indexes | `state`; `duty` |
 
@@ -127,7 +129,8 @@ One dated duty shift: made by a duty series, or a one-off. Its person works it; 
 | --- | --- |
 | Plural | Duty shifts |
 | Title field | `title` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `team`, position 95 |
 | Behaviours | [`states`](/reference/behaviours/#states), [`staffed`](/reference/behaviours/#staffed), [`checklists`](/reference/behaviours/#checklists) |
 | Indexes | `startsAt`; `staff`; `state, startsAt`; `series` |
 
