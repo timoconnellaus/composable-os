@@ -35,6 +35,11 @@ export interface ClientScope {
    * 9), set by the entry with the scope; absent where an entry did not give one.
    */
   readonly label?: string | null;
+  /**
+   * The client's preset (its environment's `COS_PRESET`, stage 79 step 4), set by the entry with
+   * the scope; absent or null, none (`currentPreset`, preset.ts).
+   */
+  readonly preset?: string | null;
 }
 
 /** The part of `AsyncLocalStorage` this uses (workerd's, under nodejs_compat). */

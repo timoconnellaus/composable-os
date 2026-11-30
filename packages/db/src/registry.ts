@@ -6,6 +6,7 @@
 // It is exported as `@composable-os/db/registry` and never from `@composable-os/db`, and nothing
 // in packages/core imports it (packages/core/test/registry-unreachable.test.ts): no operation,
 // extension, tool or assistant reaches the registry.
+import { PRESET_IDS } from "@composable-os/presets";
 import { CORE_SCHEMA_VERSION } from "./migrate.ts";
 
 /** The registry's own bookkeeping table for its migrations (`applyMigrations(..., { table })`). */
@@ -323,6 +324,10 @@ export const CLIENT_SETTINGS: Readonly<Record<string, { absent: SettingAbsent; w
     absent: "inherit",
     what: "the product's name as the client's people read it",
   },
+  // The client's preset (stage 79 step 4, ADR 1000): the menu of its kind of business (`gym`).
+  // None, the deployment's; a host of many clients sets none, so a client without one has no
+  // preset and a menu built from the packs' suggestions.
+  COS_PRESET: { absent: "inherit", what: "the preset its menu follows" },
   // Who may make the client's first account, and the hash of the one setup link that lets them
   // (`firstAdminValue`): written only by `cos client add --admin` and `cos client first-admin`.
   COS_FIRST_ADMIN: { absent: "empty", what: "the first admin's address and setup link's hash" },
@@ -503,6 +508,11 @@ export const OPERATOR_SETTINGS: Readonly<
   COS_PRODUCT_LABEL: {
     what: "the product's name as the client's people read it (its mail and staff screens)",
     check: labelProblem,
+  },
+  COS_PRESET: {
+    what: "the preset its menu follows: the kind of business it is",
+    check: (value) =>
+      PRESET_IDS.includes(value) ? null : `one of the release's presets (${PRESET_IDS.join(", ")})`,
   },
 };
 

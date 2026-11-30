@@ -43,6 +43,8 @@ import {
   unsaved,
 } from "./logging.ts";
 
+/** A date as every screen words it: `3 Dec 2026` (issue #577). */
+export { formatDay } from "@composable-os/client";
 export * from "./logging.ts";
 export type { Block, Item, Layout, Level, Note, Prescription, Session, SetTarget };
 

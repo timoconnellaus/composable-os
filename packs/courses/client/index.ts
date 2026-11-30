@@ -28,7 +28,14 @@ import type {
   stats,
 } from "../tools.ts";
 
-export { accountDay as day, formatMinor } from "@composable-os/client";
+// Money, a date and a length as every screen words them (`@composable-os/client`, issue #577):
+// `$99.00`, `3 Dec 2026`, `12 min`. Display only: never worked out.
+export {
+  formatDay as day,
+  formatMajor as formatPrice,
+  formatMinor,
+  formatMinutes as minutes,
+} from "@composable-os/client";
 export {
   asOutline,
   completion,
@@ -279,21 +286,6 @@ export function refreshInMs(expiresAt: string, now = Date.now()): number {
   return Math.max(10_000, at - PLAYBACK_REFRESH_BEFORE_MS - now);
 }
 
-/** A price as the host gave it, in its currency (`99.00 AUD`). Display only: never worked out. */
-export function formatPrice(
-  price: number | null | undefined,
-  currency: string | null | undefined,
-): string {
-  if (price === null || price === undefined) return "";
-  try {
-    return currency
-      ? new Intl.NumberFormat(undefined, { style: "currency", currency }).format(price)
-      : String(price);
-  } catch {
-    return `${price}${currency ? ` ${currency}` : ""}`;
-  }
-}
-
 /**
  * What a subscription's state means to its member, in words, from what the host reports. Display
  * only: whether it gives access is the host's (the seam), never worked out from this.
@@ -333,11 +325,6 @@ export const isLive = (sub: CourseSubscription) => sub.state !== "ended" && sub.
 /** A course's level (1 to 3) as a reader sees it: `Beginner`. Display only. */
 export function levelName(level: number | null | undefined): string | null {
   return level === 1 ? "Beginner" : level === 2 ? "Intermediate" : level === 3 ? "Advanced" : null;
-}
-
-/** A lesson's length as a reader sees it: `12 min`. Display only. */
-export function minutes(duration: number | null | undefined): string {
-  return typeof duration === "number" && duration > 0 ? `${duration} min` : "";
 }
 
 /** Where a phone asks the host for a picture (the course cover): as the Content pack's. */

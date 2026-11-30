@@ -16,6 +16,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import {
   type ClientScope,
   currentClientLabel,
+  presetIdOf,
   provideClientScope,
   runInClientScope,
 } from "@composable-os/core";
@@ -56,7 +57,13 @@ export const deploymentEnv: Env = workerEnv;
  * for it is its own: the scope is its database, one object per client environment.
  */
 export function runInClientEnv<T>(env: Env, run: () => T): T {
-  const scope = { database: env.DB as object, client: clientStampOf(env), label: labelOf(env) };
+  const scope = {
+    database: env.DB as object,
+    client: clientStampOf(env),
+    label: labelOf(env),
+    // The client's preset (stage 79 step 4): its own setting, else the deployment's.
+    preset: presetIdOf(env),
+  };
   return current.run(env, () => runInClientScope(scope, run));
 }
 

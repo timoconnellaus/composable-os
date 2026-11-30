@@ -18,6 +18,7 @@ import {
   type ActingUser,
   type AutomationQueueMessage,
   currentClientId,
+  currentPreset,
   type InvocationContext,
   invokeByName,
   memoryEventSink,
@@ -34,6 +35,7 @@ import type { ClientId } from "@composable-os/db/registry";
 import {
   setUpTwoClients,
   TWO_CLIENT_LABELS,
+  TWO_CLIENT_PRESETS,
   TWO_CLIENTS,
 } from "@composable-os/db/testing/two-clients";
 import { productName } from "@composable-os/product";
@@ -353,5 +355,24 @@ describe("each client's product label (stage 66 step 9)", () => {
         return productName(product);
       }),
     ).toBe(TWO_CLIENT_LABELS.a);
+  });
+});
+
+describe("each client's preset (stage 79 step 4)", () => {
+  it("is the client's own COS_PRESET in its scope, never the other's nor the product's", async () => {
+    const aEnv = await clientEnv(a.id);
+    const bEnv = await clientEnv(b.id);
+    expect(TWO_CLIENT_PRESETS.a).not.toBe(TWO_CLIENT_PRESETS.b);
+    expect(inClientScope(aEnv, () => currentPreset()?.id)).toBe(TWO_CLIENT_PRESETS.a);
+    expect(inClientScope(bEnv, () => currentPreset()?.id)).toBe(TWO_CLIENT_PRESETS.b);
+    // Across an await, side by side.
+    const [inA, inB] = await Promise.all([
+      inClientScope(aEnv, async () => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        return currentPreset()?.id;
+      }),
+      inClientScope(bEnv, async () => currentPreset()?.id),
+    ]);
+    expect([inA, inB]).toEqual([TWO_CLIENT_PRESETS.a, TWO_CLIENT_PRESETS.b]);
   });
 });

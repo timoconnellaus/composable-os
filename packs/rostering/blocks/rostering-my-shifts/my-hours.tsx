@@ -12,6 +12,7 @@
 import {
   basisLabel,
   dayLabel,
+  formatClockValue,
   type MyPayPeriod,
   payPeriodState,
   type RosteringHooks,
@@ -221,7 +222,8 @@ function PeriodHours({
                     data-not-worked={l.notWorked ? "true" : undefined}
                   >
                     <span className="font-medium">{l.title}</span>, {dayLabel(l.localDate, locale)}{" "}
-                    {l.localStart.slice(11, 16)}–{l.localEnd.slice(11, 16)}
+                    {formatClockValue(l.localStart.slice(11, 16))}–
+                    {formatClockValue(l.localEnd.slice(11, 16))}
                     {l.place ? ` · ${l.place}` : ""}
                     {" · "}
                     {l.notWorked

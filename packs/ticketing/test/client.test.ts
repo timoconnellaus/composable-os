@@ -81,20 +81,22 @@ describe("plain functions", () => {
   });
 
   it("formats money and reads a typed amount, leaving the limits to the host", () => {
-    expect(formatMoney(80000, "AUD")).toBe("800.00 AUD");
+    expect(formatMoney(80000, "AUD")).toBe("$800.00");
     expect(minorFromInput("120.5")).toBe(12050);
     expect(minorFromInput("12,50")).toBe(1250);
     expect(minorFromInput("nope")).toBeNull();
     expect(minorFromInput("0")).toBeNull();
-    expect(formatMoney(9000, "JPY")).toBe("9000 JPY");
+    expect(formatMoney(9000, "JPY")).toBe("¥9,000");
     expect(minorFromInput("4500", "JPY")).toBe(4500);
-    expect(formatPrice(45.5, "AUD")).toBe("45.50 AUD");
+    expect(formatPrice(45.5, "AUD")).toBe("$45.50");
+    // The code is said only where the business takes more than one currency.
+    expect(formatPrice(45.5, "AUD", { among: ["AUD", "THB"] })).toBe("$45.50 AUD");
   });
 
   it("formats an amount without a currency, and a currency it does not know with two places", () => {
     expect(formatMoney(1250, null)).toBe("12.50");
     expect(formatPrice(null, "AUD")).toBe("");
-    expect(formatPrice(4500, "JPY")).toBe("4500 JPY");
+    expect(formatPrice(4500, "JPY")).toBe("¥4,500");
     expect(formatMoney(1250, "not a currency")).toBe("12.50 not a currency");
   });
 
@@ -108,13 +110,10 @@ describe("plain functions", () => {
   it("shows an event's times in its own zone, and says the zone when it is not the viewer's (ADR 0460)", () => {
     // 06:30 on 1 March in Bangkok (UTC+7) is 23:30 UTC on 28 February, and 10:30 in Sydney.
     const camp = { startsAt: "2027-02-28T23:30:00Z", endsAt: null, timeZone: "Asia/Bangkok" };
-    const fromSydney = eventTime(camp, { viewer: "Australia/Sydney", locale: "en-GB" });
-    expect(fromSydney).toContain("1 Mar 2027");
-    expect(fromSydney).toContain("06:30");
-    expect(fromSydney).toContain("(Bangkok time)");
-    const inBangkok = eventTime(camp, { viewer: "Asia/Bangkok", locale: "en-GB" });
-    expect(inBangkok).toContain("06:30");
-    expect(inBangkok).not.toContain("time)");
+    expect(eventTime(camp, { viewer: "Australia/Sydney" })).toBe(
+      "1 Mar 2027, 6:30 am (Bangkok time)",
+    );
+    expect(eventTime(camp, { viewer: "Asia/Bangkok" })).toBe("1 Mar 2027, 6:30 am");
     expect(eventDay(camp)).toBe("2027-03-01");
     expect(eventTime({ startsAt: null, timeZone: "Asia/Bangkok" })).toBe("");
   });

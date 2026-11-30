@@ -4,7 +4,7 @@
 // here shows what anyone paid with. "Health note" marks a yes on someone's current health form
 // (stage 44, decision 18): the host gives the mark only, never the form, and only to a person.
 import type { BookingsHooks, MarkResult } from "@composable-os/pack-bookings/client";
-import { classTime, todayIn } from "@composable-os/pack-bookings/client";
+import { classTime, todayIn, viewerTimeZone } from "@composable-os/pack-bookings/client";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
@@ -46,7 +46,7 @@ function TodayClasses({
   bookings: Pick<BookingsHooks, "useDay">;
   onOpen: (classId: string) => void;
 }) {
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const timeZone = viewerTimeZone();
   const day = bookings.useDay({ date: todayIn(timeZone), timeZone });
   if (day.isPending) return <p aria-busy="true">Loading today's classes…</p>;
   if (day.error || !day.data) return <FieldError>We could not load today's classes.</FieldError>;

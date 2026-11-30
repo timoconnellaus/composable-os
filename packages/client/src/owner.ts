@@ -12,6 +12,7 @@
 // What is on screen only: money, the drill-in rows (they name members) and an approval's detail
 // are read with `gcTime: 0`, and `forgetToday` drops them when the app goes to the background
 // (ADR 0629's pattern).
+import { formatDay, formatMinor } from "./display.ts";
 import { ApiError, NetworkError } from "./errors.ts";
 import type { ClientHolding, PackClient } from "./hooks.ts";
 import { packHooks } from "./hooks.ts";
@@ -196,15 +197,8 @@ export function todayValueWords(item: TodayItem, locale?: string): string {
     );
   }
   if (item.format === "money" && item.currency)
-    return moneyWords(item.value, item.currency, locale);
+    return formatMinor(item.value, item.currency, { locale });
   return new Intl.NumberFormat(locale).format(item.value);
-}
-
-/** An amount in a currency's minor unit, in words: `$1,234.50`. */
-function moneyWords(minor: number, currency: string, locale?: string): string {
-  const format = new Intl.NumberFormat(locale, { style: "currency", currency });
-  const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
-  return format.format(minor / 10 ** digits);
 }
 
 /** The comparison under a value: `5 yesterday`, `$90.00 last week`, or null when there is none. */
@@ -216,13 +210,7 @@ export function todayCompareWords(item: TodayItem, locale?: string): string | nu
 
 /** The day at the top of the screen, in the business's zone: `Tuesday 24 November`. */
 export function todayDayWords(answer: Pick<TodayAnswer, "day" | "zone">, locale?: string): string {
-  // Noon UTC on the local date is the same date in every zone the host may name.
-  return new Intl.DateTimeFormat(locale, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    timeZone: "UTC",
-  }).format(new Date(`${answer.day}T12:00:00Z`));
+  return formatDay(answer.day, { weekday: "long", month: "long", year: false, locale });
 }
 
 /** What a setup change says on a phone: the host refuses it there (decision 8). */

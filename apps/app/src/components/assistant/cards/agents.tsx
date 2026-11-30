@@ -2,6 +2,7 @@
 // one review of everything it staged. All host cards: only the app sends them, and each press calls
 // an operation as the viewer. An agent can be stopped, not chatted with.
 import type { RendererProps } from "@composable-os/agent-a2ui/react";
+import { formatMajor } from "@composable-os/client";
 import type { CoreOutput } from "@composable-os/core";
 import { combinedStep } from "@composable-os/core/client";
 import { Button } from "@composable-os/ui/components/button";
@@ -34,8 +35,9 @@ const STATE_LABELS: Record<Job["state"], string> = {
 
 const LIVE: readonly Job["state"][] = ["queued", "running"];
 
+/** An agent's spend, in US dollars whatever the business takes. */
 function money(usd: number): string {
-  return `$${usd.toFixed(2)}`;
+  return formatMajor(usd, "USD", { code: true });
 }
 
 function minutes(from: string | null, to: string | null): number {

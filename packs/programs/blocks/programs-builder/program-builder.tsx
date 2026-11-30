@@ -12,6 +12,7 @@ import {
   describeSets,
   exercisesIn,
   faultsUnder,
+  formatDay,
   type Item,
   type Layout,
   type Level,
@@ -1315,8 +1316,7 @@ function Versions({
             <li key={v.version} className="flex items-center gap-2">
               <span>
                 Version {v.version}
-                {v.current ? " (what people are given)" : ""} ·{" "}
-                {new Date(v.publishedAt).toLocaleDateString()}
+                {v.current ? " (what people are given)" : ""} · {formatDay(v.publishedAt)}
                 {v.note ? ` · ${v.note}` : ""}
               </span>
               <Button

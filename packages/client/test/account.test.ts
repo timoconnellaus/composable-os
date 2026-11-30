@@ -164,9 +164,9 @@ describe("the host's sections (me.portal, ADR 0710)", () => {
 
 describe("words", () => {
   it("shows the host's amounts in the currency's minor unit", () => {
-    expect(formatMinor(2500, "AUD", "en-AU")).toBe("$25.00");
-    expect(formatMinor(2500, "JPY", "en-AU").replace(/\s/g, " ")).toBe("JPY 2,500");
-    expect(formatMinor(5, "not a currency")).toBe("5 not a currency");
+    expect(formatMinor(2500, "AUD")).toBe("$25.00");
+    expect(formatMinor(2500, "JPY")).toBe("¥2,500");
+    expect(formatMinor(500, "not a currency")).toBe("5.00 not a currency");
   });
 
   it("lists an order's money as the host gave it, leaving out what it does not have", () => {

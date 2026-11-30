@@ -308,6 +308,34 @@ describe("COS_PACKS (G4)", () => {
   });
 });
 
+describe("a client's preset, COS_PRESET (stage 79 step 4)", () => {
+  it("is one of the release's presets, at add and on a running client, and any other is refused", async () => {
+    // `cos client add gym-b --setting COS_PACKS=ticketing --setting COS_PRESET=gym`.
+    expect(addSettingsProblems({ COS_PACKS: "ticketing", COS_PRESET: "gym" }, release)).toEqual([]);
+    await addClient(ctx(), {
+      id: "gym-b",
+      settings: { COS_PACKS: "ticketing", COS_PRESET: "gym" },
+    });
+    expect((await own("gym-b")).COS_PRESET).toBe("gym");
+    // An unknown preset, at add and by the registry's own write.
+    expect(addSettingsProblems({ COS_PRESET: "salon" }, release)[0]).toMatch(
+      /COS_PRESET: one of the release's presets \(crm, gym\)/,
+    );
+    await expect(
+      addClient(ctx(), { id: "gym-c", settings: { COS_PACKS: "ticketing", COS_PRESET: "salon" } }),
+    ).rejects.toThrow(/COS_PRESET/);
+    // `cos client setting set gym-a COS_PRESET crm`, then an unknown one refused.
+    expect(await set("COS_PRESET", "crm")).toBe(0);
+    for (const value of ["salon", "Gym", " gym", ""]) {
+      await expect(set("COS_PRESET", value, { yes: true }), value).rejects.toThrow(/COS_PRESET/);
+    }
+    // Two clients, two presets: what the host reads per client.
+    const settings = (await readRegistry(registry)).settings;
+    expect(settings.get("gym-a" as ClientId)?.COS_PRESET).toBe("crm");
+    expect(settings.get("gym-b" as ClientId)?.COS_PRESET).toBe("gym");
+  });
+});
+
 describe("the commands, through cos itself", () => {
   it("checks add's label, admin and settings before anything is written, and routes setting and first-admin", async () => {
     const { buildFixtureRelease } = await import("@composable-os/release/testing");
@@ -345,6 +373,8 @@ describe("the commands, through cos itself", () => {
         [["add", "gym-a", "--setting", "COS_PACKS=*"], /never a client's/],
         [["add", "gym-a", "--setting", "COS_FIRST_ADMIN={}"], /--admin <email>/],
         [["add", "gym-a", "--setting", "AUTH_ALLOW_SIGNUP=true"], /never on a fleet/],
+        [["add", "gym-a", "--setting", "COS_PRESET=salon"], /COS_PRESET: one of the release's/],
+        [["setting", "set", "gym-a", "COS_PRESET", "gym"], /No client gym-a/],
         [["add", "gym-a", "--admin", "owner@gym-a.example"], /--admin-token-sha256 <sha256>/],
         [
           ["add", "gym-a", "--admin", "owner@gym-a.example", "--admin-token-sha256", "abc"],

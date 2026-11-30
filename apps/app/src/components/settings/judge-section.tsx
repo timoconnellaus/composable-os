@@ -4,6 +4,7 @@
 // and each placement with its switch, what it sends, what happens when the judge cannot answer,
 // and its spend from the judge's own count. Admins only; every change is an audited, human-only
 // operation (judge.update, judge.setKey, adjudicator.update).
+import { formatMajor } from "@composable-os/client";
 import type { CoreOutput } from "@composable-os/core";
 import {
   AlertDialog,
@@ -76,13 +77,9 @@ const FAILURE_WORDS: Record<string, string> = {
 /** Placements shown here: the ones a deployment asks (not the Test button or eval graders). */
 const shown = (p: Placement) => p.switchable || p.id === "adjudicator.policy";
 
+/** What the judge's provider charged, in US dollars whatever the business takes. */
 function usd(n: number): string {
-  return n.toLocaleString(undefined, {
-    style: "currency",
-    currency: "USD",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: n > 0 && n < 0.01 ? 4 : 2,
-  });
+  return formatMajor(n, "USD", { code: true, digits: { min: 2, max: n > 0 && n < 0.01 ? 4 : 2 } });
 }
 
 /** Where the key is and where calls go, in words (never the key). */
