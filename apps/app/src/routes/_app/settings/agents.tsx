@@ -1,5 +1,6 @@
 // Settings → Agents (ADR 0344, ADR 0345): the kinds of agent that can be started, and for admins the
 // limits on them and the point at which an email send needs a deliberate second step.
+import { formatMajor } from "@composable-os/client";
 import type { CoreOutput } from "@composable-os/core";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
@@ -177,8 +178,8 @@ function ProfilesCard() {
                 </div>
                 <p>{profile.description}</p>
                 <p className="text-xs text-muted-foreground">
-                  Up to {profile.budget.steps} steps, {profile.budget.minutes} minutes and $
-                  {profile.budget.spendUsd.toFixed(2)}.
+                  Up to {profile.budget.steps} steps, {profile.budget.minutes} minutes and{" "}
+                  {formatMajor(profile.budget.spendUsd, "USD", { code: true })}.
                 </p>
               </li>
             ))}

@@ -4,6 +4,7 @@
 // times, and Delete on each message), "Search this chat", and the composer.
 
 import { splitSpoken } from "@composable-os/agent-voice/text";
+import { formatClock, formatDay } from "@composable-os/client";
 import type { AssistantContext, RoutineWhy, TranscriptItem } from "@composable-os/core/client";
 import { memorySaveOf } from "@composable-os/core/client";
 import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
@@ -202,16 +203,11 @@ function dayLabel(at: string): string {
   const diff = Math.round((startOf(today) - startOf(day)) / 86_400_000);
   if (diff === 0) return "Today";
   if (diff === 1) return "Yesterday";
-  return day.toLocaleDateString(undefined, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    ...(day.getFullYear() !== today.getFullYear() ? { year: "numeric" } : {}),
-  });
+  return formatDay(day, { weekday: "short", year: day.getFullYear() !== today.getFullYear() });
 }
 
 function timeLabel(at: string): string {
-  return new Date(at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  return formatClock(at);
 }
 
 /** The time under a message, and Delete when it is stored. */

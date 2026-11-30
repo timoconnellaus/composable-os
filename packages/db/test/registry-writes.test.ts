@@ -77,7 +77,7 @@ describe("adding a client", () => {
     ).toEqual([
       'the id: "admin" is reserved',
       "Callback.Fleet.Example is not a canonical hostname",
-      "COS_ROOT_KEY is not a client setting (COS_PACKS, API_ALLOWED_ORIGINS, NATIVE_REDIRECT_URIS, APPROVAL_EXPIRY_DAYS, COS_PRODUCT_LABEL)",
+      "COS_ROOT_KEY is not a client setting (COS_PACKS, API_ALLOWED_ORIGINS, NATIVE_REDIRECT_URIS, APPROVAL_EXPIRY_DAYS, COS_PRODUCT_LABEL, COS_PRESET)",
     ]);
     expect(
       newClientProblems(

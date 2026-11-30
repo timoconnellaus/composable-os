@@ -1,6 +1,7 @@
 // Person details card with inline edit (`e`, or the Edit button): names, emails, phones,
 // location and timezone, social profiles, owner, tags and the Markdown description. Saves the
 // changed fields with person.update.
+import { formatClock, isTimeZone } from "@composable-os/client";
 import type { Person } from "@composable-os/core";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
@@ -35,13 +36,7 @@ export interface PersonDetailsCardProps {
 
 function localTime(timezone: string | null): string | null {
   if (!timezone) return null;
-  try {
-    return new Intl.DateTimeFormat("en", { timeStyle: "short", timeZone: timezone }).format(
-      new Date(),
-    );
-  } catch {
-    return null;
-  }
+  return isTimeZone(timezone) ? formatClock(new Date(), timezone) : null;
 }
 
 export function PersonDetailsCard({ person, readOnly }: PersonDetailsCardProps) {

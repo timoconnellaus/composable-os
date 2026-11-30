@@ -9,10 +9,14 @@
 // What someone writes on a step, why it was not done and why it was ticked for them are on screen
 // only: read with `gcTime: 0`, sent through `forgetAfter`, never in a query's key.
 import {
+  addDays,
   type ClientHolding,
   forgetAfter,
+  formatClock,
+  formatDay,
   type PackClient,
   packHooks,
+  todayIn,
   type UseMutation,
   type UseQuery,
 } from "@composable-os/client";
@@ -74,31 +78,16 @@ export function tickLabel(tick: DayTick): string {
   return `${tick.done ? "Done" : "Not done"}: ${tick.label}`;
 }
 
-/** A time of day in the business's zone. */
-export function timeIn(iso: string, zone: string, locale = "en-AU"): string {
-  return new Intl.DateTimeFormat(locale, {
-    timeZone: zone,
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(new Date(iso));
+/** A time of day in the business's zone ("6:00 am"), as every screen words it (issue #577). */
+export const timeIn: (iso: string, zone: string, locale?: string) => string = formatClock;
+
+/** A `YYYY-MM-DD` date as a person reads it ("Tue 3 Mar": a calendar date, no zone). */
+export function dateLabel(date: string, locale?: string): string {
+  return formatDay(date, { weekday: "short", year: false, locale });
 }
 
-/** A `YYYY-MM-DD` date as a person reads it (a calendar date: no zone). */
-export function dateLabel(date: string, locale = "en-AU"): string {
-  const [y, m, d] = date.split("-").map(Number);
-  return new Intl.DateTimeFormat(locale, {
-    timeZone: "UTC",
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  }).format(new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1)));
-}
-
-/** A `YYYY-MM-DD` date `days` later (or earlier). */
-export function addDays(date: string, days: number): string {
-  const [y, m, d] = date.split("-").map(Number);
-  return new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, (d ?? 1) + days)).toISOString().slice(0, 10);
-}
+/** A `YYYY-MM-DD` date `days` later (or earlier), and today's date on this device. */
+export { addDays, todayIn };
 
 /** The steps a day shows: its run's, or its preview before the run is made. */
 export function stepsOf(item: DayItem): {

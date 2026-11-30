@@ -17,10 +17,10 @@ afterAll(() => {
 
 describe("formatDate west of UTC", () => {
   it("keeps a date-only value's day", () => {
-    expect(formatDate("2024-03-01")).toBe("Mar 1, 2024");
+    expect(formatDate("2024-03-01")).toBe("1 Mar 2024");
   });
 
   it("shows an instant in local time", () => {
-    expect(formatDate("2024-03-01T02:00:00.000Z")).toBe("Feb 29, 2024");
+    expect(formatDate("2024-03-01T02:00:00.000Z")).toBe("29 Feb 2024");
   });
 });

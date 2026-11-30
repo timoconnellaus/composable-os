@@ -35,6 +35,13 @@ export interface ProductDefinition {
   strings: {
     name: string;
   };
+  /**
+   * The preset a single-client deployment of this product takes when its `COS_PRESET` var is
+   * unset (stage 79 step 4, ADR 1000): the id of one of the release's presets (`gym`, `crm`;
+   * `packages/presets`, checked by core's tests). Left out, no preset: the menu is built from the
+   * packs' suggestions. A host of many clients never reads it: each client has its own setting.
+   */
+  preset?: string;
 }
 
 const NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
@@ -82,6 +89,9 @@ export function defineProduct(definition: ProductDefinition): ProductDefinition 
     fail("updateRepository must be owner/repo");
   }
   if (!/^https:\/\//.test(definition.billingUrl)) fail("billingUrl must be an https:// URL");
+  if (definition.preset !== undefined && !/^[a-z][a-z0-9]*$/.test(definition.preset)) {
+    fail("preset must be a preset's id (lowercase letters and digits)");
+  }
   return definition;
 }
 

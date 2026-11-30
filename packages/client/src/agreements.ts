@@ -12,6 +12,7 @@
 // What a person types, draws and answers is personal data, and health answers are health
 // information: nothing here logs, stores or sends them anywhere but the one call that agrees.
 // They live in a block's memory until that call, and the block forgets them after it.
+import { formatDayTime } from "./display.ts";
 import { type ClientHolding, type PackClient, packHooks } from "./hooks.ts";
 
 // --- What the host answers ------------------------------------------------------------------------
@@ -394,16 +395,9 @@ export function agreeErrorWords(error: unknown): string {
   return "That did not go through. Please try again.";
 }
 
-/** A moment in the person's own zone, for display ("24 Nov 2026, 09:30"). */
-export function agreementTime(iso: string, locale = "en-AU"): string {
-  return new Intl.DateTimeFormat(locale, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(new Date(iso));
+/** A moment in the person's own zone, for display ("24 Nov 2026, 9:30 am"). */
+export function agreementTime(iso: string, locale?: string): string {
+  return formatDayTime(iso, { locale });
 }
 
 /** Where a person's own signed PDF downloads from on the app's site (the host's route, ADR 0645). */

@@ -99,12 +99,12 @@ export const MODULE_STATE = {
 
   // --- packs ---------------------------------------------------------------------------------
   "packs/forms/client/page.ts#scriptHash": ["independent", ONCE],
-  "packs/ticketing/client/index.ts#digitsByCurrency": [
+
+  // --- packages/auth -------------------------------------------------------------------------
+  "packages/client/src/display.ts#digitsByCurrency": [
     "independent",
     "decimal places of a currency code, from Intl",
   ],
-
-  // --- packages/auth -------------------------------------------------------------------------
   "packages/client/src/session.ts#byStore": [
     "client",
     "keyed by a device app's own token store object (one person's sessions on one device); the host never makes a tokenSession",
@@ -247,6 +247,11 @@ export const MODULE_STATE = {
   "packages/db/src/registry-secrets.ts#importedRoot": [
     "independent",
     "the host's own root key as imported; what it derives is per client",
+  ],
+
+  "packages/core/src/preset.ts#deployedPreset": [
+    "independent",
+    "the deployment's own preset (its COS_PRESET var), read only where no client scope is held: a single client; on a many-client host each client's comes from its scope",
   ],
 
   // --- packages/product and packages/sdk -----------------------------------------------------

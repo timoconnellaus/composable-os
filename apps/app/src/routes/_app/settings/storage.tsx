@@ -38,7 +38,7 @@ import { LockIcon, RefreshCwIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PageLayout, SaveBar } from "#/components/layout/page-layout";
-import { formatDate } from "#/lib/format";
+import { formatDate, formatDateTime } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/storage")({ component: StoragePage });
@@ -221,7 +221,7 @@ function SizeCard() {
             )}
             {data.measuredAt && (
               <p className="text-xs text-muted-foreground">
-                Rows counted {new Date(data.measuredAt).toLocaleString()}.
+                Rows counted {formatDateTime(data.measuredAt)}.
               </p>
             )}
           </>

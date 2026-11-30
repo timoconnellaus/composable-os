@@ -127,4 +127,4 @@ Web. Qualifications (stage 45 step 7), for someone who rosters: people down, kin
 
 Web. The roster week (stage 45 step 7): a week grid, days across on a wide screen and one under another on a phone, each day's shifts in order of start with the kind of work, the place and who is on it; shifts with nobody on them marked, my own highlighted, an open offer shown. [The block](/reference/blocks/rostering-week/).
 
-<img class="cos-screen" src="/screens/rostering-week.png" alt="rostering-week, drawn with dummy data" width="1440" height="908" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/rostering-week.png" alt="rostering-week, drawn with dummy data" width="1440" height="1004" loading="lazy" decoding="async" />

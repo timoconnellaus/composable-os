@@ -9,6 +9,7 @@
 // Judge section (components/settings/judge-section.tsx, ADR 0234) holds Jev's key, Test, the
 // adjudicator's reviewer, each placement's switch and its spend.
 
+import { formatDayTime, formatMajor } from "@composable-os/client";
 import type { CoreOutput } from "@composable-os/core";
 import { product } from "@composable-os/products/active";
 import {
@@ -136,7 +137,7 @@ function thinkingLabel(thinking: Role["params"]["thinking"]): string {
 
 /** USD per million tokens, short. */
 function perMillion(n: number): string {
-  return `$${n.toLocaleString(undefined, { maximumFractionDigits: 3 })}`;
+  return formatMajor(n, "USD", { code: true, digits: { min: 0, max: 3 } });
 }
 
 const SOURCE_LABELS: Record<Role["source"], string> = {
@@ -155,12 +156,9 @@ function contextLabel(tokens: number): string {
   return `${Math.round(tokens / 1000)}K context`;
 }
 
+/** What a provider charged, in US dollars whatever the business takes. */
 function money(n: number): string {
-  return n.toLocaleString(undefined, {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 4,
-  });
+  return formatMajor(n, "USD", { code: true, digits: { min: 2, max: 4 } });
 }
 
 function AiSettingsPage() {
@@ -1294,7 +1292,7 @@ function UsageCard() {
             <p className="text-xs text-muted-foreground">
               From AI Gateway's logs
               {data.truncated ? ` (the latest ${data.sampled.toLocaleString()} requests)` : ""},
-              fetched {new Date(data.fetchedAt).toLocaleString()}.
+              fetched {formatDayTime(data.fetchedAt)}.
             </p>
           </>
         )}

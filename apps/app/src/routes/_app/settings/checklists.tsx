@@ -5,6 +5,7 @@
 // A checklist may also be done on its own (ADR 0651): due on set days of the week in the business's
 // time zone, by a time, by whoever it names (everyone on staff, a role or a pack's fixed role, or
 // a grant). Each due day then gets one run, on Today's checklists.
+import { formatClockValue } from "@composable-os/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
@@ -67,13 +68,13 @@ function whoOf(value: string): Who {
   if (value.startsWith("grant:")) return { kind: "grant", permission: value.slice(6) };
   return { kind: "staff" };
 }
-/** A schedule in a line: "Mon, Wed, Fri, by 09:00". */
+/** A schedule in a line: "Mon, Wed, Fri, by 9:00 am". */
 function scheduleLine(schedule: { days: number[]; dueBy: string | null }): string {
   const days =
     schedule.days.length === 7
       ? "Every day"
       : schedule.days.map((d) => WEEKDAYS.find((w) => w.day === d)?.short ?? "").join(", ");
-  return schedule.dueBy ? `${days}, by ${schedule.dueBy}` : days;
+  return schedule.dueBy ? `${days}, by ${formatClockValue(schedule.dueBy)}` : days;
 }
 
 function ChecklistsPage() {

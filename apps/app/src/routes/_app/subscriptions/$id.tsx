@@ -9,6 +9,7 @@
 // Stage 44 step 7 (ADR 0647): whether a new member may still cool off (the host says, with the
 // last day), and a cooling off asked for: staff end it for them (subscriptions:manage, a person),
 // and ask the provider again when its answer was lost or refused. Its refunds wait in Approvals.
+import { formatDay } from "@composable-os/client";
 import type { CoreOutput } from "@composable-os/core";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
@@ -261,16 +262,7 @@ const NOT_OFFERED_WORDS: Record<string, string> = {
 
 /** A day `YYYY-MM-DD` in the business's zone, as the host gave it, never shifted. */
 function localDay(date: string | null): string {
-  if (!date) return "";
-  const at = new Date(`${date}T00:00:00Z`);
-  return Number.isNaN(at.getTime())
-    ? date
-    : at.toLocaleDateString(undefined, {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        timeZone: "UTC",
-      });
+  return formatDay(date) || (date ?? "");
 }
 
 function CoolingOff({ subscription: s }: { subscription: SubscriptionData }) {

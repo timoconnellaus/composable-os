@@ -7,7 +7,16 @@
 // import), and it holds no rules. Prices, limits, places, what may be bought and whether an order
 // is paid are the host's. The one sum here, `estimate`, is a preview of what the host will
 // charge, shown before the order starts; the order the host returns is what is paid.
-import { type ClientHolding, type PackClient, packHooks } from "@composable-os/client";
+import {
+  type ClientHolding,
+  currencyDigits,
+  dateIn,
+  formatDayTime,
+  type PackClient,
+  packHooks,
+  sameWallClock,
+  viewerTimeZone,
+} from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import type { checkIn, eventsOnSale, myTickets, orderStart, undoCheckIn } from "../tools.ts";
 
@@ -72,117 +81,42 @@ export type TicketingClient = PackClient<TicketingOperations>;
 
 // --- Plain functions ------------------------------------------------------------------------------
 
-const digitsByCurrency = new Map<string, number>();
-
 /**
- * How many decimal places `currency` has (2 for AUD, 0 for JPY), for display. The currency is
- * always the host's, from the data (a ticket type's `currency`, an order's): never the app's.
- * Asked once per currency: a list of prices asks it for every line.
+ * Money and the viewer's zone, as every screen words them (`@composable-os/client`, issue #577):
+ * `$450.00`, with the currency's code only where the business takes more than one. `formatMoney`
+ * takes the minor unit (an order's amounts), `formatPrice` the major unit (a ticket type's price,
+ * as the record holds it). The currency is always the host's, from the data: never the app's.
  */
-export function currencyDigits(currency: string | null | undefined): number {
-  if (!currency) return 2;
-  let digits = digitsByCurrency.get(currency);
-  if (digits === undefined) {
-    try {
-      digits =
-        new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions()
-          .maximumFractionDigits ?? 2;
-    } catch {
-      digits = 2;
-    }
-    digitsByCurrency.set(currency, digits);
-  }
-  return digits;
-}
-
-const withCurrency = (amount: string, currency: string | null) =>
-  currency ? `${amount} ${currency}` : amount;
-
-/** An amount in the minor unit as the buyer reads it: `450.00 AUD`. Display only. */
-export function formatMoney(minor: number, currency: string | null): string {
-  const digits = currencyDigits(currency);
-  return withCurrency((minor / 10 ** digits).toFixed(digits), currency);
-}
-
-/** A ticket type's price (major unit, as the record holds it) as the buyer reads it. */
-export function formatPrice(price: number | null, currency: string | null): string {
-  return price === null ? "" : withCurrency(price.toFixed(currencyDigits(currency)), currency);
-}
-
-/** The viewer's own time zone, as their device reports it. */
-export function viewerTimeZone(): string {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  } catch {
-    return "UTC";
-  }
-}
+export {
+  currencyDigits,
+  formatMajor as formatPrice,
+  formatMinor as formatMoney,
+  viewerTimeZone,
+} from "@composable-os/client";
 
 /**
  * When an event starts (or ends, with `at: "endsAt"`), as a buyer or holder reads it: the day and
  * time in the event's own zone (ADR 0460), never the device's, so a camp in Bangkok reads as
- * Bangkok's time on a phone in Sydney. When the event's zone is not the viewer's, the zone is
- * said (`… (Bangkok time)`). Display only.
+ * Bangkok's time on a phone in Sydney (`1 Mar 2027, 9:00 am`). When the event's zone is not the
+ * viewer's, the zone is said (`… (Bangkok time)`). Display only.
  */
 export function eventTime(
   event: { startsAt: string | null; endsAt?: string | null; timeZone: string | null },
   options: { at?: "startsAt" | "endsAt"; viewer?: string; locale?: string } = {},
 ): string {
   const iso = options.at === "endsAt" ? (event.endsAt ?? null) : event.startsAt;
-  if (!iso) return "";
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return "";
   const viewer = options.viewer ?? viewerTimeZone();
   const zone = event.timeZone ?? viewer;
-  let text: string;
-  try {
-    text = new Intl.DateTimeFormat(options.locale, {
-      timeZone: zone,
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(at);
-  } catch {
-    return at.toISOString();
-  }
-  if (zone === viewer || sameOffset(at, zone, viewer)) return text;
+  const text = formatDayTime(iso, { zone, locale: options.locale });
+  if (!iso || !text) return "";
+  if (zone === viewer || sameWallClock(iso, zone, viewer)) return text;
   const city = zone.split("/").pop()?.replace(/_/g, " ") ?? zone;
   return `${text} (${city} time)`;
 }
 
-/** Whether two zones show the same wall-clock time at `at` (then saying the zone adds nothing). */
-function sameOffset(at: Date, a: string, b: string): boolean {
-  try {
-    const wall = (timeZone: string) =>
-      new Intl.DateTimeFormat("en-US", {
-        timeZone,
-        hourCycle: "h23",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-      }).format(at);
-    return wall(a) === wall(b);
-  } catch {
-    return false;
-  }
-}
-
 /** The day an event starts on in its own zone (`2027-03-01`), for grouping or a calendar. */
 export function eventDay(event: { startsAt: string | null; timeZone: string | null }): string {
-  if (!event.startsAt) return "";
-  const at = new Date(event.startsAt);
-  if (Number.isNaN(at.getTime())) return "";
-  try {
-    return new Intl.DateTimeFormat("en-CA", {
-      timeZone: event.timeZone ?? viewerTimeZone(),
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(at);
-  } catch {
-    return event.startsAt.slice(0, 10);
-  }
+  return dateIn(event.startsAt, event.timeZone);
 }
 
 /** The currency an event's prices are in, as the host gave it with its ticket types. */

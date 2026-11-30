@@ -4,7 +4,7 @@
 // what a booking spends and whether a walk-in is already on file are the host's, and this shows
 // its answers.
 import type { BookForResult, BookingsHooks } from "@composable-os/pack-bookings/client";
-import { classTime, todayIn } from "@composable-os/pack-bookings/client";
+import { classTime, todayIn, viewerTimeZone } from "@composable-os/pack-bookings/client";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
@@ -26,7 +26,7 @@ type Hooks = Pick<BookingsHooks, "useDay" | "useBookFor" | "useFindPeople">;
  * browser's), with a day to choose. The admin passes it nothing but the hooks.
  */
 export function FrontDesk({ bookings }: { bookings: Hooks }) {
-  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  const timeZone = viewerTimeZone();
   const [date, setDate] = useState(() => todayIn(timeZone));
   return (
     <div className="grid gap-4">

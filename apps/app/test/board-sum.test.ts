@@ -11,8 +11,8 @@ describe("formatSum", () => {
     expect(formatSum(amount, 1200, "EUR")).toBe("€1,200");
   });
 
-  it("keeps a field's own currency", () => {
+  it("keeps a field's own currency, with its code beside the base one (issue #577)", () => {
     const own = { ...amount, options: { currency: "GBP" } } as FieldInfo;
-    expect(formatSum(own, 1200, "EUR")).toBe("£1,200");
+    expect(formatSum(own, 1200, "EUR")).toBe("£1,200 GBP");
   });
 });

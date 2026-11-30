@@ -140,7 +140,8 @@ cos client: the clients of a host of many clients (each takes --env <live|stagin
                  onboarded to Email Sending in this account with valid records
   cos client setting list <id> | setting set <id> <NAME> <value> | setting unset <id> <NAME>
                  a running client's settings: COS_PACKS (only wider), API_ALLOWED_ORIGINS,
-                 NATIVE_REDIRECT_URIS, APPROVAL_EXPIRY_DAYS, COS_PRODUCT_LABEL
+                 NATIVE_REDIRECT_URIS, APPROVAL_EXPIRY_DAYS, COS_PRODUCT_LABEL,
+                 COS_PRESET (gym, crm: the client's menu)
   cos client first-admin-token --staff-hostname <host>
                  ON YOUR OWN MACHINE, NEVER IN CI (refused there): makes a first admin's setup
                  token, prints the link to send them and the SHA-256 for the next command

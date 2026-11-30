@@ -1,6 +1,7 @@
 // The hover info dot beside a delivered message's time, and the inline why panel it opens (ADR 0343,
 // the mockup's "Why you got this"): what you asked, when, the trigger, the checks that passed and
 // the Jev check. Plain facts, no scores. The panel takes the person to the rest: pause, change.
+import { formatDay } from "@composable-os/client";
 import type { RoutineWhy } from "@composable-os/core/client";
 import { Button } from "@composable-os/ui/components/button";
 import { cn } from "@composable-os/ui/lib/utils";
@@ -31,11 +32,7 @@ export function WhyDot({ open, onToggle }: { open: boolean; onToggle: () => void
 }
 
 function day(at: string): string {
-  return new Date(at).toLocaleDateString(undefined, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  });
+  return formatDay(at, { weekday: "short", year: false });
 }
 
 function Checks({ checks }: { checks: RoutineWhy["checks"] }) {

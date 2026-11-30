@@ -2,6 +2,7 @@
 // on the channel with their changelogs (public GitHub Releases, cached), preflight, Update and
 // Roll back. With no stored update token it shows the `cos upgrade` command instead. Admins only.
 
+import { formatDayTime } from "@composable-os/client";
 import type { CoreOutput } from "@composable-os/core";
 import {
   AlertDialog,
@@ -45,14 +46,7 @@ export const Route = createFileRoute("/_app/settings/updates")({ component: Upda
 type Preflight = CoreOutput<"update.preflight">;
 
 function formatDate(iso: string | null) {
-  if (!iso) return "";
-  try {
-    return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(
-      new Date(iso),
-    );
-  } catch {
-    return iso;
-  }
+  return formatDayTime(iso) || (iso ?? "");
 }
 
 function UpdatesPage() {
