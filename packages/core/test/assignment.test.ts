@@ -759,4 +759,75 @@ describe("editable options", () => {
     const kept = await call<Record_>("record.get", { object: "leads.lead", id: lead.id });
     expect(kept.values.status).toBe("nurturing");
   });
+
+  it("adds one option from a picker without undoing another admin's edit (UI rule U4)", async () => {
+    type Field = { options: { value: string; label: string }[]; edited: boolean };
+    type Added = Field & { option: { value: string; label: string }; added: boolean };
+    const list = async () =>
+      (
+        await call<{ items: (Field & { field: string })[] }>("fieldOptions.list", {
+          object: "leads.lead",
+        })
+      ).items.find((i) => i.field === "source") as Field;
+    // A picker opened now holds this list; meanwhile another admin edits it in Settings.
+    const stale = await list();
+    await call("fieldOptions.update", {
+      object: "leads.lead",
+      field: "source",
+      options: [
+        ...stale.options
+          .filter((o) => o.value !== "event")
+          .map((o) => ({ value: o.value, label: o.value === "website" ? "Web" : o.label })),
+        { value: "podcast", label: "Podcast" },
+      ],
+    });
+    const added = await call<Added>("fieldOptions.add", {
+      object: "leads.lead",
+      field: "source",
+      label: "  Trade   show ",
+    });
+    expect(added).toMatchObject({
+      added: true,
+      option: { value: "trade_show", label: "Trade show" },
+    });
+    const after = await list();
+    const values = after.options.map((o) => o.value);
+    expect(values).toContain("podcast");
+    expect(values).not.toContain("event");
+    expect(after.options.find((o) => o.value === "website")?.label).toBe("Web");
+    expect(values.at(-1)).toBe("trade_show");
+
+    // The same label (any case) or value again adds nothing and answers the option that is there.
+    const again = await call<Added>("fieldOptions.add", {
+      object: "leads.lead",
+      field: "source",
+      label: "trade SHOW",
+    });
+    expect(again).toMatchObject({ added: false, option: { value: "trade_show" } });
+    expect((await list()).options.filter((o) => o.value === "trade_show")).toHaveLength(1);
+
+    // Members cannot add; a field without editable options refuses.
+    await expect(
+      invokeByName(
+        "fieldOptions.add",
+        { object: "leads.lead", field: "source", label: "Radio" },
+        context(member),
+      ),
+    ).rejects.toMatchObject({ code: "forbidden" });
+    await expect(
+      call("fieldOptions.add", { object: "leads.lead", field: "title", label: "X" }),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+
+    // The first add on a field never edited stores the options in use plus the new one.
+    await call("fieldOptions.update", { object: "leads.lead", field: "source", options: null });
+    const defaults = await list();
+    await call("fieldOptions.add", { object: "leads.lead", field: "source", label: "Flyer" });
+    const first = await list();
+    expect(first.edited).toBe(true);
+    expect(first.options.map((o) => o.value)).toEqual([
+      ...defaults.options.map((o) => o.value),
+      "flyer",
+    ]);
+    await call("fieldOptions.update", { object: "leads.lead", field: "source", options: null });
+  });
 });

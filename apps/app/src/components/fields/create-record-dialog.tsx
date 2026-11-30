@@ -87,6 +87,7 @@ export function CreateRecordDialog({
               </Label>
               <FieldEditor
                 id={`new-${field.name}`}
+                object={object.name}
                 field={field}
                 value={values[field.name] ?? null}
                 onChange={(value) => setValues((v) => ({ ...v, [field.name]: value }))}
