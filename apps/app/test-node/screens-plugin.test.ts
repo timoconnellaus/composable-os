@@ -122,7 +122,6 @@ describe("the screens registry (ADR 0660)", () => {
     );
     for (const path of [
       "src/components/screens/screens.tsx",
-      "src/components/people/coach-members.tsx",
       "src/components/screens/fixed-role-shell.tsx",
       "src/components/not-found.tsx",
       "src/routes/_app/s.$pack.$screen.tsx",

@@ -22,7 +22,7 @@ import { runListQuery } from "../list.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { looksAfterPerson } from "../pack-role-looks-after.ts";
 import { loadStaffRights } from "../pack-roles.ts";
-import { type NoteViewer, noteScopeWhere } from "../visibility/notes.ts";
+import { visibleSource, visibleTable } from "../visibility/index.ts";
 import { fromRow } from "./record.ts";
 
 const DAY_MS = 86_400_000;
@@ -51,7 +51,7 @@ export const personFind = defineOperation({
   async handler(input, ctx) {
     const like = `%${input.query.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     const rows = await (ctx.db as Kysely<CoreDatabase>)
-      .selectFrom("rec_person")
+      .selectFrom(visibleSource(ctx, "person"))
       .select(["id", "display_name", "primary_email"])
       .where((eb) =>
         eb.or([
@@ -208,35 +208,37 @@ async function bookingsOf(ctx: HandlerContext, id: string): Promise<z.infer<type
   return [...upcoming, ...past].slice(0, BOOKINGS_SHOWN);
 }
 
-/** Notes about the Person the caller may read (never a sensitive one: those open one by one). */
+/**
+ * Notes about the Person the caller may read, through the seam's note scope (`visibleTable`,
+ * ADR 0830): never a sensitive one here, those open one by one with `note.open`.
+ */
 async function notesOf(ctx: HandlerContext, id: string): Promise<z.infer<typeof note>[]> {
-  const scope = noteScopeWhere(ctx as unknown as NoteViewer, "n");
-  const { rows } = await sql<{
-    id: string;
-    occurred_at: string;
-    subject: string | null;
-    body: string | null;
-    level: string;
-    author: string | null;
-  }>`
-    SELECT n.id, n.occurred_at, n.subject, n.body, n.level, u.name AS author
-    FROM core_activity n
-    JOIN core_activity_links l ON l.activity_id = n.id AND l.object_type = 'person' AND l.record_id = ${id}
-    LEFT JOIN core_user u ON u.id = n.author_user_id
-    WHERE n.type = 'note' AND n.deleted_at IS NULL AND n.level != 'sensitive'
-      AND (n.private_to IS NULL OR n.private_to = ${ctx.user.id})
-      ${scope ? sql`AND ${scope}` : sql``}
-    ORDER BY n.occurred_at DESC
-    LIMIT ${NOTES_SHOWN}
-  `.execute(ctx.db);
+  const rows = await (ctx.db as Kysely<CoreDatabase>)
+    .selectFrom(visibleTable(ctx, "activity", "n"))
+    // Its one Person (a note is about exactly one), a part of the note read through the seam.
+    .innerJoin("core_activity_links as l", (join) =>
+      join
+        .onRef("l.activity_id", "=", "n.id")
+        .on("l.object_type", "=", "person")
+        .on("l.record_id", "=", id),
+    )
+    .leftJoin("core_user as u", "u.id", "n.author_user_id")
+    .select(["n.id", "n.occurred_at", "n.subject", "n.body", "n.level", "u.name as author"])
+    .where("n.type", "=", "note")
+    .where("n.deleted_at", "is", null)
+    .where("n.level", "!=", "sensitive")
+    .where((eb) => eb.or([eb("n.private_to", "is", null), eb("n.private_to", "=", ctx.user.id)]))
+    .orderBy("n.occurred_at", "desc")
+    .limit(NOTES_SHOWN)
+    .execute();
   const kept = rows.filter((r) => r.level === "coaches").map((r) => r.id);
   if (kept.length) ctx.auditRead?.({ notes: kept });
   return rows.map((r) => ({
     id: r.id,
     at: r.occurred_at,
-    subject: r.subject,
-    body: r.body,
-    author: r.author,
+    subject: r.subject ?? null,
+    body: r.body ?? null,
+    author: r.author ?? null,
   }));
 }
 
@@ -256,7 +258,7 @@ export const personBasics = defineOperation({
   mcp: { expose: false },
   async handler(input, ctx) {
     const person = await ctx.db
-      .selectFrom("rec_person")
+      .selectFrom(visibleSource(ctx, "person"))
       .select(["id", "display_name", "primary_email"])
       .where("id", "=", input.id)
       .executeTakeFirst();

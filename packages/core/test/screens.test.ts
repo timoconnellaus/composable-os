@@ -170,23 +170,24 @@ describe("screens.mine (ADR 0660)", () => {
     );
   });
 
-  // With Bookings and Programs both installed the coach is one role (ADR 0990): today's class
-  // list and the client tab, whichever pack's spelling the account holds.
-  const COACH = ["bookings/classList", "programs/client"];
+  // With Bookings, Programs and Rostering installed the coach is one role (ADR 0990): the class
+  // list, the desk (booking someone in, stage 79 step 12), the client tab and their own shifts,
+  // whichever pack's spelling the account holds.
+  const COACH = [...BOOKINGS, "programs/client", ...TEAM].sort();
 
-  it("a coach sees today's class list and the client tab; with the desk granted, the desk too", async () => {
+  it("a coach sees the class list, the desk, the client tab and their own shifts", async () => {
     const coach = await account("viewer", "bookings.coach");
     expect(await mine(coach)).toEqual(COACH);
     const desk = await account("viewer", "bookings.coach", ["bookings:desk"]);
-    expect(await mine(desk)).toEqual([...BOOKINGS, "programs/client"].sort());
+    expect(await mine(desk)).toEqual(COACH);
     // The grant removed: gone on the next ask.
     await env.DB.prepare("UPDATE core_user SET granted_permissions = NULL WHERE id = ?")
       .bind(desk.id)
       .run();
     expect(await mine(desk)).toEqual(COACH);
-    // A coach granted the team's tools is rostered too.
+    // A coach is rostered without a grant (Rostering's part of the role): the grant adds nothing.
     const rostered = await account("viewer", "bookings.coach", ["rostering:roster"]);
-    expect(await mine(rostered)).toEqual([...COACH, ...TEAM].sort());
+    expect(await mine(rostered)).toEqual(COACH);
     // A coach granted agreements:desk (core's one permission for a fixed-role account, ADR 0600
     // amended) gets core's Sign at the desk (stage 44 step 6).
     const signing = await account("viewer", "bookings.coach", ["agreements:desk"]);
@@ -209,16 +210,18 @@ describe("screens.mine (ADR 0660)", () => {
     expect(await mine(coach)).toEqual(COACH);
     await install("bookings", "disabled");
     try {
-      expect(await mine(coach)).toEqual(["programs/client"]);
+      expect(await mine(coach)).toEqual(["programs/client", ...TEAM].sort());
       // Bookings' spelling of it, held while Bookings is off: Programs' part still holds.
-      expect(await mine(await account("viewer", "bookings.coach"))).toEqual(["programs/client"]);
+      expect(await mine(await account("viewer", "bookings.coach"))).toEqual(
+        ["programs/client", ...TEAM].sort(),
+      );
     } finally {
       await install("bookings");
     }
     await install("programs", "disabled");
     try {
-      // Bookings alone: the class list, and nothing of Programs.
-      expect(await mine(coach)).toEqual(["bookings/classList"]);
+      // Without Programs: the class list and the desk, their shifts, nothing of Programs.
+      expect(await mine(coach)).toEqual([...BOOKINGS, ...TEAM].sort());
     } finally {
       await install("programs");
     }
@@ -283,7 +286,9 @@ describe("screens.mine (ADR 0660)", () => {
       db: counted.query,
     };
     const out = (await screensMine.handler({}, ctx as never)) as { screens: { key: string }[] };
-    expect(out.screens.map((s) => s.key).sort()).toEqual(["classList", "client", "desk"]);
+    expect(out.screens.map((s) => s.key).sort()).toEqual(
+      COACH.map((ref) => ref.split("/")[1]).sort(),
+    );
     expect(statements).toBe(2);
   });
 });
@@ -477,8 +482,18 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
       // And its own Today (stage 60, ADR 0874): each item gated by what the account could
       // already call.
       const todays = ["today.get", "today.rows"];
+      // And anyone's basics, for a role a part of which declares it (stage 79 step 12).
+      const people = role.people === "basics" ? ["person.basics", "person.find"] : [];
       expect(reached.sort()).toEqual(
-        [...before, ...anyStaff, ...PACK_ROLE_CORE_READS, ...own, ...staffReads, ...todays].sort(),
+        [
+          ...before,
+          ...anyStaff,
+          ...PACK_ROLE_CORE_READS,
+          ...own,
+          ...staffReads,
+          ...todays,
+          ...people,
+        ].sort(),
       );
       // And no core operation but those.
       const core = reached.filter((n) => !n.startsWith("x."));
@@ -489,6 +504,7 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
           ...own,
           ...staffReads,
           ...todays,
+          ...people,
         ].sort(),
       );
       // Through the pipeline: the role's account calls it, and gets its own screens.
