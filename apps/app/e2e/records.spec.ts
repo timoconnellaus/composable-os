@@ -73,17 +73,18 @@ test("a note on a person shows on their organisation's timeline too", async ({ p
   await page.getByRole("tab", { name: "Timeline" }).click();
   await expect(timeline(page)).toContainText(`Trajectory review ${token}`);
 
-  // Its Tasks tab adds and completes a task about the organisation.
-  await page.getByRole("tab", { name: /Tasks/ }).click();
-  await page.getByRole("button", { name: "Add task" }).first().click();
+  // Its Overview adds and completes a task about the organisation (what needs doing, U26).
+  await page.getByRole("tab", { name: /Overview/ }).click();
+  await page.getByTestId("tasks-card").getByRole("button", { name: "Add task" }).click();
   const dialog = page.getByRole("form", { name: "New task" });
   await dialog.getByLabel("Title").fill(`Renew contract ${token}`);
   await dialog.getByRole("button", { name: "Add task" }).click();
   await expect(dialog).toBeHidden();
-  const tasks = page.getByRole("tabpanel");
+  const tasks = page.getByTestId("tasks-card");
   const done = tasks.getByRole("checkbox", { name: `Done: Renew contract ${token}` });
   await done.click();
-  await expect(done).toBeChecked();
+  // Done, it leaves the open tasks.
+  await expect(done).toBeHidden();
   await page.getByRole("tab", { name: "Timeline" }).click();
   await expect(timeline(page)).toContainText(`Task completed: Renew contract ${token}`);
 
@@ -145,7 +146,9 @@ test("add a task from the record page and complete it", async ({ page }) => {
   await dialog.getByRole("button", { name: "Add task" }).click();
   await expect(dialog).toBeHidden();
 
-  const card = page.getByTestId("tasks-card");
+  // What needs attention, on the Overview.
+  await page.getByRole("tab", { name: /Overview/ }).click();
+  const card = page.getByTestId("person-attention");
   const done = card.getByRole("checkbox", { name: `Done: Send proposal ${token}` });
   await expect(done).toBeVisible();
 
@@ -157,13 +160,15 @@ test("add a task from the record page and complete it", async ({ page }) => {
   await expect(mine.getByRole("link", { name: `Annie Easley${token}` })).toBeVisible();
   await mine.getByRole("link", { name: `Annie Easley${token}` }).click();
 
+  await page.getByRole("tab", { name: /Overview/ }).click();
   await page
-    .getByTestId("tasks-card")
+    .getByTestId("person-attention")
     .getByRole("checkbox", {
       name: `Done: Send proposal ${token}`,
     })
     .click();
   await expect(card.getByText(`Send proposal ${token}`)).toBeHidden();
+  await page.getByRole("tab", { name: "Timeline" }).click();
   await expect(timeline(page)).toContainText(`Task completed: Send proposal ${token}`);
 
   // Done, it leaves My tasks and shows under All tasks → Done.
@@ -311,7 +316,8 @@ test("the History tab shows a field diff", async ({ page }) => {
   await form.getByRole("button", { name: "Save" }).click();
   await expect(form).toBeHidden();
 
-  await page.getByRole("tab", { name: "History" }).click();
+  // A person's history of changes is part of their paperwork.
+  await page.getByRole("tab", { name: "Paperwork" }).click();
   const history = page.getByRole("list", { name: "Change history" });
   const update = history.locator("li").filter({ hasText: "Updated" }).first();
   await expect(update).toContainText("Location");
