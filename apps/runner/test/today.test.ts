@@ -319,13 +319,14 @@ describe("an admin's Today with the gym's packs", () => {
 });
 
 describe("a coach's Today (proof b)", () => {
-  it("holds only the items its role's tools open over what it reads, today's, with no other day", async () => {
+  it("holds only the items its role's tools open over what it reads", async () => {
     const answer = await today(asUser(coach));
-    // Classes today: the role reads classes, on today only (ADR 0553), so it is shown in today's
-    // window with no comparison. Came today reads bookings, which the role does not read (its
-    // class list is a tool's answer, not a read of bookings): hidden.
+    // Classes today: the role reads classes of every day (stage 79 step 12, ADR 0553 as amended:
+    // its limit holds changes only), so it is shown with its comparison, as an admin's is. Came
+    // today reads bookings, which the role does not read (its class list is a tool's answer, not
+    // a read of bookings): hidden.
     expect(keys(answer)).toEqual(["bookings.classesToday"]);
-    expect(answer.items[0]).toMatchObject({ compare: null });
+    expect(answer.items[0]?.compare).toMatchObject({ against: "yesterday" });
     for (const key of [
       "host.takings",
       "host.approvals",
