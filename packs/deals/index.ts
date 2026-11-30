@@ -343,6 +343,7 @@ export default defineExtension({
     organisationDeals: {
       label: "Deals",
       on: "organisation",
+      tab: "sales",
       view: {
         type: "table",
         object: "deals.deal",
@@ -355,6 +356,7 @@ export default defineExtension({
     personDeals: {
       label: "Deals",
       on: "person",
+      tab: "sales",
       view: {
         type: "table",
         object: "deals.participant",
@@ -366,6 +368,7 @@ export default defineExtension({
     dealPeople: {
       label: "People",
       on: "deals.deal",
+      tab: "people",
       view: {
         type: "table",
         object: "deals.participant",

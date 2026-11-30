@@ -1159,7 +1159,11 @@ How stage 4a built it:
   `time/local.ts`, [ADR 0871](adr/0871-day-windows-in-the-business-zone.md)).
 - **Record tabs and panels, settings** ([ADR 0058](adr/0058-record-tabs-panels-and-extension-settings.md)):
   extensions declare `recordTabs`, `recordPanels` and typed `settings`; `view.recordViews` and
-  `extensionSettings.*` serve them to the UI.
+  `extensionSettings.*` serve them to the UI. Each record tab and record screen names a **tab key**
+  (stage 79 step 9, ADR 1000, U26): `view.recordViews`'s `pageTabs` is the page's tabs, each one
+  key holding core's own sections (`CORE_RECORD_SECTIONS` in `packages/presets`) and every
+  installed pack's, the record screens the caller may open (`screens.mine`'s gate) among them,
+  ordered and labelled by the client's preset (`currentPreset`).
 - **Describe a widget** ([ADR 0059](adr/0059-describe-a-widget.md)): `widget.describe` asks the
   `build` role (Workers AI through the optional `AI` binding on cos-app) for a widget, validates
   and previews it; without AI it says so.

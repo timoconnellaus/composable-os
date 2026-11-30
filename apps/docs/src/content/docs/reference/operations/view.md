@@ -128,7 +128,7 @@ List the saved views you can use, optionally for one object: your own, every sha
 
 ## view.recordViews
 
-List the tabs and side panels extensions add to an object's record page: each is a view spec (table, board, calendar or gallery) of another object, to be filtered to records whose `relation` field equals the record's id. Also lists the record actions (extension tools shown as buttons on the page, such as Convert to deal). Read-only.
+List the tabs and side panels extensions add to an object's record page: each is a view spec (table, board, calendar or gallery) of another object, to be filtered to records whose `relation` field equals the record's id. Also lists the record actions (extension tools shown as buttons on the page, such as Convert to deal), and `pageTabs`: the page's tabs in order, each a question about the record (Bookings, Payments) holding its sections from the host and every installed pack, ordered and named by the business's preset. Read-only.
 
 |  |  |
 | --- | --- |
@@ -151,6 +151,7 @@ List the tabs and side panels extensions add to an object's record page: each is
 | `tabs[].extension` | string | yes |   |   |
 | `tabs[].kind` | `"tab"`, `"panel"` | yes |   |   |
 | `tabs[].label` | string | yes |   |   |
+| `tabs[].tab` | string or null | yes |   |   |
 | `tabs[].order` | number | yes |   |   |
 | `tabs[].relation` | string | yes |   |   |
 | `tabs[].spec` | object or null | yes |   |   |
@@ -160,6 +161,7 @@ List the tabs and side panels extensions add to an object's record page: each is
 | `panels[].extension` | string | yes |   |   |
 | `panels[].kind` | `"tab"`, `"panel"` | yes |   |   |
 | `panels[].label` | string | yes |   |   |
+| `panels[].tab` | string or null | yes |   |   |
 | `panels[].order` | number | yes |   |   |
 | `panels[].relation` | string | yes |   |   |
 | `panels[].spec` | object or null | yes |   |   |
@@ -180,6 +182,10 @@ List the tabs and side panels extensions add to an object's record page: each is
 | `actions[].hideWhen` | object or null | yes |   |   |
 | `actions[].hideWhen.field` | string | yes |   |   |
 | `actions[].hideWhen.values` | array of string | yes |   |   |
+| `pageTabs` | array of object | yes |   |   |
+| `pageTabs[].key` | string | yes |   |   |
+| `pageTabs[].label` | string | yes |   |   |
+| `pageTabs[].sections` | array of object | yes |   |   |
 
 ## view.update
 

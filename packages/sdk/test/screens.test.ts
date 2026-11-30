@@ -61,11 +61,15 @@ const ok = {
 describe("a pack's screens (ADR 0660)", () => {
   it("a good declaration passes, and the manifest carries it", () => {
     expect(issues({ front: ok })).toEqual([]);
-    const record = { ...ok, place: undefined, record: { object: "desk.visit", as: "visitId" } };
+    const record = {
+      ...ok,
+      place: undefined,
+      record: { object: "desk.visit", as: "visitId", tab: "visits" },
+    };
     expect(
       issues({
         visit: record,
-        person: { ...record, record: { object: "person", as: "personId" } },
+        person: { ...record, record: { object: "person", as: "personId", tab: "visits" } },
       }),
     ).toEqual([]);
     const manifest = toManifest(pack({ front: ok }));
@@ -111,15 +115,19 @@ describe("a pack's screens (ADR 0660)", () => {
   });
 
   it("puts a record screen on this pack's object or a base one", () => {
-    expect(issues({ front: { ...ok, record: { object: "other.visit", as: "visitId" } } })).toEqual([
+    expect(
+      issues({ front: { ...ok, record: { object: "other.visit", as: "visitId", tab: "visits" } } }),
+    ).toEqual([
       'screens.front.record.object: "other.visit" must be an object of this pack (desk.<object>), person or organisation',
     ]);
-    expect(issues({ front: { ...ok, record: { object: "task", as: "taskId" } } })).toEqual([
+    expect(
+      issues({ front: { ...ok, record: { object: "task", as: "taskId", tab: "visits" } } }),
+    ).toEqual([
       'screens.front.record.object: "task" must be an object of this pack (desk.<object>), person or organisation',
     ]);
-    expect(issues({ front: { ...ok, record: { object: "desk.visit", as: "visit-id" } } })).toEqual([
-      'screens.front.record.as: "visit-id" must be a camelCase prop',
-    ]);
+    expect(
+      issues({ front: { ...ok, record: { object: "desk.visit", as: "visit-id", tab: "visits" } } }),
+    ).toEqual(['screens.front.record.as: "visit-id" must be a camelCase prop']);
   });
 
   it("may be gated by an object of this pack it writes, instead of or beside tools", () => {
@@ -140,7 +148,7 @@ describe("a pack's screens (ADR 0660)", () => {
   });
 
   it("a record screen may be gated by tools staff share with customers (a staff record page)", () => {
-    const record = { object: "desk.visit", as: "visitId" };
+    const record = { object: "desk.visit", as: "visitId", tab: "visits" };
     expect(issues({ front: { ...ok, opens: ["both"], record } })).toEqual([]);
     // A tool staff cannot call is never a gate, on a record page either.
     expect(issues({ front: { ...ok, opens: ["timetable"], record } })).toEqual([

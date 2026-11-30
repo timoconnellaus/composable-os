@@ -532,6 +532,7 @@ export default defineExtension({
     itemVariants: {
       label: "Variants",
       on: "shop.item",
+      tab: "variants",
       view: {
         type: "table",
         object: "shop.variant",
@@ -544,6 +545,7 @@ export default defineExtension({
     personShipments: {
       label: "Shipments",
       on: "person",
+      tab: "payments",
       view: {
         type: "table",
         object: "shop.shipment",
@@ -556,6 +558,7 @@ export default defineExtension({
     supplierVariants: {
       label: "Supplies",
       on: "organisation",
+      tab: "supplies",
       view: {
         type: "table",
         object: "shop.variant",

@@ -96,7 +96,7 @@ holding whatever suggests it.
 
 Items, variants, delivery options with their seeds, shipments, the supplier fields, the stockroom
 role and the two grantable permissions, the `country` setting, the views (sold online, sold in
-person, stock, to pack and send, ready to collect), the variants, shipments and supplies tabs, the
+person, stock, to pack and send, ready to collect), the variants tab on an item, shipments in a Person's `payments` tab and supplies in an organisation's `supplies` tab, the
 Shop dashboard, and the tools `stockLevels`, `shipmentsToSend`, `markPacked`, `markSent`,
 `markReady` and `markCollected`.
 

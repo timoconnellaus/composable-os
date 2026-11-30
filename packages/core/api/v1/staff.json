@@ -104262,7 +104262,7 @@
     },
     {
       "name": "view.recordViews",
-      "description": "List the tabs and side panels extensions add to an object's record page: each is a view spec (table, board, calendar or gallery) of another object, to be filtered to records whose `relation` field equals the record's id. Also lists the record actions (extension tools shown as buttons on the page, such as Convert to deal). Read-only.",
+      "description": "List the tabs and side panels extensions add to an object's record page: each is a view spec (table, board, calendar or gallery) of another object, to be filtered to records whose `relation` field equals the record's id. Also lists the record actions (extension tools shown as buttons on the page, such as Convert to deal), and `pageTabs`: the page's tabs in order, each a question about the record (Bookings, Payments) holding its sections from the host and every installed pack, ordered and named by the business's preset. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -104308,6 +104308,12 @@
                 "label": {
                   "type": "string"
                 },
+                "tab": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "order": {
                   "type": "number"
                 },
@@ -104685,6 +104691,7 @@
                 "extension",
                 "kind",
                 "label",
+                "tab",
                 "order",
                 "relation",
                 "spec",
@@ -104715,6 +104722,12 @@
                 "label": {
                   "type": "string"
                 },
+                "tab": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "order": {
                   "type": "number"
                 },
@@ -105092,6 +105105,7 @@
                 "extension",
                 "kind",
                 "label",
+                "tab",
                 "order",
                 "relation",
                 "spec",
@@ -105209,12 +105223,539 @@
               ],
               "additionalProperties": false
             }
+          },
+          "pageTabs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "sections": {
+                  "type": "array",
+                  "items": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "core"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "order": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "label",
+                          "order"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "view"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "order": {
+                            "type": "number"
+                          },
+                          "view": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "description": "<extension>.<name>, unique on the page"
+                              },
+                              "extension": {
+                                "type": "string"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "tab",
+                                  "panel"
+                                ]
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "tab": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "order": {
+                                "type": "number"
+                              },
+                              "relation": {
+                                "type": "string"
+                              },
+                              "spec": {
+                                "anyOf": [
+                                  {
+                                    "oneOf": [
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "type": {
+                                            "type": "string",
+                                            "const": "table"
+                                          },
+                                          "object": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 80,
+                                            "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*)?$",
+                                            "description": "The object listed: person, organisation, activity, task or an extension object"
+                                          },
+                                          "filter": {
+                                            "description": "Structured filter JSON, as list operations take",
+                                            "anyOf": [
+                                              {
+                                                "$ref": "#/$defs/__schema0"
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "sort": {
+                                            "anyOf": [
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "field": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 64
+                                                  },
+                                                  "direction": {
+                                                    "default": "asc",
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "asc",
+                                                      "desc"
+                                                    ]
+                                                  }
+                                                },
+                                                "required": [
+                                                  "field",
+                                                  "direction"
+                                                ],
+                                                "additionalProperties": false
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "columns": {
+                                            "minItems": 1,
+                                            "maxItems": 100,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 64
+                                            },
+                                            "description": "Field names shown, in order"
+                                          }
+                                        },
+                                        "required": [
+                                          "type",
+                                          "object",
+                                          "columns"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "type": {
+                                            "type": "string",
+                                            "const": "board"
+                                          },
+                                          "object": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 80,
+                                            "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*)?$",
+                                            "description": "The object listed: person, organisation, activity, task or an extension object"
+                                          },
+                                          "filter": {
+                                            "description": "Structured filter JSON, as list operations take",
+                                            "anyOf": [
+                                              {
+                                                "$ref": "#/$defs/__schema0"
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "sort": {
+                                            "description": "Card order within a column",
+                                            "anyOf": [
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "field": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 64
+                                                  },
+                                                  "direction": {
+                                                    "default": "asc",
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "asc",
+                                                      "desc"
+                                                    ]
+                                                  }
+                                                },
+                                                "required": [
+                                                  "field",
+                                                  "direction"
+                                                ],
+                                                "additionalProperties": false
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "groupBy": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 80,
+                                            "description": "A single-select field (one column per choice) or a relation to an extension object, such as a deal's stage (one column per related record)"
+                                          },
+                                          "columnOrder": {
+                                            "description": "Column order by choice value; choices not listed follow in their own order",
+                                            "anyOf": [
+                                              {
+                                                "maxItems": 200,
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "string",
+                                                  "maxLength": 100
+                                                }
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "hiddenColumns": {
+                                            "anyOf": [
+                                              {
+                                                "maxItems": 200,
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "string",
+                                                  "maxLength": 100
+                                                }
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "sumField": {
+                                            "description": "A number or currency field summed per column",
+                                            "anyOf": [
+                                              {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 80
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "cardFields": {
+                                            "default": [],
+                                            "description": "Fields shown on each card, in order (the title field is always shown)",
+                                            "maxItems": 8,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 80
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "type",
+                                          "object",
+                                          "groupBy",
+                                          "cardFields"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "type": {
+                                            "type": "string",
+                                            "const": "calendar"
+                                          },
+                                          "object": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 80,
+                                            "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*)?$",
+                                            "description": "The object listed: person, organisation, activity, task or an extension object"
+                                          },
+                                          "filter": {
+                                            "description": "Structured filter JSON, as list operations take",
+                                            "anyOf": [
+                                              {
+                                                "$ref": "#/$defs/__schema0"
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "dateField": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 80,
+                                            "description": "A date or datetime field that places each record on a day"
+                                          },
+                                          "mode": {
+                                            "default": "month",
+                                            "type": "string",
+                                            "enum": [
+                                              "month",
+                                              "week",
+                                              "agenda"
+                                            ]
+                                          },
+                                          "cardFields": {
+                                            "default": [],
+                                            "description": "Fields shown on each card, in order (the title field is always shown)",
+                                            "maxItems": 8,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 80
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "type",
+                                          "object",
+                                          "dateField",
+                                          "mode",
+                                          "cardFields"
+                                        ],
+                                        "additionalProperties": false
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "type": {
+                                            "type": "string",
+                                            "const": "gallery"
+                                          },
+                                          "object": {
+                                            "type": "string",
+                                            "minLength": 1,
+                                            "maxLength": 80,
+                                            "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*)?$",
+                                            "description": "The object listed: person, organisation, activity, task or an extension object"
+                                          },
+                                          "filter": {
+                                            "description": "Structured filter JSON, as list operations take",
+                                            "anyOf": [
+                                              {
+                                                "$ref": "#/$defs/__schema0"
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "sort": {
+                                            "anyOf": [
+                                              {
+                                                "type": "object",
+                                                "properties": {
+                                                  "field": {
+                                                    "type": "string",
+                                                    "minLength": 1,
+                                                    "maxLength": 64
+                                                  },
+                                                  "direction": {
+                                                    "default": "asc",
+                                                    "type": "string",
+                                                    "enum": [
+                                                      "asc",
+                                                      "desc"
+                                                    ]
+                                                  }
+                                                },
+                                                "required": [
+                                                  "field",
+                                                  "direction"
+                                                ],
+                                                "additionalProperties": false
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "imageField": {
+                                            "description": "A URL field holding an image; cards without one show initials",
+                                            "anyOf": [
+                                              {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 80
+                                              },
+                                              {
+                                                "type": "null"
+                                              }
+                                            ]
+                                          },
+                                          "cardFields": {
+                                            "default": [],
+                                            "description": "Fields shown on each card, in order (the title field is always shown)",
+                                            "maxItems": 8,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "minLength": 1,
+                                              "maxLength": 80
+                                            }
+                                          }
+                                        },
+                                        "required": [
+                                          "type",
+                                          "object",
+                                          "cardFields"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "error": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "extension",
+                              "kind",
+                              "label",
+                              "tab",
+                              "order",
+                              "relation",
+                              "spec",
+                              "error"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "label",
+                          "order",
+                          "view"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "screen"
+                          },
+                          "id": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "order": {
+                            "type": "number"
+                          },
+                          "pack": {
+                            "type": "string"
+                          },
+                          "key": {
+                            "type": "string"
+                          },
+                          "as": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id",
+                          "label",
+                          "order",
+                          "pack",
+                          "key",
+                          "as"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "sections"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
           "tabs",
           "panels",
-          "actions"
+          "actions",
+          "pageTabs"
         ],
         "additionalProperties": false,
         "$defs": {

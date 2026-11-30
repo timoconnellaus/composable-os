@@ -678,6 +678,7 @@ export default defineExtension({
     personMemberships: {
       label: "Memberships",
       on: "person",
+      tab: "payments",
       view: {
         type: "table",
         object: "memberships.membership",
@@ -690,6 +691,7 @@ export default defineExtension({
     personPasses: {
       label: "Passes",
       on: "person",
+      tab: "payments",
       view: {
         type: "table",
         object: "memberships.pass",
@@ -767,11 +769,11 @@ export default defineExtension({
   // of staff; a viewer reads no further than the record page).
   screens: {
     holdings: {
-      label: "Memberships",
+      label: "What they hold",
       block: "memberships-staff-holdings",
       export: "PersonMemberships",
       opens: ["holdings", "givePass"],
-      record: { object: "person", as: "personId" },
+      record: { object: "person", as: "personId", tab: "overview" },
     },
   },
   // Its section of My account (stage 48, ADR 0710): a member's memberships and passes, and a linked

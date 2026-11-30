@@ -215,5 +215,26 @@ export const gym = definePreset({
     "rostering.shift",
     "rostering.dutyseries",
   ],
-  recordTabs: {},
+  // A member's page (ADR 1000, U26): what they hold and what needs sorting, what they are booked
+  // into (classes, appointments, event tickets), their training (programs, sessions, courses and
+  // lessons), what they pay (memberships, passes, shipments, recurring payments), what was said,
+  // and their paperwork (agreements, form answers, the history of changes).
+  recordTabs: {
+    person: [
+      { key: "overview", label: "Overview" },
+      { key: "bookings", label: "Bookings" },
+      { key: "training", label: "Training" },
+      { key: "payments", label: "Payments" },
+      { key: "messages", label: "Messages" },
+      { key: "paperwork", label: "Paperwork" },
+    ],
+    // A supplier.
+    organisation: [
+      { key: "overview", label: "Overview" },
+      { key: "supplies", label: "Supplies" },
+      { key: "people", label: "People" },
+      { key: "messages", label: "Messages" },
+      { key: "history", label: "History" },
+    ],
+  },
 });

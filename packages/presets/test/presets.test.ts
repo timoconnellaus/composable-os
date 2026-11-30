@@ -93,6 +93,22 @@ describe("the shipped presets", () => {
     });
   });
 
+  it("order a member's page as the six tabs of ADR 1000", () => {
+    expect(gym.recordTabs?.person?.map((t) => t.label)).toEqual([
+      "Overview",
+      "Bookings",
+      "Training",
+      "Payments",
+      "Messages",
+      "Paperwork",
+    ]);
+    // Every key the first client's packs add to a person is one of them.
+    const keys = new Set(gym.recordTabs?.person?.map((t) => t.key));
+    for (const pack of gym.covers) {
+      for (const key of catalog.packs[pack]?.recordTabs.person ?? []) expect(keys).toContain(key);
+    }
+  });
+
   it("map a pack's suggested place onto the preset's", () => {
     expect(placeForSuggestion(gym, "bookings")).toBe("classes");
     expect(placeForSuggestion(gym, "people")).toBe("members");
@@ -192,12 +208,41 @@ describe("the check refuses", () => {
     ]);
   });
 
-  it("a record tab key no pack names (step 9)", () => {
+  it("a record tab key nobody names, ordered twice, or two tabs of one label (step 9, U26)", () => {
     const p = copy(gym);
-    p.recordTabs = { person: [{ key: "training", label: "Training" }] };
+    const person = p.recordTabs?.person;
+    if (!person) throw new Error("gym orders a person's tabs");
+    person.push({ key: "coaching", label: "Coaching" });
+    person.push({ key: "bookings", label: "Classes" });
+    person.push({ key: "sales", label: "Payments" });
     expect(messages(p)).toEqual([
-      'recordTabs.person: no pack names the tab key "training" on person',
+      'recordTabs.person: neither core nor a pack names the tab key "coaching" on person',
+      'recordTabs.person: tab key "bookings" is ordered twice',
+      'recordTabs.person: two tabs are "Payments" (U26)',
     ]);
+  });
+
+  it("a tab key core or a covered pack adds that the preset does not order (step 9)", () => {
+    const p = copy(gym);
+    p.recordTabs = {
+      ...p.recordTabs,
+      person: (p.recordTabs?.person ?? []).filter((t) => t.key !== "messages"),
+    };
+    const more = structuredClone(catalog);
+    const forms = more.packs.forms;
+    if (!forms) throw new Error("forms is carried");
+    // A covered pack that brings a new question fails until the preset places it.
+    forms.recordTabs.person = ["paperwork", "consents"];
+    more.recordTabKeys.person = [...(more.recordTabKeys.person ?? []), "consents"];
+    expect(messages(p, more)).toEqual([
+      'recordTabs.person: tab key "messages" is offered on person and the preset does not order it',
+      'recordTabs.person: tab key "consents" is offered on person and the preset does not order it',
+    ]);
+    // An uncovered pack's new key follows the preset's tabs at run time.
+    const deals = more.packs.deals;
+    if (!deals) throw new Error("deals is carried");
+    deals.recordTabs.person = ["forecast"];
+    expect(messages(p, more)).toHaveLength(2);
   });
 
   it("settings under a place the preset does not have, or of a pack with none", () => {

@@ -126,8 +126,9 @@ they stay right for whoever opens them, whenever.
 
 ### Record tab / record panel
 
-A tab or side-panel card that an extension declares on another object's record page: a view spec
-filtered to the records related to the one shown.
+A section or side-panel card that an extension declares on another object's record page: a view
+spec filtered to the records related to the one shown. A record tab is a section of the tab its
+**Tab key** names; a panel that names a tab key is a section of that tab instead of a card.
 
 ### Trash
 
@@ -1640,10 +1641,10 @@ _Avoid_: template, theme, layout, menu configuration
 ### Tab key
 
 The name of one tab of a record page, which is a question about the record (`bookings`,
-`training`, `payments`; U26, ADR 1000; stage 79 step 9, not built). Packs that name the same key
-add sections to one tab, as packs naming the same role key add parts to one role (ADR 0990); the
-preset orders and labels the keys. Until it is built a record page has one tab per declaration
-(**Record tab**).
+`training`, `payments`; U26, ADR 1000; stage 79 step 9). Core's own sections, packs' record tabs
+and record screens each name the key of the tab they are a section of; those naming the same key
+are one tab, as packs naming the same role key add parts to one role (ADR 0990). The preset orders
+and labels the keys; with none, a tab is labelled by its key's words (`RECORD_TAB_KEYS`).
 _Avoid_: tab id, tab name (the label is the preset's or the client's word)
 
 ### Today item

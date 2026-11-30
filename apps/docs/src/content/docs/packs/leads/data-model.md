@@ -62,8 +62,8 @@ Inbound interest: a person and/or organisation who may buy, with a status, a sou
 
 ## On other records' pages
 
-| Kind | Key | On | Label |
-| --- | --- | --- | --- |
-| tab | `personLeads` | `` | Leads |
-| tab | `organisationLeads` | `` | Leads |
-| panel | `leadDeal` | `` | Deal |
+| Kind | Key | On | In the tab | Label |
+| --- | --- | --- | --- | --- |
+| tab | `personLeads` | `person` | `sales` | Leads |
+| tab | `organisationLeads` | `organisation` | `sales` | Leads |
+| panel | `leadDeal` | `leads.lead` | beside the page | Deal |

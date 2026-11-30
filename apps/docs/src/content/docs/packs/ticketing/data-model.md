@@ -366,6 +366,6 @@ One person's ticket, granted by the host when its order was paid, with a code th
 
 ## On other records' pages
 
-| Kind | Key | On | Label |
-| --- | --- | --- | --- |
-| tab | `personTickets` | `` | Tickets |
+| Kind | Key | On | In the tab | Label |
+| --- | --- | --- | --- | --- |
+| tab | `personTickets` | `person` | `bookings` | Tickets |

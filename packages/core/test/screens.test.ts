@@ -314,7 +314,7 @@ describe("what the admin's build holds (review of PR #303)", () => {
           block: "courses-builder",
           export: "CourseBuilder",
           opens: ["day"],
-          record: { object: "courses.course", as: "courseId" },
+          record: { object: "courses.course", as: "courseId", tab: "content" },
         },
       },
     };
@@ -378,7 +378,7 @@ describe("what the admin's build holds (review of PR #303)", () => {
     expect(tab(await invoke("screens.mine", {}, context(member)))).toEqual({
       pack: "memberships",
       key: "holdings",
-      label: "Memberships",
+      label: "What they hold",
       place: null,
       nav: null,
       route: "/s/memberships/holdings",
