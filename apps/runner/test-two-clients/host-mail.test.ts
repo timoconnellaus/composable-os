@@ -207,7 +207,8 @@ describe("a client whose sender domain the operator verified", () => {
       await loadHostMailSender(clientH.integrations),
     );
     if ("problem" in target) throw new Error(target.problem);
-    for (const actor of ["assistant", "mcp", "automation"] as const) {
+    // A person too: their outbound actions apply at once, and nobody set this address up.
+    for (const actor of ["human", "assistant", "mcp", "automation"] as const) {
       await expect(
         clientH.integrations.call({
           connectionId: HOST_MAIL_CONNECTION_ID,
@@ -250,6 +251,38 @@ describe("a client whose sender domain the operator verified", () => {
     expect(mail?.from).toBe(NO_REPLY);
   });
 
+  it("sends a declined erase request as the host's ordinary mail: it waits for approval, and asks for no reply", async () => {
+    const email = someone("leaving.test");
+    const person = await clientH.op<{ id: string }>("person.create", {
+      givenName: "Leaving",
+      emails: [{ email }],
+    });
+    const id = `erq_${crypto.randomUUID().replaceAll("-", "").slice(0, 26)}`;
+    const now = new Date().toISOString();
+    await clientH.env.DB.prepare(
+      "INSERT INTO core_erase_request (id, person_id, requested_at, due_at, status) VALUES (?, ?, ?, ?, 'open')",
+    )
+      .bind(id, person.id, now, now)
+      .run();
+    const reason = "Invoices must be kept for seven years.";
+    const done = await clientH.op<{ email: string }>("eraseRequest.decline", { id, reason });
+    // Not at once, although a person declined it: the host sends it, and it waits.
+    expect(done.email).toBe("pending");
+    expect(await outboxTo(email)).toEqual([]);
+    const pending = await clientH.env.DB.prepare(
+      "SELECT id, user_id FROM core_pending_action WHERE connection_id = ? AND status = 'pending' ORDER BY created_at DESC",
+    )
+      .bind(HOST_MAIL_CONNECTION_ID)
+      .first<{ id: string; user_id: string }>();
+    expect(pending?.user_id).toBe("system");
+    await clientH.op("approval.approve", { actionIds: [pending?.id] });
+    const [mail] = await outboxTo(email);
+    expect(mail?.from).toBe(NO_REPLY);
+    expect(mail?.text).toContain(reason);
+    expect(mail?.text).toContain("replies to this email are not read");
+    expect(mail?.text).not.toContain("Reply to this email");
+  });
+
   it("uses a connection an admin chooses instead, and comes back to the built-in mail with none", async () => {
     await clientH.op("integration.setVendor", { vendor: "email-send", enabled: true });
     const created = await clientH.op<{ connection: { id: string } }>("connection.create", {
@@ -267,6 +300,10 @@ describe("a client whose sender domain the operator verified", () => {
     // The operator's domain vouches for the built-in mail only: an admin's own connection needs
     // the admin's switch, as on any deployment (ADR 0456).
     expect(chosen.signInMail).toMatchObject({ ready: false, byHost: false });
+    // And the gate agrees: a code through it waits (never the host's default), so none is sent.
+    const to = someone("customer.test");
+    await expect(sendCode(clientH, to, "707070")).rejects.toThrow(/queued for review/);
+    expect(await outboxTo(to)).toEqual([]);
     await clientH.op("customer.settings.update", { emailConnectionId: null });
     const back = await clientH.op<Settings>("customer.settings.get", {});
     expect(back.hostMail).toMatchObject({ address: NO_REPLY, inUse: true });
@@ -324,6 +361,27 @@ describe("once the operator unverifies the client's only sender domain", () => {
       await loadHostMailSender(clientH.integrations),
     );
     if ("problem" in before) throw new Error(before.problem);
+    // What earlier tests left waiting (a code the admin's off held) is rejected: actions on one
+    // sender apply in order.
+    const { results: left } = await clientH.env.DB.prepare(
+      "SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending'",
+    )
+      .bind(HOST_MAIL_CONNECTION_ID)
+      .all<{ id: string }>();
+    if (left.length) await clientH.op("approval.reject", { actionIds: left.map((r) => r.id) });
+    // An invite waiting for approval when the domain is unverified.
+    const invited = someone("new-staff.test");
+    const queued = await sendEmail(
+      hostMailCall(clientH.integrations, "Admin invited a staff member", STAFF_MAIL_ORIGIN),
+      before.target,
+      { to: invited, ...staffInviteEmail("The CRM", "Admin", `https://${h.hostname}/sign-in`) },
+    );
+    expect(queued.status).toBe("pending");
+    const waiting = await clientH.env.DB.prepare(
+      "SELECT id FROM core_pending_action WHERE connection_id = ? AND status = 'pending' ORDER BY created_at DESC",
+    )
+      .bind(HOST_MAIL_CONNECTION_ID)
+      .first<{ id: string }>();
     await host.REGISTRY.prepare(
       "UPDATE registry_sender_domains SET verified = 0, verified_at = NULL WHERE domain = ?",
     )
@@ -355,6 +413,15 @@ describe("once the operator unverifies the client's only sender domain", () => {
       }),
     ).rejects.toThrow();
     expect(await outboxTo(to)).toEqual([]);
+    // The invite waiting since is refused when approved, by the gatekeeper's own check, and
+    // nothing goes out.
+    const decided = await later
+      .op("approval.approve", { actionIds: [waiting?.id] })
+      .catch((error: unknown) => error);
+    const said = decided instanceof Error ? decided.message : JSON.stringify(decided);
+    expect(said).toMatch(/no verified sender domain/);
+    expect(said).not.toMatch(/No resource/);
+    expect(await outboxTo(invited)).toEqual([]);
     // Verified again: the host's mail is back, with nothing for an admin to do.
     await verifySenderDomain(host.REGISTRY, h.id, h.domain);
     await afterRefresh();

@@ -14,7 +14,7 @@ import {
   customerCodeTarget,
   type HostMail,
   hostMailCall,
-  loadHostMailSender,
+  hostMailSenderInUse,
   parseFloor,
   practitionerInviteEmail,
   STAFF_MAIL_ORIGIN,
@@ -46,7 +46,7 @@ export async function signInMailProblem(env: MailEnv): Promise<string | null> {
   const state = await signInMailState(
     createCrmDb(env.DB).query,
     parseFloor(env.APPROVAL_FLOOR),
-    await loadHostMailSender(runtime),
+    await hostMailSenderInUse(createCrmDb(env.DB).query, runtime),
   );
   return state.problem;
 }
@@ -66,7 +66,7 @@ export async function sendSignInCode(
   if (!runtime) throw new Error("The integration host is not bound");
   const target = await customerCodeTarget(
     createCrmDb(env.DB).query,
-    await loadHostMailSender(runtime),
+    await hostMailSenderInUse(createCrmDb(env.DB).query, runtime),
   );
   if ("problem" in target) throw new Error(target.problem);
   const call = signInMailCall(
@@ -120,7 +120,7 @@ export function hostMailFor(env: MailEnv, requestOrigin: string | undefined): Ho
         if (!runtime) return "not_sent";
         const target = await customerCodeTarget(
           createCrmDb(env.DB).query,
-          await loadHostMailSender(runtime),
+          await hostMailSenderInUse(createCrmDb(env.DB).query, runtime),
         );
         if ("problem" in target) return "not_sent";
         const call = hostMailCall(
@@ -152,7 +152,7 @@ export function hostMailFor(env: MailEnv, requestOrigin: string | undefined): Ho
         if (!runtime || !appOrigin) return "not_sent";
         const target = await customerCodeTarget(
           createCrmDb(env.DB).query,
-          await loadHostMailSender(runtime),
+          await hostMailSenderInUse(createCrmDb(env.DB).query, runtime),
         );
         if ("problem" in target) return "not_sent";
         const call = hostMailCall(

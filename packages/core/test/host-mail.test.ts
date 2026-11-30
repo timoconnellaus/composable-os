@@ -13,6 +13,7 @@ import {
   HOST_MAIL_NOT_SET_UP,
   type HostMailSender,
   hostMailAddress,
+  hostMailSenderInUse,
   type IntegrationRuntime,
   invokeByName,
   loadHostMailSender,
@@ -195,6 +196,31 @@ describe("where the host's mail goes from", () => {
     });
     expect(await loadHostMailSender(undefined)).toBeNull();
     expect(hostMailAddress("mail.gym-a.test")).toBe("no-reply@mail.gym-a.test");
+  });
+
+  it("is not asked for while an admin's connection is chosen", async () => {
+    let asked = 0;
+    const counting = {
+      hostMail: async () => {
+        asked += 1;
+        return ready;
+      },
+    } as unknown as IntegrationRuntime;
+    expect(await hostMailSenderInUse(db.query, counting)).toEqual(ready);
+    expect(asked).toBe(1);
+    await env.DB.prepare(
+      "INSERT INTO core_settings (key, value, updated_at) VALUES ('customer_email_connection', '\"con_chosen\"', ?)",
+    )
+      .bind(new Date().toISOString())
+      .run();
+    try {
+      expect(await hostMailSenderInUse(db.query, counting)).toBeNull();
+      expect(asked).toBe(1);
+    } finally {
+      await env.DB.prepare(
+        "DELETE FROM core_settings WHERE key = 'customer_email_connection'",
+      ).run();
+    }
   });
 });
 

@@ -1372,10 +1372,12 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
   2. The operator runs `cos client sender add <id> <domain>`, then `cos client sender verify <id>
      <domain>`.
 
-  That is all (ADR 0991): within 10 seconds the client's host sends its sign-in codes, invites and
-  other host mail from **`no-reply@<domain>`**, its built-in mail, with nothing for its admin to
-  set up, and its sign-in codes go out without review (under the Balanced approval policy and an
-  `APPROVAL_FLOOR` that does not review the host's sends, "Customer sign-in" above). Nobody can
+  That is all (ADR 0991): within 10 seconds the client's host sends its own mail from
+  **`no-reply@<domain>`**, its built-in mail, with no connection for its admin to set up. Its
+  sign-in codes go out at once, under the Balanced approval policy and an `APPROVAL_FLOOR` that
+  does not review automations' outbound sends ("Customer sign-in" above). Everything else it sends
+  from there (staff and practitioner invites, a declined erase request) waits for a person's
+  approval each time, as the host's ordinary mail does. Nobody can
   reply to `no-reply@`; Settings → Users says so. A client wanting an address of its own (one that
   takes replies) connects Email sending with a sender on its verified domain and chooses it as "The
   host's mail" on Settings → Users; it then turns on "Send sign-in codes without review" for that

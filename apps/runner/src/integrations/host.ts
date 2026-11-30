@@ -676,7 +676,7 @@ export class IntegrationHost extends ClientDurableObject(DurableObject<Env>) {
    * it, on the object `con_host_mail`, with an address it made from the client's own environment.
    * The account is the email-send gatekeeper's, as an admin's Email sending connection's is; the
    * sender is bound exactly as `connection.bindResource` binds one, so the gatekeeper checks its
-   * domain against the client's verified ones. A sender no longer wanted is unbound.
+   * domain against the client's verified ones. A sender no longer wanted stays bound (see below).
    */
   async ensureHostMail(address: string | null): Promise<{ resource: string } | null> {
     if (this.#client.name !== HOST_MAIL_CONNECTION_ID) {
@@ -697,14 +697,11 @@ export class IntegrationHost extends ClientDurableObject(DurableObject<Env>) {
       };
       await this.ctx.storage.put("meta", meta);
     }
-    const url = address ? `email-send://sender/${encodeURIComponent(address)}` : null;
-    const wanted = url ? (await sha256Hex(url)).slice(0, 16) : null;
-    for (const record of (
-      await this.ctx.storage.list<FacetRecord>({ prefix: "facet:" })
-    ).values()) {
-      if (record.key !== wanted) await this.unbindResource(record.key);
-    }
-    if (!url) return null;
+    // A sender no longer wanted stays bound: an action waiting for approval keeps its facet, and the
+    // gatekeeper refuses it at apply once its domain is not verified (ADR 0616), cleanly, as for
+    // any sender. The host's mail names only the sender wanted now.
+    if (!address) return null;
+    const url = `email-send://sender/${encodeURIComponent(address)}`;
     if (!(await this.ctx.storage.get<Stub>("account"))) {
       const account = await this.#vendor(EMAIL_SEND_VENDOR).createAccount();
       await this.ctx.storage.put("account", account);
@@ -993,11 +990,11 @@ export class IntegrationHost extends ClientDurableObject(DurableObject<Env>) {
     if (meta.scope === "personal" && input.caller.userId !== meta.ownerUserId) {
       throw new Error("A personal connection is used only by its owner's actors");
     }
-    // The built-in mail sends the host's own mail (ADR 0991): the host itself, or a person's send
-    // host code makes for them (a declined erase request). No assistant, agent, MCP client,
-    // automation or extension: none can name it anyway (it has no connection row), and this
-    // holds if one ever could.
-    if (meta.builtIn && input.caller.userId !== SYSTEM_USER.id && input.caller.actor !== "human") {
+    // The built-in mail sends the host's own mail only (ADR 0991): the system user, from host
+    // code. No person, assistant, agent, MCP client, automation or extension: none can name it
+    // anyway (it has no connection row), and this holds if one ever could. A person's send would
+    // apply at once (people's outbound actions are auto), and nobody set this address up.
+    if (meta.builtIn && input.caller.userId !== SYSTEM_USER.id) {
       throw new Error("Your host's mail sends only the host's own mail");
     }
     if (!isCallableName(input.method)) {

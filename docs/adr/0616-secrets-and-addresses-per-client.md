@@ -616,5 +616,5 @@ redeploy the host, and today the operator holds both. The signed audit and a sig
 an address on it* are enough. Since ADR 0991 the verified domain alone is: the client's host keeps
 a built-in sender, `no-reply@<domain>`, in its integration host object `con_host_mail`, from
 `COS_SENDER_DOMAINS` as every bind, send and apply here reads it, and uses it while no admin has
-chosen a connection of their own. Unverifying or removing the domain unbinds it at the next
+chosen a connection of their own. Unverifying or removing the domain stops it at the next
 registry check, and the gatekeeper's per-client checks are unchanged.

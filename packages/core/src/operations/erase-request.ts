@@ -9,9 +9,10 @@ import { z } from "zod";
 import {
   customerCodeTarget,
   eraseDeclinedEmail,
+  hostMailCall,
   sendCustomerEmail,
 } from "../customers/code-email.ts";
-import { HOST_MAIL_CONNECTION_ID, loadHostMailSender } from "../customers/host-mail.ts";
+import { HOST_MAIL_CONNECTION_ID, hostMailSenderInUse } from "../customers/host-mail.ts";
 import { ConflictError, NotFoundError } from "../errors.ts";
 import { errorForLog } from "../log.ts";
 import type { CallIntegration } from "../notifications/channels.ts";
@@ -158,7 +159,22 @@ export const eraseRequestDecline = defineOperation({
           .then((p) => (typeof p.values.primaryEmail === "string" ? p.values.primaryEmail : null))
           .catch(() => null));
       if (!to) return { ...declined, email: "not_sent" as const, problem: "No address to email" };
-      const call = callAs(ctx);
+      const integrations = ctx.integrations;
+      const target = await customerCodeTarget(
+        ctx.db,
+        await hostMailSenderInUse(ctx.db, integrations),
+      );
+      if ("problem" in target) {
+        return { ...declined, email: "not_sent" as const, problem: target.problem };
+      }
+      // On the host's built-in mail (ADR 0991) the host sends it, as an ordinary send that waits
+      // for a person's approval, as all its mail but sign-in codes does: the reason is free text,
+      // and nobody set that address up. On an admin's own connection, as before: the staff member.
+      const builtIn = target.target.connectionId === HOST_MAIL_CONNECTION_ID;
+      const call =
+        builtIn && integrations
+          ? hostMailCall(integrations, "Telling a customer why their erase request was declined")
+          : callAs(ctx);
       if (!call) {
         return {
           ...declined,
@@ -166,18 +182,11 @@ export const eraseRequestDecline = defineOperation({
           problem: "The integration host is not available here",
         };
       }
-      const target = await customerCodeTarget(ctx.db, await loadHostMailSender(ctx.integrations));
-      if ("problem" in target) {
-        return { ...declined, email: "not_sent" as const, problem: target.problem };
-      }
       try {
         const sent = await sendCustomerEmail(call, target.target, {
           to,
           // The built-in mail's no-reply has no inbox: the email does not ask for a reply.
-          ...eraseDeclinedEmail(
-            input.reason,
-            target.target.connectionId !== HOST_MAIL_CONNECTION_ID,
-          ),
+          ...eraseDeclinedEmail(input.reason, !builtIn),
         });
         return { ...declined, email: sent };
       } catch (error) {

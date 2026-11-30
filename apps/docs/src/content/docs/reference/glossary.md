@@ -1889,8 +1889,9 @@ On a host of many clients, the host mail of a client whose sender domain the ope
 from `no-reply@<domain>`, kept by the runner in the client's integration host object
 `con_host_mail` from its environment's verified domains, with no admin step and no connection row.
 Used while no human admin has chosen a connection; it has no inbox, so nobody reads replies to it.
-Unverifying the domain stops it. Its sign-in mail applies without review until a human admin sets
-that switch either way.
+Unverifying the domain stops it. Its sign-in mail applies without review (under Balanced, where the
+floor allows) until a human admin sets that switch either way; everything else it sends (invites, a
+declined erase request) is the host's ordinary mail and waits for a person's approval.
 _Avoid_: default connection, system sender
 
 ### Customer sign-up mode

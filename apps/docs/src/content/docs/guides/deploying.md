@@ -64,9 +64,10 @@ the steps are in [docs/deploying.md](https://github.com/timoconnellaus/composabl
   2. The operator runs `cos client sender add <id> <domain>`, then `cos client sender verify <id>
      <domain>`.
 
-  Then the client's host sends its sign-in codes, invites and other host mail from
-  `no-reply@<domain>`, its built-in mail, with nothing for the client's admin to set up; nobody can
-  reply to it. A client that wants an address of its own connects Email sending, binds a sender on
+  Then the client's host sends its own mail from `no-reply@<domain>`, its built-in mail, with no
+  connection for the client's admin to set up; nobody can reply to it. Its sign-in codes go out at
+  once (under the Balanced approval policy, where the deployment's approval floor allows); its
+  invites and a declined erase request wait for a person's approval each time. A client that wants an address of its own connects Email sending, binds a sender on
   that domain and chooses it as "The host's mail" on Settings → Users
   ([ADR 0991](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0991-the-hosts-built-in-mail-on-a-host-of-many-clients.md)).
 

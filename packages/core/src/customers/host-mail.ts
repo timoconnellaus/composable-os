@@ -9,10 +9,14 @@
 //   make, bind, change or call it, and it has no row in core_integration_connection.
 // - It is used while no human admin has chosen a connection for the host's mail
 //   (customer.settings `emailConnectionId`): choosing one wins; choosing none again comes back to it.
-// - Unverifying or removing the domain stops it: the runner unbinds the sender, and the gatekeeper
-//   re-reads the domains at every send and apply.
+// - Unverifying or removing the domain stops it: the host reports no sender, and the gatekeeper
+//   re-reads the domains at every send and apply, so one still bound, or waiting for approval, is
+//   refused.
 // - A single-client deployment has none (`hostMail` answers null there).
+import type { CoreDatabase } from "@composable-os/db";
+import type { Kysely } from "kysely";
 import type { IntegrationRuntime } from "../integrations/runtime.ts";
+import { loadCustomerEmailConnection } from "./settings.ts";
 
 /** The connection id of the built-in mail. Never made by `newId` (a ULID), so never a real row. */
 export const HOST_MAIL_CONNECTION_ID = "con_host_mail";
@@ -58,4 +62,16 @@ export async function loadHostMailSender(
       problem: "your host's mail could not be checked just now (try again in a minute)",
     };
   }
+}
+
+/**
+ * The built-in mail only when it would be used: none while a human admin has chosen a connection
+ * for the host's mail (which wins), so a send or a readiness check then asks the runner nothing.
+ */
+export async function hostMailSenderInUse(
+  db: Kysely<CoreDatabase>,
+  runtime: Pick<IntegrationRuntime, "hostMail"> | undefined,
+): Promise<HostMailSender | null> {
+  if ((await loadCustomerEmailConnection(db)) !== null) return null;
+  return loadHostMailSender(runtime);
 }

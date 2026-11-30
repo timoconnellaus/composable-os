@@ -27,7 +27,7 @@ export function isBuiltInHostMail(
 }
 
 /**
- * The built-in mail as it is now, made, rebound or unbound to match the client's verified sender
+ * The built-in mail as it is now, made or bound anew to match the client's verified sender
  * domains: the first of them (they come sorted), or none. Null on a single-client deployment.
  */
 export async function hostMail(env: Env): Promise<HostMailSender | null> {

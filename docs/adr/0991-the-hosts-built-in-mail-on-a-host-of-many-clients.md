@@ -26,9 +26,12 @@ no admin setup once the operator has verified a sender domain for the client.
   gatekeeper checks the domain against the client's verified ones at bind, send and apply as for
   any sender (ADR 0616). The domain comes only from the client's own environment
   (`COS_SENDER_DOMAINS`), never from a caller. The runtime's `hostMail()` (an optional method of
-  the `IntegrationRuntime` port, reached by cos-app over the runner's RPC) makes, rebinds or
-  unbinds it to match, and answers the sender and its resource, or why there is none, or null on a
-  single-client deployment.
+  the `IntegrationRuntime` port, reached by cos-app over the runner's RPC) makes it or binds the
+  sender wanted now, and answers the sender and its resource, or why there is none, or null on a
+  single-client deployment. A sender no longer wanted stays bound, so an action waiting for
+  approval on it is refused cleanly by the gatekeeper at apply rather than failing on a missing
+  facet. Host code asks only while no connection is chosen (`hostMailSenderInUse`); the settings
+  screen asks always, to show it.
 - **Why not rows the operator writes into the client's database.** The operator's commands touch
   the registry only (ADR 0618); writing a connection and settings into a client's database would
   put the operator into the client's own records and policy, and leave rows that drift from the
@@ -38,10 +41,11 @@ no admin setup once the operator has verified a sender domain for the client.
   no Code Mode call, notification delivery, routine mail, tool, extension or AI can name it: all
   of them resolve a connection by its row. The id `con_host_mail` is never one `newId` makes (a
   ULID), and `customer.settings.update` refuses it as a choice (it cannot resolve). Defence in
-  depth: the integration host refuses an ordinary `call` on it from anyone but the system user or a
-  person (a declined erase request is sent as the staff member who declined it).
+  depth: the integration host refuses an ordinary `call` on it from anyone but the system user. A
+  person is refused too: a person's outbound action applies at once under every preset, and
+  nobody at the client set this address up.
 - **Used while no human admin has chosen a connection.** `customerCodeTarget` and
-  `signInMailState` take the built-in sender (`loadHostMailSender`) and use it only when
+  `signInMailState` take the built-in sender (`hostMailSenderInUse`) and use it only when
   `emailConnectionId` is null. An admin who connects their own address chooses it on Settings →
   Users and it wins; choosing "<address> (set up by your host)" again stores null and comes back.
 - **The approval policy: the operator's verified domain stands for the sign-in kind's switch on the
@@ -57,10 +61,18 @@ no admin setup once the operator has verified a sender domain for the client.
   gate (`submitOutbound`) and by the readiness (`signInMailState`, which adds `byHost`), and
   `outbound.kinds` shows the kind on, "turned on by your host".
 - **Unverify or remove stops it.** At the next registry check (up to `REGISTRY_REFRESH_MS`), the
-  client's environment has no domain: `hostMail()` unbinds the sender and answers "your host has not
-  set up email for this business yet (ask your provider)", which sign-in readiness and the settings
-  say; the gatekeeper refuses any send or apply through the old sender regardless (it re-reads the
-  domains). Verified again, the host's mail is back with nothing for an admin to do.
+  client's environment has no domain: `hostMail()` answers "your host has not set up email for
+  this business yet (ask your provider)", which sign-in readiness and the settings say, and no
+  host mail is sent; the gatekeeper refuses any send or apply through the old sender (it re-reads
+  the domains), so an invite that was waiting for approval is refused when approved and nothing
+  goes out. Verified again, the host's mail is back with nothing for an admin to do.
+- **What goes out at once, and what waits.** Only the sign-in codes (the fixed templates), and only
+  under the Balanced policy where the floor allows automations' outbound sends. Everything else
+  the host sends from the built-in sender is an ordinary send by the system user and waits for a
+  person's approval each time, unless an admin lets that kind apply: staff and practitioner
+  invites, and a declined erase request, which the host sends itself on the built-in sender
+  (`hostMailCall`) rather than as the staff member who declined it (on an admin's own connection
+  it is still sent as that staff member, as before), because its reason is free text.
 - **Replies.** `no-reply@` has no inbox. The settings say so ("Nobody can reply to it: it has no
   inbox"); the host's mail sets no Reply-To, as before; the one host email that asked for a reply
   (a declined erase request) says to contact the business instead when it goes from the built-in
@@ -104,13 +116,17 @@ no admin setup once the operator has verified a sender domain for the client.
 code at once only with the flag, only for the sign-in kind as the gatekeeper marked it, obeying an
 admin's off, still under Cautious and the floor; where the host's mail goes from; readiness and its
 words; `customer.settings.get`'s `hostMail`; `outbound.kinds`'s `byHost`; the id refused as a
-choice) and `apps/runner/test-two-clients/host-mail.test.ts` (through the real integration host and
-the real email-send gatekeeper on a fleet: a client with only `cos client sender add` and `verify`
-sends a customer's code at once from `no-reply@` its domain with no Reply-To; the same words over
-the ordinary call wait; an assistant, MCP or automation caller is refused; an invite waits and is
-sent once approved; an admin's own connection wins and null comes back; an admin's off stops codes;
-each client's is its own; none on a single-client deployment; unverified, no sender, the words a
-client can act on, nothing sent; verified again, back).
+choice; no runner round trip while a connection is chosen) and
+`apps/runner/test-two-clients/host-mail.test.ts` (through the real integration host and the real
+email-send gatekeeper on a fleet: a client with only `cos client sender add` and `verify` sends a
+customer's code at once from `no-reply@` its domain with no Reply-To; the same words over the
+ordinary call wait; a person, assistant, MCP or automation caller is refused; an invite waits and
+is sent once approved; a declined erase request waits for approval as the system's send, then goes
+from `no-reply@` asking for no reply; an admin's own connection wins, a code through it waits
+(never the host's default), and null comes back; an admin's off stops codes; each client's is its
+own; none on a single-client deployment; unverified, no sender, the words a client can act on,
+nothing sent, and an invite that was waiting refused at approval by the gatekeeper with nothing
+sent; verified again, back).
 
 ## Consequences
 - `cos client sender verify` is now the whole set-up of a fleet client's sign-in mail; the fleet

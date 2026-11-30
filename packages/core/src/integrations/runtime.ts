@@ -176,7 +176,7 @@ export interface IntegrationRuntime {
   /**
    * The host's built-in mail on a host of many clients (ADR 0991): kept by the runner from the
    * client's own verified sender domains (`no-reply@<domain>`, the integration host object
-   * `con_host_mail`), made, rebound or unbound as they change, and returned as it is now. Null on
+   * `con_host_mail`), made or bound anew as they change, and returned as it is now. Null on
    * a single-client deployment. Platform code only: no operation input reaches it. Optional: a
    * runtime without it has no built-in mail.
    */
