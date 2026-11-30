@@ -15,16 +15,12 @@ import {
   stepsOf,
   tickLabel,
   timeIn,
+  todayIn,
 } from "@composable-os/pack-dailychecks/client";
 import { useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 
 export type HistoryHooks = Pick<DailyChecksHooks, "useHistory" | "useDay">;
-
-/** Today in the browser's zone: only a starting point for the dates shown; the host decides. */
-function localToday(): string {
-  return new Intl.DateTimeFormat("en-CA").format(new Date());
-}
 
 export function ChecklistHistory({
   dailychecks,
@@ -37,7 +33,8 @@ export function ChecklistHistory({
   days?: number;
 }) {
   const id = useId();
-  const [to, setTo] = useState(localToday);
+  // Today in the browser's zone: only a starting point for the dates shown; the host decides.
+  const [to, setTo] = useState(() => todayIn());
   const span = Math.min(Math.max(days, 1), 62);
   const from = addDays(to, -(span - 1));
   const answer = dailychecks.useHistory({ from, to });

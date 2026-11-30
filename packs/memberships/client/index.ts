@@ -11,7 +11,10 @@
 // Whether a change is an upgrade (now, prorated) or a downgrade (next period) is the host's.
 import {
   type ClientHolding,
+  formatDay as day,
   formatMinor,
+  formatMinuteOfDay,
+  formatMajor as formatPrice,
   type PackClient,
   packHooks,
   type UseMutation,
@@ -284,35 +287,17 @@ export type PassType = Out<"x.memberships.passTypes">["passTypes"][number];
 
 // --- Display only ---------------------------------------------------------------------------------
 
-/** A price as the host gave it, in its currency (`99.00 AUD`). Display only: never worked out. */
-export function formatPrice(
-  price: number | null | undefined,
-  currency: string | null | undefined,
-): string {
-  if (price === null || price === undefined) return "";
-  try {
-    return currency
-      ? new Intl.NumberFormat(undefined, { style: "currency", currency }).format(price)
-      : String(price);
-  } catch {
-    return `${price}${currency ? ` ${currency}` : ""}`;
-  }
-}
+/**
+ * A price as the host gave it (`$99.00`) and a date as a reader sees it (`3 Dec 2026`), as every
+ * screen words them (`@composable-os/client`, issue #577). Display only: never worked out.
+ */
+export { day, formatPrice };
 
-/** A date as a reader sees it (`3 Dec 2026`), from the host's ISO timestamp. Display only. */
-export function day(iso: string | null | undefined): string {
-  if (!iso) return "";
-  const at = new Date(iso);
-  return Number.isNaN(at.getTime())
-    ? ""
-    : at.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
-}
-
-const clock = (minute: number) =>
-  `${String(Math.floor(minute / 60)).padStart(2, "0")}:${String(minute % 60).padStart(2, "0")}`;
+/** Minutes after midnight as a clock time; the end of the day is midnight. */
+const clock = (minute: number) => (minute === 1440 ? "midnight" : formatMinuteOfDay(minute));
 const DAY_NAMES = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-/** What a plan or pass allows, in words: `3 classes a week · Mon, Wed · 09:00 to 16:00`. */
+/** What a plan or pass allows, in words: `3 classes a week · Mon, Wed · from 9:00 am before 4:00 pm`. */
 export function allowsWords(item: {
   uses: number | null;
   per?: "total" | "week" | "month" | null;
@@ -437,21 +422,8 @@ export function changeRefusalWords(details: { rule?: unknown } | undefined): str
 }
 
 /** A price in minor units as the host gave it (`1999` AUD is `$19.99`). Display only. */
-export { formatMinor };
-
 /** A `YYYY-MM-DD` day as a reader sees it (`3 Dec 2026`), never shifted by the reader's zone. */
-export function localDay(date: string | null | undefined): string {
-  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return "";
-  const at = new Date(`${date}T00:00:00Z`);
-  return Number.isNaN(at.getTime())
-    ? ""
-    : at.toLocaleDateString(undefined, {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-        timeZone: "UTC",
-      });
-}
+export { day as localDay, formatMinor };
 
 /**
  * The words beside the cancel button while the host offers cooling off: "You can cancel for a
@@ -460,7 +432,7 @@ export function localDay(date: string | null | undefined): string {
  */
 export function coolingOffWords(status: CoolingOffStatus | undefined): string | null {
   if (!status?.offered) return null;
-  return `You can cancel for a full refund until the end of ${localDay(status.until)}.`;
+  return `You can cancel for a full refund until the end of ${day(status.until)}.`;
 }
 
 /**
@@ -471,7 +443,7 @@ export function coolingOffWords(status: CoolingOffStatus | undefined): string | 
 export function coolingOffClosedWords(status: CoolingOffStatus | undefined): string | null {
   if (!status || status.offered || status.coolOff) return null;
   if (status.why === "window_passed") {
-    return `The cooling-off period ended at the end of ${localDay(status.until)}.`;
+    return `The cooling-off period ended at the end of ${day(status.until)}.`;
   }
   if (status.why === "used") {
     return "Cooling off has been used for this member before: it is once per member.";

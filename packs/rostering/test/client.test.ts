@@ -52,22 +52,20 @@ describe("dates and times (display only)", () => {
     expect(weekOf("2026-06-03")).toBe("2026-06-01");
     expect(weekOf("2026-06-07")).toBe("2026-06-01");
     expect(weekOf("2026-06-01")).toBe("2026-06-01");
-    expect(dayLabel("2026-06-02")).toMatch(/Tue/);
+    expect(dayLabel("2026-06-02")).toBe("Tue 2 Jun");
+    expect(dayLabel("2026-06-02", undefined, true)).toBe("Tuesday 2 Jun");
   });
 
   it("shows a shift's times in its zone, with the end's date when it crosses midnight", () => {
-    expect(shiftTime(shift(), "UTC")).toBe("18:00–19:00");
-    // The date as the runtime's Intl writes it in the locale (it differs between runtimes).
-    expect(shiftTime(shift(), "UTC", { withDate: true })).toBe(
-      `${dayLabel("2026-06-02")}, 18:00–19:00`,
-    );
+    expect(shiftTime(shift(), "UTC")).toBe("6:00 pm–7:00 pm");
+    expect(shiftTime(shift(), "UTC", { withDate: true })).toBe("Tue 2 Jun, 6:00 pm–7:00 pm");
     const late = shift({
       startsAt: "2026-06-02T13:00:00.000Z",
       endsAt: "2026-06-02T15:00:00.000Z",
     });
-    expect(shiftTime(late, "UTC")).toBe(`23:00–${dayLabel("2026-06-03")} 01:00`);
+    expect(shiftTime(late, "UTC")).toBe("11:00 pm–Wed 3 Jun 1:00 am");
     // A shift with no zone of its own is shown in the roster's.
-    expect(shiftTime({ ...shift(), zone: null }, "UTC")).toBe("08:00–09:00");
+    expect(shiftTime({ ...shift(), zone: null }, "UTC")).toBe("8:00 am–9:00 am");
   });
 
   it("puts each shift on its start's date in the roster's zone, every day of the host's range listed", () => {
@@ -107,7 +105,7 @@ describe("dates and times (display only)", () => {
 
   it("names a shift for a screen reader: what, when, where, who", () => {
     expect(shiftName(shift({ mine: true }), ZONE)).toBe(
-      `Close-down clean, ${dayLabel("2026-06-02")}, 18:00–19:00, Main floor, Sam (you)`,
+      "Close-down clean, Tue 2 Jun, 6:00 pm–7:00 pm, Main floor, Sam (you)",
     );
     expect(personOn(shift({ uncovered: true, account: null, name: null }))).toBe("Nobody on it");
     expect(personOn(shift({ noAccount: true, account: null, name: "Visiting Vi" }))).toBe(
@@ -142,7 +140,7 @@ describe("dates and times (display only)", () => {
         endTime: "17:00",
         fromDate: "2026-06-01",
       }),
-    ).toBe(`Every Monday, Wednesday, 13:00–17:00, from ${dayLabel("2026-06-01")}`);
+    ).toBe("Every Monday, Wednesday, 1:00 pm–5:00 pm, from Mon 1 Jun");
     expect(
       awayWhen({
         ...base,
@@ -150,7 +148,7 @@ describe("dates and times (display only)", () => {
         startsAt: "2026-06-09T14:00:00.000Z",
         endsAt: "2026-06-13T14:00:00.000Z",
       }),
-    ).toBe(`${dayLabel("2026-06-10")}, 00:00–${dayLabel("2026-06-14")} 00:00`);
+    ).toBe(`${dayLabel("2026-06-10")}, 12:00 am–${dayLabel("2026-06-14")} 12:00 am`);
   });
 });
 

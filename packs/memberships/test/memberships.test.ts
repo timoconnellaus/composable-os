@@ -399,7 +399,7 @@ describe("display helpers", () => {
         fromMinute: 540,
         untilMinute: 960,
       }),
-    ).toBe("3 classes a week · Mon, Wed · from 09:00 before 16:00");
+    ).toBe("3 classes a week · Mon, Wed · from 9:00 am before 4:00 pm");
     expect(
       allowsWords({ uses: null, per: "week", weekdays: [], fromMinute: null, untilMinute: null }),
     ).toBe("Unlimited classes");

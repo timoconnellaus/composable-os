@@ -214,10 +214,27 @@ export function formatClock(iso: string | Date | null | undefined, zone?: string
 }
 
 /**
+ * A start and an end as clock times in one zone: `6:00 am–7:00 am`, or the start alone when there
+ * is no end. Empty when there is no start.
+ */
+export function formatClockRange(
+  startsAt: string | Date | null | undefined,
+  endsAt: string | Date | null | undefined,
+  zone?: string | null,
+): string {
+  const start = formatClock(startsAt, zone);
+  const end = formatClock(endsAt, zone);
+  return start && end ? `${start}–${end}` : start;
+}
+
+/**
  * Minutes after midnight as a clock time (`540` is `9:00 am`); a number outside a day as itself.
  * As an upper bound (`end`), 1440 is the end of the day ("classes before midnight").
  */
-export function formatMinuteOfDay(minutes: number, { end = false }: { end?: boolean } = {}): string {
+export function formatMinuteOfDay(
+  minutes: number,
+  { end = false }: { end?: boolean } = {},
+): string {
   if (!Number.isFinite(minutes) || minutes < 0 || minutes > 1440) return String(minutes);
   if (minutes === 1440 && end) return END_OF_DAY;
   const m = Math.round(minutes) % 1440;
@@ -254,7 +271,10 @@ export type DayOptions = {
  * never shifted by a zone) or a moment (its day in `zone`, or on the device). Empty for none or
  * for what does not parse.
  */
-export function formatDay(value: string | Date | null | undefined, options: DayOptions = {}): string {
+export function formatDay(
+  value: string | Date | null | undefined,
+  options: DayOptions = {},
+): string {
   if (value === null || value === undefined || value === "") return "";
   const calendar =
     typeof value === "string" && CALENDAR_DATE.test(value)
@@ -264,28 +284,60 @@ export function formatDay(value: string | Date | null | undefined, options: DayO
   // Noon UTC on the calendar date is the same date in every zone Intl may be asked for.
   const at = new Date(`${calendar}T12:00:00Z`);
   if (Number.isNaN(at.getTime())) return "";
-  try {
-    // The names are the locale's; the order and the spaces are ours, so one engine's commas and
-    // another's do not make two formats.
-    const parts = new Intl.DateTimeFormat(options.locale ?? DISPLAY_LOCALE, {
-      ...(options.weekday ? { weekday: options.weekday } : {}),
-      day: "numeric",
-      month: options.month ?? "short",
-      year: "numeric",
-      timeZone: "UTC",
-    }).formatToParts(at);
-    const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
-    return [
-      options.weekday ? part("weekday") : "",
-      part("day"),
-      part("month").replace(/\.$/, ""),
-      options.year === false ? "" : part("year"),
-    ]
-      .filter(Boolean)
-      .join(" ");
-  } catch {
-    return calendar;
+  const names = dayNames(at, options);
+  return [
+    options.weekday ? names.weekday : "",
+    String(at.getUTCDate()),
+    names.month,
+    options.year === false ? "" : String(at.getUTCFullYear()),
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
+
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/**
+ * A day's weekday and month by name. English is written here (`Jun`, `Sep`, `Tue`): one engine
+ * shortens June to "Jun" and another leaves it "June", which would be two formats. Another
+ * language's names are Intl's. The order and the spaces are always ours.
+ */
+function dayNames(at: Date, options: DayOptions): { weekday: string; month: string } {
+  const locale = options.locale ?? DISPLAY_LOCALE;
+  const long = (options.month ?? "short") === "long";
+  if (!/^en\b/i.test(locale)) {
+    try {
+      const parts = new Intl.DateTimeFormat(locale, {
+        weekday: options.weekday ?? "short",
+        month: long ? "long" : "short",
+        timeZone: "UTC",
+      }).formatToParts(at);
+      const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+      return { weekday: part("weekday"), month: part("month") };
+    } catch {
+      // A locale Intl does not know: English.
+    }
   }
+  const month = MONTHS[at.getUTCMonth()] ?? "";
+  const weekday = WEEKDAYS[at.getUTCDay()] ?? "";
+  return {
+    weekday: options.weekday === "long" ? weekday : weekday.slice(0, 3),
+    month: long ? month : month.slice(0, 3),
+  };
 }
 
 /** A moment as a reader sees it: `3 Dec 2026, 9:30 am`, in `zone` or on the device. */
@@ -308,13 +360,7 @@ export function formatMonth(
     typeof value === "string" && CALENDAR_DATE.test(value) ? value : dateIn(value, options.zone);
   const at = new Date(`${calendar}T12:00:00Z`);
   if (Number.isNaN(at.getTime())) return "";
-  return plain(
-    new Intl.DateTimeFormat(options.locale ?? DISPLAY_LOCALE, {
-      month: "long",
-      year: "numeric",
-      timeZone: "UTC",
-    }).format(at),
-  );
+  return `${dayNames(at, { ...options, month: "long" }).month} ${at.getUTCFullYear()}`;
 }
 
 // --- Durations ---------------------------------------------------------------------------------------

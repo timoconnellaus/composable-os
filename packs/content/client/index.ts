@@ -8,6 +8,7 @@
 // the renderers draw it block by block with the app's own components and never as HTML.
 import {
   type ClientHolding,
+  formatDay,
   type PackClient,
   packHooks,
   type UseMutation,
@@ -232,17 +233,11 @@ export function embedPlayer(kind: { kind: "youtube" | "vimeo"; id: string }): st
     : `https://player.vimeo.com/video/${encodeURIComponent(kind.id)}`;
 }
 
-/** A post's date as a reader sees it (`21 Nov 2026`), in their own locale. Display only. */
+/** A post's date as a reader sees it (`21 Nov 2026`). Display only. */
 export function postDate(post: PublicPost, locale?: string): string {
   const iso = post.values.date ?? post.values.publishedAt;
   if (!iso) return "";
-  const at = new Date(iso);
-  if (Number.isNaN(at.getTime())) return "";
-  try {
-    return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(at);
-  } catch {
-    return iso.slice(0, 10);
-  }
+  return formatDay(iso, { locale });
 }
 
 /** What a post's page puts in its <head>: for search engines and link previews. */

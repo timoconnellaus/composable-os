@@ -131,6 +131,11 @@ describe("dates", () => {
     );
     expect(formatDay("2026-12-03", { month: "long" })).toBe("3 December 2026");
     expect(formatMonth("2026-12-03")).toBe("December 2026");
+    // Months an engine's own short names disagree on.
+    expect(formatDay("2026-06-02", { weekday: "short", year: false })).toBe("Tue 2 Jun");
+    expect(formatDay("2026-09-02")).toBe("2 Sep 2026");
+    // Another language's names are its own; the order stays.
+    expect(formatDay("2026-12-03", { locale: "fr", month: "long" })).toBe("3 décembre 2026");
   });
 
   it("never shifts a calendar date by a zone, and reads a moment's day in its zone", () => {

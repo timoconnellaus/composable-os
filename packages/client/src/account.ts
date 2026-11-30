@@ -1203,7 +1203,9 @@ export function attentionWords(
 ): { title: string; detail: string; action: string | null; whose: string | null } {
   const day = accountDay(item.at, locale);
   const money =
-    item.amount !== null && item.currency ? formatMinor(item.amount, item.currency, { locale }) : "";
+    item.amount !== null && item.currency
+      ? formatMinor(item.amount, item.currency, { locale })
+      : "";
   const left =
     item.usesLeft === null ? "" : item.usesLeft === 1 ? "1 left" : `${item.usesLeft} left`;
   const title = item.record.title;
