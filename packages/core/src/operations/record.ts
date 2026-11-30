@@ -2231,7 +2231,7 @@ export const objectInfoSchema = z.object({
   /** The relations an untitled record is named after (ADR 0246), when it has any. */
   titleDefaultFrom: z.array(z.string()),
   /**
-   * How a person makes one by hand (ADR 1003): the New button's and dialog's words, a line for
+   * How a person makes one by hand (ADR 1050): the New button's and dialog's words, a line for
    * the person, the fields asked and the relations another field of the form narrows. Null: no
    * New button; its records are made by the host, a tool or a pack's screen.
    */

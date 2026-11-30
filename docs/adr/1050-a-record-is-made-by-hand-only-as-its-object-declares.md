@@ -1,4 +1,4 @@
-# ADR 1003: A record is made by hand only as its object declares
+# ADR 1050: A record is made by hand only as its object declares
 
 Status: accepted, 2026-12-01. Reverses the default of ADR 0058's generic record pages, under
 which every extension object's list had a New button whose dialog asked every writable field.

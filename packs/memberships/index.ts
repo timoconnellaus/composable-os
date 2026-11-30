@@ -222,7 +222,7 @@ export default defineExtension({
       plural: "Membership plans",
       icon: "repeat",
       titleField: "title",
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New membership plan", fields: ["title", "price", "per", "uses"] },
       description:
         "A membership paid every month: unlimited classes, or a number a week or a month, of " +
@@ -438,7 +438,7 @@ export default defineExtension({
       plural: "Pass types",
       icon: "ticket",
       titleField: "title",
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New pass type", fields: ["title", "price", "uses", "validDays"] },
       description:
         "A pass bought once: a class pack of N that expires, a drop-in (a pass of one), or an " +

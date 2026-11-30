@@ -1,4 +1,4 @@
-// The edit form's state field (ADR 1003): only where the record is and the moves staff make from
+// The edit form's state field (ADR 1050): only where the record is and the moves staff make from
 // there, never every state. A ticket that is valid may be used or void; a void one goes nowhere.
 import { describe, expect, it } from "vitest";
 import { stateMoves } from "../src/lib/states.ts";

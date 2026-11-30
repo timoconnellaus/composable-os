@@ -6,7 +6,7 @@ export const taskObject = defineObject({
   label: "Task",
   source: "rec_task",
   defaultSort: { field: "dueAt", direction: "asc" },
-  // Made by hand from Tasks and a record page (ADR 1003); the app's own dialog asks these.
+  // Made by hand from Tasks and a record page (ADR 1050); the app's own dialog asks these.
   byHand: { label: "New task", fields: ["title", "dueAt", "assigneeId", "notes"] },
   fields: [
     { name: "id", label: "ID", type: "id", column: "id", filterable: true, sortable: true },

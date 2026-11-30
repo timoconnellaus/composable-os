@@ -91,7 +91,7 @@ function PeoplePage() {
   const userLabel = useUserLabel();
   const count = useRecordCount("person", view.state.filter);
   const { object: info } = useObjectInfo("person");
-  // Made by hand as its declaration says (ADR 1003): no declaration, no New button.
+  // Made by hand as its declaration says (ADR 1050): no declaration, no New button.
   const mayCreate = !info || Boolean(info.byHand);
   const newLabel = info?.byHand?.label ?? "New person";
   const type = view.state.type;

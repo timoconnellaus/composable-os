@@ -105,7 +105,7 @@ export default defineExtension({
       plural: "Items",
       icon: "shopping-bag",
       titleField: "name",
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New item", fields: ["name", "category", "whereSold"] },
       description:
         "A thing in the shop (a club hoodie, a protein bar), with its pictures and where it is " +
@@ -192,7 +192,7 @@ export default defineExtension({
       plural: "Variants",
       icon: "tag",
       titleField: "name",
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New variant", fields: ["item", "name", "price"] },
       description:
         "One version of an item that is bought and counted (large, black), with its price, " +
@@ -309,7 +309,7 @@ export default defineExtension({
       plural: "Delivery options",
       icon: "truck",
       titleField: "name",
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New delivery option", fields: ["name", "kind", "price"] },
       description:
         "A way an order's goods reach the buyer: posted, collected, or taken now at the gym. Its " +

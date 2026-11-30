@@ -70,7 +70,7 @@ function TasksPage() {
   const { create } = useAppCommands();
   const all = useAllTasksFilters(view);
   const { object: info } = useObjectInfo("task");
-  // Made by hand as its declaration says (ADR 1003): no declaration, no New button.
+  // Made by hand as its declaration says (ADR 1050): no declaration, no New button.
   const mayCreate = !info || Boolean(info.byHand);
   const newLabel = info?.byHand?.label ?? "New task";
   const timezone = useMemo(browserTimeZone, []);

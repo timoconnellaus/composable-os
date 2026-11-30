@@ -1,4 +1,4 @@
-// Make a record of an extension object by hand (ADR 1003): the dialog its `byHand` declares, in
+// Make a record of an extension object by hand (ADR 1050): the dialog its `byHand` declares, in
 // its words ("Give a ticket"), asking only the fields it names (field widgets), a relation's
 // choices narrowed by another field of the form; saved with record.create. An object that
 // declares no `byHand` has no New button, so this is never opened for it.

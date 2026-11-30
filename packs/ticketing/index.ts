@@ -61,7 +61,7 @@ export default defineExtension({
       plural: "Events",
       icon: "calendar",
       titleField: "name",
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New event", fields: ["name", "startsAt", "endsAt", "venue"] },
       description: "Something tickets are sold for: a camp, a workshop, a night.",
       place: { key: "events", order: 10 },
@@ -144,7 +144,7 @@ export default defineExtension({
       plural: "Ticket types",
       icon: "ticket",
       titleField: "name",
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New ticket type", fields: ["event", "name", "price", "places"] },
       description:
         "One kind of ticket for an event, with its own price and places: a package, a room " +
@@ -250,7 +250,7 @@ export default defineExtension({
       plural: "Tickets",
       icon: "ticket-check",
       titleField: "name",
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: {
         label: "Give a ticket",
         help: "A complimentary ticket, given by hand. Its holder is asked to agree to the event's terms, as a buyer is.",

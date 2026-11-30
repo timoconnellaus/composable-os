@@ -111,7 +111,7 @@ Read these before writing. They are the source of truth; this skill only gives t
    `internal: true` (the generic pages never show it). Give every record a
    name: a `titleField` people read, with `titleDefault` (a related record's name) when it may be
    left empty, never a code. A document field's object gets a screen that edits it. Say how a
-   person makes one by hand with `byHand` (ADR 1003): the job in their words ("Give a ticket",
+   person makes one by hand with `byHand` (ADR 1050): the job in their words ("Give a ticket",
    "New class type"), a line of `help` for them, and only the few `fields` they know then, with
    `narrow` when one field's choices depend on another and `set` for what says how it was made.
    Never the state, a field the host or a move fills, or a code. An object made only by the host

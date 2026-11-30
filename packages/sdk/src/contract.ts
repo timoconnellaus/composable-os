@@ -465,7 +465,7 @@ export interface ObjectSpec {
    */
   titleDefault?: { from: readonly string[]; suffix?: string };
   /**
-   * How a person makes one by hand in the admin (ADR 1003): its list's New button and the dialog
+   * How a person makes one by hand in the admin (ADR 1050): its list's New button and the dialog
    * it opens. An object without it has no New button: its records are made by the host, a tool or
    * a pack's own screen. Ask the few fields a person knows when making one; the rest is filled on
    * its page, by the host or by its moves. `cos ext check` refuses a field a person cannot set
@@ -482,7 +482,7 @@ export interface ObjectSpec {
   seed?: Record<string, Record<string, unknown>>;
 }
 
-/** How a person makes a record by hand (ADR 1003). */
+/** How a person makes a record by hand (ADR 1050). */
 export interface ByHandSpec {
   /** The button's and the dialog's words, the job a person is doing: "Give a ticket". */
   label: string;

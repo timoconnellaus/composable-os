@@ -1,4 +1,4 @@
-// Making a record by hand (ADR 1003): an object's `byHand` names the job ("Give a ticket"), a line
+// Making a record by hand (ADR 1050): an object's `byHand` names the job ("Give a ticket"), a line
 // for the person doing it, and the few fields they are asked. An object without it has no New
 // button. The checks here keep a form from asking what a person cannot set: the state a record
 // starts in, a stage, a field the host keeps or a move fills, and from leaving out a required

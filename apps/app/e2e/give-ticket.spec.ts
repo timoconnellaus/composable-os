@@ -1,4 +1,4 @@
-// Making a record by hand (ADR 1003), one journey: staff give a complimentary ticket from Events.
+// Making a record by hand (ADR 1050), one journey: staff give a complimentary ticket from Events.
 // The dialog is Ticketing's declared form, "Give a ticket": its own line for the person, and only
 // the event, a ticket type of that event and who it is for. No name (the host names the ticket
 // after its holder), no state (it starts valid), nothing the check-in fills.

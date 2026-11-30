@@ -33,7 +33,7 @@ export default defineExtension({
       plural: "Projects",
       icon: "folder-kanban",
       titleField: "name",
-      // Made by hand (ADR 1003): without it the list has no New button.
+      // Made by hand (ADR 1050): without it the list has no New button.
       byHand: { label: "New project", fields: ["name", "organisation", "budget"] },
       fields: {
         name: { type: "text", label: "Name", required: true },

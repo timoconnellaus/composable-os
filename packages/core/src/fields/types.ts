@@ -125,7 +125,7 @@ export interface ObjectSignal {
   created?: boolean;
 }
 
-/** How a person makes a record by hand (ADR 1003; the SDK's `ByHandSpec`). */
+/** How a person makes a record by hand (ADR 1050; the SDK's `ByHandSpec`). */
 export interface ByHandDefinition {
   label: string;
   help?: string | undefined;
@@ -254,7 +254,7 @@ export interface ObjectDefinition {
   /** Extension objects: how a record created without a title is named (ADR 0246). */
   titleDefault?: { from: readonly string[]; suffix?: string | undefined };
   /**
-   * How a person makes one by hand in the admin (ADR 1003): the New button's words, a line for
+   * How a person makes one by hand in the admin (ADR 1050): the New button's words, a line for
    * the person and the fields asked. Without it the object has no New button.
    */
   byHand?: ByHandDefinition;

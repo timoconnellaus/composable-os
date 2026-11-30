@@ -203,7 +203,7 @@ function ObjectList({ info }: { info: ObjectInfo }) {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          {/* Only an object that declares how one is made by hand has a New button (ADR 1003). */}
+          {/* Only an object that declares how one is made by hand has a New button (ADR 1050). */}
           {info.byHand && (
             <Button onClick={() => setCreating(true)}>
               <PlusIcon />

@@ -41,7 +41,7 @@ export default defineExtension({
       plural: "Leads",
       icon: "target",
       titleField: "name",
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: {
         label: "New lead",
         fields: ["name", "person", "organisation", "source", "owner", "notes"],

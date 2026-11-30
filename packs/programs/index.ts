@@ -97,7 +97,7 @@ export default defineExtension({
       plural: "Exercises",
       icon: "dumbbell",
       titleField: "name",
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New exercise", fields: ["name", "measure"] },
       description: "One exercise of the bank every program is built from.",
       place: { key: "programs", order: 20 },
@@ -204,7 +204,7 @@ export default defineExtension({
       plural: "Programs",
       icon: "clipboard-list",
       titleField: "title",
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New program", fields: ["title", "kind", "layout"] },
       description:
         "A plan of weeks of sessions, built from the bank: a class program, a client's own, or " +

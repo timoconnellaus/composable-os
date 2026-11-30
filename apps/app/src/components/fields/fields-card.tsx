@@ -57,7 +57,7 @@ export function FieldsCard({
   const [draft, setDraft] = useState<Record<string, unknown>>({});
   const update = useOpMutation("record.update", { invalidates: ["record.", "schema."] });
   const editable = fields.filter((f) => !f.readOnly);
-  // The state field offers only where the record may move from here (ADR 1003, ADR 0425): the
+  // The state field offers only where the record may move from here (ADR 1050, ADR 0425): the
   // moves staff make by an edit. Never a free choice of every state; the host refuses the rest.
   const moves = stateMoves(info, values);
 

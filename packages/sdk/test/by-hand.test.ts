@@ -1,4 +1,4 @@
-// Making a record by hand (ADR 1003): `byHand` names the job and the few fields asked, and the
+// Making a record by hand (ADR 1050): `byHand` names the job and the few fields asked, and the
 // check refuses a form that asks what a person cannot set (the state, a field the host keeps or a
 // move fills) or leaves out a required field nothing fills.
 import { describe, expect, it } from "vitest";
@@ -70,7 +70,7 @@ const give = {
   narrow: { kind: { event: "event" } },
 };
 
-describe("making a record by hand (ADR 1003)", () => {
+describe("making a record by hand (ADR 1050)", () => {
   it("accepts the job, a line for the person and the fields asked, and keeps them", () => {
     expect(issues(give)).toEqual([]);
     expect(toManifest(pass(give)).objects.pass?.byHand).toEqual(give);

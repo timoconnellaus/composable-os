@@ -1,4 +1,4 @@
-// Every object the release's packs carry is made by hand only as it declares (ADR 1003): a New
+// Every object the release's packs carry is made by hand only as it declares (ADR 1050): a New
 // button with its form's words and the few fields it asks, or no button, with why. A pack that
 // adds an object decides here, and the table in the PR that changed the default is this one.
 import { toManifest } from "@composable-os/sdk";
@@ -68,7 +68,7 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "ticketing.tickettype": "New ticket type | event, name, price, places",
 };
 
-describe("making a record by hand (ADR 1003)", () => {
+describe("making a record by hand (ADR 1050)", () => {
   it("gives every pack object a designed form or no New button", () => {
     const actual: Record<string, string | null> = {};
     for (const extension of releasePackExtensions) {

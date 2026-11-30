@@ -440,7 +440,7 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   creates declared `indexes` (partial, live rows) and inserts `seed` records once.
 - **UI**: generic list and record pages at `/x/<ext>.<object>` (with CSV import and export),
   a New button only for an object that declares `byHand` (its words, the few fields asked, a
-  relation narrowed by another field; ADR 1003), an edit form whose state field offers only the
+  relation narrowed by another field; ADR 1050), an edit form whose state field offers only the
   moves staff make from where the record is, field widgets for every type (a select or multi-select shows up to seven options whole and
   searches more, chosen ones as chips; on a record form an admin adds to a field with
   `editableOptions` from its picker with `fieldOptions.add`; `docs/ui-rules.md` U4, U5), extension

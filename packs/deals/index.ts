@@ -67,7 +67,7 @@ export default defineExtension({
       plural: "Pipelines",
       icon: "kanban",
       titleField: "name",
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New pipeline", fields: ["name"] },
       description: "A sales process: an ordered set of stages deals move through.",
       navigation: "settings",
@@ -88,7 +88,7 @@ export default defineExtension({
       plural: "Stages",
       icon: "list-ordered",
       titleField: "name",
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New stage", fields: ["name", "pipeline", "type", "position"] },
       description:
         "One step of a pipeline: its order, whether deals in it are open, won or lost, the " +
@@ -144,7 +144,7 @@ export default defineExtension({
       plural: "Deals",
       icon: "handshake",
       titleField: "name",
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: {
         label: "New deal",
         fields: ["name", "organisation", "value", "pipeline", "expectedClose", "owner"],

@@ -458,7 +458,7 @@ function ExtensionRelationEditor({
   id?: string;
   /**
    * Narrows the choices to records whose fields hold these values (a form's `byHand.narrow`,
-   * ADR 1003): a ticket's types, to the event picked. Empty until each value is picked.
+   * ADR 1050): a ticket's types, to the event picked. Empty until each value is picked.
    */
   where?: Record<string, unknown> | undefined;
 }) {
@@ -558,7 +558,7 @@ interface ChoiceEditorProps {
   multiple: boolean;
   id?: string;
   object?: string;
-  /** The only values offered (a state's moves, ADR 1003), else every option. */
+  /** The only values offered (a state's moves, ADR 1050), else every option. */
   only?: readonly string[] | undefined;
 }
 
@@ -675,9 +675,9 @@ export function FieldEditor({
   onChange: (value: unknown) => void;
   id?: string;
   object?: string;
-  /** A relation's choices narrowed by other values of the form (ADR 1003). */
+  /** A relation's choices narrowed by other values of the form (ADR 1050). */
   where?: Record<string, unknown> | undefined;
-  /** A select's only values offered (the states a record may move to, ADR 1003). */
+  /** A select's only values offered (the states a record may move to, ADR 1050). */
   only?: readonly string[] | undefined;
 }) {
   const kind = widgetOf(field).edit;

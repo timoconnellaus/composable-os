@@ -87,7 +87,7 @@ export default defineExtension({
       plural: "Themes",
       icon: "shapes",
       titleField: "name",
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New theme", fields: ["name"] },
       description: "What courses are grouped by in the catalogue: handstands, mobility.",
       navigation: "settings",
@@ -107,7 +107,7 @@ export default defineExtension({
       plural: "Courses",
       icon: "graduation-cap",
       titleField: "title",
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New course", fields: ["title", "price"] },
       description: "A course of lessons a studio sells: its outline, price, trailer and cover.",
       place: { key: "courses", order: 15 },
@@ -200,7 +200,7 @@ export default defineExtension({
       plural: "Bundles",
       icon: "package",
       titleField: "title",
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New bundle", fields: ["title", "price"] },
       description: "A fixed set of courses sold together at one price.",
       place: { key: "courses", order: 16 },
@@ -258,7 +258,7 @@ export default defineExtension({
       plural: "Course plans",
       icon: "repeat",
       titleField: "title",
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New subscription plan", fields: ["title", "price"] },
       description:
         "A subscription to every published course, paid every month, with a free trial when it " +
@@ -298,7 +298,7 @@ export default defineExtension({
       // by staff or an import is named by `titleDefault`. The code is the host's own.
       titleField: "title",
       titleDefault: { from: ["course", "bundle"] },
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: {
         label: "Give a course",
         help: "Gives someone a course or a bundle without paying, recorded as given by staff.",

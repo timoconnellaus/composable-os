@@ -83,7 +83,7 @@ export default defineExtension({
       plural: "Procedures",
       icon: "list-checks",
       titleField: "title",
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New procedure", fields: ["title", "section"] },
       owner: "owner",
       description:
@@ -182,7 +182,7 @@ export default defineExtension({
       plural: "Sections",
       icon: "shapes",
       titleField: "name",
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New section", fields: ["name"] },
       navigation: "settings",
       place: { key: "team" },
@@ -199,7 +199,7 @@ export default defineExtension({
       plural: "Help pages",
       icon: "newspaper",
       titleField: "title",
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New help page", fields: ["title", "topic"] },
       description:
         "An answer to a customer's question, on the business's website for anyone. The public " +
@@ -270,7 +270,7 @@ export default defineExtension({
       plural: "Help topics",
       icon: "tags",
       titleField: "name",
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New help topic", fields: ["name"] },
       navigation: "settings",
       place: { key: "website" },

@@ -1,4 +1,4 @@
-// The states an edit may move a record to (ADR 1003, ADR 0425): the host's declared moves, read
+// The states an edit may move a record to (ADR 1050, ADR 0425): the host's declared moves, read
 // so a form never offers a state the host would refuse (U3).
 
 /**

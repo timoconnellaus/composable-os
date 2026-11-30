@@ -93,7 +93,7 @@ function OrganisationsPage() {
   const userLabel = useUserLabel();
   const count = useRecordCount("organisation", view.state.filter);
   const { object: info } = useObjectInfo("organisation");
-  // Made by hand as its declaration says (ADR 1003): no declaration, no New button.
+  // Made by hand as its declaration says (ADR 1050): no declaration, no New button.
   const mayCreate = !info || Boolean(info.byHand);
   const newLabel = info?.byHand?.label ?? "New organisation";
   const type = view.state.type;

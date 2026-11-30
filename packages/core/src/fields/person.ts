@@ -7,7 +7,7 @@ export const personObject = defineObject({
   source: "rec_person",
   defaultSort: { field: "displayName", direction: "asc" },
   ownerField: "ownerId",
-  // Made by hand from People (ADR 1003); the app's own dialog asks these.
+  // Made by hand from People (ADR 1050); the app's own dialog asks these.
   byHand: {
     label: "New person",
     fields: ["givenName", "familyName", "primaryEmail", "primaryPhone"],

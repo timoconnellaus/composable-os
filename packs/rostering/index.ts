@@ -162,7 +162,7 @@ export default defineExtension({
       plural: "Duties",
       icon: "clipboard-list",
       titleField: "name",
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New duty", fields: ["name", "lengthMinutes", "colour"] },
       description:
         "A kind of work that is not a class: cleaning, opening up. Its shifts are made by duty " +
@@ -198,7 +198,7 @@ export default defineExtension({
       plural: "Duty series",
       icon: "calendar-sync",
       titleField: "title",
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: {
         label: "New weekly duty",
         help: "Makes the duty's shifts on these days every week, eight weeks ahead.",
@@ -278,7 +278,7 @@ export default defineExtension({
       plural: "Duty shifts",
       icon: "calendar-clock",
       titleField: "title",
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "Add a shift", fields: ["duty", "startsAt", "endsAt", "staff"] },
       titleDefault: { from: ["duty"] },
       description:

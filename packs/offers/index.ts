@@ -61,7 +61,7 @@ export default defineExtension({
       plural: "Discounts",
       icon: "percent",
       titleField: "name",
-      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New discount", fields: ["name", "kind", "percent", "amount"] },
       description:
         "Money off: a percentage, an amount or a set price, on what it covers, for whom, when " +
