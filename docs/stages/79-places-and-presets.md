@@ -237,7 +237,11 @@ Spec agreed (owner, 2026-11-30). Each build step changes its own line here (CONT
   labelled by `currentPreset`); every pack's keys; the `gym` and `crm` presets' record tabs, held
   by `checkPreset`. No migration, no ADR. Left: "coming up" on Overview (stage 80)
 
-- **Step 10** — in progress — branch `feat/stage-79-step-10-record-tabs-app` — Named record tabs, app
+- **Step 10** — built — PR #592 — Named record tabs, app: the person, organisation and
+  pack-record pages draw the host's keyed tabs (`useRecordTabs`), with the summary, Needs
+  attention (documents due, failing payments, open tasks) and recurring payments moved from the
+  side into their tabs; a tab's URL is its key and older links open the tab holding them; one e2e
+  journey. No migration, no ADR. Left: "coming up" on Overview (stage 80)
 
 - **Step 11** — not built — needs: step 2, step 5 — Settings in three sections
 
