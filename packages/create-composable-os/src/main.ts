@@ -619,7 +619,7 @@ function parseProviderKeys(flags: Flags, redactor: Redactor): { provider: string
  * given. A preset name, `default`, inline JSON, or a path to a JSON file. Checked against the
  * model registry here, so a typo fails the install instead of being ignored at run time.
  */
-function modelRolesChoice(flags: Flags): string | undefined {
+export function modelRolesChoice(flags: Flags): string | undefined {
   const raw = str(flags, "model-roles")?.trim();
   if (raw === undefined) return undefined;
   const isFile = raw !== "default" && !ROLE_PRESETS[raw] && !/^[[{]/.test(raw);
