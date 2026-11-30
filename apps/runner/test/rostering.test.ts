@@ -467,6 +467,7 @@ describe("the team role (criterion 7)", () => {
       [
         ...TEAM_TOOLS,
         "screens.mine",
+        "places.mine",
         "ack.confirm",
         "ack.mine",
         "content.search",

@@ -75,6 +75,7 @@ Every operation in the core registry, grouped by the first part of its name. Any
 - [`outside`](/reference/operations/outside/)
 - [`person`](/reference/operations/person/)
 - [`personCode`](/reference/operations/personcode/)
+- [`places`](/reference/operations/places/)
 - [`plan`](/reference/operations/plan/)
 - [`policy`](/reference/operations/policy/)
 - [`practitioner`](/reference/operations/practitioner/)

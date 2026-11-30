@@ -1344,6 +1344,8 @@ own a place: each screen and each object's list **suggests** one by a **place ke
 share), and a pack's settings name the place they are about (`settingsPlace`). An object with no
 place is reached by links and search only. A business's preset decides its places and maps the
 keys to them; with no preset the menu has one place per suggested key, named by the key's words.
+The host decides each person's menu: the places their role sees, holding only what they may open
+(`places.mine`).
 _Avoid_: section, group, nav group (a pack names no section of its own), module, the "Extensions"
 list
 

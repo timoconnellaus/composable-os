@@ -1418,6 +1418,8 @@ describe("the door role (criterion 6b, ADR 0436)", () => {
     // The screens of the admin it may open (stage 47, ADR 0660): the one core read every pack
     // role reaches; a door account has none.
     "screens.mine",
+    // Its menu of them (stage 79, ADR 1000), every pack role's as screens.mine.
+    "places.mine",
     // Every pack role's own read-and-understood list and confirmations (ADR 0702).
     "ack.confirm",
     "ack.mine",

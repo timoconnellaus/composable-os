@@ -83,6 +83,7 @@ import { personOperations } from "./person.ts";
 import { personCodeOperations } from "./person-code.ts";
 import { personLinkOperations } from "./person-link.ts";
 import { personWithRecordOperations } from "./person-with-record.ts";
+import { placeOperations } from "./places.ts";
 import { planOperations } from "./plan.ts";
 import { policyOperations } from "./policy.ts";
 import { practitionerOperations } from "./practitioner.ts";
@@ -241,6 +242,7 @@ export const coreOperations = [
   ...staffingTimeApproveOperations,
   ...staffingScreenOperations,
   ...screenOperations,
+  ...placeOperations,
   ...todayOperations,
   ...checklistOperations,
   ...checklistDayOperations,
