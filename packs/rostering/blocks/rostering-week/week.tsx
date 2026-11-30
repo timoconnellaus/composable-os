@@ -195,6 +195,22 @@ export function RosterWeek({
   );
 }
 
+/**
+ * A time range that breaks only after its dash: a narrow day column keeps `6:30 am` whole,
+ * never `6:30` on one line and `am` on the next.
+ */
+function Unbroken({ text }: { text: string }) {
+  const [start, end] = text.split("–", 2);
+  if (end === undefined) return <span className="whitespace-nowrap">{text}</span>;
+  return (
+    <>
+      <span className="whitespace-nowrap">{start}–</span>
+      <wbr />
+      <span className="whitespace-nowrap">{end}</span>
+    </>
+  );
+}
+
 function ShiftCard({
   shift,
   zone,
@@ -211,7 +227,7 @@ function ShiftCard({
   const body = (
     <>
       <span className="block text-xs text-muted-foreground">
-        {shiftTime(shift, zone, { locale })}
+        <Unbroken text={shiftTime(shift, zone, { locale })} />
       </span>
       <span className="block font-medium">{shift.title}</span>
       {shift.place ? <span className="block text-xs">{shift.place}</span> : null}

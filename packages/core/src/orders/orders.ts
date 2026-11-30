@@ -13,6 +13,7 @@
 //     only platform code passes `by: "host"`, and no operation takes the mover from its input.
 
 import type { CoreDatabase, CoreOrderTable } from "@composable-os/db";
+import { formatMinor } from "@composable-os/sdk/display";
 import { type Kysely, type Selectable, sql } from "kysely";
 import {
   enforcePurchase,
@@ -68,12 +69,7 @@ import {
   sellableProblems,
   viewRow,
 } from "./sellable.ts";
-import {
-  currencyDecimals,
-  loadOrderCurrency,
-  loadOrderExpiryMinutes,
-  toMinorUnits,
-} from "./settings.ts";
+import { loadOrderCurrency, loadOrderExpiryMinutes, toMinorUnits } from "./settings.ts";
 
 export type OrderRow = Selectable<CoreOrderTable>;
 
@@ -1009,10 +1005,12 @@ const MOVE_WORDS: Record<OrderState, string> = {
   refunded: "refunded",
 };
 
-/** Whole and minor units, for a timeline line: `120.00 AUD`. */
+/**
+ * An amount in minor units as every screen and mail says it (`$120.00`, issue #577), for a
+ * timeline line, a notice or a refusal. The deployment sells in one currency (ADR 0427).
+ */
 export function formatMoney(amount: number, currency: string): string {
-  const digits = currencyDecimals(currency);
-  return `${(amount / 10 ** digits).toFixed(digits)} ${currency}`;
+  return formatMinor(amount, currency);
 }
 
 /**

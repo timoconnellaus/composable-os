@@ -3301,10 +3301,13 @@ generated from `packages/ui` (Radix underneath) and never written by hand, each 
 select (`ui-select`, ADR 0424 as amended 2026-11-30), and `scripts/check-shared-parts.mjs` (in
 `pnpm lint`) refuses a hand-written element a shared part holds in a web block or the app, over a
 baseline that only shrinks. Money, clock times, dates and durations are worded by one set of
-display helpers in `@composable-os/client` (`display.ts`: `$99.00`, with the currency's code only
-beside another currency; `6:00 am`), which the app, every block (web and native), the packs'
-clients and the host's Today lines call; `scripts/check-display.mjs` (in `pnpm lint`) refuses a
-local currency, date or clock formatter there (issue #577). The native base layer is
+display helpers, `@composable-os/sdk/display` (`packages/sdk/src/display.ts`, no imports: `$99.00`,
+with the currency's code only beside another currency; `6:00 am`). `@composable-os/client`
+re-exports them for the app, every block (web and native) and the packs' clients; the host (Today's
+lines, order and payment lines, shift notices, agreement copies) imports them from the SDK, and
+routine mail and extension tools say money and moments through the SDK's `formatMoney` and
+`formatMoment`, which call them. `scripts/check-display.mjs` (in `pnpm lint`) refuses a local
+currency, date or clock formatter in those folders (issue #577). The native base layer is
 `blocks/native-base`;
 sign-in ships in both skins. `scripts/check-blocks.mjs` (in `pnpm lint`) refuses a block that
 calculates a price, checks a capacity or checks a permission, a block whose `dependsOn` does not

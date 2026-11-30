@@ -1,7 +1,9 @@
 // Order settings (stage 25, ADR 0427): the deployment's one currency, how long an order nothing
 // has been paid on lasts, and the least a buyer may pay towards a balance. Product settings in
 // core_settings. Only a human admin changes them (order.settings.update).
+
 import type { CoreDatabase } from "@composable-os/db";
+import { currencyDigits } from "@composable-os/sdk/display";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 
@@ -29,13 +31,8 @@ function isKnownCurrency(code: string): boolean {
   return Intl.supportedValuesOf("currency").includes(code);
 }
 
-/** How many decimal places `currency` has (2 for AUD, 0 for JPY). */
-export function currencyDecimals(currency: string): number {
-  return (
-    new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions()
-      .maximumFractionDigits ?? 2
-  );
-}
+/** How many decimal places `currency` has (2 for AUD, 0 for JPY): the display helpers' count. */
+export const currencyDecimals: (currency: string) => number = currencyDigits;
 
 /**
  * A price as a record holds it (a number in the currency's major unit) as an integer in its

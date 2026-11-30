@@ -21,8 +21,9 @@
 // "Today" is the organisation's local day (`localDay`, ADR 0871), never the caller's or the
 // server's: `:today_from`, `:today_to` and `:now`, and for a comparison the same window a day or
 // a week earlier with `:now` at the same local time.
-import { formatDayTime, formatMinor } from "@composable-os/client";
+
 import type { ExtensionManifest } from "@composable-os/sdk";
+import { formatDayTime, formatMinor } from "@composable-os/sdk/display";
 import { allowsAudience } from "../audiences.ts";
 import type { AnyOperation, HandlerContext } from "../operation.ts";
 import { loadStaffRights, type StaffRights, staffAuthority } from "../pack-roles.ts";
