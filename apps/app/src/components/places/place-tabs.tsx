@@ -4,18 +4,11 @@
 // on a tab's own page, not on a record opened from it. Navigation, not a screen kind: U1 (lists
 // inside their place), U2 (each once), U3 (only what the person may open), U10 (44px on a phone).
 import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
-import { useRouterState } from "@tanstack/react-router";
-import { useMyPlaces, whereIs } from "#/lib/places";
+import { useWhere } from "#/lib/places";
 import { RouteLink } from "./route-link.tsx";
 
 export function PlaceTabs() {
-  const mine = useMyPlaces();
-  const { pathname, search } = useRouterState({ select: (s) => s.location });
-  const view =
-    typeof (search as { view?: unknown }).view === "string"
-      ? (search as { view: string }).view
-      : null;
-  const here = whereIs(mine.data?.places ?? [], pathname, view);
+  const here = useWhere();
   if (!here || !here.exact || here.place.tabs.length < 2) return null;
   return (
     <nav

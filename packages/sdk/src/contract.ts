@@ -613,6 +613,13 @@ export interface RecordViewSpec {
     /** board, calendar, gallery: fields shown on each card. */
     cardFields?: string[];
   };
+  /**
+   * table: offer "Link a <record>" on the section, to point one of `object`'s existing records
+   * at this one (its `relation` set to this record, for a person who may change it). Only for a
+   * single relation a record may move along, such as a variant's usual supplier; never for one
+   * that owns its records (a deal's participants), which would move a record off another.
+   */
+  link?: boolean;
   /** Order among the sections of its tab, or among the side panels (lower first). Default 100. */
   order?: number;
 }

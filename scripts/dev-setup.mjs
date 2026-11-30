@@ -262,6 +262,13 @@ execFileSync("pnpm", ["exec", "wrangler", "d1", "migrations", "apply", "DB", "--
       readFileSync(join(root, "packs/forms", file), "utf8"),
     ]),
   );
+  // And Shop (stage 37), which requires nothing, the same way, for its supplier e2e spec.
+  const shop = Object.fromEntries(
+    ["index.ts", "tools.ts", "dashboards.ts"].map((file) => [
+      file,
+      readFileSync(join(root, "packs/shop", file), "utf8"),
+    ]),
+  );
   // Two ways to have a pack locally, which do not mix (a pack and an org extension may not share
   // an id, shipped-list.ts):
   // - The default, the CRM's local dev: the runner's COS_PACKS is "*" (the CRM's packs), and
@@ -299,6 +306,7 @@ execFileSync("pnpm", ["exec", "wrangler", "d1", "migrations", "apply", "DB", "--
       { id: "dailychecks", version: "0.1.0", optional: true, files: dailychecks },
       { id: "forms", version: "0.1.0", optional: true, files: forms },
       { id: "knowledge", version: "0.1.0", optional: true, files: knowledge },
+      { id: "shop", version: "0.1.0", optional: true, files: shop },
     ].filter((extension) => asOrgExtension(extension.id)),
   });
   const hash = createHash("sha256").update(text).digest("hex");

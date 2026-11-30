@@ -185,6 +185,7 @@ function PersonRecord({
         <ActivityComposer
           onSubmit={composer.log}
           isPending={composer.isPending}
+          on={{ object: "person", id: person.id }}
           alsoOn={currentOrg}
         />
       )}
