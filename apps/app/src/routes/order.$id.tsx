@@ -25,7 +25,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
-import { isEndOfUtcDay } from "../lib/format.ts";
+import { formatDueDay } from "../lib/format.ts";
 import { guestOrder, guestPay } from "../lib/guest-api.ts";
 import {
   formatMoney,
@@ -221,10 +221,7 @@ function OrderView({
           {order.state === "part_paid" && order.balanceDueAt && (
             <Amount label="Balance due">
               {/* A whole-day deadline is stored as the day's end in UTC: its UTC day is the day. */}
-              {new Date(order.balanceDueAt).toLocaleDateString(
-                undefined,
-                isEndOfUtcDay(order.balanceDueAt) ? { timeZone: "UTC" } : {},
-              )}
+              {formatDueDay(order.balanceDueAt)}
             </Amount>
           )}
         </dl>

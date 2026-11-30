@@ -117,6 +117,17 @@ export function viewerTimeZone(): string {
   }
 }
 
+/** Whether this device knows `zone` as an IANA time zone. */
+export function isTimeZone(zone: string | null | undefined): zone is string {
+  if (!zone) return false;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
@@ -361,6 +372,16 @@ export function formatMonth(
   const at = new Date(`${calendar}T12:00:00Z`);
   if (Number.isNaN(at.getTime())) return "";
   return `${dayNames(at, { ...options, month: "long" }).month} ${at.getUTCFullYear()}`;
+}
+
+/** A month's name by its number (1 is January): `December`, or `Dec` when `short`. */
+export function monthName(
+  month: number,
+  options: { short?: boolean; locale?: string } = {},
+): string {
+  const at = new Date(Date.UTC(2000, month - 1, 1, 12));
+  if (Number.isNaN(at.getTime())) return "";
+  return dayNames(at, { locale: options.locale, month: options.short ? "short" : "long" }).month;
 }
 
 // --- Durations ---------------------------------------------------------------------------------------

@@ -14,7 +14,7 @@
 // `deletePreviewWords`), and `sensitive`, which makes the host's `sign_in_again` its own outcome
 // so a block signs the customer in again in place and carries on (ADR 0715).
 import type { QueryName } from "./client.ts";
-import { formatDay, formatDayTime, formatMinor } from "./display.ts";
+import { formatDay, formatDayTime, formatMinor, monthName } from "./display.ts";
 import type { ClientHolding, PackClient, UseMutation, UseQuery } from "./hooks.ts";
 import { packHooks } from "./hooks.ts";
 
@@ -845,10 +845,9 @@ export function birthdayDays(month: string): number[] {
 
 /** The twelve months' names in `locale`, January first, with their numbers. */
 export function birthdayMonths(locale?: string): { value: string; label: string }[] {
-  const format = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" });
   return DAYS_IN_MONTH.map((_, i) => ({
     value: String(i + 1),
-    label: format.format(Date.UTC(2000, i, 1)),
+    label: monthName(i + 1, { locale }),
   }));
 }
 

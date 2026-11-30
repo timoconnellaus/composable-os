@@ -3,6 +3,7 @@
 // scroll and virtualised when long. Dragging a card to another column (or "Move to" on a card,
 // for keyboards and touch) calls the object's update operation, so validation and stage rules
 // apply; when a rule names a missing field, a dialog asks for it and retries the move.
+import { formatMajor } from "@composable-os/client";
 import type { Filter, Sort } from "@composable-os/core/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
@@ -76,16 +77,10 @@ export function formatSum(
   baseCurrency: string,
 ): string | null {
   if (!field || value === null || value === undefined) return null;
-  const currency = field.options?.currency as string | undefined;
-  try {
-    return new Intl.NumberFormat("en", {
-      ...(field.fieldType === "currency"
-        ? { style: "currency", currency: currency ?? baseCurrency, maximumFractionDigits: 0 }
-        : { maximumFractionDigits: 2 }),
-    }).format(value);
-  } catch {
-    return String(value);
-  }
+  const currency = (field.options?.currency as string | undefined) ?? baseCurrency;
+  return field.fieldType === "currency"
+    ? formatMajor(value, currency, { digits: 0, among: [baseCurrency] })
+    : formatMajor(value, null, { digits: { min: 0, max: 2 } });
 }
 
 export function BoardView({ info, spec }: { info: ObjectInfo; spec: BoardSpec }) {

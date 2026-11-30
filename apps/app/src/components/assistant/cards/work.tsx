@@ -1,6 +1,7 @@
 // Tasks and activities, deals and pipeline, calendar and meetings.
 import type { A2uiAction, TaskItem } from "@composable-os/agent-a2ui";
 import { type RendererProps, useA2uiAction, useA2uiRunner } from "@composable-os/agent-a2ui/react";
+import { formatDayTime } from "@composable-os/client";
 import { Button } from "@composable-os/ui/components/button";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
 import {
@@ -66,11 +67,8 @@ export function snoozePresets(now = new Date()): { label: string; at: Date }[] {
   ];
 }
 
-const when = new Intl.DateTimeFormat(undefined, {
-  weekday: "short",
-  hour: "numeric",
-  minute: "2-digit",
-});
+/** A preset's moment: `Tue 1 Dec, 9:00 am`. */
+const when = (at: Date) => formatDayTime(at, { weekday: "short", year: false });
 
 function taskDetail(task: TaskItem): string {
   return [
@@ -170,7 +168,7 @@ function TaskRow({ task }: { task: TaskItem }) {
                 onSelect={() => void snooze(preset.label, preset.at)}
               >
                 <span className="flex-1">{preset.label}</span>
-                <span className="ml-3 text-xs text-muted-foreground">{when.format(preset.at)}</span>
+                <span className="ml-3 text-xs text-muted-foreground">{when(preset.at)}</span>
               </DropdownMenuItem>
             ))}
             <DropdownMenuItem onSelect={() => void run(reassign())}>Reassign</DropdownMenuItem>
