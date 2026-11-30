@@ -73,6 +73,13 @@ what they did, set by set, against what was planned, and that record is data the
 | The gym TV | Stays Ghetto's own, and reads programs from the platform. It is Ghetto's work, in Ghetto's repository, not part of the pack |
 | An online lesson | A video, and optionally a follow-along session from Programs that the student tracks (stage 42) |
 
+**Note, 2026-12-01 (the owner's interview; [stage 83](83-live-session-tv-and-app.md), proposed,
+[ADR 1030](../adr/1030-live-updates-screens-and-the-live-session.md)):** the row "The gym TV" above
+is reversed. The TV moves into the platform as it is designed in the first gym's repository
+(paired by a code), then gains a client's program and the semi-private class. Screens are core's
+and a general Screens pack's; the gym's views are Programs' and Bookings'. The out-of-scope line
+below on the TV is reversed with it.
+
 ## Scope: what the platform needs first
 
 The manifest was written on paper first. What it could not express is this list.

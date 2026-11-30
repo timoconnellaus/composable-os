@@ -256,3 +256,14 @@ is renamed the host ([ADR 1002](adr/1002-products-built-once-added-to-or-bespoke
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
 | 81 | Products | The host (today's product renamed); `gym` and `crm` as products holding packs and menu; `COS_PRODUCT` and `COS_ADDITIONS` in place of `COS_PACKS` and `COS_PRESET`; a product's change reaching every client at the next release; the first client moved with nothing it sees changing; a bespoke product in a client's repository, on its own account and on the shared host ([spec](stages/81-products.md)) | spec proposed |
+
+## Stage 83: the live session, the TV and the app
+
+A coach changes a client's session and the client's phone and the TV follow, through live updates
+that say "changed" and re-read; a semi-private class is its class booking, each person on their own
+program; the gym's TV moves into the platform as a paired screen; one app for coaches and members
+on phone and tablet ([ADR 1030](adr/1030-live-updates-screens-and-the-live-session.md), proposed).
+
+| # | Stage | Scope | Status |
+| --- | --- | --- | --- |
+| 83 | The live session, the TV and the app | Live updates as a platform feature (one room per client, tickets granted by reads, no data on the socket, polling fallback); changing one client's session mid-session with a guard; the semi-private class from the class booking; screens as enrolled devices showing only what staff set, a general Screens pack with sandboxed slides, views from Programs and Bookings, the Android TV shell in the template; the coach's screens, chat and TV control in the one app, tablet layouts; tried over ADB, then TestFlight on the owner's Apple account for now ([spec](stages/83-live-session-tv-and-app.md)) | spec proposed |
