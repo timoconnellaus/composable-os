@@ -11,6 +11,7 @@
 // or whether a confirmation counts: those are the host's.
 import {
   type ClientHolding,
+  formatDay,
   type PackClient,
   packHooks,
   type UseMutation,
@@ -257,15 +258,9 @@ export function helpHref(slug: string): string {
   return `/help/${encodeURIComponent(slug)}`;
 }
 
-/** A date as words in the locale: "3 March 2026". Empty for what is not a date. */
-export function dayWords(iso: string, locale = "en-AU"): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return "";
-  return new Intl.DateTimeFormat(locale, {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(date);
+/** A date as words: "3 March 2026". Empty for what is not a date. */
+export function dayWords(iso: string, locale?: string): string {
+  return formatDay(iso, { month: "long", locale });
 }
 
 /** "Version 4, published 3 March 2026": which wording this is, as the host numbered it. */

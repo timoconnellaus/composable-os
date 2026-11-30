@@ -7,6 +7,7 @@
 // the patterns. Everything shown is the host's answer.
 import {
   dayLabel,
+  formatClockValue,
   type Pattern,
   patternWhen,
   type RosteringHooks,
@@ -69,11 +70,13 @@ export function Patterns({ rostering, locale = "en-AU" }: { rostering: Hooks; lo
                       <button
                         type="button"
                         className="block w-full rounded-md border p-2 text-left text-sm"
-                        aria-label={`${p.title}, ${label} ${p.time ?? ""}, ${p.name ?? "nobody"}. Change who works it`}
+                        aria-label={`${p.title}, ${label} ${formatClockValue(p.time ?? "")}, ${p.name ?? "nobody"}. Change who works it`}
                         aria-pressed={editing?.id === p.id}
                         onClick={() => setEditing(p)}
                       >
-                        <span className="block text-xs text-muted-foreground">{p.time}</span>
+                        <span className="block text-xs text-muted-foreground">
+                          {formatClockValue(p.time ?? "")}
+                        </span>
                         <span className="block font-medium">{p.title}</span>
                         <span className="block text-xs">
                           {p.name ?? (p.noAccount ? "A coach with no account" : "Nobody")}

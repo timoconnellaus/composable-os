@@ -1,4 +1,11 @@
 // Small display helpers shared by lists and record pages.
+import {
+  dateIn,
+  END_OF_DAY,
+  formatDay,
+  formatDayTime,
+  formatMinuteOfDay,
+} from "@composable-os/client";
 
 export function initials(name: string): string {
   return (
@@ -13,9 +20,12 @@ export function initials(name: string): string {
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
+// Dates and clock times read as `@composable-os/client`'s display helpers word them (issue #577):
+// `3 Dec 2026`, `6:00 am`. Nothing here formats one itself.
+
 /** A moment's local calendar day, `YYYY-MM-DD`: today's when none is given. */
 export function localDay(date: Date = new Date()): string {
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+  return dateIn(date);
 }
 
 /** A moment as a `datetime-local` input's value (`YYYY-MM-DDTHH:mm`), in local time. */
@@ -23,24 +33,15 @@ export function localDateTimeInput(date: Date): string {
   return `${localDay(date)}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
 }
 
-const dateTime = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short" });
-const dateOnly = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
-
+/** A moment on this device (`3 Dec 2026, 9:30 am`); what does not parse as itself. */
 export function formatDateTime(value: string | null | undefined): string {
-  if (!value) return "";
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : dateTime.format(date);
+  return formatDayTime(value) || (value ?? "");
 }
 
 /** A date, or an instant's local day. A date-only value (YYYY-MM-DD) is that calendar day. */
 export function formatDate(value: string | null | undefined): string {
-  if (!value) return "";
-  // Parsed as local midnight: as an instant it would be midnight UTC, the day before west of UTC.
-  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value);
-  return Number.isNaN(date.getTime()) ? value : dateOnly.format(date);
+  return formatDay(value) || (value ?? "");
 }
-
-const utcDateOnly = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeZone: "UTC" });
 
 /**
  * Whether a moment is the host's marker for a whole day (its last millisecond in UTC): a
@@ -56,31 +57,14 @@ export function isEndOfUtcDay(value: string): boolean {
  */
 export function formatDueDay(value: string | null | undefined): string {
   if (!value || !isEndOfUtcDay(value)) return formatDate(value);
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? value : utcDateOnly.format(date);
+  return formatDay(value, { zone: "UTC" }) || value;
 }
-
-const clock = new Intl.DateTimeFormat("en", {
-  hour: "numeric",
-  minute: "2-digit",
-  timeZone: "UTC",
-});
-
-/** What an upper bound of 1440 minutes reads as: the end of the day, not 12 am. */
-export const END_OF_DAY = "End of day";
 
 /**
- * Minutes after midnight as a clock time ("12:38 pm"); a number outside a day as itself. As an
- * upper bound (`end`), 1440 is the end of the day ("classes before midnight").
+ * Minutes after midnight as a clock time ("12:38 pm"); as an upper bound (`end`), 1440 is
+ * `END_OF_DAY` ("classes before midnight").
  */
-export function formatTimeOfDay(minutes: number, { end = false }: { end?: boolean } = {}): string {
-  if (!Number.isFinite(minutes) || minutes < 0 || minutes > 1440) return String(minutes);
-  if (minutes === 1440 && end) return END_OF_DAY;
-  return clock
-    .format(new Date(Date.UTC(1970, 0, 1, 0, Math.round(minutes) % 1440)))
-    .replace("AM", "am")
-    .replace("PM", "pm");
-}
+export { END_OF_DAY, formatMinuteOfDay as formatTimeOfDay };
 
 /** Minutes after midnight as a time input's value (`HH:mm`). */
 export function timeInputOf(minutes: number): string {
@@ -100,8 +84,8 @@ export function minutesOf(input: string): number | null {
  * filters and the CSV export say it the same way.
  */
 export function formatNumberIn(format: unknown, value: number): string | null {
-  if (format === "timeOfDay") return formatTimeOfDay(value);
-  if (format === "timeOfDayEnd") return formatTimeOfDay(value, { end: true });
+  if (format === "timeOfDay") return formatMinuteOfDay(value);
+  if (format === "timeOfDayEnd") return formatMinuteOfDay(value, { end: true });
   if (format === "weekday") return formatWeekday(value);
   return null;
 }

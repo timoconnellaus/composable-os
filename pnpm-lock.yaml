@@ -955,6 +955,9 @@ importers:
       '@composable-os/agent-core':
         specifier: workspace:*
         version: link:../agent-core
+      '@composable-os/client':
+        specifier: workspace:*
+        version: link:../client
       '@composable-os/db':
         specifier: workspace:*
         version: link:../db
@@ -998,9 +1001,6 @@ importers:
       '@cloudflare/workers-types':
         specifier: 5.20261104.1
         version: 5.20261104.1
-      '@composable-os/client':
-        specifier: workspace:*
-        version: link:../client
       '@composable-os/config':
         specifier: workspace:*
         version: link:../config

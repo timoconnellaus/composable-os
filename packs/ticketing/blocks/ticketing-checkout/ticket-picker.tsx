@@ -12,6 +12,7 @@ import {
   type AgreementsHooks,
   agreementRefusal,
   forgetAfter,
+  formatDay,
   purchaseErrorWords,
   type RefusedDocument,
   withAgreements,
@@ -289,7 +290,7 @@ export function BalancePayment({
     <div className="grid gap-3">
       <p>
         Still to pay: {formatMoney(data.balance, data.currency)}
-        {data.balanceDueAt ? `, by ${new Date(data.balanceDueAt).toLocaleDateString()}` : ""}.
+        {data.balanceDueAt ? `, by ${formatDay(data.balanceDueAt)}` : ""}.
       </p>
       <Button onClick={() => open(data.balance)} disabled={checkout.isPending}>
         Pay it all

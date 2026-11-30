@@ -71,7 +71,7 @@ test("the owner sets a checklist's days, a member ticks today's off, and the own
   await expect(form.getByTestId("checklist-who")).toHaveText("Everyone on staff");
   await form.getByTestId("checklist-save").click();
   const item = page.getByTestId("checklist-item").filter({ hasText: name });
-  await expect(item.getByTestId("checklist-schedule")).toContainText("Every day, by 23:59");
+  await expect(item.getByTestId("checklist-schedule")).toContainText("Every day, by 11:59 pm");
   await expectNoHorizontalScroll(page);
   const id = (await item.getAttribute("data-checklist")) as string;
 

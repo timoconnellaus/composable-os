@@ -20,12 +20,19 @@
 // A checklist (step 4b, ADR 0650) is the same: what someone wrote on a step, why it was not done
 // and why it was ticked for them are on screen only, and never sent in a query's key.
 import {
+  addDays,
   type ClientHolding,
+  dateIn,
   forgetAfter,
+  formatClock,
+  formatClockValue,
+  formatDay,
+  formatMinutes,
   type PackClient,
   packHooks,
   type UseMutation,
   type UseQuery,
+  weekOf,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import type {
@@ -184,53 +191,21 @@ export const WEEKDAYS = [
 ] as const;
 export type Weekday = (typeof WEEKDAYS)[number][0];
 
-/** A `YYYY-MM-DD` date `days` later (or earlier): calendar dates only, no time of day or zone. */
-export function addDays(date: string, days: number): string {
-  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
-  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
-}
-
-/** The Monday on or before a `YYYY-MM-DD` date (the week a date is in). */
-export function weekOf(date: string): string {
-  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
-  const weekday = (new Date(Date.UTC(y, m - 1, d)).getUTCDay() + 6) % 7;
-  return addDays(date, -weekday);
-}
+// Calendar dates and clock times as every screen reads them (`@composable-os/client`, issue #577):
+// a date `days` later, the Monday of a date's week, and a moment's date in a zone.
+export { addDays, dateIn, formatClockValue, formatDay, weekOf };
 
 /** A `YYYY-MM-DD` date as a person reads it ("Tue 3 Mar"). The date as given, in no zone. */
-export function dayLabel(date: string, locale = "en-AU", long = false): string {
-  const [y, m, d] = date.split("-").map(Number) as [number, number, number];
-  return new Intl.DateTimeFormat(locale, {
-    weekday: long ? "long" : "short",
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  }).format(new Date(Date.UTC(y, m - 1, d)));
+export function dayLabel(date: string, locale?: string, long = false): string {
+  return formatDay(date, { weekday: long ? "long" : "short", year: false, locale });
 }
 
-/** An instant's time of day in a zone ("06:00"). */
-export function timeIn(iso: string, zone: string, locale = "en-AU"): string {
-  return new Intl.DateTimeFormat(locale, {
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-    timeZone: zone,
-  }).format(new Date(iso));
-}
-
-/** An instant's local date in a zone (`YYYY-MM-DD`). */
-export function dateIn(iso: string, zone: string): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    timeZone: zone,
-  }).format(new Date(iso));
-}
+/** An instant's time of day in a zone ("6:00 am"). */
+export const timeIn: (iso: string, zone: string, locale?: string) => string = formatClock;
 
 /**
- * A shift's times as a person reads them, in the shift's own zone (or the roster's): "06:00–07:00",
- * with the date first when asked ("Tue 3 Mar, 06:00–07:00"), and the end's date when it ends on
+ * A shift's times as a person reads them, in the shift's own zone (or the roster's): "6:00 am–7:00 am",
+ * with the date first when asked ("Tue 3 Mar, 6:00 am–7:00 am"), and the end's date when it ends on
  * another day (across midnight).
  */
 export function shiftTime(
@@ -240,7 +215,7 @@ export function shiftTime(
 ): string {
   if (!shift.startsAt) return "";
   const z = shift.zone ?? zone;
-  const locale = options.locale ?? "en-AU";
+  const locale = options.locale;
   const startDate = dateIn(shift.startsAt, z);
   const start = timeIn(shift.startsAt, z, locale);
   let end = "";
@@ -315,7 +290,7 @@ export function awayWhen(item: AwayItem, locale = "en-AU"): string {
     const range = item.untilDate
       ? `from ${dayLabel(item.fromDate ?? "", locale)} until ${dayLabel(item.untilDate, locale)}`
       : `from ${dayLabel(item.fromDate ?? "", locale)}`;
-    return `Every ${days}, ${item.startTime}–${item.endTime}, ${range}`;
+    return `Every ${days}, ${formatClockValue(item.startTime ?? "")}–${formatClockValue(item.endTime ?? "")}, ${range}`;
   }
   if (!item.startsAt || !item.endsAt) return "";
   return `${shiftTime({ startsAt: item.startsAt, endsAt: item.endsAt }, item.zone, { withDate: true, locale })}`;
@@ -326,12 +301,14 @@ export function awayKind(kind: AwayItem["kind"]): string {
   return kind === "leave" ? "Leave" : kind === "regular" ? "Regular time off" : "Away";
 }
 
-/** A pattern's regular week as a person reads it ("Mon, Wed 06:00, 60 minutes"). */
+/** A pattern's regular week as a person reads it ("Mon, Wed 6:00 am 1 h"). */
 export function patternWhen(p: Pattern): string {
   const days = WEEKDAYS.filter(([d]) => p.weekdays.includes(d))
     .map(([, name]) => name.slice(0, 3))
     .join(", ");
-  return [days, p.time, p.length ? `${p.length} minutes` : null].filter(Boolean).join(" ");
+  return [days, p.time ? formatClockValue(p.time) : null, formatMinutes(p.length) || null]
+    .filter(Boolean)
+    .join(" ");
 }
 
 /**

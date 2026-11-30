@@ -11,6 +11,7 @@
 import {
   type FeedState,
   forgetAfter,
+  formatDay,
   type RosteringHooks,
   type RosterRefusal,
   rosterRefusal,
@@ -150,7 +151,7 @@ export function MyCalendar({ rostering }: { rostering: Hooks }) {
       {state && !address ? (
         <p className="text-sm" data-feed={state.active ? "on" : "off"}>
           {state.active
-            ? `You have a calendar address${state.createdAt ? `, made ${new Date(state.createdAt).toLocaleDateString()}` : ""}.`
+            ? `You have a calendar address${state.createdAt ? `, made ${formatDay(state.createdAt)}` : ""}.`
             : "You have no calendar address."}
         </p>
       ) : null}
