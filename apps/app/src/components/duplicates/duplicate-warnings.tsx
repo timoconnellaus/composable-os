@@ -3,6 +3,7 @@
 // blocks except the existing uniqueness (an email or a domain that belongs to someone else); the
 // form's button reads "Create anyway" while a warning shows.
 import type { CoreInput, CoreOutput } from "@composable-os/core";
+import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
 import { keepPreviousData } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CircleAlertIcon, CopyIcon } from "lucide-react";
@@ -47,22 +48,20 @@ export function DuplicateWarnings({
   return (
     <div className="grid gap-2" aria-live="polite">
       {check.conflicts.map((c) => (
-        <div
-          key={`c-${c.id}`}
-          role="alert"
-          className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-2 text-sm"
-        >
-          <CircleAlertIcon className="mt-0.5 size-4 shrink-0 text-destructive" />
-          <p className="flex-1">{c.reasons.join(". ")}.</p>
-          <Link
-            to={to}
-            params={{ id: c.id }}
-            onClick={onOpen}
-            className="font-medium underline-offset-4 hover:underline"
-          >
-            Open
-          </Link>
-        </div>
+        <Alert key={`c-${c.id}`} variant="destructive">
+          <CircleAlertIcon />
+          <AlertDescription className="flex items-start gap-2 text-foreground">
+            <p className="flex-1">{c.reasons.join(". ")}.</p>
+            <Link
+              to={to}
+              params={{ id: c.id }}
+              onClick={onOpen}
+              className="font-medium underline-offset-4 hover:underline"
+            >
+              Open
+            </Link>
+          </AlertDescription>
+        </Alert>
       ))}
       {check.warnings.length > 0 && (
         <section

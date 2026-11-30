@@ -6,7 +6,7 @@ import type { CoreInput } from "@composable-os/core";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
-import { Label } from "@composable-os/ui/components/label";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import {
   Select,
   SelectContent,
@@ -74,8 +74,8 @@ function AcceptancesPage() {
       description="Who still has to agree to what, and everything people agreed to."
     >
       <div className="flex flex-wrap gap-3">
-        <div className="grid gap-1">
-          <Label htmlFor="acceptance-document">Document</Label>
+        <Field className="grid gap-1">
+          <FieldLabel htmlFor="acceptance-document">Document</FieldLabel>
           <Select value={documentId} onValueChange={setDocumentId}>
             <SelectTrigger id="acceptance-document" className="w-64">
               <SelectValue />
@@ -89,9 +89,9 @@ function AcceptancesPage() {
               ))}
             </SelectContent>
           </Select>
-        </div>
-        <div className="grid gap-1">
-          <Label htmlFor="acceptance-by">How</Label>
+        </Field>
+        <Field className="grid gap-1">
+          <FieldLabel htmlFor="acceptance-by">How</FieldLabel>
           <Select value={by} onValueChange={setBy}>
             <SelectTrigger id="acceptance-by" className="w-56">
               <SelectValue />
@@ -105,9 +105,9 @@ function AcceptancesPage() {
               ))}
             </SelectContent>
           </Select>
-        </div>
-        <div className="grid gap-1">
-          <Label htmlFor="acceptance-where">Where</Label>
+        </Field>
+        <Field className="grid gap-1">
+          <FieldLabel htmlFor="acceptance-where">Where</FieldLabel>
           <Select value={where} onValueChange={setWhere}>
             <SelectTrigger id="acceptance-where" className="w-44">
               <SelectValue />
@@ -117,9 +117,9 @@ function AcceptancesPage() {
               <SelectItem value="desk">At the desk</SelectItem>
             </SelectContent>
           </Select>
-        </div>
-        <div className="grid gap-1">
-          <Label htmlFor="acceptance-mark">Mark</Label>
+        </Field>
+        <Field className="grid gap-1">
+          <FieldLabel htmlFor="acceptance-mark">Mark</FieldLabel>
           <Select value={mark} onValueChange={setMark}>
             <SelectTrigger id="acceptance-mark" className="w-56">
               <SelectValue />
@@ -133,7 +133,7 @@ function AcceptancesPage() {
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </Field>
         {deskBy && (
           <div className="flex items-end">
             <Button variant="outline" size="sm" onClick={() => setDeskBy(null)}>

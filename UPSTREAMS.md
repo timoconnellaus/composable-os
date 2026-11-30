@@ -167,6 +167,8 @@ only be fixed inside vendored code, so we propose them upstream instead of patch
   classes as the select, and `useSemanticElements` is off for these files (`role="group"` on
   `Field`, `role="list"` on `ItemGroup`, as upstream). Local additions, 2026-11-30 (issue #577,
   step 4): `button.tsx` has a `size="inline"` (a button that reads as words in a sentence) and
-  `item.tsx` an `ItemButton` (a whole row that is pressed, 44px on a phone); `picker.tsx`,
+  `item.tsx` an `ItemButton` (a whole row that is pressed, 44px on a phone), `table.tsx` a
+  `scroll={false}` (no scrolling container, for a table in a scroller of its own) and `alert.tsx` a
+  `warning` variant; `picker.tsx`,
   `empty-state.tsx` and `hooks/use-forget-on-leave.ts` are ours, not the registry's. Keep them when
   the components are regenerated.

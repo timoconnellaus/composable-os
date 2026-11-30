@@ -1,14 +1,28 @@
 import { cn } from "../ui-utils/utils.ts";
 import type * as React from "react";
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+function Table({
+  className,
+  scroll = true,
+  ...props
+}: React.ComponentProps<"table"> & {
+  /**
+   * Not shadcn's: false for a table that sits in a scroller of its own (a virtualised list with a
+   * sticky header), where the container's own scrolling would unstick the header.
+   */
+  scroll?: boolean;
+}) {
+  const table = (
+    <table
+      data-slot="table"
+      className={cn("w-full caption-bottom text-sm", className)}
+      {...props}
+    />
+  );
+  if (!scroll) return table;
   return (
     <div data-slot="table-container" className="relative w-full overflow-x-auto">
-      <table
-        data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
-        {...props}
-      />
+      {table}
     </div>
   );
 }

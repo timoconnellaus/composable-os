@@ -13,6 +13,7 @@ import {
   CommandItem,
   CommandList,
 } from "@composable-os/ui/components/command";
+import { FieldError } from "@composable-os/ui/components/field";
 import { Popover, PopoverContent, PopoverTrigger } from "@composable-os/ui/components/popover";
 import {
   Select,
@@ -138,11 +139,7 @@ export function OptionSearch({
           </CommandItem>
         )}
       </CommandList>
-      {error && (
-        <p role="alert" className="border-t px-3 py-2 text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      {error && <FieldError className="border-t px-3 py-2">{error}</FieldError>}
     </Command>
   );
 }
@@ -265,14 +262,16 @@ export function MultiOptionPicker({
               className="inline-flex items-center gap-0.5 rounded-full bg-secondary py-0.5 pr-0.5 pl-2 text-xs font-medium text-secondary-foreground"
             >
               {labelOf(v)}
-              <button
+              <Button
+                variant="ghost"
+                size="inline"
                 type="button"
-                className="inline-flex size-5 items-center justify-center rounded-full opacity-70 hover:bg-background/60 hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="inline-flex size-5 items-center justify-center rounded-full opacity-70 hover:bg-background/60 hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none h-auto font-normal"
                 aria-label={`Remove ${labelOf(v)}`}
                 onClick={() => toggle(v)}
               >
                 <XIcon className="size-3" aria-hidden />
-              </button>
+              </Button>
             </li>
           ))}
         </ul>

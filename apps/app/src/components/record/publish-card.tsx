@@ -10,8 +10,9 @@
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
+import { FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
+import { ToggleGroup, ToggleGroupItem } from "@composable-os/ui/components/toggle-group";
 import { useState } from "react";
 import { toast } from "sonner";
 import { formatDateTime, localDateTimeInput } from "#/lib/format";
@@ -95,23 +96,24 @@ export function PublishCard({
         {asks ? (
           <fieldset className="grid gap-1.5" data-testid="read-again">
             <legend className="font-medium">Does this change ask everyone to confirm again?</legend>
-            <div className="flex flex-wrap gap-2">
+            <ToggleGroup
+              type="single"
+              variant="outline"
+              size="sm"
+              spacing={2}
+              className="flex-wrap"
+              value={readAgain === null || readAgain === undefined ? "" : String(readAgain)}
+              onValueChange={(v) => v && setReadAgain(v === "true")}
+            >
               {[
                 { value: true, label: "Yes: everyone confirms again" },
                 { value: false, label: "Small fix: keep their confirmations" },
               ].map((o) => (
-                <Button
-                  key={String(o.value)}
-                  type="button"
-                  size="sm"
-                  variant={readAgain === o.value ? "default" : "outline"}
-                  aria-pressed={readAgain === o.value}
-                  onClick={() => setReadAgain(o.value)}
-                >
+                <ToggleGroupItem key={String(o.value)} value={String(o.value)}>
                   {o.label}
-                </Button>
+                </ToggleGroupItem>
               ))}
-            </div>
+            </ToggleGroup>
           </fieldset>
         ) : null}
         <div className="flex flex-wrap gap-2">
@@ -145,7 +147,7 @@ export function PublishCard({
             );
           }}
         >
-          <Label htmlFor="publish-at">Publish at</Label>
+          <FieldLabel htmlFor="publish-at">Publish at</FieldLabel>
           <div className="flex gap-2">
             <Input
               id="publish-at"

@@ -5,8 +5,8 @@
 import { getObject } from "@composable-os/core/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -146,12 +146,12 @@ function AuditLog() {
   const [showFilters, setShowFilters] = useState(filtered);
 
   const filter = (id: string, label: string, control: ReactNode) => (
-    <div className="grid gap-1">
-      <Label htmlFor={id} className="text-xs text-muted-foreground">
+    <Field className="grid gap-1">
+      <FieldLabel htmlFor={id} className="text-xs text-muted-foreground">
         {label}
-      </Label>
+      </FieldLabel>
       {control}
-    </div>
+    </Field>
   );
   const select = (
     id: keyof Filters,
@@ -383,13 +383,15 @@ function PendingLink({
         <code className="font-mono">{entry.pendingActionId}</code>
       </span>
       {!showing && (
-        <button
+        <Button
+          variant="link"
+          size="inline"
           type="button"
           className="underline underline-offset-2 hover:text-foreground"
           onClick={() => onShow(entry.pendingActionId as string)}
         >
           {queued ? "Show the applied result" : "Show the queued request"}
-        </button>
+        </Button>
       )}
       {changeSetId && (
         <Link
@@ -418,11 +420,14 @@ function AuditRow({
   const expandable = changed.length > 0;
   return (
     <div className="grid gap-2 px-3 py-2 text-sm" data-testid="audit-entry">
-      <button
+      <Button
+        variant="ghost"
+        size="inline"
         type="button"
         className={cn(
           "flex flex-wrap items-center gap-x-2 gap-y-1 text-left",
           !expandable && "cursor-default",
+          "h-auto justify-start whitespace-normal font-normal",
         )}
         onClick={() => expandable && setOpen((v) => !v)}
         aria-expanded={expandable ? open : undefined}
@@ -450,7 +455,7 @@ function AuditRow({
         <time dateTime={entry.at} className="ml-auto text-xs text-muted-foreground">
           {formatDateTime(entry.at)}
         </time>
-      </button>
+      </Button>
       <PendingLink entry={entry} onShow={onShowPending} showing={showingPending} />
       {open && (
         <div className="grid gap-3 pl-6" data-testid="audit-diffs">

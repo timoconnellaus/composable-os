@@ -4,8 +4,8 @@
 // chat on or off (step 4), and reply targets with opening hours (step 5) join this page with them.
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from "lucide-react";
@@ -137,15 +137,15 @@ function CategoriesCard({ saved }: { saved: string[] }) {
           </ul>
         )}
         <form className="flex items-end gap-2" onSubmit={add}>
-          <div className="grid flex-1 gap-1.5">
-            <Label htmlFor="new-category">New category</Label>
+          <Field className="grid flex-1 gap-1.5">
+            <FieldLabel htmlFor="new-category">New category</FieldLabel>
             <Input
               id="new-category"
               value={adding}
               maxLength={40}
               onChange={(e) => setAdding(e.target.value)}
             />
-          </div>
+          </Field>
           <Button
             type="submit"
             variant="outline"

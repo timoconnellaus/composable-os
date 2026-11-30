@@ -11,8 +11,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { useQueryClient } from "@tanstack/react-query";
 import { PencilIcon } from "lucide-react";
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -254,31 +254,31 @@ function DetailsForm({
       }}
     >
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-        <div className="grid gap-1.5">
-          <Label htmlFor="edit-given">Given name</Label>
+        <Field className="grid gap-1.5">
+          <FieldLabel htmlFor="edit-given">Given name</FieldLabel>
           <Input
             id="edit-given"
             value={draft.givenName}
             onChange={(e) => set("givenName", e.target.value)}
           />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="edit-family">Family name</Label>
+        </Field>
+        <Field className="grid gap-1.5">
+          <FieldLabel htmlFor="edit-family">Family name</FieldLabel>
           <Input
             id="edit-family"
             value={draft.familyName}
             onChange={(e) => set("familyName", e.target.value)}
           />
-        </div>
+        </Field>
       </div>
-      <div className="grid gap-1.5">
-        <Label htmlFor="edit-display">Shown name</Label>
+      <Field className="grid gap-1.5">
+        <FieldLabel htmlFor="edit-display">Shown name</FieldLabel>
         <Input
           id="edit-display"
           value={draft.displayName}
           onChange={(e) => set("displayName", e.target.value)}
         />
-      </div>
+      </Field>
 
       <RowList
         label="Emails"
@@ -353,17 +353,17 @@ function DetailsForm({
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-        <div className="grid gap-1.5">
-          <Label htmlFor="edit-location">Location</Label>
+        <Field className="grid gap-1.5">
+          <FieldLabel htmlFor="edit-location">Location</FieldLabel>
           <Input
             id="edit-location"
             value={draft.location}
             placeholder="Sydney, Australia"
             onChange={(e) => set("location", e.target.value)}
           />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="edit-timezone">Timezone</Label>
+        </Field>
+        <Field className="grid gap-1.5">
+          <FieldLabel htmlFor="edit-timezone">Timezone</FieldLabel>
           <Input
             id="edit-timezone"
             list="edit-timezone-options"
@@ -376,7 +376,7 @@ function DetailsForm({
               <option key={zone} value={zone} />
             ))}
           </datalist>
-        </div>
+        </Field>
       </div>
 
       <RowList
@@ -413,10 +413,10 @@ function DetailsForm({
         onChange={(ownerId) => set("ownerId", ownerId)}
       />
 
-      <div className="grid gap-1.5">
-        <Label htmlFor="edit-tags">Tags</Label>
+      <Field className="grid gap-1.5">
+        <FieldLabel htmlFor="edit-tags">Tags</FieldLabel>
         <TagInput id="edit-tags" value={draft.tags} onChange={(tags) => set("tags", tags)} />
-      </div>
+      </Field>
 
       <div className="grid gap-1.5">
         <span className="text-sm font-medium">Description</span>
@@ -428,11 +428,7 @@ function DetailsForm({
         />
       </div>
 
-      {error && (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <FieldError>{error}</FieldError>}
       <div className="sticky bottom-0 flex justify-end gap-2 bg-card py-2">
         <Button type="button" variant="outline" onClick={onDone}>
           Cancel

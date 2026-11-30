@@ -18,8 +18,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -199,7 +199,7 @@ export function WidgetEditor({
             <TabsTrigger value="manual">Manual</TabsTrigger>
           </TabsList>
           <TabsContent value="describe" className="grid gap-3 pt-3">
-            <Label htmlFor="widget-prompt">What should it show?</Label>
+            <FieldLabel htmlFor="widget-prompt">What should it show?</FieldLabel>
             <Textarea
               id="widget-prompt"
               value={prompt}
@@ -251,16 +251,16 @@ export function WidgetEditor({
           >
             <div className="grid content-start gap-3">
               <div className="grid gap-3 sm:grid-cols-2">
-                <div className="grid gap-1.5">
-                  <Label htmlFor="widget-title">Title</Label>
+                <Field className="grid gap-1.5">
+                  <FieldLabel htmlFor="widget-title">Title</FieldLabel>
                   <Input
                     id="widget-title"
                     value={widget.title}
                     onChange={(e) => set({ title: e.target.value })}
                   />
-                </div>
-                <div className="grid gap-1.5">
-                  <Label>Type</Label>
+                </Field>
+                <Field className="grid gap-1.5">
+                  <FieldLabel>Type</FieldLabel>
                   <Select
                     value={widget.type}
                     onValueChange={(type) => set({ type: type as WidgetType })}
@@ -276,21 +276,21 @@ export function WidgetEditor({
                       ))}
                     </SelectContent>
                   </Select>
-                </div>
+                </Field>
               </div>
               {widget.type === "markdown" ? (
-                <div className="grid gap-1.5">
-                  <Label htmlFor="widget-markdown">Text (Markdown)</Label>
+                <Field className="grid gap-1.5">
+                  <FieldLabel htmlFor="widget-markdown">Text (Markdown)</FieldLabel>
                   <Textarea
                     id="widget-markdown"
                     rows={6}
                     value={widget.markdown ?? ""}
                     onChange={(e) => set({ markdown: e.target.value, sql: null })}
                   />
-                </div>
+                </Field>
               ) : (
-                <div className="grid gap-1.5">
-                  <Label htmlFor="widget-sql">SQL</Label>
+                <Field className="grid gap-1.5">
+                  <FieldLabel htmlFor="widget-sql">SQL</FieldLabel>
                   <Textarea
                     id="widget-sql"
                     rows={8}
@@ -310,13 +310,13 @@ export function WidgetEditor({
                       ),
                     ].join(", ")}
                   </p>
-                </div>
+                </Field>
               )}
               {widget.type !== "markdown" && (
                 <div className="grid gap-3 sm:grid-cols-3">
                   {mappingKeys.map((key) => (
-                    <div key={key} className="grid gap-1.5">
-                      <Label className="capitalize">{key}</Label>
+                    <Field key={key} className="grid gap-1.5">
+                      <FieldLabel className="capitalize">{key}</FieldLabel>
                       <Select
                         value={(widget.mapping[key] as string | undefined) ?? NONE}
                         onValueChange={(v) => setMapping(key, v === NONE ? undefined : v)}
@@ -340,10 +340,10 @@ export function WidgetEditor({
                           ))}
                         </SelectContent>
                       </Select>
-                    </div>
+                    </Field>
                   ))}
                   {widget.type === "bar" && (
-                    <Label className="flex items-center gap-2 font-normal">
+                    <FieldLabel className="flex items-center gap-2 font-normal">
                       <Checkbox
                         checked={widget.options.orientation === "horizontal"}
                         onCheckedChange={(c) =>
@@ -356,10 +356,10 @@ export function WidgetEditor({
                         }
                       />
                       Horizontal bars
-                    </Label>
+                    </FieldLabel>
                   )}
                   {widget.type === "line" && (
-                    <Label className="flex items-center gap-2 font-normal">
+                    <FieldLabel className="flex items-center gap-2 font-normal">
                       <Checkbox
                         checked={Boolean(widget.options.area)}
                         onCheckedChange={(c) =>
@@ -367,10 +367,10 @@ export function WidgetEditor({
                         }
                       />
                       Area
-                    </Label>
+                    </FieldLabel>
                   )}
                   {widget.type === "donut" && (
-                    <Label className="flex items-center gap-2 font-normal">
+                    <FieldLabel className="flex items-center gap-2 font-normal">
                       <Checkbox
                         checked={Boolean(widget.options.pie)}
                         onCheckedChange={(c) =>
@@ -378,11 +378,11 @@ export function WidgetEditor({
                         }
                       />
                       Full pie
-                    </Label>
+                    </FieldLabel>
                   )}
                   {(widget.type === "table" || widget.type === "leaderboard") && (
-                    <div className="grid gap-1.5">
-                      <Label htmlFor="widget-limit">Top N</Label>
+                    <Field className="grid gap-1.5">
+                      <FieldLabel htmlFor="widget-limit">Top N</FieldLabel>
                       <Input
                         id="widget-limit"
                         type="number"
@@ -395,7 +395,7 @@ export function WidgetEditor({
                           })
                         }
                       />
-                    </div>
+                    </Field>
                   )}
                 </div>
               )}
@@ -414,11 +414,7 @@ export function WidgetEditor({
                   />
                 </details>
               )}
-              {error && (
-                <p className="text-sm text-destructive" role="alert" data-testid="widget-error">
-                  {error}
-                </p>
-              )}
+              {error && <FieldError data-testid="widget-error">{error}</FieldError>}
               {preview && (
                 <div className="h-56 rounded-lg border p-3" data-testid="widget-preview">
                   <WidgetBody widget={widget} data={{ ...preview, previous: preview.previous }} />

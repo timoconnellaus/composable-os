@@ -3,6 +3,7 @@
 // notifications. Clicking one marks it read and opens its link; "Mark all read"; "View all" opens
 // the inbox. Fits phone widths.
 import { Button } from "@composable-os/ui/components/button";
+import { FieldError } from "@composable-os/ui/components/field";
 import { Popover, PopoverContent, PopoverTrigger } from "@composable-os/ui/components/popover";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { cn } from "@composable-os/ui/lib/utils";
@@ -90,7 +91,7 @@ function RecentNotifications({ onNavigate }: { onNavigate: () => void }) {
           <Skeleton className="h-10" />
         </div>
       ) : query.error ? (
-        <p className="p-3 text-sm text-destructive">{errorMessage(query.error)}</p>
+        <FieldError className="p-3">{errorMessage(query.error)}</FieldError>
       ) : !items.length ? (
         <p className="p-6 text-center text-sm text-muted-foreground">You're all caught up.</p>
       ) : (
@@ -139,12 +140,15 @@ export function NotificationEntry({
   }
 
   return (
-    <button
+    <Button
+      variant="ghost"
+      size="inline"
       type="button"
       onClick={() => void onClick()}
       className={cn(
         "flex w-full items-start gap-2.5 px-3 py-2.5 text-left text-sm hover:bg-muted/60",
         !href && !unread && "cursor-default",
+        "h-auto justify-start whitespace-normal font-normal",
       )}
       data-testid="notification-item"
       data-unread={unread || undefined}
@@ -168,6 +172,6 @@ export function NotificationEntry({
       <time className="shrink-0 text-xs text-muted-foreground" dateTime={item.createdAt}>
         {compactRelative(item.createdAt)}
       </time>
-    </button>
+    </Button>
   );
 }

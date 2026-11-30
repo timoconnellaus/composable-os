@@ -10,7 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
-import { Label } from "@composable-os/ui/components/label";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import {
   Select,
   SelectContent,
@@ -57,10 +57,10 @@ function AssignmentRulesPage() {
       description="Who owns a record created without an owner. The first rule that matches wins; rules run when a record is created, and when you choose Assign by rules in a list."
     >
       {list.isPending && <Skeleton className="h-40 w-full" />}
-      {list.error && <p className="text-sm text-destructive">{errorMessage(list.error)}</p>}
+      {list.error && <FieldError>{errorMessage(list.error)}</FieldError>}
       {current && (
-        <div className="grid gap-1.5">
-          <Label htmlFor="assignment-object">Records</Label>
+        <Field className="grid gap-1.5">
+          <FieldLabel htmlFor="assignment-object">Records</FieldLabel>
           <Select value={current.object} onValueChange={setChosen}>
             <SelectTrigger id="assignment-object" className="w-64">
               <SelectValue />
@@ -73,7 +73,7 @@ function AssignmentRulesPage() {
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </Field>
       )}
       {current && info && (
         <ObjectRules
@@ -283,15 +283,15 @@ function TestBox({ info, rules }: { info: ObjectInfo; rules: AssignmentRule[] })
       </CardHeader>
       <CardContent className="grid gap-3">
         {fields.map((field) => (
-          <div key={field.name} className="grid max-w-sm gap-1.5">
-            <Label htmlFor={`test-${field.name}`}>{field.label}</Label>
+          <Field key={field.name} className="grid max-w-sm gap-1.5">
+            <FieldLabel htmlFor={`test-${field.name}`}>{field.label}</FieldLabel>
             <FieldEditor
               id={`test-${field.name}`}
               field={editorField(field)}
               value={values[field.name] ?? null}
               onChange={(value) => setValues((v) => ({ ...v, [field.name]: value }))}
             />
-          </div>
+          </Field>
         ))}
         <Button
           size="sm"

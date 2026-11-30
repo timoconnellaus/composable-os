@@ -93,10 +93,13 @@ export function OrganisationPicker({ value, onChange, id, autoFocus }: Organisat
         >
           {hits.map((hit) => (
             <li key={hit.id}>
-              <button
+              <Button
+                variant="ghost"
+                size="inline"
                 type="button"
                 className={cn(
                   "flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent",
+                  "h-auto justify-start whitespace-normal font-normal",
                 )}
                 onClick={() => onChange({ id: hit.id, name: hit.title })}
               >
@@ -107,7 +110,7 @@ export function OrganisationPicker({ value, onChange, id, autoFocus }: Organisat
                     {hit.subtitle}
                   </span>
                 )}
-              </button>
+              </Button>
             </li>
           ))}
           {results.isFetching && hits.length === 0 && (
@@ -115,15 +118,17 @@ export function OrganisationPicker({ value, onChange, id, autoFocus }: Organisat
           )}
           {!exact && (
             <li>
-              <button
+              <Button
+                variant="ghost"
+                size="inline"
                 type="button"
-                className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent"
+                className="flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-left text-sm hover:bg-accent h-auto justify-start whitespace-normal font-normal"
                 onClick={() => void createNew()}
                 disabled={create.isPending}
               >
                 <PlusIcon className="size-4 text-muted-foreground" aria-hidden />
                 Create “{query.trim()}”
-              </button>
+              </Button>
             </li>
           )}
         </ul>

@@ -25,6 +25,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
+import { FieldError } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import {
   Select,
@@ -488,8 +489,8 @@ function WidgetCard({
         ) : query.isPending ? (
           <Skeleton className="h-full min-h-16" />
         ) : query.isError ? (
-          <div className="grid h-full content-center gap-2 text-sm" role="alert">
-            <p className="text-destructive">{errorMessage(query.error)}</p>
+          <div className="grid h-full content-center gap-2 text-sm">
+            <FieldError>{errorMessage(query.error)}</FieldError>
             <Button
               size="sm"
               variant="outline"

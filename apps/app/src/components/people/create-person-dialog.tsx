@@ -10,8 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
@@ -98,29 +98,25 @@ export function CreatePersonDialog({ open, onOpenChange }: CreatePersonDialogPro
             <DialogDescription>A name or an email is enough to start.</DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-2">
-              <Label htmlFor="new-given-name">Given name</Label>
+            <Field className="grid gap-2">
+              <FieldLabel htmlFor="new-given-name">Given name</FieldLabel>
               <Input id="new-given-name" name="givenName" maxLength={100} autoFocus />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="new-family-name">Family name</Label>
+            </Field>
+            <Field className="grid gap-2">
+              <FieldLabel htmlFor="new-family-name">Family name</FieldLabel>
               <Input id="new-family-name" name="familyName" maxLength={100} />
-            </div>
+            </Field>
           </div>
-          <div className="grid gap-2">
-            <Label htmlFor="new-email">Email</Label>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="new-email">Email</FieldLabel>
             <Input id="new-email" name="email" type="email" maxLength={320} />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="new-phone">Phone</Label>
+          </Field>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="new-phone">Phone</FieldLabel>
             <Input id="new-phone" name="phone" type="tel" maxLength={50} />
-          </div>
+          </Field>
           <DuplicateWarnings object="person" check={check} onOpen={() => onOpenChange(false)} />
-          {error && (
-            <p className="text-sm text-destructive" role="alert">
-              {error}
-            </p>
-          )}
+          {error && <FieldError>{error}</FieldError>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel

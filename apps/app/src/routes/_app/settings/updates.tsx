@@ -22,7 +22,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
-import { Label } from "@composable-os/ui/components/label";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import {
   Select,
   SelectContent,
@@ -103,8 +103,8 @@ function UpdatesPage() {
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
-            <div className="grid gap-1.5">
-              <Label htmlFor="update-channel">Channel</Label>
+            <Field className="grid gap-1.5">
+              <FieldLabel htmlFor="update-channel">Channel</FieldLabel>
               <Select
                 value={s?.channel ?? "stable"}
                 onValueChange={async (channel) => {
@@ -129,7 +129,7 @@ function UpdatesPage() {
                   <SelectItem value="beta">Beta (pre-releases too)</SelectItem>
                 </SelectContent>
               </Select>
-            </div>
+            </Field>
             {s && !s.canUpdateInApp && (
               <div
                 className="grid gap-2 rounded-lg border p-3 text-sm"
@@ -175,9 +175,7 @@ function UpdatesPage() {
             </Button>
           </CardHeader>
           <CardContent className="grid gap-3">
-            {releases.data?.error && (
-              <p className="text-sm text-destructive">{releases.data.error}</p>
-            )}
+            {releases.data?.error && <FieldError>{releases.data.error}</FieldError>}
             {releases.isPending && <Skeleton className="h-16 w-full" />}
             {releases.data && newer.length === 0 && (
               <p className="flex items-center gap-2 text-sm" data-testid="up-to-date">
@@ -302,9 +300,9 @@ function PreflightView({ result }: { result: Preflight }) {
         )}
       </div>
       {result.blockers.map((b) => (
-        <p key={b.message} className="text-destructive" data-testid="preflight-blocker">
+        <FieldError key={b.message} data-testid="preflight-blocker">
           {b.message}
-        </p>
+        </FieldError>
       ))}
       {result.warnings.map((w) => (
         <p key={w.message} className="text-muted-foreground">
@@ -386,7 +384,7 @@ function History() {
             <span className="text-xs text-muted-foreground">
               {formatDate(r.startedAt)} · {r.surface === "cli" ? "CLI" : "app"}
             </span>
-            {r.error && <span className="w-full text-xs text-destructive">{r.error}</span>}
+            {r.error && <FieldError className="w-full text-xs">{r.error}</FieldError>}
             {r.canRollBack && (
               <Button
                 variant="outline"

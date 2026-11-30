@@ -11,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import {
   Select,
   SelectContent,
@@ -103,11 +104,7 @@ export function FamilyCard({
           End
         </Button>
       )}
-      {link.warning && (
-        <p className="basis-full text-xs text-destructive" role="alert">
-          {link.warning}
-        </p>
-      )}
+      {link.warning && <FieldError className="basis-full text-xs">{link.warning}</FieldError>}
     </li>
   );
 
@@ -132,7 +129,7 @@ export function FamilyCard({
         {links.isPending ? (
           <Skeleton className="h-8" />
         ) : links.error ? (
-          <p className="text-sm text-destructive">{errorMessage(links.error)}</p>
+          <FieldError>{errorMessage(links.error)}</FieldError>
         ) : guardians.length + dependants.length === 0 && !adding ? (
           <p className="text-sm text-muted-foreground">
             No parent or child linked. A linked parent books classes for their child.
@@ -145,10 +142,10 @@ export function FamilyCard({
         )}
         {adding && (
           <div className="grid gap-2 rounded-md border p-2 text-sm">
-            <div className="grid gap-1">
-              <label htmlFor="family-role">
+            <Field className="grid gap-1">
+              <FieldLabel htmlFor="family-role">
                 <span className="text-muted-foreground">{personName} is</span>
-              </label>
+              </FieldLabel>
               <Select
                 value={role}
                 onValueChange={(value) => setRole(value as "guardian" | "dependant")}
@@ -161,7 +158,7 @@ export function FamilyCard({
                   <SelectItem value="guardian">the child of</SelectItem>
                 </SelectContent>
               </Select>
-            </div>
+            </Field>
             <RecordPicker
               object="person"
               value={other}

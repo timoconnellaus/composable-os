@@ -10,8 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Textarea } from "@composable-os/ui/components/textarea";
 import { Link } from "@tanstack/react-router";
@@ -112,8 +112,8 @@ export function RefundDialog({
           </div>
         ) : (
           <form onSubmit={onSubmit} className="grid gap-4">
-            <div className="grid gap-2">
-              <Label htmlFor="refund-amount">Amount ({currency})</Label>
+            <Field className="grid gap-2">
+              <FieldLabel htmlFor="refund-amount">Amount ({currency})</FieldLabel>
               <Input
                 id="refund-amount"
                 data-testid="refund-amount"
@@ -127,9 +127,9 @@ export function RefundDialog({
                   Up to {formatMoney(refundable, currency)} can be refunded.
                 </p>
               )}
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="refund-reason">Reason</Label>
+            </Field>
+            <Field className="grid gap-2">
+              <FieldLabel htmlFor="refund-reason">Reason</FieldLabel>
               <Textarea
                 id="refund-reason"
                 data-testid="refund-reason"
@@ -138,11 +138,9 @@ export function RefundDialog({
                 maxLength={500}
                 required
               />
-            </div>
+            </Field>
             {(error || payments.isError) && (
-              <p className="text-sm text-destructive" role="alert">
-                {error ?? errorMessage(payments.error)}
-              </p>
+              <FieldError>{error ?? errorMessage(payments.error)}</FieldError>
             )}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

@@ -4,7 +4,7 @@
 import type { ObjectViewType } from "@composable-os/core/client";
 import { Button } from "@composable-os/ui/components/button";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
-import { Label } from "@composable-os/ui/components/label";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Popover, PopoverContent, PopoverTrigger } from "@composable-os/ui/components/popover";
 import {
   Select,
@@ -168,8 +168,8 @@ function FieldSelect({
 }) {
   const NONE = "__none__";
   return (
-    <div className="grid gap-1.5">
-      <Label>{label}</Label>
+    <Field className="grid gap-1.5">
+      <FieldLabel>{label}</FieldLabel>
       <Select value={value ?? NONE} onValueChange={(v) => onChange(v === NONE ? undefined : v)}>
         <SelectTrigger size="sm" aria-label={label} data-testid={testId}>
           <SelectValue />
@@ -183,7 +183,7 @@ function FieldSelect({
           ))}
         </SelectContent>
       </Select>
-    </div>
+    </Field>
   );
 }
 
@@ -246,7 +246,7 @@ function LayoutSettings({ info, view }: { info: ObjectInfo; view: ViewStateApi }
           <legend className="mb-1 text-sm font-medium">Fields on cards</legend>
           <div className="grid max-h-48 gap-1 overflow-y-auto pr-1">
             {cardCandidates(info).map((field) => (
-              <Label key={field.name} className={cn("flex items-center gap-2 font-normal")}>
+              <FieldLabel key={field.name} className={cn("flex items-center gap-2 font-normal")}>
                 <Checkbox
                   checked={cards.includes(field.name)}
                   onCheckedChange={(checked) =>
@@ -259,7 +259,7 @@ function LayoutSettings({ info, view }: { info: ObjectInfo; view: ViewStateApi }
                   }
                 />
                 {field.label}
-              </Label>
+              </FieldLabel>
             ))}
           </div>
         </fieldset>

@@ -15,8 +15,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import {
   Table,
@@ -26,6 +26,7 @@ import {
   TableHeader,
   TableRow,
 } from "@composable-os/ui/components/table";
+import { ToggleGroup, ToggleGroupItem } from "@composable-os/ui/components/toggle-group";
 import { Link } from "@tanstack/react-router";
 import { DownloadIcon, MailIcon } from "lucide-react";
 import { type FormEvent, useMemo, useState } from "react";
@@ -87,20 +88,23 @@ export function OffersTable() {
         period's end; chase the rest before their date.
       </p>
       <div className="flex flex-wrap items-center gap-2">
-        <fieldset className="flex flex-wrap gap-2" aria-label="Offer status">
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          size="sm"
+          spacing={2}
+          className="flex-wrap"
+          aria-label="Offer status"
+          value={status}
+          onValueChange={(v) => v && setStatus(v as OfferStatus | "all")}
+        >
           {STATUSES.map((s) => (
-            <Button
-              key={s.value}
-              size="sm"
-              variant={status === s.value ? "default" : "outline"}
-              onClick={() => setStatus(s.value)}
-              aria-pressed={status === s.value}
-            >
+            <ToggleGroupItem key={s.value} value={s.value}>
               {s.label}
               {counts && s.value !== "all" ? ` (${counts[s.value]})` : ""}
-            </Button>
+            </ToggleGroupItem>
           ))}
-        </fieldset>
+        </ToggleGroup>
         <Button
           size="sm"
           variant="outline"
@@ -265,8 +269,8 @@ function WithdrawDialog({ offer, onDone }: { offer: Offer | null; onDone: () => 
                 : ""}
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-2">
-            <Label htmlFor="offer-withdraw-reason">Reason</Label>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="offer-withdraw-reason">Reason</FieldLabel>
             <Input
               id="offer-withdraw-reason"
               value={reason}
@@ -274,12 +278,8 @@ function WithdrawDialog({ offer, onDone }: { offer: Offer | null; onDone: () => 
               required
               maxLength={500}
             />
-          </div>
-          {error && (
-            <p className="text-sm text-destructive" role="alert">
-              {error}
-            </p>
-          )}
+          </Field>
+          {error && <FieldError>{error}</FieldError>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onDone}>
               Keep it

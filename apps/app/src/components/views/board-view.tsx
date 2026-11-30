@@ -21,7 +21,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
-import { Label } from "@composable-os/ui/components/label";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { cn } from "@composable-os/ui/lib/utils";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -445,8 +445,8 @@ export function MissingFieldDialog({
             </DialogTitle>
             <DialogDescription>{missing.message}</DialogDescription>
           </DialogHeader>
-          <div className="grid gap-1.5">
-            <Label htmlFor="missing-field">{missing.field.label}</Label>
+          <Field className="grid gap-1.5">
+            <FieldLabel htmlFor="missing-field">{missing.field.label}</FieldLabel>
             <FieldEditor
               id="missing-field"
               object={info.name}
@@ -454,7 +454,7 @@ export function MissingFieldDialog({
               value={value}
               onChange={setValue}
             />
-          </div>
+          </Field>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onCancel}>
               Cancel

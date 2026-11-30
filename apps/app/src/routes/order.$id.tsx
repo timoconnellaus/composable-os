@@ -2,6 +2,8 @@
 // Pay button that sends the buyer to the payment provider's own page. Coming back from there
 // marks nothing paid: the page asks again every 2 seconds for up to a minute until the
 // provider's confirmation has changed the order.
+
+import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -11,8 +13,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import {
   Table,
@@ -115,9 +117,9 @@ function GuestOrderPage() {
       <div className="w-full max-w-lg">
         {!token || (result && !result.ok && result.error.code === "not_found") ? (
           <Shell title="Your order">
-            <p className="text-sm text-muted-foreground" role="alert" data-testid="guest-invalid">
-              This link is not valid or has expired.
-            </p>
+            <Alert data-testid="guest-invalid">
+              <AlertDescription>This link is not valid or has expired.</AlertDescription>
+            </Alert>
           </Shell>
         ) : order.isPending ? (
           <Shell title="Your order">
@@ -125,15 +127,11 @@ function GuestOrderPage() {
           </Shell>
         ) : order.isError || !result ? (
           <Shell title="Your order">
-            <p className="text-sm text-destructive" role="alert">
-              Could not load your order. Try again in a moment.
-            </p>
+            <FieldError>Could not load your order. Try again in a moment.</FieldError>
           </Shell>
         ) : !result.ok ? (
           <Shell title="Your order">
-            <p className="text-sm text-destructive" role="alert">
-              {result.error.message}
-            </p>
+            <FieldError>{result.error.message}</FieldError>
           </Shell>
         ) : (
           <OrderView
@@ -312,8 +310,8 @@ function PayForm({
   return (
     <form onSubmit={onSubmit} className="grid gap-3">
       {part && (
-        <div className="grid gap-2">
-          <Label htmlFor="guest-amount">Amount to pay ({order.currency})</Label>
+        <Field className="grid gap-2">
+          <FieldLabel htmlFor="guest-amount">Amount to pay ({order.currency})</FieldLabel>
           <Input
             id="guest-amount"
             data-testid="guest-amount"
@@ -322,13 +320,9 @@ function PayForm({
             onChange={(e) => setAmount(e.target.value)}
             required
           />
-        </div>
+        </Field>
       )}
-      {error && (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <FieldError>{error}</FieldError>}
       <Button type="submit" data-testid="guest-pay" disabled={!hydrated || pending}>
         {pending ? "Opening the payment page…" : "Pay"}
       </Button>

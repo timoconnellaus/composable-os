@@ -272,7 +272,7 @@ export function baselineText(baseline) {
         .sort()
         .map((element) => `  ${JSON.stringify(`${file} ${element}`)}: ${baseline[file][element]}`),
     );
-  return `{\n${lines.join(",\n")}\n}\n`;
+  return lines.length ? `{\n${lines.join(",\n")}\n}\n` : "{}\n";
 }
 
 /** The baseline file's text as `{ "<file>": { "<element>": n } }`. */

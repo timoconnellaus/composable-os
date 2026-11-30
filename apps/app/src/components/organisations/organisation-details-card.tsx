@@ -11,8 +11,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { PencilIcon } from "lucide-react";
@@ -252,15 +252,15 @@ function DetailsForm({
         }
       }}
     >
-      <div className="grid gap-1.5">
-        <Label htmlFor="edit-org-name">Name</Label>
+      <Field className="grid gap-1.5">
+        <FieldLabel htmlFor="edit-org-name">Name</FieldLabel>
         <Input
           id="edit-org-name"
           value={draft.name}
           required
           onChange={(e) => set("name", e.target.value)}
         />
-      </div>
+      </Field>
 
       <RowList
         label="Domains"
@@ -292,23 +292,23 @@ function DetailsForm({
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-        <div className="grid gap-1.5">
-          <Label htmlFor="edit-org-website">Website</Label>
+        <Field className="grid gap-1.5">
+          <FieldLabel htmlFor="edit-org-website">Website</FieldLabel>
           <Input
             id="edit-org-website"
             value={draft.website}
             placeholder="https://acme.com"
             onChange={(e) => set("website", e.target.value)}
           />
-        </div>
-        <div className="grid gap-1.5">
-          <Label htmlFor="edit-org-industry">Industry</Label>
+        </Field>
+        <Field className="grid gap-1.5">
+          <FieldLabel htmlFor="edit-org-industry">Industry</FieldLabel>
           <Input
             id="edit-org-industry"
             value={draft.industry}
             onChange={(e) => set("industry", e.target.value)}
           />
-        </div>
+        </Field>
       </div>
 
       <RowList
@@ -376,8 +376,8 @@ function DetailsForm({
         )}
       />
 
-      <div className="grid gap-1.5">
-        <Label htmlFor="edit-org-parent">Parent organisation</Label>
+      <Field className="grid gap-1.5">
+        <FieldLabel htmlFor="edit-org-parent">Parent organisation</FieldLabel>
         <RecordPicker
           id="edit-org-parent"
           object="organisation"
@@ -387,7 +387,7 @@ function DetailsForm({
           exclude={[org.id]}
           onChange={(parent) => set("parent", parent)}
         />
-      </div>
+      </Field>
 
       <OwnerField
         id="edit-org-owner"
@@ -396,10 +396,10 @@ function DetailsForm({
         onChange={(ownerId) => set("ownerId", ownerId)}
       />
 
-      <div className="grid gap-1.5">
-        <Label htmlFor="edit-org-tags">Tags</Label>
+      <Field className="grid gap-1.5">
+        <FieldLabel htmlFor="edit-org-tags">Tags</FieldLabel>
         <TagInput id="edit-org-tags" value={draft.tags} onChange={(tags) => set("tags", tags)} />
-      </div>
+      </Field>
 
       <div className="grid gap-1.5">
         <span className="text-sm font-medium">Description</span>
@@ -411,11 +411,7 @@ function DetailsForm({
         />
       </div>
 
-      {error && (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <FieldError>{error}</FieldError>}
       <div className="sticky bottom-0 flex justify-end gap-2 bg-card py-2">
         <Button type="button" variant="outline" onClick={onDone}>
           Cancel

@@ -4,6 +4,7 @@
 // which are redefined for dark mode. Clicking a KPI, a bar, a point, a segment or a row calls
 // `onSelect` with the result row behind it (the click-through).
 import type { WidgetSpec } from "@composable-os/core/client";
+import { Button } from "@composable-os/ui/components/button";
 import {
   type ChartConfig,
   ChartContainer,
@@ -12,6 +13,14 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@composable-os/ui/components/chart";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@composable-os/ui/components/table";
 import { cn } from "@composable-os/ui/lib/utils";
 import { ArrowDownRightIcon, ArrowUpRightIcon, MinusIcon } from "lucide-react";
 import { useMemo } from "react";
@@ -210,14 +219,16 @@ function Kpi({ widget, data, onSelect }: Props) {
     </>
   );
   return onSelect ? (
-    <button
+    <Button
+      variant="ghost"
+      size="inline"
       type="button"
-      className="grid w-full content-center justify-items-start gap-1 rounded-md text-left outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring"
+      className="grid w-full content-center justify-items-start gap-1 rounded-md text-left outline-none hover:bg-accent/40 focus-visible:ring-2 focus-visible:ring-ring h-auto justify-start whitespace-normal font-normal"
       onClick={() => onSelect(row)}
       aria-label={`Open the ${formatNumber(value, widget)} records counted in ${widget.title}`}
     >
       {content}
-    </button>
+    </Button>
   ) : (
     <div className="grid content-center gap-1">{content}</div>
   );
@@ -417,14 +428,16 @@ function RankedBars({ widget, data, onSelect, funnel }: Props & { funnel?: boole
           // biome-ignore lint/suspicious/noArrayIndexKey: labels may repeat; rows have no key.
           <li key={`${name}-${i}`}>
             {onSelect ? (
-              <button
+              <Button
+                variant="ghost"
+                size="inline"
                 type="button"
-                className="grid w-full gap-1 rounded px-1 py-0.5 text-left hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                className="grid w-full gap-1 rounded px-1 py-0.5 text-left hover:bg-accent/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none h-auto justify-start whitespace-normal font-normal"
                 onClick={() => onSelect(row)}
                 data-testid="ranked-row"
               >
                 {inner}
-              </button>
+              </Button>
             ) : (
               <div className="grid gap-1 px-1 py-0.5">{inner}</div>
             )}
@@ -456,19 +469,19 @@ function TableWidget({ widget, data, onSelect }: Props) {
   };
   return (
     <div className="h-full overflow-auto">
-      <table className="w-full text-sm">
-        <thead className="sticky top-0 bg-card">
-          <tr className="border-b text-left text-xs text-muted-foreground">
+      <Table className="w-full text-sm">
+        <TableHeader className="sticky top-0 bg-card">
+          <TableRow className="border-b text-left text-xs text-muted-foreground">
             {columns.map((c) => (
-              <th key={c} className="px-2 py-1.5 font-medium">
+              <TableHead key={c} className="px-2 py-1.5 font-medium whitespace-normal">
                 {c}
-              </th>
+              </TableHead>
             ))}
-          </tr>
-        </thead>
-        <tbody>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {data.rows.map((row, i) => (
-            <tr
+            <TableRow
               // biome-ignore lint/suspicious/noArrayIndexKey: result rows have no stable key.
               key={i}
               className={cn(
@@ -487,14 +500,14 @@ function TableWidget({ widget, data, onSelect }: Props) {
               data-testid="widget-table-row"
             >
               {columns.map((c) => (
-                <td key={c} className="max-w-48 truncate px-2 py-1.5">
+                <TableCell key={c} className="max-w-48 truncate px-2 py-1.5 whitespace-normal">
                   {cell(row[c])}
-                </td>
+                </TableCell>
               ))}
-            </tr>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }

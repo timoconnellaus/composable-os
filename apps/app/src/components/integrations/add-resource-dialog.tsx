@@ -13,8 +13,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { type FormEvent, useEffect, useId, useMemo, useRef, useState } from "react";
@@ -71,11 +71,7 @@ function AddResourceBody({
 
   if (types.isPending) return <Skeleton className="h-32" />;
   if (types.isError) {
-    return (
-      <p className="text-sm text-destructive" role="alert">
-        Could not load resource types: {errorMessage(types.error)}
-      </p>
-    );
+    return <FieldError>Could not load resource types: {errorMessage(types.error)}</FieldError>;
   }
   if (!grantable.length) {
     return <p className="text-sm text-muted-foreground">This account has nothing to add.</p>;
@@ -93,7 +89,7 @@ function AddResourceBody({
           {grantable.map((type) => {
             const id = `${radioName}-${type.urlPattern}`;
             return (
-              <Label
+              <FieldLabel
                 key={type.urlPattern}
                 htmlFor={id}
                 className="flex cursor-pointer items-start gap-3 rounded-md border p-3 font-normal has-[[data-state=checked]]:border-primary"
@@ -105,7 +101,7 @@ function AddResourceBody({
                     <span className="text-xs text-muted-foreground">{type.description}</span>
                   )}
                 </span>
-              </Label>
+              </FieldLabel>
             );
           })}
         </RadioGroup>
@@ -277,8 +273,8 @@ function GenericPicker({
         <code className="break-all font-mono">{pattern}</code>
       </p>
       {form.fields.map((field) => (
-        <div key={field.name} className="grid gap-1.5">
-          <Label htmlFor={`${base}-${field.name}`}>{field.label}</Label>
+        <Field key={field.name} className="grid gap-1.5">
+          <FieldLabel htmlFor={`${base}-${field.name}`}>{field.label}</FieldLabel>
           <Input
             id={`${base}-${field.name}`}
             value={values[field.name] ?? ""}
@@ -286,13 +282,9 @@ function GenericPicker({
             autoComplete="off"
             aria-invalid={error ? true : undefined}
           />
-        </div>
+        </Field>
       ))}
-      {error && (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <FieldError>{error}</FieldError>}
       <DialogFooter>
         <Button type="submit" disabled={busy}>
           {busy ? "Saving…" : "Save"}

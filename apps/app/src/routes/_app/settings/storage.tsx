@@ -29,7 +29,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
-import { Label } from "@composable-os/ui/components/label";
+import { FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Textarea } from "@composable-os/ui/components/textarea";
@@ -173,9 +173,7 @@ function SizeCard() {
         {status.isPending ? (
           <Skeleton className="h-24 w-full" />
         ) : status.isError || !data ? (
-          <p className="text-sm text-destructive" role="alert">
-            {errorMessage(status.error)}
-          </p>
+          <FieldError>{errorMessage(status.error)}</FieldError>
         ) : (
           <>
             <div className="grid gap-2">
@@ -304,7 +302,7 @@ function RetentionCard({ form }: { form: ReturnType<typeof useRetentionForm> }) 
             className="gap-2"
           >
             {RETENTION_CHOICES.map((c) => (
-              <Label
+              <FieldLabel
                 key={c.value}
                 htmlFor={`retention-${c.value}`}
                 className="flex cursor-pointer items-start gap-3 rounded-md border p-3 font-normal has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-accent/50"
@@ -317,7 +315,7 @@ function RetentionCard({ form }: { form: ReturnType<typeof useRetentionForm> }) 
                   </span>
                   <span className="text-sm text-muted-foreground">{c.description}</span>
                 </span>
-              </Label>
+              </FieldLabel>
             ))}
           </RadioGroup>
         )}
@@ -409,9 +407,7 @@ function EraseRequestsCard() {
         {requests.isPending ? (
           <Skeleton className="h-16 w-full" />
         ) : requests.isError ? (
-          <p className="text-sm text-destructive" role="alert">
-            {errorMessage(requests.error)}
-          </p>
+          <FieldError>{errorMessage(requests.error)}</FieldError>
         ) : items.length === 0 ? (
           <p className="text-sm text-muted-foreground">No open erase requests.</p>
         ) : (
@@ -460,7 +456,7 @@ function EraseRequestsCard() {
               them. Their account stays closed.
             </DialogDescription>
           </DialogHeader>
-          <Label htmlFor="erase-decline-reason">Reason</Label>
+          <FieldLabel htmlFor="erase-decline-reason">Reason</FieldLabel>
           <Textarea
             id="erase-decline-reason"
             value={reason}

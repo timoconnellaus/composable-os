@@ -5,6 +5,7 @@
 // and its spend from the judge's own count. Admins only; every change is an audited, human-only
 // operation (judge.update, judge.setKey, adjudicator.update).
 import type { CoreOutput } from "@composable-os/core";
+import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,8 +33,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -101,11 +102,7 @@ export function JudgeSection() {
   const judge = useOp("judge.get", {});
   if (judge.isPending) return <Skeleton className="h-64 w-full" />;
   if (judge.isError || !judge.data) {
-    return (
-      <p className="text-sm text-destructive" role="alert">
-        {errorMessage(judge.error)}
-      </p>
-    );
+    return <FieldError>{errorMessage(judge.error)}</FieldError>;
   }
   const view = judge.data;
   return (
@@ -290,8 +287,8 @@ function JudgeKeyDialog({ hosted, onClose }: { hosted: boolean; onClose: () => v
                 : "Stored as the TYPESAFE_API_KEY secret on cos-app and cos-runner. It is never stored in the database or shown again."}
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-2">
-            <Label htmlFor="judge-api-key">API key</Label>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="judge-api-key">API key</FieldLabel>
             <Input
               id="judge-api-key"
               type="password"
@@ -301,12 +298,8 @@ function JudgeKeyDialog({ hosted, onClose }: { hosted: boolean; onClose: () => v
               required
               minLength={8}
             />
-          </div>
-          {error && (
-            <p className="text-sm text-destructive" role="alert">
-              {error}
-            </p>
-          )}
+          </Field>
+          {error && <FieldError>{error}</FieldError>}
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={onClose}>
               Cancel
@@ -376,14 +369,13 @@ function ReviewerRow({ view }: { view: JudgeView }) {
         </Select>
       </div>
       {tooMany && view.adjudicatorReviewer === "jev" && (
-        <p
-          className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
-          role="alert"
-        >
-          <AlertTriangleIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-          The written policy has {view.policyRules} rules; Jev reads at most {view.maxPolicyRules},
-          so every change waits for a person. Shorten it, or choose the LLM.
-        </p>
+        <Alert variant="warning" className="text-xs">
+          <AlertTriangleIcon aria-hidden />
+          <AlertDescription className="text-xs">
+            The written policy has {view.policyRules} rules; Jev reads at most {view.maxPolicyRules}
+            , so every change waits for a person. Shorten it, or choose the LLM.
+          </AlertDescription>
+        </Alert>
       )}
     </section>
   );

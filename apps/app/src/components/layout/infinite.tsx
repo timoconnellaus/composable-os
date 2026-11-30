@@ -8,6 +8,7 @@
 //   they grow, e.g. an expanded audit entry); the next page loads when the rendered range nears
 //   the end.
 import { Button } from "@composable-os/ui/components/button";
+import { FieldError } from "@composable-os/ui/components/field";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { cn } from "@composable-os/ui/lib/utils";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -55,10 +56,10 @@ export function LoadMoreSentinel({
   return (
     <div ref={ref} className="grid gap-2" data-testid="load-more">
       {isFetchNextPageError ? (
-        <div className="flex items-center gap-2 text-sm" role="alert">
-          <span className="text-destructive">
+        <div className="flex items-center gap-2 text-sm">
+          <FieldError>
             Could not load {label}: {errorMessage(source.error)}
-          </span>
+          </FieldError>
           <Button variant="outline" size="sm" onClick={() => void fetchNextPage()}>
             Try again
           </Button>
@@ -194,10 +195,8 @@ export function VirtualFeed<T>({
       {hasNextPage && (
         <div className="grid gap-2" data-testid="load-more">
           {isFetchNextPageError ? (
-            <div className="flex items-center gap-2 text-sm" role="alert">
-              <span className="text-destructive">
-                Could not load more: {errorMessage(source.error)}
-              </span>
+            <div className="flex items-center gap-2 text-sm">
+              <FieldError>Could not load more: {errorMessage(source.error)}</FieldError>
               <Button variant="outline" size="sm" onClick={() => void fetchNextPage()}>
                 Try again
               </Button>

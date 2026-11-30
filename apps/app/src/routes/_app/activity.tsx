@@ -4,6 +4,7 @@
 // (a dashboard click-through) narrows the feed further until it is cleared.
 import type { Filter } from "@composable-os/core/client";
 import { Button } from "@composable-os/ui/components/button";
+import { Toggle } from "@composable-os/ui/components/toggle";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { MessageSquareTextIcon, XIcon } from "lucide-react";
 import { useMemo, useState } from "react";
@@ -80,14 +81,9 @@ function ActivityPage() {
             </Button>
           )}
           <div className="flex-1" />
-          <Button
-            size="xs"
-            variant={mineOnly ? "secondary" : "ghost"}
-            aria-pressed={mineOnly}
-            onClick={() => setMineOnly((v) => !v)}
-          >
+          <Toggle size="sm" className="h-6" pressed={mineOnly} onPressedChange={setMineOnly}>
             Only mine
-          </Button>
+          </Toggle>
         </>
       }
     >

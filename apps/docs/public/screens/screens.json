@@ -141,7 +141,7 @@
     "skin": "web",
     "width": 1024,
     "height": 667,
-    "fingerprint": "9b756ab891c0cc3e"
+    "fingerprint": "b01ff7fa72ca6590"
   },
   "dailychecks-native-today": {
     "skin": "native",
@@ -159,7 +159,7 @@
     "skin": "web",
     "width": 640,
     "height": 1021,
-    "fingerprint": "ff89bc13f611c15b"
+    "fingerprint": "5e2e01f76c3aa485"
   },
   "forms-native-form": {
     "skin": "native",
@@ -207,7 +207,7 @@
     "skin": "web",
     "width": 760,
     "height": 517,
-    "fingerprint": "e05db7add351d65a"
+    "fingerprint": "7118885fcfd2798e"
   },
   "knowledge-to-read": {
     "skin": "web",
@@ -357,19 +357,19 @@
     "skin": "web",
     "width": 1024,
     "height": 2927,
-    "fingerprint": "464faed4da96a437"
+    "fingerprint": "4db21ffde9dfa721"
   },
   "programs-class-today": {
     "skin": "web",
     "width": 880,
     "height": 1230,
-    "fingerprint": "209d3b0b6abd1d3e"
+    "fingerprint": "4f94d053a2b75139"
   },
   "programs-coach-client": {
     "skin": "web",
     "width": 880,
     "height": 919,
-    "fingerprint": "e1eb9694fc323075"
+    "fingerprint": "301407fc459fb67d"
   },
   "programs-history": {
     "skin": "web",
@@ -417,19 +417,19 @@
     "skin": "web",
     "width": 820,
     "height": 1256,
-    "fingerprint": "41eb82bc3ec0b852"
+    "fingerprint": "2c564ad7ce967635"
   },
   "programs-session": {
     "skin": "web",
     "width": 820,
     "height": 1568,
-    "fingerprint": "cca07e67fc443e3b"
+    "fingerprint": "180a22598dfc1ad9"
   },
   "programs-today": {
     "skin": "web",
     "width": 880,
     "height": 1708,
-    "fingerprint": "108af4261470e26f"
+    "fingerprint": "bcd2e6e3a2ea036d"
   },
   "rostering-away": {
     "skin": "web",
@@ -441,7 +441,7 @@
     "skin": "web",
     "width": 720,
     "height": 984,
-    "fingerprint": "0909d62d7daae8c2"
+    "fingerprint": "99bb68ffa704bc61"
   },
   "rostering-checklists": {
     "skin": "web",
@@ -465,7 +465,7 @@
     "skin": "web",
     "width": 800,
     "height": 1106,
-    "fingerprint": "68c8a3c810f97e8c"
+    "fingerprint": "f4e22e50ff3f4b0f"
   },
   "rostering-native-checklist": {
     "skin": "native",
@@ -507,7 +507,7 @@
     "skin": "web",
     "width": 720,
     "height": 472,
-    "fingerprint": "b6ac78891d6539cb"
+    "fingerprint": "50323e44124fbbb2"
   },
   "rostering-patterns": {
     "skin": "web",
@@ -519,13 +519,13 @@
     "skin": "web",
     "width": 900,
     "height": 1310,
-    "fingerprint": "cd0cfaf21d57ab33"
+    "fingerprint": "8d8c864c7fbefac4"
   },
   "rostering-qualifications": {
     "skin": "web",
     "width": 900,
     "height": 462,
-    "fingerprint": "5b494e237db39740"
+    "fingerprint": "402d6c8858e1325f"
   },
   "rostering-week": {
     "skin": "web",
@@ -579,7 +579,7 @@
     "skin": "web",
     "width": 520,
     "height": 250,
-    "fingerprint": "be59bd85a5c58b56"
+    "fingerprint": "dbf63f77a558de73"
   },
   "ui-alert-dialog": {
     "skin": "web",
@@ -687,7 +687,7 @@
     "skin": "web",
     "width": 640,
     "height": 281,
-    "fingerprint": "c6e85d7b35a51d3a"
+    "fingerprint": "93373f3ed34cc8e4"
   },
   "ui-tabs": {
     "skin": "web",
