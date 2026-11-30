@@ -14,7 +14,9 @@
 //
 // This module is the contract's part: the declaration's shape and checks, and the pure template
 // rendering and value checks the host and the testing harness share.
+
 import { z } from "zod";
+import { formatClock, formatDay, formatMinor, isTimeZone } from "./display.ts";
 
 /** The host module that sends routine mail, in an automation of a shipped pack only. */
 export const ROUTINE_MAIL_MODULE = "routine-mail";
@@ -641,7 +643,13 @@ export function unroutineWords(words: string): string | null {
 // ---------------------------------------------------------------------------------------------
 // How a value is written
 
-/** A moment as a member reads it, in a zone (ADR 0460): "Monday 7 December at 06:00 (Europe/London time)". */
+// The words are the display helpers' (`./display.ts`, issue #577): a mail says a
+// time and an amount as every screen does.
+
+/**
+ * A moment as a member reads it, in a zone (ADR 0460): "Monday 7 December at 6:00 am
+ * (Europe/London time)". Null for what is not a moment or a zone this platform does not know.
+ */
 export function formatMoment(
   iso: string,
   zone: string | null,
@@ -651,30 +659,21 @@ export function formatMoment(
   const at = new Date(iso);
   if (Number.isNaN(at.getTime())) return null;
   const timeZone = zone || "UTC";
-  try {
-    const clock: Intl.DateTimeFormatOptions = {
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    };
-    const day: Intl.DateTimeFormatOptions = {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      ...(year ? { year: "numeric" } : {}),
-    };
-    const options = as === "time" ? clock : as === "date" ? day : { ...day, ...clock };
-    const local = new Intl.DateTimeFormat("en-GB", { timeZone, ...options }).format(at);
-    return as === "datetime" ? `${local} (${timeZone.replace(/_/g, " ")} time)` : local;
-  } catch {
-    return null;
-  }
+  if (!isTimeZone(timeZone)) return null;
+  const clock = formatClock(at, timeZone);
+  if (as === "time") return clock;
+  const day = formatDay(at, { zone: timeZone, weekday: "long", month: "long", year });
+  if (as === "date") return day;
+  return `${day} at ${clock} (${timeZone.replace(/_/g, " ")} time)`;
 }
 
-/** An amount in minor units: "12.50 AUD". */
+/**
+ * An amount in minor units, in the currency's own decimals: "$12.50". The deployment sells in one
+ * currency (ADR 0427), so no code is added.
+ */
 export function formatMoney(minor: number, currency: string): string | null {
   if (!Number.isFinite(minor) || !/^[A-Za-z]{3}$/.test(currency)) return null;
-  return `${(minor / 100).toFixed(2)} ${currency.toUpperCase()}`;
+  return formatMinor(minor, currency.toUpperCase());
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -730,9 +729,9 @@ export function wrapText(sender: string, words: string): string {
 /** The longest a moment written by `formatMoment` can be (the longest zone name counted). */
 const LONGEST_ZONE = 32;
 const MOMENT_MAX = {
-  // "Wednesday 30 September 2026 at 23:59 (America/Argentina/ComodRivadavia time)"
-  datetime: 9 + 1 + 2 + 1 + 9 + 4 + 5 + 2 + LONGEST_ZONE + 6,
-  time: 5,
+  // "Wednesday 30 September 2026 at 12:59 pm (America/Argentina/ComodRivadavia time)"
+  datetime: 9 + 1 + 2 + 1 + 9 + 4 + 8 + 2 + LONGEST_ZONE + 6,
+  time: 8,
   date: 9 + 1 + 2 + 1 + 9,
 } as const;
 const YEAR = 5;

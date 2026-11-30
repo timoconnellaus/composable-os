@@ -2126,7 +2126,9 @@ test("a removed client's address has stopped answering when it answers 404 or no
   assert.match((await run([200, 404])).note, /alpha's address answers the unknown hostname's 404/);
   // Its sign-in page still served, or a name that comes and goes: fails.
   await assert.rejects(run([200], 0), /alpha's address still answers 200/);
-  await assert.rejects(run([unresolved, 200], 0), /alpha's address still answers 200/);
+  // A window, not 0: with none, a clock tick between the first answer and the deadline ends the
+  // wait on the ENOTFOUND (CI, PR #591); the 200s after it are what the step must refuse.
+  await assert.rejects(run([unresolved, 200], 200), /alpha's address still answers 200/);
 });
 
 test("the duplicate scan's writes on a live client are allowed, each as narrowly as it writes (staging run 46047280283)", async () => {

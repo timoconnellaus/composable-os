@@ -1365,10 +1365,10 @@ describe("one notice per person for a change of many shifts", () => {
     expect(told).toHaveLength(1);
     expect(told[0]?.title).toBe("You are on 3 shifts");
     expect(told[0]?.body?.split("\n")).toEqual([
-      "From 2026-06-15 07:00 to 2026-06-17 07:00, by admin user.",
-      "On: Imported 15, 2026-06-15 07:00",
-      "On: Imported 16, 2026-06-16 07:00",
-      "On: Imported 17, 2026-06-17 07:00",
+      "From Mon 15 Jun, 7:00 am to Wed 17 Jun, 7:00 am, by admin user.",
+      "On: Imported 15, Mon 15 Jun, 7:00 am",
+      "On: Imported 16, Tue 16 Jun, 7:00 am",
+      "On: Imported 17, Wed 17 Jun, 7:00 am",
     ]);
   });
 
@@ -1383,11 +1383,14 @@ describe("one notice per person for a change of many shifts", () => {
     expect(await offerState(offer.id)).toBe("cancelled");
     const told = await notices(staff.id);
     expect(told.map((n) => [n.title, n.body])).toEqual([
-      ["You are on a shift: Removed duty", "admin user put you on Removed duty, 2026-06-18 18:00."],
+      [
+        "You are on a shift: Removed duty",
+        "admin user put you on Removed duty, Thu 18 Jun, 6:00 pm.",
+      ],
       ["Your offer was cancelled: Removed duty", "The shift was removed."],
       [
         "Your shift was removed: Removed duty",
-        "Removed duty, 2026-06-18 18:00, was removed by admin user.",
+        "Removed duty, Thu 18 Jun, 6:00 pm, was removed by admin user.",
       ],
     ]);
   });

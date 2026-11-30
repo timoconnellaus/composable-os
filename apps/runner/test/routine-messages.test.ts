@@ -419,7 +419,7 @@ describe("a row per channel", { timeout: 60_000 }, () => {
     );
     const text = (await rowsOf(withMobile.bookingId, runId)).find((r) => r.channel === "text");
     expect(text?.body).toMatch(
-      /^Example Gym: Booked: Strength, \w+day \d+ \w+ at \d\d:\d\d\. Reply STOP to stop$/,
+      /^Example Gym: Booked: Strength, \w+day \d+ \w+ at \d{1,2}:\d\d [ap]m\. Reply STOP to stop$/,
     );
     expect(text).toMatchObject({ segments: 1, recipient: "+61400000000", routine: 1 });
     // The log never shows the number, even while the text waits to go.
@@ -438,7 +438,7 @@ describe("a row per channel", { timeout: 60_000 }, () => {
     );
     const push = (await rowsOf(withApp.bookingId, pushRunId)).find((r) => r.channel === "push");
     expect(push?.subject).toMatch(/^Booked for \w+day \d+ \w+$/);
-    expect(push?.body).toMatch(/^Strength at \d\d:\d\d\.$/);
+    expect(push?.body).toMatch(/^Strength at \d{1,2}:\d\d [ap]m\.$/);
   });
 
   it("a class title an AI changed holds the email, the text and the push alike", async () => {
@@ -663,7 +663,7 @@ describe("a host kind's email, from host code (ADR 0670)", { timeout: 60_000 }, 
       (await env.TEST_EMAIL_OUTBOX.list()) as { to: string[]; subject: string; text?: string }[]
     ).filter((m) => m.to.includes(email));
     expect(mail).toEqual([
-      expect.objectContaining({ subject: "Thank you", text: "We received 25.00 AUD." }),
+      expect.objectContaining({ subject: "Thank you", text: "We received $25.00." }),
     ]);
     expect(await rowsOf(order)).toEqual([
       expect.objectContaining({ channel: "email", status: "sent", routine: 1, body: null }),

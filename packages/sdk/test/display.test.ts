@@ -17,7 +17,7 @@ import {
   formatMonth,
   sameWallClock,
   weekOf,
-} from "../src/index.ts";
+} from "../src/display.ts";
 
 describe("money", () => {
   it("is $99.00: the symbol, the currency's own decimals, and no code", () => {

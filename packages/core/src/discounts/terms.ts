@@ -4,7 +4,9 @@
 // approval; approving it is refused if they have changed since, so the person never approves one
 // set of terms and makes another live. Generic over every object declaring `discount`: the terms
 // are the fields the behaviour names.
+
 import type { CoreDatabase } from "@composable-os/db";
+import { formatMajor } from "@composable-os/sdk/display";
 import type { Kysely } from "kysely";
 import { ConflictError } from "../errors.ts";
 import { listObjects } from "../fields/index.ts";
@@ -189,7 +191,7 @@ function shown(object: string, name: string, value: unknown, currency: string | 
   if (Array.isArray(value)) return value.length ? value.map(label).join(", ") : "empty";
   if (field?.fieldType === "boolean") return value === 1 || value === true ? "yes" : "no";
   if (field?.fieldType === "currency" && typeof value === "number" && currency) {
-    return `${value.toFixed(2)} ${currency}`;
+    return formatMajor(value, currency);
   }
   return label(value);
 }

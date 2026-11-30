@@ -101,7 +101,7 @@ export const MODULE_STATE = {
   "packs/forms/client/page.ts#scriptHash": ["independent", ONCE],
 
   // --- packages/auth -------------------------------------------------------------------------
-  "packages/client/src/display.ts#digitsByCurrency": [
+  "packages/sdk/src/display.ts#digitsByCurrency": [
     "independent",
     "decimal places of a currency code, from Intl",
   ],

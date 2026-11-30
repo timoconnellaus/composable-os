@@ -241,9 +241,9 @@ describe("rendering", () => {
 
   it("writes a moment in the class's own zone", () => {
     expect(formatMoment("2026-12-07T19:00:00.000Z", "Australia/Sydney", "datetime")).toBe(
-      "Tuesday 8 December at 06:00 (Australia/Sydney time)",
+      "Tuesday 8 December at 6:00 am (Australia/Sydney time)",
     );
-    expect(formatMoment("2026-12-07T19:00:00.000Z", "Australia/Sydney", "time")).toBe("06:00");
+    expect(formatMoment("2026-12-07T19:00:00.000Z", "Australia/Sydney", "time")).toBe("6:00 am");
   });
 });
 
