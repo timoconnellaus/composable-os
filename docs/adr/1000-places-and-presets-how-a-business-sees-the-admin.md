@@ -130,3 +130,9 @@ go to Settings → Platform. Home becomes Today (ADR 0874's operations, which no
   client programs and add to the exercise bank: that reach is new platform work (a role writing
   records under conditions) with an ADR of its own, and until then the coach's menu has no Programs
   entry (U3).
+
+## Note, 2026-12-01 (stage 79 step 12, built)
+- **The coach's Programs is built** (ADR 1001): the exercise bank, where a coach adds exercises,
+  and the builder, where they make client programs and change, publish and assign those they made
+  or that a client they look after has. The coach's menu is the preset's whole: Today, Classes,
+  Members, Programs, My shifts, To read.

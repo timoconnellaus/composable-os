@@ -1135,10 +1135,15 @@ export const versions: Out<"record.versions"> = {
   ],
 };
 
-export const coachMe: Out<"user.me"> = {
-  id: "u_sam",
-  name: COACH,
-  role: "coach",
-  granted: ["programs:coach"],
-  permissions: ["records:read", "records:write", "records:publish", "programs:coach"],
-};
+/** What staff may do with programs and the bank (`access.mine`): everything asked about. */
+export function staffAccess(input: In<"access.mine">): Out<"access.mine"> {
+  return {
+    operations: input.operations ?? [],
+    records: (input.records ?? []).map((r) => ({
+      object: r.object,
+      create: true,
+      change: r.ids ?? [],
+      publish: r.object === "programs.program" ? (r.ids ?? []) : [],
+    })),
+  };
+}

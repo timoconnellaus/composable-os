@@ -1420,6 +1420,8 @@ describe("the door role (criterion 6b, ADR 0436)", () => {
     "screens.mine",
     // Its menu of them (stage 79, ADR 1000), every pack role's as screens.mine.
     "places.mine",
+    // What it may do, for a screen to offer only that (ADR 1001).
+    "access.mine",
     // Every pack role's own read-and-understood list and confirmations (ADR 0702).
     "ack.confirm",
     "ack.mine",

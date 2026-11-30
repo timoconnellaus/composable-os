@@ -5,11 +5,14 @@ import {
 } from "@composable-os/pack-programs/client";
 import { ExerciseBank } from "../../../packs/programs/blocks/programs-bank/exercise-bank.tsx";
 import { fakeClient, react } from "../src/fake.ts";
-import { bankPage } from "./data/programs.ts";
+import { bankPage, staffAccess } from "./data/programs.ts";
 
 const programs = createProgramsHooks(
   react,
-  fakeClient<ProgramsOperations>(PROGRAMS_HOOKS_CALL, { "record.list": bankPage }),
+  fakeClient<ProgramsOperations>(PROGRAMS_HOOKS_CALL, {
+    "record.list": bankPage,
+    "access.mine": staffAccess,
+  }),
 );
 
 export const width = 880;

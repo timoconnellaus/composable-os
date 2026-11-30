@@ -164,3 +164,13 @@ served Programs' (`signedIn`, name and order). Nothing else here changes.
 Programs' part's: it holds on Programs' tools and on record operations naming Programs' objects,
 and not on Bookings' tools, which carry Bookings' part's limit to today. See
 [ADR 0990](0990-a-pack-role-is-named-by-its-key.md).
+
+## Amendment, 2026-12-01 (stage 79 step 12, ADR 1001)
+- **Many at once, one by one.** `record.createMany` is held as `record.create` is, each new record
+  about a Person the holder looks after (assigning a program makes its sessions in one batch).
+- **What it passes, named.** On an object the limit is not about, `record.publish`,
+  `record.restoreVersion`, `record.versions` and `record.version` pass (a coach publishing the
+  client program they built); on one it is about, they are refused.
+- **A looked-after Person's own record, inside a tool run.** `person.get` passes for a Person the
+  holder looks after (a tool naming an assignment by its client), and is not found for anyone
+  else; the role itself still never reaches `person.get`.

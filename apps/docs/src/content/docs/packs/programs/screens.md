@@ -13,7 +13,7 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | Screen | Label | Block | Suggested place | Opens | On a record |
 | --- | --- | --- | --- | --- | --- |
 | `bank` | Exercise bank | [programs-bank](/reference/blocks/programs-bank/) (`ExerciseBank`) | `programs`, 10 |  writes `programs.exercise` |   |
-| `builder` | Program builder | [programs-builder](/reference/blocks/programs-builder/) (`ProgramWorkspace`) | `programs`, 20 | [importText](/packs/programs/tools/#importtext) writes `programs.program` |   |
+| `builder` | Program builder | [programs-builder](/reference/blocks/programs-builder/) (`ProgramWorkspace`) | `programs`, 20 |  writes `programs.program` |   |
 | `client` | Programs | [programs-coach-client](/reference/blocks/programs-coach-client/) (`CoachClient`) |   | [logAdd](/packs/programs/tools/#logadd), [logRemove](/packs/programs/tools/#logremove), [sessionComplete](/packs/programs/tools/#sessioncomplete) | `person`, tab `training` |
 
 ## Blocks

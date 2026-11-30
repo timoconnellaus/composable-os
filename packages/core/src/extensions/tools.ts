@@ -184,6 +184,8 @@ export function toolOperation(
                 ...(ctx.roleLooksAfter ? { roleLooksAfter: ctx.roleLooksAfter } : {}),
                 // And one reaching only the records that name them (ADR 0755).
                 ...(ctx.roleMine ? { roleMine: ctx.roleMine } : {}),
+                // And what it makes or changes itself (ADR 1001).
+                ...(ctx.roleWrites ? { roleWrites: ctx.roleWrites } : {}),
                 // Who approved it, for a tool a person approves called by another actor.
                 ...(ctx.approval?.approvedBy ? { approvedBy: ctx.approval.approvedBy } : {}),
                 // A run calling this tool: the weaker of its standing and the tool's wins.

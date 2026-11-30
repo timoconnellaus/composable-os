@@ -335,6 +335,8 @@ describe("the coach role (ADR 0889)", () => {
     );
     expect([...COACH_MAY].sort()).toEqual(
       [
+        // What it may do, for a screen to offer only that (ADR 1001).
+        "access.mine",
         "ack.confirm",
         "ack.mine",
         // Published versions every staff account reads (ADR 0701), on a staff-read object only.
@@ -343,6 +345,14 @@ describe("the coach role (ADR 0889)", () => {
         "content.staffList",
         "record.get",
         "record.list",
+        // The records it makes or changes itself: client programs and the bank (ADR 1001).
+        "record.create",
+        "record.update",
+        "record.publish",
+        "record.restoreVersion",
+        "record.versions",
+        // Assigning a program to a client it looks after (ADR 1001).
+        "x.programs.assign",
         "screens.mine",
         // Its menu of them (stage 79, ADR 1000).
         "places.mine",
@@ -400,9 +410,9 @@ describe("the coach role (ADR 0889)", () => {
       }
     }
     expect(leaked).toEqual([]);
-    // Its reads are its assignments and sessions only: not the bank, programs, class types or
-    // sets as records, and nothing of the core's.
-    for (const object of ["person", "organisation", "task", PROGRAM, EXERCISE, CLASSTYPE, LOG]) {
+    // Its reads are its assignments and sessions, the bank, and the programs it may change: not
+    // class types or sets as records, and nothing of the core's.
+    for (const object of ["person", "organisation", "task", CLASSTYPE, LOG]) {
       for (const name of ["record.get", "record.list"]) {
         expect(
           await refusal(run(name, { object, id: "rec_x" }, staff(kim))),
@@ -410,16 +420,20 @@ describe("the coach role (ADR 0889)", () => {
         ).toMatchObject({ code: "forbidden" });
       }
     }
-    // Not the builder's, the assigner's or a class's tools.
+    // A program it may not change is not found (ADR 1001).
+    expect(
+      (await refusal(run("record.get", { object: PROGRAM, id: "rec_x" }, staff(kim)))).code,
+    ).toBe("not_found");
+    // Not the builder's draft or import, or a class's tools.
     for (const [name, input] of [
-      ["x.programs.assign", { programId: clientProgram, personId: ada.personId, startDate: START }],
       ["x.programs.classToday", { classTypeId: classType }],
       ["x.programs.draft", { brief: "Four weeks of pressing" }],
       ["x.programs.importText", { text: "Week 1" }],
       ["person.get", { id: ada.personId }],
       ["person.list", {}],
       ["record.update", { object: SESSION, id: "rec_x", values: { state: "done" } }],
-      ["record.publish", { object: PROGRAM, id: clientProgram }],
+      ["record.delete", { object: PROGRAM, id: clientProgram }],
+      ["record.delete", { object: EXERCISE, id: bank.pike }],
       ["query.sql", { sql: "SELECT 1" }],
     ] as const) {
       expect([name, (await refusal(run(name, input, staff(kim)))).code]).toEqual([
@@ -485,15 +499,25 @@ describe("the coach role (ADR 0889)", () => {
       { sessionId: adaMon?.id },
       staff(plain, { roleLooksAfter: limit }),
     );
-    for (const [name, input] of [
-      ["record.count", { object: SESSION }],
-      ["record.createMany", { object: LOG, records: [{}] }],
-    ] as const) {
-      expect([
-        name,
-        (await refusal(run(name, input, staff(plain, { roleLooksAfter: limit })))).code,
-      ]).toEqual([name, "forbidden"]);
-    }
+    expect(
+      (
+        await refusal(
+          run("record.count", { object: SESSION }, staff(plain, { roleLooksAfter: limit })),
+        )
+      ).code,
+    ).toBe("forbidden");
+    // Many at once are held one by one (ADR 1001): a set about nobody it looks after is not found.
+    expect(
+      (
+        await refusal(
+          run(
+            "record.createMany",
+            { object: LOG, records: [{}] },
+            staff(plain, { roleLooksAfter: limit }),
+          ),
+        )
+      ).code,
+    ).toBe("not_found");
     // A delete is held as an update is: a set about someone else is not found.
     expect(
       (
@@ -859,5 +883,169 @@ describe("Members for a coach: anyone by name, with the basics (stage 79 step 12
         )
       ).code,
     ).toBe("forbidden");
+  });
+});
+
+// Stage 79 step 12 (ADR 1001; the owner's words: a coach "builds programs for own clients", and
+// adds to the exercise bank; class programs are the owner's). The coach makes client programs,
+// changes, publishes and assigns those they made or that a client they look after has, and adds
+// exercises without changing what is in the bank. Everything else is refused by the host.
+describe("Programs for a coach: their clients' programs and adding to the bank (ADR 1001)", () => {
+  it("makes client programs only, never a class or a course one", async () => {
+    const made = await run<{ id: string }>(
+      "record.create",
+      { object: PROGRAM, values: { title: "Kim's own", kind: "client", layout: twoWeeks(bank) } },
+      staff(kim),
+    );
+    expect(made.id).toBeTruthy();
+    for (const kind of ["class", "course"]) {
+      const error = await refusal(
+        run("record.create", { object: PROGRAM, values: { title: kind, kind } }, staff(kim)),
+      );
+      expect([kind, error.code, error.details?.rule]).toEqual([kind, "forbidden", "role_writes"]);
+    }
+    // A program with no kind is not one it may make either.
+    expect(
+      (
+        await refusal(
+          run("record.create", { object: PROGRAM, values: { title: "No kind" } }, staff(kim)),
+        )
+      ).code,
+    ).toBe("forbidden");
+    // Its own may not become a class program.
+    expect(
+      (
+        await refusal(
+          run(
+            "record.update",
+            { object: PROGRAM, id: made.id, values: { kind: "class" } },
+            staff(kim),
+          ),
+        )
+      ).details?.rule,
+    ).toBe("role_writes");
+  });
+
+  it("changes, publishes and assigns what it made or a client it looks after has, and nobody else's", async () => {
+    const lee = await staffAccount("Coach Lee B");
+    await run("user.setPackRole", { id: lee.id, role: "programs.coach" }, staff(admin));
+    const leeAsCoach = { ...lee, role: "viewer" as const };
+    const theirs = await run<{ id: string }>(
+      "record.create",
+      { object: PROGRAM, values: { title: "Lee's", kind: "client", layout: twoWeeks(bank) } },
+      staff(leeAsCoach),
+    );
+    const own = await run<{ id: string }>(
+      "record.create",
+      { object: PROGRAM, values: { title: "Kim's next", kind: "client", layout: twoWeeks(bank) } },
+      staff(kim),
+    );
+    // Its own: changed and published.
+    await run(
+      "record.update",
+      { object: PROGRAM, id: own.id, values: { title: "Kim's" } },
+      staff(kim),
+    );
+    await run("record.publish", { object: PROGRAM, id: own.id }, staff(kim));
+    // Another coach's program: not found to it, to read, change, publish or see in a list.
+    for (const [name, input] of [
+      ["record.get", { object: PROGRAM, id: theirs.id }],
+      ["record.update", { object: PROGRAM, id: theirs.id, values: { title: "Mine now" } }],
+      ["record.publish", { object: PROGRAM, id: theirs.id }],
+      ["record.versions", { object: PROGRAM, id: theirs.id }],
+    ] as const) {
+      expect([name, (await refusal(run(name, input, staff(kim)))).code]).toEqual([
+        name,
+        "not_found",
+      ]);
+    }
+    const listed = (await run<Page>("record.list", { object: PROGRAM, limit: 100 }, staff(kim)))
+      .items;
+    expect(listed.map((p) => p.id)).toContain(own.id);
+    expect(listed.map((p) => p.id)).not.toContain(theirs.id);
+    // A class program, even one assigned to a class it coaches: the owner's.
+    expect(listed.map((p) => p.id)).not.toContain(classProgram);
+    expect(
+      (
+        await refusal(
+          run(
+            "record.update",
+            { object: PROGRAM, id: classProgram, values: { title: "x" } },
+            staff(kim),
+          ),
+        )
+      ).code,
+    ).toBe("not_found");
+    // The admin's client program that a client Kim looks after (Ada) has: Kim may change it.
+    expect(listed.map((p) => p.id)).toContain(clientProgram);
+    await run(
+      "record.update",
+      { object: PROGRAM, id: clientProgram, values: { guidance: "Kim's note" } },
+      staff(kim),
+    );
+    // What the host would let it do, for the builder to offer only that.
+    const access = await run<{
+      records: { create: boolean; change: string[]; publish: string[] }[];
+    }>(
+      "access.mine",
+      { records: [{ object: PROGRAM, ids: [own.id, theirs.id, clientProgram, classProgram] }] },
+      staff(kim),
+    );
+    expect(access.records[0]?.create).toBe(true);
+    expect(access.records[0]?.change.sort()).toEqual([own.id, clientProgram].sort());
+    // Assigning: to a client it looks after, yes; to anyone else, no.
+    await run(
+      "x.programs.assign",
+      { programId: own.id, personId: ada.personId, startDate: START },
+      staff(kim),
+    );
+    const notTheirs = await refusal(
+      run(
+        "x.programs.assign",
+        { programId: own.id, personId: ben.personId, startDate: START },
+        staff(kim),
+      ),
+    );
+    expect(notTheirs.code).toMatch(/not_found|forbidden|extension_error/);
+    expect(
+      (
+        await run<Page>(
+          "record.list",
+          { object: ASSIGNMENT, filter: { field: "person", op: "eq", value: ben.personId } },
+          staff(admin),
+        )
+      ).items.filter((a) => a.values.program === own.id),
+    ).toEqual([]);
+  });
+
+  it("adds to the bank, and changes or removes nothing there", async () => {
+    const added = await run<{ id: string }>(
+      "record.create",
+      { object: EXERCISE, values: { name: "Kim's wall walk", measure: "reps" } },
+      staff(kim),
+    );
+    expect(
+      (await run<Page>("record.list", { object: EXERCISE, limit: 200 }, staff(kim))).items.map(
+        (e) => e.id,
+      ),
+    ).toEqual(expect.arrayContaining([added.id, bank.pike]));
+    for (const id of [added.id, bank.pike]) {
+      expect(
+        (
+          await refusal(
+            run("record.update", { object: EXERCISE, id, values: { name: "Renamed" } }, staff(kim)),
+          )
+        ).code,
+      ).toBe("forbidden");
+      expect((await refusal(run("record.delete", { object: EXERCISE, id }, staff(kim)))).code).toBe(
+        "forbidden",
+      );
+    }
+    const access = await run<{ records: { create: boolean; change: string[] }[] }>(
+      "access.mine",
+      { records: [{ object: EXERCISE, ids: [added.id, bank.pike] }] },
+      staff(kim),
+    );
+    expect(access.records[0]).toMatchObject({ create: true, change: [] });
   });
 });

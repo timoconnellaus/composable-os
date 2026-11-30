@@ -275,9 +275,17 @@ describe("places.mine with the gym preset and the first client's twelve packs", 
   it("gives a coach the preset's coach menu, cut down to what the coach may open", async () => {
     const answer = await placesOf(await account("viewer", "bookings.coach"));
     expect(answer.role).toBe("coach");
-    // Step 12: the coach's places, and nothing that would refuse them (U3). Programs waits on
-    // the coach's reach to build (the spec's step 12, Programs left): no tab of it is theirs yet.
-    expect(labels(answer)).toEqual(["Today", "Classes", "Members", "My shifts", "To read"]);
+    // Step 12: the coach's places, and nothing that would refuse them (U3): the preset's coach
+    // menu whole. Programs holds the bank and the builder (ADR 1001), no record list.
+    expect(labels(answer)).toEqual([
+      "Today",
+      "Classes",
+      "Members",
+      "Programs",
+      "My shifts",
+      "To read",
+    ]);
+    expect(tabsOf(answer, "programs")).toEqual(["Exercise bank", "Program builder"]);
     // The desk's day view is the whole timetable and booking someone in; a small shell has no
     // record lists (ADR 0660).
     expect(tabsOf(answer, "classes")).toEqual(["Class list", "Book someone in"]);

@@ -346,8 +346,13 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
       .getByRole("link");
     await expect(entries).toHaveText(mine.places.map((p) => p.label));
     const routes = mine.places.flatMap((p) => p.tabs.flatMap((t) => t.parts.map((x) => x.route)));
-    // No record list (a small shell has none, ADR 0660), and no Programs screen it cannot use.
-    expect(routes.filter((r) => r.startsWith("/x/") || r.startsWith("/s/programs/"))).toEqual([]);
+    // No record list (a small shell has none, ADR 0660). Programs holds only what a coach uses,
+    // the bank and the builder (ADR 1001).
+    expect(routes.filter((r) => r.startsWith("/x/"))).toEqual([]);
+    expect(routes.filter((r) => r.startsWith("/s/programs/")).sort()).toEqual([
+      "/s/programs/bank",
+      "/s/programs/builder",
+    ]);
     const at = (route: string) => {
       for (const place of mine.places) {
         const tab = place.tabs.find((t) => t.parts.some((x) => x.route.startsWith(route)));

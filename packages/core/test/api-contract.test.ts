@@ -71,6 +71,8 @@ const computedRoles: PackRolesFile = {
           read: role.read,
           // Anyone's basics (stage 79): person.find and person.basics.
           ...(role.people ? { people: role.people } : {}),
+          // The records it makes or changes itself (ADR 1001): the record writes.
+          ...(role.writes ? { writes: role.writes } : {}),
         };
         return {
           name: held.name,
@@ -217,6 +219,8 @@ describe("the committed roles file", () => {
   it("gives the door role its tools and its reads, and nothing else", () => {
     const door = computedRoles.roles.find((r) => r.name === "ticketing.door");
     expect(door?.operations).toEqual([
+      // What it may do, for a screen to offer only that (ADR 1001): every pack role reaches it.
+      "access.mine",
       // Every pack role's own read-and-understood list and confirmations (ADR 0702).
       "ack.confirm",
       "ack.mine",

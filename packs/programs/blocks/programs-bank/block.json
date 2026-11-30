@@ -2,7 +2,7 @@
   "name": "programs-bank",
   "pack": "programs",
   "skin": "web",
-  "operations": ["record.list", "record.create", "record.update"],
+  "operations": ["record.list", "record.create", "record.update", "access.mine"],
   "files": ["exercise-bank.tsx", "LICENSE"],
   "dependsOn": [
     "ui-button",

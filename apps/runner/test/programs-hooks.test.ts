@@ -146,11 +146,10 @@ describe("the hooks against the host", () => {
       { object: "programs.program", id: program.id, values: { layout } },
       staff(coach),
     );
-    // Publishing is offered only to an account that holds the permission, and the host decides.
-    c.hooks.usePublishOffered();
-    expect((await c.last<{ permissions: string[] }>()).permissions).not.toContain(
-      "records:publish",
-    );
+    // Publishing is offered only to an account the host would let publish it (`access.mine`).
+    type Access = { records: { publish: string[] }[] };
+    c.hooks.usePublishOffered(program.id);
+    expect((await c.last<Access>()).records[0]?.publish).toEqual([]);
     expect(
       await refusal(
         c.hooks.usePublish().mutateAsync({ object: "programs.program", id: program.id }),
@@ -163,8 +162,8 @@ describe("the hooks against the host", () => {
       { id: coach.id, permissions: ["records:publish"] },
       staff(admin),
     );
-    c.hooks.usePublishOffered();
-    expect((await c.last<{ permissions: string[] }>()).permissions).toContain("records:publish");
+    c.hooks.usePublishOffered(program.id);
+    expect((await c.last<Access>()).records[0]?.publish).toEqual([program.id]);
     expect(
       (await c.hooks.usePublish().mutateAsync({ object: "programs.program", id: program.id }))
         .version,
@@ -234,30 +233,42 @@ describe("the hooks against the host", () => {
     const holds = roles.roles.find((r) => r.name === "programs.coach")?.operations ?? [];
     const k = await coachRole();
     const hooks = hooksFor(staff(k), holds);
-    // Its client types record.list to its own objects (cos client generate); the bank's and the
-    // programs' hooks are there by name and the host refuses them (the role reads neither).
+    // Its client types record.list to its own objects (cos client generate), and since ADR 1001
+    // the builder's and the bank's: a coach builds client programs and adds to the bank.
     expect(Object.keys(hooks.hooks).sort()).toEqual(
       [
+        "useAssign",
         "useBank",
+        "useBankAccess",
         "useClassTypes",
         "useClientPastSessions",
         "useClientSessions",
+        "useCreateExercise",
+        "useCreateProgram",
         "useExercises",
         "useHistory",
         "useLogSet",
         "useMarkSession",
+        "useProgramAccess",
         "usePrograms",
         "useProgress",
+        "usePublish",
+        "usePublishOffered",
+        "useRestoreVersion",
         "useSession",
         "useSessionLog",
         "useToday",
         "useUnsavedSets",
+        "useUpdateExercise",
         "useUpdateSet",
+        "useVersions",
+        "useWorkingCopy",
       ].sort(),
     );
+    // The bank is read whole; changing an exercise is refused (it only adds to it).
     hooks.hooks.useBank();
-    expect(await refusal(hooks.last())).toMatchObject({ code: "forbidden" });
-    for (const absent of ["useAssign", "usePeople", "usePublish", "useDraft", "useClassToday"]) {
+    await hooks.last();
+    for (const absent of ["usePeople", "useDraft", "useImportText", "useClassToday"]) {
       expect(absent in hooks.hooks, absent).toBe(false);
     }
     // Its own client's sessions; a client it does not coach has none to show.

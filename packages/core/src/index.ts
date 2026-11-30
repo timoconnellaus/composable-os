@@ -304,6 +304,13 @@ export {
 } from "./pack-role-looks-after.ts";
 export { holdRoleMine, type MineLimit, type MineReach, mineWhere } from "./pack-role-mine.ts";
 export { holdRoleToday, type TodayLimit, type TodayLimits } from "./pack-role-today.ts";
+export {
+  changeable,
+  holdRoleWrites,
+  type WriteReach,
+  type WritesLimit,
+  writesWhere,
+} from "./pack-role-writes.ts";
 export * from "./pack-roles.ts";
 export {
   type Identified,

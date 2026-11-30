@@ -18,6 +18,7 @@ Give a published program to a person or to a class type from a start date: pins 
 | --- | --- |
 | Risk | `bulk-write` |
 | Audiences | `staff` |
+| Permission | `programs:assign` |
 
 #### Input
 

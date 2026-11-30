@@ -123,20 +123,29 @@ export type ProgramsOperations = {
     input: { object: string; id: string; version: number };
     output: { record: RecordOut; skipped: string[] };
   };
-  "person.list": {
+  /** People on file by name or email (stage 79 step 12): staff, and a coach through the role. */
+  "person.find": {
     kind: "query";
-    input: {
-      filter?: unknown;
-      limit?: number;
-      sort?: { field: string; direction?: "asc" | "desc" };
-    };
-    output: { items: { id: string; displayName?: string | null }[]; nextCursor: string | null };
+    input: { query: string };
+    output: { items: { id: string; name: string | null; email: string | null }[] };
   };
-  "user.me": {
+  /** What the signed-in person may do (ADR 1001): which tools, and which records they may change. */
+  "access.mine": {
     kind: "query";
-    input: Record<string, never>;
-    output: { id: string; name: string; role: string; granted: string[]; permissions: string[] };
+    input: { operations?: string[]; records?: { object: string; ids?: string[] }[] };
+    output: { operations: string[]; records: RecordAccess[] };
   };
+};
+
+/** What the host says the signed-in person may do with an object's records (`access.mine`). */
+export type RecordAccess = {
+  object: string;
+  /** They may add one. */
+  create: boolean;
+  /** Of the records asked about, those they may change. */
+  change: string[];
+  /** Of the records asked about, those they may publish. */
+  publish: string[];
 };
 
 type Name = keyof ProgramsOperations & string;
@@ -1055,7 +1064,7 @@ export const PROGRAMS_HOOKS_CALL = {
   useClientSessions: ["record.list"],
   usePastSessions: ["my.list"],
   useClientPastSessions: ["record.list"],
-  usePeople: ["person.list"],
+  usePeople: ["person.find"],
   // Staff read them with record.list, a member with my.list (every signed-in member reads them).
   useClassTypes: { anyOf: [["record.list"], ["my.list"]] },
   useBank: ["record.list"],
@@ -1068,7 +1077,9 @@ export const PROGRAMS_HOOKS_CALL = {
   useImportText: ["x.programs.importText"],
   useAssign: ["x.programs.assign"],
   useVersions: ["record.versions"],
-  usePublishOffered: ["user.me"],
+  usePublishOffered: ["access.mine"],
+  useProgramAccess: ["access.mine"],
+  useBankAccess: ["access.mine"],
   usePublish: ["record.publish"],
   useRestoreVersion: ["record.restoreVersion"],
   useWorkingCopy: ["record.get", "record.update"],
@@ -1211,13 +1222,14 @@ function allProgramsHooks(
           }),
       });
     },
-    /** People whose name contains `search` (staff): whom to assign a program to. */
+    /**
+     * People whose name or email contains `search`: whom to assign a program to. The host's
+     * `person.find` (staff, and a coach through the role; assigning still holds a coach to the
+     * clients they look after).
+     */
     usePeople(search: string) {
       return useQuery({
-        ...api.query("person.list", {
-          filter: { field: "displayName", op: "contains", value: search.trim() },
-          limit: 20,
-        }),
+        ...api.query("person.find", { query: search.trim() }),
         enabled: search.trim().length > 1,
       });
     },
@@ -1225,12 +1237,15 @@ function allProgramsHooks(
      * The class types, for a member choosing their class (`my.list`) or a coach assigning one
      * (`record.list`): whichever read the client holds, staff's first.
      */
-    useClassTypes() {
+    useClassTypes(enabled = true) {
       const input: ListInput = {
         object: "bookings.classtype",
         sort: { field: "order", direction: "asc" },
       };
-      return useQuery(api.query(holds("record.list") ? "record.list" : "my.list", input));
+      return useQuery({
+        ...api.query(holds("record.list") ? "record.list" : "my.list", input),
+        enabled,
+      });
     },
 
     // The bank.
@@ -1291,13 +1306,48 @@ function allProgramsHooks(
       return useQuery(api.query("record.versions", { object: PROGRAM, id: programId }));
     },
     /**
-     * Whether to offer publishing: what `user.me` says the account holds. Only an offer: the host
-     * decides when it is asked (`records:publish`; an AI actor's request waits for a person who
-     * holds it, ADR 0480).
+     * Whether to offer publishing this program: what the host says the person may do
+     * (`access.mine`: `records:publish`, or a coach's own program, ADR 1001). Only an offer: the
+     * host decides when it is asked (an AI actor's request waits for a person, ADR 0480).
      */
-    usePublishOffered() {
-      const me = useQuery(api.query("user.me", {}));
-      return Boolean(me.data?.permissions.some((p) => p === "records:publish"));
+    usePublishOffered(programId: string) {
+      const access = useQuery(
+        api.query("access.mine", { records: [{ object: PROGRAM, ids: [programId] }] }),
+      );
+      return Boolean(access.data?.records[0]?.publish.includes(programId));
+    },
+    /**
+     * What the person may do with programs (ADR 1001): start one, which of `ids` they may change,
+     * and whether they may draft one or import one. A coach starts client programs and changes
+     * those they made or that a client they look after has; the host holds it on every write.
+     */
+    useProgramAccess(ids: readonly string[]) {
+      const access = useQuery(
+        api.query("access.mine", {
+          operations: ["x.programs.draft", "x.programs.importText"],
+          records: [{ object: PROGRAM, ids: [...ids] }],
+        }),
+      );
+      const record = access.data?.records[0];
+      return {
+        isPending: access.isPending,
+        create: Boolean(record?.create),
+        change: new Set(record?.change ?? []),
+        draft: Boolean(access.data?.operations.includes("x.programs.draft")),
+        importText: Boolean(access.data?.operations.includes("x.programs.importText")),
+      };
+    },
+    /** What the person may do with the bank (ADR 1001): add an exercise, and change which of `ids`. */
+    useBankAccess(ids: readonly string[]) {
+      const access = useQuery(
+        api.query("access.mine", { records: [{ object: EXERCISE, ids: [...ids] }] }),
+      );
+      const record = access.data?.records[0];
+      return {
+        isPending: access.isPending,
+        create: Boolean(record?.create),
+        change: new Set(record?.change ?? []),
+      };
     },
     usePublish() {
       return useMutation(api.mutation("record.publish"));

@@ -30,13 +30,15 @@ import {
 } from "./pack-roles.ts";
 import { viewColumnOf } from "./records/columns.ts";
 
-/** The record operations the limit understands: a list, a get, an update, a delete and a create. */
+/** The record operations the limit understands: a list, a get, an update, a delete, a create and many. */
 const CHECKED: ReadonlySet<string> = new Set([
   "record.list",
   "record.get",
   "record.update",
   "record.delete",
   "record.create",
+  // Many at once (assigning a program makes its sessions, ADR 1001): each as record.create.
+  "record.createMany",
 ]);
 
 /**
@@ -51,6 +53,14 @@ const LIMIT_PASSES: ReadonlySet<string> = new Set([
   // Anyone's basics (stage 79): `person.basics` holds the limit itself, showing notes only for
   // the People the holder looks after; neither reads a limited object's records.
   ...PACK_ROLE_PEOPLE,
+]);
+
+/** Record operations by id the limit passes on an object it is not about (ADR 1001). */
+const BY_ID: ReadonlySet<string> = new Set([
+  "record.publish",
+  "record.restoreVersion",
+  "record.versions",
+  "record.version",
 ]);
 
 /** One object whose records say who looks after whom (`team`, ADR 0831), as the role's pack has it. */
@@ -87,7 +97,8 @@ const columnOf = (objectName: string, fieldName: string): string | null => {
  * read (fail closed: nobody). One SELECT per team, joined by UNION; the account is a bound value
  * in each, and a live state list is at most twenty more.
  */
-function peopleQuery(limit: LooksAfterLimit): RawBuilder<unknown> | null {
+/** The People the account looks after, as a subquery of their ids (null: none can be read). */
+export function looksAfterPeople(limit: LooksAfterLimit): RawBuilder<unknown> | null {
   const parts: RawBuilder<unknown>[] = [];
   for (const [i, team] of limit.teams.entries()) {
     const t = `la${i}`;
@@ -123,7 +134,7 @@ export function looksAfterWhere(
 ): RawBuilder<SqlBool> | undefined {
   if (!limit || !Object.hasOwn(limit.reach, objectName)) return undefined;
   const relation = columnOf(objectName, limit.reach[objectName] as string);
-  const people = peopleQuery(limit);
+  const people = looksAfterPeople(limit);
   if (!relation || !people) return sql<SqlBool>`1 = 0`;
   return sql<SqlBool>`${sql.ref(`${alias}.${relation}`)} IN (${people})`;
 }
@@ -134,7 +145,7 @@ export async function looksAfterPerson(
   limit: LooksAfterLimit,
   personId: unknown,
 ): Promise<boolean> {
-  const people = peopleQuery(limit);
+  const people = looksAfterPeople(limit);
   if (!people || typeof personId !== "string" || !personId) return false;
   const { rows } = await sql<{ found: number }>`
     SELECT 1 AS found WHERE ${personId} IN (${people})
@@ -180,6 +191,23 @@ export async function holdRoleLooksAfter(
       { rule: "role_looks_after", operation },
     );
   }
+  // A Person's own record, for a tool its holder runs (assigning a program names it by the
+  // client's name, ADR 1001): only one it looks after. The role itself never reaches person.get.
+  if (operation === "person.get") {
+    const id = (input as { id?: unknown } | null)?.id;
+    if (await looksAfterPerson(db, limit, id)) return;
+    throw new NotFoundError("person", String(id ?? ""));
+  }
+  // A record's versions, publishing and restoring one (a role writing records, ADR 1001) name it
+  // by `object` and `id`: on an object the limit is not about, they read or change no one's.
+  if (BY_ID.has(operation)) {
+    const named = (input as { object?: unknown } | null)?.object;
+    if (typeof named === "string" && !Object.hasOwn(limit.reach, named)) return;
+    throw new ForbiddenError(
+      `${operation} is not open to this role: it reaches the records of the people its holder looks after only`,
+      { rule: "role_looks_after", operation },
+    );
+  }
   // Fail closed: under the limit, only the record operations it checks, a tool (its own calls are
   // held in turn), and the account's own core operations run. Anything else, whatever key its input
   // names a record by (`links`, `refs`, a batch), is refused.
@@ -211,6 +239,17 @@ export async function holdRoleLooksAfter(
       !(await looksAfterPerson(db, limit, values[relation]))
     ) {
       throw new NotFoundError("person", String(values[relation] ?? ""));
+    }
+    return;
+  }
+  if (operation === "record.createMany") {
+    const records = Array.isArray(record.records)
+      ? (record.records as Record<string, unknown>[])
+      : [];
+    for (const one of records) {
+      if (!(await looksAfterPerson(db, limit, one?.[relation]))) {
+        throw new NotFoundError("person", String(one?.[relation] ?? ""));
+      }
     }
     return;
   }

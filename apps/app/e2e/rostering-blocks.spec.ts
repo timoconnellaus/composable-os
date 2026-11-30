@@ -83,12 +83,32 @@ const localDate = (at: number) =>
 
 /** Rostering on, the business's zone read, and a duty of this test's own. */
 async function setUp(page: Page): Promise<{ duty: string; dutyName: string }> {
-  const installed = await op<{ status?: number; code?: string; message?: string }>(
+  type Installed = {
+    status?: number;
+    code?: string;
+    message?: string;
+    details?: { rule?: string; joins?: { key: string }[] };
+  };
+  let installed = await op<Installed>(
     page.request,
     "extension.install",
     { id: "rostering", shipped: true },
     false,
   );
+  // Rostering adds its part to the coach role (stage 79 step 12): with a coach on file from an
+  // earlier spec, the host asks the person installing to confirm it (ADR 0990), as Settings does.
+  if (installed?.code === "conflict" && installed.details?.rule === "role_join") {
+    installed = await op<Installed>(
+      page.request,
+      "extension.install",
+      {
+        id: "rostering",
+        shipped: true,
+        joins: (installed.details.joins ?? []).map((j) => j.key),
+      },
+      false,
+    );
+  }
   // Installed now, or already (an earlier test of this file).
   if (installed?.status && installed.status !== 200 && installed.code !== "conflict") {
     throw new Error(`installing Rostering: ${JSON.stringify(installed)}`);

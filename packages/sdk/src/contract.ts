@@ -877,6 +877,32 @@ export interface RoleSpec {
    * limited.
    */
   mine?: Readonly<Record<string, MineSpec>>;
+  /**
+   * Objects of this extension whose records the role may make or change itself, through the
+   * host's record operations (ADR 1001), by object. Everything else a pack role reaches is read
+   * only. The host holds it on every call the account makes and every call of a tool run it
+   * started:
+   *   - `where`: values every record it makes or changes must hold, by select field
+   *     (`{ kind: ["client"] }`): a record holding another is neither made nor changed by it;
+   *   - `create`: it may make new records (holding `where`);
+   *   - `change`: which existing records it may change, publish or restore, and read beyond its
+   *     `read` (a record it may not change is not found): `made`, those its holder made, and
+   *     `through`, those a live record of another of this extension's objects points at (its
+   *     relation `field`) while that record is about a Person the holder looks after (the object
+   *     must be in the role's `looksAfter`). Left out: none, create only;
+   *   - it never deletes, archives or moves one to the Trash.
+   * Programs' coach: `{ "programs.program": { where: { kind: ["client"] }, create: true, change:
+   * { made: true, through: { object: "programs.assignment", field: "program" } } },
+   * "programs.exercise": { create: true } }`. Other staff are not limited.
+   */
+  writes?: Readonly<Record<string, WriteSpec>>;
+}
+
+/** One object a pack role may make or change (ADR 1001): see `RoleSpec.writes`. */
+export interface WriteSpec {
+  where?: Readonly<Record<string, readonly string[]>>;
+  create?: boolean;
+  change?: { made?: boolean; through?: { object: string; field: string } };
 }
 
 /**

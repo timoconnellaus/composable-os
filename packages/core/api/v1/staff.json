@@ -287,6 +287,107 @@
       "invalidates": []
     },
     {
+      "name": "access.mine",
+      "description": "What the signed-in person may do, for a screen to offer only that: which of the named pack tools (`x.<pack>.<tool>`) they may call, and for each named object whether they may add a record and which of the given records they may change and publish. Decided as their own calls would be. Empty for anyone but a person on the staff. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "operations": {
+            "default": [],
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^x\\.[a-z][a-z0-9]*\\.[A-Za-z0-9]+$"
+            }
+          },
+          "records": {
+            "default": [],
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 81
+                },
+                "ids": {
+                  "default": [],
+                  "maxItems": 200,
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                }
+              },
+              "required": [
+                "object"
+              ]
+            }
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "operations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "records": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "create": {
+                  "type": "boolean"
+                },
+                "change": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "publish": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "object",
+                "create",
+                "change",
+                "publish"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "operations",
+          "records"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "accounting.map.clear",
       "description": "Forget which books account or tax rate one kind of host money goes to. Entries not yet sent that need it are held until it is mapped again; nothing sent changes. A person only.",
       "risk": "write",

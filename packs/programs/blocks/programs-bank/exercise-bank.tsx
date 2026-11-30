@@ -1,6 +1,7 @@
 // The exercise bank (stage 41): browse and search the gym's exercises, add one, and edit one with
 // its easier and harder versions. Built on the web base layer. What an exercise may hold is the
-// host's (a refused save shows its words); this edits the fields.
+// host's (a refused save shows its words); this edits the fields. Adding and editing are offered
+// as the host says this person may (`access.mine`, ADR 1001): a coach adds, and edits nothing.
 import type { ProgramsHooks, RecordOut } from "@composable-os/pack-programs/client";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
@@ -28,12 +29,16 @@ const MEASURES = [
 export function ExerciseBank({
   programs,
 }: {
-  programs: Pick<ProgramsHooks, "useBank" | "useCreateExercise" | "useUpdateExercise">;
+  programs: Pick<
+    ProgramsHooks,
+    "useBank" | "useBankAccess" | "useCreateExercise" | "useUpdateExercise"
+  >;
 }) {
   const [search, setSearch] = useState("");
   const bank = programs.useBank(search);
   const all = programs.useBank();
   const [editing, setEditing] = useState<RecordOut | "new" | null>(null);
+  const may = programs.useBankAccess((bank.data?.items ?? []).map((e) => e.id));
   return (
     <div className="grid gap-4" data-testid="exercise-bank">
       <div className="flex flex-wrap gap-2">
@@ -44,7 +49,7 @@ export function ExerciseBank({
           onChange={(e) => setSearch(e.target.value)}
           className="max-w-sm"
         />
-        <Button onClick={() => setEditing("new")}>Add exercise</Button>
+        {may.create ? <Button onClick={() => setEditing("new")}>Add exercise</Button> : null}
       </div>
       {editing ? (
         <ExerciseForm
@@ -61,9 +66,13 @@ export function ExerciseBank({
       <ul className="grid gap-2" aria-label="Exercises">
         {(bank.data?.items ?? []).map((e) => (
           <li key={e.id} className="flex flex-wrap items-center gap-2 text-sm">
-            <Button variant="link" onClick={() => setEditing(e)}>
-              {String(e.values.name)}
-            </Button>
+            {may.change.has(e.id) ? (
+              <Button variant="link" onClick={() => setEditing(e)}>
+                {String(e.values.name)}
+              </Button>
+            ) : (
+              <span className="font-medium">{String(e.values.name)}</span>
+            )}
             <span className="text-muted-foreground">
               {[
                 MEASURES.find((m) => m.value === e.values.measure)?.label,

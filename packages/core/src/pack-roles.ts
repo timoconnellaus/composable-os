@@ -81,6 +81,8 @@ export interface HeldPackRole {
   readonly read: readonly string[];
   /** A part lets the holder find anyone by name and read their basics (stage 79). */
   readonly people?: "basics";
+  /** Objects whose records the role makes or changes itself, every part's (ADR 1001). */
+  readonly writes?: Readonly<Record<string, import("./pack-role-writes.ts").WriteReach>>;
   // Its limits, every part's together (each names its own pack's objects). A call of one part's
   // pack's tool carries that part's alone (`limitsOn`).
   /** Objects reached only on the organisation's local today, by the datetime path (ADR 0553). */
@@ -99,6 +101,18 @@ export interface HeldPackRole {
  */
 export const PACK_ROLE_PEOPLE: readonly string[] = ["person.find", "person.basics"];
 
+/**
+ * The record operations a pack role reaches on an object it makes or changes itself (`writes`,
+ * ADR 1001), held there by `holdRoleWrites`: never a delete, a batch or an import.
+ */
+export const PACK_ROLE_WRITES: readonly string[] = [
+  "record.create",
+  "record.update",
+  "record.publish",
+  "record.restoreVersion",
+  "record.versions",
+];
+
 /** The reads a pack role's `read` opens, on the objects it lists. Nothing else reads for it. */
 export const PACK_ROLE_READS: readonly string[] = ["record.get", "record.list"];
 
@@ -108,7 +122,12 @@ export const PACK_ROLE_READS: readonly string[] = ["record.get", "record.list"];
  * 1000), its menu of them, so a coach, a door or a team account signed in to the admin gets its
  * own screens and nothing else. Neither reads a record. Nothing else is opened to pack roles.
  */
-export const PACK_ROLE_CORE_READS: readonly string[] = ["screens.mine", "places.mine"];
+export const PACK_ROLE_CORE_READS: readonly string[] = [
+  "screens.mine",
+  "places.mine",
+  // What the account may do, for a screen to offer only that (ADR 1001).
+  "access.mine",
+];
 
 /**
  * The operations every pack role reaches, about the account itself (stage 38, ADR 0702): its
@@ -310,6 +329,17 @@ function held(name: string, declared: readonly Declared[]): HeldPackRole {
     permissions: union((r) => r.permissions),
     read: union((r) => r.read),
     ...(declared.some((d) => d.role.people === "basics") ? { people: "basics" as const } : {}),
+    // Each part's writes name its own pack's objects, so they never overlap (ADR 1001).
+    ...(declared.some((d) => d.role.writes)
+      ? {
+          writes: Object.freeze(
+            Object.assign({}, ...declared.map((d) => d.role.writes ?? {})) as Record<
+              string,
+              import("./pack-role-writes.ts").WriteReach
+            >,
+          ),
+        }
+      : {}),
     ...mergedLimits(parts),
   });
 }
@@ -591,7 +621,9 @@ export function packRoleReaches(role: HeldPackRole, op: AnyOperation): boolean {
   if (PACK_ROLE_CORE_READS.includes(op.name)) return true;
   if (PACK_ROLE_TODAY.includes(op.name)) return true;
   if (PACK_ROLE_PEOPLE.includes(op.name)) return role.people === "basics";
-  return role.read.length > 0 && PACK_ROLE_READS.includes(op.name);
+  const writes = Object.keys(role.writes ?? {}).length > 0;
+  if (writes && PACK_ROLE_WRITES.includes(op.name)) return true;
+  return (role.read.length > 0 || writes) && PACK_ROLE_READS.includes(op.name);
 }
 
 /**
@@ -728,6 +760,29 @@ export function roleMineFor(
 }
 
 /**
+ * The pack role's writes a call of `op` holds (ADR 1001): as for the People its holder looks
+ * after (`roleLooksAfterFor`), the role's unless a grant opens the operation, and not on another
+ * pack's tool. With them, what the role reads whole and whom it looks after (a `through` change).
+ */
+export function roleWritesFor(
+  rights: StaffRights,
+  op: AnyOperation,
+  userId: string,
+): import("./pack-role-writes.ts").WritesLimit | undefined {
+  const role = rights.packRole;
+  if (!role?.writes) return undefined;
+  const part = partOn(role, op);
+  if (op.name.startsWith("x.") && !part) return undefined;
+  if (grantOpens(rights.grants, op)) return undefined;
+  return Object.freeze({
+    userId,
+    writes: role.writes,
+    read: role.read,
+    ...(role.looksAfter ? { looksAfter: role.looksAfter } : {}),
+  });
+}
+
+/**
  * Whether a person with these rights could call `op` (with `input`), by the pipeline's own
  * checks for a person's call: the operation's audience, its actors and `staffAuthority`.
  */
@@ -778,7 +833,22 @@ export function packRoleAllows(role: HeldPackRole, op: AnyOperation, input: unkn
   if (PACK_ROLE_STAFF_READS.includes(op.name)) return namesStaffRead(input);
   // record.get and record.list name their object in the input.
   const object = (input as { object?: unknown } | null)?.object;
-  return typeof object === "string" && role.read.includes(object);
+  if (typeof object !== "string") return false;
+  // An object it makes or changes itself (ADR 1001): what `holdRoleWrites` then holds.
+  const write = role.writes?.[object];
+  if (write) {
+    const changes = Boolean(write.change?.made || write.change?.through);
+    if (op.name === "record.create") return write.create === true;
+    // A change, a publish or a restore: only a role that changes some of its records.
+    if (["record.update", "record.publish", "record.restoreVersion"].includes(op.name)) {
+      return changes;
+    }
+    // A read: of those it may change, or of every one when it reads the object whole.
+    if (op.name === "record.versions" || PACK_ROLE_READS.includes(op.name)) {
+      return changes || role.read.includes(object);
+    }
+  }
+  return PACK_ROLE_READS.includes(op.name) && role.read.includes(object);
 }
 
 // --- Device roles (stage 51, ADR 0781) -------------------------------------------------------------

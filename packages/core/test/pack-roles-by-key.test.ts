@@ -124,8 +124,20 @@ describe("one role per key", () => {
       name: "bookings.coach",
       packs: ["bookings", "programs", "rostering"],
     });
-    expect(coach?.permissions).toEqual(["bookings:coach", "programs:coach", "rostering:team"]);
-    expect(coach?.read).toEqual(["bookings.class", "programs.assignment", "programs.session"]);
+    expect(coach?.permissions).toEqual([
+      "bookings:coach",
+      "programs:coach",
+      // Assigning a program to a client they look after (ADR 1001).
+      "programs:assign",
+      "rostering:team",
+    ]);
+    expect(coach?.read).toEqual([
+      "bookings.class",
+      "programs.assignment",
+      "programs.session",
+      // The exercise bank, read whole (ADR 1001: it adds to it and changes nothing there).
+      "programs.exercise",
+    ]);
     expect(coach?.description).toMatch(/^Classes: .* Clients: .* Shifts: /);
     // Every label is listed once.
     const labels = out.items.map((r) => r.label);
@@ -214,7 +226,11 @@ describe("one role per key", () => {
     try {
       // Bookings' spelling, Bookings off: Programs' part, and nothing of Bookings.
       const { packRole } = await rightsOf(bookings);
-      expect(packRole?.permissions).toEqual(["programs:coach", "rostering:team"]);
+      expect(packRole?.permissions).toEqual([
+        "programs:coach",
+        "programs:assign",
+        "rostering:team",
+      ]);
       expect(packRole && packRoleReaches(packRole, tool("x.bookings.roster"))).toBe(false);
       const offered = await invoke("user.packRoles", {}, context(owner));
       expect(offered.items.find((r) => r.label === "Coach")?.name).toBe("programs.coach");

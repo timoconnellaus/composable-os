@@ -167,6 +167,9 @@ export const assign = defineTool({
   }),
   // Many sessions in one call.
   risk: "bulk-write",
+  // Staff, and a coach through the role (stage 79 step 12): their own clients only, the role's
+  // limit on assignments (a new one must be about someone they look after).
+  permission: "programs:assign",
   async handler(input, ctx) {
     const program = await ctx.ops.call<RecordShape>("record.get", {
       object: PROGRAM,
