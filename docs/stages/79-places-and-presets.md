@@ -218,7 +218,11 @@ Spec agreed (owner, 2026-11-30). Each build step changes its own line here (CONT
 
 - **Step 7** — not built — needs: step 5 — Search over places
 
-- **Step 8** — in progress — branch `timoconnellaus/stage-79-step-8-today` — Today as the first screen
+- **Step 8** — built — PR #579 — Today as the first screen: `/` is Today for every account (the
+  host's numbers from `today.get` and `today.rows`, the person's tasks due today, the changes
+  waiting, today's checklists); "Set as Home" removed; stage 60 step 7 superseded. No migration,
+  no ADR. Left: no pack feeds Today yet (stage 80); the host's `dashboard.home` and
+  `dashboard.setHome` remain, unused by any screen.
 
 - **Step 9** — not built — needs: step 3 — Named record tabs, host
 
