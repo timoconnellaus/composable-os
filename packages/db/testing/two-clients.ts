@@ -50,6 +50,9 @@ export const SENDER_DOMAINS = [
 /** Each served client's own product label (`COS_PRODUCT_LABEL`, stage 66 step 9). */
 export const TWO_CLIENT_LABELS = { a: "Gym A Studio", b: "Gym B Club" } as const;
 
+/** Each served client's own preset (`COS_PRESET`, stage 79 step 4): two kinds of business. */
+export const TWO_CLIENT_PRESETS = { a: "gym", b: "crm" } as const;
+
 /**
  * gym-a's named first admin and its setup link's token (`COS_FIRST_ADMIN`, stage 66 step 9), as
  * `cos client add --admin` writes it, expiring well after the suites run. gym-b names none.
@@ -151,6 +154,17 @@ async function setUp(env: TwoClientBindings): Promise<void> {
           "INSERT INTO registry_settings (client, name, value) VALUES (?, 'COS_PRODUCT_LABEL', ?)",
         )
         .bind(id, label),
+    ),
+    // Each served client's own preset (stage 79 step 4).
+    ...(
+      [
+        [a.id, TWO_CLIENT_PRESETS.a],
+        [b.id, TWO_CLIENT_PRESETS.b],
+      ] as const
+    ).map(([id, preset]) =>
+      registry
+        .prepare("INSERT INTO registry_settings (client, name, value) VALUES (?, 'COS_PRESET', ?)")
+        .bind(id, preset),
     ),
     registry
       .prepare(

@@ -249,6 +249,11 @@ export const MODULE_STATE = {
     "the host's own root key as imported; what it derives is per client",
   ],
 
+  "packages/core/src/preset.ts#deployedPreset": [
+    "independent",
+    "the deployment's own preset (its COS_PRESET var), read only where no client scope is held: a single client; on a many-client host each client's comes from its scope",
+  ],
+
   // --- packages/product and packages/sdk -----------------------------------------------------
   "packages/product/src/index.ts#deployedLabel": [
     "independent",
