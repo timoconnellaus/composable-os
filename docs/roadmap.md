@@ -256,3 +256,14 @@ is renamed the host ([ADR 1002](adr/1002-products-built-once-added-to-or-bespoke
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
 | 81 | Products | The host (today's product renamed); `gym` and `crm` as products holding packs and menu; `COS_PRODUCT` and `COS_ADDITIONS` in place of `COS_PACKS` and `COS_PRESET`; a product's change reaching every client at the next release; the first client moved with nothing it sees changing; a bespoke product in a client's repository, on its own account and on the shared host ([spec](stages/81-products.md)) | spec proposed |
+
+## Stage 82: rules, automations and pipelines
+
+No built-in journey: three pieces a business edits. Rules name facts about a person from measures
+the packs offer; automations say when, if and then; pipelines are boards people work by hand. The
+product ships a starting set, and the host's guard rails hold every automatic message
+([ADR 1003](adr/1003-rules-automations-a-business-edits-and-pipelines.md), proposed).
+
+| # | Stage | Scope | Status |
+| --- | --- | --- | --- |
+| 82 | Rules, automations and pipelines | Measures kept per person and declared by packs; rules with reasons, a preview, a chip and a Members filter; a business's automations as stage 53's journeys widened (Whens, Ifs, Thens, send or a draft on Today); the Pipelines pack; nudges on Today; consent, the cap, quiet hours and the last-month preview in the host; the gym product's starting set ([spec](stages/82-rules-automations-pipelines.md)) | spec proposed |
