@@ -680,3 +680,83 @@ describe("the coach role (ADR 0889)", () => {
     );
   });
 });
+
+// ADR 0990 and the review of #571 (L4): with Bookings installed too, the coach is one role. Each
+// part holds its own limit for whichever spelling the account holds, called end to end: Kim
+// (`programs.coach`) has Bookings' class list for today's classes only, and Lee
+// (`bookings.coach`) has Programs' client tools for the clients assigned to Lee only.
+describe("one coach role with Bookings (ADR 0990)", () => {
+  const HOUR = 3_600_000;
+  const klass = (startsInMs: number) => {
+    const startsAt = new Date(Date.now() + startsInMs).toISOString();
+    return create(admin, "bookings.class", {
+      classType,
+      startsAt,
+      endsAt: new Date(Date.parse(startsAt) + HOUR).toISOString(),
+      timezone: "Australia/Sydney",
+      places: 10,
+    });
+  };
+
+  it("a programs.coach holder has today's class lists and is refused another day's", async () => {
+    // Running now: today's in any zone. Three days ahead: never today's.
+    const now = await klass(-10 * 60_000);
+    const ahead = await klass(3 * 24 * HOUR);
+    const roster = await run<{ bookings: unknown[] }>(
+      "x.bookings.roster",
+      { classId: now },
+      staff(kim),
+    );
+    expect(roster.bookings).toEqual([]);
+    expect(
+      (await run<{ id: string }>("record.get", { object: "bookings.class", id: now }, staff(kim)))
+        .id,
+    ).toBe(now);
+    expect(
+      JSON.stringify(await refusal(run("x.bookings.roster", { classId: ahead }, staff(kim)))),
+    ).toContain("not_found");
+    expect(
+      (await refusal(run("record.get", { object: "bookings.class", id: ahead }, staff(kim)))).code,
+    ).toBe("not_found");
+    const listed = await run<Page>(
+      "record.list",
+      { object: "bookings.class", limit: 100 },
+      staff(kim),
+    );
+    expect(listed.items.map((c) => c.id)).toContain(now);
+    expect(listed.items.map((c) => c.id)).not.toContain(ahead);
+  });
+
+  it("a bookings.coach holder reaches only the clients assigned to them", async () => {
+    let lee = await staffAccount("Coach Lee");
+    await run("user.setPackRole", { id: lee.id, role: "bookings.coach" }, staff(admin));
+    lee = { ...lee, role: "viewer" };
+    const adaMon = (await sessionsOf(adaAssignment))[0];
+    // Kim's client, not Lee's: nothing of hers, by a tool or a read.
+    expect(
+      JSON.stringify(
+        await refusal(run("x.programs.sessionGet", { sessionId: adaMon?.id }, staff(lee))),
+      ),
+    ).toContain("not_found");
+    expect(
+      (await refusal(run("record.get", { object: SESSION, id: adaMon?.id }, staff(lee)))).code,
+    ).toBe("not_found");
+    expect(
+      (await run<Page>("record.list", { object: SESSION, limit: 100 }, staff(lee))).items,
+    ).toEqual([]);
+    // A new client, Cy, assigned to Lee: Cy's sessions, and still none of Ada's.
+    const cy = await createCustomer(admin, "cy", "Cy");
+    const cyAssignment = await assign({ programId: clientProgram, personId: cy.personId });
+    await setCoach(cyAssignment, lee.id);
+    const cys = (await sessionsOf(cyAssignment)).map((s) => s.id).sort();
+    const got = await run<{ session: { id: string } }>(
+      "x.programs.sessionGet",
+      { sessionId: cys[0] },
+      staff(lee),
+    );
+    expect(got.session.id).toBe(cys[0]);
+    const theirs = (await run<Page>("record.list", { object: SESSION, limit: 100 }, staff(lee)))
+      .items;
+    expect(theirs.map((s) => s.id).sort()).toEqual(cys);
+  });
+});

@@ -2595,8 +2595,11 @@ and tickets. A role is named by its key
 and Programs' `coach`) give parts of one role, read in the same statement (the manifests of the
 installed packs declaring it, for an account holding a role only); permissions and reads add up,
 each part's limits hold on its own pack's tools and on record operations, either pack's spelling of
-the stored name names it, an admin is offered one role per key, and a release test refuses one
-label for two different roles. Stage 14a's roles and teams extend this check rather than add another. Tools learn
+the stored name names it, an admin is offered one role per key, and `rolePartProblems` refuses one
+label for two different roles and a part whose pack's tools reach an object another part limits
+(in a core test over the release, at install and upgrade, and in `cos ext check`). A person
+installing a pack that adds a part to a role accounts hold confirms it (`extension.install`'s
+`joins`). Stage 14a's roles and teams extend this check rather than add another. Tools learn
 who started them from the host (`ctx.caller`), to record who checked a ticket in. A role and the
 pack permissions granted to its account add up
 ([ADR 0600](adr/0600-a-pack-role-and-its-grants-add-up.md)): `staffAuthority` decides per call

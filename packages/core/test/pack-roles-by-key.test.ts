@@ -4,17 +4,21 @@
 // its own part. And the release never presents one label for two different roles (UI rule U13).
 import { env } from "cloudflare:workers";
 import { toManifest } from "@composable-os/sdk";
+import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
   type AnyOperation,
+  checkManifest,
   coreRegistry,
+  declaringParts,
   invoke,
   loadStaffRights,
   packRoleLabelClashes,
   packRoleReaches,
   roleLimitsFor,
   roleLooksAfterFor,
+  rolePartProblems,
   samePackRole,
 } from "../src/index.ts";
 import { mustReadIncludes } from "../src/records/acknowledge.ts";
@@ -91,7 +95,9 @@ describe("the release's roles (U13: one word, one meaning)", () => {
         { id: "a", roles: { coach: role("Coach") } },
         { id: "b", roles: { trainer: role("coach ") } },
       ]),
-    ).toEqual([expect.stringMatching(/"coach " names two different roles, coach and trainer/)]);
+    ).toEqual([
+      expect.stringMatching(/"Coach" names two different roles, coach \(a\) and trainer \(b\)/),
+    ]);
     expect(
       packRoleLabelClashes([
         { id: "a", roles: { coach: role("Coach") } },
@@ -241,5 +247,90 @@ describe("one role per key", () => {
     };
     expect(mustReadIncludes({ everyone: false, roles: ["bookings.coach"] }, account)).toBe(true);
     expect(mustReadIncludes({ everyone: false, roles: ["ticketing.door"] }, account)).toBe(false);
+  });
+});
+
+describe("a part never widens another part (review of #571, M1)", () => {
+  const coach = (extra: Record<string, unknown> = {}) => ({ label: "Coach", ...extra });
+
+  it("refuses a part whose pack's tools reach what another part of the role limits", () => {
+    const problems = rolePartProblems([
+      { id: "b", roles: { coach: coach({ today: { "b.class": "startsAt" } }) } },
+      { id: "p", roles: { coach: coach() }, permissions: { read: ["b.class"] } },
+    ]);
+    expect(problems.map((p) => [p.pack, p.path])).toEqual([
+      ["p", "roles.coach"],
+      ["b", "roles.coach"],
+    ]);
+    expect(problems[0]?.message).toMatch(/p's tools may reach b\.class, which b's part/);
+    // Another role's pack reaching it, or reaching an object the part does not limit: fine.
+    expect(
+      rolePartProblems([
+        { id: "b", roles: { coach: coach({ today: { "b.class": "startsAt" } }) } },
+        { id: "p", roles: { trainer: { label: "Trainer" } }, permissions: { read: ["b.class"] } },
+      ]),
+    ).toEqual([]);
+    expect(
+      rolePartProblems([
+        { id: "b", roles: { coach: coach({ today: { "b.class": "startsAt" } }) } },
+        { id: "p", roles: { coach: coach() }, permissions: { read: ["b.classtype"] } },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("the release's packs pass, permissions included", () => {
+    expect(rolePartProblems(manifests)).toEqual([]);
+  });
+
+  it("the check refuses such a pack against what is installed and the packs beside it", async () => {
+    const programs = manifestOf("programs");
+    const widened = {
+      ...programs,
+      permissions: {
+        ...programs.permissions,
+        read: [...programs.permissions.read, "bookings.class"],
+      },
+    };
+    const { issues } = await checkManifest(db.query, "programs", widened, NOW, {
+      source: "shipped",
+    });
+    expect(issues).toContainEqual(
+      expect.objectContaining({
+        path: "roles.coach",
+        message: expect.stringMatching(/programs's tools may reach bookings\.class/),
+      }),
+    );
+    // Two different roles under one label, with a pack beside it (cos ext check's peers).
+    const { issues: labels } = await checkManifest(db.query, "programs", programs, NOW, {
+      source: "shipped",
+      peers: [{ id: "other", roles: { trainer: { label: "Coach" } } }],
+    });
+    expect(labels).toContainEqual(
+      expect.objectContaining({ path: "roles.coach.label", message: expect.stringMatching(/U13/) }),
+    );
+  });
+});
+
+describe("the role's read (review of #571, L3)", () => {
+  it("reads only what the role is held by, not whole manifests", async () => {
+    const { rows } = await sql<{ declared: string }>`
+      SELECT (${declaringParts(sql`${"coach"}`)}) AS declared
+    `.execute(db.query);
+    const declared = rows[0]?.declared ?? "";
+    const parts = JSON.parse(declared) as { id: string }[];
+    expect(parts.map((p) => p.id).sort()).toEqual(["bookings", "programs"]);
+    // The two manifests are well over 150 KB together; this is their roles and teams.
+    expect(declared.length).toBeLessThan(20_000);
+    // What the looks-after limit needs is there: Programs' assignment says who looks after whom.
+    const user = await holding("programs.coach");
+    const teams = (await rightsOf(user)).packRole?.looksAfter?.teams ?? [];
+    expect(teams).toContainEqual(
+      expect.objectContaining({
+        object: "programs.assignment",
+        person: "person",
+        staff: ["coach"],
+        live: expect.objectContaining({ field: expect.any(String) }),
+      }),
+    );
   });
 });

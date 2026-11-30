@@ -4,6 +4,16 @@
 // (ADR 0058) show a settings form, editable by admins.
 
 import type { CoreOutput } from "@composable-os/core";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@composable-os/ui/components/alert-dialog";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -23,6 +33,7 @@ import { PageLayout } from "#/components/layout/page-layout";
 import { ExtensionSettingsForm } from "#/components/settings/extension-settings";
 import { FieldOptionsEditor } from "#/components/settings/field-options-editor";
 import { formatDateTime } from "#/lib/format";
+import { OperationCallError } from "#/lib/operations";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/extensions")({ component: ExtensionsPage });
@@ -90,12 +101,23 @@ function AvailableCard({
 }) {
   const install = useOpMutation("extension.install", { invalidates: ["schema.", "record."] });
   const label = ext.label ?? ext.id;
+  // A role accounts already hold that this pack adds its part to (ADR 0990): the host says so
+  // and installs only once the admin confirms it (U11: say what will happen).
+  const [joins, setJoins] = useState<{ keys: string[]; message: string } | null>(null);
 
-  async function onInstall() {
+  async function onInstall(confirmed: string[] = []) {
     try {
-      await install.mutateAsync({ id: ext.id, shipped: true });
+      await install.mutateAsync({ id: ext.id, shipped: true, joins: confirmed });
+      setJoins(null);
       toast.success(`${label} installed`);
     } catch (error) {
+      const details = error instanceof OperationCallError ? error.details : null;
+      const listed = (details as { rule?: string; joins?: { key: string }[] } | null) ?? null;
+      if (listed?.rule === "role_join" && listed.joins?.length) {
+        setJoins({ keys: listed.joins.map((j) => j.key), message: errorMessage(error) });
+        return;
+      }
+      setJoins(null);
       toast.error(errorMessage(error));
     }
   }
@@ -114,11 +136,35 @@ function AvailableCard({
           {ext.description && <p className="text-sm">{ext.description}</p>}
         </div>
         {isAdmin && (
-          <Button variant="outline" size="sm" onClick={onInstall} disabled={install.isPending}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void onInstall()}
+            disabled={install.isPending}
+          >
             Install
           </Button>
         )}
       </CardHeader>
+      <AlertDialog open={joins !== null} onOpenChange={(open) => !open && setJoins(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Install {label}?</AlertDialogTitle>
+            <AlertDialogDescription data-testid="role-join">
+              {joins?.message}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => void onInstall(joins?.keys ?? [])}
+              disabled={install.isPending}
+            >
+              Install {label}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }

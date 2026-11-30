@@ -4,13 +4,14 @@
 // Other extensions this one builds on (a relation to `deals.deal`, a field added to one of their
 // objects) are read from the directories beside it and reconciled into that database first, the
 // way they would already be installed in a deployment.
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import {
   type CheckIssue,
   type CheckResult,
   checkEvaluated,
   checkManifest,
+  type RolePack,
   refreshSchemaRegistry,
 } from "@composable-os/core/extension-check";
 import { evaluateFiles, readExtensionFiles } from "./evaluate.ts";
@@ -216,6 +217,34 @@ function located(files: Record<string, string>, issue: CheckIssue): LocatedIssue
   return { ...issue, ...locate(files, issue.path) };
 }
 
+/**
+ * The packs beside the one checked that declare roles (ADR 0990), for its roles to be checked
+ * with: in this repository every pack the release carries, in a client repository its own. Only
+ * when it declares roles itself; a sibling whose source does not mention `roles` is not
+ * evaluated.
+ */
+async function rolePeers(
+  platform: Platform,
+  root: string,
+  id: string,
+  manifest: unknown,
+): Promise<RolePack[]> {
+  const roles = (manifest as { roles?: Record<string, unknown> } | null)?.roles;
+  if (!roles || !Object.keys(roles).length) return [];
+  const parent = dirname(root);
+  const peers: RolePack[] = [];
+  for (const name of readdirSync(parent)) {
+    const entry = join(parent, name, "index.ts");
+    if (name === id || !existsSync(entry) || !/\broles\s*:/.test(readFileSync(entry, "utf8"))) {
+      continue;
+    }
+    const evaluated = await evaluateFiles(platform, readExtensionFiles(join(parent, name)));
+    if (evaluated.ok)
+      peers.push({ ...(evaluated.manifest as RolePack), id: extensionIdOf(join(parent, name)) });
+  }
+  return peers;
+}
+
 /** Checks the extension in `dir`. Throws ExtCheckError when there is nothing to check. */
 export async function checkExtensionDir(
   dir: string,
@@ -260,7 +289,11 @@ export async function checkExtensionDir(
       }
     }
     await refreshSchemaRegistry(local.db);
-    const result = await checkEvaluated(local.db, id, evaluated, now, { installed: [...done] });
+    const peers = evaluated.ok ? await rolePeers(platform, root, id, evaluated.manifest) : [];
+    const result = await checkEvaluated(local.db, id, evaluated, now, {
+      installed: [...done],
+      peers,
+    });
     // A pack's sections of My account name blocks in its folder (stage 48, ADR 0710): read here,
     // where the files are; the host has only the manifest.
     const portal = result.manifest ? portalBlockIssues(root, result.manifest, platform.root) : [];

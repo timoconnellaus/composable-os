@@ -40,7 +40,7 @@
 // gives and nothing else, and the pipeline carries them only on a call the role allowed.
 import type { CoreDatabase, CrmDb } from "@composable-os/db";
 import type { DeviceRoleManifest, ExtensionManifest, RoleManifest } from "@composable-os/sdk";
-import { type Kysely, sql } from "kysely";
+import { type Kysely, type RawBuilder, sql } from "kysely";
 import { allowsAudience, audiencesOf } from "./audiences.ts";
 import { getObject } from "./fields/index.ts";
 import type { AnyOperation } from "./operation.ts";
@@ -344,21 +344,13 @@ export async function loadStaffRights(
   db: Kysely<CoreDatabase>,
   userId: string,
 ): Promise<StaffRights> {
-  // The installed packs declaring the role's key are read in the same statement, and only for an
-  // account holding one (a CASE: nobody else's call reads core_extensions). The key is letters
-  // and digits (PACK_ROLE_NAME_RE), so it is a plain step of the JSON path.
   const result = await sql<{
     pack_role: string | null;
     granted_permissions: string | null;
     declared: string | null;
   }>`
     SELECT u.pack_role, u.granted_permissions,
-      CASE WHEN u.pack_role IS NULL THEN NULL ELSE (
-        SELECT json_group_array(json_object('id', e.id, 'manifest', e.manifest))
-        FROM core_extensions e
-        WHERE e.status = 'active' AND e.source = 'shipped' AND json_valid(e.manifest)
-          AND json_type(e.manifest, '$.roles.' || substr(u.pack_role, instr(u.pack_role, '.') + 1)) = 'object'
-      ) END AS declared
+      CASE WHEN u.pack_role IS NULL THEN NULL ELSE (${declaringParts(sql`substr(u.pack_role, instr(u.pack_role, '.') + 1)`)}) END AS declared
     FROM core_user u
     WHERE u.id = ${userId}
   `.execute(db);
@@ -367,10 +359,65 @@ export async function loadStaffRights(
   if (!row?.pack_role) return { packRole: null, grants };
   const key = packRoleKey(row.pack_role);
   if (key === null) return { packRole: held(row.pack_role, []), grants };
-  const rows = (JSON.parse(row.declared ?? "[]") as { id: string; manifest: string }[]).map(
-    (r) => ({ id: r.id, manifest: JSON.parse(r.manifest) as Partial<ExtensionManifest> }),
+  return { packRole: held(row.pack_role, declaredOf(partsFrom(row.declared, key), key)), grants };
+}
+
+/**
+ * The installed packs declaring the role `key` (an SQL expression), as one JSON array, read in
+ * the statement that reads the account (ADR 0990), and only for an account holding a role (the
+ * caller's CASE: nobody else's call reads core_extensions). Of each, only what the role is held
+ * by: its declaration of the key, and of its objects only those saying who looks after whom
+ * (`team`) or having states (their states field), which its limits read (review of #571: not
+ * the whole manifest, a hundred kilobytes and more each). A manifest that does not name the key
+ * is passed over by a plain substring test before any JSON is read. The key is letters and
+ * digits (PACK_ROLE_NAME_RE), so it is a plain step of the JSON path.
+ */
+export function declaringParts(key: RawBuilder<unknown>): RawBuilder<string | null> {
+  return sql<string | null>`
+    SELECT json_group_array(json_object(
+      'id', e.id,
+      'role', json(json_extract(e.manifest, '$.roles.' || ${key})),
+      'objects', json(coalesce((
+        SELECT json_group_object(o.key, json_object(
+          'team', json(json_extract(o.value, '$.team')),
+          'states', CASE WHEN json_type(o.value, '$.states') = 'object'
+            THEN json_object('field', json_extract(o.value, '$.states.field')) END
+        ))
+        FROM json_each(e.manifest, '$.objects') o
+        WHERE json_type(o.value, '$.team') = 'object' OR json_type(o.value, '$.states') = 'object'
+      ), '{}'))
+    ))
+    FROM core_extensions e
+    WHERE e.status = 'active' AND e.source = 'shipped'
+      AND instr(e.manifest, '"' || ${key} || '"') > 0
+      AND json_valid(e.manifest)
+      AND json_type(e.manifest, '$.roles.' || ${key}) = 'object'
+  `;
+}
+
+/** `declaringParts`' answer as the rows `declaredOf` reads. */
+function partsFrom(
+  declared: string | null,
+  key: string,
+): { id: string; manifest: Partial<ExtensionManifest> }[] {
+  const rows = JSON.parse(declared ?? "[]") as {
+    id: string;
+    role: RoleManifest | null;
+    objects: Record<string, unknown> | null;
+  }[];
+  return rows.flatMap((r) =>
+    r.role
+      ? [
+          {
+            id: r.id,
+            manifest: {
+              roles: { [key]: r.role },
+              objects: (r.objects ?? {}) as ExtensionManifest["objects"],
+            } as Partial<ExtensionManifest>,
+          },
+        ]
+      : [],
   );
-  return { packRole: held(row.pack_role, declaredOf(rows, key)), grants };
 }
 
 /** The stored grants: a JSON list of permission names; anything else is none (fail closed). */
@@ -419,32 +466,98 @@ export async function availablePackRoles(
  * could not tell them apart (UI rule U13). Roles with the same key are one role, so they must
  * share their label. `packs` is each pack's id and its declared roles.
  */
-export function packRoleLabelClashes(
-  packs: readonly { id: string; roles?: Readonly<Record<string, { label: string }>> }[],
-): string[] {
-  const byKey = new Map<string, { pack: string; label: string }[]>();
-  for (const pack of packs) {
-    for (const [key, role] of Object.entries(pack.roles ?? {})) {
-      byKey.set(key, [...(byKey.get(key) ?? []), { pack: pack.id, label: role.label }]);
+export function packRoleLabelClashes(packs: readonly RolePack[]): string[] {
+  return [
+    ...new Set(
+      rolePartProblems(packs)
+        .filter((p) => p.path.endsWith(".label"))
+        .map((p) => p.message),
+    ),
+  ];
+}
+
+/** A pack as the role checks read it: its id, its roles and the objects its tools may reach. */
+export interface RolePack {
+  readonly id: string;
+  readonly roles?: Readonly<
+    Record<
+      string,
+      {
+        readonly label: string;
+        readonly today?: Readonly<Record<string, unknown>>;
+        readonly looksAfter?: Readonly<Record<string, unknown>>;
+        readonly mine?: Readonly<Record<string, unknown>>;
+      }
+    >
+  >;
+  readonly permissions?: { readonly read?: readonly string[]; readonly write?: readonly string[] };
+}
+
+/** One problem with the roles of `pack`, where (`path`) and what. */
+export interface RolePartProblem {
+  readonly pack: string;
+  readonly path: string;
+  readonly message: string;
+}
+
+/**
+ * What is wrong with the packs' roles taken together (ADR 0990, review of #571), each problem
+ * named against every pack it involves:
+ *   - one label for two different roles, or one role under two labels (U13);
+ *   - a pack declaring a part of a role whose tools may reach (its `permissions.read` or
+ *     `write`) an object another pack's part of the same role limits (to today, to the People
+ *     its holder looks after, to the records naming them). A call of a pack's tool carries that
+ *     pack's part's limits alone, so such a tool would read or change the other part's records
+ *     without its limit: the role is refused instead.
+ * `cos ext check`, install and upgrade run it over the pack with the packs beside it; a core test
+ * runs it over the release.
+ */
+export function rolePartProblems(packs: readonly RolePack[]): RolePartProblem[] {
+  const problems: RolePartProblem[] = [];
+  const declaring = (key: string) => packs.filter((p) => Object.hasOwn(p.roles ?? {}, key));
+  const keys = new Set(packs.flatMap((p) => Object.keys(p.roles ?? {})));
+  const labelOf = (pack: RolePack, key: string) => (pack.roles?.[key]?.label ?? "").trim();
+  for (const key of keys) {
+    const parts = declaring(key);
+    const labels = [...new Set(parts.map((p) => labelOf(p, key)))];
+    if (labels.length > 1) {
+      const message = `The role ${key} is one role across ${parts.map((p) => p.id).join(", ")}, but they label it ${labels.map((l) => `"${l}"`).join(" and ")}: give it one label (UI rule U13).`;
+      for (const p of parts) problems.push({ pack: p.id, path: `roles.${key}.label`, message });
+    }
+    for (const other of keys) {
+      if (other <= key) continue;
+      const theirs = declaring(other);
+      const shared = labels.filter((l) =>
+        theirs.some((p) => labelOf(p, other).toLowerCase() === l.toLowerCase()),
+      );
+      if (!shared.length) continue;
+      const message = `"${shared[0]}" names two different roles, ${key} (${parts.map((p) => p.id).join(", ")}) and ${other} (${theirs.map((p) => p.id).join(", ")}): give one of them another label, or both the same key if they are one role (UI rule U13).`;
+      for (const [k, ps] of [
+        [key, parts],
+        [other, theirs],
+      ] as const) {
+        for (const p of ps) problems.push({ pack: p.id, path: `roles.${k}.label`, message });
+      }
     }
   }
-  const problems: string[] = [];
-  const byLabel = new Map<string, string>();
-  for (const [key, declared] of byKey) {
-    const labels = [...new Set(declared.map((d) => d.label))];
-    if (labels.length > 1) {
-      problems.push(
-        `The role ${key} is one role across ${declared.map((d) => d.pack).join(", ")}, but they label it ${labels.map((l) => `"${l}"`).join(" and ")}: give it one label.`,
-      );
-    }
-    for (const label of labels) {
-      const normal = label.trim().toLowerCase();
-      const other = byLabel.get(normal);
-      if (other !== undefined && other !== key) {
-        problems.push(
-          `"${label}" names two different roles, ${other} and ${key}: give one of them another label, or both the same key if they are one role.`,
-        );
-      } else byLabel.set(normal, key);
+  for (const key of keys) {
+    const parts = declaring(key);
+    for (const limited of parts) {
+      const role = limited.roles?.[key];
+      const objects = new Set([
+        ...Object.keys(role?.today ?? {}),
+        ...Object.keys(role?.looksAfter ?? {}),
+        ...Object.keys(role?.mine ?? {}),
+      ]);
+      for (const other of parts) {
+        if (other.id === limited.id) continue;
+        const reached = [...(other.permissions?.read ?? []), ...(other.permissions?.write ?? [])];
+        for (const object of [...new Set(reached)].filter((o) => objects.has(o))) {
+          const message = `${other.id}'s tools may reach ${object}, which ${limited.id}'s part of the ${key} role limits: a call of ${other.id}'s tool carries ${other.id}'s part's limits alone, so a holder would reach ${object} past ${limited.id}'s limit. Give ${other.id}'s role another key, or take ${object} out of ${other.id}'s permissions.`;
+          problems.push({ pack: other.id, path: `roles.${key}`, message });
+          problems.push({ pack: limited.id, path: `roles.${key}`, message });
+        }
+      }
     }
   }
   return problems;

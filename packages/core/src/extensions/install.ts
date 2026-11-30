@@ -5,16 +5,17 @@
 
 import type { CoreDatabase } from "@composable-os/db";
 import { type ExtensionManifest, type ManifestIssue, validateManifest } from "@composable-os/sdk";
-import type { Kysely } from "kysely";
+import { type Kysely, sql } from "kysely";
 import { allowanceHostIssues } from "../allowance/check.ts";
 import { automationSyncStatements } from "../automations/registry.ts";
 import { calendarEntryHostIssues } from "../customers/calendar-entry-check.ts";
 import { dashboardSpecSchema } from "../dashboards/spec.ts";
-import { ConfigError, ValidationError } from "../errors.ts";
+import { ConfigError, ConflictError, ValidationError } from "../errors.ts";
 import { listObjects } from "../fields/index.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import type { HandlerContext } from "../operation.ts";
 import { schemaObjectNames } from "../operations/query.ts";
+import { type RolePack, rolePartProblems } from "../pack-roles.ts";
 import { CORE_PERMISSION_NAMESPACES } from "../principals.ts";
 import { followsHostIssues } from "../records/follows.ts";
 import { routineMailAvailableNotice } from "../routine-mail/index.ts";
@@ -205,6 +206,12 @@ export async function checkManifest(
       message: `The extension declares id "${manifest.id}" but is installed as "${id}"`,
     });
   }
+  // Its roles with the packs beside it (ADR 0990, review of #571): one label, one role, and no
+  // part whose tools reach what another part of the same role limits. Against what is installed
+  // and on here, and the packs `cos ext check` found beside it.
+  if (manifest && Object.keys(manifest.roles ?? {}).length && options.source !== "runtime") {
+    all.push(...(await roleIssues(db, manifest, options.peers ?? [])));
+  }
   if (!manifest || all.length) return { issues: all, manifest, plan: null };
   const plan = await planReconcile(db, manifest, { now });
   return { issues: plan.issues.map(fromReconcile), manifest, plan };
@@ -219,6 +226,45 @@ export interface CheckOptions {
    * core_extensions.
    */
   installed?: readonly string[];
+  /**
+   * Packs beside it to check its roles with (ADR 0990), as well as the installed ones:
+   * `cos ext check` passes its sibling packs that declare roles.
+   */
+  peers?: readonly RolePack[];
+}
+
+/** The pack's roles against the installed, active, shipped packs and `peers` (rolePartProblems). */
+async function roleIssues(
+  db: Kysely<CoreDatabase>,
+  manifest: ExtensionManifest,
+  peers: readonly RolePack[],
+): Promise<CheckIssue[]> {
+  const rows = await db
+    .selectFrom("core_extensions")
+    .select(["id", "manifest"])
+    .where("status", "=", "active")
+    .where("source", "=", "shipped")
+    .where("id", "<>", manifest.id)
+    .execute();
+  const installed = rows.flatMap((row): RolePack[] => {
+    try {
+      const parsed = JSON.parse(row.manifest) as RolePack;
+      return parsed.roles ? [{ ...parsed, id: row.id }] : [];
+    } catch {
+      return [];
+    }
+  });
+  const others = new Map<string, RolePack>();
+  for (const pack of [...installed, ...peers])
+    if (pack.id !== manifest.id) others.set(pack.id, pack);
+  return rolePartProblems([manifest, ...others.values()])
+    .filter((p) => p.pack === manifest.id)
+    .map((p) => ({
+      stage: "contract" as const,
+      code: "contract",
+      path: p.path,
+      message: p.message,
+    }));
 }
 
 /**
@@ -617,6 +663,52 @@ export interface InstallResult {
   changes: SchemaChange[];
   /** False when this exact commit was already the installed version (nothing changed). */
   changed: boolean;
+  /** The roles accounts already hold that this install adds a part to (ADR 0990). */
+  roleJoins: RoleJoin[];
+}
+
+/**
+ * A role this install adds a part to while accounts hold it (ADR 0990, review of #571): its
+ * holders get what the pack's part gives as soon as it is installed, with no admin act. A person
+ * installing it confirms each (`extension.install`'s `joins`).
+ */
+export interface RoleJoin {
+  key: string;
+  label: string;
+  /** Live accounts holding the role, in any pack's spelling. */
+  holders: number;
+}
+
+/** The roles `manifest` declares that the installed `previous` did not, and accounts hold. */
+async function roleJoinsOf(
+  db: Kysely<CoreDatabase>,
+  manifest: ExtensionManifest,
+  previous: { manifest: string; status: string } | undefined,
+): Promise<RoleJoin[]> {
+  let before: Record<string, unknown> = {};
+  try {
+    if (previous?.status === "active") {
+      before = (JSON.parse(previous.manifest) as { roles?: Record<string, unknown> }).roles ?? {};
+    }
+  } catch {
+    before = {};
+  }
+  const keys = Object.keys(manifest.roles ?? {}).filter((key) => !Object.hasOwn(before, key));
+  if (!keys.length) return [];
+  const rows = await db
+    .selectFrom("core_user")
+    .select(sql<string>`substr(pack_role, instr(pack_role, '.') + 1)`.as("key"))
+    .select((eb) => eb.fn.countAll<number>().as("holders"))
+    .where("kind", "=", "human")
+    .where("deactivated_at", "is", null)
+    .where("pack_role", "is not", null)
+    .groupBy("key")
+    .execute();
+  return keys.flatMap((key) => {
+    const holders = Number(rows.find((r) => r.key === key)?.holders ?? 0);
+    const label = manifest.roles?.[key]?.label ?? key;
+    return holders > 0 ? [{ key, label, holders }] : [];
+  });
 }
 
 function firstIssue(issues: CheckIssue[]): string {
@@ -645,6 +737,11 @@ export async function installExtension(
     source: "shipped" | "runtime";
     /** Allow a shipped extension to become a runtime one (an approved eject, ADR 0041). */
     eject?: boolean;
+    /**
+     * A person's install (`extension.install`): the role keys they confirmed this install adds
+     * a part to (ADR 0990). Absent: a deploy's own install, which a person already ran.
+     */
+    confirmedJoins?: readonly string[];
   },
 ): Promise<InstallResult> {
   const host = requireHost(ctx);
@@ -675,6 +772,21 @@ export async function installExtension(
   if (issues.length || !manifest || !plan) {
     throw new ValidationError(`${input.id} failed its check${firstIssue(issues)}`, { issues });
   }
+  const roleJoins = await roleJoinsOf(ctx.db, manifest, existing);
+  const unconfirmed = input.confirmedJoins
+    ? roleJoins.filter((j) => !input.confirmedJoins?.includes(j.key))
+    : [];
+  if (unconfirmed.length) {
+    throw new ConflictError(
+      unconfirmed
+        .map(
+          (j) =>
+            `Installing ${manifest.label ?? input.id} adds its part to the ${j.label} role, which ${j.holders} ${j.holders === 1 ? "account holds" : "accounts hold"}: ${j.holders === 1 ? "it gets" : "they get"} what ${manifest.label ?? input.id} gives a ${j.label.toLowerCase()} as soon as it is installed.`,
+        )
+        .join(" "),
+      { rule: "role_join", joins: unconfirmed },
+    );
+  }
   const unchanged =
     existing?.commit_oid === input.commit &&
     existing.status === "active" &&
@@ -687,6 +799,7 @@ export async function installExtension(
       source: input.source,
       changes: [],
       changed: false,
+      roleJoins: [],
     };
   }
 
@@ -798,6 +911,7 @@ export async function installExtension(
     source: input.source,
     changes: plan.changes,
     changed: true,
+    roleJoins,
   };
 }
 

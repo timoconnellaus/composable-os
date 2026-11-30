@@ -351,6 +351,8 @@ const installOutput = z.object({
   source: z.enum(["shipped", "runtime"]),
   changed: z.boolean(),
   changes: z.array(changeSchema),
+  /** The roles accounts hold that this install added a part to (ADR 0990). */
+  roleJoins: z.array(z.object({ key: z.string(), label: z.string(), holders: z.number() })),
 });
 
 export const extensionInstall = defineOperation({
@@ -360,9 +362,19 @@ export const extensionInstall = defineOperation({
     "extension's bundled source) to the extension workspace, checks it, reconciles its schema " +
     "(x_* tables and rec_* views) and makes the commit the live version, all or nothing. " +
     "Fails with the check's issues if it does not pass. Installing the current version again " +
-    "changes nothing.",
+    "changes nothing. A shipped pack that adds its part to a role accounts already hold (the " +
+    "coach: ADR 0990) is refused (conflict, details.rule role_join, details.joins) until it is " +
+    "called again with those roles' keys in `joins`: their holders get the pack's part at once.",
   input: z.union([
-    z.object({ id: extensionId, shipped: z.literal(true) }),
+    z.object({
+      id: extensionId,
+      shipped: z.literal(true),
+      joins: z
+        .array(z.string().max(40))
+        .max(20)
+        .default([])
+        .describe("Role keys the person confirmed this install adds a part to (ADR 0990)"),
+    }),
     z.object({
       id: extensionId,
       files: filesSchema,
@@ -382,7 +394,12 @@ export const extensionInstall = defineOperation({
         throw new NotFoundError("shipped extension", input.id);
       }
       const { commit } = await host.commitShipped(input.id);
-      return installExtension(ctx, { id: input.id, commit, source: "shipped" });
+      return installExtension(ctx, {
+        id: input.id,
+        commit,
+        source: "shipped",
+        confirmedJoins: input.joins,
+      });
     }
     const { commit } = await host.commit({
       id: input.id,
