@@ -1360,7 +1360,7 @@ describe("an event's own time zone", () => {
       expect(shown.timeZone).toBe("Asia/Bangkok");
       const text = eventTime(shown, { viewer: "Australia/Sydney", locale: "en-GB" });
       expect(text).toContain("2 Mar 2027");
-      expect(text).toContain("06:30");
+      expect(text).toContain("6:30 am");
       expect(text).toContain("(Bangkok time)");
       expect(eventDay(shown)).toBe("2027-03-02");
       // The emails say Bangkok's day and time, and the zone.
