@@ -46,7 +46,10 @@ pnpm dev          # cos-app on http://localhost:5173, with cos-runner and local 
 ```
 
 `pnpm dev` creates `apps/*/.dev.vars` from the examples on first run and applies migrations to the
-local database. Sign up at `/sign-in` (open locally), and see `/status` for health.
+local database. Sign up at `/sign-in` (open locally), and see `/status` for health. For a
+lived-in app, load the demo gym from Settings → Your business → General (a few minutes; Clear
+removes it): local development is a test environment (`COS_TEST_ENVIRONMENT` in `.dev.vars`),
+where demo data may be loaded.
 
 | Command | What it does |
 | --- | --- |
