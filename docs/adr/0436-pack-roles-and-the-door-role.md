@@ -240,3 +240,8 @@ installed, active, shipped pack declares holds nothing. An admin is offered one 
   decision: under Members a coach finds anyone by name with the basics). A reviewed reach, held
   by the pipeline (`PACK_ROLE_PEOPLE`); tested in `apps/runner/test/programs-coach.test.ts` and
   `packages/core/test/pack-roles-by-key.test.ts` (a role without it, the door, is refused).
+
+## Amendment, 2026-12-01 (stage 79 step 12)
+- **A role may make or change some records itself**, under a limit the host holds
+  ([ADR 1001](1001-a-pack-role-that-makes-or-changes-records-itself.md)): until then a pack role's
+  every write was a tool's.

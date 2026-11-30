@@ -12,16 +12,17 @@ A tool with no permission of its own is held by admins and members as any tool i
 
 | Permission | Tools | Restricted | Grantable | Roles holding it | What a grant gives |
 | --- | --- | --- | --- | --- | --- |
+| `programs:assign` | [assign](/packs/programs/tools/#assign) |   |   | `programs.coach` |   |
 | `programs:coach` | [today](/packs/programs/tools/#today), [sessionGet](/packs/programs/tools/#sessionget), [logAdd](/packs/programs/tools/#logadd), [logRemove](/packs/programs/tools/#logremove), [logUpdate](/packs/programs/tools/#logupdate), [sessionComplete](/packs/programs/tools/#sessioncomplete), [history](/packs/programs/tools/#history), [progress](/packs/programs/tools/#progress) |   |   | `programs.coach` |   |
 
 ## Roles
 
 ### Coach (`programs.coach`)
 
-Clients: sees the clients they coach (an active program naming them their coach), their sessions, sets, history and progress, and logs sets and marks sessions for them; no other clients, programs or assigning.
+Clients: sees the clients they coach (an active program naming them their coach), their sessions, sets, history and progress, and logs sets and marks sessions for them; builds client programs for them and assigns them, and adds to the exercise bank; no other clients, class programs or other coaches' programs.
 
 |  |  |
 | --- | --- |
-| Permissions | `programs:coach` |
-| Reads | `programs.assignment`, `programs.session` |
+| Permissions | `programs:coach`, `programs:assign` |
+| Reads | `programs.assignment`, `programs.session`, `programs.exercise` |
 | Only the People its holder looks after | `programs.assignment`, `programs.session`, `programs.log` |

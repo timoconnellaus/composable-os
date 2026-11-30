@@ -4,7 +4,7 @@ description: "The exercise bank (stage 41): browse and search the gym's exercise
 editUrl: false
 ---
 
-The exercise bank (stage 41): browse and search the gym's exercises, add one, and edit one with its easier and harder versions. Built on the web base layer. What an exercise may hold is the host's (a refused save shows its words); this edits the fields.
+The exercise bank (stage 41): browse and search the gym's exercises, add one, and edit one with its easier and harder versions. Built on the web base layer. What an exercise may hold is the host's (a refused save shows its words); this edits the fields. Adding and editing are offered as the host says this person may (`access.mine`, ADR 1001): a coach adds, and edits nothing.
 
 <img class="cos-screen" src="/screens/programs-bank.png" alt="programs-bank, drawn with dummy data" width="880" height="1519" loading="lazy" decoding="async" />
 
@@ -26,5 +26,6 @@ Through its hooks; the host decides what each caller may do.
 - [`record.list`](/reference/operations/record/#recordlist)
 - [`record.create`](/reference/operations/record/#recordcreate)
 - [`record.update`](/reference/operations/record/#recordupdate)
+- [`access.mine`](/reference/operations/access/#accessmine)
 
 Source: [packs/programs/blocks/programs-bank](https://github.com/timoconnellaus/composable-os/tree/main/packs/programs/blocks/programs-bank).

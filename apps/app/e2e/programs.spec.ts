@@ -5,7 +5,7 @@
 // as a client app would. In local dev Programs is the org's own extension (scripts/dev-setup.mjs),
 // installed by an admin here as a product that lists the pack would have it.
 import { type APIRequestContext, expect, type Page, type Route, test } from "@playwright/test";
-import { open, staffAccount, unique } from "./helpers.ts";
+import { open, openPlace, placeTabs, staffAccount, unique, watchRefusals } from "./helpers.ts";
 import {
   addFakeResource,
   connectFake,
@@ -148,6 +148,108 @@ test("a coach builds a program, publishes it and assigns it", async ({ page }) =
   const form = page.getByRole("dialog");
   await expect(form.getByLabel("Name")).toBeVisible();
   await expect(form.getByLabel("Key", { exact: true })).toHaveCount(0);
+});
+
+// Stage 79 step 12 (ADR 1001): a coach (the coach role, nothing else) builds a program for a
+// client they look after in the admin's Programs, and adds to the exercise bank. The host decides
+// what they may do and the screens offer only that (U3): no draft or import, no editing the bank,
+// no other coach's program or class program in their list, and no call of theirs is refused.
+test("a coach builds a program for their client, publishes and assigns it, and adds to the bank", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(180_000);
+  const bank = await setUp(page);
+  const rowName = (
+    await op<{ values: { name: string } }>(page.request, "record.get", {
+      object: "programs.exercise",
+      id: bank.row,
+    })
+  ).values.name;
+  const clientName = unique("Client ");
+  const client = await op<{ id: string }>(page.request, "person.create", { givenName: clientName });
+  const coach = await staffAccount(browser, page, baseURL ?? "", unique("Coach "), {
+    packRole: "programs.coach",
+  });
+  // The client is the coach's: an assignment of a program naming the coach.
+  const first = await op<{ id: string }>(page.request, "record.create", {
+    object: "programs.program",
+    values: {
+      title: unique("Starter "),
+      kind: "client",
+      layout: { weeks: [{ sessions: [] }] },
+    },
+  });
+  await op(page.request, "record.publish", { object: "programs.program", id: first.id });
+  const assigned = await op<{ assignmentId: string }>(page.request, "x.programs.assign", {
+    programId: first.id,
+    personId: client.id,
+    startDate: "2028-01-03",
+  });
+  await op(page.request, "record.update", {
+    object: "programs.assignment",
+    id: assigned.assignmentId,
+    values: { coach: coach.id },
+  });
+  const classTitle = unique("Class block ");
+  await op(page.request, "record.create", {
+    object: "programs.program",
+    values: { title: classTitle, kind: "class", layout: { weeks: [{ sessions: [] }] } },
+  });
+  try {
+    const watch = watchRefusals(coach.page);
+    await open(coach.page, "/");
+    // Programs is in their menu, holding the bank and the builder.
+    await openPlace(coach.page, "programs");
+    await expect(placeTabs(coach.page)).toHaveText(["Exercise bank", "Program builder"]);
+
+    // The bank: they add an exercise, and edit none (no exercise opens for editing).
+    await openPlace(coach.page, "programs", "Exercise bank");
+    const bankScreen = coach.page.getByTestId("exercise-bank");
+    await expect(bankScreen.getByText(rowName)).toBeVisible();
+    await expect(bankScreen.getByRole("button", { name: rowName })).toHaveCount(0);
+    await bankScreen.getByRole("button", { name: "Add exercise" }).click();
+    const added = unique("Wall walk ");
+    await bankScreen.getByLabel("Name").fill(added);
+    await bankScreen.getByRole("button", { name: "Save" }).click();
+    await expect(bankScreen.getByText(added)).toBeVisible();
+
+    // The builder: their client's program is listed, a class program is not; no draft or import.
+    await openPlace(coach.page, "programs", "Program builder");
+    const programs = coach.page.getByRole("list", { name: "Programs" });
+    await expect(programs).toContainText("Starter");
+    await expect(programs).not.toContainText(classTitle);
+    await expect(coach.page.getByRole("button", { name: "Draft from the bank" })).toHaveCount(0);
+    await expect(coach.page.getByRole("button", { name: "Import" })).toHaveCount(0);
+    // A new client program, built, published and assigned to their client.
+    await coach.page.getByLabel("New program title").fill(unique("Coach block "));
+    await coach.page.getByRole("button", { name: "Start a program" }).click();
+    const builder = coach.page.getByTestId("program-builder");
+    await expect(builder).toBeVisible();
+    await builder.getByRole("button", { name: "Add session" }).click();
+    await builder.getByRole("button", { name: "Add block" }).click();
+    await builder.getByLabel("Add an item to block A").fill(rowName);
+    await builder.getByRole("button", { name: rowName }).click();
+    await expect(builder.getByTestId("save-status")).toHaveAttribute("data-state", "saved", {
+      timeout: 15_000,
+    });
+    await builder.getByRole("button", { name: "Publish", exact: true }).click();
+    await expect(builder.getByTestId("publish-said")).toHaveText("Published as version 1.");
+    // A client program is for a person: no class type is offered.
+    await expect(builder.getByLabel("Or a class type")).toHaveCount(0);
+    await builder.getByLabel("A client").fill(clientName.slice(0, 12));
+    await builder.getByRole("button", { name: clientName }).click();
+    await builder.getByLabel("Starts").fill("2028-02-07");
+    await builder.getByRole("button", { name: "Assign the published version" }).click();
+    await expect(builder.getByTestId("assign-said")).toContainText(
+      "Assigned version 1: 1 sessions",
+    );
+    await watch.settled();
+    expect(watch.refused).toEqual([]);
+  } finally {
+    await coach.context.close();
+  }
 });
 
 test("a client signs in, logs a session and corrects it in their history", async ({

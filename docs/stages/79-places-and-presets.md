@@ -269,13 +269,13 @@ Spec agreed (owner, 2026-11-30). Each build step changes its own line here (CONT
   categories, routine email, duplicate rules) are Your business entries under the place each
   suggests. Left: S4's links from each place's screens to their set-up (stage 80)
 
-- **Step 12** — in progress — branch `timoconnellaus/stage-79-step-12-coach` — Part A built (PR #595): the coach's menu and its reach, but for
-  Programs: the small shell draws `places.mine`; Bookings' coach reads every day's classes and
-  lists and ticks only today's (`today` with `only: "changes"`), books someone in and finds anyone
-  by name with the basics (`people: "basics"`: `person.find`, `person.basics`); Rostering gives the
-  coach their own shifts. Dated notes on ADRs 0436, 0553, 0600, 0660, 0990 and 1000. No migration.
-  Left: Programs for a coach (building client programs, adding to the bank), a reach of its own
-  with ADR 1001
+- **Step 12** — in progress — branch `timoconnellaus/stage-79-step-12-programs` — The coach's menu and its reach: the
+  small shell draws `places.mine` (the preset's coach menu whole); Bookings' coach reads every
+  day's classes and lists and ticks only today's, books someone in and finds anyone by name with
+  the basics; Rostering gives the coach their own shifts; a coach makes client programs and
+  changes, publishes and assigns those they made or that a client they look after has, and adds to
+  the exercise bank (`RoleSpec.writes`, `access.mine`, ADR 1001). Dated notes on ADRs 0436, 0553,
+  0600, 0660, 0889, 0990 and 1000. No migration
 
 - **Step 13** — not built — needs: step 5, an owner decision — A client's own words for places and tabs
 

@@ -243,7 +243,9 @@ export async function holdRoleLooksAfter(
     return;
   }
   if (operation === "record.createMany") {
-    const records = Array.isArray(record.records) ? (record.records as Record<string, unknown>[]) : [];
+    const records = Array.isArray(record.records)
+      ? (record.records as Record<string, unknown>[])
+      : [];
     for (const one of records) {
       if (!(await looksAfterPerson(db, limit, one?.[relation]))) {
         throw new NotFoundError("person", String(one?.[relation] ?? ""));
