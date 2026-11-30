@@ -10,6 +10,13 @@ import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
 import { Label } from "@composable-os/ui/components/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@composable-os/ui/components/select";
 import { Textarea } from "@composable-os/ui/components/textarea";
 import { cn } from "@composable-os/ui/lib/utils";
 import { useQueryClient } from "@tanstack/react-query";
@@ -429,22 +436,26 @@ function MappingStep({
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <select
-                    id={id}
-                    aria-label={`Field for column ${column}`}
+                  <Select
                     value={value}
-                    onChange={(event) =>
-                      onChange({ ...mapping, [column]: event.target.value || null })
-                    }
-                    className="h-9 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-sm"
+                    onValueChange={(next) => onChange({ ...mapping, [column]: next || null })}
+                    none="Ignore"
                   >
-                    <option value={IGNORE}>Ignore</option>
-                    {fields.map((field) => (
-                      <option key={field.name} value={field.name}>
-                        {field.label}
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger
+                      id={id}
+                      aria-label={`Field for column ${column}`}
+                      className="min-w-0 flex-1"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {fields.map((field) => (
+                        <SelectItem key={field.name} value={field.name}>
+                          {field.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   {suggested && suggested === value && (
                     <Badge variant="secondary" title="Suggested from the header">
                       Suggested
@@ -614,18 +625,25 @@ function ReviewStep({
                     )}
                     <td className="px-3 py-2">
                       {r.options.length > 1 ? (
-                        <select
-                          aria-label={`Row ${r.row} decision`}
+                        <Select
                           value={action}
-                          onChange={(event) => onOverride(r.row, event.target.value as Action)}
-                          className="h-8 w-full rounded-md border border-input bg-background px-1.5 text-sm"
+                          onValueChange={(value) => onOverride(r.row, value as Action)}
                         >
-                          {r.options.map((option) => (
-                            <option key={option} value={option}>
-                              {ACTION_LABEL[option]}
-                            </option>
-                          ))}
-                        </select>
+                          <SelectTrigger
+                            aria-label={`Row ${r.row} decision`}
+                            size="sm"
+                            className="w-full"
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {r.options.map((option) => (
+                              <SelectItem key={option} value={option}>
+                                {ACTION_LABEL[option]}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       ) : (
                         <Badge variant={ACTION_BADGE[action]} aria-label={`Row ${r.row} decision`}>
                           {ACTION_LABEL[action]}

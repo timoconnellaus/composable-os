@@ -22,7 +22,7 @@ Each drawn with dummy data.
 
 Web. The course builder (stage 42), a staff block in the company's web app: sections and lessons in order (moved by buttons, so by keyboard too), each lesson's kind, video from the media library, session from a published Programs program, text, preview flag and minutes; save, then publish. [The block](/reference/blocks/courses-builder/).
 
-<img class="cos-screen" src="/screens/courses-builder.png" alt="courses-builder, drawn with dummy data" width="880" height="1495" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/courses-builder.png" alt="courses-builder, drawn with dummy data" width="880" height="1580" loading="lazy" decoding="async" />
 
 ### courses-catalogue
 

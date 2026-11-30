@@ -1,0 +1,17 @@
+{
+  "name": "ui-toggle",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "toggle.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-utils"
+  ],
+  "packages": {
+    "class-variance-authority": "0.7.1",
+    "radix-ui": "1.8.1"
+  }
+}

@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [rostering](/packs/rostering/screens/) |
 | Add it | `cos add rostering-patterns` |
 | Files | `patterns.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-select](/reference/blocks/ui-select/) |
 | Packages | `@composable-os/pack-rostering` |
 
 ## Operations it calls

@@ -106,10 +106,26 @@ A block is a screen, or part of one, for a pack or the base layer, in a web or a
 | [ticketing-native-scanner](/reference/blocks/ticketing-native-scanner/) | native | [ticketing](/packs/ticketing/) | The door scanner, for the staff app (stage 27): the camera reads a code, the host checks it in, and the screen says clearly let in or not and why, with a haptic, and counts who was let in on this device. |
 | [ticketing-native-ticket](/reference/blocks/ticketing-native-ticket/) | native | [ticketing](/packs/ticketing/) | One ticket with its code, for the mobile app (stage 27): a QR carrying the code alone, large on a white card, with the screen at full brightness while it is shown and as it was afterwards. |
 | [ticketing-order](/reference/blocks/ticketing-order/) | web | [ticketing](/packs/ticketing/) | The page the buyer comes back to from the payment provider (stage 27). |
+| [ui-alert-dialog](/reference/blocks/ui-alert-dialog/) | web | base layer |   |
+| [ui-badge](/reference/blocks/ui-badge/) | web | base layer |   |
 | [ui-button](/reference/blocks/ui-button/) | web | base layer |   |
 | [ui-card](/reference/blocks/ui-card/) | web | base layer |   |
+| [ui-checkbox](/reference/blocks/ui-checkbox/) | web | base layer |   |
+| [ui-empty](/reference/blocks/ui-empty/) | web | base layer |   |
+| [ui-field](/reference/blocks/ui-field/) | web | base layer |   |
 | [ui-input](/reference/blocks/ui-input/) | web | base layer |   |
+| [ui-item](/reference/blocks/ui-item/) | web | base layer |   |
 | [ui-label](/reference/blocks/ui-label/) | web | base layer |   |
+| [ui-radio-group](/reference/blocks/ui-radio-group/) | web | base layer |   |
+| [ui-select](/reference/blocks/ui-select/) | web | base layer |   |
+| [ui-separator](/reference/blocks/ui-separator/) | web | base layer |   |
+| [ui-skeleton](/reference/blocks/ui-skeleton/) | web | base layer |   |
+| [ui-switch](/reference/blocks/ui-switch/) | web | base layer |   |
+| [ui-table](/reference/blocks/ui-table/) | web | base layer |   |
+| [ui-tabs](/reference/blocks/ui-tabs/) | web | base layer |   |
+| [ui-textarea](/reference/blocks/ui-textarea/) | web | base layer |   |
+| [ui-toggle](/reference/blocks/ui-toggle/) | web | base layer |   |
+| [ui-toggle-group](/reference/blocks/ui-toggle-group/) | web | base layer |   |
 | [ui-utils](/reference/blocks/ui-utils/) | web | base layer |   |
 | [web-account](/reference/blocks/web-account/) | web | base layer | My account (stage 48), for the web: the signed-in customer's own area, one page of sections. |
 | [web-account-attention](/reference/blocks/web-account-attention/) | web | base layer | Needs your attention (stage 48), for the web: the top of My account. |

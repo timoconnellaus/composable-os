@@ -10,6 +10,13 @@ import { useEffect, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { Label } from "../ui-label/label.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
 
 const KINDS: { value: LessonKind; label: string }[] = [
   { value: "video", label: "Video" },
@@ -158,50 +165,63 @@ export function CourseBuilder({
                   Free preview
                 </label>
                 {lesson.kind === "video" || lesson.kind === "session" ? (
-                  <label className="grid gap-1 text-sm">
-                    {lesson.kind === "video" ? "Video" : "Video to follow along to (optional)"}
-                    <select
+                  <div className="grid gap-1 text-sm">
+                    <label htmlFor={`lesson-video-${lesson.key}`}>
+                      {lesson.kind === "video" ? "Video" : "Video to follow along to (optional)"}
+                    </label>
+                    <Select
                       value={("video" in lesson && lesson.video?.media) || ""}
-                      onChange={(e) =>
+                      onValueChange={(value) =>
                         setOutline(
                           outlineEdits.updateLesson(outline, lesson.key, {
-                            video: e.target.value ? { media: e.target.value } : undefined,
+                            video: value ? { media: value } : undefined,
                           }),
                         )
                       }
+                      none="No video"
                     >
-                      <option value="">Choose a ready video</option>
-                      {(videos.data?.items ?? []).map((v) => (
-                        <option key={v.id} value={v.id}>
-                          {String(v.values.name ?? v.id)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                      <SelectTrigger id={`lesson-video-${lesson.key}`}>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(videos.data?.items ?? []).map((v) => (
+                          <SelectItem key={v.id} value={v.id}>
+                            {String(v.values.name ?? v.id)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 ) : null}
                 {lesson.kind === "session" ? (
-                  <label className="grid gap-1 text-sm">
-                    Program (week 1, first session)
-                    <select
+                  <div className="grid gap-1 text-sm">
+                    <label htmlFor={`lesson-program-${lesson.key}`}>
+                      Program (week 1, first session)
+                    </label>
+                    <Select
                       value={("program" in lesson && lesson.program) || ""}
-                      onChange={(e) =>
+                      onValueChange={(value) =>
                         setOutline(
                           outlineEdits.updateLesson(outline, lesson.key, {
-                            program: e.target.value,
+                            program: value,
                             week: 1,
                             session: 0,
                           }),
                         )
                       }
                     >
-                      <option value="">Choose a published program</option>
-                      {(programs.data?.items ?? []).map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {String(p.values.title ?? p.title ?? p.id)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                      <SelectTrigger id={`lesson-program-${lesson.key}`}>
+                        <SelectValue placeholder="Choose a published program" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {(programs.data?.items ?? []).map((p) => (
+                          <SelectItem key={p.id} value={p.id}>
+                            {String(p.values.title ?? p.title ?? p.id)}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 ) : null}
               </li>
             ))}

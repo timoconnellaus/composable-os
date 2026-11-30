@@ -19,7 +19,15 @@ import {
   type Page,
   test,
 } from "@playwright/test";
-import { daytimeZone, open, openScreen, staffAccount, unique, watchRefusals } from "./helpers.ts";
+import {
+  choose,
+  daytimeZone,
+  open,
+  openScreen,
+  staffAccount,
+  unique,
+  watchRefusals,
+} from "./helpers.ts";
 import {
   addFakeResource,
   connectFake,
@@ -247,7 +255,7 @@ test("staff book a walk-in into a class only staff book, paid at the desk", asyn
   await expect(desk.getByText(klass.name).first()).toBeVisible();
   await expect(desk.getByText(/booked by staff/).first()).toBeVisible();
   const form = desk.getByRole("form", { name: "Book someone in" });
-  await form.getByLabel("Class").selectOption(klass.id);
+  await choose(form.getByLabel("Class"), new RegExp(klass.name));
   const given = unique("Walk");
   await form.getByLabel(/Given name/).fill(given);
   await expect(form.getByLabel(/Paid at the desk/)).toBeChecked();
@@ -519,7 +527,7 @@ test("staff link a parent to their child, and the parent books the child a class
     const memberPage = await member.newPage();
     await memberPage.goto(block("bookings-timetable", "Timetable"));
     const timetable = memberPage.getByRole("region", { name: "Timetable" });
-    await timetable.getByLabel("Booking for").selectOption({ label: childName });
+    await choose(timetable.getByLabel("Booking for"), childName);
     await timetable.getByRole("button", { name: `Book ${klass.name}` }).click();
     await expect(timetable.getByRole("status")).toContainText(
       `Booked for ${childName}: ${klass.name}`,
@@ -536,7 +544,7 @@ test("staff link a parent to their child, and the parent books the child a class
     ]);
     // Seen as the child's: Cancel shows for the child, Book for the parent themselves.
     await expect(timetable.getByRole("button", { name: `Cancel ${klass.name}` })).toBeVisible();
-    await timetable.getByLabel("Booking for").selectOption({ label: "Me" });
+    await choose(timetable.getByLabel("Booking for"), "Me", { exact: true });
     await expect(timetable.getByRole("button", { name: `Book ${klass.name}` })).toBeVisible();
     // A cancel the parent starts for themselves is not carried over to the child's booking of
     // the same class: switching whom they book for asks again.
@@ -548,7 +556,7 @@ test("staff link a parent to their child, and the parent books the child a class
     await expect(timetable.getByRole("status")).toContainText(`Booked: ${klass.name}`);
     await timetable.getByRole("button", { name: `Cancel ${klass.name}` }).click();
     await expect(timetable.getByRole("button", { name: "Confirm cancel" })).toBeVisible();
-    await timetable.getByLabel("Booking for").selectOption({ label: childName });
+    await choose(timetable.getByLabel("Booking for"), childName);
     await expect(timetable.getByRole("button", { name: `Cancel ${klass.name}` })).toBeVisible();
     await expect(timetable.getByRole("button", { name: "Confirm cancel" })).toHaveCount(0);
     await member.close();
@@ -632,7 +640,7 @@ test("an admin gives a coach the desk, and the coach books a walk-in", async ({
   const front = screen.getByRole("region", { name: "Front desk" });
   await expect(front.getByText(klass.name).first()).toBeVisible();
   const form = front.getByRole("form", { name: "Book someone in" });
-  await form.getByLabel("Class").selectOption(klass.id);
+  await choose(form.getByLabel("Class"), new RegExp(klass.name));
   await form.getByLabel(/Given name/).fill(unique("Walk"));
   await expect(form.getByLabel(/Paid at the desk/)).toBeChecked();
   await form.getByRole("button", { name: "Book walk-in" }).click();

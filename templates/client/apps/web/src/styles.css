@@ -1,6 +1,8 @@
 /* The web app's look: Tailwind v4 and the tokens the web blocks (ui-*, web-sign-in) are styled
    with. Brand the app by changing these values; the blocks follow. */
 @import "tailwindcss";
+/* The opening and closing of a list or panel (ui-select). */
+@import "tw-animate-css";
 
 :root {
   --radius: 0.625rem;
@@ -8,6 +10,9 @@
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
+  /* A panel drawn over the page: a select's list. */
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
   --primary: oklch(0.205 0 0);
   --primary-foreground: oklch(0.985 0 0);
   --secondary: oklch(0.97 0 0);
@@ -30,6 +35,8 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);

@@ -46,3 +46,8 @@ literal values, so "my" and "this month" could not be saved.
   KPI: a list filter cannot express "no activity since", so a count would have no exact list.
 - Dashboard and view declarations are read from installed manifests on each `dashboard.*` /
   `view.list` call (one small indexed read of `core_extensions`).
+
+> **Note, 2026-11-30 (stage 79 step 8, ADR 1000).** A shipped dashboard's `home: true` no longer
+> decides what the admin opens on: `/` is Today for every account. The flag is still accepted and
+> still answers `dashboard.home`, which no screen reads. Sales overview is opened from
+> `/dashboards`.

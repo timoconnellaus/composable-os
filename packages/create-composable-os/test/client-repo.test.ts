@@ -1513,6 +1513,63 @@ describe("blocks (criterion 10)", () => {
     expect(wiring()).toContain('key: "courses.courses"');
   });
 
+  // Issue #577: the dropdown became a shared part (ui-select, ADR 0424 as amended 2026-11-30). An
+  // app holding a block copied before that is told the block changed and what it now depends on,
+  // and adding it says what to install. Its copies and its styles.css are never changed.
+  it("cos upgrade over a block copied before the shared select names ui-select; cos add ui-select says what to install", async () => {
+    await publish("1.0.0", (files) => {
+      const block = JSON.parse(files["blocks/web-note-composer/block.json"] as string);
+      block.dependsOn = block.dependsOn.filter((d: string) => d !== "ui-select");
+      files["blocks/web-note-composer/block.json"] = JSON.stringify(block);
+      files["blocks/web-note-composer/note-composer.tsx"] = "export const NoteComposer = null;\n";
+      for (const path of Object.keys(files)) {
+        if (path.startsWith("blocks/ui-select/")) delete files[path];
+      }
+    });
+    await publish("1.1.0");
+    const dir = await created();
+    expect((await cos("add", "web-note-composer")).code).toBe(0);
+    const blocks = join(dir, "apps", "web", "src", "blocks");
+    expect(existsSync(join(blocks, "ui-select"))).toBe(false);
+
+    const upgraded = await cos("upgrade", "--version", "1.1.0");
+    expect(upgraded.code, upgraded.output).toBe(0);
+    expect(upgraded.output).toContain("Copied blocks that changed upstream in 1.1.0");
+    expect(upgraded.output).toMatch(
+      /web-note-composer: .*now depends on ui-select \(cos add ui-select\)/,
+    );
+    // The copy is the client's: untouched, and nothing copied for it.
+    expect(readFileSync(join(blocks, "web-note-composer", "note-composer.tsx"), "utf8")).toBe(
+      "export const NoteComposer = null;\n",
+    );
+    expect(existsSync(join(blocks, "ui-select"))).toBe(false);
+
+    const added = await cos("add", "ui-select");
+    expect(added.code, added.output).toBe(0);
+    expect(readFileSync(join(blocks, "ui-select", "select.tsx"), "utf8")).toContain(
+      'from "../ui-utils/utils.ts"',
+    );
+    // The select is drawn with lucide's icons, which no earlier base-layer block needed.
+    expect(added.output).toMatch(/pnpm add .*lucide-react@/);
+  });
+
+  it("cos add of a base-layer part copies the parts it is built on (issue #577)", async () => {
+    await publish("1.0.0");
+    const dir = await created();
+    const added = await cos("add", "ui-field");
+    expect(added.code, added.output).toBe(0);
+    expect((await cos("add", "ui-toggle-group")).code).toBe(0);
+    expect(Object.keys(JSON.parse(read(dir, "blocks.lock.json"))).sort()).toEqual([
+      "ui-field",
+      "ui-label",
+      "ui-separator",
+      "ui-toggle",
+      "ui-toggle-group",
+      "ui-utils",
+    ]);
+    expect(added.output).toMatch(/pnpm add .*class-variance-authority@/);
+  });
+
   // The review of #467, F1: a section's declared export changed (Courses' `MyCourses` became
   // `MyCoursesSection`, and the block gained a dependency); an app holding the older copy must
   // still compile after cos upgrade, and be told which block is out of date.

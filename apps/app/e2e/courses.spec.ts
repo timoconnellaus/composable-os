@@ -16,7 +16,7 @@ import {
   request as playwrightRequest,
   test,
 } from "@playwright/test";
-import { open, unique } from "./helpers.ts";
+import { choose, open, unique } from "./helpers.ts";
 import {
   addFakeResource,
   connectFake,
@@ -51,7 +51,7 @@ const here = (url: string, baseURL: string) => {
 };
 
 /** Both packs on, the payments fake bound, and a ready video in the library. */
-async function setUp(page: Page, baseURL: string): Promise<{ video: string }> {
+async function setUp(page: Page, baseURL: string): Promise<{ video: string; videoName: string }> {
   for (const id of ["bookings", "programs", "content", "courses"]) {
     await op(page.request, "extension.install", { id, shipped: true }, false);
   }
@@ -79,11 +79,12 @@ async function setUp(page: Page, baseURL: string): Promise<{ video: string }> {
     url: "payments://merchant/fake",
   });
   // A video, sent to the (fake) Stream as the admin's picker sends it.
+  const videoName = `${unique("wrists-")}.mp4`;
   const asked = await op<{ item: { id: string }; upload: { url: string } }>(
     page.request,
     "media.videoUpload",
     {
-      name: unique("wrists-") + ".mp4",
+      name: videoName,
       bytes: 2048,
     },
   );
@@ -95,12 +96,12 @@ async function setUp(page: Page, baseURL: string): Promise<{ video: string }> {
     id: asked.item.id,
   });
   expect(ready.state).toBe("ready");
-  return { video: asked.item.id };
+  return { video: asked.item.id, videoName };
 }
 
 test("staff build and publish a course with a video", async ({ page, baseURL }) => {
   test.setTimeout(180_000);
-  const { video } = await setUp(page, baseURL ?? "");
+  const { video, videoName } = await setUp(page, baseURL ?? "");
   const title = unique("Handstands ");
   const course = await op<{ id: string }>(page.request, "record.create", {
     object: "courses.course",
@@ -112,7 +113,7 @@ test("staff build and publish a course with a video", async ({ page, baseURL }) 
   await builder.getByRole("button", { name: "Add section" }).click();
   await builder.getByRole("button", { name: "Add video" }).click();
   await builder.getByLabel("Lesson title").fill("Wrist prep");
-  await builder.getByRole("combobox").first().selectOption(video);
+  await choose(builder.getByLabel("Video"), videoName);
   await builder.getByRole("button", { name: "Publish" }).click();
   await expect(builder.getByRole("status")).toHaveText("Published");
 

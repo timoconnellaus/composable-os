@@ -8,7 +8,11 @@
 //
 // The primitives under them are Radix (radix-ui), as in packages/ui; blocks are written against
 // the styled layer, so a later move to Base UI changes these files and not the blocks above them.
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+//
+// packages/ui is the only source: a component a block needs is added to COMPONENTS here, never
+// written in blocks/. What each block depends on and the npm packages it needs are read from its
+// imports, and --check also fails on a blocks/ui-* folder this does not write.
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -18,13 +22,74 @@ const uiPackage = JSON.parse(
   readFileSync(join(here, "..", "packages", "ui", "package.json"), "utf8"),
 );
 
-/** The components in the base layer, and the npm packages each needs. */
-const COMPONENTS = {
-  button: ["class-variance-authority", "radix-ui"],
-  input: [],
-  label: ["radix-ui"],
-  card: [],
-};
+/** The components of packages/ui that are in the base layer: `ui-<name>` each. */
+export const COMPONENTS = [
+  "alert-dialog",
+  "badge",
+  "button",
+  "card",
+  "checkbox",
+  "empty",
+  "field",
+  "input",
+  "item",
+  "label",
+  "radio-group",
+  "select",
+  "separator",
+  "skeleton",
+  "switch",
+  "table",
+  "tabs",
+  "textarea",
+  "toggle",
+  "toggle-group",
+];
+
+/** What the app has that a block never imports: a client app has its own. */
+const PROVIDED = new Set(["react", "react-dom"]);
+
+const IMPORT = /(\bfrom\s+|\bimport\s+)"([^"]+)"/g;
+
+/** The npm package a bare import names: `radix-ui`, `@scope/name`. */
+const packageOf = (specifier) =>
+  specifier
+    .split("/")
+    .slice(0, specifier.startsWith("@") ? 2 : 1)
+    .join("/");
+
+/**
+ * One file of packages/ui as a block's: its imports of packages/ui pointed at the blocks beside
+ * it, with the blocks it depends on and the npm packages it needs, read from those imports.
+ */
+export function asBlock(source, { components = COMPONENTS, versions = uiPackage.dependencies }) {
+  const dependsOn = new Set();
+  const packages = new Set();
+  const text = source.replace(IMPORT, (whole, keyword, specifier) => {
+    if (specifier === "@composable-os/ui/lib/utils") {
+      dependsOn.add("ui-utils");
+      return `${keyword}"../ui-utils/utils.ts"`;
+    }
+    const component = /^@composable-os\/ui\/components\/([a-z-]+)$/.exec(specifier)?.[1];
+    if (component) {
+      if (!components.includes(component))
+        throw new Error(
+          `imports ${specifier}, which is not in the base layer: add it to COMPONENTS`,
+        );
+      dependsOn.add(`ui-${component}`);
+      return `${keyword}"../ui-${component}/${component}.tsx"`;
+    }
+    if (specifier.startsWith("@composable-os/") || specifier.startsWith("."))
+      throw new Error(`imports ${specifier}, which a client app does not have`);
+    const name = packageOf(specifier);
+    if (!PROVIDED.has(name)) {
+      if (!versions[name]) throw new Error(`imports ${name}, which packages/ui does not depend on`);
+      packages.add(name);
+    }
+    return whole;
+  });
+  return { text, dependsOn: [...dependsOn].sort(), packages: [...packages].sort() };
+}
 
 function block(name, files, packages, dependsOn) {
   return `${JSON.stringify(
@@ -44,17 +109,29 @@ function block(name, files, packages, dependsOn) {
 
 export function webBase() {
   const out = new Map();
-  out.set("ui-utils/utils.ts", readFileSync(join(ui, "lib", "utils.ts"), "utf8"));
-  out.set("ui-utils/block.json", block("ui-utils", ["utils.ts"], ["clsx", "tailwind-merge"], []));
-  for (const [name, packages] of Object.entries(COMPONENTS)) {
-    const source = readFileSync(join(ui, "components", `${name}.tsx`), "utf8").replace(
-      'from "@composable-os/ui/lib/utils"',
-      'from "../ui-utils/utils.ts"',
+  const utils = asBlock(readFileSync(join(ui, "lib", "utils.ts"), "utf8"), {});
+  out.set("ui-utils/utils.ts", utils.text);
+  out.set("ui-utils/block.json", block("ui-utils", ["utils.ts"], utils.packages, utils.dependsOn));
+  for (const name of COMPONENTS) {
+    let made;
+    try {
+      made = asBlock(readFileSync(join(ui, "components", `${name}.tsx`), "utf8"), {});
+    } catch (error) {
+      throw new Error(`packages/ui/src/components/${name}.tsx ${error.message}`);
+    }
+    out.set(`ui-${name}/${name}.tsx`, made.text);
+    out.set(
+      `ui-${name}/block.json`,
+      block(`ui-${name}`, [`${name}.tsx`], made.packages, made.dependsOn),
     );
-    out.set(`ui-${name}/${name}.tsx`, source);
-    out.set(`ui-${name}/block.json`, block(`ui-${name}`, [`${name}.tsx`], packages, ["ui-utils"]));
   }
   return out;
+}
+
+/** The `ui-*` folders in `dir` that the base layer does not write: hand-written, so refused. */
+export function strays(dir, written) {
+  const known = new Set([...written.keys()].map((path) => path.split("/")[0]));
+  return readdirSync(dir).filter((name) => name.startsWith("ui-") && !known.has(name));
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
@@ -69,7 +146,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       writeFileSync(target, text);
     }
   }
-  if (stale.length) {
+  const stray = strays(here, webBase());
+  if (check && stray.length) {
+    console.error(
+      `blocks/${stray.join(", blocks/")}: not from packages/ui. A base-layer block is a component of packages/ui named in blocks/web-base.mjs, never written here`,
+    );
+    process.exitCode = 1;
+  } else if (stale.length) {
     console.error(
       `blocks/${stale.join(", blocks/")} differ from packages/ui: run node blocks/web-base.mjs`,
     );

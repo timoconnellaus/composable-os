@@ -29,7 +29,7 @@ Web. A class's list, for its coach (stage 31a step 7): who is booked, ticked, no
 
 Web. The front desk, for staff (stage 31a): one day's classes, and booking someone into one, a member on file or a walk-in. [The block](/reference/blocks/bookings-desk/).
 
-<img class="cos-screen" src="/screens/bookings-desk.png" alt="bookings-desk, drawn with dummy data" width="720" height="728" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-desk.png" alt="bookings-desk, drawn with dummy data" width="720" height="744" loading="lazy" decoding="async" />
 
 ### bookings-drop-in
 
@@ -53,4 +53,4 @@ Native. The timetable in the gym's app (stage 31a, decision 9): book and cancel 
 
 Web. The timetable for a gym's site (stage 31a): the week's classes, and for a signed-in member a Book or Cancel button on each. [The block](/reference/blocks/bookings-timetable/).
 
-<img class="cos-screen" src="/screens/bookings-timetable.png" alt="bookings-timetable, drawn with dummy data" width="720" height="777" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/bookings-timetable.png" alt="bookings-timetable, drawn with dummy data" width="720" height="776" loading="lazy" decoding="async" />

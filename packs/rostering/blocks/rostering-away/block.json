@@ -10,7 +10,7 @@
     "x.rostering.people"
   ],
   "files": ["away-list.tsx", "LICENSE"],
-  "dependsOn": ["ui-button"],
+  "dependsOn": ["ui-button", "ui-select"],
   "packages": {
     "@composable-os/pack-rostering": "*"
   }

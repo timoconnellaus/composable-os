@@ -1,0 +1,16 @@
+{
+  "name": "ui-separator",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "separator.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-utils"
+  ],
+  "packages": {
+    "radix-ui": "1.8.1"
+  }
+}

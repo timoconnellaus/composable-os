@@ -11,6 +11,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@composable-os/ui/components/select";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { PlusIcon, UserRoundCheckIcon } from "lucide-react";
 import { useState } from "react";
@@ -108,22 +115,23 @@ export function CarersCard({
         )}
         {adding && (
           <div className="grid gap-2 rounded-md border p-2 text-sm">
-            <label className="grid gap-1">
-              <span className="text-muted-foreground">Staff account</span>
-              <select
-                className="rounded-md border bg-background p-1.5"
-                value={userId}
-                onChange={(event) => setUserId(event.target.value)}
-                data-testid="carer-user"
-              >
-                <option value="">Choose someone</option>
-                {choices.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.name}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="grid gap-1">
+              <label htmlFor="carer-user">
+                <span className="text-muted-foreground">Staff account</span>
+              </label>
+              <Select value={userId} onValueChange={setUserId}>
+                <SelectTrigger id="carer-user" className="w-full" data-testid="carer-user">
+                  <SelectValue placeholder="Choose someone" />
+                </SelectTrigger>
+                <SelectContent>
+                  {choices.map((u) => (
+                    <SelectItem key={u.id} value={u.id}>
+                      {u.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <div className="flex justify-end gap-2">
               <Button variant="ghost" size="sm" onClick={() => setAdding(false)}>
                 Cancel

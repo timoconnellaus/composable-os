@@ -237,7 +237,7 @@ function ChangeSetView({
             <Button
               variant="outline"
               size="sm"
-              className="flex-1 sm:flex-none"
+              className="flex-1 max-sm:min-h-11 sm:flex-none"
               disabled={!n || busy !== null}
               onClick={() => void run("reject")}
             >
@@ -255,7 +255,7 @@ function ChangeSetView({
             ) : (
               <Button
                 size="sm"
-                className="flex-1 sm:flex-none"
+                className="flex-1 max-sm:min-h-11 sm:flex-none"
                 disabled={!n || busy !== null}
                 onClick={() => void run("approve")}
               >

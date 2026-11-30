@@ -1,0 +1,17 @@
+{
+  "name": "ui-alert-dialog",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "alert-dialog.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-button",
+    "ui-utils"
+  ],
+  "packages": {
+    "radix-ui": "1.8.1"
+  }
+}

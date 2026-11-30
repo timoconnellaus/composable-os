@@ -22,6 +22,13 @@ import { type FormEvent, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { Label } from "../ui-label/label.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
 import { ChangeSignInAddress } from "../web-account-email/email.tsx";
 
 type Hooks = Pick<AccountHooks, "useMe" | "useUpdateMe"> &
@@ -135,9 +142,6 @@ export function YourDetails({
   );
 }
 
-const SELECT =
-  "h-9 rounded-md border border-input bg-transparent px-3 py-1 text-base shadow-xs outline-none md:text-sm focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive";
-
 /** Their birthday: a day and a month, never a year. Choosing neither removes it. */
 function YourBirthday({
   account,
@@ -180,34 +184,38 @@ function YourBirthday({
       <fieldset className="grid gap-1">
         <legend className="text-sm font-medium">Birthday (optional)</legend>
         <div className="flex flex-wrap gap-2">
-          <select
-            aria-label="Day"
-            className={SELECT}
+          <Select
             value={shown.day}
-            aria-invalid={problem ? true : undefined}
-            onChange={(e) => setForm({ ...shown, day: e.target.value })}
+            onValueChange={(day) => setForm({ ...shown, day })}
+            none="No day"
           >
-            <option value="">Day</option>
-            {birthdayDays(shown.month).map((day) => (
-              <option key={day} value={String(day)}>
-                {day}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Month"
-            className={SELECT}
+            <SelectTrigger aria-label="Day" aria-invalid={problem ? true : undefined}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {birthdayDays(shown.month).map((day) => (
+                <SelectItem key={day} value={String(day)}>
+                  {day}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select
             value={shown.month}
-            aria-invalid={problem ? true : undefined}
-            onChange={(e) => setForm({ ...shown, month: e.target.value })}
+            onValueChange={(month) => setForm({ ...shown, month })}
+            none="No month"
           >
-            <option value="">Month</option>
-            {birthdayMonths().map((month) => (
-              <option key={month.value} value={month.value}>
-                {month.label}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger aria-label="Month" aria-invalid={problem ? true : undefined}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {birthdayMonths().map((month) => (
+                <SelectItem key={month.value} value={month.value}>
+                  {month.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <span className="text-muted-foreground text-sm">
           Day and month only. The business may send you a message on the day.

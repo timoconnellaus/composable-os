@@ -1,5 +1,5 @@
-// Dashboards: every dashboard you can open (the shipped Overview, shared ones and your own),
-// which is your Home, and a dialog to create a new one (blank, or a copy).
+// Dashboards: every dashboard you can open (the shipped Overview, shared ones and your own) and a
+// dialog to create a new one (blank, or a copy).
 import { Button } from "@composable-os/ui/components/button";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
 import {
@@ -14,7 +14,7 @@ import { Label } from "@composable-os/ui/components/label";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { HomeIcon, LayoutDashboardIcon, PlusIcon } from "lucide-react";
+import { LayoutDashboardIcon, PlusIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { SharedBadge } from "#/components/dashboards/dashboard-view";
@@ -71,11 +71,6 @@ function DashboardsPage() {
                     <span className="truncate text-sm text-muted-foreground">{d.description}</span>
                   )}
                 </span>
-                {d.isHome && (
-                  <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                    <HomeIcon className="size-3.5" /> Home
-                  </span>
-                )}
                 <SharedBadge shared={d.shared} builtIn={d.builtIn} />
               </Link>
             </li>

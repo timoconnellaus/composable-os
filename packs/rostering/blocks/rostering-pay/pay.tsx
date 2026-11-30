@@ -24,6 +24,13 @@ import {
 } from "@composable-os/pack-rostering/client";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
 
 type Hooks = Pick<
   RosteringHooks,
@@ -484,18 +491,22 @@ function Counted({
                 onSubmit={save}
                 aria-label={`How ${item.name} is counted`}
               >
-                <label className="grid gap-1">
-                  <span>Counted</span>
-                  <select
-                    className="rounded-md border border-input px-2 py-1"
+                <div className="grid gap-1">
+                  <label htmlFor={`${id}-basis`}>Counted</label>
+                  <Select
                     value={basis}
-                    onChange={(e) => setBasisValue(e.target.value as PayBasisValue)}
+                    onValueChange={(value) => setBasisValue(value as PayBasisValue)}
                   >
-                    <option value="not_counted">{basisLabel("not_counted")}</option>
-                    <option value="by_time">{basisLabel("by_time")}</option>
-                    <option value="by_class">{basisLabel("by_class")}</option>
-                  </select>
-                </label>
+                    <SelectTrigger id={`${id}-basis`}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="not_counted">{basisLabel("not_counted")}</SelectItem>
+                      <SelectItem value="by_time">{basisLabel("by_time")}</SelectItem>
+                      <SelectItem value="by_class">{basisLabel("by_class")}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
                 <label className="grid gap-1">
                   <span>From</span>
                   <input

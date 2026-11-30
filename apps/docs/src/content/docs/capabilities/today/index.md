@@ -68,10 +68,12 @@ The phone's owner's client and the web admin both read it.
 
 ## What is built
 
-Stage 60's step 3, as the code has them: `today.get` and `today.rows`, the host's takings, changes
-waiting, shifts with nobody on them, checklists and notices, the running of a pack's declared items,
-and a pack role's own Today. Payments failing waits for Finance reports' money owed. Not in the
-code yet: the packs' own items, alerts, the web Today and the native blocks (steps 4, 5, 7 and 8).
+`today.get` and `today.rows`, the host's takings, changes waiting, shifts with nobody on them,
+checklists and notices, the running of a pack's declared items, and a pack role's own Today. In the
+admin, Today is the first screen (`/`) for every account: the items as tiles, each opening its
+rows, then the person's tasks due today, the changes waiting and today's checklists. Payments
+failing waits for Finance reports' money owed. Not in the code yet: the packs' own items, alerts
+and the native blocks.
 
 
 ## Reference
