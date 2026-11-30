@@ -56,7 +56,12 @@ export function FixedRoleLayout() {
         >
           <SidebarTrigger aria-label="Toggle navigation" />
           <div className="flex-1" />
-          <UserMenu principal={principal} signOutUrl={signOutUrl} confirmEmail={false} />
+          <UserMenu
+            principal={principal}
+            signOutUrl={signOutUrl}
+            confirmEmail={false}
+            preferences={false}
+          />
         </header>
         <div className="min-h-0 min-w-0 flex-1 overflow-y-auto" id="main" tabIndex={-1}>
           {/* Its home is the index route's, which renders FixedRoleHome for a pack role. */}

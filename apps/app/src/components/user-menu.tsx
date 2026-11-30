@@ -14,17 +14,42 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
-import { LogOut, MailCheck, SunMoon } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import {
+  Bell,
+  Bookmark,
+  LogOut,
+  MailCheck,
+  Mic,
+  Plug,
+  PlugZap,
+  Repeat,
+  SunMoon,
+} from "lucide-react";
 import { useState } from "react";
 import { authClient } from "../lib/auth-client.ts";
 import { initials } from "../lib/format.ts";
 import { ConfirmEmailDialog, useEmailStatus } from "./confirm-email.tsx";
 import { type Theme, useTheme } from "./theme.tsx";
 
+/**
+ * A person's own preferences (stage 79 step 11, U15): in the account menu, not in Settings. Each
+ * keeps its page and URL.
+ */
+const PREFERENCES = [
+  { to: "/settings/notifications", label: "Notifications", Icon: Bell },
+  { to: "/settings/voice", label: "Voice", Icon: Mic },
+  { to: "/settings/assistant-memory", label: "What your assistant remembers", Icon: Bookmark },
+  { to: "/settings/assistant-routines", label: "My routines", Icon: Repeat },
+  { to: "/settings/integrations", label: "Your mailbox and calendar", Icon: PlugZap },
+  { to: "/settings/connected-apps", label: "Your connected apps", Icon: Plug },
+] as const;
+
 export function UserMenu({
   principal,
   signOutUrl,
   confirmEmail = true,
+  preferences = true,
 }: {
   principal: Principal;
   /** Set when sign-out is a plain URL (Cloudflare Access); otherwise Better Auth's API is used. */
@@ -34,6 +59,8 @@ export function UserMenu({
    * shell (stage 47), which makes no call its role is refused.
    */
   confirmEmail?: boolean;
+  /** Links to the person's own preferences; false in a fixed-role account's small shell. */
+  preferences?: boolean;
 }) {
   const { theme, setTheme } = useTheme();
   const emailStatus = useEmailStatus(confirmEmail);
@@ -77,6 +104,22 @@ export function UserMenu({
             </DropdownMenuRadioGroup>
           </DropdownMenuSubContent>
         </DropdownMenuSub>
+        {preferences && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
+              Your preferences
+            </DropdownMenuLabel>
+            {PREFERENCES.map(({ to, label, Icon }) => (
+              <DropdownMenuItem key={to} asChild>
+                <Link to={to}>
+                  <Icon />
+                  {label}
+                </Link>
+              </DropdownMenuItem>
+            ))}
+          </>
+        )}
         <DropdownMenuSeparator />
         {emailStatus && !emailStatus.verified && (
           <DropdownMenuItem onSelect={() => setConfirming(true)}>

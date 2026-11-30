@@ -326,7 +326,13 @@ export function buildSettings(
   return [...known, ...rest].map((key) => ({
     place: key,
     label: presetPlaces.find((p) => p.key === key)?.label ?? placeLabel(key),
-    entries: (byPlace.get(key) ?? []).sort(
+    // A pack's settings are edited on the place's own page of Your business (step 11), never
+    // under the list of what is installed.
+    entries: (byPlace.get(key) ?? [])
+      .map((e) =>
+        e.kind === "packSettings" ? { ...e, route: `/settings/business/${key}#${e.ref}` } : e,
+      )
+      .sort(
       (a, b) =>
         Number(a.kind === "list") - Number(b.kind === "list") || a.label.localeCompare(b.label),
     ),

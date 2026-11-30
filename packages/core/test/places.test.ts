@@ -199,6 +199,11 @@ describe("places.mine with the gym preset and the first client's twelve packs", 
       "bookings.service",
     ]);
     expect(classes?.entries.every((e) => e.mayChange)).toBe(true);
+    // Bookings' own settings (the booking window) are edited on Your business → Classes, never
+    // under the list of what is installed (step 11).
+    expect(classes?.entries.find((e) => e.ref === "bookings")?.route).toBe(
+      "/settings/business/classes#bookings",
+    );
     expect(answer.settings.find((s) => s.place === "members")?.entries.map((e) => e.ref)).toEqual([
       "memberships",
       "memberships.plan",
@@ -230,6 +235,15 @@ describe("places.mine with the gym preset and the first client's twelve packs", 
     // A member reads Settings but changes no pack's settings.
     const classes = answer.settings.find((s) => s.place === "classes");
     expect(classes?.entries.find((e) => e.ref === "bookings")?.mayChange).toBe(false);
+  });
+
+  it("gives a viewer, with nothing to change in Settings, no Settings entry (step 11, U15)", async () => {
+    const answer = await placesOf(await account("viewer"));
+    expect(answer.role).toBe("viewer");
+    expect(answer.settings.some((p) => p.entries.some((e) => e.mayChange))).toBe(false);
+    expect(labels(answer)).not.toContain("Settings");
+    // A member, who may set up the business's lists, keeps it.
+    expect(labels(await placesOf(await account("member")))).toContain("Settings");
   });
 
   it("gives a coach the preset's coach menu, cut down to what the coach may open", async () => {

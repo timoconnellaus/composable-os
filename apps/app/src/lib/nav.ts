@@ -192,9 +192,10 @@ export const SETTINGS_NAV: NavItem[] = [
   },
   {
     to: "/settings/extensions",
-    label: "Extensions",
+    label: "Installed features",
     icon: PuzzleIcon,
-    keywords: ["objects", "fields", "tools", "quarantine", "rollback", "settings"],
+    // Found by the name it had before (ADR 1000 decision 5).
+    keywords: ["extensions", "objects", "fields", "tools", "quarantine", "rollback", "settings"],
     adminOnly: true,
   },
   {

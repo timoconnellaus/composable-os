@@ -97,8 +97,9 @@ const CORE_PAGE_GATES: Readonly<Record<CorePageId, AnyOperation | "staff" | null
   orders: orderList as AnyOperation,
   subscriptions: subscriptionList as AnyOperation,
   dashboards: dashboardList as AnyOperation,
-  // Settings holds a person's own preferences until step 11: every staff account but a pack
-  // role's (which has the small shell and no Settings, ADR 0660).
+  // Settings is for someone with something to change there (step 11, U15): every staff account
+  // but a pack role's passes here, and the handler then keeps it only for an admin or a person
+  // who may change something in Your business. A person's own preferences are in the account menu.
   settings: "staff",
   // The machinery is in no menu (U14); reached by its URL and, from step 11, Settings → Platform.
   assistant: null,
@@ -262,11 +263,16 @@ export const placesMine = defineOperation({
       Object.values(preset?.settings ?? {}).flatMap((held) => held.lists ?? []),
     );
     const { offers, settings } = offersOf(ctx.user, rights, rows, filedLists);
+    const business = buildSettings(preset, settings);
+    // A role with nothing to change in Settings has no Settings entry (U15).
+    const changes = business.some((place) => place.entries.some((e) => e.mayChange));
+    const page = offers.get("settings");
+    if (page && ctx.user.role !== "admin" && !changes) offers.set("settings", { ...page, passes: false });
     return {
       preset: preset?.id ?? null,
       role,
       places: buildPlaces({ preset, role, packRole: rights.packRole !== null, offers }),
-      settings: buildSettings(preset, settings),
+      settings: business,
     };
   },
 });

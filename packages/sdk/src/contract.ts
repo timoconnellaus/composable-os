@@ -160,7 +160,7 @@ export type FieldSpec =
       type: "select" | "multiSelect";
       options: readonly SelectOption[];
       /**
-       * Admins can edit the options in Settings → Extensions (ADR 0246): add, relabel, recolour,
+       * Admins can edit the options in Settings → Platform → Installed features (ADR 0246): add, relabel, recolour,
        * reorder, and remove options not marked `fixed`. The declared options are the defaults.
        */
       editableOptions?: boolean;
@@ -623,7 +623,7 @@ export interface RecordViewSpec {
  */
 export type RecordPanelSpec = Omit<RecordViewSpec, "tab"> & { tab?: string };
 
-/** A typed extension setting, edited by admins in Settings → Extensions (ADR 0058). */
+/** A typed extension setting, edited by admins in Settings → Your business (ADR 0058, ADR 1000). */
 export type SettingSpec = {
   label: string;
   description?: string;

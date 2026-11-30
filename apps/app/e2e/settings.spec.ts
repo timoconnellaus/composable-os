@@ -1,0 +1,53 @@
+// Stage 79 step 11 (ADR 1000 decision 7, U14, U15, U25): Settings is three sections in order:
+// Your business (grouped like the menu, from `places.mine`), People and access, and Platform (the
+// machinery, for admins). A pack's settings are edited under the place they are about; the list
+// of what is installed is "Installed features"; a person's own preferences are in the account
+// menu; every old settings URL still opens its page.
+//
+// The e2e server runs the crm preset: Deals' settings and its pipelines and stages are under
+// Sales. The gym's Classes (Bookings' booking window) is proven at the host
+// (packages/core/test/places.test.ts), and a role with nothing to change has no Settings entry.
+import { expect, test } from "@playwright/test";
+import { open } from "./helpers.ts";
+
+test("Settings: your business by place, people and access, the platform, and your own preferences", async ({
+  page,
+}) => {
+  await open(page, "/settings");
+  const main = page.locator("#main");
+  const sections = main.getByRole("region");
+  await expect(sections).toHaveCount(3);
+  await expect(sections.nth(0)).toHaveAccessibleName("Your business");
+  await expect(sections.nth(1)).toHaveAccessibleName("People and access");
+  await expect(sections.nth(2)).toHaveAccessibleName("Platform");
+  // The machinery's words only in Platform: no "Extensions" anywhere (U14).
+  await expect(main).not.toContainText("Extensions");
+  // A person's own preferences are not here (U15).
+  await expect(main.getByRole("link", { name: /^Voice/ })).toHaveCount(0);
+  await expect(main.getByRole("link", { name: /^Notifications/ })).toHaveCount(0);
+
+  // Your business → Sales holds Deals' settings, edited there, and its set-up lists.
+  await main.getByTestId("settings-place-sales").click();
+  await expect(page).toHaveURL(/\/settings\/business\/sales$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Sales" })).toBeVisible();
+  const deals = page.getByTestId("extension-settings-deals");
+  await expect(deals.getByLabel("Default pipeline")).toHaveValue("New business");
+  await expect(page.getByTestId("settings-list-deals.stage")).toBeVisible();
+  await expect(page.getByTestId("settings-list-deals.pipeline")).toBeVisible();
+
+  // Platform: what is installed, by its new name; its old URL still opens it.
+  await open(page, "/settings");
+  await main.getByTestId("settings-installed-features").click();
+  await expect(page).toHaveURL(/\/settings\/extensions$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Installed features" })).toBeVisible();
+  await open(page, "/settings");
+  await main.getByRole("link", { name: /^System status/ }).click();
+  await expect(page).toHaveURL(/\/status$/);
+
+  // Your own preferences are in the account menu, at the URLs they always had.
+  await page.getByTestId("user-menu").click();
+  await page.getByRole("menuitem", { name: "Notifications" }).click();
+  await expect(page).toHaveURL(/\/settings\/notifications$/);
+  await open(page, "/settings/voice");
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
+});

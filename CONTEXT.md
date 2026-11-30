@@ -422,7 +422,7 @@ _Avoid_: prospect, a "lead" person record
 
 **Lead status**
 Where a lead is: new, contacted, qualified, unqualified (with a reason) or converted. Admins can
-add, rename and reorder statuses and sources under Settings → Extensions. Converted is set only by
+add, rename and reorder statuses and sources under Settings → Platform → Installed features. Converted is set only by
 conversion.
 
 **Conversion**
@@ -518,7 +518,7 @@ pipelines and stages), with a deterministic id.
 
 **Quarantine**
 What happens to an extension after 3 consecutive failed runs: it is disabled (status
-`quarantined`, with the reason), admins see it on Settings → Extensions, and its last-known-good
+`quarantined`, with the reason), admins see it on Settings → Platform → Installed features, and its last-known-good
 version is offered for rollback. Enabling it again resets the failure counter. Failures that are
 the caller's (invalid input, unknown tool) do not count.
 
@@ -1866,7 +1866,7 @@ gym's holidays) (ADR 0500).
 A kind of class (Strength, Yoga, Kids): Bookings' own `bookings.classtype` (Programs' until stage
 78, ADR 0980), with its **booking rules** (when booking opens and closes, when a cancel is late,
 when the waitlist stops, the reminder, and whether only staff book it). Each rule left empty is the
-organisation's setting (Settings → Extensions → Bookings): 7 days, at the start, 60 minutes, 120
+organisation's setting (Settings → Your business → Classes in the gym preset): 7 days, at the start, 60 minutes, 120
 minutes, 180 minutes, off (stage 31, ADRs 0504 and 0505). Programs assigns class programs to it.
 
 **Class** (Bookings)

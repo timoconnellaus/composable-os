@@ -71,7 +71,7 @@ and activity links by record.
   field, e.g. the lost reason, then retries).
 - **Record tabs and panels** (ADR 0058): Deals on organisation pages (tab) and an Open deals panel;
   Deals on person pages (the deals they take part in, with their role); People on a deal.
-- **Settings** (Settings → Extensions): Default pipeline (by name or id; "New business"), used
+- **Settings** (Settings → Your business → Sales): Default pipeline (by name or id; "New business"), used
   when a deal is created without a pipeline or stage.
 - **Dashboards** (read-only, copyable; ADR 0103):
   - **Sales overview**: won (vs the previous period), win rate, average deal
