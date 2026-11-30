@@ -4,7 +4,7 @@
 // preset is `crm`; the gym's menu (an owner's 14 places, a coach's 6) is proven at the host
 // (packages/core/test/places.test.ts) and seen on staging once COS_PRESET=gym is set there.
 import { expect, type Page, test } from "@playwright/test";
-import { isPhone, open, openPlace, placeTabs } from "./helpers.ts";
+import { isPhone, open, openPlace, placeTabs, pressUntil } from "./helpers.ts";
 
 interface Places {
   preset: string | null;
@@ -20,9 +20,9 @@ async function myPlaces(page: Page): Promise<Places> {
   return ((await response.json()) as { data: Places }).data;
 }
 
-test("an admin's menu is the preset's places in order, each once, with a place's tabs over its pages", async ({
-  page,
-}) => {
+test("an admin's menu is the preset's places in order, each once, with a place's tabs over its pages", {
+  tag: "@phone",
+}, async ({ page }) => {
   await open(page, "/");
   const mine = await myPlaces(page);
   expect(mine.preset).toBe("crm");
@@ -67,10 +67,13 @@ test("an admin's menu is the preset's places in order, each once, with a place's
   await expect(placeTabs(page)).toHaveText(people);
   await openPlace(page, "people", "To review");
   await expect(page).toHaveURL(/\/suggested-contacts$/);
-  await expect(page.getByTestId("place-nav-people").getByRole("link")).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
+  // The place is current in the menu (on a phone the drawer has closed behind the link).
+  if (!isPhone(page)) {
+    await expect(page.getByTestId("place-nav-people").getByRole("link")).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+  }
   // A place of one tab has no strip; Today is the first screen.
   await openPlace(page, "organisations");
   await expect(page).toHaveURL(/\/organisations$/);
@@ -78,4 +81,46 @@ test("an admin's menu is the preset's places in order, each once, with a place's
   await openPlace(page, "today");
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
+});
+
+test("search finds every place, tab and settings page, each by the name it had before", async ({
+  page,
+}) => {
+  await open(page, "/");
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  const search = async (words: string) => {
+    if (!(await palette.isVisible())) await pressUntil(page, "ControlOrMeta+k", palette);
+    const input = palette.getByRole("combobox");
+    await input.fill(words);
+  };
+  const mine = await myPlaces(page);
+  // Every place of the menu (U16).
+  for (const place of mine.places) {
+    await search(place.label);
+    await expect(
+      palette.getByRole("option", { name: `Go to ${place.label}`, exact: true }),
+    ).toBeVisible();
+  }
+  // A tab by the names its parts had: "duplicates" finds To review, held in People.
+  await search("duplicates");
+  await expect(palette.getByRole("option", { name: /^To review/ })).toBeVisible();
+  // A set-up list in Settings → Your business, by its own name: the CRM's pipelines.
+  await search("pipelines");
+  await expect(palette.getByRole("option", { name: /Pipelines/ })).toBeVisible();
+  // The machinery is in no menu, and still found (U14, U16).
+  await search("system status");
+  await expect(palette.getByRole("option", { name: /System status/ })).toBeVisible();
+
+  // To review shows its parts one under another: Suggested contacts, then Duplicates.
+  await search("suggested contacts");
+  await palette.getByRole("option", { name: /^To review/ }).click();
+  await expect(palette).toBeHidden();
+  await expect(page).toHaveURL(/\/suggested-contacts$/);
+  await expect(page.getByRole("heading", { level: 1, name: "To review" })).toBeVisible();
+  const parts = page.getByTestId("later-parts");
+  await expect(parts.getByRole("heading", { level: 2, name: "Duplicates" })).toBeVisible();
+  await expect(placeTabs(page).filter({ hasText: /^To review$/ })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
 });

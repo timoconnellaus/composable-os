@@ -228,7 +228,9 @@ Spec agreed (owner, 2026-11-30). Each build step changes its own line here (CONT
   `places.mine`, a tab strip over today's routes, no machinery entry, 44px entries in the phone
   drawer, Today the first place; the fixed-role shell unchanged (step 12). No migration, no ADR
 
-- **Step 7** — not built — needs: step 5 — Search over places
+- **Step 7** — built — PR #TBD — Search over places: the palette's places, tabs and settings
+  entries from `places.mine`, each by the name it had before; a tab of several parts shows them
+  one under another (To review). No migration, no ADR
 
 - **Step 8** — built — PR #579 — Today as the first screen: `/` is Today for every account (the
   host's numbers from `today.get` and `today.rows`, the person's tasks due today, the changes
