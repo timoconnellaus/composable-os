@@ -11,8 +11,8 @@
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
+import { FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
@@ -186,7 +186,9 @@ function AccountActions({
       </div>
       {asking ? (
         <form className="grid gap-2" aria-label="Change sign-in address" onSubmit={start}>
-          <Label htmlFor={`customer-new-email-${id}`}>The member's new sign-in address</Label>
+          <FieldLabel htmlFor={`customer-new-email-${id}`}>
+            The member's new sign-in address
+          </FieldLabel>
           <Input
             id={`customer-new-email-${id}`}
             type="email"

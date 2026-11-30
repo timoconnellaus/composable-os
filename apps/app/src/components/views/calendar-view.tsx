@@ -430,9 +430,14 @@ function MoreEvents({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button type="button" className="text-left text-xs text-muted-foreground hover:underline">
+        <Button
+          variant="link"
+          size="inline"
+          type="button"
+          className="text-left text-xs text-muted-foreground hover:underline"
+        >
           +{items.length - 3} more
-        </button>
+        </Button>
       </PopoverTrigger>
       <PopoverContent className="grid max-h-80 w-64 gap-1 overflow-y-auto">
         <p className="text-xs font-medium">{dayTitle.format(day)}</p>

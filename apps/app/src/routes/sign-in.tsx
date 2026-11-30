@@ -6,8 +6,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { type FormEvent, useEffect, useState } from "react";
 import { useProductName } from "../components/product-name.ts";
@@ -84,8 +84,8 @@ function CodeSignIn({ callbackURL, hydrated }: { callbackURL: string; hydrated: 
   if (!asked) {
     return (
       <form className="grid gap-3" onSubmit={ask} aria-label="Sign in with a code">
-        <div className="grid gap-1.5">
-          <Label htmlFor="code-email">Email</Label>
+        <Field className="grid gap-1.5">
+          <FieldLabel htmlFor="code-email">Email</FieldLabel>
           <Input
             id="code-email"
             name="email"
@@ -95,12 +95,8 @@ function CodeSignIn({ callbackURL, hydrated }: { callbackURL: string; hydrated: 
             onChange={(event) => setEmail(event.target.value)}
             required
           />
-        </div>
-        {error && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
+        </Field>
+        {error && <FieldError>{error}</FieldError>}
         <Button type="submit" variant="outline" disabled={!hydrated || pending}>
           {pending ? "Sending…" : "Email me a code"}
         </Button>
@@ -113,8 +109,8 @@ function CodeSignIn({ callbackURL, hydrated }: { callbackURL: string; hydrated: 
         If {email} can sign in here, a six-digit code is on its way. It works once, for five
         minutes.
       </p>
-      <div className="grid gap-1.5">
-        <Label htmlFor="code">Code</Label>
+      <Field className="grid gap-1.5">
+        <FieldLabel htmlFor="code">Code</FieldLabel>
         <Input
           id="code"
           name="code"
@@ -123,12 +119,8 @@ function CodeSignIn({ callbackURL, hydrated }: { callbackURL: string; hydrated: 
           pattern="[0-9]{6}"
           required
         />
-      </div>
-      {error && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      </Field>
+      {error && <FieldError>{error}</FieldError>}
       <Button type="submit" disabled={!hydrated || pending}>
         {pending ? "Signing in…" : "Sign in"}
       </Button>
@@ -214,17 +206,17 @@ function SignInPage() {
           {methods.email && !withCode && !waitingForLink && (
             <form className="grid gap-3" method="post" onSubmit={onSubmit}>
               {methods.firstAccount && (
-                <div className="grid gap-1.5">
-                  <Label htmlFor="name">Name</Label>
+                <Field className="grid gap-1.5">
+                  <FieldLabel htmlFor="name">Name</FieldLabel>
                   <Input id="name" name="name" autoComplete="name" required />
-                </div>
+                </Field>
               )}
-              <div className="grid gap-1.5">
-                <Label htmlFor="email">Email</Label>
+              <Field className="grid gap-1.5">
+                <FieldLabel htmlFor="email">Email</FieldLabel>
                 <Input id="email" name="email" type="email" autoComplete="email" required />
-              </div>
-              <div className="grid gap-1.5">
-                <Label htmlFor="password">Password</Label>
+              </Field>
+              <Field className="grid gap-1.5">
+                <FieldLabel htmlFor="password">Password</FieldLabel>
                 <Input
                   id="password"
                   name="password"
@@ -233,12 +225,8 @@ function SignInPage() {
                   minLength={methods.firstAccount ? 8 : undefined}
                   required
                 />
-              </div>
-              {error && (
-                <p role="alert" className="text-sm text-destructive">
-                  {error}
-                </p>
-              )}
+              </Field>
+              {error && <FieldError>{error}</FieldError>}
               <Button type="submit" disabled={!hydrated || pending}>
                 {methods.firstAccount
                   ? pending

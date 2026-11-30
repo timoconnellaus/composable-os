@@ -21,8 +21,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
+import { FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -32,6 +32,8 @@ import {
 } from "@composable-os/ui/components/select";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Textarea } from "@composable-os/ui/components/textarea";
+import { Toggle } from "@composable-os/ui/components/toggle";
+import { ToggleGroup, ToggleGroupItem } from "@composable-os/ui/components/toggle-group";
 import { cn } from "@composable-os/ui/lib/utils";
 import { Link, useRouteContext } from "@tanstack/react-router";
 import {
@@ -542,37 +544,36 @@ export interface TimelineFilterProps {
 
 /** Toggle chips for activity types ("All" clears). */
 export function TimelineFilter({ value, onChange, className }: TimelineFilterProps) {
-  const toggle = (type: ActivityType) =>
-    onChange(value.includes(type) ? value.filter((t) => t !== type) : [...value, type]);
   return (
     <fieldset className={cn("flex flex-wrap items-center gap-1", className)}>
       <legend className="sr-only">Activity types</legend>
-      <Button
-        type="button"
-        size="xs"
-        variant={value.length === 0 ? "secondary" : "ghost"}
-        aria-pressed={value.length === 0}
-        onClick={() => onChange([])}
+      <Toggle
+        size="sm"
+        className="h-6"
+        pressed={value.length === 0}
+        // "All" clears the types chosen; pressed again it stays all.
+        onPressedChange={() => onChange([])}
       >
         All
-      </Button>
-      {FILTER_TYPES.map((type) => {
-        const Icon = TYPE_ICON[type];
-        const on = value.includes(type);
-        return (
-          <Button
-            key={type}
-            type="button"
-            size="xs"
-            variant={on ? "secondary" : "ghost"}
-            aria-pressed={on}
-            onClick={() => toggle(type)}
-          >
-            <Icon />
-            {type === "system" ? "Changes" : `${ACTIVITY_TYPE_LABELS[type]}s`}
-          </Button>
-        );
-      })}
+      </Toggle>
+      <ToggleGroup
+        type="multiple"
+        size="sm"
+        spacing={1}
+        className="flex-wrap"
+        value={value}
+        onValueChange={(types) => onChange(types as ActivityType[])}
+      >
+        {FILTER_TYPES.map((type) => {
+          const Icon = TYPE_ICON[type];
+          return (
+            <ToggleGroupItem key={type} value={type} className="h-6">
+              <Icon />
+              {type === "system" ? "Changes" : `${ACTIVITY_TYPE_LABELS[type]}s`}
+            </ToggleGroupItem>
+          );
+        })}
+      </ToggleGroup>
     </fieldset>
   );
 }
@@ -755,9 +756,9 @@ export function ActivityComposer({ onSubmit, isPending, alsoOn }: ActivityCompos
     key?: string,
   ) => (
     <div key={key} className={cn("grid gap-1", className)}>
-      <Label htmlFor={id} className="text-xs text-muted-foreground">
+      <FieldLabel htmlFor={id} className="text-xs text-muted-foreground">
         {label}
-      </Label>
+      </FieldLabel>
       {control}
     </div>
   );
@@ -983,14 +984,14 @@ export function ActivityComposer({ onSubmit, isPending, alsoOn }: ActivityCompos
             </div>
           )}
           {alsoOn && (
-            <Label className="min-w-0 text-xs font-normal text-muted-foreground">
+            <FieldLabel className="min-w-0 text-xs font-normal text-muted-foreground">
               <Checkbox
                 checked={linkAlso}
                 onCheckedChange={(checked) => setLinkAlso(checked === true)}
                 disabled={disabled}
               />
               <span className="truncate">Also on {alsoOn.title}</span>
-            </Label>
+            </FieldLabel>
           )}
           <div className="flex items-center gap-2">
             <Select

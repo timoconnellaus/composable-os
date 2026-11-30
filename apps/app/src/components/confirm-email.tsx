@@ -10,8 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { type FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
@@ -78,17 +78,15 @@ export function ConfirmEmailDialog({ open, onClose }: { open: boolean; onClose: 
           </DialogDescription>
         </DialogHeader>
         {!ready && status && (
-          <p className="text-sm text-destructive" role="alert">
-            A code cannot be sent yet: {status.signInMail.problem}.
-          </p>
+          <FieldError>A code cannot be sent yet: {status.signInMail.problem}.</FieldError>
         )}
         {sent ? (
           <form className="grid gap-3" onSubmit={check} aria-label="Enter the confirmation code">
             <p className="text-sm text-muted-foreground">
               A six-digit code is on its way to {sent}. It works for five minutes.
             </p>
-            <div className="grid gap-1.5">
-              <Label htmlFor="confirm-code">Code</Label>
+            <Field className="grid gap-1.5">
+              <FieldLabel htmlFor="confirm-code">Code</FieldLabel>
               <Input
                 id="confirm-code"
                 name="code"
@@ -97,12 +95,8 @@ export function ConfirmEmailDialog({ open, onClose }: { open: boolean; onClose: 
                 pattern="[0-9]{6}"
                 required
               />
-            </div>
-            {error && (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            )}
+            </Field>
+            {error && <FieldError>{error}</FieldError>}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => void ask()}>
                 Send a new code
@@ -114,11 +108,7 @@ export function ConfirmEmailDialog({ open, onClose }: { open: boolean; onClose: 
           </form>
         ) : (
           <>
-            {error && (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            )}
+            {error && <FieldError>{error}</FieldError>}
             <DialogFooter>
               <Button variant="outline" onClick={onClose}>
                 Later

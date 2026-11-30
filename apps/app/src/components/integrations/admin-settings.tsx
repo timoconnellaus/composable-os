@@ -15,9 +15,16 @@ import {
 } from "@composable-os/ui/components/alert-dialog";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
-import { Label } from "@composable-os/ui/components/label";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Switch } from "@composable-os/ui/components/switch";
+import {
+  Table,
+  TableBody,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@composable-os/ui/components/table";
 import { Textarea } from "@composable-os/ui/components/textarea";
 import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
@@ -64,8 +71,8 @@ export function InternalDomains() {
   }
 
   return (
-    <div className="grid gap-2 rounded-xl border p-4">
-      <Label htmlFor={id}>Internal domains</Label>
+    <Field className="grid gap-2 rounded-xl border p-4">
+      <FieldLabel htmlFor={id}>Internal domains</FieldLabel>
       <p id={`${id}-help`} className="text-xs text-muted-foreground">
         Addresses at these domains are colleagues: they are never matched to people, suggested as
         contacts or counted as external. Leave empty to use the domains of your users' own addresses
@@ -86,7 +93,7 @@ export function InternalDomains() {
           {save.isPending ? "Saving…" : "Save domains"}
         </Button>
       </div>
-    </div>
+    </Field>
   );
 }
 
@@ -108,26 +115,29 @@ export function OutboundKinds() {
   }
   return (
     <div className="overflow-x-auto rounded-xl border">
-      <table className="w-full text-sm" aria-label="Outbound action kinds">
-        <thead className="bg-muted/40 text-left text-xs text-muted-foreground">
-          <tr>
-            <th scope="col" className="px-3 py-2 font-medium">
+      <Table className="w-full text-sm" aria-label="Outbound action kinds">
+        <TableHeader className="bg-muted/40 text-left text-xs text-muted-foreground">
+          <TableRow>
+            <TableHead scope="col" className="px-3 py-2 font-medium whitespace-normal">
               Kind
-            </th>
-            <th scope="col" className="hidden px-3 py-2 font-medium sm:table-cell">
+            </TableHead>
+            <TableHead
+              scope="col"
+              className="hidden px-3 py-2 font-medium sm:table-cell whitespace-normal"
+            >
               Integration
-            </th>
-            <th scope="col" className="px-3 py-2 text-right font-medium">
+            </TableHead>
+            <TableHead scope="col" className="px-3 py-2 text-right font-medium whitespace-normal">
               Auto-approve
-            </th>
-          </tr>
-        </thead>
-        <tbody className="divide-y">
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody className="divide-y">
           {kinds.data.items.map((kind) => (
             <KindRow key={kind.tag} kind={kind} />
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }

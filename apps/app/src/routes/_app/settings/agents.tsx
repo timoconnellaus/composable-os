@@ -11,8 +11,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
@@ -64,8 +64,8 @@ function LimitsCard({ settings }: { settings: Settings }) {
       <CardContent className="grid gap-4">
         <div className="grid gap-4 sm:grid-cols-2">
           {LIMITS.map((limit) => (
-            <div key={limit.key} className="grid gap-1.5">
-              <Label htmlFor={limit.key}>{limit.label}</Label>
+            <Field key={limit.key} className="grid gap-1.5">
+              <FieldLabel htmlFor={limit.key}>{limit.label}</FieldLabel>
               <Input
                 id={limit.key}
                 type="number"
@@ -74,7 +74,7 @@ function LimitsCard({ settings }: { settings: Settings }) {
                 onChange={(e) => setValues((v) => ({ ...v, [limit.key]: e.target.value }))}
               />
               <p className="text-xs text-muted-foreground">{limit.hint}</p>
-            </div>
+            </Field>
           ))}
         </div>
         <div>
@@ -117,17 +117,17 @@ function ThresholdCard() {
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-wrap items-end gap-3">
-        <div className="grid gap-1.5">
-          <Label htmlFor="phrase-threshold">Recipients</Label>
+        <Field className="grid gap-1.5">
+          <FieldLabel htmlFor="phrase-threshold">Recipients</FieldLabel>
           <Input
             id="phrase-threshold"
             type="number"
             min={1}
-            className="w-32"
+            className="max-w-32"
             value={shown}
             onChange={(e) => setValue(e.target.value)}
           />
-        </div>
+        </Field>
         <Button
           disabled={update.isPending}
           onClick={() =>

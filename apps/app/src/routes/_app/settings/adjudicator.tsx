@@ -4,6 +4,7 @@
 // Admins only; every change is an audited, human-only operation.
 
 import type { CoreOutput } from "@composable-os/core";
+import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -13,8 +14,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import {
@@ -101,11 +102,7 @@ function AdminView() {
 
   if (settings.isPending) return <Skeleton className="h-64 rounded-xl" />;
   if (settings.isError) {
-    return (
-      <p className="text-sm text-destructive" role="alert">
-        {errorMessage(settings.error)}
-      </p>
-    );
+    return <FieldError>{errorMessage(settings.error)}</FieldError>;
   }
   const data = settings.data;
   const policyChanged = policyText.trim() !== (data.policy?.text ?? "").trim();
@@ -144,19 +141,15 @@ function AdminView() {
   return (
     <div className="grid gap-6">
       {data.sameModelAsAssistant && data.models && (
-        <div
-          className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2.5 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
-          role="alert"
-          data-testid="independence-warning"
-        >
-          <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
-          <span>
+        <Alert variant="warning" data-testid="independence-warning">
+          <AlertTriangleIcon aria-hidden />
+          <AlertDescription>
             The reviewer runs on the same model as the assistant ({data.models.review.provider}{" "}
             {data.models.review.model}). A reviewer is more independent on a different model, so it
             is less likely to share the assistant's blind spots. Change the review role in Settings
             → AI.
-          </span>
-        </div>
+          </AlertDescription>
+        </Alert>
       )}
 
       <Card>
@@ -179,7 +172,7 @@ function AdminView() {
               const locked =
                 (mode === "active" && data.mode === "off") || (mode !== "off" && !data.policy);
               return (
-                <Label
+                <FieldLabel
                   key={mode}
                   htmlFor={`mode-${mode}`}
                   className="flex cursor-pointer items-start gap-3 rounded-md border p-3 font-normal has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-accent/50 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60"
@@ -201,12 +194,12 @@ function AdminView() {
                       {mode !== "off" && !data.policy && " Write the policy below first."}
                     </span>
                   </span>
-                </Label>
+                </FieldLabel>
               );
             })}
           </RadioGroup>
-          <div className="grid gap-1.5 sm:max-w-xs">
-            <Label htmlFor="threshold">Confidence threshold</Label>
+          <Field className="grid gap-1.5 sm:max-w-xs">
+            <FieldLabel htmlFor="threshold">Confidence threshold</FieldLabel>
             <div className="flex gap-2">
               <Input
                 id="threshold"
@@ -230,7 +223,7 @@ function AdminView() {
             <p className="text-xs text-muted-foreground">
               From 0.5 to 1. Verdicts less confident than this go to a person.
             </p>
-          </div>
+          </Field>
           {data.reviewer === "jev" ? (
             <p className="text-xs text-muted-foreground" data-testid="adjudicator-reviewer">
               Reviewer: Jev, which reads the policy below as numbered rules and never the agent's
@@ -303,10 +296,10 @@ function PolicyRules({ data }: { data: CoreOutput<"adjudicator.get"> }) {
         {data.reviewer === "jev" ? "" : " (if Jev reviews)"}
       </summary>
       {tooMany && (
-        <p className="mt-2 text-xs text-destructive" role="alert">
+        <FieldError className="mt-2 text-xs">
           Jev reads at most {data.maxRules} rules: with Jev reviewing, every change would wait for a
           person.
-        </p>
+        </FieldError>
       )}
       <ol className="mt-2 grid gap-1">
         {data.rules.map((rule) => (
@@ -356,9 +349,7 @@ function AgreementCard() {
         {agreement.isPending ? (
           <Skeleton className="h-32" />
         ) : agreement.isError ? (
-          <p className="text-sm text-destructive" role="alert">
-            {errorMessage(agreement.error)}
-          </p>
+          <FieldError>{errorMessage(agreement.error)}</FieldError>
         ) : agreement.data.count === 0 ? (
           <p className="text-sm text-muted-foreground">
             No verdicts in this period. Switch the adjudicator to shadow mode to start collecting

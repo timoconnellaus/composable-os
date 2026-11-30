@@ -17,8 +17,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { BriefcaseIcon, Building2Icon, UserPlusIcon, XIcon } from "lucide-react";
@@ -216,7 +216,7 @@ function DomainGroup({ group }: { group: Group }) {
                 }
                 aria-label={`Select ${label}`}
               />
-              <label htmlFor={id} className="grid min-w-0 flex-1 gap-0.5">
+              <FieldLabel htmlFor={id} className="grid min-w-0 flex-1 gap-0.5">
                 <span className="truncate font-medium">{label}</span>
                 <span className="truncate text-xs text-muted-foreground">
                   {contact.name ? `${contact.email} · ` : ""}
@@ -225,7 +225,7 @@ function DomainGroup({ group }: { group: Group }) {
                     {formatRelative(contact.lastSeenAt)}
                   </time>
                 </span>
-              </label>
+              </FieldLabel>
               <Button
                 size="icon-sm"
                 variant="ghost"
@@ -247,9 +247,9 @@ function DomainGroup({ group }: { group: Group }) {
               checked={createOrg}
               onCheckedChange={(checked) => setCreateOrg(checked === true)}
             />
-            <Label htmlFor={createId} className="text-sm font-normal">
+            <FieldLabel htmlFor={createId} className="text-sm font-normal">
               Create an organisation for {group.domain}
-            </Label>
+            </FieldLabel>
           </div>
         )}
         <Button
@@ -398,10 +398,10 @@ function ApplyJobChangeDialog({
           </DialogDescription>
         </DialogHeader>
         <form className="grid gap-3" onSubmit={submit}>
-          <div className="grid gap-1.5">
-            <Label htmlFor={`${base}-org`}>
+          <Field className="grid gap-1.5">
+            <FieldLabel htmlFor={`${base}-org`}>
               New organisation{needsOrg ? "" : " (optional, to override the suggestion)"}
-            </Label>
+            </FieldLabel>
             <OrganisationPicker
               id={`${base}-org`}
               value={organisation}
@@ -410,16 +410,16 @@ function ApplyJobChangeDialog({
             {hint && !organisation && (
               <p className="text-xs text-muted-foreground">Suggested: {hint}</p>
             )}
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor={`${base}-title`}>Job title (optional)</Label>
+          </Field>
+          <Field className="grid gap-1.5">
+            <FieldLabel htmlFor={`${base}-title`}>Job title (optional)</FieldLabel>
             <Input
               id={`${base}-title`}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               maxLength={200}
             />
-          </div>
+          </Field>
           <DialogFooter>
             <Button type="submit" disabled={apply.isPending || (needsOrg && !organisation)}>
               {apply.isPending ? "Applying…" : "Apply"}

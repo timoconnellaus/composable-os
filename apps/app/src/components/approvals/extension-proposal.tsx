@@ -5,7 +5,10 @@
 // Everything but the AI summary is computed by the host from the manifests and the reconcile plan.
 import type { CoreOutput, ExtensionImpact, FileDiff } from "@composable-os/core";
 import { Badge } from "@composable-os/ui/components/badge";
+import { Button } from "@composable-os/ui/components/button";
+import { FieldError } from "@composable-os/ui/components/field";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { Table, TableBody } from "@composable-os/ui/components/table";
 import { cn } from "@composable-os/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
 import {
@@ -47,11 +50,7 @@ export function ExtensionProposal({
   const proposal = useOp("extension.proposal", { actionId }, { staleTime: 60_000 });
   if (proposal.isPending) return <Skeleton className="h-40" />;
   if (proposal.isError) {
-    return (
-      <p className="text-sm text-destructive" role="alert">
-        Could not load the proposal: {errorMessage(proposal.error)}
-      </p>
-    );
+    return <FieldError>Could not load the proposal: {errorMessage(proposal.error)}</FieldError>;
   }
   const p = proposal.data;
   const impact = p.impact as unknown as ExtensionImpact;
@@ -141,9 +140,9 @@ function AutomationBinding({ automationId, label }: { automationId: string; labe
   if (automation.isPending) return <Skeleton className="h-20" />;
   if (automation.error || !automation.data) {
     return (
-      <p className="text-sm text-destructive">
+      <FieldError>
         Could not load {label}: {errorMessage(automation.error)}
-      </p>
+      </FieldError>
     );
   }
   const detail = automation.data;
@@ -364,10 +363,10 @@ function CheckResult({ check }: { check: CheckView }) {
         </p>
       ) : (
         <div className="grid gap-1">
-          <p className="flex items-center gap-1.5 text-sm text-destructive">
+          <FieldError className="flex items-center gap-1.5">
             <XCircleIcon className="size-4" aria-hidden />
             Check failed
-          </p>
+          </FieldError>
           <ul className="grid gap-0.5 text-xs">
             {check.issues.map((i) => (
               <li key={`${i.stage}:${i.path}:${i.message}`}>
@@ -413,9 +412,11 @@ function FileView({ file }: { file: FileDiff }) {
       data-testid="diff-file"
       data-path={file.path}
     >
-      <button
+      <Button
+        variant="ghost"
+        size="inline"
         type="button"
-        className="flex w-full items-center gap-2 bg-muted/40 px-2.5 py-1.5 text-left text-xs"
+        className="flex w-full items-center gap-2 bg-muted/40 px-2.5 py-1.5 text-left text-xs h-auto justify-start whitespace-normal font-normal"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
       >
@@ -427,16 +428,16 @@ function FileView({ file }: { file: FileDiff }) {
         <span className="text-muted-foreground">{STATUS_LABEL[file.status]}</span>
         <span className="text-green-700 dark:text-green-400">+{file.additions}</span>
         <span className="text-red-700 dark:text-red-400">−{file.deletions}</span>
-      </button>
+      </Button>
       {open && (
         <div className="max-h-[32rem] overflow-auto">
-          <table className="w-full border-collapse font-mono text-xs leading-5">
-            <tbody>
+          <Table className="w-full border-collapse font-mono text-xs leading-5">
+            <TableBody>
               {file.hunks.map((hunk) => (
                 <HunkRows key={`${hunk.oldStart}:${hunk.newStart}`} hunk={hunk} />
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
     </div>

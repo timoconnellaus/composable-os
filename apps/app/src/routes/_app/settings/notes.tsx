@@ -15,8 +15,8 @@ import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -241,8 +241,8 @@ function KindEditor({ kind, onDone }: { kind: Kind | null; onDone: () => void })
       </CardHeader>
       <CardContent>
         <form className="grid gap-4" onSubmit={submit} data-testid="note-kind-editor">
-          <div className="grid gap-2">
-            <Label htmlFor="note-kind-name">Name</Label>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="note-kind-name">Name</FieldLabel>
             <Input
               id="note-kind-name"
               value={name}
@@ -250,10 +250,10 @@ function KindEditor({ kind, onDone }: { kind: Kind | null; onDone: () => void })
               required
               onChange={(e) => setName(e.target.value)}
             />
-          </div>
+          </Field>
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="grid gap-2">
-              <Label htmlFor="note-kind-default">Who reads a new one</Label>
+            <Field className="grid gap-2">
+              <FieldLabel htmlFor="note-kind-default">Who reads a new one</FieldLabel>
               <LevelSelect
                 id="note-kind-default"
                 testId="note-kind-default"
@@ -264,9 +264,9 @@ function KindEditor({ kind, onDone }: { kind: Kind | null; onDone: () => void })
                   if (rank(level) < rank(lowestLevel)) setLowestLevel(level);
                 }}
               />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="note-kind-lowest">Never below</Label>
+            </Field>
+            <Field className="grid gap-2">
+              <FieldLabel htmlFor="note-kind-lowest">Never below</FieldLabel>
               <LevelSelect
                 id="note-kind-lowest"
                 testId="note-kind-lowest"
@@ -277,7 +277,7 @@ function KindEditor({ kind, onDone }: { kind: Kind | null; onDone: () => void })
                   if (rank(level) > rank(defaultLevel)) setDefaultLevel(level);
                 }}
               />
-            </div>
+            </Field>
           </div>
           <p className="text-muted-foreground text-sm">
             {fixed
@@ -341,7 +341,7 @@ function KindEditor({ kind, onDone }: { kind: Kind | null; onDone: () => void })
                   maxLength={200}
                   onChange={(e) => update(section.row, { hint: e.target.value })}
                 />
-                <Label className="font-normal">
+                <FieldLabel className="font-normal">
                   <Checkbox
                     checked={section.required}
                     // Note is the kind of a note written without one, which has a body only.
@@ -351,7 +351,7 @@ function KindEditor({ kind, onDone }: { kind: Kind | null; onDone: () => void })
                     }
                   />
                   Must be filled in
-                </Label>
+                </FieldLabel>
               </div>
             ))}
             <Button

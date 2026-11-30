@@ -4,7 +4,7 @@
 // and which outbound action kinds may auto-apply.
 import { Card, CardContent } from "@composable-os/ui/components/card";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
-import { Label } from "@composable-os/ui/components/label";
+import { FieldLabel } from "@composable-os/ui/components/field";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Building2Icon, PlugZapIcon } from "lucide-react";
@@ -82,9 +82,9 @@ function IntegrationsPage() {
             checked={includeDisconnected}
             onCheckedChange={(v) => setIncludeDisconnected(v === true)}
           />
-          <Label htmlFor="include-disconnected" className="text-sm font-normal">
+          <FieldLabel htmlFor="include-disconnected" className="text-sm font-normal">
             Show disconnected
-          </Label>
+          </FieldLabel>
         </div>
       }
     >

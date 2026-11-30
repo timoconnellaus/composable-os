@@ -11,9 +11,17 @@ import {
   CardTitle,
 } from "@composable-os/ui/components/card";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
-import { Label } from "@composable-os/ui/components/label";
+import { FieldLabel } from "@composable-os/ui/components/field";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Switch } from "@composable-os/ui/components/switch";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@composable-os/ui/components/table";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronRightIcon, HashIcon, SendIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -121,61 +129,68 @@ function PreferencesCard({ prefs, isAdmin }: { prefs: Preferences; isAdmin: bool
           </p>
         )}
         <div className="overflow-hidden rounded-lg border">
-          <table className="w-full text-sm">
-            <thead className="bg-muted/50 text-left text-muted-foreground">
-              <tr>
-                <th scope="col" className="px-3 py-2 font-medium">
+          <Table className="w-full text-sm">
+            <TableHeader className="bg-muted/50 text-left text-muted-foreground">
+              <TableRow>
+                <TableHead scope="col" className="px-3 py-2 font-medium whitespace-normal">
                   Notification
-                </th>
-                <th
+                </TableHead>
+                <TableHead
                   scope="col"
-                  className="hidden w-20 px-2 py-2 text-center font-medium sm:table-cell"
+                  className="hidden w-20 px-2 py-2 text-center font-medium sm:table-cell whitespace-normal"
                 >
                   In-app
-                </th>
+                </TableHead>
                 {CHANNELS.map((c) => (
-                  <th key={c.id} scope="col" className="w-20 px-2 py-2 text-center font-medium">
+                  <TableHead
+                    key={c.id}
+                    scope="col"
+                    className="w-20 px-2 py-2 text-center font-medium whitespace-normal"
+                  >
                     {c.label}
-                  </th>
+                  </TableHead>
                 ))}
-              </tr>
-            </thead>
+              </TableRow>
+            </TableHeader>
             {categories.map((category) => (
-              <tbody key={category} className="border-t">
-                <tr>
-                  <th
+              <TableBody key={category} className="border-t">
+                <TableRow>
+                  <TableHead
                     scope="rowgroup"
                     colSpan={4}
-                    className="bg-muted/20 px-3 pt-2 pb-1 text-left text-xs font-medium tracking-wide text-muted-foreground uppercase"
+                    className="bg-muted/20 px-3 pt-2 pb-1 text-left text-xs font-medium tracking-wide text-muted-foreground uppercase whitespace-normal"
                   >
                     {CATEGORY_LABELS[category] ?? category}
-                  </th>
-                </tr>
+                  </TableHead>
+                </TableRow>
                 {prefs.types
                   .filter((t) => t.category === category)
                   .map((row) => (
-                    <tr key={row.type} data-testid="notification-type" data-type={row.type}>
-                      <th scope="row" className="px-3 py-2 text-left font-normal">
+                    <TableRow key={row.type} data-testid="notification-type" data-type={row.type}>
+                      <TableHead
+                        scope="row"
+                        className="px-3 py-2 text-left font-normal whitespace-normal"
+                      >
                         {row.label}
-                      </th>
-                      <td className="hidden px-2 py-2 text-center sm:table-cell">
+                      </TableHead>
+                      <TableCell className="hidden px-2 py-2 text-center sm:table-cell whitespace-normal">
                         <Checkbox checked disabled aria-label={`${row.label} in-app (always on)`} />
-                      </td>
+                      </TableCell>
                       {CHANNELS.map((c) => (
-                        <td key={c.id} className="px-2 py-2 text-center">
+                        <TableCell key={c.id} className="px-2 py-2 text-center whitespace-normal">
                           <Checkbox
                             checked={row.channels.includes(c.id)}
                             disabled={save.isPending}
                             aria-label={`${row.label} by ${c.label}`}
                             onCheckedChange={(v) => void toggle(row, c.id, v === true)}
                           />
-                        </td>
+                        </TableCell>
                       ))}
-                    </tr>
+                    </TableRow>
                   ))}
-              </tbody>
+              </TableBody>
             ))}
-          </table>
+          </Table>
         </div>
       </CardContent>
     </Card>
@@ -216,9 +231,9 @@ function DigestCard({ prefs }: { prefs: Preferences }) {
               void set({ digestInApp: v }, v ? "In-app digest on" : "In-app digest off")
             }
           />
-          <Label htmlFor="notification-digest-in-app" className="font-normal">
+          <FieldLabel htmlFor="notification-digest-in-app" className="font-normal">
             Show a daily digest in my notifications
-          </Label>
+          </FieldLabel>
         </div>
         <div className="flex flex-wrap items-center gap-3">
           <Switch
@@ -229,9 +244,9 @@ function DigestCard({ prefs }: { prefs: Preferences }) {
               void set({ digest: v }, v ? "Email digest on" : "Email digest off")
             }
           />
-          <Label htmlFor="notification-digest" className="font-normal">
+          <FieldLabel htmlFor="notification-digest" className="font-normal">
             Email me a daily digest
-          </Label>
+          </FieldLabel>
           {!prefs.available.email && (
             <span className="text-xs text-muted-foreground">(email is not set up yet)</span>
           )}

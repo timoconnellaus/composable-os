@@ -10,8 +10,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { Textarea } from "@composable-os/ui/components/textarea";
 import { cn } from "@composable-os/ui/lib/utils";
 import {
@@ -133,13 +133,13 @@ function TaskRow({ task }: { task: TaskItem }) {
       />
       <RowText
         title={
-          <label htmlFor={checkbox} className={cn(done && "line-through")}>
+          <FieldLabel htmlFor={checkbox} className={cn(done && "line-through")}>
             {task.title}
-          </label>
+          </FieldLabel>
         }
         sub={
           problem ? (
-            <span className="text-destructive">{problem}</span>
+            <FieldError>{problem}</FieldError>
           ) : snoozed ? (
             `Snoozed: ${snoozed}`
           ) : (
@@ -302,10 +302,10 @@ export function EmailDraftComponent({ props }: RendererProps<"emailDraft">) {
         {props.cc.length > 0 && (
           <p className="truncate text-xs text-muted-foreground">Cc {names(props.cc)}</p>
         )}
-        <div className="grid gap-1">
-          <Label htmlFor={`${id}-subject`} className="text-xs">
+        <Field className="grid gap-1">
+          <FieldLabel htmlFor={`${id}-subject`} className="text-xs">
             Subject
-          </Label>
+          </FieldLabel>
           <Input
             id={`${id}-subject`}
             className="h-8"
@@ -313,11 +313,11 @@ export function EmailDraftComponent({ props }: RendererProps<"emailDraft">) {
             onChange={(e) => setSubject(e.target.value)}
             disabled={sent}
           />
-        </div>
-        <div className="grid gap-1">
-          <Label htmlFor={`${id}-body`} className="text-xs">
+        </Field>
+        <Field className="grid gap-1">
+          <FieldLabel htmlFor={`${id}-body`} className="text-xs">
             Message
-          </Label>
+          </FieldLabel>
           <Textarea
             id={`${id}-body`}
             className="min-h-28 text-[13px]"
@@ -325,7 +325,7 @@ export function EmailDraftComponent({ props }: RendererProps<"emailDraft">) {
             onChange={(e) => setBody(e.target.value)}
             disabled={sent}
           />
-        </div>
+        </Field>
         {props.attachments.length > 0 && (
           <p className="truncate text-xs text-muted-foreground">
             Attached: {props.attachments.join(", ")}
@@ -403,29 +403,29 @@ export function LoggerComponent({ props }: RendererProps<"logger">) {
       />
       <Body>
         {props.kind === "call" && (
-          <div className="grid gap-1">
-            <Label htmlFor={`${id}-subject`} className="text-xs">
+          <Field className="grid gap-1">
+            <FieldLabel htmlFor={`${id}-subject`} className="text-xs">
               Subject
-            </Label>
+            </FieldLabel>
             <Input
               id={`${id}-subject`}
               className="h-8"
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
             />
-          </div>
+          </Field>
         )}
-        <div className="grid gap-1">
-          <Label htmlFor={`${id}-body`} className="text-xs">
+        <Field className="grid gap-1">
+          <FieldLabel htmlFor={`${id}-body`} className="text-xs">
             Notes
-          </Label>
+          </FieldLabel>
           <Textarea
             id={`${id}-body`}
             className="min-h-16 text-[13px]"
             value={body}
             onChange={(e) => setBody(e.target.value)}
           />
-        </div>
+        </Field>
       </Body>
       <Footer>
         <Button

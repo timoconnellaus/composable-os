@@ -12,6 +12,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
+import { FieldError } from "@composable-os/ui/components/field";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { cn } from "@composable-os/ui/lib/utils";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -103,11 +104,7 @@ export function SummaryBody({
 
   if (query.isPending) return <Skeleton className="h-16 w-full" />;
   if (query.isError) {
-    return (
-      <p className="text-sm text-destructive" role="alert">
-        {errorMessage(query.error)}
-      </p>
-    );
+    return <FieldError>{errorMessage(query.error)}</FieldError>;
   }
   return (
     <div className="grid gap-2" data-testid={testId} data-status={summary?.status}>
@@ -152,11 +149,7 @@ export function SummaryBody({
           </Button>
         </div>
       )}
-      {generate.isError && (
-        <p className="text-sm text-destructive" role="alert">
-          {errorMessage(generate.error)}
-        </p>
-      )}
+      {generate.isError && <FieldError>{errorMessage(generate.error)}</FieldError>}
     </div>
   );
 }
@@ -200,11 +193,7 @@ export function ChangeSetExplanation({ changeSetId }: { changeSetId: string }) {
           </Button>
         </div>
       )}
-      {generate.isError && (
-        <p className="text-sm text-destructive" role="alert">
-          {errorMessage(generate.error)}
-        </p>
-      )}
+      {generate.isError && <FieldError>{errorMessage(generate.error)}</FieldError>}
     </div>
   );
 }

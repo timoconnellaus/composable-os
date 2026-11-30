@@ -11,8 +11,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -321,8 +321,8 @@ export function RuleDialog({
               All conditions must hold. With none, the rule matches every record.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-1.5">
-            <Label htmlFor="rule-name">Name</Label>
+          <Field className="grid gap-1.5">
+            <FieldLabel htmlFor="rule-name">Name</FieldLabel>
             <Input
               id="rule-name"
               required
@@ -330,11 +330,11 @@ export function RuleDialog({
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
-          </div>
-          <Label className="flex items-center gap-2 font-normal">
+          </Field>
+          <FieldLabel className="flex items-center gap-2 font-normal">
             <Checkbox checked={enabled} onCheckedChange={(on) => setEnabled(on === true)} />
             On
-          </Label>
+          </FieldLabel>
           <div className="grid gap-2">
             <p className="text-sm font-medium">Conditions</p>
             {conditions.map((condition, i) => (
@@ -361,8 +361,8 @@ export function RuleDialog({
               Add condition
             </Button>
           </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor="rule-method">Assign to</Label>
+          <Field className="grid gap-1.5">
+            <FieldLabel htmlFor="rule-method">Assign to</FieldLabel>
             <Select
               value={method}
               onValueChange={(next) => {
@@ -378,7 +378,7 @@ export function RuleDialog({
                 <SelectItem value="user">One user</SelectItem>
               </SelectContent>
             </Select>
-          </div>
+          </Field>
           {method === "user" ? (
             <Select value={userIds[0] ?? ""} onValueChange={(id) => setUserIds([id])}>
               <SelectTrigger aria-label="User" className="w-56">
@@ -396,13 +396,13 @@ export function RuleDialog({
             <fieldset className="grid gap-1.5">
               <legend className="sr-only">Users to rotate through</legend>
               {users.map((u) => (
-                <Label key={u.id} className="flex items-center gap-2 font-normal">
+                <FieldLabel key={u.id} className="flex items-center gap-2 font-normal">
                   <Checkbox
                     checked={userIds.includes(u.id)}
                     onCheckedChange={(on) => toggleUser(u.id, on === true)}
                   />
                   {u.name}
-                </Label>
+                </FieldLabel>
               ))}
             </fieldset>
           )}

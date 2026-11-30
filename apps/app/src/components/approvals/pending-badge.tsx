@@ -49,9 +49,11 @@ export function PendingPopover({
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button
+        <Button
+          variant="ghost"
+          size="inline"
           type="button"
-          className="rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          className="rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none h-auto font-normal"
           aria-label={compact ? `${label}, waiting for approval` : undefined}
           onClick={(event) => event.stopPropagation()}
           onDoubleClick={(event) => event.stopPropagation()}
@@ -61,7 +63,7 @@ export function PendingPopover({
             <ClockIcon aria-hidden />
             {compact ? "Pending" : label}
           </Badge>
-        </button>
+        </Button>
       </PopoverTrigger>
       <PopoverContent
         align="start"

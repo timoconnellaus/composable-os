@@ -9,6 +9,7 @@ import { formatMajor } from "@composable-os/client";
 import { FIELD_TYPE_REGISTRY, reasonWords } from "@composable-os/core/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
+import { FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import {
   Select,
@@ -175,7 +176,7 @@ function EndTimeEditor({
           checked={atEnd}
           onCheckedChange={(on) => onChange(on === true ? 1440 : null)}
         />
-        <label htmlFor={id ? `${id}-end` : undefined}>{END_OF_DAY}</label>
+        <FieldLabel htmlFor={id ? `${id}-end` : undefined}>{END_OF_DAY}</FieldLabel>
       </div>
     </div>
   );

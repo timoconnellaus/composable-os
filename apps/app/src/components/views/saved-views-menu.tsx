@@ -20,8 +20,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CalendarIcon,
@@ -256,14 +256,14 @@ export function SavedViewsMenu({
                 Saves the current view type, filter, sort and columns.
               </DialogDescription>
             </DialogHeader>
-            <div className="grid gap-2">
-              <Label htmlFor="view-name">Name</Label>
+            <Field className="grid gap-2">
+              <FieldLabel htmlFor="view-name">Name</FieldLabel>
               <Input id="view-name" name="name" required maxLength={100} autoFocus />
-            </div>
-            <Label className="flex items-center gap-2 font-normal">
+            </Field>
+            <FieldLabel className="flex items-center gap-2 font-normal">
               <Checkbox checked={share} onCheckedChange={(checked) => setShare(checked === true)} />
               Share with everyone in the org
-            </Label>
+            </FieldLabel>
             <DialogFooter>
               <Button type="submit" disabled={create.isPending}>
                 Save

@@ -15,6 +15,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
+import { FieldError } from "@composable-os/ui/components/field";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { BriefcaseIcon, Building2Icon, EllipsisIcon, PlusIcon, UserIcon } from "lucide-react";
 import { formatDate } from "#/lib/format";
@@ -141,7 +142,7 @@ export function AffiliationsCard({
         {isPending ? (
           <Skeleton className="h-10" />
         ) : error ? (
-          <p className="text-sm text-destructive">{errorMessage(error)}</p>
+          <FieldError>{errorMessage(error)}</FieldError>
         ) : (
           <>
             {current.length ? (

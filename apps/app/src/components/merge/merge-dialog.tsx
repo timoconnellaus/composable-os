@@ -13,6 +13,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { ItemButton } from "@composable-os/ui/components/item";
+import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { cn } from "@composable-os/ui/lib/utils";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -243,11 +246,7 @@ function MergeChooser({
     );
   }
   if (records.isError || !survivor || !merged || !choices) {
-    return (
-      <p className="text-sm text-destructive" role="alert">
-        {records.isError ? errorMessage(records.error) : "Loading…"}
-      </p>
-    );
+    return <FieldError>{records.isError ? errorMessage(records.error) : "Loading…"}</FieldError>;
   }
 
   const differing = differingFields(survivor, merged);
@@ -302,9 +301,8 @@ function MergeChooser({
             const keep = record.id === survivorId;
             return (
               // biome-ignore lint/a11y/useSemanticElements: a card-style radio.
-              <button
+              <ItemButton
                 key={record.id}
-                type="button"
                 role="radio"
                 aria-checked={keep}
                 aria-label={`Keep ${record.title}`}
@@ -313,7 +311,7 @@ function MergeChooser({
                   setOverrides({});
                 }}
                 className={cn(
-                  "grid gap-0.5 rounded-md border p-3 text-left transition-colors hover:bg-accent",
+                  "grid gap-0.5 p-3 transition-colors",
                   keep && "border-primary ring-2 ring-primary/30",
                 )}
               >
@@ -326,7 +324,7 @@ function MergeChooser({
                 <span className="truncate text-xs text-muted-foreground">
                   {record.subtitle ?? record.id}
                 </span>
-              </button>
+              </ItemButton>
             );
           })}
         </div>
@@ -341,32 +339,32 @@ function MergeChooser({
         ) : (
           <div className="grid gap-2">
             {differing.map((field) => (
-              <fieldset
+              <RadioGroup
                 key={field.name}
                 className="grid gap-1.5 sm:grid-cols-[8rem_1fr_1fr] sm:items-stretch"
                 aria-label={field.label}
+                value={choices[field.name] ?? ""}
+                onValueChange={(side) =>
+                  setOverrides({ ...overrides, [field.name]: side as MergeSide })
+                }
               >
-                <legend className="sr-only">{field.label}</legend>
                 <span className="text-xs text-muted-foreground sm:self-center">{field.label}</span>
                 {(["survivor", "merged"] as const).map((side) => {
                   const record = side === "survivor" ? survivor : merged;
                   const value = show(record, field.name);
                   const chosen = choices[field.name] === side;
                   return (
-                    <label
+                    <FieldLabel
                       key={side}
                       className={cn(
                         "flex min-w-0 cursor-pointer items-start gap-2 rounded-md border px-2.5 py-2 text-sm",
                         chosen && "border-primary bg-primary/5",
                       )}
                     >
-                      <input
-                        type="radio"
-                        name={`merge-${field.name}`}
-                        checked={chosen}
-                        onChange={() => setOverrides({ ...overrides, [field.name]: side })}
+                      <RadioGroupItem
+                        value={side}
                         aria-label={`${field.label} from ${record.title}`}
-                        className="mt-0.5 accent-primary"
+                        className="mt-0.5"
                       />
                       <span
                         className={cn(
@@ -376,10 +374,10 @@ function MergeChooser({
                       >
                         {value ?? "Empty"}
                       </span>
-                    </label>
+                    </FieldLabel>
                   );
                 })}
-              </fieldset>
+              </RadioGroup>
             ))}
           </div>
         )}
@@ -401,7 +399,7 @@ function MergeChooser({
         {moves.isPending ? (
           <Skeleton className="h-10" />
         ) : moves.isError ? (
-          <p className="text-destructive">{errorMessage(moves.error)}</p>
+          <FieldError>{errorMessage(moves.error)}</FieldError>
         ) : (
           <ul className="grid gap-1">
             <MoveLine
@@ -432,9 +430,11 @@ function MergeChooser({
                   </li>
                 )}
                 {moves.data.familyLinks.needs && (
-                  <li className="text-destructive" role="alert">
-                    This moves family links (a parent or a child): merging needs the people:link
-                    permission, which you do not hold.
+                  <li>
+                    <FieldError>
+                      This moves family links (a parent or a child): merging needs the people:link
+                      permission, which you do not hold.
+                    </FieldError>
                   </li>
                 )}
                 {moves.data.familyLinks.deleted > 0 && (
@@ -464,10 +464,12 @@ function MergeChooser({
                   <li>The mark "a minor: a parent or guardian agrees for them" moves too.</li>
                 )}
                 {moves.data.agreements.needs && (
-                  <li className="text-destructive" role="alert">
-                    {moves.data.agreements.needs === "person"
-                      ? "This moves signed agreements: only a person merges them."
-                      : "This moves signed agreements: merging needs the agreements:manage permission, which you do not hold."}
+                  <li>
+                    <FieldError>
+                      {moves.data.agreements.needs === "person"
+                        ? "This moves signed agreements: only a person merges them."
+                        : "This moves signed agreements: merging needs the agreements:manage permission, which you do not hold."}
+                    </FieldError>
                   </li>
                 )}
               </>
@@ -501,11 +503,7 @@ function MergeChooser({
         </p>
       </section>
 
-      {error && (
-        <p className="text-sm text-destructive" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <FieldError>{error}</FieldError>}
       <DialogFooter className="gap-2">
         {onBack && (
           <Button type="button" variant="ghost" onClick={onBack} className="sm:mr-auto">

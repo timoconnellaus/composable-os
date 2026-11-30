@@ -6,8 +6,8 @@
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
@@ -69,7 +69,7 @@ function Retention() {
         {retention.isLoading ? (
           <Skeleton className="h-10 w-full" />
         ) : retention.isError ? (
-          <p className="text-destructive">{errorMessage(retention.error)}</p>
+          <FieldError>{errorMessage(retention.error)}</FieldError>
         ) : (
           <p data-testid="agreement-retention">
             {retention.data?.years === null
@@ -79,32 +79,32 @@ function Retention() {
           </p>
         )}
         <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
-          <div className="grid gap-1">
-            <Label htmlFor="keep-years">Years (1 to 50)</Label>
+          <Field className="grid gap-1">
+            <FieldLabel htmlFor="keep-years">Years (1 to 50)</FieldLabel>
             <Input
               id="keep-years"
               type="number"
               min={1}
               max={50}
-              className="w-28"
+              className="max-w-28"
               value={years}
               onChange={(e) => setYears(e.target.value)}
             />
-          </div>
+          </Field>
           {needsConfirm && (
-            <div className="grid gap-1">
-              <Label htmlFor="keep-confirm">
+            <Field className="grid gap-1">
+              <FieldLabel htmlFor="keep-confirm">
                 {purgeable} kept agreement{purgeable === 1 ? "" : "s"} will be deleted for good at
                 the next daily run. Type {purgeable} to confirm.
-              </Label>
+              </FieldLabel>
               <Input
                 id="keep-confirm"
                 inputMode="numeric"
-                className="w-28"
+                className="max-w-28"
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
               />
-            </div>
+            </Field>
           )}
           <Button
             type="submit"
@@ -127,7 +127,7 @@ function Retention() {
 function Opened({ id }: { id: string }) {
   const one = useOp("agreement.acceptance.get", { id });
   if (one.isLoading) return <Skeleton className="h-10 w-full" />;
-  if (one.isError) return <p className="w-full text-destructive">{errorMessage(one.error)}</p>;
+  if (one.isError) return <FieldError className="w-full">{errorMessage(one.error)}</FieldError>;
   const data = one.data;
   if (!data) return null;
   return (
@@ -162,15 +162,17 @@ function Find() {
       </CardHeader>
       <CardContent className="space-y-3 text-sm">
         <form onSubmit={submit} className="flex flex-wrap items-end gap-2">
-          <div className="grid gap-1">
-            <Label htmlFor="kept-find">The address the copy went to, or the name typed</Label>
+          <Field className="grid gap-1">
+            <FieldLabel htmlFor="kept-find">
+              The address the copy went to, or the name typed
+            </FieldLabel>
             <Input
               id="kept-find"
-              className="w-72"
+              className="max-w-72"
               value={text}
               onChange={(e) => setText(e.target.value)}
             />
-          </div>
+          </Field>
           <Button type="submit" variant="outline" disabled={!text.trim()}>
             Find
           </Button>
@@ -178,7 +180,7 @@ function Find() {
         {query === null ? null : found.isLoading ? (
           <Skeleton className="h-10 w-full" />
         ) : found.isError ? (
-          <p className="text-destructive">{errorMessage(found.error)}</p>
+          <FieldError>{errorMessage(found.error)}</FieldError>
         ) : found.data?.items.length ? (
           <ul className="divide-y" data-testid="kept-agreements">
             {found.data.items.map((item) => (

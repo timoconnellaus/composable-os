@@ -11,8 +11,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -129,8 +129,8 @@ export function VideoPicker({
             for someone the host gives a token to.
           </DialogDescription>
         </DialogHeader>
-        <div className="grid gap-2">
-          <Label htmlFor="video-file">Upload</Label>
+        <Field className="grid gap-2">
+          <FieldLabel htmlFor="video-file">Upload</FieldLabel>
           <Input
             id="video-file"
             type="file"
@@ -141,7 +141,7 @@ export function VideoPicker({
           {sent !== null ? (
             <p className="text-sm text-muted-foreground">Sending… {Math.round(sent * 100)}%</p>
           ) : null}
-        </div>
+        </Field>
         <ul className="grid max-h-80 gap-1 overflow-auto" aria-label="Videos">
           {(library.data?.items ?? []).map((item) => {
             const v = item.values as { name?: string; state?: string; duration?: number | null };

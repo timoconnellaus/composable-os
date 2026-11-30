@@ -6,6 +6,7 @@
 // (U2, one way in).
 
 import type { CoreOutput } from "@composable-os/core";
+import { Alert, AlertDescription, AlertTitle } from "@composable-os/ui/components/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,6 +26,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
+import { FieldError } from "@composable-os/ui/components/field";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AlertTriangleIcon, PuzzleIcon } from "lucide-react";
@@ -61,25 +63,19 @@ function ExtensionsPage() {
       description="Objects, fields and tools added as code. Each runs in a sandbox with only the permissions it declares."
     >
       {quarantined.map((ext) => (
-        <div
-          key={ext.id}
-          role="alert"
-          className="flex items-start gap-3 rounded-lg border border-destructive/50 bg-destructive/5 p-4 text-sm"
-        >
-          <AlertTriangleIcon className="mt-0.5 size-4 text-destructive" aria-hidden />
-          <div className="grid gap-1">
-            <p className="font-medium">{ext.label} was quarantined</p>
-            <p className="text-muted-foreground">{ext.statusReason}</p>
+        <Alert key={ext.id} variant="destructive">
+          <AlertTriangleIcon aria-hidden />
+          <AlertTitle className="text-foreground">{ext.label} was quarantined</AlertTitle>
+          <AlertDescription className="text-muted-foreground">
+            <p>{ext.statusReason}</p>
             {ext.lastGoodCommit && (
-              <p className="text-muted-foreground">
-                Roll back to its last-known-good version below, or enable it again once fixed.
-              </p>
+              <p>Roll back to its last-known-good version below, or enable it again once fixed.</p>
             )}
-          </div>
-        </div>
+          </AlertDescription>
+        </Alert>
       ))}
       {list.isPending && <Skeleton className="h-40 w-full" />}
-      {list.error && <p className="text-sm text-destructive">{errorMessage(list.error)}</p>}
+      {list.error && <FieldError>{errorMessage(list.error)}</FieldError>}
       {list.isSuccess && items.length === 0 && (
         <EmptyState icon={PuzzleIcon} title="No extensions installed" />
       )}
@@ -277,8 +273,7 @@ function ExtensionDetail({ ext, isAdmin }: { ext: Summary; isAdmin: boolean }) {
   const detail = useOp("extension.get", { id: ext.id, runs: 20 });
   const rollback = useOpMutation("extension.rollback", { invalidates: ["schema.", "record."] });
   if (detail.isPending) return <Skeleton className="h-24 w-full" />;
-  if (detail.error || !detail.data)
-    return <p className="text-destructive">{errorMessage(detail.error)}</p>;
+  if (detail.error || !detail.data) return <FieldError>{errorMessage(detail.error)}</FieldError>;
   const data = detail.data;
 
   async function rollTo(commit: string) {
@@ -348,9 +343,9 @@ function ExtensionDetail({ ext, isAdmin }: { ext: Summary; isAdmin: boolean }) {
                   </span>
                 </div>
                 {run.error !== null && (
-                  <p className="text-destructive">
+                  <FieldError>
                     {String((run.error as { message?: string }).message ?? "")}
-                  </p>
+                  </FieldError>
                 )}
                 {(run.logs as { level: string; message: string }[]).map((log, i) => (
                   // biome-ignore lint/suspicious/noArrayIndexKey: logs are append-only and unkeyed.

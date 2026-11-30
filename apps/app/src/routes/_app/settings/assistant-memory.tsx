@@ -21,7 +21,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
-import { Label } from "@composable-os/ui/components/label";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import {
   Select,
   SelectContent,
@@ -138,7 +138,7 @@ function MemorySwitch({ memory }: { memory: Memory }) {
             }
             data-testid="memory-on"
           />
-          <Label htmlFor="memory-on">{memory.paused ? "Paused" : "On"}</Label>
+          <FieldLabel htmlFor="memory-on">{memory.paused ? "Paused" : "On"}</FieldLabel>
         </div>
         <Button
           variant="outline"
@@ -403,8 +403,8 @@ function TeamMemory({ memory }: { memory: Memory }) {
         </p>
       </div>
       {memory.canManageTeam ? (
-        <div className="grid gap-1">
-          <Label htmlFor="team-governance">Who can change team memory</Label>
+        <Field className="grid gap-1">
+          <FieldLabel htmlFor="team-governance">Who can change team memory</FieldLabel>
           <Select
             value={memory.governance}
             onValueChange={(governance) =>
@@ -424,7 +424,7 @@ function TeamMemory({ memory }: { memory: Memory }) {
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </Field>
       ) : (
         <p className="text-sm text-muted-foreground">
           {GOVERNANCE.find((g) => g.value === memory.governance)?.label}

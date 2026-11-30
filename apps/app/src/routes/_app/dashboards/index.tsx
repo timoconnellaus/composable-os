@@ -9,8 +9,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -118,14 +118,14 @@ function CreateDashboardDialog({ onClose }: { onClose: () => void }) {
           <DialogHeader>
             <DialogTitle>New dashboard</DialogTitle>
           </DialogHeader>
-          <div className="grid gap-1.5">
-            <Label htmlFor="dashboard-title">Title</Label>
+          <Field className="grid gap-1.5">
+            <FieldLabel htmlFor="dashboard-title">Title</FieldLabel>
             <Input id="dashboard-title" name="title" required maxLength={200} autoFocus />
-          </div>
-          <Label className="flex items-center gap-2 font-normal">
+          </Field>
+          <FieldLabel className="flex items-center gap-2 font-normal">
             <Checkbox checked={shared} onCheckedChange={(c) => setShared(c === true)} />
             Share with everyone in the org
-          </Label>
+          </FieldLabel>
           <DialogFooter>
             <Button type="submit" disabled={busy}>
               Create

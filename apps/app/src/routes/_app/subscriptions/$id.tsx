@@ -21,8 +21,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -207,7 +207,7 @@ function PeriodOrders({ subscriptionId }: { subscriptionId: string }) {
         {orders.isPending ? (
           <Skeleton className="h-10" />
         ) : orders.isError ? (
-          <p className="text-sm text-destructive">{errorMessage(orders.error)}</p>
+          <FieldError>{errorMessage(orders.error)}</FieldError>
         ) : !orders.data.items.length ? (
           <p className="text-sm text-muted-foreground" data-testid="subscription-orders">
             No period has been paid yet.
@@ -339,11 +339,7 @@ function CoolingOff({ subscription: s }: { subscription: SubscriptionData }) {
       </CardHeader>
       <CardContent className="grid gap-3 text-sm">
         <p data-testid="subscription-cooling-off">{words}</p>
-        {error && (
-          <p className="text-destructive" role="alert">
-            {error}
-          </p>
-        )}
+        {error && <FieldError>{error}</FieldError>}
         {(c.offered || again) && (
           <div>
             <Button size="sm" variant="outline" onClick={() => setConfirming(true)}>
@@ -416,11 +412,7 @@ function SubscriptionActions({ subscription: s }: { subscription: SubscriptionDa
   if (FINAL.has(s.state)) return null;
   return (
     <>
-      {error && (
-        <p className="w-full text-sm text-destructive sm:w-auto" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <FieldError className="w-full sm:w-auto">{error}</FieldError>}
       {s.cancelAtPeriodEnd && RUNNING.has(s.state) && (
         <Button size="sm" onClick={() => void onResume()} disabled={resume.isPending}>
           Keep it going
@@ -538,8 +530,8 @@ function CancelDialog({
                 : `Nothing more is charged; what it gives lasts until ${formatDateTime(s.currentPeriodEnd)}. It can be kept going until then.`}
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-2">
-            <Label htmlFor="subscription-cancel-reason">Reason</Label>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="subscription-cancel-reason">Reason</FieldLabel>
             <Input
               id="subscription-cancel-reason"
               value={reason}
@@ -547,12 +539,8 @@ function CancelDialog({
               required
               maxLength={500}
             />
-          </div>
-          {error && (
-            <p className="text-sm text-destructive" role="alert">
-              {error}
-            </p>
-          )}
+          </Field>
+          {error && <FieldError>{error}</FieldError>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onDone}>
               Keep it
@@ -615,8 +603,8 @@ function ChangePlanDialog({
               period ends, with nothing refunded.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-2">
-            <Label htmlFor="subscription-change-plan">New plan</Label>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="subscription-change-plan">New plan</FieldLabel>
             <Select value={planId} onValueChange={setPlanId} required>
               <SelectTrigger id="subscription-change-plan" className="w-full">
                 <SelectValue placeholder="Choose a plan" />
@@ -629,9 +617,9 @@ function ChangePlanDialog({
                 ))}
               </SelectContent>
             </Select>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="subscription-change-reason">Reason</Label>
+          </Field>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="subscription-change-reason">Reason</FieldLabel>
             <Input
               id="subscription-change-reason"
               value={reason}
@@ -639,12 +627,8 @@ function ChangePlanDialog({
               required
               maxLength={500}
             />
-          </div>
-          {error && (
-            <p className="text-sm text-destructive" role="alert">
-              {error}
-            </p>
-          )}
+          </Field>
+          {error && <FieldError>{error}</FieldError>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onDone}>
               Keep this plan
@@ -704,17 +688,17 @@ function PauseDialog({
               one. The plan sets the shortest and longest pause.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-2">
-            <Label htmlFor="subscription-pause-from">From (empty: now)</Label>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="subscription-pause-from">From (empty: now)</FieldLabel>
             <Input
               id="subscription-pause-from"
               type="date"
               value={from}
               onChange={(e) => setFrom(e.target.value)}
             />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="subscription-pause-until">Until</Label>
+          </Field>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="subscription-pause-until">Until</FieldLabel>
             <Input
               id="subscription-pause-until"
               type="date"
@@ -722,9 +706,9 @@ function PauseDialog({
               onChange={(e) => setUntil(e.target.value)}
               required
             />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="subscription-pause-reason">Reason</Label>
+          </Field>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="subscription-pause-reason">Reason</FieldLabel>
             <Input
               id="subscription-pause-reason"
               value={reason}
@@ -732,12 +716,8 @@ function PauseDialog({
               required
               maxLength={500}
             />
-          </div>
-          {error && (
-            <p className="text-sm text-destructive" role="alert">
-              {error}
-            </p>
-          )}
+          </Field>
+          {error && <FieldError>{error}</FieldError>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onDone}>
               Keep it running

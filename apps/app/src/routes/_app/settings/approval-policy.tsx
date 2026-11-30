@@ -28,7 +28,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
-import { Label } from "@composable-os/ui/components/label";
+import { FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
@@ -135,9 +135,7 @@ function ApprovalPolicyPage() {
           {policy.isPending ? (
             <Skeleton className="h-40 w-full" />
           ) : policy.isError ? (
-            <p className="text-sm text-destructive" role="alert">
-              {errorMessage(policy.error)}
-            </p>
+            <FieldError>{errorMessage(policy.error)}</FieldError>
           ) : (
             <RadioGroup
               value={selected ?? undefined}
@@ -147,7 +145,7 @@ function ApprovalPolicyPage() {
               className="gap-2"
             >
               {POLICY_PRESETS.map((preset) => (
-                <Label
+                <FieldLabel
                   key={preset}
                   htmlFor={`preset-${preset}`}
                   className="flex cursor-pointer items-start gap-3 rounded-md border p-3 font-normal has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-accent/50"
@@ -162,7 +160,7 @@ function ApprovalPolicyPage() {
                       {PRESET_COPY[preset].description}
                     </span>
                   </span>
-                </Label>
+                </FieldLabel>
               ))}
             </RadioGroup>
           )}

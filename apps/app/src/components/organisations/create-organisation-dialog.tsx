@@ -9,8 +9,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
@@ -91,33 +91,29 @@ export function CreateOrganisationDialog({ open, onOpenChange }: CreateOrganisat
               Domains link people to the organisation by their email address.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-2">
-            <Label htmlFor="new-org-name">Name</Label>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="new-org-name">Name</FieldLabel>
             <Input id="new-org-name" name="name" maxLength={200} required autoFocus />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="new-org-domains">Domains</Label>
+          </Field>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="new-org-domains">Domains</FieldLabel>
             <Input
               id="new-org-domains"
               name="domains"
               placeholder="acme.com, acme.co.uk"
               maxLength={2000}
             />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="new-org-industry">Industry</Label>
+          </Field>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="new-org-industry">Industry</FieldLabel>
             <Input id="new-org-industry" name="industry" maxLength={100} />
-          </div>
+          </Field>
           <DuplicateWarnings
             object="organisation"
             check={check}
             onOpen={() => onOpenChange(false)}
           />
-          {error && (
-            <p className="text-sm text-destructive" role="alert">
-              {error}
-            </p>
-          )}
+          {error && <FieldError>{error}</FieldError>}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancel

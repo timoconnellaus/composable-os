@@ -3,6 +3,8 @@
 // approvals waiting, unread notifications) of items that link into the app, and, when the
 // deployment has AI, a labelled overview first. The inbox shows it in full; the bell shows the
 // title and counts and opens the inbox. Links navigate inside the app and mark the digest read.
+
+import { Button } from "@composable-os/ui/components/button";
 import { cn } from "@composable-os/ui/lib/utils";
 import { Link, useRouter } from "@tanstack/react-router";
 import ReactMarkdown from "react-markdown";
@@ -142,13 +144,15 @@ export function DigestEntry({
           </div>
         )}
         {unread && (
-          <button
+          <Button
+            variant="link"
+            size="inline"
             type="button"
             className="justify-self-start text-xs text-muted-foreground underline-offset-2 hover:underline"
             onClick={read}
           >
             Mark read
-          </button>
+          </Button>
         )}
       </div>
     </article>

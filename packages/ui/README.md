@@ -19,10 +19,10 @@ What a screen is built from, and the hand-written element each replaces:
 | `input`, `textarea` | `<input>`, `<input type="date">`, `<textarea>` |
 | `checkbox`, `radio-group`, `switch` | `<input type="checkbox">`, `<input type="radio">` |
 | `button` (`variant="link"`, `ghost`, `size="icon"`) | `<button>` |
-| `table` | `<table>` |
+| `table` (`scroll={false}`, ours, in a scroller of its own) | `<table>` |
 | `field` (`Field`, `FieldLabel`, `FieldDescription`, `FieldError`) | a label, its control and its error line in a `div` |
 | `toggle-group` (`type="single"` or `"multiple"`), `toggle` | a row of buttons whose variant follows what is chosen |
-| `alert` (`variant="destructive"`) | a bordered `role="alert"` box: a refusal or a notice with actions |
+| `alert` (`variant="destructive"`, or `"warning"`, ours) | a bordered `role="alert"` box: a refusal or a notice with actions |
 | `picker` (ours: several from a list of any length; a search beyond seven, U5) | a wall of toggling buttons |
 | `item` (`ItemButton`, ours, for a row that is pressed; `asChild` for a link) | a bordered `<li>` or a `<button>` row |
 | `empty-state` (ours, on `empty`: `title`, `description`, `icon`, `action`) | a "No … yet" line |

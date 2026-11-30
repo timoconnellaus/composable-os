@@ -19,8 +19,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
+import { FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -126,9 +126,7 @@ function AutomationSettingsPage() {
       {settings.isPending ? (
         <Skeleton className="h-40" />
       ) : settings.error ? (
-        <p className="text-sm text-destructive" role="alert">
-          {errorMessage(settings.error)}
-        </p>
+        <FieldError>{errorMessage(settings.error)}</FieldError>
       ) : (
         <>
           <KillSwitchCard engaged={settings.data.killSwitch} isAdmin={isAdmin} />
@@ -141,7 +139,7 @@ function AutomationSettingsPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-1.5">
-              <Label htmlFor="automation-timezone">Timezone</Label>
+              <FieldLabel htmlFor="automation-timezone">Timezone</FieldLabel>
               <Select
                 value={timezone ?? settings.data.timezone}
                 onValueChange={setTimezone}
@@ -169,7 +167,7 @@ function AutomationSettingsPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-1.5">
-              <Label htmlFor="automation-debounce">Seconds</Label>
+              <FieldLabel htmlFor="automation-debounce">Seconds</FieldLabel>
               <Input
                 id="automation-debounce"
                 type="number"
@@ -184,7 +182,7 @@ function AutomationSettingsPage() {
                 aria-invalid={!debounceValid || undefined}
               />
               {!debounceValid && (
-                <p className="text-xs text-destructive">A whole number from 0 to 3600.</p>
+                <FieldError className="text-xs">A whole number from 0 to 3600.</FieldError>
               )}
               {!isAdmin && (
                 <p className="text-xs text-muted-foreground">Only admins can change these.</p>

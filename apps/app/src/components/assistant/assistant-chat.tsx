@@ -7,8 +7,10 @@ import { splitSpoken } from "@composable-os/agent-voice/text";
 import { formatClock, formatDay } from "@composable-os/client";
 import type { AssistantContext, RoutineWhy, TranscriptItem } from "@composable-os/core/client";
 import { memorySaveOf } from "@composable-os/core/client";
+import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
+import { FieldError } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { Textarea } from "@composable-os/ui/components/textarea";
 import { cn } from "@composable-os/ui/lib/utils";
@@ -77,7 +79,11 @@ function TestReport({ output }: { output: unknown }) {
           {list("steps").length} steps · {list("writes").length} changes ·{" "}
           {list("notifications").length} notifications · {list("approvals").length} need approval
         </li>
-        {report.ok === false && <li className="text-destructive">The run failed in test mode</li>}
+        {report.ok === false && (
+          <li>
+            <FieldError>The run failed in test mode</FieldError>
+          </li>
+        )}
       </ul>
     </div>
   );
@@ -116,9 +122,11 @@ function ToolItem({ item }: { item: Extract<TranscriptItem, { kind: "tool" }> })
   const memory = item.isError ? undefined : memorySaveOf(item.output);
   return (
     <div className="space-y-2" data-testid="assistant-tool" data-tool={item.tool}>
-      <button
+      <Button
+        variant="ghost"
+        size="inline"
         type="button"
-        className="flex w-full items-center gap-1.5 text-left text-xs text-muted-foreground hover:text-foreground"
+        className="flex w-full items-center gap-1.5 text-left text-xs text-muted-foreground hover:text-foreground h-auto justify-start whitespace-normal font-normal"
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
       >
@@ -133,7 +141,7 @@ function ToolItem({ item }: { item: Extract<TranscriptItem, { kind: "tool" }> })
           <LoaderCircleIcon className="size-3 animate-spin" />
         )}
         <span className="truncate">{toolLabel(item)}</span>
-      </button>
+      </Button>
       {open && (
         <pre className="max-h-64 overflow-auto rounded bg-muted p-2 text-[11px] leading-snug">
           {JSON.stringify({ input: item.input, output: item.output }, null, 2)}
@@ -232,15 +240,17 @@ function Meta({
         {at && <time dateTime={at}>{timeLabel(at)}</time>}
         {why && <WhyDot open={whyOpen} onToggle={() => setWhyOpen((open) => !open)} />}
         {seq !== undefined && onDelete && (
-          <button
+          <Button
+            variant="ghost"
+            size="inline"
             type="button"
-            className="rounded p-0.5 opacity-0 group-hover/msg:opacity-100 hover:text-foreground focus-visible:opacity-100"
+            className="rounded p-0.5 opacity-0 group-hover/msg:opacity-100 hover:text-foreground focus-visible:opacity-100 h-auto font-normal"
             aria-label={`Delete ${label}`}
             data-testid="assistant-delete"
             onClick={() => onDelete(seq)}
           >
             <Trash2Icon className="size-3" />
-          </button>
+          </Button>
         )}
       </div>
       {why && whyOpen && <WhyPanel why={why} />}
@@ -370,9 +380,11 @@ export function Transcript({
               break;
             case "error":
               row = (
-                <li className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/5 p-2 text-sm text-destructive">
-                  <CircleAlertIcon className="mt-0.5 size-4 shrink-0" />
-                  {item.message}
+                <li>
+                  <Alert variant="destructive">
+                    <CircleAlertIcon />
+                    <AlertDescription>{item.message}</AlertDescription>
+                  </Alert>
                 </li>
               );
               break;
@@ -642,7 +654,7 @@ export function Composer({
           </Button>
         )}
       </div>
-      {conversation.error && <p className="text-xs text-destructive">{conversation.error}</p>}
+      {conversation.error && <FieldError className="text-xs">{conversation.error}</FieldError>}
     </form>
   );
 }

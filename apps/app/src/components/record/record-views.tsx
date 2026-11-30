@@ -3,6 +3,14 @@
 // record being shown, rendered with our own table, board, calendar and gallery components. Which
 // tab each is a section of is record-tabs.tsx's (stage 79 step 10).
 import { Skeleton } from "@composable-os/ui/components/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@composable-os/ui/components/table";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { EmptyState } from "#/components/empty-state";
@@ -68,32 +76,32 @@ function RecordViewTable({
   return (
     <div className="grid gap-2">
       <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full text-sm" aria-label={view.label} data-testid="record-view-table">
-          <thead>
-            <tr className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
+        <Table className="w-full text-sm" aria-label={view.label} data-testid="record-view-table">
+          <TableHeader>
+            <TableRow className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
               {fields.map((f) => (
-                <th key={f.name} className="px-3 py-2 font-medium">
+                <TableHead key={f.name} className="px-3 py-2 font-medium whitespace-normal">
                   {f.label}
-                </th>
+                </TableHead>
               ))}
-            </tr>
-          </thead>
-          <tbody>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {rows.map((row) => (
-              <tr key={row.id} className="border-b last:border-0">
+              <TableRow key={row.id} className="border-b last:border-0">
                 {fields.map((f, i) => (
-                  <td key={f.name} className="max-w-64 truncate px-3 py-2">
+                  <TableCell key={f.name} className="max-w-64 truncate px-3 py-2 whitespace-normal">
                     {i === 0 || f.name === info.titleField ? (
                       <RecordTitleLink info={info} record={row} />
                     ) : (
                       <CardValue field={f} value={row.values[f.name]} />
                     )}
-                  </td>
+                  </TableCell>
                 ))}
-              </tr>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       <LoadMoreSentinel source={query} label={info.plural ?? info.label} />
     </div>

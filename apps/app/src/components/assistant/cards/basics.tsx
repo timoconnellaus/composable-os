@@ -1,6 +1,15 @@
 // Layout, primitives and record components of the catalogue.
 import type { RendererProps } from "@composable-os/agent-a2ui/react";
+import { Button } from "@composable-os/ui/components/button";
 import { Separator } from "@composable-os/ui/components/separator";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@composable-os/ui/components/table";
 import { cn } from "@composable-os/ui/lib/utils";
 import { ArrowDownIcon, ArrowUpIcon } from "lucide-react";
 import { type ComponentProps, useMemo, useState } from "react";
@@ -148,14 +157,14 @@ export function TableComponent({ props }: RendererProps<"table">) {
     <Frame type="table">
       {/* A wide table scrolls inside the card, never the page. */}
       <div className="overflow-x-auto">
-        <table className="w-full text-[13px]">
-          <thead>
-            <tr className="border-b text-left">
+        <Table className="w-full text-[13px]">
+          <TableHeader>
+            <TableRow className="border-b text-left">
               {props.columns.map((column) => {
                 const active = sort?.key === column.key;
                 const Arrow = active && sort.down ? ArrowDownIcon : ArrowUpIcon;
                 return (
-                  <th
+                  <TableHead
                     key={column.key}
                     scope="col"
                     aria-sort={active ? (sort.down ? "descending" : "ascending") : "none"}
@@ -164,27 +173,29 @@ export function TableComponent({ props }: RendererProps<"table">) {
                       column.align === "end" && "text-right",
                     )}
                   >
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="inline"
                       type="button"
-                      className="inline-flex items-center gap-1 hover:text-foreground"
+                      className="inline-flex items-center gap-1 hover:text-foreground h-auto justify-start whitespace-normal font-normal"
                       onClick={() =>
                         setSort({ key: column.key, down: active ? !sort.down : false })
                       }
                     >
                       {column.label}
                       {active && <Arrow className="size-3" aria-hidden />}
-                    </button>
-                  </th>
+                    </Button>
+                  </TableHead>
                 );
               })}
-            </tr>
-          </thead>
-          <tbody className="divide-y">
+            </TableRow>
+          </TableHeader>
+          <TableBody className="divide-y">
             {rows.map((row, i) => (
               // biome-ignore lint/suspicious/noArrayIndexKey: table rows have no ids.
-              <tr key={i}>
+              <TableRow key={i}>
                 {props.columns.map((column) => (
-                  <td
+                  <TableCell
                     key={column.key}
                     className={cn(
                       "px-3 py-1.5 whitespace-nowrap",
@@ -192,12 +203,12 @@ export function TableComponent({ props }: RendererProps<"table">) {
                     )}
                   >
                     {row[column.key] ?? ""}
-                  </td>
+                  </TableCell>
                 ))}
-              </tr>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       {props.viewAll && (
         <footer className="border-t px-3 py-2">
