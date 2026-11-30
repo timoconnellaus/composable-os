@@ -208,7 +208,7 @@ Spec agreed (owner, 2026-11-30). Each build step changes its own line here (CONT
 
 - **Step 2** — built — PR #582 — Places in the contract: `place: { key, order }` on a screen and an object, `settingsPlace`; `nav`, `navigation: "main"` and `navigationOrder` refused by name; placement out of the gate fingerprint; every pack and core's screen declare places; the sidebar grouped by suggested place. No migration, no new ADR
 
-- **Step 3** — built — PR #TBD — The preset package and its check: `packages/presets`
+- **Step 3** — built — PR #583 — The preset package and its check: `packages/presets`
   (`definePreset`, `CORE_PAGES`, `checkPreset`), the `gym` preset (an owner's 14 places, a coach's
   6) and the `crm` preset; the package's tests run the check over every carried pack and prove
   each failure. No migration, no ADR. Left: tabs with nothing behind them yet (stage 80); no
