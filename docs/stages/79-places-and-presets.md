@@ -13,9 +13,8 @@ and [0990](../adr/0990-a-pack-role-is-named-by-its-key.md); the mockups in `.kim
 `packages/core/src/operations/today.ts`, `packages/sdk/src/contract.ts` (`ObjectSpec.navigation`,
 `ScreenSpec.nav`, `recordTabs`).
 
-Status: **proposed** (2026-11-30). The model is the owner's (ADR 1000, accepted) and his answers on
-the coach and the first screen are in; the build order waits for his yes, and no step is built
-until then.
+Status: **spec agreed (owner, 2026-11-30)**: the model (ADR 1000), his answers on the coach and
+the first screen, and the build order.
 
 ## Goal
 
@@ -203,7 +202,7 @@ step 3. Steps 6, 7 and 11 run in parallel after step 5.
 
 ## Status
 
-Proposed. Each build step changes its own line here (CONTRIBUTING.md, Working in parallel).
+Spec agreed (owner, 2026-11-30). Each build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 1** — not built — The notes and the words
 
