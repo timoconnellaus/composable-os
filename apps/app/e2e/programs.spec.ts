@@ -301,3 +301,56 @@ async function memberLogsTheirSession(
     }),
   ]);
 }
+
+// UI rules U4 and U5: an exercise's equipment (more than seven options) is a search box with
+// chips, and an admin adds a piece the list lacks from the picker itself, without Settings.
+test("an admin adds a piece of equipment while editing an exercise", async ({ page }) => {
+  const bank = await setUp(page);
+  const piece = unique("Sandbag ");
+  type Editable = {
+    field: string;
+    edited: boolean;
+    options: { value: string; label: string }[];
+  };
+  const before = (
+    await op<{ items: Editable[] }>(page.request, "fieldOptions.list", {
+      object: "programs.exercise",
+    })
+  ).items.find((f) => f.field === "equipment");
+  expect(before?.options.length).toBeGreaterThan(7);
+  try {
+    await open(page, `/x/programs.exercise/${bank.row}`);
+    const card = page.getByTestId("record-fields");
+    await card.getByRole("button", { name: "Edit Details" }).click();
+    await expect(card.getByRole("checkbox", { name: "Rings" })).toHaveCount(0);
+    await card.getByRole("combobox", { name: /equipment/i }).click();
+    await page.getByRole("combobox", { name: "Search equipment" }).fill("ring");
+    await page.getByRole("option", { name: "Rings", exact: true }).click();
+    await page.getByRole("combobox", { name: "Search equipment" }).fill(piece);
+    await expect(page.getByRole("option", { name: `Add “${piece}” to Equipment` })).toBeVisible();
+    await page.keyboard.press("Enter");
+    await expect(page.getByText(`Added “${piece}” to Equipment`)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("combobox", { name: "Search equipment" })).toBeHidden();
+    await expect(card.getByRole("button", { name: "Remove Rings" })).toBeVisible();
+    await expect(card.getByRole("button", { name: `Remove ${piece}` })).toBeVisible();
+    await card.getByRole("button", { name: "Save" }).click();
+    await expect(card).toContainText(piece);
+
+    const saved = await op<{ values: { equipment: string[] } }>(page.request, "record.get", {
+      object: "programs.exercise",
+      id: bank.row,
+    });
+    expect(saved.values.equipment).toEqual(["rings", expect.stringMatching(/^sandbag/)]);
+  } finally {
+    if (before) {
+      await op(page.request, "fieldOptions.update", {
+        object: "programs.exercise",
+        field: "equipment",
+        options: before.edited
+          ? before.options.map(({ value, label }) => ({ value, label }))
+          : null,
+      });
+    }
+  }
+});

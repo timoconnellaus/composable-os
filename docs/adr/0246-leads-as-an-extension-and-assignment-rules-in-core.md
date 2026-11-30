@@ -53,7 +53,10 @@ differently:
   `editableOptions` on select fields and `fixed` on options the extension's code relies on.
   `core_field_options` (migration 0310) holds the edit, the field registry applies it, and
   `fieldOptions.list` and `fieldOptions.update` (`extensions:manage`) read and write it, from
-  Settings → Extensions. Records holding a removed option keep their value.
+  Settings → Extensions. Records holding a removed option keep their value. *(2026-11-30, UI rules
+  U4 and U17: an admin also adds an option from the field's picker on a record form, "Add “<value>”
+  to <field>", which calls the same `fieldOptions.update` with the list plus the new option and
+  picks it. Members see no add.)*
 - **More contract keys, all general.** Object `owner`, `navigationOrder`, `requireOneOf` (the "at
   least one of person and organisation" check, in the host rather than in tools, so `record.create`
   and imports hold it too) and `titleDefault` (a lead left unnamed is "<person or organisation>
