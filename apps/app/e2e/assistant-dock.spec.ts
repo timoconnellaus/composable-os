@@ -9,6 +9,7 @@ import {
   expectNoHorizontalScroll,
   isPhone,
   open,
+  openPlace,
   pressUntil,
   unique,
 } from "./helpers.ts";
@@ -79,7 +80,8 @@ test.describe("docked (tablet and desktop)", () => {
     await expect(panel.getByTestId("assistant-context")).toHaveText("On: Organisations");
     await expect(panel.getByTestId("assistant-input")).toHaveValue("and what about");
 
-    await nav.getByRole("link", { name: "Tasks", exact: true }).click();
+    // Tasks is a tab of Today (stage 79, ADR 1000).
+    await openPlace(page, "today", "Tasks");
     await expect(page).toHaveURL(/\/tasks$/);
     await expect(panel.getByTestId("assistant-transcript")).toContainText(`Hello ${token}`);
     await expect(panel.getByTestId("assistant-context")).toHaveText("On: Tasks");

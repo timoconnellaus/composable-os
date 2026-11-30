@@ -325,6 +325,7 @@ export {
   readCountHour,
   redactInput,
 } from "./pipeline.ts";
+export { NEUTRAL_PLACE_ICONS } from "./places.ts";
 export * from "./practitioners/accounts.ts";
 export { currentPreset, PRESET_VAR, presetIdOf, setDeployedPreset } from "./preset.ts";
 export * from "./principals.ts";

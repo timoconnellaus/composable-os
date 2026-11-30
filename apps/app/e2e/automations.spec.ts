@@ -7,7 +7,7 @@
 // - Pause → Paused, Resume → Active.
 // - Bell → inbox → mark read.
 import { expect, type Page, test } from "@playwright/test";
-import { expectNoHorizontalScroll, isPhone, open, unique } from "./helpers.ts";
+import { expectNoHorizontalScroll, isPhone, open, openPlace, unique } from "./helpers.ts";
 
 const AUTOMATION = "deals.wonOnboarding";
 const ONBOARDING_TASKS = ["Kick-off call", "Send welcome pack", "Set up account"];
@@ -193,19 +193,21 @@ test("bell → inbox → mark read", { tag: "@phone" }, async ({ page }) => {
 // showed). Loading /automations directly hid it, so these tests navigate the way people do.
 test.describe("the automations list survives history navigation", () => {
   const rows = (page: Page) => page.getByTestId("automation-item");
-  /** Client-side navigation through the sidebar (the drawer at phone width). */
-  async function navTo(page: Page, name: string) {
-    let nav: Page | ReturnType<Page["getByRole"]> = page;
-    if (isPhone(page)) {
-      await page.getByRole("button", { name: "Toggle navigation" }).click();
-      nav = page.getByRole("dialog", { name: /Sidebar/ });
-      await expect(nav).toBeVisible();
-    }
-    await nav.getByRole("link", { name, exact: true }).first().click();
+  /**
+   * Client-side navigation as people do it: Automations is in no menu (U14, stage 79 step 6), so
+   * by search; a place by its entry in the menu (the drawer at phone width).
+   */
+  async function searchTo(page: Page, query: string) {
+    const palette = page.getByRole("dialog", { name: "Command palette" });
+    await page.getByTestId("open-palette").click();
+    await expect(palette).toBeVisible();
+    await page.keyboard.type(query);
+    await page.keyboard.press("Enter");
+    await expect(palette).toBeHidden();
   }
   async function openFromSidebar(page: Page) {
     await open(page, "/");
-    await navTo(page, "Automations");
+    await searchTo(page, "automations");
     await expect(rows(page).first()).toBeVisible();
   }
 
@@ -228,7 +230,7 @@ test.describe("the automations list survives history navigation", () => {
 
   test("another page, then Back", { tag: "@phone" }, async ({ page }) => {
     await openFromSidebar(page);
-    await navTo(page, "People");
+    await openPlace(page, "people");
     await expect(page).toHaveURL(/\/people$/);
     await page.goBack();
     await expect(rows(page).first()).toBeVisible();

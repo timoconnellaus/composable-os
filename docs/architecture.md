@@ -3336,10 +3336,15 @@ reached by links and search only, and a pack's settings name the place they are 
 (`settingsPlace`). The contract check refuses what this replaced (`nav` on a screen,
 `navigation: "main"` and `navigationOrder` on an object) by name. `screens.mine` and
 `schema.objects` carry the suggestion (`place`), and a screen's placement is not part of its gate
-fingerprint. Until the sidebar renders `places.mine` (step 6),
-the admin's sidebar and the fixed-role shell show one section per suggested place
-(`components/screens/places-nav.tsx`, `placeGroups`), headed by the key's words (`placeLabel`),
-after the core entries.
+fingerprint. The admin's sidebar renders `places.mine` (step 6, `components/app-sidebar.tsx`):
+one entry per place in the preset's order, a place of several tabs showing them as a strip over
+the page (`components/places/place-tabs.tsx`, links to today's routes, so URLs do not change; a
+list opened on a saved view by `?view=` applies that view), the approvals count on the place
+holding Approvals and the duplicates count on the place holding Duplicates, and no entry for the
+machinery (Assistant: the header's Ask AI; Automations, Trash, System status: their addresses and
+search; Installed features: Settings, all in Settings → Platform from step 11). Until step 12 the
+fixed-role shell still shows one section per suggested place
+(`components/screens/places-nav.tsx`, `placeGroups`), headed by the key's words (`placeLabel`).
 
 **Today items** (stage 60, [ADR 0870](adr/0870-todays-items-and-the-today-items-declaration.md)): a
 shipped pack declares the numbers it adds to the owner's Today (`todayItems` in its manifest: a

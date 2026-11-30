@@ -36,7 +36,14 @@ import {
   UserPlusIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
-import { MAIN_NAV, type NavItem, NOTIFICATIONS_NAV, navItemShown, SETTINGS_NAV } from "#/lib/nav";
+import {
+  MAIN_NAV,
+  type NavItem,
+  NOTIFICATIONS_NAV,
+  navItemShown,
+  SETTINGS_NAV,
+  STATUS_NAV,
+} from "#/lib/nav";
 import {
   type HighlightSegment,
   type SearchAdapter,
@@ -215,6 +222,7 @@ export function CommandPalette({
     ...MAIN_NAV.filter((item) => navItemShown(item, navPermissions)),
     NOTIFICATIONS_NAV,
     ...SETTINGS_NAV.filter((item) => isAdmin || !item.adminOnly),
+    STATUS_NAV,
   ].map(go);
   const themeCommand = (theme: Theme, label: string, icon: LucideIcon): PaletteCommand => ({
     id: `theme:${theme}`,
