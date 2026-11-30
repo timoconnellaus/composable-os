@@ -57,7 +57,7 @@ describe("words", () => {
     // A currency with no minor unit is not divided by 100.
     expect(
       todayValueWords(item({ format: "money", value: 500, currency: "JPY" }), "en-AU"),
-    ).toMatch(/^JPY\s500$/);
+    ).toBe("¥500");
   });
 
   it("words the comparison, or none", () => {
