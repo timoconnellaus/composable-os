@@ -196,6 +196,16 @@ twice ([screen standards](../screen-standards.md)). A survey that day found the 
   `--popover` values, their two `--color-popover*` lines and, for the opening, `tw-animate-css`
   by hand: without the tokens the list is drawn with no background.
 
+- **The base layer is every part a block needs** (the second step, same day): `ui-alert-dialog`,
+  `ui-badge`, `ui-button`, `ui-card`, `ui-checkbox`, `ui-empty` (an empty state), `ui-field` (a
+  labelled field with its description and error line), `ui-input`, `ui-item` (a list row),
+  `ui-label`, `ui-radio-group`, `ui-select`, `ui-separator`, `ui-skeleton`, `ui-switch`,
+  `ui-table`, `ui-tabs`, `ui-textarea`, `ui-toggle` and `ui-toggle-group` (pick one or several by
+  toggling), with `ui-utils`. `field`, `item`, `empty`, `toggle` and `toggle-group` are shadcn's,
+  added to `packages/ui` for this. They use only tokens the client template already has. A part
+  the app has and no block needs yet (dialog, popover, sheet, command, tooltip, sidebar, chart) is
+  added to `COMPONENTS` by the pull request whose block first needs it.
+
 Tests: `blocks/web-base.test.mjs` (the imports rewritten, `dependsOn` and `packages` read from
 them, a component outside the base layer refused, a stray `ui-*` folder found), and the e2e specs
 that choose from a block's select (`bookings`, `courses`, `memberships`, `my-account`,

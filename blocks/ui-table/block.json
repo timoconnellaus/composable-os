@@ -1,0 +1,14 @@
+{
+  "name": "ui-table",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "table.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-utils"
+  ],
+  "packages": {}
+}

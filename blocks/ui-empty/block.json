@@ -1,0 +1,16 @@
+{
+  "name": "ui-empty",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "empty.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-utils"
+  ],
+  "packages": {
+    "class-variance-authority": "0.7.1"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "ui-textarea",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "textarea.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-utils"
+  ],
+  "packages": {}
+}

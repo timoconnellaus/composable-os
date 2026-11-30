@@ -23,7 +23,28 @@ const uiPackage = JSON.parse(
 );
 
 /** The components of packages/ui that are in the base layer: `ui-<name>` each. */
-export const COMPONENTS = ["button", "card", "input", "label", "select"];
+export const COMPONENTS = [
+  "alert-dialog",
+  "badge",
+  "button",
+  "card",
+  "checkbox",
+  "empty",
+  "field",
+  "input",
+  "item",
+  "label",
+  "radio-group",
+  "select",
+  "separator",
+  "skeleton",
+  "switch",
+  "table",
+  "tabs",
+  "textarea",
+  "toggle",
+  "toggle-group",
+];
 
 /** What the app has that a block never imports: a client app has its own. */
 const PROVIDED = new Set(["react", "react-dom"]);

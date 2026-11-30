@@ -66,6 +66,31 @@ test("every base-layer block is written whole, with what it needs", () => {
   assert.deepEqual(select.dependsOn, ["ui-utils"]);
 });
 
+test("the parts a screen is built from are all in the base layer", () => {
+  // Issue #577: a block had no dropdown, text area, table or checkbox to import, so it wrote one.
+  for (const part of [
+    "select",
+    "textarea",
+    "table",
+    "checkbox",
+    "radio-group",
+    "field",
+    "toggle-group",
+    "item",
+    "empty",
+  ]) {
+    assert.ok(COMPONENTS.includes(part), part);
+  }
+  // A part built on another brings it: `cos add ui-field` copies the label and the separator.
+  const out = webBase();
+  assert.deepEqual(JSON.parse(out.get("ui-field/block.json")).dependsOn, [
+    "ui-label",
+    "ui-separator",
+    "ui-utils",
+  ]);
+  assert.match(out.get("ui-toggle-group/toggle-group.tsx"), /from "\.\.\/ui-toggle\/toggle\.tsx"/);
+});
+
 test("a ui-* folder that is not from packages/ui is found", () => {
   const dir = mkdtempSync(join(tmpdir(), "web-base-"));
   for (const name of ["ui-button", "ui-mine", "web-sign-in"]) mkdirSync(join(dir, name));

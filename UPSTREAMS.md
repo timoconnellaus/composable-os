@@ -161,4 +161,8 @@ only be fixed inside vendored code, so we propose them upstream instead of patch
   colour. `select.tsx` has two local changes (2026-11-30, ADR 0424 as amended): a `none` prop
   on `Select`, the words for no choice, listed first and giving `""` (Radix refuses an empty item
   value), and `max-sm:min-h-11 pointer-coarse:min-h-11` on the trigger and the items (44px targets
-  on a phone, U10). Keep both when the component is regenerated.
+  on a phone, U10). Keep both when the component is regenerated. `field`, `item`, `empty`, `toggle` and
+  `toggle-group` were added from the registry on 2026-11-30 (CLI 4.23.0, `shadcn view`): `field.tsx`
+  compares with `===` and keys its error list by message (Biome), `toggle.tsx` has the same 44px
+  classes as the select, and `useSemanticElements` is off for these files (`role="group"` on
+  `Field`, `role="list"` on `ItemGroup`, as upstream).
