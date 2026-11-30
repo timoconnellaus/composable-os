@@ -1440,6 +1440,7 @@ describe("blocks (criterion 10)", () => {
     for (const file of [
       "web-sign-in/sign-in-form.tsx",
       "ui-button/button.tsx",
+      "ui-field/field.tsx",
       "ui-input/input.tsx",
       "ui-label/label.tsx",
       "ui-utils/utils.ts",
@@ -1454,8 +1455,10 @@ describe("blocks (criterion 10)", () => {
     expect(added.output).toMatch(/pnpm add .*radix-ui@/);
     expect(Object.keys(JSON.parse(read(dir, "blocks.lock.json"))).sort()).toEqual([
       "ui-button",
+      "ui-field",
       "ui-input",
       "ui-label",
+      "ui-separator",
       "ui-utils",
       "web-sign-in",
     ]);
@@ -1642,7 +1645,7 @@ describe("blocks (criterion 10)", () => {
     await created();
     const listed = await cos("add");
     expect(listed.code).toBe(0);
-    expect(listed.output).toMatch(/web-sign-in\s+web; base; with ui-button, ui-input, ui-label/);
+    expect(listed.output).toMatch(/web-sign-in\s+web; base; with ui-button, ui-input, ui-field/);
     expect(listed.output).toMatch(/native-base\s+native; base/);
   });
 
@@ -1683,6 +1686,9 @@ describe("blocks (criterion 10)", () => {
       "courses-player",
       "native-base",
       "ui-button",
+      "ui-field",
+      "ui-label",
+      "ui-separator",
       "ui-utils",
     ]);
   });
