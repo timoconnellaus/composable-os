@@ -64,9 +64,10 @@ function RecordViewTable({
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
   const rows = query.data?.pages.flatMap((p) => p.items) ?? [];
+  // A pack's declared columns, less the host's own bookkeeping (internal fields, U14).
   const fields = columns
     .map((c) => info.fields.find((f) => f.name === c))
-    .filter((f): f is NonNullable<typeof f> => Boolean(f));
+    .filter((f): f is NonNullable<typeof f> => Boolean(f) && !f?.internal);
   if (query.isPending) return <Skeleton className="h-32" />;
   if (!rows.length) {
     return (
@@ -92,7 +93,7 @@ function RecordViewTable({
                 {fields.map((f, i) => (
                   <td key={f.name} className="max-w-64 truncate px-3 py-2">
                     {i === 0 || f.name === info.titleField ? (
-                      <RecordTitleLink object={info.name} record={row} />
+                      <RecordTitleLink info={info} record={row} />
                     ) : (
                       <CardValue field={f} value={row.values[f.name]} />
                     )}

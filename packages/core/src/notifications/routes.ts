@@ -17,6 +17,8 @@ import type { RecordEventMessage } from "../automations/types.ts";
 import { getField, getObject } from "../fields/index.ts";
 import { notificationHref } from "../operations/notification.ts";
 import { viewColumnOf } from "../records/columns.ts";
+import { displayNameSql } from "../records/display-name.ts";
+import { orgReader, visibleSource } from "../visibility/index.ts";
 import { type CallIntegration, type ChannelTarget, postToSlack, slackEscape } from "./channels.ts";
 import { claimDelivery, type DeliveryResult, settleDelivery } from "./ledger.ts";
 import type { NotificationRoute, RouteValueMatch } from "./preferences.ts";
@@ -83,6 +85,18 @@ export async function recordTitle(
 ): Promise<string | null> {
   const object = getObject(record.object);
   if (!object) return null;
+  // An extension record without a title is named by what it is about (U14), as on its page.
+  if (object.extension && object.titleField) {
+    const reader = orgReader(db);
+    const named = await sql<{ v: string | null }>`SELECT ${displayNameSql(
+      reader,
+      object,
+      object.source,
+      { label: false },
+    )} AS v FROM ${visibleSource(reader, object)} WHERE id = ${record.id}`.execute(db);
+    const value = named.rows[0]?.v;
+    return typeof value === "string" && value.trim() ? value.trim().slice(0, 200) : null;
+  }
   const field = [object.titleField, "displayName", "name", "title", "subject"]
     .map((name) => (name ? getField(object, name) : undefined))
     .find((f) => f && viewColumnOf(f));

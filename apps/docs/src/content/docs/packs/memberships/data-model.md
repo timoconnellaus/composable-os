@@ -33,8 +33,8 @@ A membership paid every month: unlimited classes, or a number a week or a month,
 | `services` | `relation` | Services |   | to `bookings.service`, many | The one-to-one sessions it pays for, when it pays for sessions. Empty: every one. |
 | `classTypes` | `relation` | Class types |   | to `bookings.classtype`, many | Empty: every class type. |
 | `weekdays` | `multiSelect` | Days |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7` | Empty: every day. |
-| `fromMinute` | `number` | Classes from (minutes after midnight) |   | min 0; max 1440 | A class must start at or after this time of day: 540 is 09:00. Empty: any. |
-| `untilMinute` | `number` | Classes before (minutes after midnight) |   | min 0; max 1440 | A class must start before this time of day: 960 is 16:00. Empty: any. |
+| `fromMinute` | `number` | Classes from |   | min 0; max 1440 | A class must start at or after this time of day (minutes after local midnight: 540 is 09:00). Empty: any. |
+| `untilMinute` | `number` | Classes before |   | min 1; max 1440 | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
 | `trialDays` | `number` | Free trial (days) |   | min 0; max 90 | Empty or 0: charged from the start. A person gets one trial on any plan. |
 | `pauseMinDays` | `number` | Shortest pause (days) |   | min 1; max 366 | Staff pause a membership for at least this long. Empty: 1 day. |
 | `pauseMaxDays` | `number` | Longest pause (days) |   | min 1; max 366 | And at most this long. Empty: a year. |
@@ -168,8 +168,8 @@ A member's membership: granted by the host when their subscription to a plan sta
 | `services` | `relation` | Services |   | to `bookings.service`, many; read-only | The one-to-one sessions it pays for, when it pays for sessions. Empty: every one. |
 | `classTypes` | `relation` | Class types |   | to `bookings.classtype`, many; read-only | Empty: every class type. |
 | `weekdays` | `multiSelect` | Days |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7`; read-only | Empty: every day. |
-| `fromMinute` | `number` | Classes from (minutes after midnight) |   | min 0; max 1440; read-only | A class must start at or after this time of day: 540 is 09:00. Empty: any. |
-| `untilMinute` | `number` | Classes before (minutes after midnight) |   | min 0; max 1440; read-only | A class must start before this time of day: 960 is 16:00. Empty: any. |
+| `fromMinute` | `number` | Classes from |   | min 0; max 1440; read-only | A class must start at or after this time of day (minutes after local midnight: 540 is 09:00). Empty: any. |
+| `untilMinute` | `number` | Classes before |   | min 0; max 1440; read-only | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
 | `from` | `datetime` | From |   | read-only |   |
 | `until` | `datetime` | Until |   | read-only | When it stops: set when it is ending, has ended, or a payment is failing. |
 | `status` | `select` | Status |   | one of `trialing`, `active`, `past_due`, `unpaid`, `paused`, `ended` |   |
@@ -388,8 +388,8 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
 | `services` | `relation` | Services |   | to `bookings.service`, many | The one-to-one sessions it pays for, when it pays for sessions. Empty: every one. |
 | `classTypes` | `relation` | Class types |   | to `bookings.classtype`, many | Empty: every class type. |
 | `weekdays` | `multiSelect` | Days |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7` | Empty: every day. |
-| `fromMinute` | `number` | Classes from (minutes after midnight) |   | min 0; max 1440 | A class must start at or after this time of day: 540 is 09:00. Empty: any. |
-| `untilMinute` | `number` | Classes before (minutes after midnight) |   | min 0; max 1440 | A class must start before this time of day: 960 is 16:00. Empty: any. |
+| `fromMinute` | `number` | Classes from |   | min 0; max 1440 | A class must start at or after this time of day (minutes after local midnight: 540 is 09:00). Empty: any. |
+| `untilMinute` | `number` | Classes before |   | min 1; max 1440 | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
 | `onePerPerson` | `boolean` | Intro offer: one per person |   |   | A person buys one of these once, across every pass type marked so, signed in. |
 | `status` | `select` | Status |   | one of `draft`, `on_sale`, `retired`; default `"draft"` |   |
 
@@ -503,8 +503,8 @@ A member's pass: granted by a paid order (or given by staff), with its classes a
 | `services` | `relation` | Services |   | to `bookings.service`, many; read-only | The one-to-one sessions it pays for, when it pays for sessions. Empty: every one. |
 | `classTypes` | `relation` | Class types |   | to `bookings.classtype`, many; read-only | Empty: every class type. |
 | `weekdays` | `multiSelect` | Days |   | one of `1`, `2`, `3`, `4`, `5`, `6`, `7`; read-only | Empty: every day. |
-| `fromMinute` | `number` | Classes from (minutes after midnight) |   | min 0; max 1440; read-only | A class must start at or after this time of day: 540 is 09:00. Empty: any. |
-| `untilMinute` | `number` | Classes before (minutes after midnight) |   | min 0; max 1440; read-only | A class must start before this time of day: 960 is 16:00. Empty: any. |
+| `fromMinute` | `number` | Classes from |   | min 0; max 1440; read-only | A class must start at or after this time of day (minutes after local midnight: 540 is 09:00). Empty: any. |
+| `untilMinute` | `number` | Classes before |   | min 0; max 1440; read-only | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
 | `from` | `datetime` | From |   | read-only |   |
 | `until` | `datetime` | Expires |   | read-only |   |
 | `source` | `select` | Where it came from |   | one of `purchase`, `staff`; default `"purchase"`; read-only |   |

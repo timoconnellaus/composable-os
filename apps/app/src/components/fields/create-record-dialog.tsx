@@ -12,8 +12,8 @@ import {
 import { Label } from "@composable-os/ui/components/label";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
-import { errorMessage, useOpMutation } from "#/lib/query";
-import type { ObjectInfo } from "#/lib/schema";
+import { useOpMutation } from "#/lib/query";
+import { type ObjectInfo, recordErrorMessage } from "#/lib/schema";
 import { FieldEditor } from "./field-widgets.tsx";
 
 export function CreateRecordDialog({
@@ -27,7 +27,17 @@ export function CreateRecordDialog({
   onOpenChange: (open: boolean) => void;
   onCreated: (id: string) => void;
 }) {
-  const fields = object.fields.filter((f) => f.extension === object.extension && !f.readOnly);
+  // Neither what the host sets nor its own bookkeeping (internal fields, U14) is asked for.
+  const fields = object.fields.filter(
+    (f) =>
+      f.extension === object.extension &&
+      !f.readOnly &&
+      !f.internal &&
+      // A record's id is chosen by the host or a pack's screen, never typed, and a kept name
+      // is the host's copy of another field.
+      f.options?.format !== "record" &&
+      !f.options?.snapshotOf,
+  );
   // Declared defaults show in the form; a default an admin's setting chooses is left to the host.
   const initial = () =>
     Object.fromEntries(
@@ -55,7 +65,7 @@ export function CreateRecordDialog({
       setValues(initial());
       onCreated(record.id);
     } catch (error) {
-      toast.error(errorMessage(error));
+      toast.error(recordErrorMessage(error, object));
     }
   }
 

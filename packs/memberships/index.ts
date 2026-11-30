@@ -119,20 +119,28 @@ const limits = (readOnly: boolean) =>
     },
     fromMinute: {
       type: "number",
-      label: "Classes from (minutes after midnight)",
+      label: "Classes from",
+      format: "timeOfDay",
       min: 0,
       max: 1440,
       step: 1,
-      description: "A class must start at or after this time of day: 540 is 09:00. Empty: any.",
+      description:
+        "A class must start at or after this time of day (minutes after local midnight: 540 is " +
+        "09:00). Empty: any.",
       ...(readOnly ? { readOnly: true } : {}),
     },
+    // An upper bound (U14, review of #569): 1440 is the end of the day, and the plan's own
+    // field refuses 0, which no class starts before. The copies keep what the plan had.
     untilMinute: {
       type: "number",
-      label: "Classes before (minutes after midnight)",
-      min: 0,
+      label: "Classes before",
+      format: "timeOfDayEnd",
+      min: readOnly ? 0 : 1,
       max: 1440,
       step: 1,
-      description: "A class must start before this time of day: 960 is 16:00. Empty: any.",
+      description:
+        "A class must start before this time of day (minutes after local midnight: 960 is " +
+        "16:00, 1440 the end of the day). Empty: any.",
       ...(readOnly ? { readOnly: true } : {}),
     },
   }) as const;
@@ -528,7 +536,7 @@ export default defineExtension({
           to: "memberships.passtype",
           readOnly: true,
         },
-        order: { type: "text", label: "Order", readOnly: true },
+        order: { type: "text", label: "Order", format: "order", readOnly: true },
         uses: { type: "number", label: "Classes", readOnly: true },
         ...limits(true),
         from: { type: "datetime", label: "From", readOnly: true },

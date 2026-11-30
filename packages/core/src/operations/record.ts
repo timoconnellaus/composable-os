@@ -2158,6 +2158,8 @@ const fieldInfoSchema = z.object({
   filterable: z.boolean(),
   sortable: z.boolean(),
   readOnly: z.boolean(),
+  /** The host's own bookkeeping: the admin's generic pages never show it (ADR 0023, amended). */
+  internal: z.boolean(),
   required: z.boolean(),
   track: z.boolean(),
   extension: z.string().nullable(),
@@ -2267,6 +2269,7 @@ export function objectInfo(object: ObjectDefinition): ObjectInfo {
       // The author's fields of a publishable record (ADR 0810) are read-only to everyone who
       // reads this: staff, the assistant and MCP clients.
       readOnly: Boolean(f.readOnly) || staffRefusedFields(object).has(f.name),
+      internal: Boolean(f.internal),
       required: Boolean(f.required),
       track: f.track === "timeline",
       extension: f.extension ?? null,

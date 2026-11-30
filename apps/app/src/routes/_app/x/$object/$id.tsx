@@ -20,14 +20,18 @@ import { HistoryList } from "#/components/record/history";
 import { PublishCard } from "#/components/record/publish-card";
 import { RecordActionButtons } from "#/components/record/record-actions";
 import { RecordLayout, RecordLayoutSkeleton } from "#/components/record/record-layout";
+import { useRecordName } from "#/components/record/record-name";
 import { isRecordViewTab, useRecordViews } from "#/components/record/record-views";
 import { Timeline } from "#/components/record/timeline";
 import { formatDateTime } from "#/lib/format";
+import { OperationCallError } from "#/lib/operations";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 import {
   fieldsByExtension,
   type ObjectInfo,
+  recordErrorMessage,
   toObjectDefinition,
+  useExtensionLabel,
   useObjectInfo,
 } from "#/lib/schema";
 
@@ -51,8 +55,8 @@ function ExtensionRecordPage() {
     return (
       <EmptyState
         icon={BoxIcon}
-        title="No such object"
-        description={`${name} is not an object here.`}
+        title="This page isn’t here"
+        description="What it showed may belong to an extension that was removed. Choose another page from the menu."
         className="mx-4 my-6 sm:mx-auto sm:max-w-xl"
       />
     );
@@ -69,14 +73,26 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
   const history = useRecordHistory(info.name, id);
   const definition = useMemo(() => toObjectDefinition(info), [info]);
   const remove = useOpMutation("record.delete", { invalidates: ["record."] });
+  const name = useRecordName(info, record.data ?? { values: {} });
+  const extensionLabel = useExtensionLabel();
 
   if (record.isPending) return <RecordLayoutSkeleton />;
   if (record.error || !record.data) {
+    // U19: what happened and what to do, never the host's words about ids.
+    const notFound =
+      !record.error ||
+      (record.error instanceof OperationCallError && record.error.code === "not_found");
     return (
       <EmptyState
         icon={BoxIcon}
-        title={`${info.label} not found`}
-        description={record.error ? errorMessage(record.error) : undefined}
+        title={
+          notFound ? `${info.label} not found` : `Could not open this ${info.label.toLowerCase()}`
+        }
+        description={
+          notFound
+            ? "It may have been deleted. Look in Trash to restore it, or go back to the list."
+            : errorMessage(record.error)
+        }
         action={
           <Button asChild variant="outline">
             <Link to="/x/$object" params={{ object: info.name }}>
@@ -91,7 +107,9 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
   const data = record.data;
   const groups = fieldsByExtension(info);
   const own = groups.find(([ext]) => ext === info.extension)?.[1] ?? [];
-  const others = groups.filter(([ext]) => ext !== info.extension);
+  const others = groups.filter(
+    ([ext, fields]) => ext !== info.extension && fields.some((f) => !f.internal),
+  );
 
   async function onDelete() {
     try {
@@ -99,7 +117,7 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
       toast.success(`${info.label} moved to Trash`);
       navigate({ to: "/x/$object", params: { object: info.name } });
     } catch (error) {
-      toast.error(errorMessage(error));
+      toast.error(recordErrorMessage(error, info));
     }
   }
 
@@ -107,7 +125,7 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
     <RecordLayout
       back={{ to: "/x/$object", params: { object: info.name }, label: info.plural ?? info.label }}
       squareAvatar
-      title={data.title ?? "(untitled)"}
+      title={name}
       subtitle={
         <Link to="/x/$object" params={{ object: info.name }} className="hover:underline">
           {info.label}
@@ -117,9 +135,7 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
         <>
           <RecordActionButtons object={info.name} id={id} values={data.values} />
           <ManualAutomationButtons object={info.name} id={id} />
-          <AskAiButton
-            record={{ object: info.name, id, ...(data.title ? { label: data.title } : {}) }}
-          />
+          <AskAiButton record={{ object: info.name, id, label: name }} />
           <Button variant="outline" onClick={onDelete} disabled={remove.isPending}>
             <Trash2Icon />
             Delete
@@ -147,7 +163,7 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
               {others.map(([extension, fields]) => (
                 <FieldsCard
                   key={extension}
-                  title={extension}
+                  title={extensionLabel(extension)}
                   object={info.name}
                   id={id}
                   fields={fields}
@@ -179,6 +195,7 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
           content: (
             <HistoryList
               object={definition}
+              info={info}
               entries={history.data}
               isPending={history.isPending}
               error={history.error}
@@ -213,7 +230,7 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
             <dt className="text-muted-foreground">Updated</dt>
             <dd>{formatDateTime(data.updatedAt)}</dd>
             <dt className="text-muted-foreground">Extension</dt>
-            <dd>{info.extension}</dd>
+            <dd>{extensionLabel(info.extension)}</dd>
           </dl>
           {info.name === "deals.deal" && <SimilarRecordsCard object="deals.deal" id={id} />}
         </>

@@ -678,9 +678,12 @@ export default defineExtension({
         // payment is verified (`sellable.moves.guest`: the host keeps it set in every other state).
         person: { type: "relation", label: "Person", to: "person" },
         state: { type: "select", label: "State", track: "timeline", options: BOOKING_STATES },
+        // The holder's id, shown by the membership's or pass's name (U14).
         holder: {
           type: "text",
           label: "Paid from",
+          format: "record",
+          refersTo: ["memberships.membership", "memberships.pass"],
           description:
             "The membership or pass the booking spent a use of (its id). Left empty, the host " +
             "chooses the one whose use would lapse first.",
@@ -700,12 +703,14 @@ export default defineExtension({
         weekday: {
           type: "number",
           label: "Weekday",
+          format: "weekday",
           readOnly: true,
           description: "The class's local weekday (1 Monday to 7 Sunday), set by the host.",
         },
         minute: {
           type: "number",
-          label: "Local minute",
+          label: "Local start time",
+          format: "timeOfDay",
           readOnly: true,
           description: "The class's local start, in minutes after midnight, set by the host.",
         },
@@ -727,6 +732,7 @@ export default defineExtension({
         dropInOrder: {
           type: "text",
           label: "Drop-in order",
+          format: "order",
           readOnly: true,
           description: "The order that pays for this drop-in, set by the host.",
         },
@@ -768,7 +774,8 @@ export default defineExtension({
         },
         markedByName: {
           type: "text",
-          label: "Marked by (name)",
+          label: "Marked by",
+          snapshotOf: "markedBy",
           readOnly: true,
           description: "That staff member's name as it was then.",
         },
@@ -789,8 +796,10 @@ export default defineExtension({
         passedOverReason: {
           type: "text",
           label: "Why passed over",
+          format: "reason",
           readOnly: true,
-          description: "The host's reason (no_uses_left, ended, not_live, not_covered…).",
+          description:
+            "The host's reason (no_uses_left, ended, not_live, not_covered…), shown in words.",
         },
       },
       states: {
@@ -1171,9 +1180,12 @@ export default defineExtension({
           track: "timeline",
           options: APPOINTMENT_STATES,
         },
+        // The holder's id, shown by the pass's or membership's name (U14).
         holder: {
           type: "text",
           label: "Paid from",
+          format: "record",
+          refersTo: ["memberships.pass", "memberships.membership"],
           description:
             "The pass or membership the appointment spent a session of (its id). Left empty, the " +
             "host chooses the one whose session would lapse first.",
@@ -1183,17 +1195,20 @@ export default defineExtension({
           type: "text",
           label: "Service (for passes)",
           readOnly: true,
+          internal: true,
           description: "The service, copied by the host: what a pass's services are compared with.",
         },
         weekday: {
           type: "number",
           label: "Weekday",
+          format: "weekday",
           readOnly: true,
           description: "The local weekday (1 Monday to 7 Sunday), set by the host.",
         },
         minute: {
           type: "number",
-          label: "Local minute",
+          label: "Local start time",
+          format: "timeOfDay",
           readOnly: true,
           description: "The local start, in minutes after midnight, set by the host.",
         },
@@ -1232,7 +1247,8 @@ export default defineExtension({
         },
         markedByName: {
           type: "text",
-          label: "Marked by (name)",
+          label: "Marked by",
+          snapshotOf: "markedBy",
           readOnly: true,
           description: "That staff member's name as it was then.",
         },

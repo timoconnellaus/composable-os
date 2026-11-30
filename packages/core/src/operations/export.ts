@@ -3,6 +3,7 @@
 import { sql } from "kysely";
 import { z } from "zod";
 import { ValidationError } from "../errors.ts";
+import { formattedCell } from "../fields/field-types.ts";
 import { getObject } from "../fields/index.ts";
 import { compileFilter, filterSchema } from "../filter.ts";
 import { resolveSort, sortSchema } from "../list.ts";
@@ -24,12 +25,15 @@ const JSON_COLUMNS: Partial<Record<string, Record<string, string>>> = {
 /** Exportable fields of an object, in registry order: single-valued view columns and JSON lists. */
 export function exportableFields(
   object: ExportObject,
-): { name: string; column: string; multi: boolean }[] {
+): { name: string; column: string; multi: boolean; format?: string }[] {
   const definition = getObject(object);
   if (!definition) return [];
   const json = JSON_COLUMNS[object] ?? {};
   return definition.fields.flatMap((f): { name: string; column: string; multi: boolean }[] => {
-    if (f.column && f.type !== "json") return [{ name: f.name, column: f.column, multi: false }];
+    if (f.column && f.type !== "json") {
+      const format = f.options?.format;
+      return [{ name: f.name, column: f.column, multi: false, ...(format ? { format } : {}) }];
+    }
     const column = json[f.name] ?? (f.extension ? viewColumnOf(f) : null);
     return column ? [{ name: f.name, column, multi: true }] : [];
   });
@@ -92,15 +96,13 @@ export const exportCsv = defineOperation({
     `.execute(ctx.db);
 
     const rows = result.rows.slice(0, input.maxRows);
-    const text = (value: unknown, multi: boolean): string => {
+    const text = (value: unknown, f: (typeof fields)[number]): string => {
       if (value === null || value === undefined) return "";
-      if (multi) return (JSON.parse(String(value)) as unknown[]).map(String).join("; ");
-      return String(value);
+      if (f.multi) return (JSON.parse(String(value)) as unknown[]).map(String).join("; ");
+      // A time or a weekday as a person reads it (U14); the import reads it back.
+      return formattedCell(f.format, value) ?? String(value);
     };
-    const csv = toCsv([
-      columns,
-      ...rows.map((row) => fields.map((f) => text(row[f.column], f.multi))),
-    ]);
+    const csv = toCsv([columns, ...rows.map((row) => fields.map((f) => text(row[f.column], f)))]);
     return {
       csv,
       filename: `${input.object}-${ctx.now.slice(0, 10)}.csv`,

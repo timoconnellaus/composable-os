@@ -1261,6 +1261,7 @@ export function planFromState(
       ...seedWrites,
       ...capacityBackfill(next, ext, now),
       ...allowanceBackfill(next, ext, orgZone, now),
+      ...titleBackfill(next, ext),
       ...exceptionCleanup(next, ext),
       ...signalCleanup(current, next, ext),
     ],
@@ -1546,6 +1547,66 @@ function exceptionCleanup(state: SchemaState, ext: string): CompiledQuery[] {
       ),
     ];
   });
+}
+
+/** Where a base record's name is read, for a title taken from it. */
+const BASE_TITLES: Record<string, { view: string; column: string }> = {
+  person: { view: "rec_person", column: "display_name" },
+  organisation: { view: "rec_organisation", column: "name" },
+};
+
+/**
+ * `titleDefault` (ADR 0246, amended 2026-11-30): live records left untitled are named after
+ * their first filled relation, as a new one is when it is made. This covers records made before
+ * the object declared it (an enrolment named by its code until U14) and any written without one.
+ * Only an empty title is filled; nothing anyone wrote is changed.
+ */
+function titleBackfill(state: SchemaState, ext: string): CompiledQuery[] {
+  const statements: CompiledQuery[] = [];
+  const columnOf = (object: ObjectState, local: string) =>
+    state.fields.find(
+      (f) =>
+        f.object === object.name &&
+        f.localName === local &&
+        f.tableName === object.tableName &&
+        f.status === "active",
+    );
+  for (const object of state.objects) {
+    const { titleDefault, titleField } = object.definition;
+    if (object.extensionId !== ext || object.status !== "active") continue;
+    if (!titleDefault?.from.length || !titleField) continue;
+    const title = columnOf(object, titleField)?.columnName;
+    if (!title) continue;
+    const sources: string[] = [];
+    for (const local of titleDefault.from) {
+      const relation = columnOf(object, local);
+      const to = relation?.definition.to;
+      if (!relation?.columnName || !to || relation.definition.many) continue;
+      const base = BASE_TITLES[to];
+      if (base) {
+        sources.push(
+          `(SELECT r.${ident(base.column)} FROM ${ident(base.view)} r WHERE r.id = t.${ident(relation.columnName)})`,
+        );
+        continue;
+      }
+      const target = state.objects.find((o) => o.name === to && o.status === "active");
+      const targetTitle =
+        target?.definition.titleField && columnOf(target, target.definition.titleField)?.columnName;
+      if (!target || !targetTitle) continue;
+      sources.push(
+        `(SELECT NULLIF(r.${ident(targetTitle)}, '') FROM ${ident(target.tableName)} r WHERE r.id = t.${ident(relation.columnName)} AND r.deleted_at IS NULL)`,
+      );
+    }
+    if (!sources.length) continue;
+    const named = sources.length === 1 ? sources[0] : `coalesce(${sources.join(", ")})`;
+    const suffix = titleDefault.suffix ? ` || ${sqlString(titleDefault.suffix)}` : "";
+    statements.push(
+      CompiledQuery.raw(
+        `UPDATE ${ident(object.tableName)} AS t SET ${ident(title)} = ${named}${suffix} WHERE coalesce(t.${ident(title)}, '') = '' AND t.deleted_at IS NULL AND ${named} IS NOT NULL`,
+      ),
+    );
+  }
+  return statements;
 }
 
 function capacityBackfill(state: SchemaState, ext: string, now: string): CompiledQuery[] {

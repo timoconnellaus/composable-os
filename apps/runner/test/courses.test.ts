@@ -390,6 +390,8 @@ describe("buying one course (criteria 4 and 7)", () => {
       holder: buyer.principal.personId,
       status: "active",
       source: "purchase",
+      // Named after what was bought, never its code (U14): the grant copies the line's title.
+      title: "Handstands 101",
     });
 
     const read = await lesson(as(buyer.principal));
@@ -474,6 +476,13 @@ describe("buying one course (criteria 4 and 7)", () => {
       staff(admin),
     );
     expect((await lesson(as(given.principal))).video?.media).toBe(lessonVideo);
+    // One staff give is named after its course by `titleDefault` (U14), not the tool's code.
+    const named = await run<{ title: string | null }>(
+      "record.get",
+      { object: ENROLMENT, id: enrolled.enrolmentId },
+      staff(admin),
+    );
+    expect(named.title).toBe("Handstands 101");
     await run(
       "x.courses.endEnrolment",
       { enrolmentId: enrolled.enrolmentId, reason: "Scholarship over" },

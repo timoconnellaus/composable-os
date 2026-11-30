@@ -1,8 +1,9 @@
 // AC1: the schema reconciler (ADR 0024). Plans are applied directly here; extension.install runs
 // the same plans through the runtime (apps/runner/test).
 import { env } from "cloudflare:workers";
-import { CompiledQuery } from "kysely";
+import { CompiledQuery, sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
+import { getObject } from "../src/fields/index.ts";
 import {
   type ActingUser,
   applyPlan,
@@ -10,6 +11,8 @@ import {
   invokeByName,
   refreshSchemaRegistry,
 } from "../src/index.ts";
+import { displayNameSql } from "../src/records/display-name.ts";
+import { orgReader } from "../src/visibility/index.ts";
 import { columns, exists, extId, manifest, plan, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, unique } from "./helpers.ts";
 
@@ -391,5 +394,76 @@ describe("reconciler: atomic apply", () => {
     await expect(
       invoke("record.list", { object: `${id}.project` }, context(admin)),
     ).rejects.toMatchObject({ code: "invalid_input" });
+  });
+});
+
+describe("reconciler: titleDefault fills untitled records (ADR 0246, amended 2026-11-30)", () => {
+  it("names live records left untitled after their relation, and never changes a written title", async () => {
+    const id = extId("title");
+    const course = {
+      label: "Course",
+      plural: "Courses",
+      titleField: "name",
+      fields: { name: { type: "text" as const, label: "Name", required: true } },
+    };
+    const before = {
+      label: "Seat",
+      plural: "Seats",
+      titleField: "code",
+      fields: {
+        code: { type: "text" as const, label: "Code" },
+        course: { type: "relation" as const, label: "Course", to: `${id}.course` },
+        holder: { type: "relation" as const, label: "Holder", to: "person" },
+      },
+    };
+    const after = {
+      ...before,
+      titleField: "title",
+      titleDefault: { from: ["course", "holder"] },
+      fields: { title: { type: "text" as const, label: "Name" }, ...before.fields },
+    };
+    await reconcile(manifest(id, { objects: { course, seat: before } }));
+    const handstands = await invoke(
+      "record.create",
+      { object: `${id}.course`, values: { name: "Handstands" } },
+      context(admin),
+    );
+    const name = unique("Sam");
+    const person = (await invokeByName("person.create", { givenName: name }, context(admin))) as {
+      id: string;
+    };
+    const seat = async (values: Record<string, unknown>) =>
+      (await invoke("record.create", { object: `${id}.seat`, values }, context(admin))).id;
+    const fromCourse = await seat({ code: "X1", course: handstands.id });
+    const fromPerson = await seat({ code: "X2", holder: person.id });
+    const orphan = await seat({ code: "X3" });
+    // The title moves to a new field: named after the course, else the holder.
+    await reconcile(manifest(id, { objects: { course, seat: after } }));
+    const titleOf = async (recordId: string) =>
+      (await invoke("record.get", { object: `${id}.seat`, id: recordId }, context(admin))).title;
+    expect(await titleOf(fromCourse)).toBe("Handstands");
+    expect(await titleOf(fromPerson)).toBe(name);
+    expect(await titleOf(orphan)).toBeNull();
+    // Where the host names a record to a person (search, summaries, the digest), one with no
+    // title and nothing to be named after reads as its object's label, never "(untitled)".
+    await refreshSchemaRegistry(db.query);
+    const object = getObject(`${id}.seat`);
+    if (!object) throw new Error("no seat object");
+    const named = await sql<{ id: string; name: string }>`
+      SELECT id, ${displayNameSql(orgReader(db.query), object, object.source)} AS name FROM ${sql.table(object.source)}
+    `.execute(db.query);
+    expect(Object.fromEntries(named.rows.map((r) => [r.id, r.name]))).toEqual({
+      [fromCourse]: "Handstands",
+      [fromPerson]: name,
+      [orphan]: "Seat",
+    });
+    // A title someone wrote is kept on the next reconcile.
+    await invoke(
+      "record.update",
+      { object: `${id}.seat`, id: fromCourse, values: { title: "Front row" } },
+      context(admin),
+    );
+    await reconcile(manifest(id, { objects: { course, seat: after } }));
+    expect(await titleOf(fromCourse)).toBe("Front row");
   });
 });

@@ -128,6 +128,7 @@ describe("screens.mine (ADR 0660)", () => {
       nav: { group: "Agreements", order: 10 },
       route: "/s/core/desk",
       record: null,
+      writes: [],
     });
     expect(screens.find((s) => s.pack === "bookings" && s.key === "desk")).toEqual({
       pack: "bookings",
@@ -136,6 +137,7 @@ describe("screens.mine (ADR 0660)", () => {
       nav: { group: "Bookings", order: 10 },
       route: "/s/bookings/desk",
       record: null,
+      writes: [],
     });
     expect(screens.find((s) => s.pack === "memberships")).toMatchObject({
       nav: null,
@@ -376,6 +378,7 @@ describe("what the admin's build holds (review of PR #303)", () => {
       nav: null,
       route: "/s/memberships/holdings",
       record: { object: "person", as: "personId" },
+      writes: [],
     });
     expect(tab(await invoke("screens.mine", {}, context(viewer)))).toBeUndefined();
     // A screen gated by a write of its object: any member, never a viewer or a pack role.

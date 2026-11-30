@@ -273,6 +273,7 @@ export default defineExtension({
         order: {
           type: "text",
           label: "Order",
+          format: "order",
           readOnly: true,
           description: "The order that granted this ticket, set by the host.",
         },
@@ -290,7 +291,8 @@ export default defineExtension({
         usedBy: { type: "user", label: "Checked in by" },
         usedByName: {
           type: "text",
-          label: "Checked in by (name)",
+          label: "Checked in by",
+          snapshotOf: "usedBy",
           description: "The name of whoever checked the ticket in, as it was then.",
         },
       },

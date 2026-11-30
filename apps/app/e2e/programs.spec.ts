@@ -97,7 +97,7 @@ test("a coach builds a program, publishes it and assigns it", async ({ page }) =
   await builder.getByRole("button", { name: "Assign the published version" }).click();
   await expect(builder.getByTestId("assign-said")).toContainText("Assigned version 1: 2 sessions");
 
-  const sessions = await op<{ items: { values: Record<string, unknown> }[] }>(
+  const sessions = await op<{ items: { id: string; values: Record<string, unknown> }[] }>(
     page.request,
     "record.list",
     {
@@ -115,6 +115,39 @@ test("a coach builds a program, publishes it and assigns it", async ({ page }) =
     load: 20,
     tempo: "32X1",
   });
+
+  // The generic record pages say what a layout and a plan are, and where the layout is edited,
+  // never their JSON or the host's keys (U14).
+  await page.goto(`/x/programs.program/${program.id}`);
+  const details = page.getByTestId("record-fields");
+  await expect(details.locator('[data-field="layout"]')).toContainText("2 weeks");
+  await expect(details.getByTestId("open-editor-layout")).toHaveAttribute(
+    "href",
+    "/s/programs/builder",
+  );
+  await page.goto(`/x/programs.session/${sessions.items[0]?.id}`);
+  await expect(details.locator('[data-field="plan"]')).toContainText("1 block");
+  await expect(details).not.toContainText("rec_");
+  await expect(details).not.toContainText("{");
+  await expect(details.locator('[data-field="key"]')).toHaveCount(0);
+  // Nor in the sessions' list: not a column, not a filter, not asked for in the form.
+  await page.goto("/x/programs.session");
+  await page.getByRole("button", { name: "Columns" }).click();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Day of the week" })).toBeVisible();
+  await expect(page.getByRole("menuitemcheckbox", { name: "Key", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Filter" }).click();
+  const filters = page.getByRole("dialog", { name: "Filter builder" });
+  await filters.getByRole("button", { name: "Add condition" }).click();
+  await filters.getByLabel("Field").first().click();
+  await expect(page.getByRole("option", { name: "Date", exact: true })).toBeVisible();
+  await expect(page.getByRole("option", { name: "Key", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "New session" }).click();
+  const form = page.getByRole("dialog");
+  await expect(form.getByLabel("Name")).toBeVisible();
+  await expect(form.getByLabel("Key", { exact: true })).toHaveCount(0);
 });
 
 test("a client signs in, logs a session and corrects it in their history", async ({

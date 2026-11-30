@@ -36,6 +36,8 @@ const screenOut = z.object({
   route: z.string(),
   /** A record screen: the object whose record page shows it as a tab, and the prop it is given. */
   record: z.object({ object: z.string(), as: z.string() }).nullable(),
+  /** The objects it edits (its `writes`): a record page of one links to it (U14). */
+  writes: z.array(z.string()),
 });
 export type MyScreen = z.infer<typeof screenOut>;
 
@@ -113,6 +115,7 @@ export const screensMine = defineOperation({
         nav: screen.nav,
         route: screenRoute(CORE_SCREEN_PACK, key),
         record: null,
+        writes: [],
       });
     }
     for (const row of rows) {
@@ -132,6 +135,7 @@ export const screensMine = defineOperation({
             nav: screen.nav ? { group: screen.nav.group, order: screen.nav.order ?? 100 } : null,
             route: screenRoute(row.id, key),
             record: screen.record ? { object: screen.record.object, as: screen.record.as } : null,
+            writes: [...(screen.writes ?? [])],
           });
         }
       } catch {

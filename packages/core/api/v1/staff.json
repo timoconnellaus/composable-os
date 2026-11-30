@@ -90173,6 +90173,9 @@
                       "readOnly": {
                         "type": "boolean"
                       },
+                      "internal": {
+                        "type": "boolean"
+                      },
                       "required": {
                         "type": "boolean"
                       },
@@ -90216,6 +90219,7 @@
                       "filterable",
                       "sortable",
                       "readOnly",
+                      "internal",
                       "required",
                       "track",
                       "extension",
@@ -90515,6 +90519,12 @@
                       "type": "null"
                     }
                   ]
+                },
+                "writes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 }
               },
               "required": [
@@ -90523,7 +90533,8 @@
                 "label",
                 "nav",
                 "route",
-                "record"
+                "record",
+                "writes"
               ],
               "additionalProperties": false
             }

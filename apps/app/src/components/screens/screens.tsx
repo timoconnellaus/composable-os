@@ -259,3 +259,20 @@ export function screenGroups(
 /** Record tab values of screens: `s:<pack>.<screen>`. */
 export const isScreenTab = (tab: unknown): tab is string =>
   typeof tab === "string" && /^s:[a-z][a-z0-9]*\.[a-zA-Z0-9]+$/.test(tab);
+
+/**
+ * Where a record of `object` is edited in a screen made for it, for a document field's "Open in"
+ * link on the generic record page (U14): a record screen on the object (its tab on this page,
+ * `s:<pack>.<screen>`), else a navigation screen that writes the object (its page). Null when no
+ * screen the signed-in person may open edits it.
+ */
+export function useEditingScreen(
+  object: string,
+): { label: string; tab: string } | { label: string; route: string } | null {
+  const mine = useMyScreens();
+  const built = (mine.data?.screens ?? []).filter((s) => isBuiltScreen(s.pack, s.key));
+  const tab = built.find((s) => s.record?.object === object);
+  if (tab) return { label: tab.label, tab: `s:${tab.pack}.${tab.key}` };
+  const page = built.find((s) => s.nav && !s.record && s.writes.includes(object));
+  return page ? { label: page.label, route: page.route } : null;
+}

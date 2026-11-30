@@ -243,12 +243,14 @@ export default defineExtension({
           type: "text",
           label: "Import key",
           readOnly: true,
+          internal: true,
           description: "The name its text had where it came from: one program per key.",
         },
         importedHash: {
           type: "text",
           label: "Imported content",
           readOnly: true,
+          internal: true,
           description: "What the text import last wrote, so a re-run never overwrites an edit.",
         },
       },
@@ -294,7 +296,7 @@ export default defineExtension({
           ],
         },
         assignedBy: { type: "user", label: "Assigned by" },
-        assignedByName: { type: "text", label: "Assigned by (name)" },
+        assignedByName: { type: "text", label: "Assigned by", snapshotOf: "assignedBy" },
         coach: {
           type: "user",
           label: "Coach",
@@ -364,24 +366,40 @@ export default defineExtension({
         programTitle: {
           type: "text",
           label: "Program",
+          snapshotOf: "program",
           readOnly: true,
           description:
             "The program's title in the assigned version, so a member reads it with the session.",
         },
-        classTypeName: { type: "text", label: "Class type (name)", readOnly: true },
+        classTypeName: {
+          type: "text",
+          label: "Class type",
+          snapshotOf: "classType",
+          readOnly: true,
+        },
         date: { type: "date", label: "Date", required: true },
         week: { type: "number", label: "Week", readOnly: true, min: 1, max: 52, step: 1 },
-        day: { type: "number", label: "Day of the week", readOnly: true, min: 1, max: 7, step: 1 },
+        day: {
+          type: "number",
+          label: "Day of the week",
+          format: "weekday",
+          readOnly: true,
+          min: 1,
+          max: 7,
+          step: 1,
+        },
         position: {
           type: "number",
           label: "Place in its week",
           readOnly: true,
+          internal: true,
           description: "The session's index in its week of the layout, from 0.",
         },
         key: {
           type: "text",
           label: "Key",
           readOnly: true,
+          internal: true,
           description: "Assignment, week and place: one session per place.",
         },
         focus: { type: "text", label: "Focus" },
@@ -404,7 +422,7 @@ export default defineExtension({
         },
         completedAt: { type: "datetime", label: "Marked at" },
         completedBy: { type: "user", label: "Marked by" },
-        completedByName: { type: "text", label: "Marked by (name)" },
+        completedByName: { type: "text", label: "Marked by", snapshotOf: "completedBy" },
         source,
         // Done before the platform: only staff move it back (a member reopening it is not theirs).
         imported: {
@@ -498,7 +516,8 @@ export default defineExtension({
         exercise: { type: "relation", label: "Exercise", to: "programs.exercise", required: true },
         exerciseName: {
           type: "text",
-          label: "Exercise (name)",
+          label: "Exercise",
+          snapshotOf: "exercise",
           description:
             "The exercise's name when the set was logged, so a member reads it with the set.",
         },
@@ -530,10 +549,15 @@ export default defineExtension({
           ],
         },
         recordedBy: { type: "user", label: "Recorded by (coach)" },
-        recordedByName: { type: "text", label: "Recorded by (name)" },
+        recordedByName: {
+          type: "text",
+          label: "Recorded by (coach)",
+          snapshotOf: "recordedBy",
+        },
         setKey: {
           type: "text",
           label: "Set key",
+          internal: true,
           description:
             "Session, item, exercise and set number: one row per set and person, however many " +
             "saves of it arrive.",

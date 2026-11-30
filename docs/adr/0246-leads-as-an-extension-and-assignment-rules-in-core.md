@@ -93,3 +93,13 @@ differently:
   lead source value) as a bare import. Summaries and embeddings used a field's dotted name as a
   column alias, which failed for any record holding another extension's field (`leads.lead` on a
   deal, `lifecycle.lifecycleStage` on a person).
+
+## Note, 2026-11-30 (U14, review of #569)
+`titleDefault` also names records already there: each reconcile of the extension fills an empty
+title of a live record from its first filled relation, as a new record is named when it is made.
+A title someone wrote is never changed. This named the enrolments made before Courses moved its
+title from the grant's code to a name. Where the host names a record to a person (search, the
+assistant's summaries, the digest, a notification), a record still without a title reads as the
+name of what it is about (its `titleDefault` relations, then its other single relations), else
+its object's label, never "(untitled)" (`records/display-name.ts`; the admin's pages do the same).
+The API's `title` stays the record's own.

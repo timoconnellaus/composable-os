@@ -275,7 +275,7 @@ One person's ticket, granted by the host when its order was paid, with a code th
 | `state` | `select` | State |   | one of `valid`, `used`, `void` |   |
 | `usedAt` | `datetime` | Checked in at |   |   |   |
 | `usedBy` | `user` | Checked in by |   |   |   |
-| `usedByName` | `text` | Checked in by (name) |   |   | The name of whoever checked the ticket in, as it was then. |
+| `usedByName` | `text` | Checked in by |   |   | The name of whoever checked the ticket in, as it was then. |
 
 ### Relations
 

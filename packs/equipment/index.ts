@@ -291,11 +291,17 @@ export default defineExtension({
           readOnly: true,
           description: "The staff member who reported it, set by the report.",
         },
-        reportedByName: { type: "text", label: "Reported by (name)", readOnly: true },
+        reportedByName: {
+          type: "text",
+          label: "Reported by",
+          snapshotOf: "reportedBy",
+          readOnly: true,
+        },
         reportKey: {
           type: "text",
           label: "Report key",
           readOnly: true,
+          internal: true,
           description:
             "Set by the report: the same report again, or a retry, finds this fault while it is open.",
         },

@@ -17,6 +17,7 @@ import {
 import { cn } from "@composable-os/ui/lib/utils";
 import { FilterIcon, ListPlusIcon, PlusIcon, XIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { minutesOf, timeInputOf, WEEKDAY_NAMES } from "#/lib/format";
 import { useHotkey } from "#/lib/hotkeys";
 import {
   appendChild,
@@ -372,6 +373,58 @@ function ValueInput({
           ))}
         </SelectContent>
       </Select>
+    );
+  }
+  // A time of day or a weekday is chosen as one, never typed as minutes or a number (U14).
+  const format = field.options?.format;
+  if (field.type === "number" && format === "weekday" && !isListOp(condition.op)) {
+    const day = (key: "value" | "value2", label: string) => (
+      <Select value={condition[key]} onValueChange={(v) => onChange({ ...condition, [key]: v })}>
+        <SelectTrigger size="sm" className="w-36" aria-label={label}>
+          <SelectValue placeholder="Choose…" />
+        </SelectTrigger>
+        <SelectContent>
+          {WEEKDAY_NAMES.map((name, i) => (
+            <SelectItem key={name} value={String(i + 1)}>
+              {name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    );
+    return condition.op === "between" ? (
+      <>
+        {day("value", "From")}
+        {day("value2", "To")}
+      </>
+    ) : (
+      day("value", "Value")
+    );
+  }
+  if (
+    field.type === "number" &&
+    (format === "timeOfDay" || format === "timeOfDayEnd") &&
+    !isListOp(condition.op)
+  ) {
+    const time = (key: "value" | "value2", label: string) => (
+      <Input
+        type="time"
+        value={condition[key] === "" ? "" : timeInputOf(Number(condition[key]))}
+        aria-label={label}
+        className="h-8 w-32"
+        onChange={(event) => {
+          const minutes = minutesOf(event.target.value);
+          onChange({ ...condition, [key]: minutes === null ? "" : String(minutes) });
+        }}
+      />
+    );
+    return condition.op === "between" ? (
+      <>
+        {time("value", "From")}
+        {time("value2", "To")}
+      </>
+    ) : (
+      time("value", "Value")
     );
   }
   const type =

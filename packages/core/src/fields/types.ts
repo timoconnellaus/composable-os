@@ -51,6 +51,11 @@ export interface FieldDefinition {
   options?: ExtensionFieldOptions;
   /** Computed (formula) or system-maintained: never written by record operations. */
   readOnly?: boolean;
+  /**
+   * The host's own bookkeeping (a key, a hash, a position): never shown on the admin's generic
+   * record pages, lists or forms (ADR 0023, amended 2026-11-30). Still read by operations.
+   */
+  internal?: boolean;
   /** Core fields: the operation that changes it, when not `<object>.update` (a birthday's). */
   setWith?: string;
   required?: boolean;
@@ -81,6 +86,12 @@ export interface ExtensionFieldOptions {
   to?: string;
   many?: boolean;
   currency?: string;
+  /** How the value reads to a person (ADR 0023, amended 2026-11-30): a clock time, a weekday, an order. */
+  format?: string;
+  /** A `record` format: the objects its id may be of (ADR 0023, amended 2026-11-30). */
+  refersTo?: readonly string[];
+  /** A name kept as it was then: shown only in place of this field's value once it is gone. */
+  snapshotOf?: string;
   /** Formula source (shown in the UI tooltip) and its result type. */
   expression?: string;
   resultType?: string;

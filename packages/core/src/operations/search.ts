@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getObject, isCoreObject, listObjects } from "../fields/index.ts";
 import { defineOperation } from "../operation.ts";
 import { jsonList } from "../records/common.ts";
+import { displayNameSql } from "../records/display-name.ts";
 import { type Reader, visibleSource } from "../visibility/index.ts";
 
 export const SEARCH_OBJECTS = ["person", "organisation", "activity", "task"] as const;
@@ -103,17 +104,16 @@ export async function loadDisplays(
   for (const [type, list] of ids) {
     const object = getObject(type);
     if (!object?.extension || !object.titleField || isCoreObject(type)) continue;
-    const title = object.fields.find((f) => f.name === object.titleField)?.column;
-    if (!title) continue;
     tasks.push(
-      sql<{ id: string; title: string | null }>`
-        SELECT id, ${sql.ref(title)} AS title FROM ${visibleSource(reader, object)}
+      // A record's name, never "(untitled)" (U14): its title, else what it is about.
+      sql<{ id: string; title: string }>`
+        SELECT id, ${displayNameSql(reader, object, object.source)} AS title FROM ${visibleSource(reader, object)}
         WHERE id IN ${jsonList(list)}
       `
         .execute(db)
         .then((result) => {
           for (const r of result.rows) {
-            out.set(`${type}:${r.id}`, { title: r.title ?? "(untitled)", subtitle: object.label });
+            out.set(`${type}:${r.id}`, { title: r.title, subtitle: object.label });
           }
         }),
     );

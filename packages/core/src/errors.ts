@@ -1,6 +1,7 @@
 // Typed errors every adapter (server functions now, MCP and host modules later) maps to its own
 // wire format. `code` is stable and safe to show; `details` is JSON-serialisable.
-// It imports only client-scope.ts, which imports nothing.
+// It imports only client-scope.ts and allowance/reasons.ts, which import nothing.
+import { ALLOWANCE_REASON_WORDS, type AllowanceRefusalReason } from "./allowance/reasons.ts";
 import { clientState } from "./client-scope.ts";
 
 export type OperationErrorCode =
@@ -1036,16 +1037,7 @@ export function toOperationError(error: unknown): OperationError {
 // a use the holder cannot pay (not the spender's Person's, not live, not valid at the spender's
 // time) with the same prefix and its reason. A second open use of one spender is a conflict.
 
-/** Why a holder could not pay for a spender. */
-export type AllowanceRefusalReason =
-  | "no_uses_left"
-  | "spent_meanwhile"
-  | "not_theirs"
-  | "not_live"
-  | "not_yet_valid"
-  | "ended"
-  | "no_holder"
-  | "not_covered";
+export type { AllowanceRefusalReason };
 
 export interface AllowanceRefusalDetails {
   rule: "allowance";
@@ -1060,16 +1052,7 @@ export interface AllowanceRefusalDetails {
 
 const ALLOWANCE_REFUSED = /core_allowance_refused (\{[^{}]*\})/;
 
-const ALLOWANCE_MESSAGES: Record<AllowanceRefusalReason, string> = {
-  no_uses_left: "No uses left in this period",
-  spent_meanwhile: "Another booking took the last use at the same moment. Try again",
-  not_theirs: "That pass or membership is not this person's",
-  not_live: "That pass or membership cannot be used now (paused, ended or void)",
-  not_yet_valid: "That pass or membership is not valid yet at this time",
-  ended: "That pass or membership has ended by this time",
-  no_holder: "Nothing this person holds can pay for this",
-  not_covered: "That pass or membership does not cover this",
-};
+const ALLOWANCE_MESSAGES = ALLOWANCE_REASON_WORDS;
 
 /** The message for an allowance refusal, with the numbers when it has them. */
 export function allowanceMessage(details: AllowanceRefusalDetails): string {
