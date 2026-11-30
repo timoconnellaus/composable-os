@@ -38,6 +38,7 @@ import { countOperations } from "./count.ts";
 import { customerOperations } from "./customer.ts";
 import { customerSettingsOperations } from "./customer-settings.ts";
 import { dashboardOperations } from "./dashboard.ts";
+import { demoOperations } from "./demo.ts";
 import { deviceOperations } from "./device.ts";
 import { deviceSessionOperations } from "./device-session.ts";
 import { discountOperations } from "./discount.ts";
@@ -180,6 +181,7 @@ export const coreOperations = [
   ...extensionUiOperations,
   ...updateOperations,
   ...setupOperations,
+  ...demoOperations,
   ...aiOperations,
   ...adjudicatorOperations,
   ...agentOperations,

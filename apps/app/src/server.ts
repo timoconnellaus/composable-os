@@ -9,7 +9,12 @@
 // adjudicator.
 
 import { provideStaffCodes } from "@composable-os/auth";
-import { setDeployedPreset, setVideoHost, setVideoHostResolver } from "@composable-os/core";
+import {
+  setDeployedPreset,
+  setDeployedTestEnvironment,
+  setVideoHost,
+  setVideoHostResolver,
+} from "@composable-os/core";
 import { servesManyClients } from "@composable-os/db/client-entries";
 import { PRODUCT_LABEL_VAR, setProductLabel } from "@composable-os/product";
 import handler from "@tanstack/react-start/server-entry";
@@ -29,6 +34,7 @@ setProductLabel(
 // The deployment's preset (stage 79 step 4): a single client's menu; a many-client host reads each
 // client's from its scope instead.
 setDeployedPreset(deploymentEnv);
+setDeployedTestEnvironment(deploymentEnv);
 
 // Videos in Cloudflare Stream (stage 42, ADR 0475): the account, its token and signing key are
 // this Worker's own vars and secrets, read once per isolate.

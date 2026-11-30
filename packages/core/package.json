@@ -57,6 +57,7 @@
     "@composable-os/db": "workspace:*",
     "@composable-os/gatekeeper-booking-system": "workspace:*",
     "@composable-os/pdf": "workspace:*",
+    "@composable-os/demo-data": "workspace:*",
     "@composable-os/presets": "workspace:*",
     "@composable-os/product": "workspace:*",
     "@composable-os/products": "workspace:*",

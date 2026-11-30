@@ -183,6 +183,9 @@
     }
   ],
   "vars": {
+    // "true" in .dev.vars only (local development, `pnpm dev` adds it): a test environment, where
+    // demo data may be loaded with its carried clock (ADR 1020). Never in a deployment.
+    "COS_TEST_ENVIRONMENT": "",
     // better-auth (default) or cloudflare-access. See docs/deploying.md.
     "IDENTITY_PROVIDER": "better-auth",
     // Only the first user may sign up unless this is "true".

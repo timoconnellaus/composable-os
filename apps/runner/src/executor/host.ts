@@ -193,6 +193,8 @@ export interface RunState {
   roleToday?: TodayLimits;
   /** With `roleToday`: the moment of the call that started the run; its day is the run's today. */
   roleTodayAt?: string;
+  /** The carried clock the run's caller runs at (ADR 1020): every call of the run runs at it. */
+  carriedAt?: string;
   /**
    * The calling staff account's pack role limit to the People it looks after (ADR 0889): the
    * run's record reads and writes of these objects reach those People's records only.
@@ -443,6 +445,8 @@ export class RunHost extends RpcTarget {
             ...(run.roleLooksAfter ? { roleLooksAfter: run.roleLooksAfter } : {}),
             ...(run.roleMine ? { roleMine: run.roleMine } : {}),
             ...(run.roleWrites ? { roleWrites: run.roleWrites } : {}),
+            // The carried clock (ADR 1020): the run's, from its caller; the pipeline checks it.
+            ...(run.carriedAt ? { carriedAt: run.carriedAt } : {}),
             // Who stands behind what the tool writes (ADR 0590): its caller, not the extension.
             ...this.#marks(),
             ...(run.simulate ? { simulate: run.simulate } : this.#events()),

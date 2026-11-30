@@ -42,6 +42,7 @@ import {
   sendAgreementCopies,
   sendReadyTexts,
   setDeployedPreset,
+  setDeployedTestEnvironment,
   vendorBinding,
   type WorkingCopy,
   type WorkingCopyOptions,
@@ -93,6 +94,7 @@ setProductLabel((workerEnv as unknown as Record<string, string | undefined>)[PRO
 // The deployment's preset (stage 79 step 4): a single client's menu; a many-client host reads each
 // client's from its scope instead.
 setDeployedPreset(workerEnv);
+setDeployedTestEnvironment(workerEnv);
 
 // A pack the deploy named and this release does not carry is said at boot, in the logs, and by
 // ping (so /api/health is degraded), never dropped in silence (shipped-list.ts).

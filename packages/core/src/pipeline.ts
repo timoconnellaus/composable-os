@@ -51,6 +51,7 @@ import {
 } from "./automations/outbox.ts";
 import { createTestSimulation, type TestSimulation } from "./automations/simulate.ts";
 import type { AutomationHost, EventSink } from "./automations/types.ts";
+import { checkCarriedClock } from "./carried-clock.ts";
 import { clientState, inDatabaseScope } from "./client-scope.ts";
 import { contentGenerationWrites } from "./content/cache.ts";
 import { loadCustomerSignIn } from "./customers/accounts.ts";
@@ -195,6 +196,11 @@ export interface InvocationContext {
   floor?: GateFloor;
   /** Clock override for tests. */
   clock?: () => Date;
+  /**
+   * A carried clock (ADR 1020): set by the host only, from a `demo.step`'s nested call or a tool
+   * run's caller marks; never from a request. Checked on every call (carried-clock.ts).
+   */
+  carriedAt?: string | undefined;
   /**
    * Set by platform code only (the minute cron's timed moves, ADR 0841): the records state
    * cascades may still move, shared by every call made with it. Absent: each call has its own,
@@ -648,6 +654,8 @@ function activityStatements(
   now: string,
   id: string,
   activity: SystemActivityInput,
+  /** At a carried clock (ADR 1020): the real time, which the row is created at. */
+  realNow?: string,
 ): Compilable[] {
   const statements: Compilable[] = [
     db.query.insertInto("core_activity").values({
@@ -669,8 +677,8 @@ function activityStatements(
         author.actor === "practitioner"
           ? "system"
           : author.actor,
-      created_at: now,
-      updated_at: now,
+      created_at: realNow ?? now,
+      updated_at: realNow ?? now,
     }),
   ];
   const links = [
@@ -825,7 +833,19 @@ async function invokeOnce<O extends AnyOperation>(
   ctx: InvocationContext,
   attempt: number,
 ): Promise<OperationOutput<O>> {
-  const now = (ctx.clock?.() ?? new Date()).toISOString();
+  if (ctx.carriedAt !== undefined) {
+    checkCarriedClock(ctx.carriedAt);
+    // The audit row and anything this call posts keep the real time beside the carried one.
+    ctx = {
+      ...ctx,
+      origin: { ...ctx.origin, carried: { at: ctx.carriedAt, realAt: new Date().toISOString() } },
+    };
+  } else if (ctx.origin.carried) {
+    // Only the pipeline marks a call carried: a mark that came with no carried clock is dropped.
+    const { carried: _dropped, ...origin } = ctx.origin;
+    ctx = { ...ctx, origin };
+  }
+  const now = ctx.carriedAt ?? (ctx.clock?.() ?? new Date()).toISOString();
   // Audience first (ADR 0402, ADR 0411): a caller the operation is not open to gets the answer
   // an unknown name gets, before the input is looked at, so nothing tells them it exists.
   // The audit log holds any text as its actor since migration 0400: it is checked here instead.
@@ -1081,6 +1101,7 @@ async function invokeOnce<O extends AnyOperation>(
     records: recordAccess({ db: ctx.db.query, principal: staffPrincipal(ctx.user) }),
     origin: ctx.origin,
     now,
+    ...(ctx.carriedAt ? { carriedAt: ctx.carriedAt } : {}),
     auditId,
     db: ctx.db.query,
     floor: ctx.floor ?? {},
@@ -1131,6 +1152,7 @@ async function invokeOnce<O extends AnyOperation>(
           now,
           id,
           activity,
+          ctx.origin.carried?.realAt,
         ),
       );
       return id;
@@ -1223,10 +1245,22 @@ async function invokeOnce<O extends AnyOperation>(
   ): Promise<unknown> {
     const target = ctx.resolveOperation?.(name);
     if (!target) throw new UnknownOperationError(name);
+    // A carried clock (ADR 1020) is set by the demo job only, and kept by every call under it.
+    if (
+      nested.carriedAt !== undefined &&
+      nested.carriedAt !== ctx.carriedAt &&
+      op.name !== "demo.step"
+    ) {
+      throw new ForbiddenError("Only the demo job carries a clock", {
+        rule: "carried_clock_setter",
+      });
+    }
+    const carriedAt = nested.carriedAt ?? ctx.carriedAt;
     return invokeOperation(target, nestedInput, {
       db: ctx.db,
       ...(ctx.floor ? { floor: ctx.floor } : {}),
       ...(ctx.clock ? { clock: ctx.clock } : {}),
+      ...(carriedAt ? { carriedAt } : {}),
       approvalExpiryDays: ctx.approvalExpiryDays,
       resolveOperation: ctx.resolveOperation,
       actor: nested.actor,

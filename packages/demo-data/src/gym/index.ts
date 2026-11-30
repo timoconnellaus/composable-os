@@ -1,0 +1,55 @@
+// The demo gym (dataset `gym`): a movement gym's worth of fictional records, made through the
+// host's operations so it looks lived-in on the day it is loaded. It becomes the gym product's
+// demo when products are named (stage 81).
+import { random } from "../random.ts";
+import type { DemoDataset, DemoOptions, DemoStep } from "../types.ts";
+import { attendanceSteps, waitlistSteps } from "./attendance.ts";
+import {
+  appointmentSteps,
+  duplicateSteps,
+  equipmentSteps,
+  eventSteps,
+  formAnswerSteps,
+  shopSteps,
+  teamSteps,
+  todaySteps,
+  waitingSteps,
+  websiteSteps,
+} from "./business.ts";
+import { memberSteps, members } from "./members.ts";
+import { plannedClasses, timetableSteps } from "./timetable.ts";
+import { courseSteps, trainingSteps } from "./training.ts";
+
+function steps(o: DemoOptions): DemoStep[] {
+  const r = random(o.seed);
+  const people = members(r);
+  const classes = plannedClasses(o, 21);
+  return [
+    ...timetableSteps(o),
+    ...memberSteps(o, r, people),
+    ...attendanceSteps(r, people, classes),
+    ...waitlistSteps(people, classes),
+    ...trainingSteps(o, r, people),
+    ...courseSteps(o, people),
+    ...eventSteps(o),
+    ...shopSteps(o),
+    ...teamSteps(o, r),
+    ...equipmentSteps(o),
+    ...websiteSteps(o),
+    ...formAnswerSteps(o, r, people),
+    ...todaySteps(o, r, people),
+    ...appointmentSteps(o, r, people),
+    ...duplicateSteps(o),
+    ...waitingSteps(),
+  ];
+}
+
+export const gym: DemoDataset = {
+  key: "gym",
+  label: "Demo gym",
+  summary:
+    "About 180 members with memberships and passes, a weekly timetable with eight weeks of " +
+    "classes and attendance and two weeks booked ahead, programs, courses, an event, a shop, " +
+    "the team's roster, equipment, procedures, a form, the inbox and tasks.",
+  steps,
+};

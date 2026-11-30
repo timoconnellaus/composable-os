@@ -74,6 +74,7 @@ const CONTEXT_KEYS = {
   permissionGrants: "data",
   roleToday: "data",
   roleTodayAt: "data",
+  carriedAt: "data",
   roleLooksAfter: "data",
   roleMine: "data",
   roleWrites: "data",

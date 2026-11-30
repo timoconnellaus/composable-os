@@ -20,6 +20,12 @@ export type Actor = (typeof ACTORS)[number];
 
 /** Where a call came from, recorded in the audit log. */
 export const originSchema = z.object({
+  /**
+   * Set by the pipeline only, never from a request (ADR 1020): the call ran at a carried clock,
+   * `at`, while the real time was `realAt`. The audit row keeps both, so a back-dated row is
+   * never passed off as written then.
+   */
+  carried: z.object({ at: z.string(), realAt: z.string() }).optional(),
   // `client`: a client app or site: a customer or the public (stage 22), or any caller of the
   // HTTP surface (stage 23).
   surface: z.enum(["ui", "mcp", "automation", "system", "extension", "assistant", "client"]),

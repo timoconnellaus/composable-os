@@ -48,6 +48,11 @@ export interface ToolCaller {
   /** With `roleToday`: the moment of the call that took the limit; its day is the run's today. */
   roleTodayAt?: string;
   /**
+   * A carried clock (ADR 1020): the past instant the calling invocation runs at, set by the host
+   * from it alone. Every call of the run runs at it (and is checked again there).
+   */
+  carriedAt?: string;
+  /**
    * The staff caller's pack role limit to the People they look after (ADR 0889): the run's
    * record reads and writes of these objects reach those People's records only.
    */
