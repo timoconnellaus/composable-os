@@ -235,11 +235,14 @@ describe("places.mine with the gym preset and the first client's twelve packs", 
   it("gives a coach the preset's coach menu, cut down to what the coach may open", async () => {
     const answer = await placesOf(await account("viewer", "bookings.coach"));
     expect(answer.role).toBe("coach");
-    // Members and My shifts wait on the coach's reach (step 12): today a coach opens none of
-    // their tabs, so they are dropped rather than shown and refused (U3).
-    expect(labels(answer)).toEqual(["Today", "Classes", "Programs", "To read"]);
-    // The timetable (its classes, today's for a coach's reach, ADR 0553) and the class list.
-    expect(tabsOf(answer, "classes")).toEqual(["Timetable", "Class list"]);
+    // Step 12: the coach's places, and nothing that would refuse them (U3). Programs waits on
+    // the coach's reach to build (the spec's step 12, Programs left): no tab of it is theirs yet.
+    expect(labels(answer)).toEqual(["Today", "Classes", "Members", "My shifts", "To read"]);
+    // The desk's day view is the whole timetable and booking someone in; a small shell has no
+    // record lists (ADR 0660).
+    expect(tabsOf(answer, "classes")).toEqual(["Class list", "Book someone in"]);
+    // Members: anyone by name with the basics (`person.find`).
+    expect(tabsOf(answer, "members")).toEqual(["Everyone"]);
     expect(answer.settings).toEqual([]);
   });
 
@@ -247,8 +250,9 @@ describe("places.mine with the gym preset and the first client's twelve packs", 
     const answer = await placesOf(await account("viewer", "ticketing.door"));
     expect(answer.role).toBe("door");
     // Every staff account reads the procedures it must (Knowledge's To read, ADR 0706).
-    expect(labels(answer)).toEqual(["Today", "Events", "To read"]);
-    expect(tabsOf(answer, "events")).toEqual(["Events", "Tickets"]);
+    // A small shell has no record lists (ADR 0660, stage 79 step 12): the door's work is its
+    // scanner.
+    expect(labels(answer)).toEqual(["Today", "To read"]);
     expect(answer.settings).toEqual([]);
   });
 

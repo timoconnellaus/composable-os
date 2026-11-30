@@ -8,7 +8,10 @@
 //   - record.list: a predicate in the list's own query (before its limit, count and cursor);
 //   - record.get, record.update: the stored record is checked, else it is not found;
 //   - any other operation naming a limited object (count, create, batch, …): refused.
-// The coach sees today's classes and lists and ticks today's names; nobody else is limited.
+// With `only: "changes"` (stage 79) the limit holds record.update alone: reads and new records
+// are open, and any other operation naming the object is still refused. Bookings' coach reads
+// every day's classes and lists and books anyone in, and ticks names on today's classes only.
+// Nobody but the role's holder is limited.
 import type { CoreDatabase } from "@composable-os/db";
 import { CompiledQuery, type Kysely } from "kysely";
 import { healthListOf } from "./agreements/health-list.ts";
@@ -20,8 +23,20 @@ import { loadGeneralSettings } from "./settings.ts";
 import { localParts } from "./time/local.ts";
 
 /** One limited object's moment: a datetime path, or with its end and zone (same relation). */
-export type TodayLimit = string | { at: string; until?: string; zone?: string };
+export type TodayLimit = string | { at: string; until?: string; zone?: string; only?: "changes" };
 export type TodayLimits = Readonly<Record<string, TodayLimit>>;
+
+/** Whether a limit holds changes only (`only: "changes"`): its reads are open. */
+export function changesOnly(limit: TodayLimit | undefined): boolean {
+  return typeof limit === "object" && limit.only === "changes";
+}
+
+/** The objects whose reads a role's limit holds to today (not those holding changes only). */
+export function readLimited(limits: TodayLimits | null | undefined): string[] {
+  return Object.entries(limits ?? {})
+    .filter(([, limit]) => !changesOnly(limit))
+    .map(([object]) => object);
+}
 
 /** How far around now the candidates are read (local today in any zone, and running classes). */
 const BEFORE_MS = 3 * 86_400_000;
@@ -174,9 +189,12 @@ export async function holdRoleToday(
   if (operation === "agreement.listHealthNotes" && typeof record.records === "string") {
     const list = healthListOf(record.records);
     if (!list) return input;
-    const limited = [list.parent.name, list.object.name].filter((o) => Object.hasOwn(limits, o));
+    // A read: a limit holding changes only leaves it open.
+    const limited = [list.parent.name, list.object.name].filter(
+      (o) => Object.hasOwn(limits, o) && !changesOnly(limits[o]),
+    );
     if (!limited.length) return input;
-    const plan = Object.hasOwn(limits, list.parent.name)
+    const plan = limited.includes(list.parent.name)
       ? planOf(list.parent.name, limits[list.parent.name] as TodayLimit)
       : null;
     const id = String(record.value ?? "");
@@ -194,6 +212,21 @@ export async function holdRoleToday(
       { rule: "role_today", object, operation },
     );
   if (!plan) throw refuse();
+  if (changesOnly(limits[object] as TodayLimit)) {
+    // Reads and new records are open; a change only to a record on today.
+    if (["record.get", "record.list", "record.create"].includes(operation)) return input;
+    if (operation === "record.update") {
+      const id = String(record.id ?? "");
+      if (!(await reachable(db, object, plan, id, now))) {
+        throw new ForbiddenError(
+          `record.update on ${object} is not open to this role: it changes today's records only`,
+          { rule: "role_today", object, operation },
+        );
+      }
+      return input;
+    }
+    throw refuse();
+  }
   if (operation === "record.list") {
     const ids = await reachableIds(db, plan, now);
     const condition = {

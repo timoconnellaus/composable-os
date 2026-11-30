@@ -364,16 +364,23 @@ describe("one person, the coach's work and the desk's (issue #258)", () => {
     ).toBeGreaterThan(0);
   });
 
-  it("a coach without the desk permission is refused every desk tool", async () => {
+  it("a coach without the desk permission books someone in and is refused the rest of the desk", async () => {
     const kim = await coach("Coach Kim");
     const who = await member("nodesk");
     await givePass(who);
     const ahead = await klass(6 * DAY);
     const later = await booked(who, ahead);
+    // Booking someone in is the coach's own (stage 79 step 12), on any day.
+    const next = await member("bookedin");
+    await givePass(next);
+    expect(
+      await run<Out>(
+        "x.bookings.bookFor",
+        { classId: ahead, personId: next.personId },
+        asUser(kim),
+      ),
+    ).toMatchObject({ result: "booked" });
     for (const [name, input] of [
-      ["x.bookings.findPeople", { query: "Given" }],
-      ["x.bookings.bookFor", { classId: ahead, personId: who.personId }],
-      ["x.bookings.bookFor", { classId: ahead, newPerson: { givenName: "Walk" } }],
       ["x.bookings.classList", { classId: ahead }],
       ["x.bookings.cancelFor", { bookingId: later }],
       ["x.bookings.move", { bookingId: later, toClassId: ahead }],
@@ -382,47 +389,42 @@ describe("one person, the coach's work and the desk's (issue #258)", () => {
       const error = await refusal(run(name, input, asUser(kim)));
       expect([name, error.code]).toEqual([name, "forbidden"]);
     }
-    // And the day view is the coach's today only.
+    // And the day view is the whole timetable (stage 79 step 12).
     expect(
       (
-        await run<{ classes: unknown[] }>(
+        await run<{ classes: { id: string }[] }>(
           "x.bookings.day",
           { date: localDate(6 * DAY), timeZone: ZONE },
           asUser(kim),
         )
-      ).classes,
-    ).toEqual([]);
+      ).classes.map((c) => c.id),
+    ).toContain(ahead);
     expect(await stateOf(later)).toBe("booked");
   });
 
-  it("with the desk permission: each desk tool works on any day; each coach tool, and the role's reads, stay today's", async () => {
+  it("with the desk permission: each desk tool works on any day; the coach's ticks stay today's", async () => {
     const sam = await coach("Coach Sam");
     await grant(sam, [DESK]);
     const who = asUser(sam);
     await coachWork(who, "granted");
     const { ahead, walkIn } = await deskWork(who, "granted");
-    // What the coach role gives stays today's: another day's roster, its names, its class record.
+    // The coach role's ticks stay today's; its reads are the whole timetable (stage 79 step 12).
     expect(
-      JSON.stringify(await refusal(run("x.bookings.roster", { classId: ahead }, who))),
-    ).toContain("not_found");
+      (await run<{ bookings: unknown[] }>("x.bookings.roster", { classId: ahead }, who)).bookings
+        .length,
+    ).toBeGreaterThan(0);
     expect(await run<Out>("x.bookings.markAttended", { bookingId: walkIn }, who)).toMatchObject({
       result: "refused",
-      reason: "not_found",
+      reason: "not_today",
     });
     expect(await run<Out>("x.bookings.markAll", { classId: ahead }, who)).toMatchObject({
-      result: "marked",
-      ticked: 0,
+      result: "refused",
+      reason: "not_today",
     });
     expect(await stateOf(walkIn)).toBe("booked");
-    expect((await refusal(run("record.get", { object: CLASS, id: ahead }, who))).code).toBe(
-      "not_found",
+    expect((await run<{ id: string }>("record.get", { object: CLASS, id: ahead }, who)).id).toBe(
+      ahead,
     );
-    const listed = await run<{ items: { id: string }[] }>(
-      "record.list",
-      { object: CLASS, filter: { field: "id", op: "eq", value: ahead } },
-      who,
-    );
-    expect(listed.items).toEqual([]);
     expect((await refusal(run("record.count", { object: CLASS }, who))).code).toBe("forbidden");
   });
 
@@ -478,12 +480,12 @@ describe("one person, the coach's work and the desk's (issue #258)", () => {
     await givePass(who);
     const ahead = await klass(6 * DAY);
     const today = await klass(4 * MINUTE);
-    await booked(who, ahead);
+    const aheadBooking = await booked(who, ahead);
     await booked(who, today);
-    // Through the coach role: roster's own reads are held to today, another day not found.
+    // Through the coach role: a tick is held to today (its reads are the whole timetable).
     expect(
-      JSON.stringify(await refusal(run("x.bookings.roster", { classId: ahead }, asUser(ash)))),
-    ).toContain("not_found");
+      await run<Out>("x.bookings.markAttended", { bookingId: aheadBooking }, asUser(ash)),
+    ).toMatchObject({ result: "refused", reason: "not_today" });
     // Granted a tool that calls roster and classList: the run is the grant's, not the role's,
     // so its nested tool calls reach another day's class; the role's own call still does not.
     await grant(ash, [DESK, "deskrelay:relay"]);
@@ -495,8 +497,8 @@ describe("one person, the coach's work and the desk's (issue #258)", () => {
     expect(relayed.roster.bookings).toHaveLength(1);
     expect(relayed.list.bookings).toHaveLength(1);
     expect(
-      JSON.stringify(await refusal(run("x.bookings.roster", { classId: ahead }, asUser(ash)))),
-    ).toContain("not_found");
+      await run<Out>("x.bookings.markAttended", { bookingId: aheadBooking }, asUser(ash)),
+    ).toMatchObject({ result: "refused", reason: "not_today" });
     // A desk tool's nested writes (a booking made on another day's class) are not held either.
     const someone = await member("relayedbook");
     await givePass(someone);
@@ -569,7 +571,11 @@ describe("one person, the coach's work and the desk's (issue #258)", () => {
     expect(
       (
         await refusal(
-          run("x.bookings.findPeople", { query: "Given" }, asUser({ ...jo, role: "member" })),
+          run(
+            "x.bookings.returnUse",
+            { bookingId: "x", reason: "Was ill" },
+            asUser({ ...jo, role: "member" }),
+          ),
         )
       ).code,
     ).toBe("forbidden");

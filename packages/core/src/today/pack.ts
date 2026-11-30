@@ -21,6 +21,7 @@
 //
 // An item that fails when read is left out for FAILED_ITEM_MS (in the isolate), its error logged
 // once, and listed for admins (`host.unreadable`): one bad item costs one failed statement.
+
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { clientState } from "../client-scope.ts";
 import { cacheApiWidgetCache, visibilityScope, widgetCacheKey } from "../dashboards/cache.ts";
@@ -35,6 +36,7 @@ import {
   validateReadOnlySql,
 } from "../operations/query.ts";
 import { mayOpenScreen } from "../operations/screens.ts";
+import { readLimited } from "../pack-role-today.ts";
 import { staffAuthority } from "../pack-roles.ts";
 import {
   type DayWindow,
@@ -164,7 +166,8 @@ export function roleReach(
     ...Object.keys(role.looksAfter?.reach ?? {}),
     ...Object.keys(role.mine ?? {}),
   ]);
-  const todays = viewsOf(Object.keys(role.today ?? {}));
+  // A limit holding changes only (`only: "changes"`) leaves its object's reads open.
+  const todays = viewsOf(readLimited(role.today));
   const reads = viewsOf(role.read);
   const value = item.views.map((v) => v.toLowerCase());
   const rowViews = (item.rows?.views ?? []).map((v) => v.toLowerCase());

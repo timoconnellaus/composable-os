@@ -381,7 +381,10 @@ describe("the coach role (ADR 0889)", () => {
       (roles.roles.find((r) => r.name === "bookings.coach")?.operations ?? []) as string[],
     );
     expect([...BOOKINGS_PART].filter((n) => n.startsWith("x.bookings.")).sort()).toEqual([
+      // Booking someone in (stage 79 step 12).
+      "x.bookings.bookFor",
       "x.bookings.day",
+      "x.bookings.findPeople",
       "x.bookings.markAll",
       "x.bookings.markAttended",
       "x.bookings.markNoShow",
@@ -700,8 +703,8 @@ describe("one coach role with Bookings (ADR 0990)", () => {
     });
   };
 
-  it("a programs.coach holder has today's class lists and is refused another day's", async () => {
-    // Running now: today's in any zone. Three days ahead: never today's.
+  it("a programs.coach holder reads every day's class lists (stage 79 step 12)", async () => {
+    // Running now: today's in any zone. Three days ahead: never today's, read all the same.
     const now = await klass(-10 * 60_000);
     const ahead = await klass(3 * 24 * HOUR);
     const roster = await run<{ bookings: unknown[] }>(
@@ -710,23 +713,21 @@ describe("one coach role with Bookings (ADR 0990)", () => {
       staff(kim),
     );
     expect(roster.bookings).toEqual([]);
+    for (const id of [now, ahead]) {
+      expect(
+        (await run<{ id: string }>("record.get", { object: "bookings.class", id }, staff(kim))).id,
+      ).toBe(id);
+    }
     expect(
-      (await run<{ id: string }>("record.get", { object: "bookings.class", id: now }, staff(kim)))
-        .id,
-    ).toBe(now);
-    expect(
-      JSON.stringify(await refusal(run("x.bookings.roster", { classId: ahead }, staff(kim)))),
-    ).toContain("not_found");
-    expect(
-      (await refusal(run("record.get", { object: "bookings.class", id: ahead }, staff(kim)))).code,
-    ).toBe("not_found");
+      (await run<{ bookings: unknown[] }>("x.bookings.roster", { classId: ahead }, staff(kim)))
+        .bookings,
+    ).toEqual([]);
     const listed = await run<Page>(
       "record.list",
       { object: "bookings.class", limit: 100 },
       staff(kim),
     );
-    expect(listed.items.map((c) => c.id)).toContain(now);
-    expect(listed.items.map((c) => c.id)).not.toContain(ahead);
+    expect(listed.items.map((c) => c.id)).toEqual(expect.arrayContaining([now, ahead]));
   });
 
   it("a bookings.coach holder reaches only the clients assigned to them", async () => {
@@ -760,5 +761,103 @@ describe("one coach role with Bookings (ADR 0990)", () => {
     const theirs = (await run<Page>("record.list", { object: SESSION, limit: 100 }, staff(lee)))
       .items;
     expect(theirs.map((s) => s.id).sort()).toEqual(cys);
+  });
+});
+
+// Stage 79 step 12 (the owner's decisions of 2026-11-30): under Members a coach finds anyone by
+// name with the basics (what they hold, their bookings), and reads notes only about the people
+// they look after. Never a phone, an address, a payment, an order or the rest of the record.
+describe("Members for a coach: anyone by name, with the basics (stage 79 step 12)", () => {
+  it("finds anyone by name, and reads the basics; notes only of the people the coach looks after", async () => {
+    const HOUR = 3_600_000;
+    const startsAt = new Date(Date.now() + 2 * 24 * HOUR).toISOString();
+    const klass = await create(admin, "bookings.class", {
+      classType,
+      startsAt,
+      endsAt: new Date(Date.parse(startsAt) + HOUR).toISOString(),
+      timezone: "Australia/Sydney",
+      places: 10,
+    });
+    const booked = await run<{ result: string; bookingId: string }>(
+      "x.bookings.bookFor",
+      { classId: klass, personId: ben.personId, paidAtDesk: true },
+      staff(admin),
+    );
+    expect(booked.result).toBe("booked");
+    for (const who of [ada, ben]) {
+      await run(
+        "activity.log",
+        {
+          type: "note",
+          body: `A note about ${who.personId}`,
+          links: [{ object: "person", id: who.personId }],
+        },
+        staff(admin),
+      );
+    }
+    const found = await run<{ items: { id: string; name: string | null }[] }>(
+      "person.find",
+      { query: "Ben" },
+      staff(kim),
+    );
+    expect(found.items.map((p) => p.id)).toContain(ben.personId);
+    expect(Object.keys(found.items[0] ?? {}).sort()).toEqual(["email", "id", "name"]);
+
+    // Ben is not Kim's client: the basics, his booking, and no notes.
+    const benBasics = await run<Record<string, unknown>>(
+      "person.basics",
+      { id: ben.personId },
+      staff(kim),
+    );
+    expect(Object.keys(benBasics).sort()).toEqual(
+      ["bookings", "email", "holds", "id", "looksAfter", "name", "notes"].sort(),
+    );
+    expect(benBasics).toMatchObject({ id: ben.personId, looksAfter: false, notes: null });
+    expect(benBasics.bookings).toEqual([
+      expect.objectContaining({ id: booked.bookingId, at: startsAt, state: "booked" }),
+    ]);
+    expect(JSON.stringify(benBasics)).not.toMatch(/price|amount|phone|currency/i);
+
+    // Ada is: her notes come with her.
+    const adaBasics = await run<{ looksAfter: boolean; notes: { body: string | null }[] | null }>(
+      "person.basics",
+      { id: ada.personId },
+      staff(kim),
+    );
+    expect(adaBasics.looksAfter).toBe(true);
+    expect(adaBasics.notes?.map((n) => n.body)).toEqual([`A note about ${ada.personId}`]);
+
+    // Nothing else of a Person: not the record, the list, its timeline, orders or payments.
+    for (const [name, input] of [
+      ["person.get", { id: ben.personId }],
+      ["person.list", {}],
+      ["activity.list", { object: "person", id: ben.personId }],
+      ["order.list", {}],
+      ["subscription.list", {}],
+      ["search.global", { query: "Ben" }],
+    ] as const) {
+      const error = await refusal(run(name, input, staff(kim)));
+      expect([name, error.code]).toEqual([
+        name,
+        expect.stringMatching(/forbidden|unknown_operation/),
+      ]);
+    }
+  });
+
+  it("is a role's reach only when a part declares it: a member of staff reads it, the AI does not", async () => {
+    const out = await run<{ looksAfter: boolean; notes: unknown[] | null }>(
+      "person.basics",
+      { id: ben.personId },
+      staff(plain),
+    );
+    expect(out.looksAfter).toBe(true);
+    expect(Array.isArray(out.notes)).toBe(true);
+    expect(
+      (
+        await refusal(
+          run("person.basics", { id: ben.personId }, staff(kim, { actor: "assistant" })),
+        )
+      ).code,
+    ).toBe("forbidden");
   });
 });

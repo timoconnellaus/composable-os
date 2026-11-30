@@ -24,6 +24,7 @@ import { getObject } from "./fields/index.ts";
 import {
   PACK_ROLE_CORE_READS,
   PACK_ROLE_OWN,
+  PACK_ROLE_PEOPLE,
   PACK_ROLE_STAFF_READS,
   PACK_ROLE_TODAY,
 } from "./pack-roles.ts";
@@ -47,6 +48,9 @@ const LIMIT_PASSES: ReadonlySet<string> = new Set([
   ...PACK_ROLE_CORE_READS,
   ...PACK_ROLE_OWN,
   ...PACK_ROLE_TODAY,
+  // Anyone's basics (stage 79): `person.basics` holds the limit itself, showing notes only for
+  // the People the holder looks after; neither reads a limited object's records.
+  ...PACK_ROLE_PEOPLE,
 ]);
 
 /** One object whose records say who looks after whom (`team`, ADR 0831), as the role's pack has it. */
@@ -125,7 +129,7 @@ export function looksAfterWhere(
 }
 
 /** Whether `personId` is one of the People the account looks after. */
-async function looksAfterPerson(
+export async function looksAfterPerson(
   db: Kysely<CoreDatabase>,
   limit: LooksAfterLimit,
   personId: unknown,

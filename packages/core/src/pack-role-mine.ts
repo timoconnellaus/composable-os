@@ -27,6 +27,7 @@ import type { ObjectDefinition } from "./fields/types.ts";
 import {
   PACK_ROLE_CORE_READS,
   PACK_ROLE_OWN,
+  PACK_ROLE_PEOPLE,
   PACK_ROLE_STAFF_READS,
   PACK_ROLE_TODAY,
 } from "./pack-roles.ts";
@@ -49,6 +50,9 @@ const LIMIT_PASSES: ReadonlySet<string> = new Set([
   ...PACK_ROLE_CORE_READS,
   ...PACK_ROLE_OWN,
   ...PACK_ROLE_TODAY,
+  // Anyone's basics (stage 79): `person.basics` holds the limit itself, showing notes only for
+  // the People the holder looks after; neither reads a limited object's records.
+  ...PACK_ROLE_PEOPLE,
 ]);
 
 const DAY_MS = 86_400_000;

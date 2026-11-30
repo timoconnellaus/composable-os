@@ -72897,6 +72897,197 @@
       ]
     },
     {
+      "name": "person.basics",
+      "description": "One person's basics, as a coach sees them under Members: their name and email, what they hold (each pass or membership with its state and the uses left, never a price), and their bookings coming up and in the last month. Notes about them come only for the people the caller looks after (null otherwise), never a sensitive one. Never their phone, address, payments, orders, agreements or history. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "holds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "state": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "left": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "object",
+                "kind",
+                "id",
+                "title",
+                "state",
+                "left"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "bookings": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "object": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "state": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "object",
+                "kind",
+                "id",
+                "title",
+                "at",
+                "state"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "looksAfter": {
+            "type": "boolean"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "at": {
+                      "type": "string"
+                    },
+                    "subject": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "body": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "author": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "at",
+                    "subject",
+                    "body",
+                    "author"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email",
+          "holds",
+          "bookings",
+          "looksAfter",
+          "notes"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "person.changeJob",
       "description": "Record that a person changed jobs: their current primary affiliation ends (it stays in their job history), a new current affiliation at organisationId starts and becomes primary, so their job title and organisation follow it. Posts a 'Job change' system activity on the person's, the old organisation's and the new organisation's timelines. Works for a promotion within the same organisation too. Returns the person, the ended and the started affiliation.",
       "risk": "write",
@@ -73404,6 +73595,8 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.basics",
+        "person.find",
         "person.get",
         "person.link.list",
         "person.link.mergePlan",
@@ -73509,6 +73702,8 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.basics",
+        "person.find",
         "person.get",
         "person.link.list",
         "person.link.mergePlan",
@@ -74029,6 +74224,8 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.basics",
+        "person.find",
         "person.get",
         "person.link.list",
         "person.link.mergePlan",
@@ -74292,6 +74489,8 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.basics",
+        "person.find",
         "person.get",
         "person.link.list",
         "person.link.mergePlan",
@@ -74342,6 +74541,8 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.basics",
+        "person.find",
         "person.get",
         "person.link.list",
         "person.link.mergePlan",
@@ -74405,6 +74606,8 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.basics",
+        "person.find",
         "person.get",
         "person.link.list",
         "person.link.mergePlan",
@@ -74627,11 +74830,74 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.basics",
+        "person.find",
         "person.get",
         "person.link.list",
         "person.link.mergePlan",
         "person.list"
       ]
+    },
+    {
+      "name": "person.find",
+      "description": "Look people on file up by name or email: at most 20 live People whose name or an email contains the text, with their name and email only. For a coach finding a member under Members, or booking someone in. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "email"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "person.get",
@@ -75059,6 +75325,8 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.basics",
+        "person.find",
         "person.get",
         "person.link.list",
         "person.link.mergePlan",
@@ -75218,6 +75486,8 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.basics",
+        "person.find",
         "person.get",
         "person.link.list",
         "person.link.mergePlan",
@@ -76053,6 +76323,8 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.basics",
+        "person.find",
         "person.get",
         "person.link.list",
         "person.link.mergePlan",
@@ -76343,6 +76615,8 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.basics",
+        "person.find",
         "person.get",
         "person.link.list",
         "person.link.mergePlan",
@@ -76665,6 +76939,8 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.basics",
+        "person.find",
         "person.get",
         "person.link.list",
         "person.link.mergePlan",
@@ -77150,6 +77426,8 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.basics",
+        "person.find",
         "person.get",
         "person.link.list",
         "person.link.mergePlan",
@@ -77266,6 +77544,8 @@
         "additionalProperties": false
       },
       "invalidates": [
+        "person.basics",
+        "person.find",
         "person.get",
         "person.link.list",
         "person.link.mergePlan",
@@ -110921,9 +111201,10 @@
                   "not_found",
                   "not_started",
                   "not_booked",
-                  "changed"
+                  "changed",
+                  "not_today"
                 ],
-                "description": "not_started: the list opens an hour before the class (see opensAt). not_booked: the booking is not one that can be marked (cancelled, waiting, moved…; see state). changed: it changed meanwhile; look again."
+                "description": "not_started: the list opens an hour before the class (see opensAt). not_booked: the booking is not one that can be marked (cancelled, waiting, moved…; see state). changed: it changed meanwhile; look again. not_today: a coach marks names on today's classes only; another day's are the desk's."
               },
               "state": {
                 "type": [
@@ -111187,9 +111468,10 @@
                   "not_found",
                   "not_started",
                   "not_booked",
-                  "changed"
+                  "changed",
+                  "not_today"
                 ],
-                "description": "not_started: the list opens an hour before the class (see opensAt). not_booked: the booking is not one that can be marked (cancelled, waiting, moved…; see state). changed: it changed meanwhile; look again."
+                "description": "not_started: the list opens an hour before the class (see opensAt). not_booked: the booking is not one that can be marked (cancelled, waiting, moved…; see state). changed: it changed meanwhile; look again. not_today: a coach marks names on today's classes only; another day's are the desk's."
               },
               "state": {
                 "type": [
@@ -111333,9 +111615,10 @@
                   "not_found",
                   "not_started",
                   "not_booked",
-                  "changed"
+                  "changed",
+                  "not_today"
                 ],
-                "description": "not_started: the list opens an hour before the class (see opensAt). not_booked: the booking is not one that can be marked (cancelled, waiting, moved…; see state). changed: it changed meanwhile; look again."
+                "description": "not_started: the list opens an hour before the class (see opensAt). not_booked: the booking is not one that can be marked (cancelled, waiting, moved…; see state). changed: it changed meanwhile; look again. not_today: a coach marks names on today's classes only; another day's are the desk's."
               },
               "state": {
                 "type": [
@@ -112476,9 +112759,10 @@
                   "not_found",
                   "not_started",
                   "not_booked",
-                  "changed"
+                  "changed",
+                  "not_today"
                 ],
-                "description": "not_started: the list opens an hour before the class (see opensAt). not_booked: the booking is not one that can be marked (cancelled, waiting, moved…; see state). changed: it changed meanwhile; look again."
+                "description": "not_started: the list opens an hour before the class (see opensAt). not_booked: the booking is not one that can be marked (cancelled, waiting, moved…; see state). changed: it changed meanwhile; look again. not_today: a coach marks names on today's classes only; another day's are the desk's."
               },
               "state": {
                 "type": [

@@ -79,6 +79,8 @@ export interface HeldPackRole {
   readonly permissions: readonly string[];
   /** Objects (`<extension>.<object>`) whose records the role may read, from every part. */
   readonly read: readonly string[];
+  /** A part lets the holder find anyone by name and read their basics (stage 79). */
+  readonly people?: "basics";
   // Its limits, every part's together (each names its own pack's objects). A call of one part's
   // pack's tool carries that part's alone (`limitsOn`).
   /** Objects reached only on the organisation's local today, by the datetime path (ADR 0553). */
@@ -88,6 +90,14 @@ export interface HeldPackRole {
   /** Objects reached only through a live record naming the holder, and how (ADR 0755). */
   readonly mine?: Readonly<Record<string, MineReach>>;
 }
+
+/**
+ * The core reads a pack role reaches when one of its parts declares `people: "basics"` (stage 79,
+ * ADR 1000 note): finding anyone on file by name or email, and one person's basics (name, email,
+ * what they hold without prices, their bookings; their notes only for the People its holder looks
+ * after). Nothing else of a Person: no list, record, history, payments or agreements.
+ */
+export const PACK_ROLE_PEOPLE: readonly string[] = ["person.find", "person.basics"];
 
 /** The reads a pack role's `read` opens, on the objects it lists. Nothing else reads for it. */
 export const PACK_ROLE_READS: readonly string[] = ["record.get", "record.list"];
@@ -299,6 +309,7 @@ function held(name: string, declared: readonly Declared[]): HeldPackRole {
     label: declared[0]?.role.label ?? name,
     permissions: union((r) => r.permissions),
     read: union((r) => r.read),
+    ...(declared.some((d) => d.role.people === "basics") ? { people: "basics" as const } : {}),
     ...mergedLimits(parts),
   });
 }
@@ -579,6 +590,7 @@ export function packRoleReaches(role: HeldPackRole, op: AnyOperation): boolean {
   }
   if (PACK_ROLE_CORE_READS.includes(op.name)) return true;
   if (PACK_ROLE_TODAY.includes(op.name)) return true;
+  if (PACK_ROLE_PEOPLE.includes(op.name)) return role.people === "basics";
   return role.read.length > 0 && PACK_ROLE_READS.includes(op.name);
 }
 
@@ -760,6 +772,8 @@ export function packRoleAllows(role: HeldPackRole, op: AnyOperation, input: unkn
   if (PACK_ROLE_CORE_READS.includes(op.name)) return true;
   // The account's own Today (ADR 0874): its answer is gated item by item for the account.
   if (PACK_ROLE_TODAY.includes(op.name)) return true;
+  // Anyone's basics, for a role a part of which declares it (stage 79).
+  if (PACK_ROLE_PEOPLE.includes(op.name)) return role.people === "basics";
   // A published version every staff account reads (ADR 0701): only of a staff-read object.
   if (PACK_ROLE_STAFF_READS.includes(op.name)) return namesStaffRead(input);
   // record.get and record.list name their object in the input.
