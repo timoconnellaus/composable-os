@@ -167,9 +167,9 @@ A person involved in a deal, and their role in it.
 
 ## On other records' pages
 
-| Kind | Key | On | Label |
-| --- | --- | --- | --- |
-| tab | `organisationDeals` | `` | Deals |
-| tab | `personDeals` | `` | Deals |
-| tab | `dealPeople` | `` | People |
-| panel | `organisationOpenDeals` | `` | Open deals |
+| Kind | Key | On | In the tab | Label |
+| --- | --- | --- | --- | --- |
+| tab | `organisationDeals` | `organisation` | `sales` | Deals |
+| tab | `personDeals` | `person` | `sales` | Deals |
+| tab | `dealPeople` | `deals.deal` | `people` | People |
+| panel | `organisationOpenDeals` | `organisation` | beside the page | Open deals |

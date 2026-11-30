@@ -19,6 +19,7 @@ import {
   invoke,
   invokeByName,
   loadPackRole,
+  PACK_ROLE_CORE_READS,
   PACK_ROLE_READS,
   packRoleReaches,
   personMayCall,
@@ -313,7 +314,7 @@ describe("what the admin's build holds (review of PR #303)", () => {
           block: "courses-builder",
           export: "CourseBuilder",
           opens: ["day"],
-          record: { object: "courses.course", as: "courseId" },
+          record: { object: "courses.course", as: "courseId", tab: "content" },
         },
       },
     };
@@ -377,7 +378,7 @@ describe("what the admin's build holds (review of PR #303)", () => {
     expect(tab(await invoke("screens.mine", {}, context(member)))).toEqual({
       pack: "memberships",
       key: "holdings",
-      label: "Memberships",
+      label: "What they hold",
       place: null,
       nav: null,
       route: "/s/memberships/holdings",
@@ -477,14 +478,14 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
       // already call.
       const todays = ["today.get", "today.rows"];
       expect(reached.sort()).toEqual(
-        [...before, ...anyStaff, "screens.mine", ...own, ...staffReads, ...todays].sort(),
+        [...before, ...anyStaff, ...PACK_ROLE_CORE_READS, ...own, ...staffReads, ...todays].sort(),
       );
       // And no core operation but those.
       const core = reached.filter((n) => !n.startsWith("x."));
       expect(core.sort()).toEqual(
         [
           ...(role.read.length ? PACK_ROLE_READS : []),
-          "screens.mine",
+          ...PACK_ROLE_CORE_READS,
           ...own,
           ...staffReads,
           ...todays,

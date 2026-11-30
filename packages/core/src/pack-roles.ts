@@ -93,12 +93,12 @@ export interface HeldPackRole {
 export const PACK_ROLE_READS: readonly string[] = ["record.get", "record.list"];
 
 /**
- * The core reads every pack role reaches whatever it lists (stage 47, ADR 0660): only
- * `screens.mine`, which answers with the screens the account itself may open, so a coach, a door
- * or a team account signed in to the admin gets its own screens and nothing else. It reads no
- * record. Nothing else is opened to pack roles.
+ * The core reads every pack role reaches whatever it lists (stage 47, ADR 0660): `screens.mine`,
+ * which answers with the screens the account itself may open, and `places.mine` (stage 79, ADR
+ * 1000), its menu of them, so a coach, a door or a team account signed in to the admin gets its
+ * own screens and nothing else. Neither reads a record. Nothing else is opened to pack roles.
  */
-export const PACK_ROLE_CORE_READS: readonly string[] = ["screens.mine"];
+export const PACK_ROLE_CORE_READS: readonly string[] = ["screens.mine", "places.mine"];
 
 /**
  * The operations every pack role reaches, about the account itself (stage 38, ADR 0702): its
@@ -756,7 +756,7 @@ export function packRoleAllows(role: HeldPackRole, op: AnyOperation, input: unkn
     PACK_ROLE_OWN.includes(op.name)
   )
     return true;
-  // The account's own screens (ADR 0660): its input is empty, and its answer is the account's.
+  // The account's own screens and menu (ADRs 0660, 1000): input empty, answer the account's.
   if (PACK_ROLE_CORE_READS.includes(op.name)) return true;
   // The account's own Today (ADR 0874): its answer is gated item by item for the account.
   if (PACK_ROLE_TODAY.includes(op.name)) return true;

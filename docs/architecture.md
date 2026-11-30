@@ -455,7 +455,22 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   to every pack the release carries; the package's tests run it, so a pack that adds a screen or
   list fails CI until each preset that `covers` the pack holds it or names it as left to search.
   A client picks its preset with the client setting `COS_PRESET` (step 4; `currentPreset` in core
-  reads it per request); nothing builds a menu from it yet (`places.mine` is step 5).
+  reads it per request).
+- **`places.mine`** (stage 79 step 5; `packages/core/src/operations/places.ts`, the arranging in
+  `packages/core/src/places.ts`): the caller's menu, the one answer the sidebar, a place's tab
+  strip, search, Settings → Your business and the fixed-role shell render. Places in the preset's
+  order for the caller's role (`menus[role key]`; a pack role the preset gives no menu gets every
+  place holding something it passes), each with tabs of parts (`screen`, `list`, `core`) carrying
+  today's routes and the names they had before (`keywords`). A screen is the caller's by
+  `screens.mine`'s check, a list by `record.list` on its object, a core page by the operation its
+  page reads with (`CORE_PAGE_GATES`); a dropped tab leaves no trace and an empty place is
+  dropped. What the preset does not mention goes where it suggests (the preset's place of that
+  key or the one it absorbs it into, else a place of that key after the preset's); core's pages
+  suggest neutral keys too, so with no preset the menu is one place per suggested key (Today,
+  Inbox, People, Organisations first; Payments, Reports, Settings last). It also returns
+  `settings`, by place: each pack's settings and set-up lists where the preset files them, with
+  whether the caller may change each. Two statements whatever is installed, as `screens.mine`;
+  every pack role reaches it (`PACK_ROLE_CORE_READS`).
 - **Shipped views and dashboards** ([ADR 0103](adr/0103-shipped-views-dashboards-and-relative-filters.md)):
   `view.list` adds active extensions' `views` (read-only, `vw_x_…`) and `dashboard.*` their
   `dashboards` (read-only, `dsh_x_…`). An extension dashboard marked `home` was the default Home
@@ -1144,7 +1159,11 @@ How stage 4a built it:
   `time/local.ts`, [ADR 0871](adr/0871-day-windows-in-the-business-zone.md)).
 - **Record tabs and panels, settings** ([ADR 0058](adr/0058-record-tabs-panels-and-extension-settings.md)):
   extensions declare `recordTabs`, `recordPanels` and typed `settings`; `view.recordViews` and
-  `extensionSettings.*` serve them to the UI.
+  `extensionSettings.*` serve them to the UI. Each record tab and record screen names a **tab key**
+  (stage 79 step 9, ADR 1000, U26): `view.recordViews`'s `pageTabs` is the page's tabs, each one
+  key holding core's own sections (`CORE_RECORD_SECTIONS` in `packages/presets`) and every
+  installed pack's, the record screens the caller may open (`screens.mine`'s gate) among them,
+  ordered and labelled by the client's preset (`currentPreset`).
 - **Describe a widget** ([ADR 0059](adr/0059-describe-a-widget.md)): `widget.describe` asks the
   `build` role (Workers AI through the optional `AI` binding on cos-app) for a widget, validates
   and previews it; without AI it says so.
@@ -3313,8 +3332,7 @@ reached by links and search only, and a pack's settings name the place they are 
 (`settingsPlace`). The contract check refuses what this replaced (`nav` on a screen,
 `navigation: "main"` and `navigationOrder` on an object) by name. `screens.mine` and
 `schema.objects` carry the suggestion (`place`), and a screen's placement is not part of its gate
-fingerprint. Until a preset decides the menu (the presets are in `packages/presets`; `places.mine`, which
-reads them, is not built),
+fingerprint. Until the sidebar renders `places.mine` (step 6),
 the admin's sidebar and the fixed-role shell show one section per suggested place
 (`components/screens/places-nav.tsx`, `placeGroups`), headed by the key's words (`placeLabel`),
 after the core entries.

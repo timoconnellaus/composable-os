@@ -425,8 +425,8 @@ What a paid order to post or collect gives staff to do: pack it, then send it or
 
 ## On other records' pages
 
-| Kind | Key | On | Label |
-| --- | --- | --- | --- |
-| tab | `itemVariants` | `` | Variants |
-| tab | `personShipments` | `` | Shipments |
-| tab | `supplierVariants` | `` | Supplies |
+| Kind | Key | On | In the tab | Label |
+| --- | --- | --- | --- | --- |
+| tab | `itemVariants` | `shop.item` | `variants` | Variants |
+| tab | `personShipments` | `person` | `payments` | Shipments |
+| tab | `supplierVariants` | `organisation` | `supplies` | Supplies |

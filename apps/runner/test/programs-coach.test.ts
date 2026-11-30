@@ -344,6 +344,8 @@ describe("the coach role (ADR 0889)", () => {
         "record.get",
         "record.list",
         "screens.mine",
+        // Its menu of them (stage 79, ADR 1000).
+        "places.mine",
         // Its own Today (stage 60, ADR 0874), each item gated by what the account could already
         // call.
         "today.get",

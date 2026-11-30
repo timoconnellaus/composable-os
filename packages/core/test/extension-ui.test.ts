@@ -36,12 +36,14 @@ function uiManifest(): ExtensionManifest {
       projects: {
         label: "Projects",
         on: "organisation",
+        tab: "projects",
         view: { type: "table", object: `${id}.project`, relation: "organisation" },
         order: 10,
       },
       board: {
         label: "Project board",
         on: "organisation",
+        tab: "projects",
         view: {
           type: "board",
           object: `${id}.project`,
@@ -54,6 +56,7 @@ function uiManifest(): ExtensionManifest {
       tasks: {
         label: "Open tasks",
         on: "person",
+        tab: "overview",
         view: {
           type: "table",
           object: "task",
@@ -181,6 +184,10 @@ describe("view.recordViews", () => {
     expect(views.panels.filter((p) => p.extension === id).map((p) => p.spec?.type)).toEqual([
       "gallery",
     ]);
+    // Two tabs naming one key are one tab of two sections (ADR 1000), named by the key's words.
+    const projects = views.pageTabs.find((t) => t.key === "projects");
+    expect(projects?.label).toBe("Projects");
+    expect(projects?.sections.map((s) => s.id).sort()).toEqual([`${id}.board`, `${id}.projects`]);
 
     // The tab lists exactly the records related to the record being shown.
     const other = await invoke("organisation.create", { name: unique("Other") }, context(member));
@@ -217,6 +224,7 @@ describe("view.recordViews", () => {
       .run();
     const views = await invoke("view.recordViews", { object: "organisation" }, context(member));
     expect(views.tabs.some((t) => t.extension === id)).toBe(false);
+    expect(views.pageTabs.some((t) => t.key === "projects")).toBe(false);
     await env.DB.prepare("UPDATE core_extensions SET status = 'active' WHERE id = ?")
       .bind(id)
       .run();

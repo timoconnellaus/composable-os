@@ -578,9 +578,20 @@ export interface ViewSpec {
  * of an organisation. The host renders it with its own components; extensions ship no UI.
  */
 export interface RecordViewSpec {
+  /** The heading of this section inside its tab. */
   label: string;
   /** The record page it appears on: `person`, `organisation`, `task` or `<extension>.<object>`. */
   on: string;
+  /**
+   * The tab of that page it is a section of (ADR 1000, U26): a tab key packs share, so packs
+   * naming the same key add sections to one tab, as packs add parts to one role (ADR 0990). A tab
+   * is a question about the record: on a person, `overview` (what they hold, what needs sorting),
+   * `bookings`, `training`, `payments`, `messages` or `paperwork`. Join one of those; bring a new
+   * key only for a new question, and a preset must then place it. A preset orders and labels the
+   * keys; with none, a tab is labelled by its key's words. One camelCase word.
+   *
+   */
+  tab: string;
   view: {
     type: "table" | "board" | "calendar" | "gallery";
     /** The object listed. */
@@ -602,9 +613,15 @@ export interface RecordViewSpec {
     /** board, calendar, gallery: fields shown on each card. */
     cardFields?: string[];
   };
-  /** Order among the page's tabs or panels (lower first). Default 100. */
+  /** Order among the sections of its tab, or among the side panels (lower first). Default 100. */
   order?: number;
 }
+
+/**
+ * A side panel on another object's record page (ADR 0058). With `tab`, it is a section of that
+ * tab instead of a card beside the page (U26: what answers a tab's question sits in the tab).
+ */
+export type RecordPanelSpec = Omit<RecordViewSpec, "tab"> & { tab?: string };
 
 /** A typed extension setting, edited by admins in Settings → Extensions (ADR 0058). */
 export type SettingSpec = {
@@ -1163,10 +1180,13 @@ export interface ExtensionSpec {
   views?: Record<string, ViewSpec>;
   /** Dashboards shipped with the extension (ADR 0103). */
   dashboards?: Record<string, DashboardDeclaration>;
-  /** Tabs on other objects' record pages (ADR 0058). */
+  /**
+   * Sections of other objects' record pages (ADR 0058), each in the tab its `tab` key names (ADR
+   * 1000): packs naming the same key share one tab.
+   */
   recordTabs?: Record<string, RecordViewSpec>;
-  /** Side panels on other objects' record pages (ADR 0058). */
-  recordPanels?: Record<string, RecordViewSpec>;
+  /** Side panels on other objects' record pages (ADR 0058), or sections of a tab (`tab`). */
+  recordPanels?: Record<string, RecordPanelSpec>;
   /** Typed settings, edited in Settings (ADR 0058). */
   settings?: Record<string, SettingSpec>;
   /**
@@ -1385,7 +1405,12 @@ export interface ScreenSpec {
    * `organisation`), given the record's id as the prop `as`. With `place` too, it is also listed
    * in the menu, opened without a record: its block then chooses one itself.
    */
-  record?: { object: string; as: string };
+  record?: {
+    object: string;
+    as: string;
+    /** The tab of the record page it is a section of: a tab key, as `RecordViewSpec.tab`. */
+    tab: string;
+  };
 }
 
 /** The roster's rules an extension sets for the host (ADR 0626): see `ExtensionSpec.staffing`. */

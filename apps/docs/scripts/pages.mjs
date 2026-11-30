@@ -265,8 +265,14 @@ function dataModelPage(id, m, ctx) {
   if (tabs.length) {
     parts.push(
       `## On other records' pages\n\n${table(
-        ["Kind", "Key", "On", "Label"],
-        tabs.map(([kind, k, v]) => [kind, code(k), code(v.object ?? ""), cell(v.label)]),
+        ["Kind", "Key", "On", "In the tab", "Label"],
+        tabs.map(([kind, k, v]) => [
+          kind,
+          code(k),
+          code(v.on ?? ""),
+          v.tab ? code(v.tab) : "beside the page",
+          cell(v.label),
+        ]),
       )}`,
     );
   }
@@ -423,7 +429,7 @@ function permissionsPage(id, m) {
 function screensPage(id, m, ctx) {
   const screens = Object.entries(m.screens ?? {});
   const parts = [
-    "Screens a shipped pack declares are built into the admin and shown to whoever could call every tool in `opens`. A screen suggests the place of the menu it goes in by a key packs share. Blocks are the pack's screens for client apps, copied with `cos add`.",
+    "Screens a shipped pack declares are built into the admin and shown to whoever could call every tool in `opens`. A screen suggests the place of the menu it goes in by a key packs share, and a record screen names the tab of the record page it is a section of. Blocks are the pack's screens for client apps, copied with `cos add`.",
     `## Staff screens\n\n${table(
       ["Screen", "Label", "Block", "Suggested place", "Opens", "On a record"],
       screens.map(([k, s]) => [
@@ -436,7 +442,9 @@ function screensPage(id, m, ctx) {
         list(s.opens)
           .map((t) => `[${t}](${toolLink(id, t)})`)
           .join(", ") + (s.writes ? ` writes ${codes(s.writes)}` : ""),
-        s.record ? code(s.record.object) : "",
+        s.record
+          ? `${code(s.record.object)}${s.record.tab ? `, tab ${code(s.record.tab)}` : ""}`
+          : "",
       ]),
       "This pack declares no staff screens.",
     )}`,

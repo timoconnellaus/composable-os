@@ -169,6 +169,7 @@ export default defineExtension({
     personLeads: {
       label: "Leads",
       on: "person",
+      tab: "sales",
       view: {
         type: "table",
         object: "leads.lead",
@@ -181,6 +182,7 @@ export default defineExtension({
     organisationLeads: {
       label: "Leads",
       on: "organisation",
+      tab: "sales",
       view: {
         type: "table",
         object: "leads.lead",

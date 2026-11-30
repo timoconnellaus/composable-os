@@ -1,0 +1,274 @@
+// `places.mine` (stage 79 step 5, ADR 1000): the caller's menu, decided by the host. The app's
+// sidebar, a place's tab strip, the command palette (step 7), Settings → Your business (step 11)
+// and the fixed-role shell (step 12) render this answer and nothing else.
+//
+// It reads the client's preset (`currentPreset`, code: no statement), the account's rights and
+// every active extension's manifest: two statements whatever is installed, as `screens.mine`. A
+// screen is the caller's by `screens.mine`'s own check; a list by whether the caller may call
+// `record.list` on its object; a core page by whether it may call the operation its page reads
+// with. Every pack role reaches it (`PACK_ROLE_CORE_READS`): its answer is the account's own.
+import { CORE_PAGES, type CorePageId } from "@composable-os/presets";
+import type { ExtensionManifest } from "@composable-os/sdk";
+import { z } from "zod";
+import { type AnyOperation, defineOperation } from "../operation.ts";
+import { loadStaffRights, personMayCall, type StaffRights } from "../pack-roles.ts";
+import {
+  buildPlaces,
+  buildSettings,
+  corePageOffer,
+  type Offer,
+  type SettingsOffer,
+} from "../places.ts";
+import { currentPreset } from "../preset.ts";
+import { activityList } from "./activity.ts";
+import { approvalList } from "./approval.ts";
+import { dashboardList } from "./dashboard.ts";
+import { duplicateList } from "./duplicate.ts";
+import { extensionSettingsUpdate } from "./extension-ui.ts";
+import { inboxList } from "./inbox.ts";
+import { orderList } from "./order.ts";
+import { organisationList } from "./organisation.ts";
+import { personList } from "./person.ts";
+import { recordCreate, recordList } from "./record.ts";
+import { myScreens } from "./screens.ts";
+import { subscriptionList } from "./subscription.ts";
+import { suggestedContactList } from "./suggestions.ts";
+import { taskListMine } from "./task.ts";
+import { todayGet } from "./today.ts";
+
+const partOut = z.object({
+  kind: z.enum(["screen", "list", "core"]),
+  ref: z.string(),
+  label: z.string(),
+  route: z.string(),
+});
+
+const placesOut = z.object({
+  /** The client's preset (`gym`, `crm`), or null: the menu is built from the packs' suggestions. */
+  preset: z.string().nullable(),
+  /** The role whose menu this is: `admin`, `member`, `viewer`, or the pack role's key (`coach`). */
+  role: z.string(),
+  places: z.array(
+    z.object({
+      key: z.string(),
+      label: z.string(),
+      icon: z.string().nullable(),
+      group: z.string().nullable(),
+      tabs: z.array(
+        z.object({
+          key: z.string(),
+          label: z.string(),
+          parts: z.array(partOut).min(1),
+          keywords: z.array(z.string()),
+        }),
+      ),
+    }),
+  ),
+  /** Settings → Your business, by place: what the preset files under each, installed and readable. */
+  settings: z.array(
+    z.object({
+      place: z.string(),
+      label: z.string(),
+      entries: z.array(
+        z.object({
+          kind: z.enum(["packSettings", "list"]),
+          ref: z.string(),
+          label: z.string(),
+          route: z.string(),
+          mayChange: z.boolean(),
+        }),
+      ),
+    }),
+  ),
+});
+export type MyPlaces = z.infer<typeof placesOut>;
+
+/** The operation each core page reads with: the caller sees the page when it may call it. */
+const CORE_PAGE_GATES: Readonly<Record<CorePageId, AnyOperation | "staff" | null>> = {
+  today: todayGet as AnyOperation,
+  tasks: taskListMine as AnyOperation,
+  approvals: approvalList as AnyOperation,
+  people: personList as AnyOperation,
+  organisations: organisationList as AnyOperation,
+  suggestedContacts: suggestedContactList as AnyOperation,
+  duplicates: duplicateList as AnyOperation,
+  activity: activityList as AnyOperation,
+  inbox: inboxList as AnyOperation,
+  orders: orderList as AnyOperation,
+  subscriptions: subscriptionList as AnyOperation,
+  dashboards: dashboardList as AnyOperation,
+  // Settings holds a person's own preferences until step 11: every staff account but a pack
+  // role's (which has the small shell and no Settings, ADR 0660).
+  settings: "staff",
+  // The machinery is in no menu (U14); reached by its URL and, from step 11, Settings → Platform.
+  assistant: null,
+  automations: null,
+  trash: null,
+  status: null,
+};
+
+/** An object's route in the admin, opened on a saved view when one is named. */
+const listRoute = (object: string, viewId?: string) =>
+  viewId ? `/x/${object}?view=${encodeURIComponent(viewId)}` : `/x/${object}`;
+
+/** Everything installed that a menu may hold, with the caller's gate decided. */
+function offersOf(
+  user: { id: string; role: import("../principals.ts").Role },
+  rights: StaffRights,
+  rows: readonly { id: string; manifest: string; source: string }[],
+  /** Lists with a place that the preset files under Settings (membership plans). */
+  filedLists: ReadonlySet<string>,
+): { offers: Map<string, Offer>; settings: SettingsOffer[] } {
+  const offers = new Map<string, Offer>();
+  const settings: SettingsOffer[] = [];
+  for (const id of Object.keys(CORE_PAGES) as CorePageId[]) {
+    const gate = CORE_PAGE_GATES[id];
+    const passes =
+      gate === null
+        ? false
+        : gate === "staff"
+          ? rights.packRole === null
+          : personMayCall(gate, user, rights);
+    offers.set(id, corePageOffer(id, passes));
+  }
+  for (const screen of myScreens(
+    user,
+    rights,
+    rows.filter((r) => r.source === "shipped"),
+  )) {
+    if (screen.record && !screen.place) continue;
+    const ref = `${screen.pack}/${screen.key}`;
+    offers.set(ref, {
+      part: { kind: "screen", ref, label: screen.label, route: screen.route },
+      pack: screen.pack,
+      suggests: screen.place,
+      passes: true,
+    });
+  }
+  const isPackRole = rights.packRole !== null;
+  for (const row of rows) {
+    let manifest: ExtensionManifest;
+    try {
+      manifest = JSON.parse(row.manifest) as ExtensionManifest;
+    } catch {
+      continue; // `screens.mine` says it once; a row that cannot be read offers nothing.
+    }
+    const mayList = (object: string) => personMayCall(recordList, user, rights, { object });
+    for (const [name, object] of Object.entries(manifest.objects ?? {})) {
+      const ref = `${row.id}.${name}`;
+      if (object.navigation === "settings") {
+        if (!isPackRole && mayList(ref)) {
+          settings.push({
+            entry: {
+              kind: "list",
+              ref,
+              label: object.plural,
+              route: listRoute(ref),
+              mayChange: personMayCall(recordCreate, user, rights, { object: ref, values: {} }),
+            },
+            pack: row.id,
+            suggests: object.place?.key ?? null,
+          });
+        }
+        continue;
+      }
+      const passes = mayList(ref);
+      offers.set(ref, {
+        part: { kind: "list", ref, label: object.plural, route: listRoute(ref) },
+        pack: row.id,
+        suggests: object.place ? { key: object.place.key, order: object.place.order ?? 100 } : null,
+        passes,
+      });
+      // A list the preset files under Settings (membership plans) is offered there instead.
+      if (filedLists.has(ref) && !isPackRole && passes) {
+        settings.push({
+          entry: {
+            kind: "list",
+            ref,
+            label: object.plural,
+            route: listRoute(ref),
+            mayChange: personMayCall(recordCreate, user, rights, { object: ref, values: {} }),
+          },
+          pack: row.id,
+          suggests: null,
+        });
+      }
+    }
+    for (const [key, view] of Object.entries(manifest.views ?? {})) {
+      const object = offers.get(view.object);
+      if (!object || object.part.kind !== "list") continue;
+      const ref = `${view.object}@${key}`;
+      offers.set(ref, {
+        part: {
+          kind: "list",
+          ref,
+          label: view.label,
+          route: listRoute(view.object, `vw_x_${row.id}_${key}`),
+        },
+        pack: row.id,
+        // A saved view is held only by a preset naming it: it suggests no place of its own.
+        suggests: null,
+        passes: object.passes,
+      });
+    }
+    if (Object.keys(manifest.settings ?? {}).length > 0 && !isPackRole) {
+      settings.push({
+        entry: {
+          kind: "packSettings",
+          ref: row.id,
+          label: manifest.label ?? row.id,
+          route: `/settings/extensions#${row.id}`,
+          mayChange: personMayCall(extensionSettingsUpdate as AnyOperation, user, rights, {
+            extension: row.id,
+            values: {},
+          }),
+        },
+        pack: row.id,
+        suggests: manifest.settingsPlace ?? null,
+      });
+    }
+  }
+  return { offers, settings };
+}
+
+export const placesMine = defineOperation({
+  name: "places.mine",
+  description:
+    "The signed-in person's menu in the admin: the places their role sees, in the business's " +
+    "order and words, each with its tabs (a pack screen, a list or a core page, with its route), " +
+    "and Settings → Your business grouped by the same places. Only what is installed and the " +
+    "person may open is listed. Empty for anyone but a person. Read-only.",
+  input: z.object({}),
+  output: placesOut,
+  permission: "records:read",
+  risk: "read",
+  mcp: { expose: false },
+  async handler(_input, ctx) {
+    const preset = currentPreset();
+    if (ctx.actor !== "human" || ctx.principal.kind !== "staff") {
+      return { preset: preset?.id ?? null, role: "", places: [], settings: [] };
+    }
+    const [rights, rows] = await Promise.all([
+      loadStaffRights(ctx.db, ctx.user.id),
+      ctx.db
+        .selectFrom("core_extensions")
+        .select(["id", "manifest", "source"])
+        .where("status", "=", "active")
+        .orderBy("id")
+        .execute(),
+    ]);
+    const role = rights.packRole?.key ?? rights.packRole?.name.split(".")[1] ?? ctx.user.role;
+    const filedLists = new Set(
+      Object.values(preset?.settings ?? {}).flatMap((held) => held.lists ?? []),
+    );
+    const { offers, settings } = offersOf(ctx.user, rights, rows, filedLists);
+    return {
+      preset: preset?.id ?? null,
+      role,
+      places: buildPlaces({ preset, role, packRole: rights.packRole !== null, offers }),
+      settings: buildSettings(preset, settings),
+    };
+  },
+});
+
+export const placeOperations = [placesMine] as const;

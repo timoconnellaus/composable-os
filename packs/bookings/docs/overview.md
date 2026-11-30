@@ -106,6 +106,11 @@ its settings and set-up lists (class types, rooms, coaches, closures, services) 
 place. The admin's menu shows each suggested place as one section, named by the key's words, holding
 whatever suggests it.
 
+**On a record page** the pack adds sections to tabs packs share (ADR 1000, U26): a person's
+bookings and appointments are sections of their `bookings` tab (beside Ticketing's tickets), and a
+class's Class list screen leads that class's `bookings` tab, above its list of bookings. A series'
+classes and a service's appointments are tabs of their own (`classes`, `appointments`).
+
 ## Main flows
 
 1. **Set the timetable.** Staff make a series for each regular class; the host makes its classes
