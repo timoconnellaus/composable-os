@@ -71,6 +71,8 @@ const computedRoles: PackRolesFile = {
           read: role.read,
           // Anyone's basics (stage 79): person.find and person.basics.
           ...(role.people ? { people: role.people } : {}),
+          // The records it makes or changes itself (ADR 1001): the record writes.
+          ...(role.writes ? { writes: role.writes } : {}),
         };
         return {
           name: held.name,

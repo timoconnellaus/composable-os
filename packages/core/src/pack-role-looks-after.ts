@@ -30,13 +30,15 @@ import {
 } from "./pack-roles.ts";
 import { viewColumnOf } from "./records/columns.ts";
 
-/** The record operations the limit understands: a list, a get, an update, a delete and a create. */
+/** The record operations the limit understands: a list, a get, an update, a delete, a create and many. */
 const CHECKED: ReadonlySet<string> = new Set([
   "record.list",
   "record.get",
   "record.update",
   "record.delete",
   "record.create",
+  // Many at once (assigning a program makes its sessions, ADR 1001): each as record.create.
+  "record.createMany",
 ]);
 
 /**
@@ -58,6 +60,7 @@ const BY_ID: ReadonlySet<string> = new Set([
   "record.publish",
   "record.restoreVersion",
   "record.versions",
+  "record.version",
 ]);
 
 /** One object whose records say who looks after whom (`team`, ADR 0831), as the role's pack has it. */
@@ -188,6 +191,13 @@ export async function holdRoleLooksAfter(
       { rule: "role_looks_after", operation },
     );
   }
+  // A Person's own record, for a tool its holder runs (assigning a program names it by the
+  // client's name, ADR 1001): only one it looks after. The role itself never reaches person.get.
+  if (operation === "person.get") {
+    const id = (input as { id?: unknown } | null)?.id;
+    if (await looksAfterPerson(db, limit, id)) return;
+    throw new NotFoundError("person", String(id ?? ""));
+  }
   // A record's versions, publishing and restoring one (a role writing records, ADR 1001) name it
   // by `object` and `id`: on an object the limit is not about, they read or change no one's.
   if (BY_ID.has(operation)) {
@@ -229,6 +239,15 @@ export async function holdRoleLooksAfter(
       !(await looksAfterPerson(db, limit, values[relation]))
     ) {
       throw new NotFoundError("person", String(values[relation] ?? ""));
+    }
+    return;
+  }
+  if (operation === "record.createMany") {
+    const records = Array.isArray(record.records) ? (record.records as Record<string, unknown>[]) : [];
+    for (const one of records) {
+      if (!(await looksAfterPerson(db, limit, one?.[relation]))) {
+        throw new NotFoundError("person", String(one?.[relation] ?? ""));
+      }
     }
     return;
   }

@@ -12,7 +12,8 @@
 //     change (`where` holds, and it made it or a live record of `through` about a Person it looks
 //     after points at it), else not found; an update setting a `where` field to another value is
 //     refused;
-//   - record.get, record.versions: when the role does not otherwise read the object, the stored
+//   - record.get, record.versions, record.version: when the role does not otherwise read the
+//     object, the stored
 //     record must be one it may change, else not found;
 //   - record.list: when the role does not otherwise read the object, a predicate in the list's
 //     own query (`writesWhere`): only the records it may change;
@@ -51,7 +52,12 @@ const WRITES: ReadonlySet<string> = new Set([
   "record.publish",
   "record.restoreVersion",
 ]);
-const READS: ReadonlySet<string> = new Set(["record.get", "record.list", "record.versions"]);
+const READS: ReadonlySet<string> = new Set([
+  "record.get",
+  "record.list",
+  "record.versions",
+  "record.version",
+]);
 
 const columnOf = (objectName: string, fieldName: string): string | null => {
   const field = getObject(objectName)?.fields.find((f) => f.name === fieldName);
