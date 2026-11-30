@@ -51,6 +51,7 @@ import { FIELD_TYPES, type FieldTypeName, formulaTypeOf } from "./field-types.ts
 import { checkFormula, type FormulaFieldRef, PUBLISHED_FORMULA_FIELDS } from "./formula/compile.ts";
 import { checkObjectIntake, intakeManifestSchema } from "./intake.ts";
 import { journeySignalIssues, journeySignalsManifestSchema } from "./journey-signals.ts";
+import { checkLayouts } from "./layouts.ts";
 import {
   agreeManifestSchema,
   checkObjectLocated,
@@ -168,6 +169,8 @@ export const fieldManifestSchema = z.object({
   personApproves: z.boolean().optional(),
   // Stage 59 (ADR 0865): states in which the field does not change but by the pack's own tools.
   lockedIn: z.array(z.string().min(1).max(100)).min(1).max(20).optional(),
+  // Its records move through its values: a board groups by it (ADR 1051).
+  board: z.boolean().optional(),
   // Stage 54 step 2 (ADR 0811): only those granted this restricted permission of the pack read it.
   restricted: z.string().max(80).optional(),
   to: z.string().max(80).optional(),
@@ -507,6 +510,10 @@ const objectManifestSchema = z.object({
       from: z.array(z.string().max(40)).min(1).max(8),
       suffix: z.string().max(40).optional(),
     })
+    .optional(),
+  calendar: z
+    .object({ date: z.string().max(40), end: z.string().max(40).optional() })
+    .strict()
     .optional(),
   byHand: z
     .object({
@@ -3169,6 +3176,7 @@ export function validateManifest(
   for (const issue of portalIssues(m)) contract(issue.path, issue.message);
   for (const issue of todayItemIssues(m)) contract(issue.path, issue.message);
 
+  checkLayouts(m, contract);
   for (const [name, view] of Object.entries(m.views)) {
     if (!FIELD_NAME_RE.test(name)) contract(`views.${name}`, "View names must be camelCase");
     if (!known.has(view.object))

@@ -347,6 +347,8 @@ export default defineExtension({
       plural: "Sessions",
       icon: "calendar-check",
       titleField: "name",
+      // What its records are about in time: its list's calendar (ADR 1051).
+      calendar: { date: "date" },
       description:
         "One dated session of an assignment: its plan as the assigned version had it, and " +
         "whether it was done. Or one done before the platform, brought in by an import.",
@@ -606,12 +608,13 @@ export default defineExtension({
     },
   },
   views: {
+    // A theme is a category, not something an exercise moves through: a table sorted by it, not
+    // a board (ADR 1051).
     bankByTheme: {
       label: "Bank by theme",
       object: "programs.exercise",
-      type: "board",
-      groupBy: "theme",
-      cardFields: ["measure", "level", "equipment"],
+      sort: { field: "theme", direction: "asc" },
+      columns: ["name", "theme", "measure", "level", "equipment"],
     },
     programsPublished: {
       label: "Published programs",

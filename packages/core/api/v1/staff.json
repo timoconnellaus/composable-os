@@ -91005,6 +91005,55 @@
                     "type": "string"
                   }
                 },
+                "layouts": {
+                  "type": "object",
+                  "properties": {
+                    "board": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "calendar": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "date": {
+                              "type": "string"
+                            },
+                            "end": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "date",
+                            "end"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "gallery": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "board",
+                    "calendar",
+                    "gallery"
+                  ],
+                  "additionalProperties": false
+                },
                 "byHand": {
                   "anyOf": [
                     {
@@ -91090,6 +91139,7 @@
                 "ownerField",
                 "navigationOrder",
                 "titleDefaultFrom",
+                "layouts",
                 "byHand"
               ],
               "additionalProperties": false

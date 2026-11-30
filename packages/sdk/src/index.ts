@@ -18,6 +18,7 @@ export * from "./document.ts";
 export * from "./field-types.ts";
 export * from "./intake.ts";
 export * from "./journey-signals.ts";
+export * from "./layouts.ts";
 export * from "./located.ts";
 export * from "./manifest.ts";
 export * from "./media.ts";

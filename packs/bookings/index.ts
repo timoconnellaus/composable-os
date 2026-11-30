@@ -524,6 +524,8 @@ export default defineExtension({
       plural: "Classes",
       icon: "calendar-clock",
       titleField: "title",
+      // What its records are about in time: its list's calendar (ADR 1051).
+      calendar: { date: "startsAt", end: "endsAt" },
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: {
         label: "Add a one-off class",
@@ -671,6 +673,8 @@ export default defineExtension({
       plural: "Closures",
       icon: "calendar-x",
       titleField: "name",
+      // What its records are about in time: its list's calendar (ADR 1051).
+      calendar: { date: "fromDate", end: "untilDate" },
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: {
         label: "New closure",
@@ -1168,6 +1172,8 @@ export default defineExtension({
       plural: "Appointments",
       icon: "calendar-heart",
       titleField: "title",
+      // What its records are about in time: its list's calendar (ADR 1051).
+      calendar: { date: "startsAt", end: "endsAt" },
       titleDefault: { from: ["service", "person"] },
       description:
         "One booked one-to-one session: a client, a coach, a service, a start and an end, and " +

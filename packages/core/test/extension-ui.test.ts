@@ -22,12 +22,14 @@ function uiManifest(): ExtensionManifest {
           status: {
             type: "select",
             label: "Status",
+            board: true,
             options: [
               { value: "active", label: "Active" },
               { value: "done", label: "Done", requires: ["spent"] },
             ],
           },
           spent: { type: "currency", label: "Spent" },
+          photo: { type: "image", label: "Photo" },
           organisation: { type: "relation", label: "Organisation", to: "organisation" },
         },
       },
@@ -180,7 +182,7 @@ describe("view.recordViews", () => {
       [`${id}.projects`, "Projects", "table", null],
       [`${id}.board`, "Project board", "board", null],
     ]);
-    expect(mine[0]?.spec).toMatchObject({ columns: ["name", "status", "spent"] });
+    expect(mine[0]?.spec).toMatchObject({ columns: ["name", "status", "spent", "photo"] });
     expect(views.panels.filter((p) => p.extension === id).map((p) => p.spec?.type)).toEqual([
       "gallery",
     ]);
