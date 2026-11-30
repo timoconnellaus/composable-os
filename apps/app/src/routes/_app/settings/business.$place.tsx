@@ -1,7 +1,8 @@
 // One group of Settings → Your business (stage 79 step 11, ADR 1000 decision 7, U25): the set-up
 // of one place of the menu (Classes), named as the menu names it. It holds each pack's own
-// settings, edited here (Bookings' booking window), and the set-up lists filed under the place
-// (class types, rooms), exactly as `places.mine` gives them. Nothing else is shown.
+// settings, edited here (Bookings' booking window), the host's own set-up pages about it
+// (agreements, kinds of note) and the set-up lists filed under the place (class types, rooms),
+// exactly as `places.mine` gives them. Nothing else is shown.
 import { Card, CardDescription, CardHeader, CardTitle } from "@composable-os/ui/components/card";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
@@ -39,7 +40,8 @@ function BusinessPlacePage() {
     );
   }
   const packs = group.entries.filter((e) => e.kind === "packSettings");
-  const lists = group.entries.filter((e) => e.kind === "list");
+  // Core's own set-up pages (agreements, checklists) and the set-up lists, each a page of its own.
+  const pages = group.entries.filter((e) => e.kind !== "packSettings");
   return (
     <PageLayout
       title={group.label}
@@ -54,9 +56,9 @@ function BusinessPlacePage() {
             <ExtensionSettingsForm extension={entry.ref} canEdit={entry.mayChange} />
           </section>
         ))}
-        {lists.length > 0 && (
-          <section aria-label="Set-up lists" className="grid gap-3 sm:grid-cols-2">
-            {lists.map((entry) => {
+        {pages.length > 0 && (
+          <section aria-label="Set-up" className="grid gap-3 sm:grid-cols-2">
+            {pages.map((entry) => {
               return (
                 <RouteLink
                   key={entry.ref}
@@ -70,7 +72,7 @@ function BusinessPlacePage() {
                       <div className="grid flex-1 gap-1">
                         <CardTitle className="text-base">{entry.label}</CardTitle>
                         <CardDescription>
-                          {entry.mayChange ? "Add, change and archive." : "See what there is."}
+                          {entry.mayChange ? "Set up and change." : "See how it is set up."}
                         </CardDescription>
                       </div>
                       <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden />

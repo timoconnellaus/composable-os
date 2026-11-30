@@ -206,9 +206,25 @@ describe("places.mine with the gym preset and the first client's twelve packs", 
     );
     expect(answer.settings.find((s) => s.place === "members")?.entries.map((e) => e.ref)).toEqual([
       "memberships",
+      "agreements",
+      "duplicates",
+      "notes",
       "memberships.plan",
       "memberships.passtype",
     ]);
+    // Core's own set-up pages are the business's rules, under the place each is about: the
+    // business as a whole first (General), checklists under Team, orders under Payments, the
+    // inbox's categories under Inbox (ADR 1000 decision 7). None is machinery.
+    expect(answer.settings[0]).toMatchObject({ place: "settings", label: "General" });
+    expect(answer.settings[0]?.entries.map((e) => e.ref)).toEqual(["general", "routineEmail"]);
+    const core = (place: string) =>
+      answer.settings
+        .find((s) => s.place === place)
+        ?.entries.filter((e) => e.kind === "core")
+        .map((e) => e.ref);
+    expect(core("team")).toEqual(["checklists"]);
+    expect(core("payments")).toEqual(["orders"]);
+    expect(core("inbox")).toEqual(["inbox"]);
   });
 
   it("gives a member the owner's places cut down to what a member may open", async () => {
@@ -235,6 +251,16 @@ describe("places.mine with the gym preset and the first client's twelve packs", 
     // A member reads Settings but changes no pack's settings.
     const classes = answer.settings.find((s) => s.place === "classes");
     expect(classes?.entries.find((e) => e.ref === "bookings")?.mayChange).toBe(false);
+    // A member still reaches the business's own rules from Settings, to read: agreements, kinds
+    // of note, checklists; not the inbox's categories or routine email, which they may not open.
+    const refs = answer.settings.flatMap((p) =>
+      p.entries.map((e) => [p.place, e.ref, e.mayChange]),
+    );
+    expect(refs).toContainEqual(["members", "agreements", false]);
+    expect(refs).toContainEqual(["members", "notes", false]);
+    expect(refs).toContainEqual(["team", "checklists", false]);
+    expect(refs.map(([, ref]) => ref)).not.toContain("inbox");
+    expect(refs.map(([, ref]) => ref)).not.toContain("routineEmail");
   });
 
   it("gives a viewer, with nothing to change in Settings, no Settings entry (step 11, U15)", async () => {

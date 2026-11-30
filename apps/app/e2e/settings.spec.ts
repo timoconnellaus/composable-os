@@ -26,6 +26,17 @@ test("Settings: your business by place, people and access, the platform, and you
   await expect(main.getByRole("link", { name: /^Voice/ })).toHaveCount(0);
   await expect(main.getByRole("link", { name: /^Notifications/ })).toHaveCount(0);
 
+  // The business's own rules the host keeps are in Your business too, never in Platform: the
+  // business as a whole first (General), agreements and kinds of note with the people.
+  const business = sections.nth(0);
+  await expect(business.getByRole("link").first()).toContainText("General");
+  await expect(business.getByTestId("settings-place-people")).toContainText("Agreements");
+  await expect(sections.nth(2).getByRole("link", { name: /^Agreements/ })).toHaveCount(0);
+  await business.getByTestId("settings-place-settings").click();
+  await page.getByTestId("settings-list-general").click();
+  await expect(page).toHaveURL(/\/settings\/general$/);
+  await open(page, "/settings");
+
   // Your business → Sales holds Deals' settings, edited there, and its set-up lists.
   await main.getByTestId("settings-place-sales").click();
   await expect(page).toHaveURL(/\/settings\/business\/sales$/);

@@ -252,8 +252,9 @@ Spec agreed (owner, 2026-11-30). Each build step changes its own line here (CONT
   by place (`/settings/business/<place>`, each pack's settings edited there), People and access,
   and Platform for admins (Installed features in place of Extensions); a person's preferences in
   the account menu; no Settings entry for a role with nothing to change. No migration, no ADR.
-  Left: core's own set-up pages sit in Platform until a preset can file them under a place; S4's
-  links from each place's screens to their set-up (stage 80)
+  Core's own set-up pages (general, agreements, kinds of note, checklists, order rules, inbox
+  categories, routine email, duplicate rules) are Your business entries under the place each
+  suggests. Left: S4's links from each place's screens to their set-up (stage 80)
 
 - **Step 12** — not built — needs: step 5, step 8 — The coach's menu
 

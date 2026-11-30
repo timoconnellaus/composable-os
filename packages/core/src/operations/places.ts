@@ -15,22 +15,29 @@ import { loadStaffRights, personMayCall, type StaffRights } from "../pack-roles.
 import {
   buildPlaces,
   buildSettings,
+  CORE_SETTINGS,
   corePageOffer,
   type Offer,
   type SettingsOffer,
 } from "../places.ts";
 import { currentPreset } from "../preset.ts";
 import { activityList } from "./activity.ts";
+import { agreementCreate, agreementList } from "./agreement.ts";
 import { approvalList } from "./approval.ts";
+import { checklistList, checklistSave } from "./checklist.ts";
 import { dashboardList } from "./dashboard.ts";
-import { duplicateList } from "./duplicate.ts";
+import { duplicateList, duplicateSettings, duplicateUpdateSettings } from "./duplicate.ts";
 import { extensionSettingsUpdate } from "./extension-ui.ts";
 import { inboxList } from "./inbox.ts";
-import { orderList } from "./order.ts";
+import { inboxSettingsGet, inboxSettingsUpdate } from "./inbox-settings.ts";
+import { noteKindsList, noteKindsSave } from "./note-kind.ts";
+import { orderList, orderSettingsGet, orderSettingsUpdate } from "./order.ts";
 import { organisationList } from "./organisation.ts";
 import { personList } from "./person.ts";
 import { recordCreate, recordList } from "./record.ts";
+import { routineMailGet, routineMailSettingsUpdate } from "./routine-mail.ts";
 import { myScreens } from "./screens.ts";
+import { settingsGet, settingsUpdate } from "./settings.ts";
 import { subscriptionList } from "./subscription.ts";
 import { suggestedContactList } from "./suggestions.ts";
 import { taskListMine } from "./task.ts";
@@ -71,7 +78,7 @@ const placesOut = z.object({
       label: z.string(),
       entries: z.array(
         z.object({
-          kind: z.enum(["packSettings", "list"]),
+          kind: z.enum(["packSettings", "list", "core"]),
           ref: z.string(),
           label: z.string(),
           route: z.string(),
@@ -107,6 +114,28 @@ const CORE_PAGE_GATES: Readonly<Record<CorePageId, AnyOperation | "staff" | null
   trash: null,
   status: null,
 };
+
+/** The operations each of core's set-up pages reads and writes with (`CORE_SETTINGS`). */
+const CORE_SETTINGS_GATES: Readonly<Record<string, { reads: AnyOperation; writes: AnyOperation }>> =
+  {
+    general: { reads: settingsGet as AnyOperation, writes: settingsUpdate as AnyOperation },
+    routineEmail: {
+      reads: routineMailGet as AnyOperation,
+      writes: routineMailSettingsUpdate as AnyOperation,
+    },
+    agreements: { reads: agreementList as AnyOperation, writes: agreementCreate as AnyOperation },
+    notes: { reads: noteKindsList as AnyOperation, writes: noteKindsSave as AnyOperation },
+    duplicates: {
+      reads: duplicateSettings as AnyOperation,
+      writes: duplicateUpdateSettings as AnyOperation,
+    },
+    checklists: { reads: checklistList as AnyOperation, writes: checklistSave as AnyOperation },
+    orders: {
+      reads: orderSettingsGet as AnyOperation,
+      writes: orderSettingsUpdate as AnyOperation,
+    },
+    inbox: { reads: inboxSettingsGet as AnyOperation, writes: inboxSettingsUpdate as AnyOperation },
+  };
 
 /** An object's route in the admin, opened on a saved view when one is named. */
 const listRoute = (object: string, viewId?: string) =>
@@ -147,6 +176,25 @@ function offersOf(
     });
   }
   const isPackRole = rights.packRole !== null;
+  // Core's own set-up pages: shown to whoever may read what the page shows, changeable by
+  // whoever may write it.
+  if (!isPackRole) {
+    for (const [ref, page] of Object.entries(CORE_SETTINGS)) {
+      const gate = CORE_SETTINGS_GATES[ref];
+      if (!gate || !personMayCall(gate.reads, user, rights)) continue;
+      settings.push({
+        entry: {
+          kind: "core",
+          ref,
+          label: page.label,
+          route: page.route,
+          mayChange: personMayCall(gate.writes, user, rights),
+        },
+        pack: "core",
+        suggests: page.suggests,
+      });
+    }
+  }
   for (const row of rows) {
     let manifest: ExtensionManifest;
     try {

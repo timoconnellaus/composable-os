@@ -68,11 +68,12 @@ export interface Offer {
 
 /** One setting or set-up list of Settings → Your business. */
 export interface SettingsEntry {
-  kind: "packSettings" | "list";
-  /** The pack's id, or the list's `<pack>.<object>`. */
+  /** A pack's typed settings, a set-up list, or one of core's own set-up pages (step 11). */
+  kind: "packSettings" | "list" | "core";
+  /** The pack's id, the list's `<pack>.<object>`, or the core page's id (`agreements`). */
   ref: string;
   label: string;
-  /** A list's route; the pack's settings page for a pack. */
+  /** A list's route, a core page's route; the pack's settings page for a pack. */
   route: string;
   /** The caller may change it (the pack's settings, or add to the list). */
   mayChange: boolean;
@@ -83,6 +84,39 @@ export interface PlaceSettings {
   label: string;
   entries: SettingsEntry[];
 }
+
+/**
+ * Core's own set-up pages (stage 79 step 11, ADR 1000 decision 7): the business's rules that the
+ * host itself keeps, offered to Settings → Your business like a pack's settings. Each suggests a
+ * neutral place key, mapped onto the preset's place as a pack's suggestion is; one with none
+ * (`null`) is about the business as a whole and sits in the first group, General. The gates are
+ * the operations each page reads and writes with (`places.mine`).
+ */
+export const CORE_SETTINGS: Readonly<
+  Record<string, { label: string; route: string; suggests: string | null }>
+> = Object.freeze({
+  general: {
+    label: "Name, logo, time zone and currency",
+    route: "/settings/general",
+    suggests: null,
+  },
+  routineEmail: { label: "Routine email", route: "/settings/routine-email", suggests: null },
+  agreements: { label: "Agreements", route: "/settings/agreements", suggests: "people" },
+  notes: { label: "Kinds of note", route: "/settings/notes", suggests: "people" },
+  duplicates: { label: "Duplicate rules", route: "/settings/duplicates", suggests: "people" },
+  checklists: { label: "Checklists", route: "/settings/checklists", suggests: "team" },
+  orders: { label: "Order rules", route: "/settings/orders", suggests: "payments" },
+  inbox: { label: "Inbox categories", route: "/settings/inbox", suggests: "inbox" },
+});
+
+const KIND_ORDER: Readonly<Record<SettingsEntry["kind"], number>> = {
+  packSettings: 0,
+  core: 1,
+  list: 2,
+};
+
+/** The group of Your business about the business as a whole: what suggests no place. */
+export const GENERAL_SETTINGS_PLACE = "settings";
 
 /** What a setting is before it is placed: a pack's settings or a set-up list. */
 export interface SettingsOffer {
@@ -306,35 +340,40 @@ export function buildSettings(
   }
   const byPlace = new Map<string, SettingsEntry[]>();
   for (const offer of offers) {
-    const id = `${offer.entry.kind === "packSettings" ? "settings" : "list"}:${offer.entry.ref}`;
+    const id = `${offer.entry.kind === "packSettings" ? "settings" : offer.entry.kind}:${offer.entry.ref}`;
     const suggested = offer.suggests
       ? preset
         ? (placeForSuggestion(preset, offer.suggests) ?? offer.suggests)
         : offer.suggests
-      : "settings";
+      : GENERAL_SETTINGS_PLACE;
     const key = filed.get(id) ?? suggested;
     const list = byPlace.get(key) ?? [];
     list.push(offer.entry);
     byPlace.set(key, list);
   }
   const presetPlaces = preset?.places ?? [];
-  const known = presetPlaces.map((p) => p.key).filter((k) => byPlace.has(k));
+  // The business as a whole comes first (General), then the places in the preset's order.
+  const general = byPlace.has(GENERAL_SETTINGS_PLACE) ? [GENERAL_SETTINGS_PLACE] : [];
+  const known = presetPlaces
+    .map((p) => p.key)
+    .filter((k) => byPlace.has(k) && k !== GENERAL_SETTINGS_PLACE);
   const rest = neutralOrder(
-    [...byPlace.keys()].filter((k) => !known.includes(k)),
+    [...byPlace.keys()].filter((k) => !known.includes(k) && k !== GENERAL_SETTINGS_PLACE),
     new Map(),
   );
-  return [...known, ...rest].map((key) => ({
+  return [...general, ...known, ...rest].map((key) => ({
     place: key,
-    label: presetPlaces.find((p) => p.key === key)?.label ?? placeLabel(key),
+    label:
+      key === GENERAL_SETTINGS_PLACE
+        ? "General"
+        : (presetPlaces.find((p) => p.key === key)?.label ?? placeLabel(key)),
     // A pack's settings are edited on the place's own page of Your business (step 11), never
     // under the list of what is installed.
     entries: (byPlace.get(key) ?? [])
       .map((e) =>
         e.kind === "packSettings" ? { ...e, route: `/settings/business/${key}#${e.ref}` } : e,
       )
-      .sort(
-        (a, b) =>
-          Number(a.kind === "list") - Number(b.kind === "list") || a.label.localeCompare(b.label),
-      ),
+      // A pack's own settings first, then core's set-up pages, then the set-up lists.
+      .sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.label.localeCompare(b.label)),
   }));
 }

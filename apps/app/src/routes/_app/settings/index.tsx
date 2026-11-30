@@ -4,7 +4,9 @@
 //   files them; a group opens on its own page (`/settings/business/<place>`).
 // - People and access: who signs in, their roles, what AI may do without review, devices.
 // - Platform: the machinery, for admins only (U14): Installed features, Automations, Trash, System
-//   status, AI, storage, updates and the rest.
+//   status, integrations, AI, storage, updates and the rest. The business's own rules the host
+//   keeps (agreements, checklists, kinds of note, order rules) are in Your business, under the
+//   place each is about, as `places.mine` files them.
 // A person's own preferences (notifications, voice, the assistant's memory, routines, theme, their
 // own connections) are in the account menu, not here. Every page keeps its URL.
 import { Card, CardDescription, CardHeader, CardTitle } from "@composable-os/ui/components/card";
@@ -14,24 +16,17 @@ import {
   ActivityIcon,
   BotIcon,
   ChevronRightIcon,
-  CoinsIcon,
-  CopyIcon,
+  type CoinsIcon,
   CreditCardIcon,
   DatabaseIcon,
   DownloadCloudIcon,
-  FileSignatureIcon,
   GavelIcon,
   LifeBuoyIcon,
-  ListChecksIcon,
-  MailCheckIcon,
-  MessagesSquareIcon,
-  NotebookPenIcon,
   PlugIcon,
   PlugZapIcon,
   PuzzleIcon,
   ScrollTextIcon,
   ShieldCheckIcon,
-  ShoppingBagIcon,
   SparklesIcon,
   TabletSmartphoneIcon,
   Trash2Icon,
@@ -155,12 +150,6 @@ function peopleAndAccess(isAdmin: boolean): Entry[] {
 /** Platform: the machinery, for admins (U14, U15). */
 const PLATFORM: Entry[] = [
   {
-    icon: icon(CoinsIcon),
-    title: "General",
-    description: "Organisation name, logo, timezone and base currency; setup and sample data.",
-    to: "/settings/general",
-  },
-  {
     icon: icon(PuzzleIcon),
     title: "Installed features",
     description: "What is installed, its permissions, runs and versions, and each one's switch.",
@@ -190,53 +179,6 @@ const PLATFORM: Entry[] = [
     title: "System status",
     description: "Whether every part of the system is working.",
     to: "/status",
-  },
-  {
-    icon: icon(FileSignatureIcon),
-    title: "Agreements",
-    description:
-      "The documents people agree to (terms, a waiver, health questions, a parent's consent), their versions, and where each is needed.",
-    to: "/settings/agreements",
-  },
-  {
-    icon: icon(ListChecksIcon),
-    title: "Checklists",
-    description:
-      "Lists of steps staff tick off on a duty (a close-down clean, opening up), and which are in use.",
-    to: "/settings/checklists",
-  },
-  {
-    icon: icon(NotebookPenIcon),
-    title: "Notes",
-    description:
-      "The kinds of note staff write about a client, their templates, and who reads each.",
-    to: "/settings/notes",
-  },
-  {
-    icon: icon(ShoppingBagIcon),
-    title: "Orders",
-    description:
-      "The order currency, how long an unpaid order lasts, part payments and where buyers come back to.",
-    to: "/settings/orders",
-  },
-  {
-    icon: icon(MessagesSquareIcon),
-    title: "Inbox",
-    description: "The categories the shared inbox files its conversations under.",
-    to: "/settings/inbox",
-  },
-  {
-    icon: icon(MailCheckIcon),
-    title: "Routine email",
-    description:
-      "The fixed emails sent to members on their own, each kind's switch, and what was sent.",
-    to: "/settings/routine-email",
-  },
-  {
-    icon: icon(CopyIcon),
-    title: "Duplicates",
-    description: "Scan for duplicates now, and when a shared phone number stops counting.",
-    to: "/settings/duplicates",
   },
   {
     icon: icon(PlugZapIcon),
