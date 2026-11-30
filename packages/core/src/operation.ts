@@ -160,7 +160,7 @@ export interface HandlerContext {
   /** The invocation's timestamp (ISO-8601 UTC). Use it for created_at/updated_at. */
   readonly now: string;
   /**
-   * Set when the call runs at a carried clock (ADR 1020): `now` is that past instant. Carried by
+   * Set when the call runs at a carried clock (ADR 1050): `now` is that past instant. Carried by
    * the host into every call and tool run this one makes.
    */
   readonly carriedAt?: string | undefined;
@@ -481,7 +481,7 @@ export interface NestedInvocation {
   /** Why the change is wanted; stored on the pending action if the nested call is queued. */
   reason?: string | undefined;
   /**
-   * A carried clock (ADR 1020, carried-clock.ts): the past instant the nested call runs at, and
+   * A carried clock (ADR 1050, carried-clock.ts): the past instant the nested call runs at, and
    * every call and tool run it makes. Set by the demo job (`demo.step`) only: any other caller
    * setting one is refused. Absent, the caller's own (a carried clock is kept).
    */

@@ -14,7 +14,8 @@ const doc = (...paragraphs: string[]) => ({
 });
 
 export function eventSteps(o: DemoOptions): DemoStep[] {
-  const at = (days: number, time = "10:00") => localInstant(addDays(o.anchor, days), time, o.timeZone);
+  const at = (days: number, time = "10:00") =>
+    localInstant(addDays(o.anchor, days), time, o.timeZone);
   return [
     ...imports(
       "ticketing.event",
@@ -51,9 +52,36 @@ export function eventSteps(o: DemoOptions): DemoStep[] {
     ...imports(
       "ticketing.tickettype",
       [
-        { key: "tickettype:workshop", values: { event: ref("event:workshop"), name: "General", price: 65, places: 20, maxPerOrder: 2 } },
-        { key: "tickettype:workshop-member", values: { event: ref("event:workshop"), name: "Members", price: 45, places: 4, maxPerOrder: 1 } },
-        { key: "tickettype:open-day", values: { event: ref("event:open-day"), name: "Free entry", price: 0, places: 80, maxPerOrder: 4 } },
+        {
+          key: "tickettype:workshop",
+          values: {
+            event: ref("event:workshop"),
+            name: "General",
+            price: 65,
+            places: 20,
+            maxPerOrder: 2,
+          },
+        },
+        {
+          key: "tickettype:workshop-member",
+          values: {
+            event: ref("event:workshop"),
+            name: "Members",
+            price: 45,
+            places: 4,
+            maxPerOrder: 1,
+          },
+        },
+        {
+          key: "tickettype:open-day",
+          values: {
+            event: ref("event:open-day"),
+            name: "Free entry",
+            price: 0,
+            places: 80,
+            maxPerOrder: 4,
+          },
+        },
       ],
       { at: at(-40) },
     ),
@@ -68,9 +96,24 @@ export function eventSteps(o: DemoOptions): DemoStep[] {
 }
 
 export const SUPPLIERS = [
-  { key: "supplier:ironworks", name: "Northbank Ironworks (demo)", domain: "ironworks.example.com", industry: "Fitness equipment" },
-  { key: "supplier:threads", name: "Saltwater Threads (demo)", domain: "threads.example.com", industry: "Apparel" },
-  { key: "supplier:chalk", name: "Highline Chalk Co. (demo)", domain: "chalk.example.com", industry: "Sporting goods" },
+  {
+    key: "supplier:ironworks",
+    name: "Northbank Ironworks (demo)",
+    domain: "ironworks.example.com",
+    industry: "Fitness equipment",
+  },
+  {
+    key: "supplier:threads",
+    name: "Saltwater Threads (demo)",
+    domain: "threads.example.com",
+    industry: "Apparel",
+  },
+  {
+    key: "supplier:chalk",
+    name: "Highline Chalk Co. (demo)",
+    domain: "chalk.example.com",
+    industry: "Sporting goods",
+  },
 ] as const;
 
 export function shopSteps(o: DemoOptions): DemoStep[] {
@@ -83,11 +126,54 @@ export function shopSteps(o: DemoOptions): DemoStep[] {
     makes: { object: "organisation" },
   }));
   const items = [
-    { key: "tee", name: "Gym tee", category: "Apparel", supplier: "threads", options: "Size", variants: [["S", 35, 12], ["M", 35, 3], ["L", 35, 9], ["XL", 35, 0]] },
-    { key: "chalk", name: "Block chalk", category: "Training", supplier: "chalk", options: null, variants: [["Single", 6, 40]] },
-    { key: "bands", name: "Resistance band set", category: "Training", supplier: "ironworks", options: "Strength", variants: [["Light", 29, 8], ["Heavy", 34, 2]] },
-    { key: "rings", name: "Wooden gymnastic rings", category: "Training", supplier: "ironworks", options: null, variants: [["Pair", 89, 6]] },
-    { key: "bottle", name: "Steel water bottle", category: "Accessories", supplier: "threads", options: null, variants: [["750 ml", 32, 15]] },
+    {
+      key: "tee",
+      name: "Gym tee",
+      category: "Apparel",
+      supplier: "threads",
+      options: "Size",
+      variants: [
+        ["S", 35, 12],
+        ["M", 35, 3],
+        ["L", 35, 9],
+        ["XL", 35, 0],
+      ],
+    },
+    {
+      key: "chalk",
+      name: "Block chalk",
+      category: "Training",
+      supplier: "chalk",
+      options: null,
+      variants: [["Single", 6, 40]],
+    },
+    {
+      key: "bands",
+      name: "Resistance band set",
+      category: "Training",
+      supplier: "ironworks",
+      options: "Strength",
+      variants: [
+        ["Light", 29, 8],
+        ["Heavy", 34, 2],
+      ],
+    },
+    {
+      key: "rings",
+      name: "Wooden gymnastic rings",
+      category: "Training",
+      supplier: "ironworks",
+      options: null,
+      variants: [["Pair", 89, 6]],
+    },
+    {
+      key: "bottle",
+      name: "Steel water bottle",
+      category: "Accessories",
+      supplier: "threads",
+      options: null,
+      variants: [["750 ml", 32, 15]],
+    },
   ] as const;
   steps.push(
     ...imports(
@@ -129,7 +215,13 @@ export function shopSteps(o: DemoOptions): DemoStep[] {
       },
     })),
   );
-  steps.push(...imports("shop.variant", variants.map(({ key, values }) => ({ key, values })), { at }));
+  steps.push(
+    ...imports(
+      "shop.variant",
+      variants.map(({ key, values }) => ({ key, values })),
+      { at },
+    ),
+  );
   for (const v of variants) {
     if (!v.stock) continue;
     steps.push({
@@ -144,19 +236,50 @@ export function shopSteps(o: DemoOptions): DemoStep[] {
 }
 
 export function teamSteps(o: DemoOptions, r: Random): DemoStep[] {
-  const at = (days: number, time = "08:00") => localInstant(addDays(o.anchor, days), time, o.timeZone);
+  const at = (days: number, time = "08:00") =>
+    localInstant(addDays(o.anchor, days), time, o.timeZone);
   const first = addDays(o.anchor, -28);
   const duties = [
-    { key: "open", name: "Opening up", colour: "green", minutes: 45, place: "Front desk", days: [0, 1, 2, 3, 4, 5], time: "05:30" },
-    { key: "close", name: "Close-down clean", colour: "blue", minutes: 60, place: "Main floor", days: [0, 1, 2, 3], time: "20:30" },
-    { key: "desk", name: "Front desk", colour: "amber", minutes: 180, place: "Front desk", days: [5], time: "08:30" },
+    {
+      key: "open",
+      name: "Opening up",
+      colour: "green",
+      minutes: 45,
+      place: "Front desk",
+      days: [0, 1, 2, 3, 4, 5],
+      time: "05:30",
+    },
+    {
+      key: "close",
+      name: "Close-down clean",
+      colour: "blue",
+      minutes: 60,
+      place: "Main floor",
+      days: [0, 1, 2, 3],
+      time: "20:30",
+    },
+    {
+      key: "desk",
+      name: "Front desk",
+      colour: "amber",
+      minutes: 180,
+      place: "Front desk",
+      days: [5],
+      time: "08:30",
+    },
   ] as const;
   const steps: DemoStep[] = [
     ...imports(
       "rostering.duty",
       duties.map((d) => ({
         key: `duty:${d.key}`,
-        values: { name: d.name, colour: d.colour, lengthMinutes: d.minutes, place: d.place, active: true },
+        values: {
+          name: d.name,
+          colour: d.colour,
+          lengthMinutes: d.minutes,
+          place: d.place,
+          active: true,
+        },
       })),
       { at: at(-30) },
     ),
@@ -193,13 +316,23 @@ export function teamSteps(o: DemoOptions, r: Random): DemoStep[] {
     {
       key: "opening",
       name: "Opening checks",
-      steps: ["Lights and air on", "Floor clear and dry", "First aid kit stocked", "Rings and bars checked"],
+      steps: [
+        "Lights and air on",
+        "Floor clear and dry",
+        "First aid kit stocked",
+        "Rings and bars checked",
+      ],
       due: "06:00",
     },
     {
       key: "closing",
       name: "Closing checks",
-      steps: ["Equipment back on the racks", "Mats wiped down", "Bins out", "Doors locked and alarm set"],
+      steps: [
+        "Equipment back on the racks",
+        "Mats wiped down",
+        "Bins out",
+        "Doors locked and alarm set",
+      ],
       due: "21:30",
     },
   ];
@@ -237,13 +370,76 @@ export function teamSteps(o: DemoOptions, r: Random): DemoStep[] {
 export function equipmentSteps(o: DemoOptions): DemoStep[] {
   const at = (days: number) => localInstant(addDays(o.anchor, days), "11:00", o.timeZone);
   const items = [
-    { key: "rower1", name: "Rowing machine 1", category: "cardio", tag: "EQ-001", place: "Main floor", make: "Concept", model: "Model D", cost: 1650 },
-    { key: "rower2", name: "Rowing machine 2", category: "cardio", tag: "EQ-002", place: "Main floor", make: "Concept", model: "Model D", cost: 1650 },
-    { key: "rings", name: "Ceiling rings, bay 1", category: "strength", tag: "EQ-010", place: "Rig room", make: "", model: "", cost: 140 },
-    { key: "rig", name: "Pull up rig", category: "strength", tag: "EQ-011", place: "Rig room", make: "", model: "", cost: 4200 },
-    { key: "kbs", name: "Kettlebell rack (8-32 kg)", category: "free_weights", tag: "EQ-020", place: "Studio", make: "", model: "", cost: 1900 },
-    { key: "mats", name: "Floor mats", category: "studio", tag: "EQ-030", place: "Studio", make: "", model: "", cost: 600 },
-    { key: "speaker", name: "Studio speaker", category: "other", tag: "EQ-040", place: "Studio", make: "", model: "", cost: 380 },
+    {
+      key: "rower1",
+      name: "Rowing machine 1",
+      category: "cardio",
+      tag: "EQ-001",
+      place: "Main floor",
+      make: "Concept",
+      model: "Model D",
+      cost: 1650,
+    },
+    {
+      key: "rower2",
+      name: "Rowing machine 2",
+      category: "cardio",
+      tag: "EQ-002",
+      place: "Main floor",
+      make: "Concept",
+      model: "Model D",
+      cost: 1650,
+    },
+    {
+      key: "rings",
+      name: "Ceiling rings, bay 1",
+      category: "strength",
+      tag: "EQ-010",
+      place: "Rig room",
+      make: "",
+      model: "",
+      cost: 140,
+    },
+    {
+      key: "rig",
+      name: "Pull up rig",
+      category: "strength",
+      tag: "EQ-011",
+      place: "Rig room",
+      make: "",
+      model: "",
+      cost: 4200,
+    },
+    {
+      key: "kbs",
+      name: "Kettlebell rack (8-32 kg)",
+      category: "free_weights",
+      tag: "EQ-020",
+      place: "Studio",
+      make: "",
+      model: "",
+      cost: 1900,
+    },
+    {
+      key: "mats",
+      name: "Floor mats",
+      category: "studio",
+      tag: "EQ-030",
+      place: "Studio",
+      make: "",
+      model: "",
+      cost: 600,
+    },
+    {
+      key: "speaker",
+      name: "Studio speaker",
+      category: "other",
+      tag: "EQ-040",
+      place: "Studio",
+      make: "",
+      model: "",
+      cost: 380,
+    },
   ];
   return [
     ...imports(
@@ -268,7 +464,12 @@ export function equipmentSteps(o: DemoOptions): DemoStep[] {
     {
       key: "fault:rower2",
       op: "x.equipment.reportFault",
-      input: { itemId: ref("equipment:rower2"), description: "Seat catches halfway along the rail.", severity: "not_working", takeOut: { reason: "Seat sticks on the rail" } },
+      input: {
+        itemId: ref("equipment:rower2"),
+        description: "Seat catches halfway along the rail.",
+        severity: "not_working",
+        takeOut: { reason: "Seat sticks on the rail" },
+      },
       at: at(-3),
       makes: { object: "equipment.fault", idField: "faultId" },
       tolerate: ["refused"],
@@ -276,7 +477,11 @@ export function equipmentSteps(o: DemoOptions): DemoStep[] {
     {
       key: "fault:mats",
       op: "x.equipment.reportFaultOnly",
-      input: { itemId: ref("equipment:mats"), description: "Two mats are splitting at the corners.", severity: "worn" },
+      input: {
+        itemId: ref("equipment:mats"),
+        description: "Two mats are splitting at the corners.",
+        severity: "worn",
+      },
       at: at(-9),
       makes: { object: "equipment.fault", idField: "faultId" },
       tolerate: ["refused"],
@@ -284,7 +489,11 @@ export function equipmentSteps(o: DemoOptions): DemoStep[] {
     {
       key: "fault:speaker",
       op: "x.equipment.reportFaultOnly",
-      input: { itemId: ref("equipment:speaker"), description: "Crackles at high volume.", severity: "worn" },
+      input: {
+        itemId: ref("equipment:speaker"),
+        description: "Crackles at high volume.",
+        severity: "worn",
+      },
       at: at(-15),
       makes: { object: "equipment.fault", idField: "faultId" },
       tolerate: ["refused"],
@@ -302,21 +511,75 @@ export function websiteSteps(o: DemoOptions): DemoStep[] {
     ...imports(
       "knowledge.procedure",
       [
-        { key: "procedure:incident", values: { title: "If someone is hurt", summary: "First aid, the incident form and who to call.", section: ref("section:safety"), body: doc("Stop the class. Send someone for the first aid kit at the front desk.", "Fill in the incident form the same day."), reviewEvery: 12 } },
-        { key: "procedure:open", values: { title: "Opening the gym", summary: "From the alarm to the first class.", section: ref("section:desk"), body: doc("Disarm the alarm, lights and air on, then the opening checks."), reviewEvery: 12 } },
-        { key: "procedure:trial", values: { title: "Booking a trial", summary: "How to book someone's intro week.", section: ref("section:desk"), body: doc("Give the intro week pass, then book their first class."), reviewEvery: 6 } },
+        {
+          key: "procedure:incident",
+          values: {
+            title: "If someone is hurt",
+            summary: "First aid, the incident form and who to call.",
+            section: ref("section:safety"),
+            body: doc(
+              "Stop the class. Send someone for the first aid kit at the front desk.",
+              "Fill in the incident form the same day.",
+            ),
+            reviewEvery: 12,
+          },
+        },
+        {
+          key: "procedure:open",
+          values: {
+            title: "Opening the gym",
+            summary: "From the alarm to the first class.",
+            section: ref("section:desk"),
+            body: doc("Disarm the alarm, lights and air on, then the opening checks."),
+            reviewEvery: 12,
+          },
+        },
+        {
+          key: "procedure:trial",
+          values: {
+            title: "Booking a trial",
+            summary: "How to book someone's intro week.",
+            section: ref("section:desk"),
+            body: doc("Give the intro week pass, then book their first class."),
+            reviewEvery: 6,
+          },
+        },
       ],
       { at: at(-35) },
     ),
     ...imports("knowledge.helptopic", [
-      { key: "helptopic:bookings", values: { name: "Booking classes", order: 1, icon: "calendar" } },
-      { key: "helptopic:memberships", values: { name: "Memberships and passes", order: 2, icon: "credit-card" } },
+      {
+        key: "helptopic:bookings",
+        values: { name: "Booking classes", order: 1, icon: "calendar" },
+      },
+      {
+        key: "helptopic:memberships",
+        values: { name: "Memberships and passes", order: 2, icon: "credit-card" },
+      },
     ]),
     ...imports(
       "knowledge.helppage",
       [
-        { key: "helppage:cancel", values: { title: "Cancelling a class", summary: "Up to three hours before, your class comes back.", topic: ref("helptopic:bookings"), body: doc("Cancel from the app up to three hours before the class and the class is returned.") } },
-        { key: "helppage:pause", values: { title: "Pausing your membership", summary: "Away for a while? Pause for one week to two months.", topic: ref("helptopic:memberships"), body: doc("Ask at the desk or in the app to pause from one week to two months.") } },
+        {
+          key: "helppage:cancel",
+          values: {
+            title: "Cancelling a class",
+            summary: "Up to three hours before, your class comes back.",
+            topic: ref("helptopic:bookings"),
+            body: doc(
+              "Cancel from the app up to three hours before the class and the class is returned.",
+            ),
+          },
+        },
+        {
+          key: "helppage:pause",
+          values: {
+            title: "Pausing your membership",
+            summary: "Away for a while? Pause for one week to two months.",
+            topic: ref("helptopic:memberships"),
+            body: doc("Ask at the desk or in the app to pause from one week to two months."),
+          },
+        },
       ],
       { at: at(-30) },
     ),
@@ -324,8 +587,32 @@ export function websiteSteps(o: DemoOptions): DemoStep[] {
     ...imports(
       "content.post",
       [
-        { key: "post:timetable", values: { title: "New Saturday handstand class", excerpt: "From this month, handstands every Saturday at 11:30.", body: doc("From this month there is a handstand class every Saturday at 11:30 in the rig room."), byline: "The coaches", category: ref("category:news"), date: at(-20) } },
-        { key: "post:workshop", values: { title: "Handstand workshop coming up", excerpt: "Three hours with Dana, all levels.", body: doc("Book your place in the handstand workshop: three hours on balance and shapes."), byline: "The coaches", category: ref("category:news"), date: at(-4) } },
+        {
+          key: "post:timetable",
+          values: {
+            title: "New Saturday handstand class",
+            excerpt: "From this month, handstands every Saturday at 11:30.",
+            body: doc(
+              "From this month there is a handstand class every Saturday at 11:30 in the rig room.",
+            ),
+            byline: "The coaches",
+            category: ref("category:news"),
+            date: at(-20),
+          },
+        },
+        {
+          key: "post:workshop",
+          values: {
+            title: "Handstand workshop coming up",
+            excerpt: "Three hours with Dana, all levels.",
+            body: doc(
+              "Book your place in the handstand workshop: three hours on balance and shapes.",
+            ),
+            byline: "The coaches",
+            category: ref("category:news"),
+            date: at(-4),
+          },
+        },
       ],
       { at: at(-20) },
     ),
@@ -343,7 +630,12 @@ export function websiteSteps(o: DemoOptions): DemoStep[] {
               items: [
                 { kind: "text", key: "name", label: "Your name", required: true },
                 { kind: "email", key: "email", label: "Email", required: true },
-                { kind: "choice", key: "about", label: "About", options: ["Classes", "Memberships", "Private coaching", "Something else"] },
+                {
+                  kind: "choice",
+                  key: "about",
+                  label: "About",
+                  options: ["Classes", "Memberships", "Private coaching", "Something else"],
+                },
                 { kind: "text", key: "message", label: "Message", required: true },
               ],
             },
@@ -425,7 +717,11 @@ export function appointmentSteps(o: DemoOptions, r: Random, list: Member[]): Dem
   const clients = list.filter((m) => m.habit === "regular").slice(20, 26);
   for (const [i, m] of clients.entries()) {
     const day = i < 3 ? -r.int(2, 13) : r.int(1, 12);
-    const startsAt = localInstant(addDays(o.anchor, day), r.pick(["07:30", "10:00", "16:00"]), o.timeZone);
+    const startsAt = localInstant(
+      addDays(o.anchor, day),
+      r.pick(["07:30", "10:00", "16:00"]),
+      o.timeZone,
+    );
     steps.push({
       key: `appointment:${m.n}`,
       op: "x.bookings.bookAppointment",
@@ -459,7 +755,12 @@ export function duplicateSteps(o: DemoOptions): DemoStep[] {
     {
       key: "duplicate:a",
       op: "person.create",
-      input: { givenName: "Jordan", familyName: "Ellwood", emails: [{ email: "jordan.ellwood@example.com" }], phones: [{ number: "+61 412 555 019" }] },
+      input: {
+        givenName: "Jordan",
+        familyName: "Ellwood",
+        emails: [{ email: "jordan.ellwood@example.com" }],
+        phones: [{ number: "+61 412 555 019" }],
+      },
       at: localInstant(addDays(o.anchor, -12), "17:00", o.timeZone),
       makes: { object: "person" },
     },
@@ -486,7 +787,12 @@ export function waitingSteps(): DemoStep[] {
     {
       key: "waiting:stock",
       op: "stock.adjust",
-      input: { object: "shop.variant", id: ref("variant:tee:M"), quantity: 12, reason: "A box of 12 arrived from the supplier" },
+      input: {
+        object: "shop.variant",
+        id: ref("variant:tee:M"),
+        quantity: 12,
+        reason: "A box of 12 arrived from the supplier",
+      },
       actor: "assistant",
       reason: "The delivery of M tees arrived; add them to the stock.",
       makes: { object: "approval" },
@@ -497,7 +803,11 @@ export function waitingSteps(): DemoStep[] {
       input: {
         name: "Monthly deep clean",
         purpose: "First Sunday of the month, after the last class.",
-        steps: [{ text: "Mats washed both sides" }, { text: "Chalk bins emptied" }, { text: "Rings and straps checked for wear" }],
+        steps: [
+          { text: "Mats washed both sides" },
+          { text: "Chalk bins emptied" },
+          { text: "Rings and straps checked for wear" },
+        ],
       },
       actor: "assistant",
       reason: "You asked for a monthly deep-clean checklist.",

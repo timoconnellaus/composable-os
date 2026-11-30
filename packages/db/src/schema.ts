@@ -4007,7 +4007,7 @@ export interface CoreSetupTable {
 }
 
 /** Stage 8 (migration 0161): records "Install sample data" created. */
-/** A demo dataset's load (migration 1610): its anchor day, seed and how far it has got. */
+/** A demo dataset's load (migration 1670): its anchor day, seed and how far it has got. */
 export interface CoreDemoJobTable {
   dataset: string;
   anchor: string;
@@ -4022,7 +4022,7 @@ export interface CoreDemoJobTable {
   error: string | null;
 }
 
-/** A record a demo load made, by the step that made it (migration 1610). */
+/** A record a demo load made, by the step that made it (migration 1670). */
 export interface CoreDemoRecordsTable {
   dataset: string;
   step_key: string;

@@ -124,7 +124,7 @@
   ],
   "vars": {
     // "true" in .dev.vars only (local development, `pnpm dev` adds it): a test environment, where
-    // demo data may be loaded with its carried clock (ADR 1020). Never in a deployment.
+    // demo data may be loaded with its carried clock (ADR 1050). Never in a deployment.
     "COS_TEST_ENVIRONMENT": "",
     // Extension code calls operations here (codemode:ops), so the runner applies the same
     // approval floor as cos-app. Keep the two in step. See docs/deploying.md.

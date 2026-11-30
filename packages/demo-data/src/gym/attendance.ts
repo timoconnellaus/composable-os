@@ -1,5 +1,5 @@
 // Eight weeks of bookings and attendance, and two weeks booked ahead, through Bookings' own tools
-// at a carried clock (ADR 1020): each booking made by the desk the day before its class, so the
+// at a carried clock (ADR 1050): each booking made by the desk the day before its class, so the
 // windows and each member's uses are the host's as they were, and each past class's list ticked
 // during it: a few no-shows, then everyone else. One evening class next week is full with a
 // waitlist. A booking the host refuses (no use left that week) is left out, as the desk is told.

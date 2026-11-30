@@ -15,7 +15,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
-import { createAdmin, db, host } from "./helpers.ts";
+import { createAdmin, db, host, install, source } from "./helpers.ts";
 import { packFiles } from "./pack-files.ts";
 
 /** The first client's packs, each as the release carries it. */
@@ -164,19 +164,118 @@ async function emptyParts(): Promise<string[]> {
   return empty;
 }
 
+/** The tabs the demo leaves empty, as its result says (the paid parts and the inbox). */
+const EMPTY_BY_DESIGN = [
+  "members / Memberships / memberships.membership",
+  "members / To review / suggestedContacts",
+  "events / Tickets / ticketing.ticket",
+  "shop / To send / shop.shipment@toPack",
+  "inbox / Inbox / inbox",
+  "payments / Orders / orders",
+  "payments / Recurring payments / subscriptions",
+];
+
+const count = async (sql: string) =>
+  Number((await env.DB.prepare(sql).first<{ n: number }>())?.n ?? 0);
+
 describe("the demo gym", () => {
-  it("loads through the host's operations, a part at a time", async () => {
-    const job = await loadAll();
-    expect(job.done).toBe(job.total);
-    expect(job.records).toBeGreaterThan(1000);
-    const { results } = await env.DB.prepare(
-      "SELECT state, count(*) AS n, min(created_at) AS first FROM x_bookings_booking GROUP BY state",
-    ).all();
-    console.log("DEMO-BOOKINGS", JSON.stringify(results));
-    const passes = await env.DB.prepare(
-      "SELECT count(*) AS n, min(\"from\") AS first FROM x_memberships_pass",
-    ).all();
-    console.log("DEMO-PASSES", JSON.stringify(passes.results));
-    console.log("DEMO-EMPTY", JSON.stringify(await emptyParts()));
+  let loaded: Job;
+
+  it("loads through the host's operations, a part at a time, with eight weeks of history", async () => {
+    loaded = await loadAll();
+    expect(loaded.done).toBe(loaded.total);
+    expect(loaded.records).toBeGreaterThan(1000);
+    // History happened on its days, through Bookings' own tools: attended, no-shows, a waitlist.
+    expect(await count("SELECT count(*) AS n FROM x_bookings_booking WHERE state = 'attended'")).toBeGreaterThan(1000);
+    expect(await count("SELECT count(*) AS n FROM x_bookings_booking WHERE state = 'no_show'")).toBeGreaterThan(20);
+    expect(await count("SELECT count(*) AS n FROM x_bookings_booking WHERE state = 'waiting'")).toBeGreaterThan(0);
+    const earliest = await env.DB.prepare(
+      "SELECT min(created_at) AS at FROM x_bookings_booking",
+    ).first<{ at: string }>();
+    expect(Date.parse(earliest?.at ?? "") < Date.now() - 50 * 86_400_000).toBe(true);
+    // Every audit row written at a carried clock keeps the real time beside it.
+    const carried = await env.DB.prepare(
+      "SELECT origin FROM core_audit WHERE origin LIKE '%\"carried\"%' LIMIT 1",
+    ).first<{ origin: string }>();
+    const origin = JSON.parse(carried?.origin ?? "{}") as { carried?: { at: string; realAt: string } };
+    expect(Date.parse(origin.carried?.realAt ?? "") > Date.parse(origin.carried?.at ?? "")).toBe(true);
   }, 1_800_000);
+
+  it("leaves something in every place and tab of the gym's menu, but the paid parts and the inbox", async () => {
+    expect((await emptyParts()).sort()).toEqual([...EMPTY_BY_DESIGN].sort());
+    const status = await run<{ datasets: { gaps: string[] }[] }>("demo.status", {});
+    expect(status.datasets[0]?.gaps.join(" ")).toContain("Memberships");
+  }, 300_000);
+
+  it("changes nothing when loaded again", async () => {
+    const people = await count("SELECT count(*) AS n FROM core_person WHERE deleted_at IS NULL");
+    const again = await run<Job>("demo.step", { dataset: "gym" });
+    expect(again).toMatchObject({ state: "loaded", records: loaded.records });
+    expect(await count("SELECT count(*) AS n FROM core_person WHERE deleted_at IS NULL")).toBe(people);
+  });
+
+  it("clears exactly what it made", async () => {
+    const before = await run<{ id: string }>("person.create", { givenName: "Not", familyName: "Demo" });
+    for (let i = 0; i < 200; i++) {
+      const job = await run<{ state: string; failed: string[] }>("demo.clear", { dataset: "gym" });
+      if (job.failed.length) console.log("DEMO-FAILED", JSON.stringify(job.failed.slice(0, 60)));
+      expect(job.failed).toEqual([]);
+      if (job.state === "none") break;
+    }
+    expect(await count("SELECT count(*) AS n FROM core_demo_records")).toBe(0);
+    expect(
+      await count("SELECT count(*) AS n FROM core_person WHERE deleted_at IS NULL AND id != '" + before.id + "' AND display_name != 'admin user'"),
+    ).toBe(0);
+    expect(await count("SELECT count(*) AS n FROM x_bookings_booking WHERE deleted_at IS NULL")).toBe(0);
+    // What it did not make is still there.
+    expect(await count(`SELECT count(*) AS n FROM core_person WHERE id = '${before.id}'`)).toBe(1);
+  }, 1_800_000);
+
+  it("is refused on a live client", async () => {
+    setDeployedTestEnvironment(null);
+    try {
+      await expect(run("demo.step", { dataset: "gym" })).rejects.toMatchObject({ code: "forbidden" });
+      const status = await run<{ refused: string | null }>("demo.status", {});
+      expect(status.refused).toBe("live");
+    } finally {
+      setDeployedTestEnvironment({ COS_TEST_ENVIRONMENT: "true" });
+    }
+  });
+});
+
+// ADR 1050's limits that live in the runner: a tool's code cannot set or forward a carried clock,
+// whatever its input or its calls carry; only the host's own caller marks give a run one.
+describe("a carried clock from extension code", () => {
+  it("is never set by a tool's input or its calls", async () => {
+    await install(
+      admin,
+      "stampers",
+      source(
+        "stampers",
+        `label: "Stampers (fixture)",
+  objects: { note: { label: "Note", plural: "Notes", titleField: "name", fields: { name: { type: "text", label: "Name" } } } },
+  permissions: { write: ["stampers.note"], modules: ["ops"] },
+  tools: {
+    stamp: defineTool({
+      description: "Test fixture: makes a note, trying to carry a clock in its call.",
+      input: z.object({ carriedAt: z.string().optional() }),
+      output: z.object({ id: z.string() }),
+      risk: "write",
+      handler: (input, ctx) =>
+        ctx.ops.call("record.create", { object: "stampers.note", values: { name: "stamped" }, carriedAt: input.carriedAt, clock: input.carriedAt }),
+    }),
+  },`,
+      ),
+    );
+    await refreshSchemaRegistry(db.query);
+    const out = await run<{ id: string }>("x.stampers.stamp", { carriedAt: "2026-01-05T09:00:00.000Z" });
+    const row = await env.DB.prepare("SELECT created_at FROM x_stampers_note WHERE id = ?")
+      .bind(out.id)
+      .first<{ created_at: string }>();
+    expect(Date.now() - Date.parse(row?.created_at ?? "")).toBeLessThan(60_000);
+    const audit = await env.DB.prepare(
+      "SELECT origin FROM core_audit WHERE operation = 'record.create' ORDER BY rowid DESC LIMIT 1",
+    ).first<{ origin: string }>();
+    expect(audit?.origin).not.toContain("carried");
+  });
 });

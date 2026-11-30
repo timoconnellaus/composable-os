@@ -40,7 +40,8 @@ export function createInvoker<Ops extends readonly AnyOperation[]>(
       name.startsWith("approval.") ||
       name === "extension.approve" ||
       name === "agent.start" ||
-      name === "demo.step"
+      name === "demo.step" ||
+      name === "demo.clear"
         ? new Map((await loadExtensionOperations(ctx.db.query)).map((o) => [o.name, o]))
         : null;
     return invokeOperation(op, input, {

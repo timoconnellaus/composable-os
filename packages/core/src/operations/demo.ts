@@ -10,7 +10,7 @@
 // - Idempotent: every record a step made is kept in core_demo_records by the step's key, so a
 //   re-run (Load pressed again, a step retried) makes nothing twice; a dataset's records keep
 //   their import keys too (`record.import`).
-// - History happens on its day: a step may run at a carried clock (ADR 1020, carried-clock.ts),
+// - History happens on its day: a step may run at a carried clock (ADR 1050, carried-clock.ts),
 //   so a booking eight weeks ago is made the day before its class and ticked during it, by the
 //   packs' own tools; every audit row keeps the real time beside it.
 //
@@ -20,6 +20,7 @@
 import {
   DEMO_DATASETS,
   DEMO_SEED,
+  type DemoDataset,
   type DemoStep,
   demoDataset,
   isFind,
@@ -215,6 +216,8 @@ const jobOut = z.object({
   records: z.number().int(),
   /** Why the last step stopped the load, when one did: Load again retries it. */
   error: z.string().nullable(),
+  /** Once loaded: what the dataset leaves empty and why, in the admin's words. */
+  gaps: z.array(z.string()),
 });
 
 async function jobState(ctx: HandlerContext, key: string): Promise<z.infer<typeof jobOut>> {
@@ -237,6 +240,7 @@ async function jobState(ctx: HandlerContext, key: string): Promise<z.infer<typeo
     total: job?.total ?? 0,
     records: Number(count?.n ?? 0),
     error: job?.error ?? null,
+    gaps: job?.finished_at ? dataset.gaps : [],
   };
 }
 
@@ -382,15 +386,49 @@ function optionsOf(job: { anchor: string; timezone: string; currency: string; se
 }
 
 /** How each kind of record a demo made is removed: through the host's own operations. */
-async function removeOne(ctx: HandlerContext, object: string, id: string): Promise<void> {
+async function removeOne(
+  ctx: HandlerContext,
+  dataset: DemoDataset,
+  object: string,
+  id: string,
+): Promise<void> {
   const nested = { actor: ctx.actor, user: ctx.user, origin: ctx.origin };
+  // A record that still holds something (a place) is freed first, as staff would.
+  for (const rule of dataset.release?.[object] ?? []) {
+    const record = (await ctx.pipeline.invoke("record.get", { object, id }, nested)) as {
+      values: Record<string, unknown>;
+    };
+    const value = record.values[rule.field];
+    if (typeof value !== "string" || !rule.from.includes(value)) continue;
+    if (rule.call) {
+      const input = Object.fromEntries(
+        Object.entries(rule.call.input).map(([k, v]) => [k, v === "$id" ? id : v]),
+      );
+      await ctx.pipeline.invoke(rule.call.op, input, nested);
+    } else if (rule.to) {
+      await ctx.pipeline.invoke(
+        "record.update",
+        { object, id, values: { [rule.field]: rule.to } },
+        nested,
+      );
+    }
+  }
   if (object === "person") await ctx.pipeline.invoke("person.erase", { id }, nested);
   else if (object === "organisation")
     await ctx.pipeline.invoke("organisation.erase", { id }, nested);
   else if (object === "task") await ctx.pipeline.invoke("task.delete", { id }, nested);
   else if (object === "activity") await ctx.pipeline.invoke("activity.delete", { id }, nested);
   else if (object === "approval") {
-    await ctx.pipeline.invoke("approval.reject", { changeSetId: id, note: "Demo data cleared" }, nested);
+    // Rejected, unless a person already decided it (then nothing waits to be removed).
+    const set = (await ctx.pipeline
+      .invoke("approval.get", { changeSetId: id }, nested)
+      .catch(() => null)) as { status?: string } | null;
+    if (set?.status !== "awaiting_review") return;
+    await ctx.pipeline.invoke(
+      "approval.reject",
+      { changeSetId: id, note: "Demo data cleared" },
+      nested,
+    );
   } else if (object === "checklist") {
     // A checklist is retired, not deleted: its runs are history.
     const list = (await ctx.pipeline.invoke("checklist.get", { id }, nested)) as {
@@ -402,8 +440,8 @@ async function removeOne(ctx: HandlerContext, object: string, id: string): Promi
       { id, name: list.name, steps: list.steps, active: false, schedule: null },
       nested,
     );
-  }
-  else if (object.includes(".")) await ctx.pipeline.invoke("record.delete", { object, id }, nested);
+  } else if (object.includes("."))
+    await ctx.pipeline.invoke("record.delete", { object, id }, nested);
   else throw new ValidationError(`No way to remove a demo's ${object}`);
 }
 
@@ -421,10 +459,14 @@ export const demoClear = defineOperation({
   async handler(input, ctx) {
     const dataset = demoDataset(input.dataset);
     if (!dataset) throw new NotFoundError("demo dataset", input.dataset);
+    // Its people first: erasing a person takes what is theirs with them (their bookings, passes,
+    // logged sets), which the host keeps as history and would not let go one by one. Then the
+    // rest, newest first, so nothing is removed before what points at it.
     const rows = await ctx.db
       .selectFrom("core_demo_records")
       .selectAll()
       .where("dataset", "=", dataset.key)
+      .orderBy((eb) => eb.case().when("object_type", "=", "person").then(0).else(1).end())
       .orderBy("position", "desc")
       .limit(STEP_MAX)
       .execute();
@@ -435,7 +477,7 @@ export const demoClear = defineOperation({
       const live = await stillThere(ctx, row.object_type, row.record_id);
       if (live) {
         try {
-          await removeOne(ctx, row.object_type, row.record_id);
+          await removeOne(ctx, dataset, row.object_type, row.record_id);
         } catch (e) {
           failed.push(`${row.step_key}: ${e instanceof Error ? e.message : String(e)}`);
         }

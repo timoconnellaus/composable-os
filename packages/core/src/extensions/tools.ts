@@ -190,7 +190,7 @@ export function toolOperation(
                 ...(ctx.approval?.approvedBy ? { approvedBy: ctx.approval.approvedBy } : {}),
                 // A run calling this tool: the weaker of its standing and the tool's wins.
                 ...callerMarks(ctx),
-                // A carried clock (ADR 1020): the host's own mark, never the tool's input.
+                // A carried clock (ADR 1050): the host's own mark, never the tool's input.
                 ...(ctx.carriedAt ? { carriedAt: ctx.carriedAt } : {}),
               }
             : ctx.principal.kind === "device"

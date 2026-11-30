@@ -51,5 +51,23 @@ export const gym: DemoDataset = {
     "About 180 members with memberships and passes, a weekly timetable with eight weeks of " +
     "classes and attendance and two weeks booked ahead, programs, courses, an event, a shop, " +
     "the team's roster, equipment, procedures, a form, the inbox and tasks.",
+  gaps: [
+    "Members → Memberships, Events → Tickets, Shop → To send, and Payments → Orders and Recurring payments are empty: the host makes them only when a payment provider confirms a payment, and the demo pays for nothing. Members hold class packs given at the desk instead, and pay for other classes at the desk.",
+    "The Inbox and suggested contacts under Members → To review are empty: they come from email the business receives.",
+  ],
+  release: {
+    "bookings.booking": [
+      { field: "state", from: ["booked"], to: "cancelled" },
+      { field: "state", from: ["waiting"], to: "left" },
+    ],
+    "bookings.appointment": [{ field: "state", from: ["booked"], to: "cancelled" }],
+    "memberships.pass": [
+      {
+        field: "status",
+        from: ["active"],
+        call: { op: "x.memberships.voidPass", input: { passId: "$id", reason: "Demo data cleared" } },
+      },
+    ],
+  },
   steps,
 };

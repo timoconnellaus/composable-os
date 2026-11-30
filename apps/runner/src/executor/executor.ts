@@ -374,7 +374,7 @@ export class Executor {
       ...(input.caller.roleMine ? { roleMine: input.caller.roleMine } : {}),
       // And what it makes or changes itself (ADR 1001).
       ...(input.caller.roleWrites ? { roleWrites: input.caller.roleWrites } : {}),
-      // And the carried clock its caller runs at (ADR 1020), from the host's caller marks.
+      // And the carried clock its caller runs at (ADR 1050), from the host's caller marks.
       ...(input.caller.carriedAt ? { carriedAt: input.caller.carriedAt } : {}),
       // Which tool this run is, from the installed manifest (ADR 0513): a move only named tools
       // may make, and a holder's terms, read it from the run's calls.

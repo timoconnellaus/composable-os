@@ -60,6 +60,18 @@ export interface DemoDataset {
   label: string;
   /** What it holds, said in a line on the button. */
   summary: string;
+  /** What it leaves empty and why, in words the admin reads once it is loaded. */
+  gaps: string[];
+  /**
+   * How Clear frees a record that still holds something before deleting it, by object, as staff
+   * would: while `field` holds one of `from`, either move it `to` a state (a booking still booked
+   * is cancelled, giving its place back) or `call` an operation (a pass is voided with
+   * Memberships' own tool), whose input's "$id" is the record's id.
+   */
+  release?: Record<
+    string,
+    { field: string; from: string[]; to?: string; call?: { op: string; input: Record<string, unknown> } }[]
+  >;
   /** The operations to run, in order, for this anchor day, zone and seed. */
   steps(options: DemoOptions): DemoStep[];
 }

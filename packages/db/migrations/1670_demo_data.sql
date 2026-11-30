@@ -1,4 +1,4 @@
--- Migration 1610: demo data (Settings → Your business → General, "Load the demo gym"). A demo
+-- Migration 1670: demo data (Settings → Your business → General, "Load the demo gym"). A demo
 -- dataset (packages/demo-data) is loaded through operations as the admin who pressed the button,
 -- a budget of steps at a time, so a load is a job the page steps until it is done. Clear removes
 -- exactly what it made, and nothing else.
