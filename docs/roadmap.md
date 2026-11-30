@@ -267,3 +267,13 @@ product ships a starting set, and the host's guard rails hold every automatic me
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
 | 82 | Rules, automations and pipelines | Measures kept per person and declared by packs; rules with reasons, a preview, a chip and a Members filter; a business's automations as stage 53's journeys widened (Whens, Ifs, Thens, send or a draft on Today); the Pipelines pack; nudges on Today; consent, the cap, quiet hours and the last-month preview in the host; the gym product's starting set ([spec](stages/82-rules-automations-pipelines.md)) | spec proposed |
+## Stage 83: the live session, the TV and the app
+
+A coach changes a client's session and the client's phone and the TV follow, through live updates
+that say "changed" and re-read; a semi-private class is its class booking, each person on their own
+program; the gym's TV moves into the platform as a paired screen; one app for coaches and members
+on phone and tablet ([ADR 1030](adr/1030-live-updates-screens-and-the-live-session.md), proposed).
+
+| # | Stage | Scope | Status |
+| --- | --- | --- | --- |
+| 83 | The live session, the TV and the app | Live updates as a platform feature (one room per client, tickets granted by reads, no data on the socket, polling fallback); changing one client's session mid-session with a guard; the semi-private class from the class booking; screens as enrolled devices showing only what staff set, a general Screens pack with sandboxed slides, views from Programs and Bookings, the Android TV shell in the template; the coach's screens, chat and TV control in the one app, tablet layouts; tried over ADB, then TestFlight on the owner's Apple account for now ([spec](stages/83-live-session-tv-and-app.md)) | spec proposed |

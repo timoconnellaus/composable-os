@@ -63,3 +63,10 @@ fails for a user.
 - Changed from the decision above: "the host serves the current and the previous version" is
   built as a list of served versions with only v1 in it; serving a previous version needs an
   adapter that does not exist until there is a v2.
+
+## Note, 2026-12-01: realtime decided (proposed)
+The realtime this ADR left open is decided by
+[ADR 1030](1030-live-updates-screens-and-the-live-session.md) (stage 83, proposed): one live room
+per client says "changed" and each caller re-reads through its own operation; a read grants a
+short-lived ticket for the topics it read; nothing but topic numbers goes down the socket. The
+typed client gains `live`, shared by web and native.
