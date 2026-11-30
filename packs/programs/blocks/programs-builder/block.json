@@ -10,8 +10,8 @@
     "record.versions",
     "record.publish",
     "record.restoreVersion",
-    "user.me",
-    "person.list",
+    "access.mine",
+    "person.find",
     "x.programs.assign",
     "x.programs.draft",
     "x.programs.importText"

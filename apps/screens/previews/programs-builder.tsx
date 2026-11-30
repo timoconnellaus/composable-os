@@ -5,7 +5,7 @@ import {
 } from "@composable-os/pack-programs/client";
 import { ProgramBuilder } from "../../../packs/programs/blocks/programs-builder/program-builder.tsx";
 import { fakeClient, react } from "../src/fake.ts";
-import { coachMe, handstandProgram, listRead, PROGRAM_ID, versions } from "./data/programs.ts";
+import { handstandProgram, listRead, PROGRAM_ID, staffAccess, versions } from "./data/programs.ts";
 
 const programs = createProgramsHooks(
   react,
@@ -13,7 +13,7 @@ const programs = createProgramsHooks(
     "record.get": handstandProgram,
     "record.list": listRead,
     "record.versions": versions,
-    "user.me": coachMe,
+    "access.mine": staffAccess,
   }),
 );
 

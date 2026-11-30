@@ -53,6 +53,13 @@ const LIMIT_PASSES: ReadonlySet<string> = new Set([
   ...PACK_ROLE_PEOPLE,
 ]);
 
+/** Record operations by id the limit passes on an object it is not about (ADR 1001). */
+const BY_ID: ReadonlySet<string> = new Set([
+  "record.publish",
+  "record.restoreVersion",
+  "record.versions",
+]);
+
 /** One object whose records say who looks after whom (`team`, ADR 0831), as the role's pack has it. */
 export interface LooksAfterTeam {
   /** `<extension>.<object>`. */
@@ -87,7 +94,8 @@ const columnOf = (objectName: string, fieldName: string): string | null => {
  * read (fail closed: nobody). One SELECT per team, joined by UNION; the account is a bound value
  * in each, and a live state list is at most twenty more.
  */
-function peopleQuery(limit: LooksAfterLimit): RawBuilder<unknown> | null {
+/** The People the account looks after, as a subquery of their ids (null: none can be read). */
+export function looksAfterPeople(limit: LooksAfterLimit): RawBuilder<unknown> | null {
   const parts: RawBuilder<unknown>[] = [];
   for (const [i, team] of limit.teams.entries()) {
     const t = `la${i}`;
@@ -123,7 +131,7 @@ export function looksAfterWhere(
 ): RawBuilder<SqlBool> | undefined {
   if (!limit || !Object.hasOwn(limit.reach, objectName)) return undefined;
   const relation = columnOf(objectName, limit.reach[objectName] as string);
-  const people = peopleQuery(limit);
+  const people = looksAfterPeople(limit);
   if (!relation || !people) return sql<SqlBool>`1 = 0`;
   return sql<SqlBool>`${sql.ref(`${alias}.${relation}`)} IN (${people})`;
 }
@@ -134,7 +142,7 @@ export async function looksAfterPerson(
   limit: LooksAfterLimit,
   personId: unknown,
 ): Promise<boolean> {
-  const people = peopleQuery(limit);
+  const people = looksAfterPeople(limit);
   if (!people || typeof personId !== "string" || !personId) return false;
   const { rows } = await sql<{ found: number }>`
     SELECT 1 AS found WHERE ${personId} IN (${people})
@@ -175,6 +183,16 @@ export async function holdRoleLooksAfter(
   if (PACK_ROLE_STAFF_READS.includes(operation)) {
     const object = (input as { object?: unknown } | null)?.object;
     if (typeof object === "string" && !Object.hasOwn(limit.reach, object)) return;
+    throw new ForbiddenError(
+      `${operation} is not open to this role: it reaches the records of the people its holder looks after only`,
+      { rule: "role_looks_after", operation },
+    );
+  }
+  // A record's versions, publishing and restoring one (a role writing records, ADR 1001) name it
+  // by `object` and `id`: on an object the limit is not about, they read or change no one's.
+  if (BY_ID.has(operation)) {
+    const named = (input as { object?: unknown } | null)?.object;
+    if (typeof named === "string" && !Object.hasOwn(limit.reach, named)) return;
     throw new ForbiddenError(
       `${operation} is not open to this role: it reaches the records of the people its holder looks after only`,
       { rule: "role_looks_after", operation },

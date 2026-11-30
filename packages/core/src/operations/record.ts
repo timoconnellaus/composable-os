@@ -65,6 +65,7 @@ import type { RecordRef } from "../operation.ts";
 import { defineOperation, type HandlerContext, personsTool } from "../operation.ts";
 import { looksAfterWhere } from "../pack-role-looks-after.ts";
 import { mineWhere } from "../pack-role-mine.ts";
+import { writesWhere } from "../pack-role-writes.ts";
 import { assertMayChangeMustRead } from "../records/acknowledge.ts";
 import { assertAuthorOpen, assertAuthorWrite, staffRefusedFields } from "../records/authored.ts";
 import { viewColumnOf } from "../records/columns.ts";
@@ -2120,6 +2121,8 @@ export const recordList = defineOperation({
     const limits = [
       looksAfterWhere(ctx.roleLooksAfter, object.name, object.source),
       mineWhere(ctx.roleMine, object.name, object.source, Date.parse(ctx.now)),
+      // Or one that reads an object only as far as it changes it (ADR 1001).
+      writesWhere(ctx.roleWrites, object.name, object.source),
     ].filter((w) => w !== undefined);
     const page = await runListQuery<{ id: string }>(
       ctx,

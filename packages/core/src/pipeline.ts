@@ -117,12 +117,14 @@ import type { VoiceRuntime } from "./operations/voice.ts";
 import { holdRoleLooksAfter, type LooksAfterLimit } from "./pack-role-looks-after.ts";
 import { holdRoleMine, type MineLimit } from "./pack-role-mine.ts";
 import { holdRoleToday, type TodayLimits } from "./pack-role-today.ts";
+import { holdRoleWrites, type WritesLimit } from "./pack-role-writes.ts";
 import {
   type HeldPackRole,
   loadStaffRights,
   roleLimitsFor,
   roleLooksAfterFor,
   roleMineFor,
+  roleWritesFor,
   type StaffRights,
   staffMayCall,
   staffRightsReach,
@@ -228,6 +230,11 @@ export interface InvocationContext {
    * account's own.
    */
   roleMine?: MineLimit | undefined;
+  /**
+   * Set by platform code only (a tool run, for the staff account that started it, ADR 1001): the
+   * caller's pack role writes, held on this call as on the account's own.
+   */
+  roleWrites?: WritesLimit | undefined;
   /**
    * Set by platform code only (a tool run, ADR 0590): who stands behind what the tool writes, from
    * the verified caller that started it (a person, a customer, an AI). Absent: the host.
@@ -855,6 +862,9 @@ async function invokeOnce<O extends AnyOperation>(
     roleLooksAfterFor(rights, op, ctx.user.id) ?? ctx.roleLooksAfter;
   // And the reach through the records that name the account (ADR 0755), the same way.
   const roleMine: MineLimit | undefined = roleMineFor(rights, op, ctx.user.id) ?? ctx.roleMine;
+  // And what the role makes or changes itself (ADR 1001), the same way.
+  const roleWrites: WritesLimit | undefined =
+    roleWritesFor(rights, op, ctx.user.id) ?? ctx.roleWrites;
   if (packRole && !staffRightsReach(rights, op)) {
     const error = packRoleRefusal(packRole, op);
     const gate = evaluateGate(
@@ -1080,6 +1090,7 @@ async function invokeOnce<O extends AnyOperation>(
     ...(roleToday ? { roleToday, roleTodayAt } : {}),
     ...(roleLooksAfter ? { roleLooksAfter } : {}),
     ...(roleMine ? { roleMine } : {}),
+    ...(roleWrites ? { roleWrites } : {}),
     ...(ctx.markStanding ? { markStanding: ctx.markStanding } : {}),
     ...(ctx.markGiven ? { markGiven: ctx.markGiven } : {}),
     reason: ctx.reason,
@@ -1287,6 +1298,8 @@ async function invokeOnce<O extends AnyOperation>(
     await holdRoleLooksAfter(ctx.db.query, roleLooksAfter, op.name, input);
     // And the reach through the records that name the account (ADR 0755), the same way.
     await holdRoleMine(ctx.db.query, roleMine, op.name, input, Date.parse(now));
+    // And what it makes or changes itself (ADR 1001).
+    await holdRoleWrites(ctx.db.query, roleWrites, op.name, input);
   } catch (error) {
     return fail(error, decision);
   }

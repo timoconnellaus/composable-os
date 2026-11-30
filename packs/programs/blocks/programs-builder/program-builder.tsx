@@ -64,6 +64,7 @@ type BuilderHooks = Pick<
   | "useExercises"
   | "useImportText"
   | "usePeople"
+  | "useProgramAccess"
   | "usePrograms"
   | "usePublish"
   | "usePublishOffered"
@@ -183,7 +184,11 @@ export function ProgramBuilder({
           programId={programId}
           onRestored={(l, t) => copy.reset(l, t)}
         />
-        <Assign programs={programs} programId={programId} />
+        <Assign
+          programs={programs}
+          programId={programId}
+          kind={String(copy.program?.values.kind ?? "")}
+        />
       </div>
     </div>
   );
@@ -1261,7 +1266,7 @@ function Versions({
   onRestored: (layout: Layout, title?: string) => void;
 }) {
   const versions = programs.useVersions(programId);
-  const offered = programs.usePublishOffered();
+  const offered = programs.usePublishOffered(programId);
   const publish = programs.usePublish();
   const restore = programs.useRestoreVersion();
   const [note, setNote] = useState("");
@@ -1349,14 +1354,28 @@ function Versions({
   );
 }
 
-function Assign({ programs, programId }: { programs: BuilderHooks; programId: string }) {
+/**
+ * Assigning the published version: a client program to a person, another kind to a person or a
+ * class type. Whom a coach may assign to is the host's (the clients they look after, ADR 1001).
+ */
+function Assign({
+  programs,
+  programId,
+  kind,
+}: {
+  programs: BuilderHooks;
+  programId: string;
+  kind: string;
+}) {
+  // A client program is for a person: no class type is offered (nor read) for one.
+  const forClasses = kind !== "client";
   const [search, setSearch] = useState("");
   const [person, setPerson] = useState<{ id: string; name: string } | null>(null);
   const [classType, setClassType] = useState("");
   const [startDate, setStartDate] = useState("");
   const [said, setSaid] = useState<string | null>(null);
   const people = programs.usePeople(search);
-  const classTypes = programs.useClassTypes();
+  const classTypes = programs.useClassTypes(forClasses);
   const assign = programs.useAssign();
   return (
     <Card>
@@ -1383,39 +1402,41 @@ function Assign({ programs, programId }: { programs: BuilderHooks; programId: st
                     size="xs"
                     variant="secondary"
                     onClick={() => {
-                      setPerson({ id: p.id, name: p.displayName ?? p.id });
+                      setPerson({ id: p.id, name: p.name ?? p.email ?? p.id });
                       setClassType("");
                     }}
                   >
-                    {p.displayName ?? p.id}
+                    {p.name ?? p.email ?? p.id}
                   </Button>
                 </li>
               ))}
             </ul>
           ) : null}
         </Field>
-        <Field className="gap-1">
-          <FieldLabel htmlFor="assign-class">Or a class type</FieldLabel>
-          <Select
-            value={classType}
-            onValueChange={(value) => {
-              setClassType(value);
-              setPerson(null);
-            }}
-            none="None"
-          >
-            <SelectTrigger id="assign-class">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {(classTypes.data?.items ?? []).map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {String(c.values.name ?? c.id)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
+        {forClasses ? (
+          <Field className="gap-1">
+            <FieldLabel htmlFor="assign-class">Or a class type</FieldLabel>
+            <Select
+              value={classType}
+              onValueChange={(value) => {
+                setClassType(value);
+                setPerson(null);
+              }}
+              none="None"
+            >
+              <SelectTrigger id="assign-class">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {(classTypes.data?.items ?? []).map((c) => (
+                  <SelectItem key={c.id} value={c.id}>
+                    {String(c.values.name ?? c.id)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
+        ) : null}
         <Field className="gap-1">
           <FieldLabel htmlFor="assign-start">Starts</FieldLabel>
           <Input
@@ -1466,6 +1487,9 @@ export function ProgramList({
   const create = programs.useCreateProgram();
   const draft = programs.useDraft();
   const importText = programs.useImportText();
+  // What the host lets this person do (ADR 1001): a coach starts client programs, and neither
+  // drafts nor imports; staff do all three.
+  const may = programs.useProgramAccess([]);
   const [title, setTitle] = useState("");
   const [brief, setBrief] = useState("");
   const [text, setText] = useState("");
@@ -1484,82 +1508,90 @@ export function ProgramList({
           </li>
         ))}
       </ul>
-      <div className="flex flex-wrap gap-2">
-        <Input
-          aria-label="New program title"
-          placeholder="New program title"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          className="max-w-xs"
-        />
-        <Button
-          disabled={!title.trim() || create.isPending}
-          onClick={async () => {
-            const out = await create.mutateAsync({
-              object: "programs.program",
-              values: {
-                title: title.trim(),
-                kind: "client",
-                layout: { weeks: [{ sessions: [] }] },
-              },
-            });
-            setTitle("");
-            onOpen(out.id);
-          }}
-        >
-          Start a program
-        </Button>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Input
-          aria-label="Brief for a draft"
-          placeholder="A brief: 12 weeks of handstands, 3 sessions a week"
-          value={brief}
-          onChange={(e) => setBrief(e.target.value)}
-          className="max-w-md"
-        />
-        <Button
-          variant="outline"
-          disabled={brief.trim().length < 3 || draft.isPending}
-          onClick={async () => onOpen((await draft.mutateAsync({ brief: brief.trim() })).programId)}
-        >
-          Draft from the bank
-        </Button>
-      </div>
-      <div className="grid gap-2">
-        <Field className="gap-2">
-          <FieldLabel htmlFor="import-text">Paste a program</FieldLabel>
-          <Textarea
-            id="import-text"
-            className="min-h-32 font-mono text-xs"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
+      {may.create ? (
+        <div className="flex flex-wrap gap-2">
+          <Input
+            aria-label="New program title"
+            placeholder="New program title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="max-w-xs"
           />
-        </Field>
-        <div>
           <Button
-            variant="outline"
-            disabled={!text.trim() || importText.isPending}
+            disabled={!title.trim() || create.isPending}
             onClick={async () => {
-              const out = await importText.mutateAsync({ text });
-              setUnread(out.unread);
-              if (out.programId) onOpen(out.programId);
+              const out = await create.mutateAsync({
+                object: "programs.program",
+                values: {
+                  title: title.trim(),
+                  kind: "client",
+                  layout: { weeks: [{ sessions: [] }] },
+                },
+              });
+              setTitle("");
+              onOpen(out.id);
             }}
           >
-            Import
+            Start a program
           </Button>
         </div>
-        {unread.length ? (
-          <ul className="grid gap-1 text-sm" aria-label="Lines not read">
-            {unread.map((u) => (
-              <li key={`${u.line}-${u.text}`}>
-                {u.line ? `Line ${u.line}: ` : ""}
-                <code>{u.text}</code> ({u.reason})
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </div>
+      ) : null}
+      {may.draft ? (
+        <div className="flex flex-wrap gap-2">
+          <Input
+            aria-label="Brief for a draft"
+            placeholder="A brief: 12 weeks of handstands, 3 sessions a week"
+            value={brief}
+            onChange={(e) => setBrief(e.target.value)}
+            className="max-w-md"
+          />
+          <Button
+            variant="outline"
+            disabled={brief.trim().length < 3 || draft.isPending}
+            onClick={async () =>
+              onOpen((await draft.mutateAsync({ brief: brief.trim() })).programId)
+            }
+          >
+            Draft from the bank
+          </Button>
+        </div>
+      ) : null}
+      {may.importText ? (
+        <div className="grid gap-2">
+          <Field className="gap-2">
+            <FieldLabel htmlFor="import-text">Paste a program</FieldLabel>
+            <Textarea
+              id="import-text"
+              className="min-h-32 font-mono text-xs"
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
+          </Field>
+          <div>
+            <Button
+              variant="outline"
+              disabled={!text.trim() || importText.isPending}
+              onClick={async () => {
+                const out = await importText.mutateAsync({ text });
+                setUnread(out.unread);
+                if (out.programId) onOpen(out.programId);
+              }}
+            >
+              Import
+            </Button>
+          </div>
+          {unread.length ? (
+            <ul className="grid gap-1 text-sm" aria-label="Lines not read">
+              {unread.map((u) => (
+                <li key={`${u.line}-${u.text}`}>
+                  {u.line ? `Line ${u.line}: ` : ""}
+                  <code>{u.text}</code> ({u.reason})
+                </li>
+              ))}
+            </ul>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

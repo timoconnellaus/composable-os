@@ -26,7 +26,7 @@ import { type AnyOperation, defineOperation } from "../operation.ts";
 import { loadStaffRights, personMayCall, type StaffRights } from "../pack-roles.ts";
 import type { Role } from "../principals.ts";
 import { agreementDeskFind, agreementDeskStart } from "./agreement-desk.ts";
-import { recordUpdate } from "./record.ts";
+import { recordCreate, recordUpdate } from "./record.ts";
 
 const screenOut = z.object({
   pack: z.string(),
@@ -191,7 +191,7 @@ export { personMayCall };
 
 /**
  * Whether the caller passes the screen's gate: every tool in `opens` (an unknown one opens
- * nothing) and a write of every object in `writes`. A gate naming nothing opens nothing. Today's
+ * nothing) and a write of every object in `writes` (a change or an add). A gate naming nothing opens nothing. Today's
  * items open a pack's screen only for a person who passes it (ADR 0874).
  */
 export function mayOpenScreen(
@@ -209,7 +209,16 @@ export function mayOpenScreen(
     // A tool's input never decides whether it may be called: only the record reads look at theirs.
     return personMayCall(toolOperation(manifest, name, tool, "shipped"), user, rights);
   });
-  return tools && writes.every((object) => personMayCall(recordUpdate, user, rights, { object }));
+  // A write of an object: changing its records, or adding one (a role that only adds to the
+  // exercise bank, ADR 1001); the screen offers what the host's `access.mine` says it may do.
+  return (
+    tools &&
+    writes.every(
+      (object) =>
+        personMayCall(recordUpdate, user, rights, { object }) ||
+        personMayCall(recordCreate, user, rights, { object, values: {} }),
+    )
+  );
 }
 
 /** The core operation `name`, for core screens' gates (read late: the registry imports this). */

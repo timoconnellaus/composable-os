@@ -725,24 +725,35 @@ export default defineExtension({
       order: 41,
     },
   },
-  // The coach role (ADR 0889): a coach's own clients, in the app: their sessions and sets, logging
-  // and marking for them, their history and progress. Only the People an active assignment names
-  // them coach of; nothing else: no class sessions, no programs or the builder, no assigning, no
-  // people, no settings. One role with Bookings' coach (ADR 0990: the same key): with both
-  // installed, a coach holds both parts, each held to its own limits.
+  // The coach role (ADR 0889; stage 79 step 12, ADR 1001): a coach's own clients, in the app:
+  // their sessions and sets, logging and marking for them, their history and progress. And
+  // building programs for them: a coach makes client programs (never a class or course one) and
+  // changes, publishes and assigns only those they made or that are assigned to a client they look
+  // after, and adds exercises to the bank without changing what is there. Only the People an
+  // active assignment names them coach of; no class sessions, no other coach's programs, no
+  // settings. One role with Bookings' and Rostering's coach (ADR 0990: the same key).
   roles: {
     coach: {
       label: "Coach",
       description:
         "Clients: sees the clients they coach (an active program naming them their coach), " +
         "their sessions, sets, history and progress, and logs sets and marks sessions for " +
-        "them; no other clients, programs or assigning.",
-      permissions: ["programs:coach"],
-      read: ["programs.assignment", "programs.session"],
+        "them; builds client programs for them and assigns them, and adds to the exercise bank; " +
+        "no other clients, class programs or other coaches' programs.",
+      permissions: ["programs:coach", "programs:assign"],
+      read: ["programs.assignment", "programs.session", "programs.exercise"],
       looksAfter: {
         "programs.assignment": "person",
         "programs.session": "person",
         "programs.log": "person",
+      },
+      writes: {
+        "programs.program": {
+          where: { kind: ["client"] },
+          create: true,
+          change: { made: true, through: { object: "programs.assignment", field: "program" } },
+        },
+        "programs.exercise": { create: true },
       },
     },
   },
@@ -762,7 +773,7 @@ export default defineExtension({
   },
   // Staff screens in the product's admin (stage 47, ADR 0660), each gated by what it writes or
   // calls: the bank its exercises and the builder its programs (core record writes: any member,
-  // never a viewer or a pack role), the builder's import too; the client view, a tab on Person, by
+  // and a coach through the role's writes, ADR 1001, never a viewer); the client view, a tab on Person, by
   // logging and completing a client's sessions (`programs:coach`, which the coach role holds too,
   // ADR 0889; the role never opens a Person's page).
   screens: {
@@ -778,7 +789,8 @@ export default defineExtension({
       block: "programs-builder",
       export: "ProgramWorkspace",
       place: { key: "programs", order: 20 },
-      opens: ["importText"],
+      // Whoever makes or changes programs (a coach too, ADR 1001); its import and draft are
+      // offered to whoever may call them (`access.mine`).
       writes: ["programs.program"],
     },
     client: {

@@ -76,6 +76,7 @@ const CONTEXT_KEYS = {
   roleTodayAt: "data",
   roleLooksAfter: "data",
   roleMine: "data",
+  roleWrites: "data",
   markStanding: "data",
   markGiven: "data",
   reason: "data",

@@ -8,6 +8,7 @@
       "description": "Classes: sees the timetable and each class's list, books someone in, finds anyone by name with what they hold and their bookings, and ticks who came on today's classes (or marks who did not); no cancelling, moving or money.",
       "read": ["bookings.class"],
       "operations": [
+        "access.mine",
         "ack.confirm",
         "ack.mine",
         "content.search",
@@ -41,9 +42,10 @@
       "name": "programs.coach",
       "pack": "programs",
       "label": "Coach",
-      "description": "Clients: sees the clients they coach (an active program naming them their coach), their sessions, sets, history and progress, and logs sets and marks sessions for them; no other clients, programs or assigning.",
-      "read": ["programs.assignment", "programs.session"],
+      "description": "Clients: sees the clients they coach (an active program naming them their coach), their sessions, sets, history and progress, and logs sets and marks sessions for them; builds client programs for them and assigns them, and adds to the exercise bank; no other clients, class programs or other coaches' programs.",
+      "read": ["programs.assignment", "programs.exercise", "programs.session"],
       "operations": [
+        "access.mine",
         "ack.confirm",
         "ack.mine",
         "content.search",
@@ -61,6 +63,7 @@
         "x.dailychecks.today",
         "x.knowledge.confirm",
         "x.knowledge.toRead",
+        "x.programs.assign",
         "x.programs.history",
         "x.programs.logAdd",
         "x.programs.logRemove",
@@ -78,6 +81,7 @@
       "description": "Shifts: sees the roster and their own shifts, offers and takes shifts, says when they are away, has their own calendar feed and sees their own hours for each pay period.",
       "read": [],
       "operations": [
+        "access.mine",
         "ack.confirm",
         "ack.mine",
         "content.search",
@@ -120,6 +124,7 @@
       "description": "Sees the roster and their own shifts, offers and takes shifts, says when they are away, has their own calendar feed and sees their own hours for each pay period. Nothing else: no records, no people, no settings.",
       "read": [],
       "operations": [
+        "access.mine",
         "ack.confirm",
         "ack.mine",
         "content.search",
@@ -162,6 +167,7 @@
       "description": "Sees the items, the variants and their stock levels, for someone who only receives and counts stock. Nothing else: no people, orders, prices to change or settings.",
       "read": ["shop.item", "shop.variant"],
       "operations": [
+        "access.mine",
         "ack.confirm",
         "ack.mine",
         "content.search",
@@ -189,6 +195,7 @@
       "description": "Checks tickets in at the door and sees events, ticket types and tickets. Nothing else: no people, orders, leads or settings.",
       "read": ["ticketing.event", "ticketing.ticket", "ticketing.tickettype"],
       "operations": [
+        "access.mine",
         "ack.confirm",
         "ack.mine",
         "content.search",

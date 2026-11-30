@@ -193,6 +193,8 @@ export interface HandlerContext {
    * account it is for; absent when it holds no such role. A tool's run carries it on.
    */
   readonly roleMine?: import("./pack-role-mine.ts").MineLimit | undefined;
+  /** The caller's pack role writes (ADR 1001): record.list holds it in its own query. */
+  readonly roleWrites?: import("./pack-role-writes.ts").WritesLimit | undefined;
   /** The caller's reason for the change, when it gave one (MCP). */
   readonly reason?: string | undefined;
   /**

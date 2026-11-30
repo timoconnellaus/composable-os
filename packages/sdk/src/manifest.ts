@@ -597,6 +597,30 @@ export const roleManifestSchema = z.object({
   looksAfter: z.record(z.string().max(80), z.string().max(40)).optional(),
   /** Objects whose records the role reaches only through a live record naming its holder (ADR 0755). */
   mine: z.record(z.string().max(80), mineManifestSchema).optional(),
+  /** Objects whose records the role may make or change itself (ADR 1001). */
+  writes: z
+    .record(
+      z.string().max(80),
+      z
+        .object({
+          where: z
+            .record(z.string().max(40), z.array(z.string().min(1).max(100)).min(1).max(20))
+            .optional(),
+          create: z.boolean().optional(),
+          change: z
+            .object({
+              made: z.boolean().optional(),
+              through: z
+                .object({ object: z.string().max(80), field: z.string().max(40) })
+                .strict()
+                .optional(),
+            })
+            .strict()
+            .optional(),
+        })
+        .strict(),
+    )
+    .optional(),
 });
 export type RoleManifest = z.infer<typeof roleManifestSchema>;
 
@@ -1238,6 +1262,7 @@ export function toManifest(extension: Extension): ExtensionManifest {
           read: [...role.read],
           ...(role.today ? { today: { ...role.today } } : {}),
           ...(role.people ? { people: role.people } : {}),
+          ...(role.writes ? { writes: JSON.parse(JSON.stringify(role.writes)) } : {}),
           ...(role.looksAfter ? { looksAfter: { ...role.looksAfter } } : {}),
           // Plain data: copied so the manifest shares nothing with the definition.
           ...(role.mine ? { mine: JSON.parse(JSON.stringify(role.mine)) } : {}),
@@ -3066,6 +3091,57 @@ export function validateManifest(
     }
     // A role reaching records only through a live record naming its holder (ADR 0755).
     checkRoleMine(m, name, role, contract);
+    // Objects the role makes or changes itself (ADR 1001): each its own; `where` names select
+    // fields and their values; `through` a relation of an object the role's looksAfter limits.
+    for (const [object, write] of Object.entries(role.writes ?? {})) {
+      const wp = `${path}.writes.${object}`;
+      const local = object.startsWith(`${m.id}.`) ? object.slice(m.id.length + 1) : null;
+      const target = local && Object.hasOwn(m.objects, local) ? m.objects[local] : undefined;
+      if (!target) {
+        contract(wp, `"${object}" is not an object of this extension`);
+        continue;
+      }
+      if (!write.create && !write.change?.made && !write.change?.through) {
+        contract(
+          wp,
+          "It neither creates nor changes anything: name create, change.made or change.through",
+        );
+      }
+      for (const [field, values] of Object.entries(write.where ?? {})) {
+        const def = Object.hasOwn(target.fields, field) ? target.fields[field] : undefined;
+        const options = def?.type === "select" ? (def.options ?? []).map((o) => o.value) : null;
+        if (!options) {
+          contract(`${wp}.where.${field}`, `"${field}" must be a select field of ${object}`);
+          continue;
+        }
+        for (const value of values) {
+          if (!options.includes(value)) {
+            contract(`${wp}.where.${field}`, `"${value}" is not one of ${field}'s values`);
+          }
+        }
+      }
+      const through = write.change?.through;
+      if (through) {
+        const tl = through.object.startsWith(`${m.id}.`)
+          ? through.object.slice(m.id.length + 1)
+          : null;
+        const by = tl && Object.hasOwn(m.objects, tl) ? m.objects[tl] : undefined;
+        const field =
+          by && Object.hasOwn(by.fields, through.field) ? by.fields[through.field] : undefined;
+        if (!by || field?.type !== "relation" || field.to !== object || field.many) {
+          contract(
+            `${wp}.change.through`,
+            `"${through.object}.${through.field}" must be a relation (one record) to ${object}`,
+          );
+        }
+        if (!Object.hasOwn(role.looksAfter ?? {}, through.object)) {
+          contract(
+            `${wp}.change.through`,
+            `${through.object} must be in the role's looksAfter: it says which People its holder looks after`,
+          );
+        }
+      }
+    }
   }
 
   for (const issue of deviceRoleIssues(m)) contract(issue.path, issue.message);

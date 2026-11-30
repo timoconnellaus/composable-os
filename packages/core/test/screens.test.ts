@@ -21,6 +21,7 @@ import {
   loadPackRole,
   PACK_ROLE_CORE_READS,
   PACK_ROLE_READS,
+  PACK_ROLE_WRITES,
   packRoleReaches,
   personMayCall,
   setBuiltScreens,
@@ -173,7 +174,14 @@ describe("screens.mine (ADR 0660)", () => {
   // With Bookings, Programs and Rostering installed the coach is one role (ADR 0990): the class
   // list, the desk (booking someone in, stage 79 step 12), the client tab and their own shifts,
   // whichever pack's spelling the account holds.
-  const COACH = [...BOOKINGS, "programs/client", ...TEAM].sort();
+  const COACH = [
+    ...BOOKINGS,
+    "programs/client",
+    // The bank (adding to it) and the builder (their own clients' programs), ADR 1001.
+    "programs/bank",
+    "programs/builder",
+    ...TEAM,
+  ].sort();
 
   it("a coach sees the class list, the desk, the client tab and their own shifts", async () => {
     const coach = await account("viewer", "bookings.coach");
@@ -210,11 +218,10 @@ describe("screens.mine (ADR 0660)", () => {
     expect(await mine(coach)).toEqual(COACH);
     await install("bookings", "disabled");
     try {
-      expect(await mine(coach)).toEqual(["programs/client", ...TEAM].sort());
+      const programsPart = ["programs/bank", "programs/builder", "programs/client", ...TEAM].sort();
+      expect(await mine(coach)).toEqual(programsPart);
       // Bookings' spelling of it, held while Bookings is off: Programs' part still holds.
-      expect(await mine(await account("viewer", "bookings.coach"))).toEqual(
-        ["programs/client", ...TEAM].sort(),
-      );
+      expect(await mine(await account("viewer", "bookings.coach"))).toEqual(programsPart);
     } finally {
       await install("bookings");
     }
@@ -484,6 +491,8 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
       const todays = ["today.get", "today.rows"];
       // And anyone's basics, for a role a part of which declares it (stage 79 step 12).
       const people = role.people === "basics" ? ["person.basics", "person.find"] : [];
+      // And the record writes of a role that makes or changes records itself (ADR 1001).
+      const writes = Object.keys(role.writes ?? {}).length ? PACK_ROLE_WRITES : [];
       expect(reached.sort()).toEqual(
         [
           ...before,
@@ -493,6 +502,7 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
           ...staffReads,
           ...todays,
           ...people,
+          ...writes,
         ].sort(),
       );
       // And no core operation but those.
@@ -505,6 +515,7 @@ describe("a pack role reaches screens.mine, the every-staff tools and nothing el
           ...staffReads,
           ...todays,
           ...people,
+          ...writes,
         ].sort(),
       );
       // Through the pipeline: the role's account calls it, and gets its own screens.

@@ -5,6 +5,7 @@
 import { syncOperations } from "../sync/ingest.ts";
 import { a2uiOperations } from "./a2ui.ts";
 import { accessOperations } from "./access.ts";
+import { accessMineOperations } from "./access-mine.ts";
 import { accountingOperations } from "./accounting.ts";
 import { ackOperations } from "./ack.ts";
 import { activityOperations } from "./activity.ts";
@@ -245,6 +246,7 @@ export const coreOperations = [
   ...screenOperations,
   ...placeOperations,
   ...personBasicsOperations,
+  ...accessMineOperations,
   ...todayOperations,
   ...checklistOperations,
   ...checklistDayOperations,
