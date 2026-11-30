@@ -43,7 +43,7 @@ by what a person goes to find, in the business's words, not a category invented 
 in Settings and reached from Classes. "Memberships", not a made-up category like "Sell". A place may
 hold several lists when a person can guess what is inside: "Team" holding the roster, time off, pay
 and what staff must read passes; equipment under "Team", or a made-up "Operations", breaks it (ADR
-0992).
+1000).
 
 **Source:** task-based information architecture; Nielsen, match between system and the real world.
 
@@ -244,7 +244,7 @@ number that needs converting.
 
 **Example:** a program's layout shown as JSON, or a time shown as "Local minute 758" instead of
 12:38 pm. A menu section headed "Extensions" breaks it; the list of what is installed is "Installed
-features", in Settings → Platform (ADR 0992).
+features", in Settings → Platform (ADR 1000).
 
 **Source:** Nielsen, match between system and the real world; aesthetic and minimalist design.
 
@@ -266,7 +266,7 @@ Settings entry.
 **Example:** Settings opens on Your business, grouped like the menu (Classes, Memberships,
 Programs…), with "Platform" (AI, connections, updates) at the bottom for admins. A pack's rules (a
 booking window, a drop-in price) edited only on a page that lists installed features break it; they
-belong in Your business under the place they are about (ADR 0992).
+belong in Your business under the place they are about (ADR 1000).
 
 **Source:** progressive disclosure.
 
@@ -441,6 +441,6 @@ feature adds to an existing tab unless it brings a new question.
 
 **Example:** a member's page with Overview, Bookings, Training, Payments, Messages and Paperwork;
 its Overview shows what they hold, what is coming up and what needs sorting. Eighteen tabs, two of
-them "Memberships", breaks it (ADR 0992).
+them "Memberships", breaks it (ADR 1000).
 
 **Source:** task-based information architecture; Nielsen, recognition rather than recall.

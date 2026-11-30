@@ -1,4 +1,4 @@
-# ADR 0992: Places and presets, how a business sees the admin
+# ADR 1000: Places and presets, how a business sees the admin
 
 Status: accepted, 2026-11-30 (the owner's decisions in that day's interview on the first client's
 staff app; the plan is `.kim/plans/2026-11-30-ghetto-staff-app-the-mental-model-for-the-menu-and-screens.md`
