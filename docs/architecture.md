@@ -3359,6 +3359,17 @@ search; Installed features: Settings, all in Settings → Platform from step 11)
 fixed-role shell still shows one section per suggested place
 (`components/screens/places-nav.tsx`, `placeGroups`), headed by the key's words (`placeLabel`).
 
+**Search over places** (stage 79 step 7): the command palette's Navigate group is built from
+`places.mine` (`placeCommands`, `apps/app/src/lib/places.ts`): every place, every tab of a place
+of more than one (with its place beside it) and every pack settings page and set-up list
+Settings → Your business files by place, each found by its label and by the names its parts had
+before (the tabs' `keywords`, and the older words of a core page). Only what the host gave the
+person, so a role's palette offers only its places. Pages no place holds stay in the palette from
+the app's own list: the machinery (Assistant, Automations, Trash, System status), Notifications
+and Settings' pages. A tab of several parts shows them one under another on its first part's page,
+under the tab's name (`components/places/later-parts.tsx`): the "To review" tab is Suggested
+contacts, then the duplicates review; Today shows today's checklists the same way.
+
 **Today items** (stage 60, [ADR 0870](adr/0870-todays-items-and-the-today-items-declaration.md)): a
 shipped pack declares the numbers it adds to the owner's Today (`todayItems` in its manifest: a
 label, an order, `count` or `percent` (never money: that is the host's, from stage 52), read-only

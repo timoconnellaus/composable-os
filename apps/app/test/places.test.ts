@@ -3,7 +3,7 @@
 import { NEUTRAL_PLACE_ICONS } from "@composable-os/core";
 import { PRESETS } from "@composable-os/presets";
 import { describe, expect, it } from "vitest";
-import { PLACE_ICONS, type Place, whereIs } from "../src/lib/places.ts";
+import { PLACE_ICONS, type Place, placeCommands, whereIs } from "../src/lib/places.ts";
 
 const part = (ref: string, route: string) => ({ kind: "list" as const, ref, label: ref, route });
 const PLACES: Place[] = [
@@ -75,5 +75,98 @@ describe("place icons", () => {
     const named = new Set<string>(Object.values(NEUTRAL_PLACE_ICONS));
     for (const preset of Object.values(PRESETS)) for (const p of preset.places) named.add(p.icon);
     for (const icon of named) expect(PLACE_ICONS, icon).toHaveProperty(icon);
+  });
+});
+
+describe("placeCommands (the palette, step 7)", () => {
+  const members: Place = {
+    key: "members",
+    label: "Members",
+    icon: "users",
+    group: null,
+    tabs: [
+      {
+        key: "people",
+        label: "Everyone",
+        parts: [{ kind: "core", ref: "people", label: "People", route: "/people" }],
+        keywords: ["People"],
+      },
+      {
+        key: "suggestedContacts",
+        label: "To review",
+        parts: [
+          {
+            kind: "core",
+            ref: "suggestedContacts",
+            label: "Suggested contacts",
+            route: "/suggested-contacts",
+          },
+          { kind: "core", ref: "duplicates", label: "Duplicates", route: "/duplicates" },
+        ],
+        keywords: ["Suggested contacts", "Duplicates"],
+      },
+    ],
+  };
+  const find = (commands: ReturnType<typeof placeCommands>, word: string) =>
+    commands.filter((c) =>
+      [c.label, ...c.keywords].some((k) => k.toLowerCase().includes(word.toLowerCase())),
+    );
+
+  it("offers every place, every tab of a place of several, and each by the name it had before", () => {
+    const commands = placeCommands({ places: [...PLACES, members], settings: [] });
+    expect(commands.map((c) => c.id)).toEqual([
+      "place:today",
+      "place:shop",
+      "tab:shop:shop.shipment@toPack",
+      "tab:shop:shop.item",
+      "tab:shop:shop.variant@stock",
+      "tab:shop:shop.variant",
+      "place:members",
+      "tab:members:people",
+      "tab:members:suggestedContacts",
+    ]);
+    // "duplicates" and "suggested contacts" find To review, which opens its first part's page.
+    expect(find(commands, "duplicates").map((c) => c.route)).toEqual(["/suggested-contacts"]);
+    expect(find(commands, "suggested contacts").map((c) => c.label)).toEqual(["To review"]);
+    expect(find(commands, "people").map((c) => c.label)).toContain("Everyone");
+  });
+
+  it("offers each settings page and set-up list under its place", () => {
+    const commands = placeCommands({
+      places: [],
+      settings: [
+        {
+          place: "classes",
+          label: "Classes",
+          entries: [
+            {
+              kind: "packSettings",
+              ref: "bookings",
+              label: "Bookings",
+              route: "/settings/extensions#bookings",
+              mayChange: true,
+            },
+            {
+              kind: "list",
+              ref: "bookings.classtype",
+              label: "Class types",
+              route: "/x/bookings.classtype",
+              mayChange: true,
+            },
+          ],
+        },
+      ],
+    });
+    expect(commands.map((c) => [c.label, c.hint])).toEqual([
+      ["Bookings settings", "Settings · Classes"],
+      ["Class types", "Settings · Classes"],
+    ]);
+  });
+
+  it("offers a coach only the coach's places: what places.mine gave", () => {
+    // A coach's answer (packages/core/test/places.test.ts): no Settings, no Members today.
+    const coach = placeCommands({ places: [PLACES[0] as Place], settings: [] });
+    expect(coach.map((c) => c.id)).toEqual(["place:today"]);
+    expect(find(coach, "members")).toEqual([]);
   });
 });
