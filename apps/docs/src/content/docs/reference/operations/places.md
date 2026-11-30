@@ -1,0 +1,52 @@
+---
+title: "places.* operations"
+description: "The core operations named places.*"
+sidebar:
+  label: "places"
+editUrl: false
+---
+
+## places.mine
+
+The signed-in person's menu in the admin: the places their role sees, in the business's order and words, each with its tabs (a pack screen, a list or a core page, with its route), and Settings → Your business grouped by the same places. Only what is installed and the person may open is listed. Empty for anyone but a person. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `preset` | string or null | yes |   |   |
+| `role` | string | yes |   |   |
+| `places` | array of object | yes |   |   |
+| `places[].key` | string | yes |   |   |
+| `places[].label` | string | yes |   |   |
+| `places[].icon` | string or null | yes |   |   |
+| `places[].group` | string or null | yes |   |   |
+| `places[].tabs` | array of object | yes |   |   |
+| `places[].tabs[].key` | string | yes |   |   |
+| `places[].tabs[].label` | string | yes |   |   |
+| `places[].tabs[].parts` | array of object | yes | at least 1 |   |
+| `places[].tabs[].parts[].kind` | `"screen"`, `"list"`, `"core"` | yes |   |   |
+| `places[].tabs[].parts[].ref` | string | yes |   |   |
+| `places[].tabs[].parts[].label` | string | yes |   |   |
+| `places[].tabs[].parts[].route` | string | yes |   |   |
+| `places[].tabs[].keywords` | array of string | yes |   |   |
+| `settings` | array of object | yes |   |   |
+| `settings[].place` | string | yes |   |   |
+| `settings[].label` | string | yes |   |   |
+| `settings[].entries` | array of object | yes |   |   |
+| `settings[].entries[].kind` | `"packSettings"`, `"list"` | yes |   |   |
+| `settings[].entries[].ref` | string | yes |   |   |
+| `settings[].entries[].label` | string | yes |   |   |
+| `settings[].entries[].route` | string | yes |   |   |
+| `settings[].entries[].mayChange` | boolean | yes |   |   |
