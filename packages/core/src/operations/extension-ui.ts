@@ -65,6 +65,11 @@ const recordViewSchema = z.object({
   order: z.number(),
   /** The field of spec.object that must equal the current record's id. */
   relation: z.string(),
+  /**
+   * A table that offers "Link a <record>": picking one of spec.object's records the person may
+   * change sets its `relation` to the current record (`record.update`).
+   */
+  link: z.boolean(),
   spec: objectViewSpecSchema.nullable(),
   /** Why the declaration could not be turned into a view (it is then not rendered). */
   error: z.string().nullable(),
@@ -108,6 +113,7 @@ function toRecordView(
     tab: entry.tab ?? (kind === "tab" ? `${extension}.${name}` : null),
     order: entry.order ?? 100,
     relation: entry.view.relation,
+    link: entry.link === true && entry.view.type === "table",
   };
   try {
     const object = getObject(entry.view.object);

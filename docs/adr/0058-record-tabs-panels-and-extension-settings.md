@@ -40,3 +40,13 @@ tests. Settings as typed declarations keep values validated and editable without
 - **A tab per declaration goes.** ADR 1000 decision 6 (U26) replaces one tab per `recordTabs`
   entry with a few named tabs that packs add sections to. That is stage 79 steps 9 and 10, not
   built: `recordTabs` and `recordPanels` are as this ADR describes until then.
+
+## Amended 2026-12-01 (a supplier's Supplies tab)
+- **A table may offer linking a record** (`link: true` on a record tab or panel). The app offers
+  "Link a <record>" on the section: it searches the listed object's records the person may change
+  (`access.mine`, ADR 1001) and sets the picked one's `relation` to the page's record with
+  `record.update`, so the host's checks are the ones that hold. Only on a table, only for the
+  extension's own object, and only for a single relation a person may set (`cos ext check`):
+  a relation that owns its records, such as a deal's participants, must not declare it, since
+  linking would move a record off another. Shop's `supplierVariants` declares it: a variant has
+  one usual supplier.

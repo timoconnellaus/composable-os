@@ -39,6 +39,7 @@ import {
 import { countQueryOptions, useRecordCount } from "#/lib/count";
 import { initials } from "#/lib/format";
 import { callOp } from "#/lib/operations";
+import { useTabTitle } from "#/lib/places";
 import { useObjectInfo } from "#/lib/schema";
 import { useUserLabel } from "#/lib/users-adapter";
 
@@ -93,10 +94,12 @@ function OrganisationsPage() {
   const count = useRecordCount("organisation", view.state.filter);
   const { object: info } = useObjectInfo("organisation");
   const type = view.state.type;
+  // Its tab's label in the preset: the gym's Shop calls this list "Suppliers".
+  const title = useTabTitle("Organisations");
 
   return (
     <PageLayout
-      title="Organisations"
+      title={title}
       width="fluid"
       scroll={scrollFor(type)}
       count={

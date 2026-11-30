@@ -83,6 +83,29 @@ const LEVEL_WORDS: Record<NoteLevel, { label: string; hint: string }> = {
   },
 };
 
+/**
+ * The levels a note of this kind may have about these records: the host's list, and only `staff`
+ * unless the note is about exactly one Person. A level kept to a client's coaches, or sensitive, is
+ * about one person, and the host refuses it on anything else (`note_one_person`), so a screen on an
+ * organisation or a class never offers it.
+ */
+export function levelsAbout(kind: NoteKind, about: readonly NoteAbout[]): NoteLevel[] {
+  if (about.filter((record) => record.object === "person").length === 1) return kind.levels;
+  return kind.levels.filter((level) => level === "staff");
+}
+
+/** The kinds a note about these records may be: those with a level the host accepts on them. */
+export function kindsAbout(kinds: readonly NoteKind[], about: readonly NoteAbout[]): NoteKind[] {
+  return kinds.filter((kind) => levelsAbout(kind, about).length > 0);
+}
+
+/** A new draft of a kind about these records: at the kind's own level, or the lowest it may have. */
+export function blankDraftAbout(kind: NoteKind, about: readonly NoteAbout[]): NoteDraft {
+  const levels = levelsAbout(kind, about);
+  const draft = blankDraft(kind);
+  return levels.includes(draft.level) ? draft : { ...draft, level: levels[0] ?? draft.level };
+}
+
 /** A level's name and a line saying who reads a note at it. */
 export function levelWords(level: NoteLevel): { label: string; hint: string } {
   return LEVEL_WORDS[level];

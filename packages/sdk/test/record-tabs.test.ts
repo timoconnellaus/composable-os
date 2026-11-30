@@ -73,6 +73,29 @@ describe("named record tabs (ADR 1000)", () => {
     ]);
   });
 
+  it("a table may offer linking a record by a single relation, and nothing else may", () => {
+    expect(issues({ tab: "bookings", link: true })).toEqual([]);
+    expect(
+      toManifest(extension({ tab: "bookings", link: true })).recordTabs.personVisits?.link,
+    ).toBe(true);
+    expect(
+      issues({
+        tab: "bookings",
+        link: true,
+        view: { type: "board", object: "desk.visit", relation: "person", groupBy: "name" },
+      }),
+    ).toEqual(["recordTabs.personVisits.link: link is offered on a table view only"]);
+    expect(
+      issues({
+        tab: "bookings",
+        link: true,
+        view: { type: "table", object: "person", relation: "parent" },
+      }),
+    ).toContain(
+      "recordTabs.personVisits.link: link sets a relation of one of this extension's own objects",
+    );
+  });
+
   it("reads a manifest stored before tab keys", () => {
     const stored = toManifest(extension({})) as Record<string, unknown>;
     expect(manifestSchema.safeParse(stored).success).toBe(true);

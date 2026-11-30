@@ -1,6 +1,7 @@
-// Pick a person or an organisation by searching for it: `RecordSearch` is the inline search list
-// (used in the merge dialog), `RecordPicker` the same list in a popover behind a button (the
-// parent-organisation field). Searches the object's list operation by name, email or domain.
+// Pick a record by searching for it: `RecordSearch` is the inline search list (used in the merge
+// dialog and a record tab's "link one"), `RecordPicker` the same list in a popover behind a button
+// (the parent-organisation field). A person or an organisation is searched by name, email or
+// domain; any other object by its title field (`record.list`).
 import type { Filter } from "@composable-os/core/client";
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -17,7 +18,8 @@ import { useState } from "react";
 import { callOp } from "#/lib/operations";
 import { useDebounced } from "#/lib/use-debounced";
 
-export type PickableObject = "person" | "organisation";
+/** `person`, `organisation`, or a pack's object searched by its title field. */
+export type PickableObject = string;
 
 export interface PickedRecord {
   id: string;
@@ -30,8 +32,18 @@ export async function searchRecords(
   object: PickableObject,
   query: string,
   limit = 8,
+  titleField?: string,
 ): Promise<PickedRecord[]> {
   const q = query.trim();
+  if (object !== "person" && object !== "organisation") {
+    const page = await callOp("record.list", {
+      object,
+      limit,
+      fields: titleField ? [titleField] : [],
+      ...(q && titleField ? { filter: { field: titleField, op: "contains", value: q } } : {}),
+    });
+    return page.items.map((r) => ({ id: r.id, title: r.title ?? r.id, subtitle: null }));
+  }
   if (object === "person") {
     const filter: Filter | undefined = q
       ? {
@@ -80,6 +92,10 @@ export interface RecordSearchProps {
   placeholder?: string;
   label: string;
   autoFocus?: boolean;
+  /** A pack's object: the field searched (its title field). */
+  titleField?: string;
+  /** Narrows the hits further, e.g. to the records the person may change (`access.mine`). */
+  only?: (hits: PickedRecord[]) => Promise<PickedRecord[]>;
 }
 
 export function RecordSearch({
@@ -89,12 +105,17 @@ export function RecordSearch({
   placeholder,
   label,
   autoFocus,
+  titleField,
+  only,
 }: RecordSearchProps) {
   const [query, setQuery] = useState("");
   const debounced = useDebounced(query.trim(), 200);
   const results = useQuery({
-    queryKey: ["record-search", object, debounced],
-    queryFn: () => searchRecords(object, debounced, 10),
+    queryKey: ["record-search", object, debounced, Boolean(only)],
+    queryFn: async () => {
+      const hits = await searchRecords(object, debounced, 10, titleField);
+      return only ? only(hits) : hits;
+    },
     staleTime: 5_000,
   });
   const hits = (results.data ?? []).filter((r) => !exclude.includes(r.id));
@@ -105,7 +126,12 @@ export function RecordSearch({
         value={query}
         onValueChange={setQuery}
         placeholder={
-          placeholder ?? (object === "person" ? "Search people…" : "Search organisations…")
+          placeholder ??
+          (object === "person"
+            ? "Search people…"
+            : object === "organisation"
+              ? "Search organisations…"
+              : "Search…")
         }
         aria-label={label}
         autoFocus={autoFocus}
