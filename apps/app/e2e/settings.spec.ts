@@ -8,7 +8,7 @@
 // Sales. The gym's Classes (Bookings' booking window) is proven at the host
 // (packages/core/test/places.test.ts), and a role with nothing to change has no Settings entry.
 import { expect, test } from "@playwright/test";
-import { open } from "./helpers.ts";
+import { open, pressUntil } from "./helpers.ts";
 
 test("Settings: your business by place, people and access, the platform, and your own preferences", async ({
   page,
@@ -54,6 +54,18 @@ test("Settings: your business by place, people and access, the platform, and you
   await open(page, "/settings");
   await main.getByRole("link", { name: /^System status/ }).click();
   await expect(page).toHaveURL(/\/status$/);
+
+  // Search finds the business's own rules where they now sit, by the names they had.
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  await pressUntil(page, "ControlOrMeta+k", palette);
+  await page.keyboard.type("Checklists");
+  // The set-up page, under Settings (the rosterers' Checklists screen is found too).
+  await palette
+    .getByRole("option", { name: /Checklists/ })
+    .filter({ hasText: "Settings" })
+    .first()
+    .click();
+  await expect(page).toHaveURL(/\/settings\/checklists$/);
 
   // Your own preferences are in the account menu, at the URLs they always had.
   await page.getByTestId("user-menu").click();

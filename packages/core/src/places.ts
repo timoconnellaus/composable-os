@@ -86,7 +86,7 @@ export interface PlaceSettings {
 }
 
 /**
- * Core's own set-up pages (stage 79 step 11, ADR 1000 decision 7): the business's rules that the
+ * Core's own set-up pages (stage 79 step 11; labelled as Settings and search named them before), ADR 1000 decision 7): the business's rules that the
  * host itself keeps, offered to Settings → Your business like a pack's settings. Each suggests a
  * neutral place key, mapped onto the preset's place as a pack's suggestion is; one with none
  * (`null`) is about the business as a whole and sits in the first group, General. The gates are
@@ -96,17 +96,17 @@ export const CORE_SETTINGS: Readonly<
   Record<string, { label: string; route: string; suggests: string | null }>
 > = Object.freeze({
   general: {
-    label: "Name, logo, time zone and currency",
+    label: "General",
     route: "/settings/general",
     suggests: null,
   },
   routineEmail: { label: "Routine email", route: "/settings/routine-email", suggests: null },
   agreements: { label: "Agreements", route: "/settings/agreements", suggests: "people" },
-  notes: { label: "Kinds of note", route: "/settings/notes", suggests: "people" },
-  duplicates: { label: "Duplicate rules", route: "/settings/duplicates", suggests: "people" },
+  notes: { label: "Notes", route: "/settings/notes", suggests: "people" },
+  duplicates: { label: "Duplicate settings", route: "/settings/duplicates", suggests: "people" },
   checklists: { label: "Checklists", route: "/settings/checklists", suggests: "team" },
-  orders: { label: "Order rules", route: "/settings/orders", suggests: "payments" },
-  inbox: { label: "Inbox categories", route: "/settings/inbox", suggests: "inbox" },
+  orders: { label: "Order settings", route: "/settings/orders", suggests: "payments" },
+  inbox: { label: "Inbox settings", route: "/settings/inbox", suggests: "inbox" },
 });
 
 const KIND_ORDER: Readonly<Record<SettingsEntry["kind"], number>> = {
