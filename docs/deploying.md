@@ -619,7 +619,7 @@ Installs a published, verified **release bundle** (ADR 0053, ADR 0160) with the 
 checkout, no wrangler, no service of ours.
 
 ```sh
-npx @composable-os/cli install            # the CRM (same as --product crm); or: pnpm dlx @composable-os/cli install
+npx @composable-os/cli install            # the CRM (same as --host crm); or: pnpm dlx @composable-os/cli install
 ```
 
 The CLI is on npm from `0.1.0-beta.7` (dist-tag `beta`). To run it from a checkout of this
@@ -1192,11 +1192,11 @@ says the deployment is from source and does not offer in-app updates.
 node scripts/release/build-release.ts --version 1.2.3 --out release-out
 node scripts/release/inspect-bundle.ts release-out/composable-os-crm-1.2.3.tar.gz
 # Every product (the CRM and the hosted product), as a tag's release carries them:
-node scripts/release/build-release.ts --version 1.2.3 --products all --out release-out
+node scripts/release/build-release.ts --version 1.2.3 --hosts all --out release-out
 ```
 
 Releases are built by `.github/workflows/release.yml` on a `vX.Y.Z` / `vX.Y.Z-beta.N` tag, with a
-bundle and manifest for every product in `products/index.ts` and one `SHA256SUMS`; see
+bundle and manifest for every product in `hosts/index.ts` and one `SHA256SUMS`; see
 [`scripts/release/README.md`](../scripts/release/README.md).
 
 ## A host of many clients (stage 66 steps 7 and 8)
@@ -1208,17 +1208,17 @@ every command below is proved locally and against the fake API only, until the s
 ([Proving a host of many clients on Cloudflare](#proving-a-host-of-many-clients-on-cloudflare-stage-66))
 is run.
 
-A fleet is installed as **the hosted product** (`products/composable/product.ts`, "Composable OS"),
-not the CRM: every `cos fleet` and `cos client` command below takes `--product composable`. It
+A fleet is installed as **the hosted product** (`hosts/composable/host.ts`, "Composable OS"),
+not the CRM: every `cos fleet` and `cos client` command below takes `--host composable`. It
 installs from that product's bundle in a published, attested release
 (`composable-os-composable-<version>.tar.gz`, beside the CRM's), so the fleet's Workers are
 `composable-app`, `composable-runner`, `composable-client-db`, `composable-operator`,
-`composable-front` and `composable-gatekeeper-email-send` (staging adds `-staging`). A command without `--product`
+`composable-front` and `composable-gatekeeper-email-send` (staging adds `-staging`). A command without `--host`
 looks for the CRM's fleet, finds none, and changes nothing.
 
 ```sh
 # Every command here is the hosted product's.
-P="--product composable"
+P="--host composable"
 # Once per environment: the deployment's keys, into a file outside any repository (mode 0600).
 cos fleet keys --env staging --out ~/fleet-keys/staging.json
 # The host, its registry (migrated), cos-client-db, the operator's Worker, cos-front, every fleet
@@ -1260,7 +1260,7 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
   request answers within a few seconds, and a call to a pack answers 503 ("still installing") until
   the install has finished, a few seconds to some tens of seconds for five packs.
 - **Its product.** A deployment's state records the product whose release it runs: a command
-  given another `--product` (with `--database` or not) is refused before anything is made or
+  given another `--host` (with `--database` or not) is refused before anything is made or
   deleted. A deployment installed before this was recorded is the product whose database it is in
   (`composable`, `composable-staging`: the hosted product), else the CRM's, until its next
   upgrade records it.
@@ -1815,7 +1815,7 @@ database; `smoke` fails the smoke check after the real one has passed. `cos` ref
 nothing done, unless the fleet is staging, the product is a throwaway one (its id starts with
 `cosstg-` and every name with its id), and it runs in GitHub Actions in this workflow
 (`GITHUB_ACTIONS` and `GITHUB_WORKFLOW_REF`). The other flags it uses are ordinary:
-`--product-file` (the throwaway product defined in a JSON file, for a release built for it; any
+`--host-file` (the throwaway product defined in a JSON file, for a release built for it; any
 other product is refused from a file), and `cos fleet install`'s `--location` and `--ai`, chosen at
 a fleet's first install only. Every command already runs without prompts given `--yes` and the
 token in the environment, so nothing about confirmations changed.
@@ -1904,11 +1904,11 @@ command with neither.
 - **Stream on a fleet install.** When the environment has them, `fleet-install` passes the operator's Stream account (the five flags, "Videos (Stream) on a fleet" above): the account id, the token and the signing key from the environment's **secrets** `FLEET_STREAM_ACCOUNT_ID`, `FLEET_STREAM_API_TOKEN` and `FLEET_STREAM_SIGNING_JWK` (the JWK as JSON or its base64), and the customer code and the signing key's id from its **variables** `FLEET_STREAM_CUSTOMER_CODE` and `FLEET_STREAM_SIGNING_KEY_ID`, which are public by nature (the code is in every playback address, the key's id in every playback token) but never committed. The token and the key are taken out of the script's environment like the keys, written to 0600 files and deleted after; all three secrets are masked and cut out of everything written. All five or none: some without the rest are refused before `cos`, in a dry run too. With none, the install is without Stream (a re-run without them keeps what an earlier install set).
 - **`dry_run` is on by default.** Where `cos` has a dry run, the run makes one. `fleet install` has none, so while `dry_run` is on it is only planned. Its plan says whether the fleet exists and what is recorded (version, domain, callback hostname), and whether `cos` would refuse, so a live reviewer never approves it blind. `cos fleet install` itself refuses a fleet that exists unless all three equal what is installed: a re-run, to finish an install that stopped. An upgrade is `fleet-upgrade`, which migrates every client.
 - **The confirm rule** (the table). Without the right `confirm`, the run stops before `cos`. `client-secret-set` without `confirm` stores a new value and never replaces a stored one. `--skip-staging` is never offered.
-- **The product.** The fleet is the hosted product, id `composable` (`HOSTED_PRODUCT` in `products/index.ts`, PR #553), never the CRM. Every `cos` call gets `--product composable`. The script chooses it in one marked place, `chooseProduct`, a fixed value that is never an input. Until this checkout has `HOSTED_PRODUCT` and the built `cos` takes `--product`, a dry run is planned only and a real run (a read like `client-list` too) is refused, saying so: nothing falls back to the CRM's fleet.
+- **The product.** The fleet is the hosted product, id `composable` (`FLEET_HOST` in `hosts/index.ts`, PR #553), never the CRM. Every `cos` call gets `--host composable`. The script chooses it in one marked place, `chooseProduct`, a fixed value that is never an input. Until this checkout has `FLEET_HOST` and the built `cos` takes `--host`, a dry run is planned only and a real run (a read like `client-list` too) is refused, saying so: nothing falls back to the CRM's fleet.
 - **The release**, from a published, attested release:
   - `cos` downloads it, checks `SHA256SUMS` and its build attestation, and with `--require-gh` also runs `gh attestation verify`. That check pins both the tag's name and **the commit the tag names now** (`--source-digest`), so a release built from a commit off main whose tag was then moved onto main does not verify;
   - before an install or an upgrade, the script also checks that the tag `v<version>` is a commit on `main`, since an attestation proves which workflow built it, not that a reviewed commit did;
-  - never `--bundle-dir`, `--unverified` or `--product-file`.
+  - never `--bundle-dir`, `--unverified` or `--host-file`.
 - **The keys and secret values.** `FLEET_KEYS` and a secret value are taken out of the script's environment before it loads anything but Node's own modules. They are written only to 0600 files in a 0700 folder that is deleted at the end, on an error and on a signal, and never reach `cos`'s environment or the log.
   - The job that holds them installs dependencies with `--ignore-scripts`, so no dependency's install script runs beside them. The one install step the build needs, `packages/db`'s schema version, is run by hand.
   - The Run step sets its own `NODE_OPTIONS` to empty, so nothing an earlier step put in `GITHUB_ENV` is preloaded.
@@ -1926,7 +1926,7 @@ command with neither.
 
 **The staging check and this never meet.**
 - The staging check runs in its own environment, `fleet-check` (marker `check`), and operates only `cosstg-<run id>`. That is a throwaway product `cos` takes from a file only when its id and every name start with `cosstg-`, and its teardown deletes only names with that exact prefix.
-- This workflow runs in `fleet` or `fleet-live` and passes `--product composable`, so it uses the hosted product's names (`composable-…`, and the `composable` and `composable-staging` databases). It refuses any input or product that names `cosstg`, and never passes the forced-failure switch (`COS_FLEET_FORCE_FAILURE`), which `cos` refuses outside the staging check anyway.
+- This workflow runs in `fleet` or `fleet-live` and passes `--host composable`, so it uses the hosted product's names (`composable-…`, and the `composable` and `composable-staging` databases). It refuses any input or product that names `cosstg`, and never passes the forced-failure switch (`COS_FLEET_FORCE_FAILURE`), which `cos` refuses outside the staging check anyway.
 
 **One account, one token: what that allows.** Staging and live are on the same Cloudflare account, and a Cloudflare token cannot be limited to one fleet's Workers or databases. So the token in `fleet`, and the one in `fleet-check`, can delete the live fleet. Anyone with write access may dispatch a workflow, and an agent may change a script on `main` and run it in `fleet` with no human approval. `main`-only branch policies do not stop that. The mitigations are the owner's to choose:
 - **a required reviewer on `fleet` (and `fleet-check`) as well as `fleet-live`**, so no run gets a token without his approval; or

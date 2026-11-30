@@ -19,7 +19,7 @@
 
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import type { JSONObject } from "@ai-sdk/provider";
-import { product } from "@composable-os/products/active";
+import { host } from "@composable-os/hosts/active";
 import {
   embedMany,
   generateText,
@@ -175,7 +175,7 @@ export class AiAllowanceError extends AiNotConfiguredError {
     super(
       "Your plan's AI allowance or credit is used up. AI features that use your own provider " +
         "key (BYOK in Settings → AI) and AI apps connected over MCP still work. Add credit or " +
-        `upgrade at ${product.billingUrl}`,
+        `upgrade at ${host.billingUrl}`,
     );
   }
 }

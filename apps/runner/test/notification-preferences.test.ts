@@ -18,7 +18,7 @@ import {
   invokeByName,
   PendingApprovalError,
 } from "@composable-os/core";
-import { product } from "@composable-os/products/active";
+import { host as activeHost } from "@composable-os/hosts/active";
 import { beforeAll, describe, expect, it } from "vitest";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
@@ -129,7 +129,7 @@ describe("a notification preference is honoured", () => {
     // waits in Approvals under Balanced.
     const first = await queueApproval(admin);
     const firstNotice = await noticeFor(first);
-    const subject = `[${product.strings.name}] ${first} is waiting for your approval`;
+    const subject = `[${activeHost.strings.name}] ${first} is waiting for your approval`;
     const report = await tick();
     expect(report.notifications).toContainEqual({
       key: `n:${firstNotice}:email`,
@@ -167,7 +167,7 @@ describe("a notification preference is honoured", () => {
       .bind(`n:${secondNotice}:%`)
       .first<{ n: number }>();
     expect(ledger?.n).toBe(0);
-    const quietSubject = `Send email: [${product.strings.name}] ${second} is waiting for your approval`;
+    const quietSubject = `Send email: [${activeHost.strings.name}] ${second} is waiting for your approval`;
     expect((await pendingSends()).map((s) => s.input.title)).not.toContain(quietSubject);
     expect(await fakeProviderStub(env, address).sent()).toHaveLength(1);
     // The notice itself is still there, in the app.

@@ -64,7 +64,7 @@ export const crm = definePreset({
   settings: {
     sales: { packs: ["deals", "leads"], lists: ["deals.pipeline", "deals.stage"] },
   },
-  // `products/crm`'s packs. Lifecycle offers no screen or list: it adds stages to a person.
+  // `hosts/crm`'s packs. Lifecycle offers no screen or list: it adds stages to a person.
   covers: ["deals", "leads", "lifecycle"],
   // A contact's and a company's page opens on its timeline, what a CRM is read by (U26: the
   // first tab answers what people most often open it for); then what needs doing, what we are

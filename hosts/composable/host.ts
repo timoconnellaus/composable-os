@@ -6,7 +6,7 @@
 // not be told apart from the repository's own names. `composable-*` is unlike every name the
 // fleet's account already holds (`cos-docs`, `cos-site`, `crm-client-db-proof…`) and the staging
 // check's throwaway `cosstg-<run id>-*`.
-import { defineProduct } from "@composable-os/product";
+import { defineHost } from "@composable-os/product";
 
 /**
  * Packs the hosted product leaves out, with the reason. Every other pack in the repository is
@@ -15,7 +15,7 @@ import { defineProduct } from "@composable-os/product";
  */
 export const HOSTED_PACKS_LEFT_OUT: Readonly<Record<string, string>> = Object.freeze({});
 
-export const product = defineProduct({
+export const host = defineHost({
   id: "composable",
   label: "Composable OS",
   names: {

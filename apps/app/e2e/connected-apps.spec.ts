@@ -1,7 +1,7 @@
 // The OAuth consent page and Settings → Connected apps (stage 2, AC8), at desktop and phone
 // widths: an app connects through the consent page, shows up for its user and for admins, and
 // stops working once revoked.
-import { product } from "@composable-os/products/active";
+import { host } from "@composable-os/hosts/active";
 import { expect, test } from "@playwright/test";
 import { expectNoHorizontalScroll, open } from "./helpers.ts";
 import { call, connectApp, mcpClient } from "./mcp.ts";
@@ -42,7 +42,7 @@ test("consent fits a phone and offers admin to admins", { tag: "@phone" }, async
   }).toString();
   await page.goto(url.toString());
   await expect(
-    page.getByRole("heading", { name: `Connect Layout check to ${product.strings.name}?` }),
+    page.getByRole("heading", { name: `Connect Layout check to ${host.strings.name}?` }),
   ).toBeVisible();
   await expect(page.getByText("Signed in as")).toContainText("e2e@example.com");
   // The e2e user is the first user, so an admin: admin is offered, unchecked.

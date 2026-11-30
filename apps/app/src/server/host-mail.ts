@@ -28,8 +28,8 @@ import {
 import { createCrmDb } from "@composable-os/db";
 import { perClientMissing } from "@composable-os/db/client-entries";
 import { clientOf } from "@composable-os/db/client-environment";
+import { host } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
-import { product } from "@composable-os/products/active";
 import { integrationRuntimeFor } from "./integrations.ts";
 import type { OperationsEnv } from "./operations.ts";
 
@@ -80,7 +80,7 @@ export async function sendSignInCode(
   }
   const outcome = await sendEmail(call, target.target, {
     to: message.to,
-    ...staffCodeEmail(productName(product), message.code),
+    ...staffCodeEmail(productName(host), message.code),
   });
   if (outcome.status !== "sent") throw new Error("The sign-in code was queued, not sent");
 }
@@ -131,7 +131,7 @@ export function hostMailFor(env: MailEnv, requestOrigin: string | undefined): Ho
         const outcome = await sendEmail(call, target.target, {
           to,
           ...practitionerInviteEmail(
-            productName(product),
+            productName(host),
             invitedBy,
             discipline,
             env.CUSTOMER_AUTH_URL?.trim() || null,
@@ -162,7 +162,7 @@ export function hostMailFor(env: MailEnv, requestOrigin: string | undefined): Ho
         );
         const outcome = await sendEmail(call, target.target, {
           to,
-          ...staffInviteEmail(productName(product), invitedBy, `${appOrigin}/sign-in`),
+          ...staffInviteEmail(productName(host), invitedBy, `${appOrigin}/sign-in`),
         });
         return outcome.status === "sent" ? "sent" : "pending";
       } catch (error) {

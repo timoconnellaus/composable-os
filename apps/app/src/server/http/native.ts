@@ -19,8 +19,8 @@ import {
   resolveActingUser,
 } from "@composable-os/core";
 import { createCrmDb } from "@composable-os/db";
+import { host } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
-import { product } from "@composable-os/products/active";
 import { escapeHtml } from "../html.ts";
 import { authorize } from "../identity.ts";
 import type { ApiEnv } from "./api.ts";
@@ -129,7 +129,7 @@ function confirmPage(
   asked: SignInRequest,
   token: string,
 ): Response {
-  const label = escapeHtml(productName(product));
+  const label = escapeHtml(productName(host));
   const hidden = (name: string, value: string) =>
     `<input type="hidden" name="${name}" value="${escapeHtml(value)}">`;
   const html = `<!doctype html>

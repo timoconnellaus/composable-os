@@ -15,6 +15,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
+import { DEFAULT_HOST, hosts } from "@composable-os/hosts";
 import {
   type AppBuild,
   appBuild,
@@ -24,7 +25,6 @@ import {
   environmentNames,
   LIVE_ENVIRONMENT,
 } from "@composable-os/product";
-import { DEFAULT_PRODUCT, products } from "@composable-os/products";
 import {
   APP_PLATFORMS,
   type AppBuildRecord,
@@ -361,7 +361,7 @@ async function hostOf(
   let located = await locateDeployment(api, accountId, clientNames(product, named).database);
   // A live host deployed before client names keeps the release's (as cos deploy finds it).
   if (!located?.state && build.environment === LIVE_ENVIRONMENT) {
-    const known = deps.products ?? { all: products, default: DEFAULT_PRODUCT };
+    const known = deps.products ?? { all: hosts, default: DEFAULT_HOST };
     const release = known.all[product.platform.release];
     if (release) located = await locateDeployment(api, accountId, release.names.database);
   }

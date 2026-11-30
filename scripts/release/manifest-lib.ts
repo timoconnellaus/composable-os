@@ -17,7 +17,7 @@
 // about how installed deployments get it.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { deployedName, deployedNameList, type ProductDefinition } from "@composable-os/product";
+import { deployedName, deployedNameList, type HostDefinition } from "@composable-os/product";
 import {
   type AiGatewayConfig,
   channelOf,
@@ -100,7 +100,7 @@ export interface DeployablePackage {
  * Workers with a wrangler.jsonc that are not part of a deployment: the landing page
  * (the Composable OS site, ADR 0191) is deployed on its own by .github/workflows/marketing.yml, the
  * docs site (ADR 0930) by .github/workflows/docs.yml, and
- * the hosted control plane (products/crm/apps/control: crm-control and crm-dispatch, ADR 0210) is our own
+ * the hosted control plane (hosts/crm/apps/control: crm-control and crm-dispatch, ADR 0210) is our own
  * service, deployed by docs/saas-go-live.md, never part of a customer's deployment. The proof Worker
  * of a client's database (apps/client-db-proof, stage 66 step 1, ADR 0612) is a measurement,
  * deployed only by hand by .github/workflows/client-db-proof.yml. The Worker that holds clients'
@@ -322,7 +322,7 @@ const WORKER_LIST_VARS = new Set(["AI_SECRET_SCRIPTS"]);
 
 interface Context {
   /** The product the release is of: every Worker and resource is named from it. */
-  product: ProductDefinition;
+  product: HostDefinition;
   version: string;
   resources: Map<string, ResourceEntry>;
 }
@@ -651,8 +651,8 @@ export async function buildWorkerEntry(build: WorkerBuild, ctx: Context): Promis
 
 export interface ReleaseSources {
   root: string;
-  /** The product the release is of (`--product`). */
-  product: ProductDefinition;
+  /** The product the release is of (`--host`). */
+  product: HostDefinition;
   version: string;
   commit: string;
   repository: string;

@@ -192,7 +192,7 @@ describe("with no preset, or another", () => {
   });
 
   it("follows the crm preset's words, each label once", async () => {
-    // products/crm's default.
+    // hosts/crm's default.
     setDeployedPreset({});
     const tabs = await pageTabs("person");
     // The gym's packs bring keys the crm preset does not order: they follow its own.

@@ -24,18 +24,18 @@ import {
   ValidationError,
 } from "@composable-os/core";
 import type { CrmDb } from "@composable-os/db";
+import { host } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
-import { product } from "@composable-os/products/active";
 import { McpServer, type StandardSchemaWithJSON } from "@modelcontextprotocol/server";
 import { z } from "zod";
 
 /** The server's name: the product's id. */
-export const SERVER_NAME = product.id;
+export const SERVER_NAME = host.id;
 export const SCHEMA_RESOURCE_URI = "crm://schema";
 
 /** The server's instructions, with the deployment's product name (read when a server is built). */
 export const serverInstructions =
-  () => `This server is ${productName(product)}, built on Composable OS: people, organisations, their activities (notes, emails, calls, meetings) and tasks.
+  () => `This server is ${productName(host)}, built on Composable OS: people, organisations, their activities (notes, emails, calls, meetings) and tasks.
 
 - Search before you create. Use search_global (or person_get / organisation_get) to find a record first; emails and domains are unique, so creating a duplicate fails with a conflict.
 - Always give a reason. Every tool that changes data takes a required "reason": one sentence a person reviewing the change will read. Make it specific ("Logged the call Ada described in her email of 3 Nov").
@@ -332,7 +332,7 @@ const callInput = z.object({
 /** Builds the MCP server for one request. */
 export function createCrmMcpServer(caller: McpCaller, version: string): McpServer {
   const server = new McpServer(
-    { name: SERVER_NAME, title: `${productName(product)}`, version },
+    { name: SERVER_NAME, title: `${productName(host)}`, version },
     { instructions: serverInstructions() },
   );
 
@@ -424,7 +424,7 @@ export function createCrmMcpServer(caller: McpCaller, version: string): McpServe
     "schema",
     SCHEMA_RESOURCE_URI,
     {
-      title: `${productName(product)} schema`,
+      title: `${productName(host)} schema`,
       description:
         "Objects and their fields, and the operations you can call with their risk classes.",
       mimeType: "application/json",

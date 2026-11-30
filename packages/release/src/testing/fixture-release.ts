@@ -1,7 +1,7 @@
 // Small but complete release bundles for tests: the same shape as a real release (an app Worker
 // with assets, crons and secrets, a runner with Durable Object migrations, an optional gatekeeper,
 // D1/R2/KV resources and core migrations), with tiny module bodies.
-import type { ProductDefinition } from "@composable-os/product";
+import type { HostDefinition } from "@composable-os/product";
 import { clientKitEntry, formatSums, releaseAssetNames, writeBundle } from "../bundle.ts";
 import { assetHash, sha256Hex } from "../hash.ts";
 import {
@@ -16,7 +16,7 @@ import { channelOf } from "../semver.ts";
 export const FIXTURE_PRODUCT = "demo";
 
 /** The fixture product's definition: what the fixture release's Workers and resources are named from. */
-export const FIXTURE_PRODUCT_DEFINITION: ProductDefinition = {
+export const FIXTURE_PRODUCT_DEFINITION: HostDefinition = {
   id: FIXTURE_PRODUCT,
   label: "Demo",
   names: {
@@ -90,11 +90,11 @@ export interface FixtureOptions {
    * The product the release is of, in place of the fixture's `demo`: its id and label, and every
    * Worker and resource named from its names, as a real release build names them.
    */
-  product?: ProductDefinition;
+  product?: HostDefinition;
 }
 
 /** A fixture name (`demo`, `demo-…`) as `product` names it (packages/product `deployedName`). */
-function renamed(product: ProductDefinition, name: string): string {
+function renamed(product: HostDefinition, name: string): string {
   if (name === FIXTURE_PRODUCT) return product.names.database;
   const rest = name.slice(`${FIXTURE_PRODUCT}-`.length);
   if (rest === "app") return product.names.app;
@@ -106,7 +106,7 @@ function renamed(product: ProductDefinition, name: string): string {
 }
 
 /** Every fixture name inside a manifest's strings, renamed for `product` (the repository kept). */
-function renameManifest(manifest: ReleaseManifest, product: ProductDefinition): ReleaseManifest {
+function renameManifest(manifest: ReleaseManifest, product: HostDefinition): ReleaseManifest {
   const NAME = /(?<![\w/.-])demo(?:-[a-z0-9]+(?:-[a-z0-9]+)*)?(?![\w/.])/g;
   const walk = (value: unknown, key?: string): unknown => {
     if (typeof value === "string") {
