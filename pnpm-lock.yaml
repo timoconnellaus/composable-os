@@ -1076,6 +1076,9 @@ importers:
 
   packages/db:
     dependencies:
+      '@composable-os/presets':
+        specifier: workspace:*
+        version: link:../presets
       '@hpke/core':
         specifier: 1.9.0
         version: 1.9.0

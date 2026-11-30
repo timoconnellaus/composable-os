@@ -164,7 +164,10 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
   operator's Stream account with the deployment (ids in its state, token and key the app
   Worker's secrets, kept by every upgrade); `--label` sets
   the client's `COS_PRODUCT_LABEL`, which `productName` reads from the client scope the code runs
-  in, so the client's screens and mail name its product.
+  in, so the client's screens and mail name its product. A client's `COS_PRESET` (stage 79 step
+  4) is carried on its scope the same way and read by `currentPreset` (packages/core/src/preset.ts):
+  each client's menu follows its own preset; a single-client deployment's follows its
+  `COS_PRESET` var, else its product's `preset`.
   A fleet is installed as the **hosted product** (`products/composable/product.ts`, the owner's
   decision of 2026-11-27), not the CRM: `cos fleet install --product composable` takes that
   product's bundle (`composable-os-composable-<version>.tar.gz`) from a published, attested
@@ -451,7 +454,8 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   record-page tab keys (empty until step 9). `gym` and `crm` ship. `checkPreset` holds a preset
   to every pack the release carries; the package's tests run it, so a pack that adds a screen or
   list fails CI until each preset that `covers` the pack holds it or names it as left to search.
-  Nothing reads a preset yet (`places.mine` is step 5).
+  A client picks its preset with the client setting `COS_PRESET` (step 4; `currentPreset` in core
+  reads it per request); nothing builds a menu from it yet (`places.mine` is step 5).
 - **Shipped views and dashboards** ([ADR 0103](adr/0103-shipped-views-dashboards-and-relative-filters.md)):
   `view.list` adds active extensions' `views` (read-only, `vw_x_…`) and `dashboard.*` their
   `dashboards` (read-only, `dsh_x_…`). An extension dashboard marked `home` was the default Home

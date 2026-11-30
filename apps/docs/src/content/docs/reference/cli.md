@@ -152,7 +152,8 @@ installing a product with no repository.
   cos client setting list|set|unset <id> [NAME] [value]
                                          a running client's settings: COS_PACKS (only wider),
                                          API_ALLOWED_ORIGINS, NATIVE_REDIRECT_URIS,
-                                         APPROVAL_EXPIRY_DAYS, COS_PRODUCT_LABEL
+                                         APPROVAL_EXPIRY_DAYS, COS_PRODUCT_LABEL,
+                                         COS_PRESET (gym, crm: the client's menu)
   cos client first-admin-token --staff-hostname <host>
                                          on your own machine, never in CI (refused there): a first
                                          admin's setup token, its link to send and its SHA-256

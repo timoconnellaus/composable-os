@@ -325,6 +325,7 @@ export {
   redactInput,
 } from "./pipeline.ts";
 export * from "./practitioners/accounts.ts";
+export { currentPreset, PRESET_VAR, presetIdOf, setDeployedPreset } from "./preset.ts";
 export * from "./principals.ts";
 export * from "./public-limits.ts";
 export { runTrashPurge, type TrashPurgeOptions } from "./purge.ts";

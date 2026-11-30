@@ -41,6 +41,7 @@ import {
   type StartRunInput,
   sendAgreementCopies,
   sendReadyTexts,
+  setDeployedPreset,
   vendorBinding,
   type WorkingCopy,
   type WorkingCopyOptions,
@@ -88,6 +89,10 @@ provideRunnerClientScope(workerEnv);
 
 // A client product's label (issue #155), for the notifications and pages the runner sends.
 setProductLabel((workerEnv as unknown as Record<string, string | undefined>)[PRODUCT_LABEL_VAR]);
+
+// The deployment's preset (stage 79 step 4): a single client's menu; a many-client host reads each
+// client's from its scope instead.
+setDeployedPreset(workerEnv);
 
 // A pack the deploy named and this release does not carry is said at boot, in the logs, and by
 // ping (so /api/health is degraded), never dropped in silence (shipped-list.ts).
