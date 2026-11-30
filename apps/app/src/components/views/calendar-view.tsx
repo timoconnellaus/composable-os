@@ -2,6 +2,7 @@
 // month, week and agenda modes. Dragging a record (or "Move to date" on it) to another day
 // updates the field through the object's update operation, keeping a datetime's time of day.
 // Days are local to the browser; date-only values stay date-only.
+import { formatDay, formatMonth } from "@composable-os/client";
 import type { Filter } from "@composable-os/core/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
@@ -87,12 +88,8 @@ export function onOrAfterDay(value: unknown, day: string): boolean {
 }
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const monthTitle = new Intl.DateTimeFormat("en", { month: "long", year: "numeric" });
-const dayTitle = new Intl.DateTimeFormat("en", {
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-});
+const monthTitle = { format: (day: Date) => formatMonth(day) };
+const dayTitle = { format: (day: Date) => formatDay(day, { weekday: "short", year: false }) };
 
 /** The [from, to) bound values a range filter on the field compares with. */
 function rangeFilter(field: string, type: string, from: Date, to: Date): Filter {

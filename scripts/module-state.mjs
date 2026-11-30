@@ -99,12 +99,12 @@ export const MODULE_STATE = {
 
   // --- packs ---------------------------------------------------------------------------------
   "packs/forms/client/page.ts#scriptHash": ["independent", ONCE],
-  "packs/ticketing/client/index.ts#digitsByCurrency": [
+
+  // --- packages/auth -------------------------------------------------------------------------
+  "packages/client/src/display.ts#digitsByCurrency": [
     "independent",
     "decimal places of a currency code, from Intl",
   ],
-
-  // --- packages/auth -------------------------------------------------------------------------
   "packages/client/src/session.ts#byStore": [
     "client",
     "keyed by a device app's own token store object (one person's sessions on one device); the host never makes a tokenSession",

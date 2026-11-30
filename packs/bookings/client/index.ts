@@ -10,6 +10,9 @@
 // host's answer (`book`'s and `cancel`'s), never works one out.
 import {
   type ClientHolding,
+  formatClock,
+  formatClockRange,
+  formatDay,
   type PackClient,
   packHooks,
   type UseMutation,
@@ -111,37 +114,21 @@ export type BookingsClient = PackClient<BookingsOperations>;
 
 // --- Plain functions (display only) --------------------------------------------------------------
 
-/** Today's date (YYYY-MM-DD) in `timeZone`, by this device's clock. */
-export function todayIn(timeZone: string): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(new Date());
-}
+/**
+ * Today's date in a zone and the viewer's own zone, as every screen reads them
+ * (`@composable-os/client`, issue #577).
+ */
+export { todayIn, viewerTimeZone } from "@composable-os/client";
 
-/** A class's start and end in its own zone ("Tue 3 Mar, 06:00–07:00"), for display. */
+/** A class's start and end in its own zone ("Tue 3 Mar, 6:00 am–7:00 am"), for display. */
 export function classTime(
   klass: { startsAt: string | null; endsAt: string | null; timeZone: string | null },
-  locale = "en-AU",
+  locale?: string,
 ): string {
   if (!klass.startsAt) return "";
-  const zone = klass.timeZone ?? undefined;
-  const day = new Intl.DateTimeFormat(locale, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    ...(zone ? { timeZone: zone } : {}),
-  }).format(new Date(klass.startsAt));
-  const time = (iso: string) =>
-    new Intl.DateTimeFormat(locale, {
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-      ...(zone ? { timeZone: zone } : {}),
-    }).format(new Date(iso));
-  return `${day}, ${time(klass.startsAt)}${klass.endsAt ? `–${time(klass.endsAt)}` : ""}`;
+  const zone = klass.timeZone;
+  const day = formatDay(klass.startsAt, { zone, weekday: "short", year: false, locale });
+  return `${day}, ${formatClockRange(klass.startsAt, klass.endsAt, zone)}`;
 }
 
 /** What a class's places say ("5 places left", "Full"), from the host's numbers. */
@@ -155,40 +142,17 @@ export function placesLabel(places: TimetableClass["places"]): string {
 export function refusalMessage(
   result: { message: string; opensAt: string | null; reason: string },
   zone: string | null,
-  locale = "en-AU",
+  locale?: string,
 ): string {
   if (result.reason === "not_open" && result.opensAt) {
-    const when = new Intl.DateTimeFormat(locale, {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-      ...(zone ? { timeZone: zone } : {}),
-    }).format(new Date(result.opensAt));
-    return `Booking opens ${when}.`;
+    const day = formatDay(result.opensAt, { zone, weekday: "short", year: false, locale });
+    return `Booking opens ${day}, ${formatClock(result.opensAt, zone)}.`;
   }
   return result.message;
 }
 
-/** The digits of a currency's minor unit (2 for AUD, 0 for JPY). */
-function currencyDigits(currency: string): number {
-  try {
-    return (
-      new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions()
-        .maximumFractionDigits ?? 2
-    );
-  } catch {
-    return 2;
-  }
-}
-
-/** An amount the host gave in the minor unit, as a buyer reads it: `25.00 AUD`. Display only. */
-export function formatAmount(minor: number, currency: string): string {
-  const digits = currencyDigits(currency);
-  return `${(minor / 10 ** digits).toFixed(digits)} ${currency}`;
-}
+/** An amount the host gave in the minor unit, as a buyer reads it: `$25.00`. Display only. */
+export { formatMinor as formatAmount } from "@composable-os/client";
 
 /** The member's live booking of a class, if any (to show Cancel instead of Book). */
 export function bookingFor(

@@ -15,6 +15,7 @@ import {
   basisLabel,
   dayLabel,
   forgetAfter,
+  formatClockValue,
   type PayBasisValue,
   type Period,
   type RosteringHooks,
@@ -329,7 +330,8 @@ function PeriodView({
                     >
                       <td className="p-1">{dayLabel(l.localDate, locale)}</td>
                       <td className="p-1">
-                        {l.localStart.slice(11, 16)}–{l.localEnd.slice(11, 16)}
+                        {formatClockValue(l.localStart.slice(11, 16))}–
+                        {formatClockValue(l.localEnd.slice(11, 16))}
                       </td>
                       <td className="p-1">{l.name}</td>
                       <td className="p-1">

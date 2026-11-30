@@ -3,6 +3,7 @@
 // chart mapping. Charts use the shadcn chart components (Recharts) and the --chart-N colours,
 // which are redefined for dark mode. Clicking a KPI, a bar, a point, a segment or a row calls
 // `onSelect` with the result row behind it (the click-through).
+import { formatDay, formatMajor } from "@composable-os/client";
 import type { WidgetSpec } from "@composable-os/core/client";
 import {
   type ChartConfig,
@@ -49,13 +50,7 @@ export function formatNumber(value: unknown, widget: Pick<WidgetSpec, "options">
     return value == null ? "—" : String(value);
   const { format, currency } = widget.options;
   try {
-    if (format === "currency") {
-      return new Intl.NumberFormat("en", {
-        style: "currency",
-        currency: currency ?? "USD",
-        maximumFractionDigits: 0,
-      }).format(n);
-    }
+    if (format === "currency") return formatMajor(n, currency ?? "USD", { digits: 0 });
     if (format === "percent")
       return `${new Intl.NumberFormat("en", { maximumFractionDigits: 1 }).format(n)}%`;
   } catch {
@@ -438,7 +433,6 @@ function RankedBars({ widget, data, onSelect, funnel }: Props & { funnel?: boole
 function looksLikeDate(value: unknown): boolean {
   return typeof value === "string" && /^\d{4}-\d{2}-\d{2}(T|$)/.test(value);
 }
-const shortDate = new Intl.DateTimeFormat("en", { dateStyle: "medium" });
 
 function TableWidget({ widget, data, onSelect }: Props) {
   const columns = widget.mapping.columns?.length
@@ -448,10 +442,7 @@ function TableWidget({ widget, data, onSelect }: Props) {
     if (value === null || value === undefined || value === "")
       return <span className="text-muted-foreground">—</span>;
     if (typeof value === "number") return formatNumber(value, widget);
-    if (looksLikeDate(value)) {
-      const date = new Date(String(value));
-      return Number.isNaN(date.getTime()) ? String(value) : shortDate.format(date);
-    }
+    if (looksLikeDate(value)) return formatDay(String(value)) || String(value);
     return String(value);
   };
   return (
