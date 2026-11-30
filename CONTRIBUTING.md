@@ -59,6 +59,9 @@ pnpm --filter @composable-os/app exec playwright test deals --project=desktop
 - **The specs share one database**, so a count another spec can change is read from the host just
   before it is compared (never as a 0 baseline from a badge that may not have loaded yet), and a
   journey that leaves an action waiting in Approvals rejects it at the end (issue #473).
+- **A dropdown is the shared select, not a browser's own**, so `selectOption` does not drive it:
+  `await choose(form.getByLabel("Class"), "Morning HIIT")` (`e2e/helpers.ts`) opens it and picks
+  the option by its words.
 - **One e2e test per user journey, not one per screen.** A new stage adds an e2e test for each
   journey a person takes through it. Rules, edge cases and anything that waits on time (cron
   ticks, delivery lags) belong in integration tests (vitest in workerd), which are fast.

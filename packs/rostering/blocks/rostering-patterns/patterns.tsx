@@ -17,6 +17,13 @@ import {
 } from "@composable-os/pack-rostering/client";
 import { type FormEvent, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
 
 type Hooks = Pick<RosteringHooks, "useMe" | "usePatterns" | "usePeople" | "useSetPattern">;
 
@@ -162,19 +169,18 @@ function ChangePattern({
         <label htmlFor={`${id}-who`} className="text-sm">
           Regular person
         </label>
-        <select
-          id={`${id}-who`}
-          className="rounded-md border border-input px-2 py-1 text-sm"
-          value={account}
-          onChange={(e) => setAccount(e.target.value)}
-        >
-          <option value="">Nobody</option>
-          {people.map((p) => (
-            <option key={p.account} value={p.account}>
-              {p.name}
-            </option>
-          ))}
-        </select>
+        <Select value={account} onValueChange={setAccount} none="Nobody">
+          <SelectTrigger id={`${id}-who`}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {people.map((p) => (
+              <SelectItem key={p.account} value={p.account}>
+                {p.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
       <div className="grid gap-1">
         <label htmlFor={`${id}-from`} className="text-sm">

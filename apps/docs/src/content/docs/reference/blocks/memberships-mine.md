@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [memberships](/packs/memberships/screens/) |
 | Add it | `cos add memberships-mine` |
 | Files | `mine.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [web-account-subscriptions](/reference/blocks/web-account-subscriptions/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [web-account-subscriptions](/reference/blocks/web-account-subscriptions/), [ui-select](/reference/blocks/ui-select/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-memberships` |
 
 ## Operations it calls

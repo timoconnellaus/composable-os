@@ -9,6 +9,13 @@ import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { Label } from "../ui-label/label.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
 
 type Hooks = Pick<BookingsHooks, "useDay" | "useBookFor" | "useFindPeople">;
 
@@ -118,19 +125,18 @@ export function Desk({
         }}
       >
         <Label htmlFor="desk-class">Class</Label>
-        <select
-          id="desk-class"
-          value={classId}
-          onChange={(event) => setClassId(event.target.value)}
-          required
-        >
-          <option value="">Choose a class</option>
-          {open.map((klass) => (
-            <option key={klass.id} value={klass.id}>
-              {klass.title ?? "Class"} · {classTime(klass)}
-            </option>
-          ))}
-        </select>
+        <Select value={classId} onValueChange={setClassId} required>
+          <SelectTrigger id="desk-class">
+            <SelectValue placeholder="Choose a class" />
+          </SelectTrigger>
+          <SelectContent>
+            {open.map((klass) => (
+              <SelectItem key={klass.id} value={klass.id}>
+                {klass.title ?? "Class"} · {classTime(klass)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <Label htmlFor="desk-find">Find someone on file</Label>
         <Input
           id="desk-find"

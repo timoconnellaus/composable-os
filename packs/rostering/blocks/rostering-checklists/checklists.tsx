@@ -21,6 +21,13 @@ import {
 } from "@composable-os/pack-rostering/client";
 import { type FormEvent, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
 
 type Hooks = Pick<RosteringHooks, "useMe" | "useChecklistRuns" | "useChecklistCorrect">;
 
@@ -123,19 +130,18 @@ export function ChecklistRuns({
         </label>
         <label className="grid gap-1" htmlFor={`${id}-tpl`}>
           <span>Checklist</span>
-          <select
-            id={`${id}-tpl`}
-            className="rounded-md border px-2 py-1"
-            value={template}
-            onChange={(e) => setTemplate(e.target.value)}
-          >
-            <option value="">Every checklist</option>
-            {[...templates].map(([tid, name]) => (
-              <option key={tid} value={tid}>
-                {name}
-              </option>
-            ))}
-          </select>
+          <Select value={template} onValueChange={setTemplate} none="Every checklist">
+            <SelectTrigger id={`${id}-tpl`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {[...templates].map(([tid, name]) => (
+                <SelectItem key={tid} value={tid}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </label>
         <Button type="submit" variant="outline">
           Show

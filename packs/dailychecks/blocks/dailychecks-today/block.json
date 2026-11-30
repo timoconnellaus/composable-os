@@ -9,7 +9,7 @@
     "x.dailychecks.done"
   ],
   "files": ["today.tsx", "LICENSE"],
-  "dependsOn": ["ui-button"],
+  "dependsOn": ["ui-button", "ui-select"],
   "packages": {
     "@composable-os/pack-dailychecks": "*"
   }

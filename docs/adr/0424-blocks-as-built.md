@@ -164,3 +164,40 @@ only for some operation names and review checks the rest of; nothing rests on it
 host refuses any call the block makes to a pack that is not installed, whatever it declares. In
 this repository the admin's and the pictures' builds resolve the sibling import to that pack's
 `blocks/` (`apps/app/pack-blocks-plugin.ts`).
+
+## Amended 2026-11-30 (issue #577): the base layer holds every shared part, generated
+
+The owner's direction: screens are built from shared parts, with no element or pattern written
+twice ([screen standards](../screen-standards.md)). A survey that day found the base layer held 4 of
+`packages/ui`'s 27 components, so a pack's block had no dropdown to import and 29 hand-written
+`<select>` had grown across the packs, the platform's web blocks and the app, in 13 stylings.
+
+- **`packages/ui` is the only source of the web base layer.** `blocks/web-base.mjs` names the
+  components that are in it (`COMPONENTS`) and writes each as `blocks/ui-<name>/`, pointing its
+  imports of `packages/ui` at the blocks beside it. A block's `dependsOn` and `packages` are read
+  from its imports, never kept by hand. `--check` (in `pnpm lint`) fails when a written file
+  differs, and on a `blocks/ui-*` folder the generator does not write: a base-layer block is never
+  written in `blocks/`. A component that imports one outside the base layer, or a package
+  `packages/ui` does not depend on, fails the generator.
+- **The dropdown is `ui-select`, the app's own select** (`packages/ui`'s, drawn with Radix), in
+  the app and in every block; the owner chose it over the browser's own. It is reached and used by
+  keyboard and read by a screen reader as a combobox with a list of options (U23), and its trigger
+  and options are at least 44px high at phone width and on a touch screen (U10).
+- **"No choice" is `none`.** Radix refuses an option with an empty value. A select given
+  `none="Nobody"` lists those words first, and its value is `""` while they are chosen: the way to
+  clear a choice, written once in the component. A choice that must be made has a placeholder
+  (`<SelectValue placeholder="Choose a plan" />`) and no `none`. The first is a local change to
+  shadcn's file (`UPSTREAMS.md`).
+- **The client template's look has what the parts need:** the `--popover` tokens (the list's
+  panel) and `tw-animate-css` (its opening), in `templates/client/apps/web/src/styles.css`.
+- **A client that already holds copies** is told by `cos upgrade` which copied blocks changed and
+  that they now depend on `ui-select`; `cos add ui-select` copies it and prints the packages to
+  install (`lucide-react`, `radix-ui`). Its own `styles.css` is never changed, so it adds the two
+  `--popover` values, their two `--color-popover*` lines and, for the opening, `tw-animate-css`
+  by hand: without the tokens the list is drawn with no background.
+
+Tests: `blocks/web-base.test.mjs` (the imports rewritten, `dependsOn` and `packages` read from
+them, a component outside the base layer refused, a stray `ui-*` folder found), and the e2e specs
+that choose from a block's select (`bookings`, `courses`, `memberships`, `my-account`,
+`agreement-blocks`, `import-export`, the last at phone width with the 44px check).
+

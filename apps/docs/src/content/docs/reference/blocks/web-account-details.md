@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | the base layer |
 | Add it | `cos add web-account-details` |
 | Files | `details.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-input](/reference/blocks/ui-input/), [ui-label](/reference/blocks/ui-label/), [web-account-email](/reference/blocks/web-account-email/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-input](/reference/blocks/ui-input/), [ui-label](/reference/blocks/ui-label/), [web-account-email](/reference/blocks/web-account-email/), [ui-select](/reference/blocks/ui-select/) |
 | Packages | `@composable-os/client` |
 
 ## Operations it calls

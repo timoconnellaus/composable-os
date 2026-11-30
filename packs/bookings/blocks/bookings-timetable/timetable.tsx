@@ -29,8 +29,15 @@ import {
   placesLabel,
   refusalMessage,
 } from "@composable-os/pack-bookings/client";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
 import { MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 
 /** The agreements hooks the inline step uses. */
@@ -62,6 +69,7 @@ export function Timetable({
   const people = family.data?.people ?? [];
   // Whose bookings are shown and made: the member's own unless they pick a child.
   const [personId, setPersonId] = useState<string | null>(null);
+  const forId = useId();
   const chosen = people.find((p) => p.personId === personId && !p.self);
   const mine = bookings.useMyBookings(chosen ? { personId: chosen.personId } : {});
   const [message, setMessage] = useState<string | null>(null);
@@ -76,23 +84,30 @@ export function Timetable({
   return (
     <section className="grid gap-4" aria-label="Timetable">
       {people.length > 1 ? (
-        <label className="grid gap-1 text-sm">
-          Booking for
-          <select
-            className="rounded-md border p-2"
+        <div className="grid gap-1 text-sm">
+          <label htmlFor={forId}>Booking for</label>
+          <Select
             value={chosen?.personId ?? ""}
-            onChange={(event) => {
-              setPersonId(event.target.value || null);
+            onValueChange={(value) => {
+              setPersonId(value || null);
               setMessage(null);
             }}
+            none="Me"
           >
-            {people.map((person) => (
-              <option key={person.personId} value={person.self ? "" : person.personId}>
-                {person.self ? "Me" : person.name}
-              </option>
-            ))}
-          </select>
-        </label>
+            <SelectTrigger id={forId}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {people
+                .filter((person) => !person.self)
+                .map((person) => (
+                  <SelectItem key={person.personId} value={person.personId}>
+                    {person.name}
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+        </div>
       ) : null}
       {message ? <p role="status">{message}</p> : null}
       {timetable.data.classes.length === 0 ? <p>No classes in these days.</p> : null}

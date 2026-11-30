@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [programs](/packs/programs/screens/) |
 | Add it | `cos add programs-builder` |
 | Files | `program-builder.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [ui-input](/reference/blocks/ui-input/), [ui-label](/reference/blocks/ui-label/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [ui-input](/reference/blocks/ui-input/), [ui-label](/reference/blocks/ui-label/), [ui-select](/reference/blocks/ui-select/) |
 | Packages | `@composable-os/pack-programs` |
 
 ## Operations it calls

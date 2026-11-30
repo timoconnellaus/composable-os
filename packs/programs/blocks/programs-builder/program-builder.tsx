@@ -32,6 +32,13 @@ import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { Label } from "../ui-label/label.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -365,20 +372,23 @@ function SessionCard({
           </div>
           <div className="grid gap-1">
             <Label>Day</Label>
-            <select
-              aria-label="Day"
-              className="h-9 rounded-md border px-2"
-              value={session.day}
-              onChange={(e) =>
-                change(layoutEdits.setSession(layout, at, { day: Number(e.target.value) }))
+            <Select
+              value={String(session.day)}
+              onValueChange={(value) =>
+                change(layoutEdits.setSession(layout, at, { day: Number(value) }))
               }
             >
-              {DAYS.map((d, i) => (
-                <option key={d} value={i + 1}>
-                  {d}
-                </option>
-              ))}
-            </select>
+              <SelectTrigger aria-label="Day">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {DAYS.map((d, i) => (
+                  <SelectItem key={d} value={String(i + 1)}>
+                    {d}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="grid flex-1 gap-1">
             <Label>Focus</Label>
@@ -658,17 +668,20 @@ function ItemEditor({
           value={item.label}
           onChange={(e) => change(layoutEdits.setItemLabel(layout, at, e.target.value))}
         />
-        <select
-          aria-label="For"
-          className="h-8 rounded-md border px-2 text-sm"
+        <Select
           value={item.kind}
-          onChange={(e) =>
-            change(layoutEdits.setItemKind(layout, at, e.target.value as Item["kind"]))
+          onValueChange={(value) =>
+            change(layoutEdits.setItemKind(layout, at, value as Item["kind"]))
           }
         >
-          <option value="all">For everyone</option>
-          <option value="levels">With levels</option>
-        </select>
+          <SelectTrigger aria-label="For" size="sm">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">For everyone</SelectItem>
+            <SelectItem value="levels">With levels</SelectItem>
+          </SelectContent>
+        </Select>
         <Button size="xs" variant="ghost" disabled={index === 0} onClick={() => moveTo(index - 1)}>
           Up
         </Button>
@@ -782,36 +795,46 @@ function LevelsEditor({
             title={levelLabel(level)}
           >
             <div className="flex flex-wrap items-center gap-2">
-              <select
-                aria-label="Level"
-                className="h-8 rounded-md border px-2 text-sm"
-                value={level.level}
-                onChange={(e) =>
-                  change(layoutEdits.setLevelNumber(layout, levelAt, Number(e.target.value)))
+              <Select
+                value={String(level.level)}
+                onValueChange={(value) =>
+                  change(layoutEdits.setLevelNumber(layout, levelAt, Number(value)))
                 }
               >
-                {[1, 2, 3, 4, 5].map((n) => (
-                  <option key={n} value={n} disabled={n !== level.level && used.has(n)}>
-                    Level {n}
-                  </option>
-                ))}
-              </select>
-              <select
-                aria-label="Done as"
-                className="h-8 rounded-md border px-2 text-sm"
+                <SelectTrigger aria-label="Level" size="sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <SelectItem
+                      key={n}
+                      value={String(n)}
+                      disabled={n !== level.level && used.has(n)}
+                    >
+                      Level {n}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Select
                 value={level.mode}
-                onChange={(e) =>
-                  change(layoutEdits.setLevelMode(layout, levelAt, e.target.value as Level["mode"]))
+                onValueChange={(value) =>
+                  change(layoutEdits.setLevelMode(layout, levelAt, value as Level["mode"]))
                 }
               >
-                <option value="one">One exercise</option>
-                <option value="together" disabled={exercises.length < 2}>
-                  Together
-                </option>
-                <option value="alternatives" disabled={exercises.length < 2}>
-                  One of these
-                </option>
-              </select>
+                <SelectTrigger aria-label="Done as" size="sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="one">One exercise</SelectItem>
+                  <SelectItem value="together" disabled={exercises.length < 2}>
+                    Together
+                  </SelectItem>
+                  <SelectItem value="alternatives" disabled={exercises.length < 2}>
+                    One of these
+                  </SelectItem>
+                </SelectContent>
+              </Select>
               <Button
                 size="xs"
                 variant="ghost"
@@ -947,24 +970,27 @@ function SetsEditor({
           <tr key={s}>
             <td className="pr-2">{s + 1}</td>
             <td className="pr-2">
-              <select
-                aria-label={`Set ${s + 1} kind`}
-                className="h-8 rounded-md border px-1"
+              <Select
                 value={set.kind}
-                onChange={(e) =>
+                onValueChange={(value) =>
                   change(
                     layoutEdits.setSet(
                       layout,
                       { ...at, set: s },
-                      { kind: e.target.value as SetTarget["kind"] },
+                      { kind: value as SetTarget["kind"] },
                     ),
                   )
                 }
               >
-                <option value="reps">Reps</option>
-                <option value="time">Time</option>
-                <option value="hold">Hold</option>
-              </select>
+                <SelectTrigger aria-label={`Set ${s + 1} kind`} size="sm">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="reps">Reps</SelectItem>
+                  <SelectItem value="time">Time</SelectItem>
+                  <SelectItem value="hold">Hold</SelectItem>
+                </SelectContent>
+              </Select>
             </td>
             <td className="pr-2">
               {set.kind === "reps" ? (
@@ -1350,22 +1376,25 @@ function Assign({ programs, programId }: { programs: BuilderHooks; programId: st
         </div>
         <div className="grid gap-1">
           <Label htmlFor="assign-class">Or a class type</Label>
-          <select
-            id="assign-class"
-            className="h-9 rounded-md border px-2"
+          <Select
             value={classType}
-            onChange={(e) => {
-              setClassType(e.target.value);
+            onValueChange={(value) => {
+              setClassType(value);
               setPerson(null);
             }}
+            none="None"
           >
-            <option value="">None</option>
-            {(classTypes.data?.items ?? []).map((c) => (
-              <option key={c.id} value={c.id}>
-                {String(c.values.name ?? c.id)}
-              </option>
-            ))}
-          </select>
+            <SelectTrigger id="assign-class">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {(classTypes.data?.items ?? []).map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  {String(c.values.name ?? c.id)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="grid gap-1">
           <Label htmlFor="assign-start">Starts</Label>

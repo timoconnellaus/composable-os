@@ -15,7 +15,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { type APIRequestContext, type Browser, expect, type Page, test } from "@playwright/test";
-import { open, unique } from "./helpers.ts";
+import { choose, open, unique } from "./helpers.ts";
 import {
   addFakeResource,
   connectFake,
@@ -437,7 +437,7 @@ test("a parent sees their child's item and cancels the child's booking", async (
     const bookings = screen.locator("section[data-section='bookings.bookings']");
     await expect(bookings).toBeVisible({ timeout: 30_000 });
     // The family the section offers is the host's (me.family): the child, by name.
-    await bookings.getByLabel("Booking for").selectOption(child.id);
+    await choose(bookings.getByLabel("Booking for"), new RegExp(childName));
     await bookings.getByRole("button", { name: `Cancel ${klass.name}` }).click();
     await bookings.getByRole("button", { name: "Confirm cancel" }).click();
     await expect(bookings.getByRole("status")).toContainText(klass.name);

@@ -37,6 +37,13 @@ import {
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
 import { MySubscriptions } from "../web-account-subscriptions/subscriptions.tsx";
 
 type Hooks = Pick<
@@ -148,21 +155,20 @@ export function MyMemberships({
         {choosing === sub.id ? (
           <div className="grid max-w-sm gap-2">
             <label htmlFor={`change-plan-${sub.id}`}>Move to</label>
-            <select
-              id={`change-plan-${sub.id}`}
-              className="rounded-md border px-2 py-1"
-              value={planId}
-              onChange={(e) => setPlanId(e.target.value)}
-            >
-              <option value="">Choose a plan</option>
-              {(plans.data?.plans ?? [])
-                .filter((p) => p.id !== sub.planId)
-                .map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {`${p.title ?? ""}: ${formatPrice(p.price, plans.data?.currency)} a month`}
-                  </option>
-                ))}
-            </select>
+            <Select value={planId} onValueChange={setPlanId}>
+              <SelectTrigger id={`change-plan-${sub.id}`}>
+                <SelectValue placeholder="Choose a plan" />
+              </SelectTrigger>
+              <SelectContent>
+                {(plans.data?.plans ?? [])
+                  .filter((p) => p.id !== sub.planId)
+                  .map((p) => (
+                    <SelectItem key={p.id} value={p.id}>
+                      {`${p.title ?? ""}: ${formatPrice(p.price, plans.data?.currency)} a month`}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
             <p className="text-sm">
               A dearer plan starts now and the rest of this month is charged to your card; a cheaper
               one starts when this month ends.

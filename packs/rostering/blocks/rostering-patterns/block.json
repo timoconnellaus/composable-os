@@ -9,7 +9,7 @@
     "x.rostering.setPattern"
   ],
   "files": ["patterns.tsx", "LICENSE"],
-  "dependsOn": ["ui-button"],
+  "dependsOn": ["ui-button", "ui-select"],
   "packages": {
     "@composable-os/pack-rostering": "*"
   }

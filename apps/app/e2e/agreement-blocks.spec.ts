@@ -20,7 +20,7 @@ import {
   type Page,
   test,
 } from "@playwright/test";
-import { open, unique } from "./helpers.ts";
+import { choose, open, unique } from "./helpers.ts";
 import {
   addFakeResource,
   connectFake,
@@ -494,8 +494,9 @@ test("a parent agrees for their child on My agreements, and books the child a cl
     const consent = await publish(page, "guardian", ["booking"], { forWhom: "dependants" });
     const klass = await oneOff(page, 3 * HOUR);
     const parent = await newPerson(page, "parent");
+    const childName = unique("Child");
     const child = await op<{ id: string }>(page.request, "person.create", {
-      givenName: unique("Child"),
+      givenName: childName,
     });
     await givePass(page, child.id, 3);
     await op(page.request, "person.link.add", { guardianId: parent.id, dependantId: child.id });
@@ -522,7 +523,7 @@ test("a parent agrees for their child on My agreements, and books the child a cl
     // Then the child's booking goes through: the parent picks them on the timetable.
     await screen.goto(block("bookings-timetable", "Timetable"));
     const timetable = screen.getByRole("region", { name: "Timetable" });
-    await timetable.getByLabel("Booking for").selectOption(child.id);
+    await choose(timetable.getByLabel("Booking for"), new RegExp(childName));
     await timetable.getByRole("button", { name: `Book ${klass.name}` }).click();
     await expect(timetable.getByRole("status")).toContainText("Booked for");
     expect((await bookings(page, klass.id)).items.map((b) => b.values)).toEqual([

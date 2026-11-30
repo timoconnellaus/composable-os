@@ -6,6 +6,13 @@ import type { ProgramsHooks } from "@composable-os/pack-programs/client";
 import { useState } from "react";
 import { SessionView } from "../programs-session/session-view.tsx";
 import { Input } from "../ui-input/input.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
 
 export function ClassToday({
   programs,
@@ -30,18 +37,18 @@ export function ClassToday({
   return (
     <div className="grid gap-4" data-testid="class-today">
       <div className="flex flex-wrap gap-2">
-        <select
-          aria-label="Class"
-          className="h-9 rounded-md border px-2"
-          value={id}
-          onChange={(e) => setChosen(e.target.value)}
-        >
-          {(types.data?.items ?? []).map((t) => (
-            <option key={t.id} value={t.id}>
-              {String(t.values.name ?? t.id)}
-            </option>
-          ))}
-        </select>
+        <Select value={id} onValueChange={setChosen}>
+          <SelectTrigger aria-label="Class">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {(types.data?.items ?? []).map((t) => (
+              <SelectItem key={t.id} value={t.id}>
+                {String(t.values.name ?? t.id)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <Input
           aria-label="Date"
           type="date"

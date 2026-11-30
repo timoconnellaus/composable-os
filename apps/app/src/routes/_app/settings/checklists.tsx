@@ -11,6 +11,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/comp
 import { Checkbox } from "@composable-os/ui/components/checkbox";
 import { Input } from "@composable-os/ui/components/input";
 import { Label } from "@composable-os/ui/components/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@composable-os/ui/components/select";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Switch } from "@composable-os/ui/components/switch";
 import { Textarea } from "@composable-os/ui/components/textarea";
@@ -312,30 +319,24 @@ function ChecklistEditor({ id, onDone }: { id: string | null; onDone: () => void
                 </div>
                 <div className="grid gap-1">
                   <Label htmlFor="checklist-who">Who may do it</Label>
-                  <select
-                    id="checklist-who"
-                    data-testid="checklist-who"
-                    className="border-input h-9 rounded-md border bg-transparent px-2 text-sm"
-                    value={who}
-                    onChange={(e) => setWho(e.target.value)}
-                  >
-                    <option value="staff">Everyone on staff</option>
-                    {(choices.data?.roles ?? []).map((r) => (
-                      <option key={r.role} value={`role:${r.role}`}>
-                        {r.label}
-                      </option>
-                    ))}
-                    {(choices.data?.grants ?? []).map((g) => (
-                      <option key={g.permission} value={`grant:${g.permission}`}>
-                        Granted: {g.label}
-                      </option>
-                    ))}
-                    {who !== "staff" &&
-                    !choices.data?.roles.some((r) => `role:${r.role}` === who) &&
-                    !choices.data?.grants.some((g) => `grant:${g.permission}` === who) ? (
-                      <option value={who}>{who.replace(/^(role|grant):/, "")}</option>
-                    ) : null}
-                  </select>
+                  <Select value={who} onValueChange={setWho}>
+                    <SelectTrigger id="checklist-who" data-testid="checklist-who">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="staff">Everyone on staff</SelectItem>
+                      {(choices.data?.roles ?? []).map((r) => (
+                        <SelectItem key={r.role} value={`role:${r.role}`}>
+                          {r.label}
+                        </SelectItem>
+                      ))}
+                      {(choices.data?.grants ?? []).map((g) => (
+                        <SelectItem key={g.permission} value={`grant:${g.permission}`}>
+                          Granted: {g.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </div>
                 <p className="text-muted-foreground text-sm">
                   Each day it is due gets one checklist, on Today's checklists, from the start of

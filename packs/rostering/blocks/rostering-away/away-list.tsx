@@ -20,6 +20,13 @@ import {
 } from "@composable-os/pack-rostering/client";
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
 
 type Hooks = Pick<RosteringHooks, "useMe" | "useAwayList" | "useAwayFor" | "useBack" | "usePeople">;
 
@@ -208,20 +215,18 @@ export function TimeOff({
         <label htmlFor={`${id}-who`} className="text-sm">
           Who
         </label>
-        <select
-          id={`${id}-who`}
-          className="rounded-md border border-input px-2 py-1 text-sm"
-          value={account}
-          onChange={(e) => setAccount(e.target.value)}
-          required
-        >
-          <option value="">Choose…</option>
-          {(people.data?.people ?? []).map((p) => (
-            <option key={p.account} value={p.account}>
-              {p.name}
-            </option>
-          ))}
-        </select>
+        <Select value={account} onValueChange={setAccount} required>
+          <SelectTrigger id={`${id}-who`}>
+            <SelectValue placeholder="Choose…" />
+          </SelectTrigger>
+          <SelectContent>
+            {(people.data?.people ?? []).map((p) => (
+              <SelectItem key={p.account} value={p.account}>
+                {p.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <label htmlFor={`${id}-from`} className="text-sm">
           From
         </label>

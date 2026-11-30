@@ -7,6 +7,13 @@ import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { Label } from "../ui-label/label.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
 
 const MEASURES = [
   { value: "weight_reps", label: "Weight and reps" },
@@ -139,18 +146,18 @@ function ExerciseForm({
         </div>
         <div className="grid gap-1">
           <Label htmlFor="exercise-measure">Measured by</Label>
-          <select
-            id="exercise-measure"
-            className="h-9 rounded-md border px-2"
-            value={measure}
-            onChange={(e) => setMeasure(e.target.value)}
-          >
-            {MEASURES.map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.label}
-              </option>
-            ))}
-          </select>
+          <Select value={measure} onValueChange={setMeasure}>
+            <SelectTrigger id="exercise-measure">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {MEASURES.map((m) => (
+                <SelectItem key={m.value} value={m.value}>
+                  {m.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         {[
           ["Easier versions", easier, setEasier] as const,

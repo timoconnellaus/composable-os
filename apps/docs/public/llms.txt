@@ -305,6 +305,7 @@
 - [ui-card](https://docs.composableos.dev/reference/blocks/ui-card/)
 - [ui-input](https://docs.composableos.dev/reference/blocks/ui-input/)
 - [ui-label](https://docs.composableos.dev/reference/blocks/ui-label/)
+- [ui-select](https://docs.composableos.dev/reference/blocks/ui-select/)
 - [ui-utils](https://docs.composableos.dev/reference/blocks/ui-utils/)
 - [web-account-attention](https://docs.composableos.dev/reference/blocks/web-account-attention/): Needs your attention (stage 48), for the web: the top of My account.
 - [web-account-contact](https://docs.composableos.dev/reference/blocks/web-account-contact/): Contact preferences (stage 30, ADR 0675), for the web: each kind of message the signed-in customer may get, on each channel it goes by, and the same for each child they act for.

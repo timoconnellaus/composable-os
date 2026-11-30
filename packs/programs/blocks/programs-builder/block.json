@@ -17,7 +17,7 @@
     "x.programs.importText"
   ],
   "files": ["program-builder.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-card", "ui-input", "ui-label"],
+  "dependsOn": ["ui-button", "ui-card", "ui-input", "ui-label", "ui-select"],
   "packages": {
     "@composable-os/pack-programs": "*"
   }

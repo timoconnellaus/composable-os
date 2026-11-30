@@ -11,7 +11,7 @@
     "me.email.confirm"
   ],
   "files": ["details.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-input", "ui-label", "web-account-email"],
+  "dependsOn": ["ui-button", "ui-input", "ui-label", "web-account-email", "ui-select"],
   "packages": {
     "@composable-os/client": "*"
   }

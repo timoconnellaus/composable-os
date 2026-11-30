@@ -13,7 +13,7 @@ import {
   type Page,
   test,
 } from "@playwright/test";
-import { open, unique } from "./helpers.ts";
+import { choose, open, unique } from "./helpers.ts";
 import {
   addFakeResource,
   connectFake,
@@ -328,7 +328,7 @@ test("a member upgrades their plan on the web and holds the new plan once the pr
     object: "memberships.plan",
     values: { title: three, price: 30, uses: 3, per: "week", status: "on_sale" },
   });
-  const target = await op<{ id: string }>(page.request, "record.create", {
+  await op(page.request, "record.create", {
     object: "memberships.plan",
     values: { title: unlimited, price: 70, per: "week", status: "on_sale" },
   });
@@ -341,7 +341,7 @@ test("a member upgrades their plan on the web and holds the new plan once the pr
     );
     const mine = memberPage.getByRole("region", { name: "My memberships" });
     await mine.getByRole("button", { name: "Change plan" }).first().click();
-    await mine.getByLabel("Move to").selectOption(target.id);
+    await choose(mine.getByLabel("Move to"), new RegExp(unlimited));
     await mine.getByRole("button", { name: "Change plan" }).first().click();
     await expect(mine.getByRole("status")).toContainText("charged to your card");
     // The provider charged the rest of the month: the host gives the member the new plan.
