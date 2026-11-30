@@ -90,8 +90,7 @@ the assistant or by an MCP client, with a person publishing each. It requires no
 **In the admin's menu** the pack names no section of its own (ADR 1000). What staff read suggests
 the place `team` (the Procedures list and the screens Procedures, To read and Read status, with
 Sections as its set-up list); what customers read suggests `website` (Help pages, with Help topics
-as its set-up list). The admin's menu shows each suggested place as one section, named by the key's
-words, holding whatever suggests it.
+as its set-up list). Where they sit is the client's preset's (the gym's Team, and Website for help pages; a coach's To read), each place a few tabs over the routes that exist; with no preset, the menu has one place per suggested key. Its settings and set-up lists are edited in Settings → Your business, under the same place.
 
 ## Main flows
 

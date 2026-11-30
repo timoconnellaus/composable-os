@@ -39,7 +39,7 @@ It requires no other pack. A business with shifts and no classes uses it alone; 
 - **Pay period**: weekly, fortnightly or monthly. The host totals each person's hours and shifts
   in it, with the shifts as evidence, and a person with the pay permission locks, reopens and
   exports it.
-- **Checklist**: a template the business writes once (Settings → Checklists) and attaches to a
+- **Checklist**: a template the business writes once (Settings → Your business → Checklists) and attaches to a
   duty. Each of its shifts gets a run, which the shift's person ticks off; a done run never
   changes.
 - **The team role** (`rostering.team`): for someone with no other access (a cleaner): the roster,
@@ -75,8 +75,7 @@ The rules are platform behaviour, the screens and duties are the pack's:
 **In the admin's menu** the pack names no section of its own (ADR 1000): its screens (Roster, My
 shifts, Offers, My time off, My calendar, Patterns, Who may do what, Time off, Checklists, Pay) and
 its lists (duty shifts, duty series) suggest the place `team`, which its settings and its set-up
-list (Duties) are about too. The admin's menu shows each suggested place as one section, named by
-the key's words, holding whatever suggests it.
+list (Duties) are about too. Where they sit is the client's preset's (the gym's Team, and a coach's My shifts), each place a few tabs over the routes that exist; with no preset, the menu has one place per suggested key. Its settings and set-up lists are edited in Settings → Your business, under the same place.
 
 ## Main flows
 

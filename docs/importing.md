@@ -118,7 +118,7 @@ Example:
   ([ADR 0457](adr/0457-confirm-your-email-and-confirm-the-native-sign-in.md)).
 - For `--email`, your address is one an admin invited, or one you confirmed (your account menu,
   "Confirm your email"; an admin who signed up with a password must do this once), and the host's
-  sign-in mail is on (Settings → Users, "Send sign-in codes without review"). The host answers the
+  sign-in mail is on (Settings → People and access → Users and roles, "Send sign-in codes without review"). The host answers the
   same whoever asks, so if no code arrives, check these on the host.
 - Behind Cloudflare Access nothing else: the command calls `/api/v1/*` (the HTTP surface, already
   bypassed) and uploads to `POST /api/v1/media`, which takes a staff device token only
@@ -224,7 +224,7 @@ device token only.
 
 ### Students: how a row finds its person
 
-People are imported first, with the people CSV import (Settings → Import, `import.csv.*`), which
+People are imported first, with the people CSV import (the People list's Import, `import.csv.*`), which
 matches by email. The courses import then finds each row's student by its `email`, lowercased: the
 one person on the host with that address.
 
@@ -386,7 +386,7 @@ A CSV with a header row; its columns may come in any order, and extra ones are i
   sign-up `open` they can sign up; with `invite_only` or `buyers` they cannot unless invited.
   `--invite` invites each address (it needs the `users:manage` permission, as inviting does), which
   works under every setting. With the customer sign-in setting "anyone starting a subscription"
-  on (Settings → Users, ADR 0459) and the plan on sale, any address may get a code, people already
+  on (Settings → People and access → Users and roles, ADR 0459) and the plan on sale, any address may get a code, people already
   in the records included, so imported subscribers sign in without invites: on the plan itself, by
   the subscribe block's code step, which then shows them their offer, not the trial.
   Nothing is emailed: tell your people to sign in on the site with that address and continue their
@@ -447,7 +447,7 @@ A CSV with a header row; columns in any order, extra ones ignored. Each row is a
 ### What it does
 
 - **Staff come first.** Accounts are never made by an import (ADR 0455): invite each person on
-  Settings → Users first, with the role they should hold (a cleaner the rostered team role; a coach
+  Settings → People and access → Users and roles first, with the role they should hold (a cleaner the rostered team role; a coach
   the coach role and the Rostering grant). A row naming an address with no staff account stops the
   run, listed with its line, before anything is written.
 - **The host checks every row** in one call, against the roster as it stands and against the other
@@ -544,7 +544,7 @@ is never written over the first.
    and, for a CSV row, its line (`training.csv:7`).
 2. Signs you in for the run. Reads the host's bank and finds each training row's person: the one
    live Person with that email. A row whose address no person has (or more than one) is listed with
-   its line and left out: import the people first (Settings → Import), never by this command.
+   its line and left out: import the people first (the People list's Import), never by this command.
 3. Checks every record on the host as it would be written (`record.import` with `dryRun`), records
    not yet made standing in as placeholders, and reads every program's shorthand. A problem stops
    the run with nothing written. `--dry-run` stops here and says what would happen.

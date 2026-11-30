@@ -93,7 +93,7 @@ Keep `BETTER_AUTH_SECRET` safe and do not change it: it signs sessions.
 | `AI_KEY_DEEPSEEK` | With `deepseek-flash` | both Workers | those roles say "not configured" |
 | `TYPESAFE_API_KEY` | No | both Workers | the judge is off and nothing else changes |
 | `AI_KEY_ASSEMBLYAI` | No | both Workers | voice is off; text AI is unaffected |
-| `COS_AI_ADMIN_TOKEN` | No | crm-app, as `CLOUDFLARE_API_TOKEN` | Settings → AI shows instructions instead of its key form ([permissions](deploying.md#in-app-ai)) |
+| `COS_AI_ADMIN_TOKEN` | No | crm-app, as `CLOUDFLARE_API_TOKEN` | Settings → Platform → AI shows instructions instead of its key form ([permissions](deploying.md#in-app-ai)) |
 
 The deploy script passes each of these to the right Worker, so you do not need `wrangler secret put`.
 To change one later, edit the file and deploy again, or set it on both Workers:
@@ -139,7 +139,7 @@ account to sign up becomes the admin:
 1. Open the URL and create the first account.
 2. Walk through the setup wizard. Its AI step states what this deployment is set up for.
 3. Create a person and an organisation.
-4. Ask the assistant something. In Settings → AI, press Test on a role.
+4. Ask the assistant something. In Settings → Platform → AI, press Test on a role.
 5. Open System status and press Run workflow.
 
 ## 5. Update
@@ -150,7 +150,7 @@ set -a; source .env.deploy; set +a
 pnpm run deploy
 ```
 
-Settings → Updates does not offer updates to a deployment made from source.
+Settings → Platform → Updates does not offer updates to a deployment made from source.
 
 ## 6. Roll back
 

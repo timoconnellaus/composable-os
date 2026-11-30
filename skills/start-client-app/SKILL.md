@@ -161,16 +161,16 @@ a live host side by side in one account, `environments` in `product.ts`): each i
      then `wrangler deploy`. Built without it, a staging site binds to the live host.
 9. **A person then does, by hand:**
    - open the host's address `/setup` to create the first staff admin;
-   - connect an email-send connection (Settings → Integrations), then, as a human admin, in
-     Settings → Users choose it as the host's mail connection and turn on "Send sign-in codes
+   - connect an email-send connection (Settings → Platform → Integrations), then, as a human admin, in
+     Settings → People and access → Users and roles choose it as the host's mail connection and turn on "Send sign-in codes
      without review". Until then code requests (customers and staff) answer that sign-in is not
      set up. `cos deploy` does not do this, in any environment;
-   - choose who may sign in as a customer (Settings → Users): only invited people (the default),
+   - choose who may sign in as a customer (Settings → People and access → Users and roles): only invited people (the default),
      invited people and anyone who has bought (a business that sells to guests who should see their
      tickets later), or anyone; and, for a business selling a plan with a free trial, also anyone
      starting a subscription (a new visitor confirms their address with a code on the plan: pass
      the subscribe block `signIn`). `cos deploy` never sets it;
-   - invite staff (Settings → Users), with a pack role for a coach at the door;
+   - invite staff (Settings → People and access → Users and roles), with a pack role for a coach at the door;
    - for a custom hostname, `web.hostname` in `product.ts` (or `environments.<name>.web.hostname`)
      and its DNS;
    - the gatekeepers' secrets `cos deploy` named;

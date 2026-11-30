@@ -21,7 +21,7 @@ This skill is the order to do it in.
 1. **Check the host has what it needs:** the Programs pack in `product.ts`'s `packs` and
    installed, with Bookings, which it requires (`cos deploy` installs it with Programs); you are
    staff, signed in as yourself.
-2. **Import the people first** with the people CSV import (Settings → Import). The programs import
+2. **Import the people first** with the people CSV import (the People list's Import). The programs import
    finds each training row's person by email and never creates one. A row whose address no person
    has is listed with its line and left out.
 3. **Write the converter** from the old material to the folder:

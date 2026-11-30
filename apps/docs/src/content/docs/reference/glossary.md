@@ -128,7 +128,20 @@ they stay right for whoever opens them, whenever.
 
 A section or side-panel card that an extension declares on another object's record page: a view
 spec filtered to the records related to the one shown. A record tab is a section of the tab its
-**Tab key** names; a panel that names a tab key is a section of that tab instead of a card.
+**Settings sections**
+Settings in three parts (stage 79 step 11, ADR 1000 decision 7): **Your business** (the set-up of
+what the business runs on, grouped like the menu: each place's packs' settings and set-up lists,
+and core's own rules such as General, Agreements, Checklists and Order settings), **People and
+access** (users and roles, approval policy, devices, connected apps, support access) and
+**Platform** (for admins: Installed features, Automations, Trash, System status, AI, storage,
+updates). A person's own preferences are in the account menu.
+_Avoid_: Extensions (it is Installed features, in Platform), the settings grid
+
+### Tab key
+
+names; a panel that names a tab key is a section of that tab instead of a card.
+
+
 
 ### Trash
 
@@ -275,7 +288,7 @@ _Avoid_: template (stage 13's email templates, and a note kind's template), cann
 ### Inbox category
 
 One of an admin's list of names a **Conversation** is filed under (bookings, payments, an injury),
-set in Settings → Inbox; the inbox filters by it (ADR 0749).
+set in Settings → Your business → Inbox settings; the inbox filters by it (ADR 0749).
 _Avoid_: tag (that is a record's), note kind, label
 
 ### Note level
@@ -290,7 +303,7 @@ _Avoid_: private (a synced email's `private_to`, its owner's only), confidential
 ### Note kind
 
 The business's kinds of note (stage 56, ADR 0833): Note, Session note, Sensitive, From the client
-and its own, kept in Settings → Notes by `notes:manage`. Each has a template (labelled sections a
+and its own, kept in Settings → Your business → Notes by `notes:manage`. Each has a template (labelled sections a
 person fills in, which make the note's body), the level a note of it starts at and the lowest it
 may ever have, and later its files, retention and whether it is evidence. A retired kind is no
 longer offered and keeps its notes. Every note has one; a note written without one is a Note,
@@ -376,7 +389,7 @@ the real id; it never reaches other sessions or the UI.
 
 An MCP client (Claude Desktop, claude.ai, Claude Code, …) a user authorized over OAuth, with the
 scopes they granted (`read`, `write`, `admin`). It is also the MCP session that pending actions
-belong to. Users revoke their own in Settings → Connected apps; admins can revoke anyone's.
+belong to. Users revoke their own in Settings → People and access → Connected apps; admins can revoke anyone's.
 _Avoid_: integration (that is a gatekeeper), token, client (when you mean the authorization)
 
 ### Policy adjudicator
@@ -621,7 +634,7 @@ _Avoid_: workflow, state hook
 
 ### Base currency
 
-The deployment's one currency (Settings → General). Currency fields without their own currency
+The deployment's one currency (Settings → Your business → General). Currency fields without their own currency
 show in it. Changing it relabels amounts; there is no FX.
 
 ### Seed record
@@ -762,7 +775,7 @@ One connected gatekeeper account: **personal** (a user's own; only that user's a
 or **org** (set up by an admin, e.g. a shared inbox or the company Slack; everyone's actors use it).
 It has an owner, a sharing level, a status (connecting, active, expired, error, disconnected) and
 its bound **resources** (a mailbox, a calendar, a Drive folder, a Slack workspace, a webhook
-endpoint), each served by one gatekeeper facet. Settings → Integrations manages them.
+endpoint), each served by one gatekeeper facet. Settings → Platform → Integrations manages them.
 _Avoid_: connected app (that is an MCP client), account (the provider's side)
 
 ### Integration host
@@ -930,7 +943,7 @@ The deploy-time choice of how a Principal is resolved: `better-auth` (default) o
 
 ### Assistant
 
-The in-app AI, named "Assistant" by default and renamed in Settings → General (`assistantName`;
+The in-app AI, named "Assistant" by default and renamed in Settings → Your business → General (`assistantName`;
 never "Claude"). Each person has one, with one **thread**. Its front agent answers with the
 `assistant.core` model role and acts as actor `assistant` for the signed-in person, as an MCP
 client of our own MCP server (the same tools, gate, change sets and simulation as an external
@@ -1083,7 +1096,7 @@ provider + model in the model registry. Code asks for a role, never a model.
 
 The core table (`packages/core/src/ai/roles.ts`) that resolves each model role to
 `{ provider, model, params, fallback }` through three layers: shipped defaults (every text role on
-Workers AI, the speech roles on AssemblyAI), deploy config (`AI_MODEL_ROLES`) and admin overrides (Settings → AI, stored in
+Workers AI, the speech roles on AssemblyAI), deploy config (`AI_MODEL_ROLES`) and admin overrides (Settings → Platform → AI, stored in
 `core_settings`, settings only). Each role declares the capabilities it needs (tool use, JSON
 output, context size, vision, embeddings); the registry rejects a model that lacks one. "JSON
 output" is met by JSON mode (`json_object`) or a JSON schema; no role sends a schema yet
@@ -1118,7 +1131,7 @@ _Avoid_: judge (that is the Jev seam)
 TypeSafe AI's decision model, the judge's provider, pinned to one version in code
 (`JEV_MODEL`). It never writes text or acts. Reached through AI Gateway's custom provider
 `custom-typesafe`; its key is BYOK or the Worker secret `TYPESAFE_API_KEY`, which an admin can
-store from Settings → AI (on a hosted workspace through the control plane, ADR 0234). See
+store from Settings → Platform → AI (on a hosted workspace through the control plane, ADR 0234). See
 `docs/jev.md`.
 
 ### Placement
@@ -1128,7 +1141,7 @@ A named place in the code that asks the judge (`authoring.intent`, `adjudicator.
 questions, thresholds, timeout and fail mode (open: carry on and say it was not checked; closed:
 the safe outcome, such as escalating). Code asks for a placement, never a model. A placement that
 sends record content is off by default; a deployment turns it on with the `JUDGE_PLACEMENTS` var,
-and admins switch placements in Settings → AI's Judge section (`judge.update`, human admins only;
+and admins switch placements in Settings → Platform → AI's Judge section (`judge.update`, human admins only;
 ADR 0232), which also shows each placement's **judge spend**: calls and input tokens counted in
 `core_judge_usage` by a statement in the batch the placement already writes (ADR 0234).
 _Avoid_: check (too general), hook
@@ -1182,7 +1195,7 @@ _Avoid_: build, artifact (for the bundle as a whole), package
 ### Channel
 
 Which releases a deployment is offered: **stable** (`X.Y.Z` only) or **beta** (also `X.Y.Z-beta.N`).
-Set in Settings → Updates. See ADR 0161.
+Set in Settings → Platform → Updates. See ADR 0161.
 
 ### Location
 
@@ -1198,7 +1211,7 @@ _Avoid_: site (a site is a client app), branch (except in trades), the location 
 ### Main location
 
 The first location, made by migration 1390 from the organisation's name and zone. Its zone is the
-organisation's (pay periods and the books) and changes only with it, in Settings → General. The
+organisation's (pay periods and the books) and changes only with it, in Settings → Your business → General. The
 reconciler fills it into records that existed before their object became located.
 
 ### Located
@@ -1228,7 +1241,7 @@ secrets or inputs. A **blocker** refuses the update and says what to do. See ADR
 
 ### Self-updater
 
-Settings → Updates: a deployment updating itself from GitHub Releases with an optional scoped API
+Settings → Platform → Updates: a deployment updating itself from GitHub Releases with an optional scoped API
 token (`COS_UPDATE_TOKEN`). It runs the same procedure as `cos upgrade`: pause automations, take a D1
 Time Travel bookmark, migrate, switch all Workers together, smoke-check, resume; **rollback**
 redeploys the previous bundle and restores the bookmark. See ADR 0054 and ADR 0164.
@@ -1515,7 +1528,7 @@ _Avoid_: built-in AI, credits
 
 ### Own key (hosted BYOK)
 
-On a hosted deployment, a provider key the customer adds in Settings → AI. The control plane sets
+On a hosted deployment, a provider key the customer adds in Settings → Platform → AI. The control plane sets
 it as a secret on the tenant's Workers over the signed **deployment channel** (ADR 0250); calls
 with it go directly to the provider (or through the customer's own AI Gateway, if connected),
 never through the platform gateway. Shown in the workspace's usage, never billed, never in D1.
@@ -1529,7 +1542,7 @@ wakes it. *Suspended*: traffic stopped for billing or pending deletion; data kep
 ### Support grant
 
 Time-limited access for our staff to a hosted deployment, requested in the admin console and
-approved by the customer's admin in Settings → Support access (ADR 0212). It acts through a
+approved by the customer's admin in Settings → People and access → Support access (ADR 0212). It acts through a
 dedicated **support user**, never as the customer.
 _Avoid_: impersonation
 
@@ -1608,9 +1621,10 @@ A shipped pack's staff screen in the product's admin (stage 47, ADR 0660): one o
 declared in its manifest (`screens`: a label, the block and export, the place it suggests, the
 tools that gate it, and optionally the record whose page shows it as a tab),
 built into the admin and shown to whoever could call every tool in its gate (`screens.mine`).
-Runtime extensions declare none. A fixed-role account's admin shows its screens and nothing else;
-a record's link (a notice's) opens the record screen it is listed on that object, if any (ADR
-0708: a procedure's reader, a class's list).
+Runtime extensions declare none. A fixed-role account's admin shows its places (`places.mine`),
+holding only the screens and core pages it may open and no record list; a record's link (a
+notice's) opens the record screen it is listed on that object, if any (ADR 0708: a procedure's
+reader, a class's list).
 _Avoid_: page (an admin page is the host's own), view (a view is a saved spec), app screen (the
 app's screens are native blocks, not declared screens)
 
@@ -2059,7 +2073,7 @@ _Avoid_: opt-out, unsubscribe
 
 One declared kind of routine message (`bookings.reminder`, or a host kind `core.<name>`), with its
 messages and the channels it may go on: what an admin turns on or off, and whose text and push they
-switch on, in Settings → Routine email.
+switch on, in Settings → Your business → Routine email.
 
 ### Journey
 
@@ -2306,15 +2320,30 @@ _Avoid_: absence, missed class
 
 (the fixed role)
 
-One pack role, `coach`, that Bookings and Programs each give a part of (ADR 0990: a pack role is
-named by its key; stored as `bookings.coach` or `programs.coach`, either names it). An account holds
-one pack role (ADR 0436); a coach gets the part of each installed pack, each held to its own limits.
-Bookings' part: the day's classes, a class list and ticking names, today's only; no money, no other
-people, no booking or cancelling. Programs' part (ADR 0889): a coach's own clients, the People an
-active assignment names them coach of: their assignments and sessions, logging and marking for them,
-their history and progress; nobody else's, no programs, no assigning. With one pack installed, its
-part alone. A coach who also works the desk is granted the **Desk permission** on top (ADR 0600).
-Who a client's coach is, is the assignment's `coach`, the object's **team**.
+One pack role, `coach`, that Bookings, Programs and Rostering each give a part of (ADR 0990: a pack
+role is named by its key; stored as `bookings.coach`, `programs.coach` or `rostering.coach`, any
+names it). An account holds one pack role (ADR 0436); a coach gets the part of each installed pack,
+each held to its own limits (stage 79 step 12, the owner's decisions of 2026-11-30). Bookings'
+part: the whole timetable and every class's list, ticking names on today's classes only, booking
+someone in, and anyone by name with the **basics**; no cancelling, moving or money. Programs' part
+(ADRs 0889, 1001): a coach's own clients, the People an active assignment names them coach of:
+their sessions, logging and marking for them, their history and progress; making client programs,
+changing, publishing and assigning those they made or that a client they look after has, and
+adding to the exercise bank; never a class program, another coach's or changing the bank.
+Rostering's part: their own shifts. Their menu is the preset's coach menu (the gym's Today,
+Classes, Members, Programs, My shifts, To read). With one pack installed, its part alone. A coach
+who also works the desk is granted the **Desk permission** on top (ADR 0600): cancelling, moving,
+giving a use back. Who a client's coach is, is the assignment's `coach`, the object's **team**.
+
+### Basics
+
+(of a Person)
+
+What a role that finds people by name reads of anyone (`people: "basics"`, stage 79 step 12):
+their name and email, what they hold (each pass or membership with its state and uses left, never
+a price) and their bookings (`person.find`, `person.basics`); their notes only for the People its
+holder looks after. Never their phone, address, payments, orders, agreements or history.
+_Avoid_: profile, summary (the person page's own)
 _Avoid_: two coach roles; "Bookings coach" or "Programs coach" as separate roles
 
 ### Pack role key
@@ -2882,7 +2911,7 @@ _Avoid_: shift (the plan, not what was worked), clock-in record, time spent
 (stage 45, built in step 4b: ADR 0650)
 
 A list of steps a business writes once (a close-down clean, opening up): a **template**, in
-Settings → Checklists, each step required or not and maybe asking for a note. A duty picks one
+Settings → Your business → Checklists, each step required or not and maybe asking for a note. A duty picks one
 (`checklist`). Each shift of it gets a **run**: the template's steps as they were when the run was
 made, ticked off by the shift's person from its start until 2 hours after its end. A **tick** is
 done (with a note where asked) or not done (with why). Someone who rosters may tick **on someone's
@@ -3238,7 +3267,7 @@ _Avoid_: VAT, GST, sales tax (names of particular taxes), surcharge (nothing is 
 (of an object for sale)
 
 The provider's product tax code an object declares (`txcd_…`, from Stripe's list), which a human
-admin may override per object in Settings → Orders. Which code fits is the company's call with
+admin may override per object in Settings → Your business → Order settings. Which code fits is the company's call with
 its accountant.
 _Avoid_: tax rate (the provider sets rates), tax class
 
@@ -3421,7 +3450,10 @@ do, on every operation; the role's limits bind only the calls the role allows (t
 records of its pack naming its holder, its "mine" reach, ADR 0755). It also reaches a
 shipped pack's tools open to every staff account (`anyStaff`, ADR 0652: Daily checklists' today
 and tick), whose host operation decides what it may do, and its own Today (`today.get`,
-`today.rows`, ADR 0874), each item gated by what the account could already call. The door role is
+`today.rows`, ADR 0874), each item gated by what the account could already call, its menu
+(`places.mine`) and what it may do (`access.mine`). A role a part of which declares it also finds
+people by name with their **basics**, and makes or changes some records itself under a limit
+(`writes`, ADR 1001: a coach's client programs and additions to the bank). The door role is
 Ticketing's.
 Stage 14a's roles and teams will extend it.
 _Avoid_: role (alone, it means admin, member or viewer), team, scope

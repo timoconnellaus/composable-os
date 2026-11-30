@@ -23,7 +23,7 @@ the format. This skill is the order to do it in.
 2. **Check the outline against two real programs** with the checklist in
    `docs/stages/42-courses.md` ("Before the first client's import"). List what does not fit (a
    quiz, a live class, nested sections) and get a decision on it before converting.
-3. **Import the people first** with the people CSV import (Settings → Import). The courses import
+3. **Import the people first** with the people CSV import (the People list's Import). The courses import
    finds each student by email and never creates a person. A row whose address no person has is
    listed and left out.
 4. **Write the converter** from the export to the folder:

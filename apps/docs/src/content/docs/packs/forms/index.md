@@ -80,10 +80,10 @@ It requires no other pack.
   opens is any but a staff form or an anonymous one; a form sent by a pack's link is a `links`
   form.
 - **The receipt is routine mail** (`receipt`), sent by the host once the pack's routine email is
-  turned on, naming the business (the name in Settings → Routine email): to the signed-in member's
+  turned on, naming the business (the name in Settings → Your business → Routine email): to the signed-in member's
   own address, whoever answered a personal link (a child's goes to the guardian who answered), or
   the address a visitor typed; never for answers entered by staff, kept as spam or sent
-  anonymously, at most three a day to one address and 200 a day for the organisation (Settings →
+  anonymously, at most three a day to one address and 200 a day for the organisation (Settings → Your business →
   Routine email). The form's "Send a receipt" turns it off.
 
 - **The page and the blocks hold no rule.** They draw every question kind, show a question that
@@ -109,8 +109,7 @@ It requires no other pack.
   a sibling subdomain, is refused.
 
 **In the admin's menu** the pack names no section of its own (ADR 1000): its lists, Forms and
-Submissions, suggest the place `website`, which its settings are about too. The admin's menu shows
-each suggested place as one section, named by the key's words, holding whatever suggests it.
+Submissions, suggest the place `website`, which its settings are about too. Where they sit is the client's preset's (the gym's Website), each place a few tabs over the routes that exist; with no preset, the menu has one place per suggested key. Its settings and set-up lists are edited in Settings → Your business, under the same place.
 
 ## Main flows
 

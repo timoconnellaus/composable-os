@@ -91,7 +91,9 @@ Read these before writing. They are the source of truth; this skill only gives t
    that are only ever seen on another record's page (Deals' participants). Set-up records are
    `navigation: "settings"`, with the `place` their list sits under in Settings. `settingsPlace`
    names the place your `settings` are about. `nav`, `navigation: "main"` and `navigationOrder`
-   are refused. Then `owner`; `views` for saved lists and boards; `recordTabs` and `recordPanels` to show your
+   are refused. Where a place sits is a client's **preset**'s (`docs/guides/presets.md`): for a
+   shipped pack a preset covers, add each new screen and list to that preset (or its `leaves`) in
+   the same change, or `packages/presets`' check fails. Then `owner`; `views` for saved lists and boards; `recordTabs` and `recordPanels` to show your
    records on another record's page: each record tab (and a record screen's `record`) names the
    `tab` it is a section of, a key packs share (U26, ADR 1000). On a person, join `overview`,
    `bookings`, `training`, `payments`, `messages` or `paperwork` (`RECORD_TAB_KEYS`); bring a new

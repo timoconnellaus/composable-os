@@ -20,7 +20,7 @@ for a person to approve it. Below, "the client" means the MCP client and the mod
 | Provisional IDs | A queued create gets a Provisional ID (`per_pending_…`) that the client can keep using in the same session. |
 | Rate limits | Per Connected app: about 120 requests and 30 changes per minute by default (approximate, per Cloudflare location; ADR 0091). |
 | Tokens | Access tokens last an hour, refresh tokens 30 days. |
-| Revocation | Settings → Connected apps. Revoking stops the app's access and refresh tokens on their next use. |
+| Revocation | Settings → People and access → Connected apps. Revoking stops the app's access and refresh tokens on their next use. |
 
 ### Tools
 
@@ -73,10 +73,10 @@ the MCP session. That has two consequences:
 
 From a fresh deployment to Claude doing CRM work, end to end. It takes about five minutes.
 
-1. **Find the MCP address.** In the CRM, open **Settings → Connected apps**. The **MCP server
+1. **Find the MCP address.** In the CRM, open **Settings → People and access → Connected apps**. The **MCP server
    address** box shows `https://<your-deployment>/mcp`; copy it.
 
-   `TODO(screenshot): Settings → Connected apps, MCP server address box (empty list)`
+   `TODO(screenshot): Settings → People and access → Connected apps, MCP server address box (empty list)`
 
 2. **Add the connector in Claude.** In Claude Desktop or claude.ai, open **Customize →
    Connectors**, choose **+ Add → Add custom connector**, name it `CRM` and paste the address.
@@ -106,7 +106,7 @@ From a fresh deployment to Claude doing CRM work, end to end. It takes about fiv
 
    `TODO(screenshot): Claude reply reporting a change pending approval`
 
-7. **Approve it.** In the CRM, the sidebar's **Approvals** item shows a count. Open it: the change
+7. **Approve it.** In the CRM, the menu entry holding **Approvals** (Today, as "Waiting for you", or the place a preset gives it) shows a count. Open it: the change
    set is listed under Claude's name with the reason Claude gave and a diff of what will change.
    Choose **Approve** (or untick items and approve some). Ask Claude to check with
    `approval_status`: the action is `applied`.
@@ -114,10 +114,10 @@ From a fresh deployment to Claude doing CRM work, end to end. It takes about fiv
    `TODO(screenshot): Approvals inbox with Claude's change set (desktop)`
    `TODO(screenshot): Approvals inbox on a phone`
 
-8. **See the connection.** **Settings → Connected apps** lists Claude with its scopes, when it
+8. **See the connection.** **Settings → People and access → Connected apps** lists Claude with its scopes, when it
    connected and when it was last used. **Revoke** disconnects it at once.
 
-   `TODO(screenshot): Settings → Connected apps with Claude listed`
+   `TODO(screenshot): Settings → People and access → Connected apps with Claude listed`
 
 The sections below give the details for each client and each step.
 
@@ -180,7 +180,7 @@ afterwards, paste the full callback URL from the address bar into the prompt. Wh
 working, `/mcp` marks the server as needing authentication: choose **Re-authenticate**.
 
 `claude mcp logout crm` drops Claude Code's tokens. To disconnect it from the CRM's side, revoke
-it in Settings → Connected apps.
+it in Settings → People and access → Connected apps.
 
 ## The consent step
 
@@ -210,7 +210,7 @@ for people only, whatever the scope.
 
 ## Pending approvals
 
-The approval policy (Settings → Approval policy) decides what the client may do without review.
+The approval policy (Settings → People and access → Approval policy) decides what the client may do without review.
 
 | Preset | MCP reads | Single-record writes | Bulk writes | Deletes and merges |
 | --- | --- | --- | --- | --- |
@@ -257,7 +257,7 @@ The server instructions tell the client model to say plainly that the change is 
 
 ### Approving
 
-People approve or reject in the **Approvals inbox** (`/approvals`; the sidebar item shows how
+People approve or reject in the **Approvals inbox** (`/approvals`; the menu entry holding it shows how
 many actions are waiting):
 
 - Each Change set shows the client app, its title, whose connection it came from, its counts and
@@ -308,7 +308,7 @@ npx @modelcontextprotocol/inspector
 
 In the Inspector, choose **Streamable HTTP**, enter `http://localhost:5173/mcp` (or
 `https://<your-deployment>/mcp`) and connect. Use the Inspector's OAuth flow to sign in. For the
-Cautious checks, set Settings → Approval policy to Cautious first.
+Cautious checks, set Settings → People and access → Approval policy to Cautious first.
 
 Connecting and OAuth:
 
@@ -347,12 +347,12 @@ Calls:
 - [ ] With a read-only connection (untick `write` at consent), a write fails with a scope error.
 - [ ] Rate limit: with `MCP_WRITE_RATE_LIMIT`'s `simple.limit` set low in `wrangler.jsonc` (e.g.
       `2`), the third write in a minute returns `rate_limited` with "Retry in Ns".
-- [ ] Revoke the app in Settings → Connected apps; the next Inspector call gets 401
+- [ ] Revoke the app in Settings → People and access → Connected apps; the next Inspector call gets 401
       `invalid_token` ("This app was disconnected. Connect it again."), and refreshing fails.
 
 In the CRM (with the Inspector's queued changes from the Cautious checks):
 
-- [ ] The sidebar's Approvals count matches the number of pending actions.
+- [ ] The Approvals count on its menu entry matches the number of pending actions.
 - [ ] `/approvals` lists the Inspector's Change set under its client name, with the reasons given
       and a readable diff per action; the person page of a record it touches shows a pending
       badge.
@@ -360,7 +360,7 @@ In the CRM (with the Inspector's queued changes from the Cautious checks):
       `per_pending_…` id, and the inbox says so; `approval_status` reports both `rejected`.
 - [ ] Approving a queued create: `approval_status` reports `applied` with `bindings` to the real
       id, and the Audit log links the request to the applied row.
-- [ ] Settings → Connected apps lists the Inspector with its scopes and a recent "last used".
+- [ ] Settings → People and access → Connected apps lists the Inspector with its scopes and a recent "last used".
 
 Record each run (date, deployment, Inspector version, pass/fail per line) in the release PR.
 

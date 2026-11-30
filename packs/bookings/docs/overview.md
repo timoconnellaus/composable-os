@@ -92,7 +92,7 @@ the host's operations and add no rules of their own.
   attended.
 - Messages are automations that email members through the `email-send` gatekeeper on what the
   host did, as [routine mail](/packs/bookings/messages/) an admin can turn off. A member's reply
-  goes to the reply address an admin sets on Settings → Routine email, if one is set.
+  goes to the reply address an admin sets on Settings → Your business → Routine email, if one is set.
 - **Feedback after a class** is routine mail too (`feedback`, a follow-up a member can stop with
   one tap): a few hours after a member is ticked as come (`feedbackMinutes`, 3 hours by default),
   when a Forms form answered by personal link is chosen (`feedbackForm`, its address), the host
@@ -105,8 +105,7 @@ the host's operations and add no rules of their own.
 **In the admin's menu** the pack names no section of its own (ADR 1000). Its lists (classes, series,
 bookings, appointments) and its screens (Front desk, Class list) suggest the place `bookings`, and
 its settings and set-up lists (class types, rooms, coaches, closures, services) are about the same
-place. The admin's menu shows each suggested place as one section, named by the key's words, holding
-whatever suggests it.
+place. Where they sit is the client's preset's (the gym's Classes), each place a few tabs over the routes that exist; with no preset, the menu has one place per suggested key. Its settings and set-up lists are edited in Settings → Your business, under the same place.
 
 **On a record page** the pack adds sections to tabs packs share (ADR 1000, U26): a person's
 bookings and appointments are sections of their `bookings` tab (beside Ticketing's tickets), and a

@@ -16,7 +16,7 @@ whole thing by hand. Design: [ADR 0007](adr/0007-integrations-are-gatekeepers.md
   `GatekeeperVendor` entrypoint) and runs one **integration host** Durable Object per connection.
 - **cos-app** proxies `https://<crm-origin>/gatekeeper/<name>/*` to the gatekeeper (OAuth
   redirects, connect pages, Pub/Sub and Graph pushes, webhooks) and serves `/connect/handoff`.
-- **Settings → Integrations**: admins enable gatekeepers; people connect personal connections,
+- **Settings → Platform → Integrations**: admins enable gatekeepers; people connect personal connections,
   admins org ones; resources are picked with the gatekeeper's own picker.
 
 ## Deploying a gatekeeper
@@ -31,7 +31,7 @@ whole thing by hand. Design: [ADR 0007](adr/0007-integrations-are-gatekeepers.md
    (for example `GATEKEEPER_EMAIL_SEND` → `cos-gatekeeper-email-send`), and deploy cos-runner.
 4. Set cos-runner's `APP_ORIGIN` var to the CRM's public origin (a fallback; the app passes the
    request's origin).
-5. In Settings → Integrations, an admin enables it. Until then nobody can connect it.
+5. In Settings → Platform → Integrations, an admin enables it. Until then nobody can connect it.
 
 Slack: the vendored `slack` gatekeeper and our `slack-post` share one Slack app (`CLIENT_ID`,
 `CLIENT_SECRET`); register both redirect URLs (`…/gatekeeper/slack/oauth`,

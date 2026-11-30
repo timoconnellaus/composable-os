@@ -14,7 +14,7 @@ which starts from this one's part 3: [`subscriptions-stripe-runbook.md`](subscri
 - A Stripe account in **test mode** (the toggle top right of the Stripe Dashboard). Never use live
   keys for this run.
 - A deployment of the CRM you can reach over https (Stripe sends webhooks to it), with the email
-  channel set in Settings → Notification delivery if you want to see the confirmation email.
+  channel set in the account menu's Notifications → Notification delivery if you want to see the confirmation email.
 - Wrangler logged in to the deployment's Cloudflare account.
 
 ## 1. Keys
@@ -46,9 +46,9 @@ which starts from this one's part 3: [`subscriptions-stripe-runbook.md`](subscri
    `wrangler secret put STRIPE_WEBHOOK_SECRET` (in `packages/gatekeeper-payments`).
 
 ## 3. Connect and set up
-1. As an admin, Settings → Integrations: enable **Payments**, create the org connection, add the
+1. As an admin, Settings → Platform → Integrations: enable **Payments**, create the org connection, add the
    resource **Payment account** → Stripe. **Check 1:** the connection is active with one resource.
-2. Settings → Orders: currency (the one your test prices are in), and under "Sites a buyer may
+2. Settings → Your business → Order settings: currency (the one your test prices are in), and under "Sites a buyer may
    come back to" the CRM's own origin (`https://<crm-origin>`) and any shop site.
 3. Make something sellable: an object that declares `sellable` (ADR 0435), which only a pack or
    the org's own extension may do (one written in the workspace is refused). For this run, copy
@@ -86,7 +86,7 @@ which starts from this one's part 3: [`subscriptions-stripe-runbook.md`](subscri
 
 ## 7. Expiry and a late payment
 1. Start another order and open its payment page, but do not pay. Wait for the order to expire (15
-   minutes by default; set a shorter time in Settings → Orders if allowed). Stripe's page lasts at
+   minutes by default; set a shorter time in Settings → Your business → Order settings if allowed). Stripe's page lasts at
    least 30 minutes, so it can still be paid.
 2. Pay on the Stripe page. **Check 11:** the order stays Expired, appears under Orders → Paid
    late, and admins get a notice. Honour it or refund it; it leaves the list.
