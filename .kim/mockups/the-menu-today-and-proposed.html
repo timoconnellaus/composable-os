@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The menu: today and proposed</title>
+<style>
+  :root { --ink:#16181d; --mute:#6b7280; --line:#e5e7eb; --bg:#f6f7f9; --card:#fff; --accent:#1f6f4a; --warn:#b45309; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:20px 24px 8px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  header p { margin:0; color:var(--mute); max-width:70ch; }
+  .roles { display:flex; gap:8px; padding:12px 24px; flex-wrap:wrap; }
+  .roles button { font:inherit; padding:6px 14px; border:1px solid var(--line); background:var(--card); border-radius:999px; cursor:pointer; }
+  .roles button[aria-pressed="true"] { background:var(--accent); color:#fff; border-color:var(--accent); }
+  main { display:grid; grid-template-columns:260px 260px 1fr; gap:20px; padding:8px 24px 32px; align-items:start; }
+  @media (max-width:900px) { main { grid-template-columns:1fr; } }
+  .col h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); margin:0 0 8px; }
+  .side { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px; }
+  .side .brand { font-weight:600; padding:6px 8px 10px; }
+  .side .grp { font-size:11px; color:var(--mute); padding:10px 8px 4px; text-transform:uppercase; letter-spacing:.05em; }
+  .side .it { padding:5px 8px; border-radius:6px; display:flex; justify-content:space-between; gap:8px; }
+  .side .it small { color:var(--mute); }
+  .side.new .it { padding:8px 10px; font-size:15px; cursor:pointer; }
+  .side.new .it:hover, .side.new .it.on { background:#eef5f1; }
+  .old { max-height:640px; overflow:auto; }
+  .old .it { color:#374151; font-size:13px; }
+  .count { color:var(--warn); font-weight:600; }
+  .place { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
+  .place h3 { margin:0 0 2px; font-size:17px; }
+  .place .what { color:var(--mute); margin:0 0 12px; }
+  .tabs { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:12px; }
+  .tabs span { border:1px solid var(--line); border-radius:6px; padding:4px 10px; background:#fafafa; }
+  .tabs span:first-child { background:#eef5f1; border-color:#cfe3d8; }
+  .from { font-size:13px; color:var(--mute); border-top:1px dashed var(--line); padding-top:10px; }
+  .from b { color:var(--ink); font-weight:600; }
+  .rule { margin-top:16px; background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:12px 14px; font-size:13px; }
+  .rule ol { margin:6px 0 0; padding-left:18px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>The menu: today, and what the model would give</h1>
+  <p>Left is the sidebar an admin gets on staging today. Middle is the proposed menu for the role you pick. Click a place to see what lives inside it and which of today's entries it absorbs.</p>
+</header>
+<div class="roles" data-name="role switch">
+  <button data-role="owner" aria-pressed="true">Owner</button>
+  <button data-role="coach" aria-pressed="false">Coach</button>
+</div>
+<main>
+  <div class="col">
+    <h2>Today on staging <span class="count">67 entries</span></h2>
+    <div class="side old" data-name="current sidebar" id="old"></div>
+  </div>
+  <div class="col">
+    <h2>Proposed <span class="count" id="n"></span></h2>
+    <div class="side new" data-name="proposed menu" id="new"></div>
+  </div>
+  <div class="col">
+    <h2>Inside the place</h2>
+    <div class="place" data-name="place detail" id="detail"></div>
+    <div class="rule" data-name="the model">
+      <b>The model, in four lines</b>
+      <ol>
+        <li>The menu lists <b>places</b>: what a person at this gym goes to find, in the gym's words.</li>
+        <li>Lists of record types live <b>inside</b> a place, as its tabs. They are never menu entries.</li>
+        <li>What the business offers and how it runs is <b>set up in Settings</b>, grouped by the same places.</li>
+        <li>The machinery (extensions, automations, system status) is an <b>admin corner</b> at the bottom of Settings.</li>
+      </ol>
+    </div>
+  </div>
+</main>
+<script>
+const OLD = [
+  ["", ["Home","Dashboards","Inbox","People","Organisations","Orders","Subscriptions","Tasks","Assistant","Automations","Approvals","Suggested contacts","Duplicates","Activity","Trash"]],
+  ["Extensions", ["Items","Events","Variants","Tickets","Shipments","Courses","Bundles","Enrolments","Course plans","Exercises","Programs","Assignments","Logged sets","Classes","Membership plans","Series","Memberships","Bookings","Pass types","Appointments","Passes","Forms","Duty shifts","Submissions","Duty series","Procedures","Help pages","Equipment","Faults","Posts"]],
+  ["Agreements", ["Sign at the desk"]],
+  ["Bookings", ["Front desk","Class list"]],
+  ["Checklists", ["Today's checklists","Checklist history"]],
+  ["Knowledge", ["Procedures","To read","Read status"]],
+  ["Programs", ["Exercise bank","Program builder"]],
+  ["Rostering", ["Roster","My shifts","Offers","My time off","My calendar","Patterns","Who may do what","Time off","Checklists","Pay"]],
+  ["", ["Settings","System status"]],
+];
+const P = {
+  today:   { label:"Today", what:"What is on and what needs you: today's classes, checklists to tick, tasks due, things waiting for your OK.", tabs:["Today","Tasks","Waiting for you"], from:"Home, Tasks, Approvals, Today's checklists, Sign at the desk" },
+  classes: { label:"Classes", what:"The timetable. Open a class to see who is booked and tick who came. Book someone in from here; with no staffed desk, the coach taking the class does this.", tabs:["Timetable","Appointments","Bookings"], from:"Classes, Series, Bookings, Appointments, Front desk, Class list" },
+  members: { label:"Members", what:"Everyone the gym knows, and what each holds: membership, passes, bookings, training.", tabs:["Everyone","Memberships","Passes","To review"], from:"People, Memberships, Passes, Suggested contacts, Duplicates, Activity" },
+  programs:{ label:"Programs", what:"Write programs from the exercise bank and give them to a class or a person.", tabs:["Programs","Exercise bank","Who has what"], from:"Programs, Exercises, Assignments, Logged sets, Exercise bank, Program builder" },
+  courses: { label:"Courses", what:"Online courses, their bundles and who is enrolled.", tabs:["Courses","Bundles","Students"], from:"Courses, Bundles, Enrolments, Course plans" },
+  events:  { label:"Events", what:"Camps, workshops and nights that sell tickets, and who is coming.", tabs:["Events","Tickets"], from:"Events, Tickets" },
+  shop:    { label:"Shop", what:"What the shop sells, what is in stock and what needs packing.", tabs:["To send","Items","Stock","Suppliers"], from:"Items, Variants, Shipments, Organisations (as Suppliers)" },
+  inbox:   { label:"Inbox", what:"Messages from members and the public.", tabs:["Mine","Unassigned","All"], from:"Inbox" },
+  money:   { label:"Payments", what:"What has been paid, what is overdue and which recurring payments are failing.", tabs:["Orders","Recurring","Overdue"], from:"Orders, Subscriptions" },
+  team:    { label:"Team", what:"Who is on when, time off, pay, and what staff need to read.", tabs:["Roster","Time off","Pay","Procedures"], from:"Roster, Offers, Time off, Patterns, Who may do what, Pay, Duty shifts, Duty series, Procedures, Read status, Checklist history" },
+  equip:   { label:"Equipment", what:"What the gym owns and looks after, and what has been reported broken.", tabs:["Equipment","Faults"], from:"Equipment, Faults" },
+  site:    { label:"Website", what:"What the gym publishes: posts, help pages and forms, and the answers that come back.", tabs:["Posts","Help pages","Forms","Answers"], from:"Posts, Help pages, Forms, Submissions" },
+  reports: { label:"Reports", what:"The numbers: bookings, memberships, sales, training.", tabs:["Overview","Bookings","Memberships","Sales"], from:"Dashboards" },
+  settings:{ label:"Settings", what:"Your business first (what you offer and your rules, grouped by the same places), then people and roles, then a Platform corner for admins.", tabs:["Your business","People and roles","Platform"], from:"Settings, Extensions, Automations, System status, Trash, Membership plans, Pass types, and the 13 set-up lists" },
+  mine:    { label:"My shifts", what:"Your shifts, shifts on offer, your time off and your calendar link.", tabs:["My shifts","On offer","My time off"], from:"My shifts, Offers, My time off, My calendar" },
+  read:    { label:"To read", what:"Procedures waiting for you to confirm, and the rest to look up.", tabs:["To read","All procedures"], from:"To read, Procedures" },
+};
+const ROLES = {
+  owner:["today","classes","members","programs","courses","events","shop","inbox","money","team","equip","site","reports","settings"],
+  coach:["today","classes","members","programs","mine","read"],
+};
+const old = document.getElementById("old");
+old.innerHTML = '<div class="brand">Ghetto Movement</div>' + OLD.map(([g,items]) =>
+  (g ? `<div class="grp">${g}</div>` : "") + items.map(i => `<div class="it">${i}</div>`).join("")).join("");
+let role = "owner", place = "today";
+function draw() {
+  const list = ROLES[role];
+  if (!list.includes(place)) place = list[0];
+  document.getElementById("n").textContent = list.length + " entries";
+  document.getElementById("new").innerHTML = '<div class="brand">Ghetto Movement</div>' +
+    list.map(k => `<div class="it ${k===place?"on":""}" data-k="${k}" data-name="menu ${P[k].label}">${P[k].label}</div>`).join("");
+  const p = P[place];
+  document.getElementById("detail").innerHTML =
+    `<h3>${p.label}</h3><p class="what">${p.what}</p><div class="tabs">${p.tabs.map(t=>`<span>${t}</span>`).join("")}</div>` +
+    `<div class="from"><b>Absorbs from today's sidebar:</b> ${p.from}</div>`;
+  document.querySelectorAll("#new .it").forEach(el => el.onclick = () => { place = el.dataset.k; draw(); });
+  document.querySelectorAll(".roles button").forEach(b => b.setAttribute("aria-pressed", b.dataset.role === role));
+}
+document.querySelectorAll(".roles button").forEach(b => b.onclick = () => { role = b.dataset.role; draw(); });
+draw();
+</script>
+</body>
+</html>

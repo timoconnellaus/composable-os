@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings: today and proposed</title>
+<style>
+  :root { --ink:#16181d; --mute:#6b7280; --line:#e5e7eb; --bg:#f6f7f9; --card:#fff; --accent:#1f6f4a; --warn:#b45309; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); padding:20px 24px 32px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  p.lead { margin:0 0 18px; color:var(--mute); max-width:72ch; }
+  .cols { display:grid; grid-template-columns:1fr 1.4fr; gap:24px; align-items:start; }
+  @media (max-width:900px) { .cols { grid-template-columns:1fr; } }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); margin:0 0 8px; }
+  .count { color:var(--warn); font-weight:600; }
+  .panel { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; }
+  .chips span { border:1px solid var(--line); border-radius:6px; padding:4px 9px; background:#fafafa; font-size:13px; }
+  .chips span.m { border-color:var(--warn); color:var(--warn); }
+  .sub { font-size:12px; color:var(--mute); margin:12px 0 6px; }
+  .sec { margin-bottom:16px; }
+  .sec h3 { margin:0 0 2px; font-size:15px; }
+  .sec p { margin:0 0 8px; color:var(--mute); font-size:13px; }
+  .rows { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:8px; }
+  .row { border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
+  .row b { display:block; font-size:14px; }
+  .row small { color:var(--mute); }
+  .sec.platform { border-top:1px dashed var(--line); padding-top:14px; }
+  .sec.platform h3 { color:var(--mute); }
+</style>
+</head>
+<body>
+<h1>Settings: today, and what the model would give</h1>
+<p class="lead">Third example. Set-up is grouped by the same places as the menu, so "how do I change the drop-in price" is answered by "it is about Classes". The machinery goes to one corner only admins see.</p>
+<div class="cols">
+  <div>
+    <h2>Today on staging <span class="count">28 cards + 13 set-up lists, no grouping</span></h2>
+    <div class="panel" data-name="current settings">
+      <div class="chips">
+        <span>General</span><span>Voice</span><span>Approval policy</span><span>Users and roles</span><span>Integrations</span><span>Notifications</span><span>What your assistant remembers</span><span>Agents</span><span>My routines</span><span>Connected apps</span><span class="m">Extensions</span><span>Assignment rules</span><span class="m">Automations</span><span>Duplicates</span><span>Agreements</span><span>Devices</span><span>Checklists</span><span>Notes</span><span>Orders</span><span>Inbox</span><span>Routine email</span><span class="m">Audit log</span><span class="m">Policy adjudicator</span><span class="m">AI</span><span class="m">Storage</span><span class="m">Updates</span><span>Plan</span><span>Support access</span>
+      </div>
+      <div class="sub">Set-up</div>
+      <div class="chips">
+        <span>Class types</span><span>Closures</span><span>Coaches</span><span>Rooms</span><span>Services</span><span>Categories</span><span>Progress</span><span>Themes</span><span>Help topics</span><span>Sections</span><span>Duties</span><span>Delivery options</span><span>Ticket types</span>
+      </div>
+      <div class="sub">Booking rules, drop-in price, pay period and the like are edited only under Extensions, one form per pack.</div>
+    </div>
+  </div>
+  <div>
+    <h2>Proposed <span class="count">3 sections, and your own preferences under your name</span></h2>
+    <div class="panel" data-name="proposed settings">
+      <div class="sec" data-name="your business">
+        <h3>Your business</h3>
+        <p>What you offer and your rules, grouped like the menu.</p>
+        <div class="rows">
+          <div class="row"><b>Classes</b><small>Class types, rooms, coaches, closures, private sessions, booking rules, drop-in price</small></div>
+          <div class="row"><b>Members</b><small>Membership plans, pass types, agreements and health forms, cooling-off, kinds of note</small></div>
+          <div class="row"><b>Programs</b><small>Nothing to set up yet</small></div>
+          <div class="row"><b>Courses</b><small>Categories, themes</small></div>
+          <div class="row"><b>Events</b><small>Ticket types, where buyers see tickets</small></div>
+          <div class="row"><b>Shop</b><small>Delivery options, your country</small></div>
+          <div class="row"><b>Payments</b><small>Currency, tax at checkout, late payments</small></div>
+          <div class="row"><b>Team</b><small>Duties, pay period, checklists, procedure sections</small></div>
+          <div class="row"><b>Website and email</b><small>Help topics, form limits, routine email, inbox categories</small></div>
+          <div class="row"><b>About the business</b><small>Name, timezone, logo</small></div>
+        </div>
+      </div>
+      <div class="sec" data-name="people and access">
+        <h3>People and access</h3>
+        <p>Who can sign in and what they see.</p>
+        <div class="rows">
+          <div class="row"><b>Staff and roles</b><small>Invite, roles, who is a coach</small></div>
+          <div class="row"><b>Devices</b><small>The gym's tablets</small></div>
+          <div class="row"><b>Connections</b><small>Stripe, email, calendar, connected apps</small></div>
+        </div>
+      </div>
+      <div class="sec platform" data-name="platform corner">
+        <h3>Platform (admins only)</h3>
+        <p>How the system runs. Most owners never open this.</p>
+        <div class="rows">
+          <div class="row"><b>What the assistant may do</b><small>Approval policy, agents, adjudicator, assignment rules</small></div>
+          <div class="row"><b>Automations</b><small>What runs on its own, and its history</small></div>
+          <div class="row"><b>Installed features</b><small>Today's "Extensions"</small></div>
+          <div class="row"><b>System</b><small>AI, storage, updates, plan, status, audit log, support access, trash, duplicates scan</small></div>
+        </div>
+      </div>
+    </div>
+      <h2 style="margin-top:20px">Your own preferences move to the account menu</h2>
+    <div class="panel" data-name="account menu" style="max-width:300px">
+      <div style="display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:8px"><div style="width:34px;height:34px;border-radius:50%;background:#dbe7e0;display:grid;place-items:center;font-weight:600">T</div><div><b>Tim</b><br><small style="color:var(--mute)">Owner</small></div></div>
+      <div style="padding:5px 0">Profile</div>
+      <div style="padding:5px 0">Notifications</div>
+      <div style="padding:5px 0">Your assistant <small style="color:var(--mute)">memory, voice, routines</small></div>
+      <div style="padding:5px 0">Theme</div>
+      <div style="padding:5px 0;border-top:1px solid var(--line);margin-top:6px">Sign out</div>
+    </div>
+    <p style="color:var(--mute);font-size:13px;max-width:60ch">Every staff member has this. A coach therefore has no Settings entry at all: nothing in Settings is theirs to change.</p>
+  </div>
+</div>
+</body>
+</html>

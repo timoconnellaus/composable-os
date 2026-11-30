@@ -5,6 +5,7 @@ website and in its app. They were agreed with the owner on 2026-11-30.
 
 - A finding about a screen cites the rule it breaks ("breaks U13").
 - A PR that adds or changes a screen names the rules it applies.
+- What a finished screen must have, by kind of screen, is in [screen-standards.md](screen-standards.md).
 - A finding no rule covers adds a rule: a PR to this file, with the owner's agreement. Rules are
   numbered in order and a number is never reused.
 
@@ -39,8 +40,10 @@ data model first, and a category made up for the menu makes them guess what is i
 by what a person goes to find, in the business's words, not a category invented for the menu.
 
 **Example:** a "Class types" entry beside "Classes" and "Bookings" breaks it; class types are set up
-in Settings and reached from Classes. "Memberships", not a made-up category like "Sell"; "Roster",
-not "Team".
+in Settings and reached from Classes. "Memberships", not a made-up category like "Sell". A place may
+hold several lists when a person can guess what is inside: "Team" holding the roster, time off, pay
+and what staff must read passes; equipment under "Team", or a made-up "Operations", breaks it (ADR
+0992).
 
 **Source:** task-based information architecture; Nielsen, match between system and the real world.
 
@@ -231,7 +234,8 @@ breaks it; so do "Desk" and "Plan" each meaning three things.
 ### U14. Never show the machinery
 
 **Rule:** no formulas, JSON, internal keys, "(computed: …)", "(untitled)" or raw minute counts on
-any screen.
+any screen, and none of the platform's own words for how it is built (extension, pack, object,
+operation, host) outside Settings → Platform.
 
 **Why:** the machinery means nothing to the person and makes the screen look unfinished.
 
@@ -239,7 +243,8 @@ any screen.
 number that needs converting.
 
 **Example:** a program's layout shown as JSON, or a time shown as "Local minute 758" instead of
-12:38 pm.
+12:38 pm. A menu section headed "Extensions" breaks it; the list of what is installed is "Installed
+features", in Settings → Platform (ADR 0992).
 
 **Source:** Nielsen, match between system and the real world; aesthetic and minimalist design.
 
@@ -247,16 +252,21 @@ number that needs converting.
 
 **Rule:** Settings opens with what the business runs on (class types, rooms, coaches, booking
 rules), in plain screens; platform plumbing (AI, MCP, storage, updates, system status) sits in an
-admin-only corner below.
+admin-only corner below. A person's own preferences are not in Settings: they are in the account
+menu under the person's name.
 
 **Why:** the owner goes to Settings to set up the business, and the plumbing is rarely touched and
 only by an admin.
 
-**Check:** Settings' first section is the business's own set-up; the plumbing is grouped below it
-and shown only to admins.
+**Check:** Settings has three sections in this order: Your business, People and access, Platform;
+the plumbing is in Platform and shown only to admins; notifications, the assistant's memory and
+voice, routines and theme are in the account menu; a role with nothing to change in Settings has no
+Settings entry.
 
 **Example:** Settings opens on Your business, grouped like the menu (Classes, Memberships,
-Programs…), with "Platform" (AI, connections, updates) at the bottom for admins.
+Programs…), with "Platform" (AI, connections, updates) at the bottom for admins. A pack's rules (a
+booking window, a drop-in price) edited only on a page that lists installed features break it; they
+belong in Your business under the place they are about (ADR 0992).
 
 **Source:** progressive disclosure.
 
@@ -415,3 +425,22 @@ option or a missing record from where you are (U4, U17) is still allowed: a new 
 while selling one doesn't break it.
 
 **Source:** progressive disclosure; role-based navigation.
+
+### U26. A record page's tabs are questions, not tables
+
+**Rule:** a record page has a few tabs, each a question a person asks about that record (what do
+they hold, what are they booked into, what have they paid), with the lists that answer it inside;
+never one tab per kind of record that mentions it.
+
+**Why:** a tab per table makes a person translate their question into the data model, the same
+fault U1 names in the menu, and every installed feature makes the page longer.
+
+**Check:** no two tabs have the same label; no tab exists only because a table points at this
+record; the first tab answers what a person most often opens the page to find out; installing a
+feature adds to an existing tab unless it brings a new question.
+
+**Example:** a member's page with Overview, Bookings, Training, Payments, Messages and Paperwork;
+its Overview shows what they hold, what is coming up and what needs sorting. Eighteen tabs, two of
+them "Memberships", breaks it (ADR 0992).
+
+**Source:** task-based information architecture; Nielsen, recognition rather than recall.

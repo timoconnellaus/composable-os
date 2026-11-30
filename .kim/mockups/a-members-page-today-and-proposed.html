@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A member's page: today and proposed</title>
+<style>
+  :root { --ink:#16181d; --mute:#6b7280; --line:#e5e7eb; --bg:#f6f7f9; --card:#fff; --accent:#1f6f4a; --warn:#b45309; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); padding:20px 24px 32px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  p.lead { margin:0 0 18px; color:var(--mute); max-width:72ch; }
+  h2 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); margin:22px 0 8px; }
+  .count { color:var(--warn); font-weight:600; }
+  .page { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px 18px; }
+  .who { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+  .av { width:40px; height:40px; border-radius:50%; background:#dbe7e0; display:grid; place-items:center; font-weight:600; }
+  .who b { font-size:17px; } .who small { color:var(--mute); display:block; }
+  .tabs { display:flex; flex-wrap:wrap; gap:4px; border-bottom:1px solid var(--line); padding-bottom:8px; }
+  .tabs span { padding:5px 10px; border-radius:6px; white-space:nowrap; }
+  .tabs.old span { background:#fafafa; border:1px solid var(--line); font-size:13px; }
+  .tabs.old span.dup { border-color:var(--warn); color:var(--warn); }
+  .tabs.new span { cursor:pointer; font-size:15px; }
+  .tabs.new span.on { background:#eef5f1; color:var(--accent); font-weight:600; }
+  .body { padding-top:14px; display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; }
+  .box { border:1px solid var(--line); border-radius:8px; padding:10px 12px; }
+  .box h3 { margin:0 0 6px; font-size:13px; color:var(--mute); font-weight:600; }
+  .box div { padding:2px 0; }
+  .from { margin-top:12px; font-size:13px; color:var(--mute); border-top:1px dashed var(--line); padding-top:10px; }
+  .from b { color:var(--ink); }
+</style>
+</head>
+<body>
+<h1>A member's page: today, and what the model would give</h1>
+<p class="lead">The same model, one level down: a tab is a question you ask about this person, not a table that mentions them. Click the proposed tabs.</p>
+
+<h2>Today on staging <span class="count">18 tabs, two called Memberships</span></h2>
+<div class="page" data-name="current member page">
+  <div class="who"><div class="av">MK</div><div><b>Mia Kovac</b><small>mia@example.com</small></div></div>
+  <div class="tabs old">
+    <span>Overview</span><span>Timeline</span><span>Tasks</span><span>History</span><span>Agreements</span><span>Conversations</span><span>Tickets</span><span>Bookings</span><span>Courses</span><span>Appointments</span><span>Lessons</span><span class="dup">Memberships</span><span>Passes</span><span>Training</span><span>Shipments</span><span>Form answers</span><span class="dup">Memberships</span><span>Programs</span>
+  </div>
+</div>
+
+<h2>Proposed <span class="count">6 tabs</span></h2>
+<div class="page" data-name="proposed member page">
+  <div class="who"><div class="av">MK</div><div><b>Mia Kovac</b><small>Member since March 2025 · Unlimited membership · next class Tue 6:00 Bodyweight</small></div></div>
+  <div class="tabs new" id="tabs"></div>
+  <div class="body" id="body"></div>
+  <div class="from" id="from"></div>
+</div>
+
+<script>
+const T = [
+  { k:"Overview", from:"Overview, Tasks, the Memberships screen, the side cards",
+    boxes:[["What she holds",["Unlimited membership, paid to 14 Dec","5-class pack: 2 left","Give a pass · Pause · Cancel"]],["Coming up",["Tue 6:00 Bodyweight","Thu 7:00 Mobility","Sat Handstand workshop (ticket)"]],["Needs attention",["Health form not signed","Task: call about private sessions"]]] },
+  { k:"Bookings", from:"Bookings, Appointments, Tickets",
+    boxes:[["Classes",["Tue 6:00 Bodyweight · booked","Mon 6:00 Bodyweight · came","Sat 9:00 Open gym · no-show"]],["Appointments",["Fri 2:00 Private session with Jo"]],["Event tickets",["Handstand workshop · 1 ticket"]]] },
+  { k:"Training", from:"Training, Programs (screen), Lessons, Courses, the Programs and Sessions side panels",
+    boxes:[["Programs",["Strength block 3 · week 2 of 6","Open her program"]],["Recent sessions",["Mon: Lower A · 14 sets logged","Thu: Upper A · 11 sets logged"]],["Courses",["Handstand basics · 6 of 10 lessons"]]] },
+  { k:"Payments", from:"Memberships, Passes, Shipments, the Subscriptions side card, her orders",
+    boxes:[["Recurring",["Unlimited membership · $45 a week · next 7 Dec"]],["Orders",["5-class pack · $90 · paid","Club hoodie · $65 · sent 21 Nov"]]] },
+  { k:"Messages", from:"Conversations, Timeline",
+    boxes:[["Conversations",["Re: pausing over January · open","Booking reminder · sent"]],["Notes and calls",["Note: shoulder injury, avoid overhead (Jo, 12 Nov)"]]] },
+  { k:"Paperwork", from:"Agreements, Form answers, History",
+    boxes:[["Agreements",["Waiver · signed 3 Mar 2025","Health form · due"]],["Form answers",["Class feedback · 18 Nov"]],["Changes to this page",["Phone changed by Jo · 2 Nov"]]] },
+];
+let on = 0;
+function draw() {
+  document.getElementById("tabs").innerHTML = T.map((t,i)=>`<span class="${i===on?"on":""}" data-i="${i}" data-name="tab ${t.k}">${t.k}</span>`).join("");
+  const t = T[on];
+  document.getElementById("body").innerHTML = t.boxes.map(([h,rows])=>`<div class="box"><h3>${h}</h3>${rows.map(r=>`<div>${r}</div>`).join("")}</div>`).join("");
+  document.getElementById("from").innerHTML = `<b>Absorbs from today's page:</b> ${t.from}`;
+  document.querySelectorAll("#tabs span").forEach(s => s.onclick = () => { on = +s.dataset.i; draw(); });
+}
+draw();
+</script>
+</body>
+</html>
