@@ -13,8 +13,9 @@ and [0990](../adr/0990-a-pack-role-is-named-by-its-key.md); the mockups in `.kim
 `packages/core/src/operations/today.ts`, `packages/sdk/src/contract.ts` (`ObjectSpec.navigation`,
 `ScreenSpec.nav`, `recordTabs`).
 
-Status: **proposed** (2026-11-30). The model is the owner's (ADR 1000, accepted). The build order
-and the questions at the end are not yet agreed; no step is built until they are.
+Status: **proposed** (2026-11-30). The model is the owner's (ADR 1000, accepted) and his answers on
+the coach and the first screen are in; the build order waits for his yes, and no step is built
+until then.
 
 ## Goal
 
@@ -45,6 +46,19 @@ per client, structure not; a pack offers and suggests; a record page's tabs are 
 in three sections with personal preferences in the account menu; "Installed features" for
 "Extensions"; the menu flat for now; the gym preset's 14 places for an owner and 6 for a coach; no
 front-desk menu for the first client.
+
+Decided the same day, in the interview on this spec:
+
+- **A coach is the fixed coach role** (ADR 0990): the host limits what they reach, and the
+  fixed-role shell shows the preset's coach menu.
+- **Under Members a coach finds anyone by name, with the basics** (what they hold, their
+  bookings). Training and notes show only for the people they look after (ADR 0889). No payments.
+  This is a new, reviewed reach on Person.
+- **In Programs a coach builds programs for their own clients and adds to the exercise bank.**
+  Class programs are the owner's.
+- **A coach sees the whole timetable**, and ticks who came only on today's classes.
+- **Today is always the first screen.** "Set as Home" goes; dashboards live in Reports. This
+  replaces stage 60 step 7.
 
 ## The design in one page
 
@@ -119,7 +133,12 @@ front-desk menu for the first client.
     Classes; "Installed features" is in Platform and "Extensions" appears nowhere else; a person's
     own preferences are in the account menu; a role with nothing in Settings has no Settings entry.
 12. **Step 12, the coach's menu.** A coach sees the preset's coach menu and nothing that refuses
-    them (U3), with the reach the owner decides (questions 1 to 4).
+    them (U3): Today; the whole timetable, ticking only today's classes, and booking someone in;
+    Members by name with the basics, and training and notes only for the people they look after;
+    Programs for their own clients and adding to the exercise bank, never a class program; their
+    own shifts; what they must read. The new reaches (Person by name, the timetable beyond today,
+    the builder and the bank for a coach) each get a dated ADR note and a test that the host
+    refuses what is outside them.
 13. **Step 13, a client's own words.** A client's label for a place or a tab replaces the preset's
     in its menu, palette and Settings, and not another client's.
 14. **Step 14, docs, pictures and the site.** `docs/architecture.md`, `CONTEXT.md` and the pack
@@ -157,7 +176,7 @@ step 3. Steps 6, 7 and 11 run in parallel after step 5.
 | 9 | Named record tabs, host | the extension contract, host |
 | 10 | Named record tabs, app | app |
 | 11 | Settings in three sections | app |
-| 12 | The coach's menu | app, host |
+| 12 | The coach's menu and its reach | app, host, the Bookings and Programs packs |
 | 13 | A client's own words for places and tabs | host, app |
 | 14 | Docs, pictures and the site | docs |
 
@@ -182,17 +201,6 @@ step 3. Steps 6, 7 and 11 run in parallel after step 5.
 - **A preset that lags a pack**: the completeness check is what stops a new screen landing
   unreviewed; it must not be loosened to get a build through.
 
-## Questions for the owner
-
-1. **What kind of account is a coach:** the fixed coach role with the coach menu, or a full staff
-   member with a trimmed menu?
-2. **Who a coach sees under Members:** anyone by name with the basics, everyone, only the people
-   they look after, or nobody?
-3. **What a coach does in Programs:** build programs for their own clients and add to the bank,
-   build anything, or only record training?
-4. **Whether a coach sees the whole timetable** or only today's classes.
-5. **Whether "Set as Home" survives** Today becoming the first screen.
-
 ## Status
 
 Proposed. Each build step changes its own line here (CONTRIBUTING.md, Working in parallel).
@@ -211,7 +219,7 @@ Proposed. Each build step changes its own line here (CONTRIBUTING.md, Working in
 
 - **Step 7** — not built — needs: step 5 — Search over places
 
-- **Step 8** — not built — needs: an owner decision — Today as the first screen
+- **Step 8** — not built — Today as the first screen
 
 - **Step 9** — not built — needs: step 3 — Named record tabs, host
 
@@ -219,7 +227,7 @@ Proposed. Each build step changes its own line here (CONTRIBUTING.md, Working in
 
 - **Step 11** — not built — needs: step 2, step 5 — Settings in three sections
 
-- **Step 12** — not built — needs: step 5, step 8, an owner decision — The coach's menu
+- **Step 12** — not built — needs: step 5, step 8 — The coach's menu
 
 - **Step 13** — not built — needs: step 5, an owner decision — A client's own words for places and tabs
 

@@ -244,4 +244,4 @@ the same places ([ADR 1000](adr/1000-places-and-presets-how-a-business-sees-the-
 
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
-| 79 | Places and presets | A place key on what a pack offers; the `gym` and `crm` presets and their build check; `COS_PRESET`; `places.mine`; the sidebar, search, Today, named record tabs, Settings in three sections and the coach's menu from it ([spec](stages/79-places-and-presets.md)) | proposed (2026-11-30); the model is agreed (ADR 1000), the build order and five questions are not |
+| 79 | Places and presets | A place key on what a pack offers; the `gym` and `crm` presets and their build check; `COS_PRESET`; `places.mine`; the sidebar, search, Today, named record tabs, Settings in three sections and the coach's menu from it ([spec](stages/79-places-and-presets.md)) | proposed (2026-11-30); the model (ADR 1000) and the coach's reach are agreed, the build order waits for the owner's yes |
