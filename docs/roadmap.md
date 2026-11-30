@@ -277,3 +277,14 @@ on phone and tablet ([ADR 1030](adr/1030-live-updates-screens-and-the-live-sessi
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
 | 83 | The live session, the TV and the app | Live updates as a platform feature (one room per client, tickets granted by reads, no data on the socket, polling fallback); changing one client's session mid-session with a guard; the semi-private class from the class booking; screens as enrolled devices showing only what staff set, a general Screens pack with sandboxed slides, views from Programs and Bookings, the Android TV shell in the template; the coach's screens, chat and TV control in the one app, tablet layouts; tried over ADB, then TestFlight on the owner's Apple account for now ([spec](stages/83-live-session-tv-and-app.md)) | spec proposed |
+## Stage 84: what you sell
+
+Everything a customer buys is made in one editor, set-up on the left and the buyer's real page on
+the right, put on sale by one action that first says what is missing; a client's brand themes what
+buyers see, and hosted buying pages serve a client's own website
+([ADR 1040](adr/1040-a-thing-sold-is-made-in-one-editor-with-the-real-block-as-its-preview.md) and
+[ADR 1041](adr/1041-a-clients-brand-and-the-pages-it-hosts-for-buyers.md), proposed).
+
+| # | Stage | Scope | Status |
+| --- | --- | --- | --- |
+| 84 | What you sell | The sell editor as a shared part a pack declares (sections, typed rows in place, drafts saved as typed); the real customer block as a live preview; readiness as a host rule behind "Put on sale"; an event's place as a location or somewhere else; editors for events, shop items (with the shop's web blocks), plans, passes, courses and drop-ins; a client's brand (logo, colour, font, corners) made safe by the host and reaching blocks, mail and the staff app's accent; hosted buying pages on the client's address, then an embed ([spec](stages/84-what-you-sell.md)) | spec proposed |
