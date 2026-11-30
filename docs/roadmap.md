@@ -245,3 +245,14 @@ the same places ([ADR 1000](adr/1000-places-and-presets-how-a-business-sees-the-
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
 | 79 | Places and presets | A place key on what a pack offers; the `gym` and `crm` presets and their build check; `COS_PRESET`; `places.mine`; the sidebar, search, Today, named record tabs, Settings in three sections and the coach's menu from it ([spec](stages/79-places-and-presets.md)) | spec agreed (owner, 2026-11-30); not built |
+
+## Stage 81: products
+
+A product is what a business runs (its packs, its menu, its words), built once and used by every
+client of its kind; a client is a product plus additions that only add; a client that needs to
+take away or rename is bespoke, with a product of its own in its own repository. What is deployed
+is renamed the host ([ADR 1002](adr/1002-products-built-once-added-to-or-bespoke.md), proposed).
+
+| # | Stage | Scope | Status |
+| --- | --- | --- | --- |
+| 81 | Products | The host (today's product renamed); `gym` and `crm` as products holding packs and menu; `COS_PRODUCT` and `COS_ADDITIONS` in place of `COS_PACKS` and `COS_PRESET`; a product's change reaching every client at the next release; the first client moved with nothing it sees changing; a bespoke product in a client's repository, on its own account and on the shared host ([spec](stages/81-products.md)) | spec proposed |
