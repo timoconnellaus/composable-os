@@ -26,7 +26,12 @@ const PLACES: Place[] = [
         parts: [part("shop.shipment@toPack", "/x/shop.shipment?view=vw_x_shop_toPack")],
         keywords: [],
       },
-      { key: "shop.item", label: "Items", parts: [part("shop.item", "/x/shop.item")], keywords: [] },
+      {
+        key: "shop.item",
+        label: "Items",
+        parts: [part("shop.item", "/x/shop.item")],
+        keywords: [],
+      },
       {
         key: "shop.variant@stock",
         label: "Stock",
