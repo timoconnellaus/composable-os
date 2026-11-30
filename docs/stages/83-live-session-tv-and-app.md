@@ -2,7 +2,7 @@
 
 Read first: [`AGENTS.md`](../../AGENTS.md), ADR
 [1030](../adr/1030-live-updates-screens-and-the-live-session.md) (the decisions this stage builds,
-proposed), ADRs [0403](../adr/0403-http-surface-and-typed-client.md) (the typed client; realtime
+accepted), ADRs [0403](../adr/0403-http-surface-and-typed-client.md) (the typed client; realtime
 left open), [0402](../adr/0402-staff-and-customers.md) (audiences),
 [0401](../adr/0401-platform-packs-screens.md) and [0404](../adr/0404-behaviours-are-the-vocabulary.md) (rules live in
 the host), [0780](../adr/0780-the-enrolled-device.md) and
@@ -20,8 +20,11 @@ writes) and [0448](../adr/0448-programs-the-layout-assignments-and-the-log.md) (
 (`ClientDurableObject`), `packages/client/src`, `templates/client/apps/mobile` and
 `templates/client/.github/workflows/app.yml`.
 
-Status: **spec proposed (2026-12-01)**, from the plan the owner agreed in that day's interview. Not
-built until he agrees it.
+Status: **spec agreed (owner, 2026-12-01)**. He agreed the plan in that day's interview, then the
+spec itself ("are the three specs agreed so building can start?": "Yes"), answering four of its
+five questions; the fifth was decided by the coordinator. His answers widened a coach's reach to
+every client's sessions, made chat two kinds of conversation (its own short spec before step 10)
+and move the first gym's TV all at once, when coaching has moved (step 14).
 
 ## Goal
 
@@ -105,8 +108,8 @@ an App Store Connect API key, then `-exportArchive` straight to TestFlight, on a
 the `app-upload` environment. Never run on a real store account. Stage 63 decision 2: each client's
 app is published from the client's own store accounts.
 
-**The TV.** No signage, display or TV in any pack or in core. Stage 41 decided "The gym TV stays
-Ghetto's own, and reads programs from the platform". Stage 24 and stage 63 left "a TV app" out
+**The TV.** No signage, display or TV in any pack or in core. Stage 41 decided that the gym TV stays
+the first gym's own and reads programs from the platform. Stage 24 and stage 63 left "a TV app" out
 (issue #120).
 
 **The first gym's repository** (facts found 2026-12-01, to be confirmed there by whoever builds):
@@ -132,13 +135,38 @@ slides. Its live updates are one room object per client that says "changed" (`sr
 4. **Apple account:** the owner's for TestFlight now, the gym's later. A temporary exception to
    stage 63 decision 2.
 5. **The TV moves into the platform** as designed today (paired by a code), then gains the client
-   view and the semi-private view. This reverses stage 41's "the gym TV stays Ghetto's own".
+   view and the semi-private view. This reverses stage 41's decision that the gym TV stays the first gym's own.
 6. **Live updates are a platform feature:** the room says "changed" and everyone re-reads. A coach
    changes a program mid session; the client's phone and the TV follow.
 7. **A semi-private session is the class booking:** everyone booked into that class occurrence, each
    with their own program for the day. The TV shows one client's program at a time, changing every
    15 seconds. The coach's iPad or phone shows all of them, swiped between. A client's phone shows
    only their own.
+
+His answers when he agreed the spec (2026-12-01), to its questions:
+
+8. **Any coach can always see any client's sessions.** Asked whether a class's coach may read and
+   change the sessions of everyone booked in, he answered: "Yes, and any coach can always see any
+   client's sessions." So, in the gym product, the coach role may read and change any client's
+   sessions and logs, not only those of the people they look after, and not only on a class's day.
+   It matches his ruling that any coach may change any client program (ADR 1001 as amended
+   2026-12-01, `change: { any: true }`).
+9. **Names on the TV:** first name and last initial, as a setting per gym.
+10. **Chat: two kinds of conversation.** His words: "I think chat should be private when it's
+    between two people. The coach is the person's coach at the time - if they switch coaches
+    that's a new chat", and "I think there would be a generic [business-named] chat too - where any
+    coach / admin could see". So a client has, in the app:
+    - **the business's chat,** named after the business: stage 36's shared inbox chat. Any coach or
+      admin with the inbox reads and answers it, and each reply shows who wrote it;
+    - **a private chat with their coach,** by the coach's name, between the two of them only. When
+      the client's coach changes, the new coach starts a new chat and does not see the old one.
+
+    A member with no coach sees only the business's chat. On an admin reading a private chat, his
+    answer: "Not routinely. An admin can open one chat for a stated reason; it is recorded, and
+    both people can see that it was opened."
+11. **When the first gym's TV moves:** "All at once, when coaching has moved." Not in two parts.
+    Until then the TV is built and tried on staging and on the owner's own TV over ADB; the gym's
+    live TV stays on its current system.
 
 ## The design in one page
 
@@ -170,8 +198,8 @@ slides. Its live updates are one room object per client that says "changed" (`sr
   coach's other devices and a TV showing that client re-read.
 - **The semi-private class** (Programs, over Bookings). A class type says, through a field Programs
   adds to it, that its members each follow their own program. `x.programs.classPeople` returns one
-  class occurrence's people and each one's session for that day. The class's coach may read and
-  change those sessions that day.
+  class occurrence's people and each one's session for that day. Any coach may read and change
+  those sessions, as any client's (decision 8).
 - **Screens** (core, plus a general Screens pack, plus views from Programs and Bookings). A TV is an
   enrolled device of a new use, `screen`, paired by a code it shows. What it shows is one row of
   state in the host (a view and its arguments) that staff set; the TV reads only that view, with
@@ -190,8 +218,8 @@ slides. Its live updates are one room object per client that says "changed" (`sr
 - **Presence** (who else is looking), typing indicators, and data on the socket.
 - **A TV app for tvOS or Fire TV.** The shell is for Android TV and Google TV.
 - **Over-the-air updates** of the app (stage 63 decision 5).
-- **Chat's design.** This stage wires stage 36's chat into the app once stage 36 step 4 is built;
-  whether a coach's chat is private is question 3.
+- **Chat's design.** The owner decided its shape (decision 10); its details are a short spec of
+  their own, written and agreed before step 10 ("Chat: what its short spec must decide", below).
 - **Releasing the app to the public stores.** TestFlight and the owner's devices only.
 
 ## Acceptance criteria
@@ -232,19 +260,25 @@ slides. Its live updates are one room object per client that says "changed" (`sr
    - `record.update` gains an optional guard, `expect: { updatedAt }`; a changed record answers
      `conflict` with who changed it and when (the platform work ADR 0448 named).
    - `x.programs.sessionChange { sessionId, plan, expect }` (staff, permission `programs:coach`,
-     risk write): writes the session's `plan`, checked against `SESSION_PLAN_SCHEMA`. Allowed for a
-     coach who looks after the person, a coach of a class the person is booked into that day
-     (step 3), and anyone holding `programs:assign`. It refuses removing or replacing an item that
+     risk write): writes the session's `plan`, checked against `SESSION_PLAN_SCHEMA`. Allowed for any
+     coach and anyone holding `programs:assign` (decision 8). It refuses removing or replacing an item that
      has logged sets ("logged already: mark it skipped"); targets, order, notes, new items and
      new sets are free. The session keeps a `changedBy` and `changedAt`.
+   - **Any coach reaches any client's sessions** (decision 8): the coach role (`programs.coach`)
+     reads `programs.session` and `programs.log` whole, not only for the people it looks after
+     (ADR 0889's limit no longer applies to these two objects), and may call `sessionChange` and
+     log sets for any client. Class and course programs, assigning only to the people a coach looks
+     after, and the bank stay as ADR 1001 has them; ADR 1001 carries a dated note. "My clients"
+     (step 7) is still the people a coach looks after; any other client is found by search.
    - `programs.session` and `programs.log` declare `live: ["person"]`; `today`, `sessionGet`,
      `history` and `classToday` declare `live: true`.
    - The native session block (`programs-native-session`) shows a coach's change on the client's
      phone without losing sets not yet saved (its queue is keyed by set, as now); a set queued for
      an item the coach removed is kept and shown under "also done".
    - Tests: two coaches saving the same session, the second refused and shown the first's change;
-     coach changes while the client logs, both kept; a coach who neither looks after the person nor
-     coaches their class that day refused.
+     coach changes while the client logs, both kept; a coach who does not look after the person
+     reads and changes their session; a member, and a staff account without `programs:coach` or
+     `programs:assign`, refused; a coach still cannot assign to someone they do not look after.
 3. **Step 3, the semi-private class.**
    - Programs adds a field to `bookings.classtype`: `programs.plans` with `class` (one class
      program, levels; the default, as today) or `personal` (each member follows their own). The
@@ -253,14 +287,13 @@ slides. Its live updates are one room object per client that says "changed" (`sr
      class (time, type, room, coach) and, for each person booked or attended (not waiting, left or
      cancelled), their name and their session for the class's local date: the session dated that
      day; else the earliest planned session of their active personal assignment dated before it
-     (catching up); else none, answered as `session: null`. Callers: the class's coach, anyone with
+     (catching up); else none, answered as `session: null`. Callers: any coach, anyone with
      `bookings:desk` or `programs:assign`.
-   - The coach's reach (ADR 1001 amended by ADR 1030): a coach looks after the people booked into a
-     class they coach, for that class's day only, for reading their sessions and logs and for
-     `sessionChange` and logging for them.
+   - No special grant: any coach already reads and changes every client's sessions (step 2,
+     decision 8), so a covering coach runs another coach's class with nothing more.
    - Topics: the class (`bookings.booking` declares `live: ["class"]`) and each person.
    - Tests: a class with three people, one with no session that day; a person who cancels drops out
-     at once; a coach of another class refused; the reach ends the next day.
+     at once; a coach who does not coach the class reads it; a member refused.
 4. **Step 4, screens in core.**
    - `core_device` gains the use `screen` and `showing` (a view key, its arguments as JSON, who set
      it and when). Migration 1630.
@@ -289,7 +322,7 @@ slides. Its live updates are one room object per client that says "changed" (`sr
    - A general pack, `screens` (no gym wording; ADR 0980): `screens.slide` (title, `html`, enabled,
      order, starts and ends dates), Settings → Screens (each screen's name, its home view, idle
      hours, the carousel interval, default 15 seconds, and how names show: first name and last
-     initial by default), the TV page block (`screens-tv`, a web skin a client restyles with
+     initial, a setting per gym, decision 9), the TV page block (`screens-tv`, a web skin a client restyles with
      `cos add`), and views: home, message, timer (start, pause, stop; the TV counts locally from
      the state), slides (rotating), idle.
    - **Slides stay HTML, shown safely:** each slide renders in an `<iframe sandbox srcdoc>` with no
@@ -336,40 +369,46 @@ slides. Its live updates are one room object per client that says "changed" (`sr
 8. **Step 8, in the first gym's repository: on the owner's phone and the TV.** (A build session
    there opens PRs and never merges.) The platform build copies the step 7 blocks (`cos add`),
    switches on coach screens in `mobile/src/features.ts`, gains `tv` in `product.ts` and the
-   template's TV shell; the owner runs it on his phone and the TV against staging. The TV moves
-   over with no dark screen (see "Moving the first gym's TV").
+   template's TV shell; the owner runs it on his phone and on his own TV over ADB, against staging.
+   The gym's live TV is not touched: it stays on its current system until step 14 (decision 11).
 9. **Step 9, tablet layouts.** `supportsTablet: true`; `orientation: "default"` with phones held to
    portrait at start (`expo-screen-orientation`, shortest side under 600 points); a shared
    `native-base` part, `SplitView` (a list beside its detail at 600 points and wider, one at a time
    below), used by: my clients beside the client, the semi-private class (people beside the
    program), the coach's classes beside the roster. Member screens stay one column, centred, at a
    readable width. Pictures redrawn at a tablet size.
-10. **Step 10, chat in the app.** Stage 36's chat blocks (stage 36 step 4) wired into both sides of
-    the app, as question 3 decides. In the first gym's repository, chat switched on in the
-    platform build.
+10. **Step 10, chat in the app.** After the chat spec is agreed (below): the business's chat
+    (stage 36 step 4's chat blocks, named after the business, each reply showing who wrote it) and
+    the private chat with the client's coach, as that spec decides, wired into both sides of the
+    app. A member with no coach sees only the business's chat. In the first gym's repository, chat
+    switched on in the platform build.
 11. **Step 11, control of the TV in the app.** A native block, `screens-native-control`: the
     screens, what each shows, and the same buttons as the web; from the semi-private class, "Show on
     the TV". In the first gym's repository, wired in.
 12. **Step 12, TestFlight for the gym's staff.** In the first gym's repository: `mobile.app` in
-    `product.ts` with an iOS id for the test app (question 4), the template's `app.yml` copied, the
+    `product.ts` with an iOS id for the test app (the real id plus `.beta`; decided by this spec), the template's `app.yml` copied, the
     owner's App Store Connect API key, distribution certificate and team id as secrets of its
     `app-upload` environment, one build to TestFlight, the gym's iPad and iPhones as testers.
     Platform: the runbook (`docs/app-publishing.md`) gains "a test app under another account" and
     "moving it to the client's account".
-13. **Step 13, docs and the notes.** ADR 1030 accepted; `CONTEXT.md` (Live ticket, Topic, Screen,
+13. **Step 13, docs and the notes.** ADRs 1030 and 1001 noted with what was built; `CONTEXT.md` (Live ticket, Topic, Screen,
     Screen view), `docs/architecture.md`, the Programs, Bookings and Screens overviews, the guides
     and the generated docs true; `SITE.md` checked (it lists packs).
+14. **Step 14, the first gym's TV moves, all at once** (decision 11). In the first gym's
+    repository, once its coaching has moved (its programs imported and its coaches using the
+    platform build): every view at once, as in "Moving the first gym's TV". Never before, and never
+    in two parts.
 
 ## Dependencies
 
 - Stage 51 steps 1 and 2 (built): the enrolled device and the device audience. Stage 51 step 6 (the
   tablet's screen on the desk) serves a device's page; whichever of it and step 4 here is built
   first builds the desk origin's route for a device's page, the other uses it.
-- Stage 36 step 4 (chat for customers) for step 10.
+- Stage 36 step 4 (chat for customers) and the chat spec (below) for step 10.
 - Stage 63 steps 1 to 3 (built) for step 12; steps 4 to 9 are not needed for TestFlight.
 - Stage 66 (built to step 8): the desk hostname per client, `keepObjectsApart`.
-- The first client's programs on the platform (stage 41's import) before the TV's program views
-  move (see Risks).
+- The first gym's coaching on the platform (its programs imported with stage 41's import, its
+  coaches on the platform build) before its TV moves (step 14).
 - Stage 81 (proposed) names the gym product's words; until it is built, "Semi-private" is the gym
   preset's word (stage 79).
 
@@ -401,9 +440,11 @@ TV from the staff admin on the web and through MCP.
 | 11 | Control of the TV in the app | Screens blocks, the first gym's repository |
 | 12 | TestFlight for the gym's staff | the first gym's repository, runbook |
 | 13 | Docs and the notes | docs |
+| 14 | The first gym's TV moves, all at once | the first gym's repository |
 
+Step 1 first; step 6 can run beside anything once step 4 has fixed the desk origin's `/screen`.
 Steps 2, 3 and 4 can run beside each other after step 1 (2 and 3 touch Programs: one session after
-the other). Step 6 can run beside anything.
+the other). The chat spec can be written at any time; step 10 waits for it.
 
 ## The answers in detail
 
@@ -471,10 +512,9 @@ every 5 minutes regardless, as a safety net.
 - **Each person's session for the day:** the session dated that day; if none, the earliest planned
   session dated before it (a client catching up); if none, nothing. The coach's view shows the
   person with "No session today" and a way to their page; the TV's carousel leaves them out.
-- **Who may call it:** the class's coach, desk staff and anyone who assigns programs, and a screen
-  showing that class. The class's coach reaching people they do not look after, for that day, is a
-  real widening of ADR 1001's reach and is recorded in ADR 1030: a covering coach must be able to
-  run the class.
+- **Who may call it:** any coach, desk staff and anyone who assigns programs, and a screen showing
+  that class. Since any coach reads and changes any client's sessions (decision 8), a covering
+  coach runs the class with no grant of its own.
 
 ### The TV in the platform
 
@@ -502,19 +542,24 @@ every 5 minutes regardless, as a safety net.
   and a write-time check that says what it removed. Raw HTML in the TV page itself would let anyone
   who can write a slide (staff, or the assistant through MCP) run script on the desk origin.
 
-### Moving the first gym's TV with no dark screen
+### Moving the first gym's TV, all at once
 
-1. Build and try steps 4 to 6 on staging; the base views first (home, timer, message, slides,
-   classes), since they need no programs data.
-2. Move the slides with the host's own operations (a short script in the first gym's repository
-   reading its `tv_slides` and calling `x.screens.slideCreate`, dry run first), each checked; a
-   slide the check refuses is listed to fix by hand.
-3. Install the platform's TV shell beside the old one (its own app id) over ADB, pair it, and switch
-   between the two apps on the TV for a few days. The old shell and its `/tv` stay working.
-4. Make the new shell the TV's start app. Remove the old one after a week without trouble.
-5. The program, client and semi-private views follow when the gym's coaching is on the platform
-   (its programs imported and coaches using the platform build), never before: a TV showing
-   platform programs while coaches edit the old system would show the wrong program.
+The owner's answer: "All at once, when coaching has moved" (decision 11).
+
+1. **Before:** build and try steps 4 to 6 on staging and on the owner's own TV over ADB, every view
+   (home, timer, message, slides, classes, and the program, client and semi-private views). The
+   gym's live TV stays on its current system and is not touched.
+2. **When the gym's coaching has moved** (its programs imported, its coaches using the platform
+   build), step 14 moves the TV in one go:
+   - move the slides with the host's own operations (a short script in the first gym's repository
+     reading its `tv_slides` and calling `x.screens.slideCreate`, dry run first), each checked; a
+     slide the check refuses is listed to fix by hand;
+   - install the platform's TV shell beside the old one (its own app id) over ADB, pair it, and
+     make it the TV's start app the same day;
+   - keep the old shell installed for a week as the way back, then remove it and retire the old
+     `/tv`, its screen objects and its staff tools.
+3. **Why all at once:** a TV half on each system would show platform slides beside the old
+   system's programs, and coaches would control it from two places.
 
 ### One app
 
@@ -529,6 +574,35 @@ shell, because a screen holds a device's credential and no person's.
 **What the platform build lacks against the gym's own build**, in the owner's order: coach screens
 (clients, a client's sessions, the live session, the semi-private swipe view: step 7), chat
 (step 10, on stage 36's chat), control of the TV (step 11). Tablet layouts are step 9.
+
+### Chat: what its short spec must decide
+
+The owner decided the shape (decision 10). It changes stage 36, whose chat is the shared inbox
+only, so it gets a short spec of its own (and an ADR), agreed before step 10. That spec must
+decide:
+
+- **The private chat as a record:** a conversation kind with exactly two people (the client and
+  one staff account), kept out of the shared inbox, and how it relates to stage 36's existing
+  private mark (`conversation.setPrivate`), which today only hides a shared conversation.
+- **Who "their coach" is:** the coach of the client's active personal assignment (the looked-after
+  rule, ADR 0889). What a client with two coaches at once gets (one private chat per coach, or
+  one chosen coach). Whether a coach may start the chat or only answer.
+- **A change of coach:** the new coach starts a new chat and never sees the old one. The old chat
+  stays readable to the client and the previous coach and closes to new messages. **That last part
+  is the coordinator's assumption, not the owner's words:** the spec confirms it with him.
+- **An admin opening a private chat:** "Not routinely. An admin can open one chat for a stated
+  reason; it is recorded, and both people can see that it was opened." The operation (human only,
+  admins only, never an AI), the reason kept with the record, what opening lets the admin do (read
+  only), how long it lasts, and where both people see it.
+- **AI and private chats:** the assistant, search, embeddings and summaries never read one (stage
+  36 already skips private conversations for embeddings and summaries); whether a coach's own
+  assistant may read their own chats.
+- **The business's chat:** named after the business (`org_name`), each reply showing the staff
+  member who wrote it; any coach or admin with the inbox reads it (stage 36's `inbox:read`).
+- **A child:** what a guardian sees of a child's private chat with a coach.
+- **Erase, export and keeping:** a private chat in a Person's erase and export, and how long a
+  closed one is kept.
+- **Notices:** how a coach learns of a new message before push exists (stage 30).
 
 ### Testing and release
 
@@ -574,10 +648,12 @@ shell, because a screen holds a device's credential and no person's.
 - **Pairing by a 6-character code the TV shows,** typed by an admin.
 - **A screen reads only what it shows, with the arguments staff set.**
 - **Slides stay HTML, in a sandbox with no scripts.**
-- **Names on the TV are first name and last initial by default,** a setting.
-- **The TV's program views move only after the gym's coaching is on the platform.**
 - **Phones stay portrait; tablets turn.**
 - **No `eas.json`:** the template's prebuild and xcodebuild path.
+- **TestFlight uses a separate test app on the owner's Apple account** (the real bundle id plus
+  `.beta`). The real app is created once, on the gym's own account, when it publishes; staff
+  reinstall once. Decided by the coordinator (the spec's question 4), so that no app is ever moved
+  between Apple accounts and stage 63's rule that a store id never changes holds for the real app.
 
 ## Risks
 
@@ -586,18 +662,19 @@ shell, because a screen holds a device's credential and no person's.
 - **A release drops every socket at once** (cos-app restarts its objects). Backoff with jitter
   spreads the reconnects; if it proves heavy, the room moves to the rarely deployed cos-client-db
   Worker.
-- **The class coach's reach is wider than today's.** Limited to the day and to people booked in,
-  and recorded in ADR 1030 for the owner.
+- **Any coach reaches every client's sessions** (decision 8): a wider reach than ADR 1001 gave for
+  sessions. It is the owner's choice; every change keeps `changedBy`, and assigning stays limited
+  to the people a coach looks after.
 - **The two systems overlap** at the first gym: its own TV and app keep running until each part
-  moves. The TV's program views wait for the coaching to move (above).
-- **Apple's transfer rules** are not checked here; the beta bundle id avoids depending on them.
+  moves. The TV moves only once coaching has, all at once (step 14).
+- **Apple's transfer rules** are not checked here; the separate test app avoids depending on them.
 - **The device-role page on the desk origin** is shared with stage 51 step 6: build it once.
 
 ## Status
 
-Spec proposed (2026-12-01). Each build step changes its own line here (CONTRIBUTING.md, Working in parallel).
+Spec agreed (owner, 2026-12-01). Each build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — needs: an owner decision — Live updates
+- **Step 1** — not built — Live updates
 
 - **Step 2** — not built — needs: step 1 — Changing a client's session
 
@@ -615,33 +692,18 @@ Spec proposed (2026-12-01). Each build step changes its own line here (CONTRIBUT
 
 - **Step 9** — not built — needs: step 7 — Tablet layouts
 
-- **Step 10** — not built — needs: step 7, stage 36 step 4, an owner decision — Chat in the app
+- **Step 10** — not built — needs: step 7, stage 36 step 4, the chat spec agreed — Chat in the app
 
 - **Step 11** — not built — needs: step 5, step 7 — Control of the TV in the app
 
-- **Step 12** — not built — needs: step 9, the first client, an owner decision — TestFlight for the gym's staff
+- **Step 12** — not built — needs: step 9, the first client — TestFlight for the gym's staff
 
 - **Step 13** — not built — needs: step 5, step 7 — Docs and the notes
 
+- **Step 14** — not built — needs: step 8, step 11, the first gym's coaching on the platform — The first gym's TV moves, all at once
+
 ## Questions for the owner
 
-1. **A class's coach and other coaches' clients.** To run a semi-private class, its coach must read
-   and change the sessions of everyone booked in, including clients another coach looks after.
-   *Recommended:* yes, for that class's day only (ADR 1030); outside it, a coach sees only their
-   own clients, as today.
-2. **Names on the TV.** The carousel shows a client's name and program to the room. *Recommended:*
-   first name and last initial by default, a setting per gym, and the client's phone never shows
-   anyone else's.
-3. **Chat between a coach and a client: private or shared?** Stage 36's chat goes to the business's
-   shared inbox, which every staff member with the inbox permission reads; the gym's own app has a
-   coach's chat with their own clients. *Recommended:* stage 36's chat, with a conversation from a
-   client routed to their coach and readable by that coach and admins only. This changes stage 36
-   and would get its own short spec before step 10.
-4. **The test app's bundle id on your Apple account.** Moving an app between Apple accounts has
-   rules not checked here (an app never released may not be movable). *Recommended:* a separate
-   test app (the real id plus `.beta`) on your account for TestFlight now, and the real app
-   created once, on the gym's own account, when it publishes; staff reinstall once from the new
-   TestFlight.
-5. **When the TV moves.** *Recommended:* its home, timer, message, slides and classes as soon as
-   steps 4 to 6 are tried on staging; its program views only once the gym's coaches use the
-   platform's programs, so the TV never shows a different program from the coach's.
+None open. His answers are decisions 8 to 11 under "Decided by the owner"; question 4 (the test
+app) is under "Decided by this spec". The chat spec puts its own questions to him, starting with
+the coordinator's assumption that an old coach chat closes to new messages.

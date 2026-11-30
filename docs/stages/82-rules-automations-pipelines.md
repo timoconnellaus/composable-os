@@ -2,7 +2,7 @@
 
 Read first: [`AGENTS.md`](../../AGENTS.md), ADRs
 [1020](../adr/1020-rules-automations-a-business-edits-and-pipelines.md) (the decisions this stage
-builds, proposed), [0800](../adr/0800-journeys-as-a-host-primitive.md) (journeys),
+builds, accepted), [0800](../adr/0800-journeys-as-a-host-primitive.md) (journeys),
 [0802](../adr/0802-journey-signals-declared-by-shipped-packs-recorded-in-the-write.md) (signals),
 [0130](../adr/0130-automation-runtime.md) (the automation runtime),
 [0675](../adr/0675-consent-to-be-contacted.md) and
@@ -18,10 +18,12 @@ and [0874](../adr/0874-today-get-the-host-items-and-a-pack-roles-today.md) (Toda
 `packages/core/src/contact/`, `packages/core/src/today/`, `packages/sdk/src/automation.ts`,
 `apps/runner/src/automations/`, `packs/deals/index.ts`, `packs/lifecycle/index.ts`,
 `packs/forms/index.ts`, `packs/memberships/index.ts`, `packs/bookings/index.ts`,
-`packages/presets/src/gym.ts`.
+`packs/leads/tools.ts`, `packages/presets/src/gym.ts`, `products/crm/product.ts`.
 
-Status: **spec proposed (2026-12-01)**, from the plan the owner agreed in that day's interview. Not
-built until he agrees it.
+Status: **spec agreed (owner, 2026-12-01)**. He agreed the plan in that day's interview, then the
+spec itself ("are the three specs agreed so building can start?": "Yes"). His answer on Lifecycle
+changed the Pipelines pack and added step 12; the spec's five questions were decided by the
+coordinator and are under "Decided by this spec".
 
 ## Goal
 
@@ -138,6 +140,16 @@ The plan agreed in the interview:
     would have messaged in the last month; per automation, send or put the draft on Today for a
     person to send.
 
+His answer when he agreed the spec (2026-12-01):
+
+12. **Lifecycle is a pipeline: one mechanism, not two.** He asked "Is lifecycle a subset of a
+    pipeline?" and agreed that it is. The Pipelines pack is built so it can express Lifecycle: a
+    pipeline can be marked "everyone is on this", and "is on pipeline X at stage Y" is a condition
+    in rules and in list filters, as the stage field is today. Lifecycle is dropped from the gym
+    product now (the gym preset does not use it today; only the CRM's does). The CRM's Lifecycle
+    becomes a pipeline the CRM product ships, with its data carried over, and the separate
+    Lifecycle pack is retired: the last step of this stage (step 12).
+
 ## The design in one page
 
 ```
@@ -177,8 +189,9 @@ The plan agreed in the interview:
   Then), and a send mode (send, or a draft on Today). Code automations stay as they are, on
   Workflows. **Two runtimes, on purpose** (below).
 - **A pipeline** is a new general pack, Pipelines: pipelines, stages and cards as records, as Deals
-  has, with a card per person per pipeline, so a person is on several boards. Deals and Lifecycle
-  do not change.
+  has, with a card per person per pipeline, so a person is on several boards. A pipeline marked
+  "everyone is on this" holds a card for every person, which is what Lifecycle is; the CRM's
+  Lifecycle moves onto it at the end of the stage (step 12). Deals does not change.
 - **The guard rails are the host's send decision**, applied to every message an automation sends
   whoever built it: the consent register, the stop link, a cap per person across every automation,
   quiet hours on every channel, the business-wide switch, and the last-month preview before an
@@ -244,7 +257,7 @@ by events, compiled into set queries; not computed per person on a schedule):
   about the person"; on submit the host writes `core_person_answer(person_id, question_key, value,
   form, at)` in the submission's batch (latest wins). No pack gains gym-only fields (experience,
   injury), so Forms stays general (stage 78), and the gym edits the questions on its own form.
-  *(Question 3.)*
+  (Decided by this spec, decision 3 at the end.)
 
 ### Rules: stored, evaluated, explained
 
@@ -304,8 +317,8 @@ putting code automations on the tick would mean interpreting code. So:
   screens call it an Automation. The code keeps "journey" for the engine and its tables, and
   `CONTEXT.md` says so (one word, one meaning on screen, U13).
 - **Code automations stay** under Settings → Platform → Automations for admins, as today. The gym's
-  Automations screen lists only its own. A pack never ships a gym automation as code: a pack's
-  suggested automations are starters in a product (below).
+  Automations screen lists only its own (decision 5 at the end). A pack never ships a gym automation as
+  code: a pack's suggested automations are starters in a product (below).
 
 **What a pack declares and what the client stores:**
 
@@ -367,7 +380,7 @@ automation's page says so.
 **A new general pack, `pipelines`** (no gym words in it; any product may install it):
 
 - `pipelines.pipeline`: name, position, description, default owner (a staff member, optional),
-  archived.
+  **everyone** (yes or no: "everyone is on this"), the stage a new card starts at, archived.
 - `pipelines.stage`: name, pipeline, position, type `open`, `done` or `dropped`. The `stages`
   behaviour orders and groups them by pipeline, exactly as Deals' stages.
 - `pipelines.card`: person (required), pipeline, stage, owner (a staff member), note, added by (the
@@ -386,15 +399,59 @@ automation's page says so.
   moves or closes one (pipelines are worked by hand).
 - **Then:** `pipelines.card.add` marked `then` (inputs: pipeline, stage, owner). **Measure:** on a
   pipeline, at a stage. **Signal:** `cardClosed` (with the stage type), so "moved to Back" can start
-  or stop an automation.
+  or stop an automation; `cardMoved` (with the stage), so "moved to Customer" can too.
+- **On a pipeline, at a stage, is a condition everywhere a field is.** The measure above makes it a
+  rule's condition. The person list filter gains `pipeline` (on pipeline P, at stage S or any;
+  `in`, `not_in`), joined through the open card as `tags` are; saved views and the board's own
+  filters may use it. This is what the Lifecycle stage field gives today (a filter and a grouping),
+  so nothing is lost when Lifecycle becomes a pipeline (step 12).
 
-**Why not generalise Deals or Lifecycle.** Deals' card is a deal: money, an organisation,
-probability, won and lost, sales words; a gym checking in on a member has none of them, and the
-general packs goal (stage 78) keeps sales words out of a gym. Lifecycle's stage is a field on the
-person, so it can never hold a person on two boards. Pipelines takes Deals' model (pipelines and
-stages as records, the `stages` behaviour, the board) and puts a person on the card. **Lifecycle
-and Deals are unchanged**: both stay in the CRM product; Lifecycle's fixed stages stay fixed. A CRM
-that wants a board of its own installs Pipelines.
+**A pipeline everyone is on** (the owner's decision 12). A pipeline marked `everyone` holds one
+card for every person, so it says where each person stands, as Lifecycle's field does:
+
+- The host's write that creates a Person also creates their card on each `everyone` pipeline, at
+  that pipeline's starting stage, in the same batch (a pack declares it, as `located` fills a
+  zone; the Pipelines pack does not hook the write). Merging two people keeps the card further on
+  (by stage position) and closes the other. Erase deletes the cards with the Person.
+- Marking an existing pipeline `everyone` adds a card for each person without one, at the
+  starting stage, in batches of 500 from the minute tick; it enters nobody into an automation (a
+  bulk write) and the pipeline's page shows the count still to add.
+- In an `everyone` pipeline a card never closes: a `done` or `dropped` stage marks where the
+  person stands and nothing more, and "Remove" is refused. Unmarking `everyone` keeps the cards as
+  they are, and they close as in any pipeline.
+- An automation may still add (it does nothing: everyone has a card) and is offered the
+  `cardMoved` When. Nothing moves a card on its own, here too.
+
+**Why not generalise Deals.** Deals' card is a deal: money, an organisation, probability, won and
+lost, sales words; a gym checking in on a member has none of them, and the general packs goal
+(stage 78) keeps sales words out of a gym. Pipelines takes Deals' model (pipelines and stages as
+records, the `stages` behaviour, the board) and puts a person on the card. **Deals is unchanged**
+and stays in the CRM product.
+
+**Lifecycle becomes a pipeline** (the owner's decision 12). Lifecycle's stage is a field on the
+person, which can never hold a person on two boards; it is one pipeline everyone is on, with eight
+fixed stages. With `everyone` and the filter above, a pipeline expresses all of it, so there is
+one mechanism, not two. The gym product never has Lifecycle (the gym preset does not cover it
+today). Step 12, the last, moves the CRM onto Pipelines:
+
+- The CRM product gains the Pipelines pack and ships a starter pipeline, **Lifecycle** (starter key
+  `lifecycle`), marked `everyone`, with today's eight stages in today's order and words (Subscriber
+  first, the starting stage). As every starter, each CRM client gets a copy it may edit (step 8's
+  table), so its stages are no longer fixed.
+- **The data is carried over** by a one-off pack data step (not a core migration: `x_*` tables are
+  never touched by one): each person's `lifecycle.lifecycleStage` becomes their card at that stage,
+  `lifecycleStageChangedAt` the card's time at the stage; a person with no stage gets the starting
+  stage. Dry run first, counted; a test proves every person's stage and date survive.
+- **What used the field moves to the card.** Leads' `convert` moves the person's card on the
+  pipeline with starter key `lifecycle` to Opportunity, when it is before it, as it moves the field
+  today (a person's action, through the card's operations; no automation moves a card). The
+  "stage changed on" automation is not needed: a card keeps when it reached its stage. The board
+  view "People by lifecycle stage" becomes that pipeline's board, and saved views filtering on the
+  field are rewritten to the `pipeline` filter.
+- **The Lifecycle pack is retired:** taken out of every product that lists it (`products/crm`,
+  `products/composable`) once the data step has run; its table is then treated as any uninstalled
+  pack's is (the reconciler's rule, never a migration). Its overview goes and the docs say where
+  Lifecycle went.
 
 ### Enquiries
 
@@ -413,7 +470,8 @@ is one record and one When ("an enquiry comes in", with the source as a conditio
 
 Forms declares a `submitted` signal (per form kind, with the form) and the source as a measure.
 The gym product's Enquiries pipeline is then worked in place of the submission inbox for enquiry
-forms; the submission stays the record of what they asked. *(Question 2.)*
+forms; the submission stays the record of what they asked. (Decided by this spec, decision 2 at
+the end.)
 
 ### Today: nudges
 
@@ -448,7 +506,7 @@ built here), never by the editor:
 | **Quiet hours** | Business-wide, texts and pushes only (ADR 0676) | Applied to every automation message, email included (stage 53's rule over stage 30's setting): it waits until they end |
 | **Who it would have messaged in the last month** | None | `journey.pastMonth`: before an automation that sends can be switched on (and shown again on every publish that changes its Whens or Ifs), the host replays the last 30 days and shows how many people it would have entered, how many messages would have gone, and how many the rails would have skipped or delayed (no consent, the cap, quiet hours), with names. It replays from `core_rule_change` and signals' history where they reach back; a When whose history the host does not have (a rule made today) is replayed from the tallies and records where the measures allow it, and otherwise says "no history before <date>; from today: N match". Switching on is refused until the person has seen it |
 | **Send, or a draft on Today** | None | Per automation, `sendMode`; `draft` needs no business-wide switch and no publish right beyond `journeys:manage`, because a person sends each one |
-| **Off until an admin says so** | `sendOnOwn` off by default (ADR 0590's D1 rule for routine mail) | Kept: nothing goes out on its own until a human admin turns on "Automatic messages go out on their own" once, seeing every automation that would then send and its words. *(Question 1.)* |
+| **Off until an admin says so** | `sendOnOwn` off by default (ADR 0590's D1 rule for routine mail) | Kept: nothing goes out on its own until a human admin turns on "Automatic messages go out on their own" once, seeing every automation that would then send and its words. Until then the shipped emails are drafted onto Today (decision 1 at the end) |
 
 Plus stage 53's checks, unchanged: a version published by a person (or, for a starter, by the
 product: below); every filled value marked a person's or a default's; the Person not stopped or
@@ -476,6 +534,10 @@ draft) and replaced by the gym's starters; the CRM gets none.
 | **Trial follow-up** (automation, follow-up) | When: a trial starts. Then: wait until 2 days before it ends, email; when it ends without joining, email. Stop when: joins | on |
 | **Enquiry follow-up** (automation, follow-up) | When: an enquiry comes in. Then: add to Enquiries at New; email at once; wait 2 days; stop if they booked or joined; give the card's owner a task "Call <name>" | on |
 | **Win-back** (automation, news and offers) | When: membership ends. Then: wait 14 days; stop if a Member; email | **off** |
+
+"On" for the three emails means switched on, not sending on its own: until a human admin turns on
+"Automatic messages go out on their own" (shown at set-up, listing the three with their words),
+each email is drafted onto Today as a nudge for a person to send (decision 1 at the end).
 
 The welcome, trial and enquiry emails are follow-ups (`follow_up`: about something the person
 started, no yes needed, stoppable); win-back is `news_and_offers` (a yes needed). Stage 53 had the
@@ -531,7 +593,8 @@ from the day's work), U26 (the member's tabs stay questions).
 - **Moving a card by automation**, scores, A/B tests, best time to send, open tracking.
 - **One-off broadcasts to a rule's matches** (stage 36's campaigns, which should use the same rails).
 - **The shared inbox's "make it an enquiry"** (with stage 36).
-- **Changing Deals or Lifecycle.** Both unchanged; folding them into Pipelines is a later choice.
+- **Changing Deals.** Unchanged; folding deals into Pipelines is a later choice. (Lifecycle is not
+  out of scope: step 12 moves it onto Pipelines.)
 - **What else is inside each place** (stage 80).
 
 ## Acceptance criteria
@@ -554,7 +617,12 @@ from the day's work), U26 (the member's tabs stay questions).
 3. **Step 3, the Pipelines pack.** Pipelines, stages and cards with the `stages` behaviour; one
    open card per person per pipeline; the board grouped by stage and filtered by pipeline; closing
    by a done or dropped stage; `pipelines.card.add` marked `then`; the on-a-pipeline measure; the
-   `cardClosed` signal; `packs/pipelines/docs/overview.md`; `cos ext check` and `cos ext test` pass.
+   `cardClosed` and `cardMoved` signals; the person list filter's `pipeline` (in a saved view too).
+   A pipeline marked `everyone`: a new Person gets its card in the write's batch; marking an
+   existing pipeline adds the missing cards in batches and enters no automation; its cards never
+   close; merge keeps the card further on; erase deletes the cards. Statement-count test: one card
+   statement per person write however many `everyone` pipelines. `packs/pipelines/docs/overview.md`;
+   `cos ext check` and `cos ext test` pass.
 4. **Step 4, automations a gym edits.** The journey document widened (Whens, Ifs, Thens, stop if,
    exits on rule changes, `sendMode`); the `then` manifest mark and its check (no destructive,
    outbound or bulk-write Then); a version published by the product; the publish checks carried
@@ -585,11 +653,18 @@ from the day's work), U26 (the member's tabs stay questions).
     preview, last-month preview, Switch on, Runs) and Messages (set-up); the member's Messages tab's
     automations; Today's To follow up. One e2e journey: an admin edits the At risk automation,
     previews last month and switches it on; a nudge appears on Today and a person sends its draft.
-11. **Step 11, docs.** ADR 1020 accepted; ADR 0800 and 0802 and stage 53 carry dated notes (its
+11. **Step 11, docs.** ADR 1020 noted with what was built; ADR 0800 and 0802 and stage 53 carry dated notes (its
     steps 4 and 5 superseded by this stage's steps 5 and 10); `CONTEXT.md` (Measure, Rule, Match,
     Automation as a gym's journey, Pipeline, Card, Nudge, Starter); `docs/architecture.md`; the
     overviews of Bookings, Memberships, Forms, Ticketing and Pipelines; the generated docs and the
     pictures; `SITE.md` checked.
+12. **Step 12, Lifecycle as a pipeline in the CRM product.** The CRM product has Pipelines and the
+    starter pipeline Lifecycle (`everyone`, today's eight stages); the data step carries every
+    person's stage and its date onto a card, with a dry run, and a test shows each survives; Leads'
+    `convert` moves the card to Opportunity as it moved the field (its tests pass in what they
+    prove); the board and saved views use the pipeline; the Lifecycle pack is out of every product
+    and its overview gone; `CONTEXT.md`, the Leads and Pipelines overviews, the generated docs and
+    `SITE.md` say so.
 
 ## Dependencies
 
@@ -597,8 +672,9 @@ from the day's work), U26 (the member's tabs stay questions).
   register and stop link (stage 30 step 5), routine messages (stage 30 step 1), quiet hours
   (ADR 0676), Today (stage 79 step 8), places and Settings by place (stage 79 steps 3 to 12), Forms'
   public submission (stage 29 steps 1 to 5), the `stages` behaviour and the board view.
-- **Stage 81 step 2** (products in code) before step 8: the starters live in the product. Until
-  then the gym preset cannot hold them.
+- **Stage 81 step 2** (products in code) before steps 8 and 12: the starters live in the product.
+  Until then the gym preset cannot hold them, and the CRM product cannot ship its Lifecycle
+  pipeline.
 - **Supersedes, once agreed:** stage 53 step 4 (the engine) by step 5, and step 5 (its screens) by
   step 10. Stage 53 step 6 (text and push) stays.
 - **Stage 80** (inside each place) should take Today's To follow up and the Members tabs as given.
@@ -616,14 +692,16 @@ this stage's. Expected migrations:
 - **1613** (step 6): `core_nudge`.
 - **1614** (step 8): `core_starter`.
 
-The Pipelines pack needs no core migration (its tables come from the reconciler). New permissions:
+The Pipelines pack needs no core migration (its tables come from the reconciler); nor does step
+12, whose carrying over of Lifecycle's data is a pack data step. New permissions:
 `rules:read`, `rules:manage` (grantable); the pack's `pipelines:work` and `pipelines:manage`. No
 `x_*` table is touched by a migration.
 
 ## Suggested build order
 
-Steps 1 and 3 can start together; 2 after 1; 4 beside 2; 5 after 2 and 4; 6 and 7 after 5; 8
-after 5 and stage 81 step 2; 9 after 2 and 3; 10 after 5, 6 and 7; 11 last.
+Steps 1, 3 and 4 can start together; 2 after 1; 5 after 2 and 4; 6 and 7 after 5; 8 after 5 and
+stage 81 step 2; 9 after 2 and 3; 10 after 5, 6 and 7; 11 after 8, 9 and 10; 12 last, after 3, 8
+and 11.
 
 | # | Step | Kind |
 | --- | --- | --- |
@@ -638,16 +716,39 @@ after 5 and stage 81 step 2; 9 after 2 and 3; 10 after 5, 6 and 7; 11 last.
 | 9 | Rules and pipelines on screen | app |
 | 10 | Automations on screen | app |
 | 11 | Docs and the ADR notes | docs |
+| 12 | Lifecycle as a pipeline in the CRM product; the Lifecycle pack retired | products, Pipelines, Leads, a pack data step |
 
 ## Decided by this spec, open to override
+
+The spec's five questions, decided by the coordinator under the owner's standing rule ("decide
+the obvious, record it") and listed to him in the interview's plan of 2026-12-01 without
+objection. They are not his words:
+
+1. **The three shipped emails are switched on, but nothing sends until the gym's one-time
+   "Automatic messages go out on their own" switch,** shown at set-up with the three and their
+   words. Until then they are drafted onto Today for a person to send.
+2. **An enquiry is a submission of the gym's enquiry form,** from the website, typed in by staff
+   for a call or a walk-in, or from a message once the shared inbox exists. An event ticket is its
+   own When ("bought a ticket"). In the gym product the Enquiries pipeline replaces Forms'
+   submission inbox for enquiry forms.
+3. **Sign-up facts are answers on the sign-up form,** kept per person (`core_person_answer`). No
+   pack gains gym-only fields.
+4. **A product change to a shipped automation that sends messages is offered, never applied
+   silently.** An edited one is only ever offered. An untouched one that sends nothing updates in
+   place. A deleted one stays deleted.
+5. **The gym's Automations list shows only the gym's own.** Packs' code automations stay under
+   Settings → Platform.
+
+The rest of the design:
 
 - **Measures are kept per person in the write's batch and compiled into one query per rule**, run
   daily and for the people a write touched. No measure carries SQL; six shapes.
 - **Two runtimes.** A gym's automations are journeys, widened, on the minute tick; code automations
   stay on Workflows, out of the gym's list.
 - **The word on screen is Automation;** the code keeps `journey` for the engine and its tables.
-- **Pipelines is a new general pack;** Deals and Lifecycle are unchanged; Lifecycle's fixed stages
-  stay fixed and stay out of the gym.
+- **Pipelines is a new general pack;** Deals is unchanged. A pipeline everyone is on never closes
+  a card, and its cards are made in the Person's own write. (That Lifecycle becomes such a
+  pipeline is the owner's decision 12.)
 - **Nothing moves a card on its own;** an automation only adds one.
 - **A nudge is not a task:** it lives on Today and closes itself when its reason ends.
 - **A rule's first run is a baseline,** and switching an automation on enters nobody already
@@ -686,15 +787,15 @@ after 5 and stage 81 step 2; 9 after 2 and 3; 10 after 5, 6 and 7; 11 last.
 
 ## Status
 
-Spec proposed (2026-12-01). Each build step changes its own line here (CONTRIBUTING.md, Working in parallel).
+Spec agreed (owner, 2026-12-01). Each build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — needs: an owner decision — Measures: the declaration, tallies, failed in a row, sign-up answers
+- **Step 1** — not built — Measures: the declaration, tallies, failed in a row, sign-up answers
 
 - **Step 2** — not built — needs: step 1 — Rules: the compiler, matches, reasons, preview, starts and stops
 
-- **Step 3** — not built — needs: an owner decision — The Pipelines pack
+- **Step 3** — not built — The Pipelines pack
 
-- **Step 4** — not built — needs: an owner decision — Automations a gym edits: the document widened, pack Thens, the product publisher
+- **Step 4** — not built — Automations a gym edits: the document widened, pack Thens, the product publisher
 
 - **Step 5** — not built — needs: step 2, step 4 — The engine and the guard rails
 
@@ -710,27 +811,9 @@ Spec proposed (2026-12-01). Each build step changes its own line here (CONTRIBUT
 
 - **Step 11** — not built — needs: step 8, step 9, step 10 — Docs and the ADR notes
 
+- **Step 12** — not built — needs: step 3, step 8, step 11 — Lifecycle as a pipeline in the CRM product; the Lifecycle pack retired
+
 ## Questions for the owner
 
-1. **"Switched on" for the three shipped emails.** Today nothing a business has not seen goes out
-   on its own: routine mail and journeys wait until a human admin turns sending on once. Shipping
-   the welcome, trial and enquiry emails live from install would send the product's words in the
-   gym's name before anyone there has read them. *Recommended:* they ship switched on, and the
-   gym's one-time "Automatic messages go out on their own" switch (shown at set-up, listing the
-   three with their words) is what starts them. Until it is on, they draft onto Today instead.
-2. **Enquiries as form submissions.** *Recommended:* every enquiry is a submission of the gym's
-   enquiry form (the website, or a person typing in a call or walk-in; a message once the shared
-   inbox exists), and in the gym product the Enquiries pipeline is where they are worked, in place
-   of the submission inbox. The alternative, a new Enquiry record, duplicates what Forms keeps.
-3. **Sign-up facts as answers on the sign-up form.** *Recommended:* experience, goal, classes or
-   private and injury are questions on the gym's sign-up form marked "a fact about the person", so
-   the gym edits them and no pack gains gym-only fields. The cost: a member who never filled the
-   form has no answer until staff fill it for them.
-4. **A product change to a starter that already sends.** *Recommended:* an untouched starter that
-   messages members on its own is never changed silently: the gym sees "The gym product updated
-   Welcome" with the change and a person switches the new version on; an edited one is only
-   offered. The alternative, applying it at the release, means words reach members that nobody at
-   the gym saw.
-5. **Two kinds of automation.** *Recommended:* the gym's Automations list shows only its own;
-   the packs' code automations (mechanics such as stamping a date) stay under Settings → Platform
-   for admins, so one screen never mixes things the gym can edit with things it cannot.
+None open. His answer on Lifecycle is decision 12 under "Decided by the owner"; the spec's five
+questions are decisions 1 to 5 under "Decided by this spec".

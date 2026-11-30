@@ -1,7 +1,8 @@
 # ADR 1041: A client's brand, and the pages it hosts for buyers
 
-Status: proposed, 2026-12-01 (the owner's request of that day; the spec is
-[`docs/stages/84-what-you-sell.md`](../stages/84-what-you-sell.md), parts F and G, proposed).
+Status: accepted, 2026-12-01 (the owner's request of that day, and his answers when he agreed the
+spec the same day; the spec is [`docs/stages/84-what-you-sell.md`](../stages/84-what-you-sell.md),
+parts F and G, agreed).
 Builds on ADRs [0402](0402-staff-and-customers.md) (audiences),
 [0421](0421-the-client-app-binding-and-customer-sign-in.md) (the client-app binding),
 [0424](0424-blocks-as-built.md) (blocks) and
@@ -22,7 +23,7 @@ it is the client's identity, like its name and the address its mail comes from.
 ## Decision
 
 - **A brand is a per-client setting of look only**: name, logo, one colour (an optional second), a
-  font and a corner style from short lists. It never adds, hides, moves or renames anything. It is
+  font and a corner style from short lists (the owner's answer). It never adds, hides, moves or renames anything. It is
   stored in `core_settings`; the logo moves to the media store. An admin changes it in Settings →
   Your business → General (`settings.brand.update`, `settings:manage`; an AI's change waits for a
   person). It starts from the product's neutral look, `--brand-colour` at the first install, a
@@ -34,11 +35,21 @@ it is the client's identity, like its name and the address its mail comes from.
   only the CSS variables and the logo's address, which any visitor of a themed page sees anyway.
   The template writes them before its own `styles.css`; a client's own tokens still win. The host's
   pages, its mail (a simple HTML layout beside the plain text), the ticket page, the TV page and the
-  editor's preview use them. The staff app takes the logo and an accent only.
-- **Buyers on a client's own website use hosted buying pages first**: the template's web app with
-  only the buying pages, deployed by the platform on the client's own address, linked from its
-  site. An embedded frame comes later, framed only from origins the admin lists, buying as a guest,
-  with payment at the top of the window.
+  editor's preview use them. The staff app takes the logo and an accent only. The typed client gives the tokens to a
+  client's own site, so its copied blocks wear the brand with nothing entered twice.
+- **Buyers buy on the client's own website, server-rendered through the typed client, the shop
+  first** (the owner: "for the shop - I feel like that should be a proper SSR thing ... an SDK for
+  building stuff on the client connected to the backend"). Shop's public half and its web blocks
+  are built first; the client's site copies the blocks and renders them on the server. Tickets,
+  memberships and courses follow the same route.
+- **A client's website is tried on a staging copy kept out of search** (a `noindex` header on every
+  response, a robots file disallowing everything, an address linked from nowhere, optionally a
+  sign-in), deployed only by a named run, never by a merge to main. The template gains this for
+  every client.
+- **Hosted buying pages, then an embed, are later,** for a client whose website is not code we can
+  build in; neither is needed for the first gym. Hosted pages are the template's web app with only
+  the buying pages, on the client's own address. An embed is framed only from origins the admin
+  lists, buys as a guest, and pays at the top of the window.
 
 ## Considered and rejected
 
@@ -46,12 +57,18 @@ it is the client's identity, like its name and the address its mail comes from.
 - **A free theme editor.** Stage 55 decided a short list; free design breaks blocks and contrast.
 - **The admin's colour used as typed.** Some colours make text unreadable in one theme or both.
 - **An embed first.** Third-party cookies, framing rules and the payment page's refusal to be
-  framed make it the harder path; hosted pages work for every site with a link.
+  framed make it the harder path, and a framed shop is not rendered on the server or indexed. The
+  owner's first instinct was an embed; his own reasoning for the shop ("a proper SSR thing")
+  set it aside.
+- **Hosted buying pages first** (this ADR as proposed). They suit a site we cannot build in; the
+  first gym's site is code, and the owner asked for the shop rendered in it.
 
 ## Consequences
 
 - One public read-only operation is added (`brand.tokens`); no other audience changes.
 - The template's `styles.css` stops hard-coding brand tokens (a change `cos diff` shows).
 - Routine mail gains an HTML part.
-- `cos deploy` and the fleet can deploy a client's buying pages; stage 55 reads this setting when
-  built.
+- `ClientEnvironment.web` gains `search`, off for an environment that is not live; the
+  template's web Worker then sends the `noindex` header and a disallowing robots file.
+- Later, `cos deploy` and the fleet can deploy a client's buying pages; stage 55 reads this setting
+  when built.

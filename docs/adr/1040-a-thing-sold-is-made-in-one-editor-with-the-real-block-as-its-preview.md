@@ -1,7 +1,8 @@
 # ADR 1040: A thing sold is made in one editor, with the real block as its preview
 
-Status: proposed, 2026-12-01 (the owner's reactions on staging that day; the spec is
-[`docs/stages/84-what-you-sell.md`](../stages/84-what-you-sell.md), proposed). Amends
+Status: accepted, 2026-12-01 (the owner's reactions on staging that day, and his agreement to the
+spec the same day; the spec is [`docs/stages/84-what-you-sell.md`](../stages/84-what-you-sell.md),
+agreed). Amends
 [`docs/screen-standards.md`](../screen-standards.md) (a line E7) once built. Builds on ADRs
 [0402](0402-staff-and-customers.md) (audiences), [0424](0424-blocks-as-built.md) (blocks),
 [0479](0479-tax-at-checkout.md) (tax at checkout) and

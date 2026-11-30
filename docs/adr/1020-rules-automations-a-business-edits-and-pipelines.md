@@ -1,8 +1,9 @@
 # ADR 1020: Rules, automations a business edits, and pipelines
 
-Status: proposed, 2026-12-01 (the owner's interview of that day; the spec is
+Status: accepted, 2026-12-01 (the owner's interview of that day, and his agreement to the spec the
+same day; the spec is
 [`docs/stages/82-rules-automations-pipelines.md`](../stages/82-rules-automations-pipelines.md),
-proposed). Amends ADRs [0800](0800-journeys-as-a-host-primitive.md) (journeys) and
+agreed). Amends ADRs [0800](0800-journeys-as-a-host-primitive.md) (journeys) and
 [0802](0802-journey-signals-declared-by-shipped-packs-recorded-in-the-write.md) (signals) once
 built, each with a dated note; supersedes stage 53's steps 4 and 5 and its decision 9 (four
 starter journeys shipped switched off, seeded in every database). Builds on ADRs
@@ -57,8 +58,11 @@ and no rule exists.
    last month replayed before an automation that sends is switched on; and per automation, send or
    a draft on Today that a person sends.
 7. **Pipelines are a general pack** of pipelines, stages and cards (one open card per person per
-   pipeline), worked by hand: an automation adds a card, never moves one. Deals and Lifecycle are
-   unchanged.
+   pipeline), worked by hand: an automation adds a card, never moves one. A pipeline may be marked
+   "everyone is on this": every person has a card on it, made in the Person's own write, and it
+   never closes. "On pipeline X at stage Y" is a condition in rules and in list filters. Deals is
+   unchanged. **Lifecycle is such a pipeline** (the owner, 2026-12-01: one mechanism, not two): the
+   CRM product ships it as a starter, its data carried over, and the Lifecycle pack is retired.
 8. **A nudge is a Today item about one Person** that closes itself when its reason ends; it is not
    a task.
 9. **The starting set belongs to the product.** A product lists starter rules, automations and
@@ -80,6 +84,8 @@ and no rule exists.
   happened, and stale between runs; "days since" needs no stored figure.
 - **Pipelines as Deals or as Lifecycle's field.** Deals' card is a sales opportunity with money
   and won or lost; Lifecycle's field gives a person one stage, so never two boards.
+- **Lifecycle kept beside Pipelines.** Two ways to say where a person stands, one fixed and one
+  edited; a pipeline everyone is on says the same with one mechanism.
 - **Shipping the business's automations as pack code.** Then the gym could not edit them, which is
   the owner's first decision.
 - **Applying a product's change to a starter that already messages members.** Words would reach
@@ -93,3 +99,5 @@ and no rule exists.
 - The host gains a per-person activity history (tallies), kept 26 weeks, in no `rec_*` view or
   export, erased with the Person.
 - The daily rule run is a new fixed cost per client, bounded by rows-read tests.
+- The CRM product moves from the Lifecycle pack to a Lifecycle pipeline, with each person's stage
+  and its date carried over; Leads' `convert` moves the card as it moved the field.

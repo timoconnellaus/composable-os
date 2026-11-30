@@ -1,7 +1,8 @@
 # ADR 1030: Live updates, screens and the live session
 
-Status: proposed, 2026-12-01 (the owner's interview of that day; the spec is
-[`docs/stages/83-live-session-tv-and-app.md`](../stages/83-live-session-tv-and-app.md), proposed).
+Status: accepted, 2026-12-01 (the owner's interview of that day, and his agreement to the spec the
+same day; the spec is
+[`docs/stages/83-live-session-tv-and-app.md`](../stages/83-live-session-tv-and-app.md), agreed).
 Decides what ADR [0403](0403-http-surface-and-typed-client.md) left open (realtime). Amends, once
 built, ADRs [0781](0781-a-device-as-a-caller-the-device-audience-and-device-roles.md) (what a
 device reaches), [1001](1001-a-pack-role-that-makes-or-changes-records-itself.md) (a coach's reach)
@@ -45,8 +46,11 @@ credential that rotates, detects clones and lapses, held by a device that reads 
    was written only by `assign`).
 6. **A semi-private class is a class occurrence whose class type says each member follows their own
    program** (a field Programs adds to `bookings.classtype`; the product words it).
-   `x.programs.classPeople` returns its booked people and each one's session for the day. **A
-   class's coach looks after the people booked into it, for that day only.** Amends ADR 1001.
+   `x.programs.classPeople` returns its booked people and each one's session for the day. **Any
+   coach may read and change any client's sessions and logs** (the owner, 2026-12-01: "any coach
+   can always see any client's sessions"), so a covering coach runs another coach's class with no
+   grant of its own. Assigning a program stays limited to the people a coach looks after. Amends
+   ADR 1001.
 7. **A screen is an enrolled device of use `screen`,** paired by a 6-character code it shows and an
    admin types. What it shows is one row of state in core (a view and its arguments) set by staff
    with `screen.show`. **A screen reaches only the read of the view it shows, with exactly those
@@ -86,7 +90,14 @@ credential that rotates, detects clones and lapses, held by a device that reads 
 - A release of cos-app restarts every `LiveRoom`; clients reconnect. If that proves heavy, the class
   moves to the rarely deployed cos-client-db Worker.
 - Every live screen meets the day's-work standard D6 ("it updates when someone else changes it").
-- A covering coach can run a semi-private class of another coach's clients, for that day.
+- Any coach can read and change any client's sessions, which covers a semi-private class of
+  another coach's clients.
+- Chat in the app is two kinds of conversation (the owner, 2026-12-01): the business's chat, which
+  is stage 36's shared inbox, and a private chat between a client and their coach, opened by an
+  admin only for a stated reason that both people see. Its details are a short spec of their own,
+  agreed before the app's chat step.
+- The first gym's TV moves all at once, when its coaching has moved; until then it stays on its
+  current system.
 - The first gym's own live room, TV objects and TV page are retired once moved.
 
 ## Considered

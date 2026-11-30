@@ -261,30 +261,31 @@ is renamed the host ([ADR 1002](adr/1002-products-built-once-added-to-or-bespoke
 
 No built-in journey: three pieces a business edits. Rules name facts about a person from measures
 the packs offer; automations say when, if and then; pipelines are boards people work by hand. The
-product ships a starting set, and the host's guard rails hold every automatic message
-([ADR 1020](adr/1020-rules-automations-a-business-edits-and-pipelines.md), proposed).
+product ships a starting set, and the host's guard rails hold every automatic message. Lifecycle becomes a pipeline
+everyone is on ([ADR 1020](adr/1020-rules-automations-a-business-edits-and-pipelines.md), accepted).
 
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
-| 82 | Rules, automations and pipelines | Measures kept per person and declared by packs; rules with reasons, a preview, a chip and a Members filter; a business's automations as stage 53's journeys widened (Whens, Ifs, Thens, send or a draft on Today); the Pipelines pack; nudges on Today; consent, the cap, quiet hours and the last-month preview in the host; the gym product's starting set ([spec](stages/82-rules-automations-pipelines.md)) | spec proposed |
+| 82 | Rules, automations and pipelines | Measures kept per person and declared by packs; rules with reasons, a preview, a chip and a Members filter; a business's automations as stage 53's journeys widened (Whens, Ifs, Thens, send or a draft on Today); the Pipelines pack; nudges on Today; consent, the cap, quiet hours and the last-month preview in the host; the gym product's starting set; last, the CRM's Lifecycle as a pipeline everyone is on, its data carried over, and the Lifecycle pack retired ([spec](stages/82-rules-automations-pipelines.md)) | spec agreed (owner, 2026-12-01) |
 ## Stage 83: the live session, the TV and the app
 
 A coach changes a client's session and the client's phone and the TV follow, through live updates
 that say "changed" and re-read; a semi-private class is its class booking, each person on their own
 program; the gym's TV moves into the platform as a paired screen; one app for coaches and members
-on phone and tablet ([ADR 1030](adr/1030-live-updates-screens-and-the-live-session.md), proposed).
+on phone and tablet ([ADR 1030](adr/1030-live-updates-screens-and-the-live-session.md), accepted).
 
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
-| 83 | The live session, the TV and the app | Live updates as a platform feature (one room per client, tickets granted by reads, no data on the socket, polling fallback); changing one client's session mid-session with a guard; the semi-private class from the class booking; screens as enrolled devices showing only what staff set, a general Screens pack with sandboxed slides, views from Programs and Bookings, the Android TV shell in the template; the coach's screens, chat and TV control in the one app, tablet layouts; tried over ADB, then TestFlight on the owner's Apple account for now ([spec](stages/83-live-session-tv-and-app.md)) | spec proposed |
+| 83 | The live session, the TV and the app | Live updates as a platform feature (one room per client, tickets granted by reads, no data on the socket, polling fallback); changing one client's session mid-session with a guard, any coach reaching any client's sessions; the semi-private class from the class booking; screens as enrolled devices showing only what staff set, a general Screens pack with sandboxed slides, views from Programs and Bookings, the Android TV shell in the template; the coach's screens, chat (the business's chat and a private chat with one's coach, its own short spec first) and TV control in the one app, tablet layouts; tried over ADB, then TestFlight as a separate test app on the owner's Apple account for now; the first gym's TV moved all at once, when its coaching has moved ([spec](stages/83-live-session-tv-and-app.md)) | spec agreed (owner, 2026-12-01) |
 ## Stage 84: what you sell
 
 Everything a customer buys is made in one editor, set-up on the left and the buyer's real page on
 the right, put on sale by one action that first says what is missing; a client's brand themes what
-buyers see, and hosted buying pages serve a client's own website
+buyers see, and buyers buy on the client's own website, server-rendered through the typed client,
+the shop first
 ([ADR 1040](adr/1040-a-thing-sold-is-made-in-one-editor-with-the-real-block-as-its-preview.md) and
-[ADR 1041](adr/1041-a-clients-brand-and-the-pages-it-hosts-for-buyers.md), proposed).
+[ADR 1041](adr/1041-a-clients-brand-and-the-pages-it-hosts-for-buyers.md), accepted).
 
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
-| 84 | What you sell | The sell editor as a shared part a pack declares (sections, typed rows in place, drafts saved as typed); the real customer block as a live preview; readiness as a host rule behind "Put on sale"; an event's place as a location or somewhere else; editors for events, shop items (with the shop's web blocks), plans, passes, courses and drop-ins; a client's brand (logo, colour, font, corners) made safe by the host and reaching blocks, mail and the staff app's accent; hosted buying pages on the client's address, then an embed ([spec](stages/84-what-you-sell.md)) | spec proposed |
+| 84 | What you sell | The shop's public half and web blocks first, server-rendered on the client's own website through the typed client; the sell editor as a shared part a pack declares (sections, typed rows in place, drafts saved as typed); the real customer block as a live preview; readiness as a host rule behind "Put on sale"; the shop item editor, then an event's place and the editors for events, plans, passes, courses and drop-ins; a client's brand (logo, one or two colours, font, corners) made safe by the host and reaching blocks, the client's site, mail and the staff app's accent; a staging copy of the first gym's website kept out of search; later, for a site we cannot build in, hosted buying pages and an embed ([spec](stages/84-what-you-sell.md)) | spec agreed (owner, 2026-12-01) |
