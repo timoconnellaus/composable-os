@@ -256,3 +256,15 @@ is renamed the host ([ADR 1002](adr/1002-products-built-once-added-to-or-bespoke
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
 | 81 | Products | The host (today's product renamed); `gym` and `crm` as products holding packs and menu; `COS_PRODUCT` and `COS_ADDITIONS` in place of `COS_PACKS` and `COS_PRESET`; a product's change reaching every client at the next release; the first client moved with nothing it sees changing; a bespoke product in a client's repository, on its own account and on the shared host ([spec](stages/81-products.md)) | spec proposed |
+
+## Stage 84: what you sell
+
+Everything a customer buys is made in one editor, set-up on the left and the buyer's real page on
+the right, put on sale by one action that first says what is missing; a client's brand themes what
+buyers see, and hosted buying pages serve a client's own website
+([ADR 1040](adr/1040-a-thing-sold-is-made-in-one-editor-with-the-real-block-as-its-preview.md) and
+[ADR 1041](adr/1041-a-clients-brand-and-the-pages-it-hosts-for-buyers.md), proposed).
+
+| # | Stage | Scope | Status |
+| --- | --- | --- | --- |
+| 84 | What you sell | The sell editor as a shared part a pack declares (sections, typed rows in place, drafts saved as typed); the real customer block as a live preview; readiness as a host rule behind "Put on sale"; an event's place as a location or somewhere else; editors for events, shop items (with the shop's web blocks), plans, passes, courses and drop-ins; a client's brand (logo, colour, font, corners) made safe by the host and reaching blocks, mail and the staff app's accent; hosted buying pages on the client's address, then an embed ([spec](stages/84-what-you-sell.md)) | spec proposed |

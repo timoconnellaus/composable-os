@@ -1,0 +1,57 @@
+# ADR 1041: A client's brand, and the pages it hosts for buyers
+
+Status: proposed, 2026-12-01 (the owner's request of that day; the spec is
+[`docs/stages/84-what-you-sell.md`](../stages/84-what-you-sell.md), parts F and G, proposed).
+Builds on ADRs [0402](0402-staff-and-customers.md) (audiences),
+[0421](0421-the-client-app-binding-and-customer-sign-in.md) (the client-app binding),
+[0424](0424-blocks-as-built.md) (blocks) and
+[1002](1002-products-built-once-added-to-or-bespoke.md) (products, proposed).
+
+## Context
+
+The owner: "I think we should also be able to theme clients ... And then the ticket sales etc gets
+properly themed for embedding in the website." Today a client's name and logo are settings
+(`org_name`, `org_logo`); nothing holds a colour, a font or a corner style. A web client's colours
+live in its own copy of the template's `styles.css`, which the host never sees; a native app's are
+in its product definition. What the host draws or sends for buyers (its plain buy page, mail) is
+unthemed. There is no embed, and the first gym's website is its own codebase.
+
+ADR 1002 keeps a product's menu and words the same for every client of it. A brand is different:
+it is the client's identity, like its name and the address its mail comes from.
+
+## Decision
+
+- **A brand is a per-client setting of look only**: name, logo, one colour (an optional second), a
+  font and a corner style from short lists. It never adds, hides, moves or renames anything. It is
+  stored in `core_settings`; the logo moves to the media store. An admin changes it in Settings →
+  Your business → General (`settings.brand.update`, `settings:manage`; an AI's change waits for a
+  person). It starts from the product's neutral look, `--brand-colour` at the first install, a
+  bespoke client's repository, or its native colours, once.
+- **The host derives the tokens and keeps them readable**: a scale from the colour, text at 4.5:1
+  and buttons at 3:1 in light and dark; a colour that fails is adjusted, keeping its hue, and the
+  admin is told. One contrast function serves web and native.
+- **Theming is tokens.** `brand.tokens` is opened to the `public` audience, read only, returning
+  only the CSS variables and the logo's address, which any visitor of a themed page sees anyway.
+  The template writes them before its own `styles.css`; a client's own tokens still win. The host's
+  pages, its mail (a simple HTML layout beside the plain text), the ticket page, the TV page and the
+  editor's preview use them. The staff app takes the logo and an accent only.
+- **Buyers on a client's own website use hosted buying pages first**: the template's web app with
+  only the buying pages, deployed by the platform on the client's own address, linked from its
+  site. An embedded frame comes later, framed only from origins the admin lists, buying as a guest,
+  with payment at the top of the window.
+
+## Considered and rejected
+
+- **The brand in the product.** Two gyms on the gym product are two businesses with two looks.
+- **A free theme editor.** Stage 55 decided a short list; free design breaks blocks and contrast.
+- **The admin's colour used as typed.** Some colours make text unreadable in one theme or both.
+- **An embed first.** Third-party cookies, framing rules and the payment page's refusal to be
+  framed make it the harder path; hosted pages work for every site with a link.
+
+## Consequences
+
+- One public read-only operation is added (`brand.tokens`); no other audience changes.
+- The template's `styles.css` stops hard-coding brand tokens (a change `cos diff` shows).
+- Routine mail gains an HTML part.
+- `cos deploy` and the fleet can deploy a client's buying pages; stage 55 reads this setting when
+  built.
