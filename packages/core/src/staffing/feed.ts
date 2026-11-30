@@ -48,6 +48,7 @@ import {
   type HeldPackRole,
   loadStaffRights,
   type StaffRights,
+  samePackRole,
   staffMayCall,
 } from "../pack-roles.ts";
 import type { Role } from "../principals.ts";
@@ -122,7 +123,7 @@ export async function mayHoldFeed(
     packRole =
       name === null
         ? null
-        : ((await availablePackRoles(db)).find((r) => r.name === name) ??
+        : ((await availablePackRoles(db)).find((r) => samePackRole(r.name, name)) ??
           // Fail closed: a role that cannot be found holds nothing.
           Object.freeze({ name, extension: "", label: name, permissions: [], read: [] }));
   }

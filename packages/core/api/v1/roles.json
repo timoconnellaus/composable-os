@@ -5,7 +5,7 @@
       "name": "bookings.coach",
       "pack": "bookings",
       "label": "Coach",
-      "description": "Sees the day's classes and each class's list, and ticks who came (or marks who did not). Nothing else: no money, no other people, no booking or cancelling, no settings.",
+      "description": "Classes: sees the day's classes and each class's list, and ticks who came (or marks who did not); no booking, cancelling or money.",
       "read": ["bookings.class"],
       "operations": [
         "ack.confirm",
@@ -36,7 +36,7 @@
       "name": "programs.coach",
       "pack": "programs",
       "label": "Coach",
-      "description": "Sees the clients they coach (an active program naming them their coach): their sessions, sets, history and progress, and logs sets and marks sessions for them. Nothing else: no other clients, no class sessions, no programs, no assigning, no people.",
+      "description": "Clients: sees the clients they coach (an active program naming them their coach), their sessions, sets, history and progress, and logs sets and marks sessions for them; no other clients, programs or assigning.",
       "read": ["programs.assignment", "programs.session"],
       "operations": [
         "ack.confirm",

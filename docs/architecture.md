@@ -2586,7 +2586,13 @@ read. A human admin gives one to a staff account (`user.setPackRole`, `core_user
 migration 0451). While it is held it is all the account may do: the pipeline reads the column on
 every staff call and refuses any other operation before its input is parsed, and the account's
 own role grants nothing. Ticketing's door role checks tickets in and reads events, ticket types
-and tickets. Stage 14a's roles and teams extend this check rather than add another. Tools learn
+and tickets. A role is named by its key
+([ADR 0990](adr/0990-a-pack-role-is-named-by-its-key.md)): packs declaring the same key (Bookings'
+and Programs' `coach`) give parts of one role, read in the same statement (the manifests of the
+installed packs declaring it, for an account holding a role only); permissions and reads add up,
+each part's limits hold on its own pack's tools and on record operations, either pack's spelling of
+the stored name names it, an admin is offered one role per key, and a release test refuses one
+label for two different roles. Stage 14a's roles and teams extend this check rather than add another. Tools learn
 who started them from the host (`ctx.caller`), to record who checked a ticket in. A role and the
 pack permissions granted to its account add up
 ([ADR 0600](adr/0600-a-pack-role-and-its-grants-add-up.md)): `staffAuthority` decides per call

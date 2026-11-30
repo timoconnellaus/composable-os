@@ -24,7 +24,7 @@ import { ForbiddenError, ValidationError } from "../errors.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
-import { parseGrants } from "../pack-roles.ts";
+import { parseGrants, samePackRole } from "../pack-roles.ts";
 import { ROLES } from "../principals.ts";
 import { visibleSource } from "../visibility/index.ts";
 import { everPublished } from "./common.ts";
@@ -97,7 +97,8 @@ export function mustReadIncludes(must: MustRead, account: StaffAccount): boolean
       return account.packRole === null && account.role === entry;
     }
     if (entry.includes(":")) return account.grants.includes(entry);
-    return account.packRole === entry;
+    // A pack role by its key (ADR 0990): `programs.coach` is the coach role `bookings.coach` names.
+    return samePackRole(account.packRole, entry);
   });
 }
 

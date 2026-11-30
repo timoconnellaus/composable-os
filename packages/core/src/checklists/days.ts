@@ -17,6 +17,7 @@
 // - A finished or missed run never changes (migration 0815's triggers hold for these as for any).
 import type { CoreDatabase } from "@composable-os/db";
 import { CompiledQuery, type Kysely, sql } from "kysely";
+import { packRoleKey, samePackRole } from "../pack-roles.ts";
 import { jsonList } from "../records/common.ts";
 import {
   addLocalDays,
@@ -154,7 +155,8 @@ export function accountMayDo(u: Account | undefined, doers: Doers): boolean {
   if (u.pack_role === null && u.role === "viewer") return false;
   if (doers.kind === "staff") return true;
   if (doers.kind === "role") {
-    return u.pack_role !== null ? u.pack_role === doers.value : u.role === doers.value;
+    // A pack role by its key (ADR 0990), as migration 1550's triggers compare it.
+    return u.pack_role !== null ? samePackRole(u.pack_role, doers.value) : u.role === doers.value;
   }
   return doers.value !== null && grantsOf(u.granted_permissions).includes(doers.value);
 }
@@ -217,9 +219,10 @@ export async function doersOf(
     .where("support_grant_id", "is", null);
   if (doers.kind === "role" && doers.value) {
     const value = doers.value;
+    const key = packRoleKey(value);
     q = q.where((eb) =>
       eb.or([
-        eb("pack_role", "=", value),
+        key === null ? eb("pack_role", "=", value) : eb("pack_role", "like", `%.${key}`),
         eb.and([eb("pack_role", "is", null), eb("role", "=", value as never)]),
       ]),
     );
