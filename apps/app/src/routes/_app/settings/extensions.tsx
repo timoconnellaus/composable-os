@@ -1,7 +1,9 @@
-// Settings → Extensions: installed extensions (shipped and runtime) with version, status, declared
-// permissions, run history and rollback (ADR 0025). A quarantined extension is announced at the
-// top of the page and offers its last-known-good version. Extensions that declare typed settings
-// (ADR 0058) show a settings form, editable by admins.
+// Settings → Platform → Installed features (ADR 1000 decision 7): installed extensions (shipped and
+// runtime) with version, status, declared permissions, run history and rollback (ADR 0025). A
+// quarantined extension is announced at the top of the page and offers its last-known-good
+// version. An extension's typed settings (ADR 0058) are edited in Settings → Your business, under
+// the place they are about (stage 79 step 11): its card links there, and holds no form of its own
+// (U2, one way in).
 
 import type { CoreOutput } from "@composable-os/core";
 import { Alert, AlertDescription, AlertTitle } from "@composable-os/ui/components/alert";
@@ -32,10 +34,10 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
-import { ExtensionSettingsForm } from "#/components/settings/extension-settings";
 import { FieldOptionsEditor } from "#/components/settings/field-options-editor";
 import { formatDateTime } from "#/lib/format";
 import { OperationCallError } from "#/lib/operations";
+import { useMyPlaces } from "#/lib/places";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/extensions")({ component: ExtensionsPage });
@@ -55,7 +57,7 @@ function ExtensionsPage() {
   const quarantined = items.filter((i) => i.status === "quarantined");
   return (
     <PageLayout
-      title="Extensions"
+      title="Installed features"
       width="lg"
       back={{ to: "/settings", label: "Settings" }}
       description="Objects, fields and tools added as code. Each runs in a sandbox with only the permissions it declares."
@@ -179,6 +181,29 @@ function PermissionList({ label, values }: { label: string; values: string[] }) 
   );
 }
 
+/** Where an extension's settings are edited: its place in Settings → Your business. */
+function SettingsLink({ extension }: { extension: string }) {
+  const places = useMyPlaces();
+  const group = places.data?.settings.find((g) =>
+    g.entries.some((e) => e.kind === "packSettings" && e.ref === extension),
+  );
+  if (!group) return null;
+  return (
+    <p>
+      Its settings are in{" "}
+      <Link
+        to="/settings/business/$place"
+        params={{ place: group.place }}
+        hash={extension}
+        className="font-medium underline"
+      >
+        Your business → {group.label}
+      </Link>
+      .
+    </p>
+  );
+}
+
 function ExtensionCard({ ext, isAdmin }: { ext: Summary; isAdmin: boolean }) {
   const [open, setOpen] = useState(false);
   const disable = useOpMutation("extension.disable", { invalidates: ["schema.", "record."] });
@@ -221,7 +246,7 @@ function ExtensionCard({ ext, isAdmin }: { ext: Summary; isAdmin: boolean }) {
         </div>
       </CardHeader>
       <CardContent className="grid gap-2 text-sm">
-        {ext.status === "active" && <ExtensionSettingsForm extension={ext.id} canEdit={isAdmin} />}
+        {ext.status === "active" && <SettingsLink extension={ext.id} />}
         {ext.status === "active" && <FieldOptionsEditor extension={ext.id} canEdit={isAdmin} />}
         <PermissionList label="Reads" values={ext.permissions.read} />
         <PermissionList label="Writes" values={ext.permissions.write} />

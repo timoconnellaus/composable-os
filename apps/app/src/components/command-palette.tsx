@@ -232,8 +232,18 @@ export function CommandPalette({
     ),
     ...placed.map((c) => splitRoute(c.route).path),
   ]);
-  /** A core page's older words (`MAIN_NAV`'s keywords: "contacts" for People). */
-  const olderWords = new Map(MAIN_NAV.map((item) => [item.to as string, item.keywords ?? []]));
+  /**
+   * A core page's older words (`MAIN_NAV`'s keywords: "contacts" for People), and a settings
+   * page's older name and words (`SETTINGS_NAV`: "Notes" for Kinds of note, step 11), so each is
+   * still found by the name it had before.
+   */
+  const olderWords = new Map<string, string[]>([
+    ...MAIN_NAV.map((item): [string, string[]] => [item.to as string, item.keywords ?? []]),
+    ...SETTINGS_NAV.map((item): [string, string[]] => [
+      item.to as string,
+      [item.label, ...(item.keywords ?? [])],
+    ]),
+  ]);
   const nav = [
     ...placed.map(
       (command): PaletteCommand => ({

@@ -86,6 +86,7 @@ import { Route as AppSettingsAgreementsIdRouteImport } from './routes/_app/setti
 import { Route as AppSettingsAgreementsAcceptancesRouteImport } from './routes/_app/settings/agreements.acceptances'
 import { Route as AppSettingsAgreementsHealthRouteImport } from './routes/_app/settings/agreements.health'
 import { Route as AppSettingsAgreementsKeptRouteImport } from './routes/_app/settings/agreements.kept'
+import { Route as AppSettingsBusinessPlaceRouteImport } from './routes/_app/settings/business.$place'
 import { Route as AppXObjectIndexRouteImport } from './routes/_app/x/$object/index'
 import { Route as AppXObjectIdRouteImport } from './routes/_app/x/$object/$id'
 import { Route as ApiAssistantThreadStopRouteImport } from './routes/api/assistant/thread.stop'
@@ -488,6 +489,12 @@ const AppSettingsAgreementsKeptRoute =
     path: '/settings/agreements/kept',
     getParentRoute: () => AppRoute,
   } as any)
+const AppSettingsBusinessPlaceRoute =
+  AppSettingsBusinessPlaceRouteImport.update({
+    id: '/settings/business/$place',
+    path: '/settings/business/$place',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppXObjectIndexRoute = AppXObjectIndexRouteImport.update({
   id: '/x/$object/',
   path: '/x/$object/',
@@ -586,6 +593,7 @@ export interface FileRoutesByFullPath {
   '/settings/agreements/acceptances': typeof AppSettingsAgreementsAcceptancesRoute
   '/settings/agreements/health': typeof AppSettingsAgreementsHealthRoute
   '/settings/agreements/kept': typeof AppSettingsAgreementsKeptRoute
+  '/settings/business/$place': typeof AppSettingsBusinessPlaceRoute
   '/x/$object/$id': typeof AppXObjectIdRoute
   '/api/assistant/thread/stop': typeof ApiAssistantThreadStopRoute
   '/api/assistant/thread/stream': typeof ApiAssistantThreadStreamRoute
@@ -668,6 +676,7 @@ export interface FileRoutesByTo {
   '/settings/agreements/acceptances': typeof AppSettingsAgreementsAcceptancesRoute
   '/settings/agreements/health': typeof AppSettingsAgreementsHealthRoute
   '/settings/agreements/kept': typeof AppSettingsAgreementsKeptRoute
+  '/settings/business/$place': typeof AppSettingsBusinessPlaceRoute
   '/x/$object/$id': typeof AppXObjectIdRoute
   '/api/assistant/thread/stop': typeof ApiAssistantThreadStopRoute
   '/api/assistant/thread/stream': typeof ApiAssistantThreadStreamRoute
@@ -752,6 +761,7 @@ export interface FileRoutesById {
   '/_app/settings/agreements/acceptances': typeof AppSettingsAgreementsAcceptancesRoute
   '/_app/settings/agreements/health': typeof AppSettingsAgreementsHealthRoute
   '/_app/settings/agreements/kept': typeof AppSettingsAgreementsKeptRoute
+  '/_app/settings/business/$place': typeof AppSettingsBusinessPlaceRoute
   '/_app/x/$object/$id': typeof AppXObjectIdRoute
   '/api/assistant/thread/stop': typeof ApiAssistantThreadStopRoute
   '/api/assistant/thread/stream': typeof ApiAssistantThreadStreamRoute
@@ -836,6 +846,7 @@ export interface FileRouteTypes {
     | '/settings/agreements/acceptances'
     | '/settings/agreements/health'
     | '/settings/agreements/kept'
+    | '/settings/business/$place'
     | '/x/$object/$id'
     | '/api/assistant/thread/stop'
     | '/api/assistant/thread/stream'
@@ -918,6 +929,7 @@ export interface FileRouteTypes {
     | '/settings/agreements/acceptances'
     | '/settings/agreements/health'
     | '/settings/agreements/kept'
+    | '/settings/business/$place'
     | '/x/$object/$id'
     | '/api/assistant/thread/stop'
     | '/api/assistant/thread/stream'
@@ -1001,6 +1013,7 @@ export interface FileRouteTypes {
     | '/_app/settings/agreements/acceptances'
     | '/_app/settings/agreements/health'
     | '/_app/settings/agreements/kept'
+    | '/_app/settings/business/$place'
     | '/_app/x/$object/$id'
     | '/api/assistant/thread/stop'
     | '/api/assistant/thread/stream'
@@ -1565,6 +1578,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsAgreementsKeptRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/settings/business/$place': {
+      id: '/_app/settings/business/$place'
+      path: '/settings/business/$place'
+      fullPath: '/settings/business/$place'
+      preLoaderRoute: typeof AppSettingsBusinessPlaceRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/x/$object/': {
       id: '/_app/x/$object/'
       path: '/x/$object'
@@ -1660,6 +1680,7 @@ interface AppRouteChildren {
   AppSettingsAgreementsAcceptancesRoute: typeof AppSettingsAgreementsAcceptancesRoute
   AppSettingsAgreementsHealthRoute: typeof AppSettingsAgreementsHealthRoute
   AppSettingsAgreementsKeptRoute: typeof AppSettingsAgreementsKeptRoute
+  AppSettingsBusinessPlaceRoute: typeof AppSettingsBusinessPlaceRoute
   AppXObjectIdRoute: typeof AppXObjectIdRoute
   AppSettingsAgreementsIndexRoute: typeof AppSettingsAgreementsIndexRoute
   AppXObjectIndexRoute: typeof AppXObjectIndexRoute
@@ -1729,6 +1750,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSettingsAgreementsAcceptancesRoute: AppSettingsAgreementsAcceptancesRoute,
   AppSettingsAgreementsHealthRoute: AppSettingsAgreementsHealthRoute,
   AppSettingsAgreementsKeptRoute: AppSettingsAgreementsKeptRoute,
+  AppSettingsBusinessPlaceRoute: AppSettingsBusinessPlaceRoute,
   AppXObjectIdRoute: AppXObjectIdRoute,
   AppSettingsAgreementsIndexRoute: AppSettingsAgreementsIndexRoute,
   AppXObjectIndexRoute: AppXObjectIndexRoute,

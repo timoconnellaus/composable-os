@@ -1,94 +1,71 @@
-// Settings home: links to each settings section.
+// Settings (stage 79 step 11, ADR 1000 decision 7, U15, U25): three sections, in this order.
+// - Your business: what the business runs on, grouped like the menu. Each group is a place of the
+//   menu (Classes, Members) holding its packs' settings and set-up lists, exactly as `places.mine`
+//   files them; a group opens on its own page (`/settings/business/<place>`).
+// - People and access: who signs in, their roles, what AI may do without review, devices.
+// - Platform: the machinery, for admins only (U14): Installed features, Automations, Trash, System
+//   status, integrations, AI, storage, updates and the rest. The business's own rules the host
+//   keeps (agreements, checklists, kinds of note, order rules) are in Your business, under the
+//   place each is about, as `places.mine` files them.
+// A person's own preferences (notifications, voice, the assistant's memory, routines, theme, their
+// own connections) are in the account menu, not here. Every page keeps its URL.
 import { Card, CardDescription, CardHeader, CardTitle } from "@composable-os/ui/components/card";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { createFileRoute, Link, type LinkProps } from "@tanstack/react-router";
 import {
-  BellIcon,
-  BookmarkIcon,
+  ActivityIcon,
   BotIcon,
   ChevronRightIcon,
-  CoinsIcon,
-  CopyIcon,
+  type CoinsIcon,
   CreditCardIcon,
   DatabaseIcon,
   DownloadCloudIcon,
-  FileSignatureIcon,
   GavelIcon,
   LifeBuoyIcon,
-  ListChecksIcon,
-  ListOrderedIcon,
-  MailCheckIcon,
-  MessagesSquareIcon,
-  MicIcon,
-  NotebookPenIcon,
   PlugIcon,
   PlugZapIcon,
   PuzzleIcon,
-  RepeatIcon,
   ScrollTextIcon,
   ShieldCheckIcon,
-  ShoppingBagIcon,
   SparklesIcon,
   TabletSmartphoneIcon,
+  Trash2Icon,
   UserCheckIcon,
   UsersIcon,
   WorkflowIcon,
+  ZapIcon,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import { EmptyState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
-import { useExtensionObjects } from "#/lib/schema";
+import { placeIcon, useMyPlaces } from "#/lib/places";
 
 export const Route = createFileRoute("/_app/settings/")({ component: SettingsPage });
 
-function Section({
-  icon,
-  title,
-  description,
-  to,
-}: {
+interface Entry {
   icon: ReactNode;
   title: string;
   description: string;
-  to:
-    | "/settings/agreements"
-    | "/settings/devices"
-    | "/settings/checklists"
-    | "/settings/notes"
-    | "/settings/approval-policy"
-    | "/settings/agents"
-    | "/settings/assistant-memory"
-    | "/settings/assistant-routines"
-    | "/settings/adjudicator"
-    | "/settings/users"
-    | "/settings/assignment-rules"
-    | "/settings/audit"
-    | "/settings/connected-apps"
-    | "/settings/extensions"
-    | "/settings/integrations"
-    | "/settings/notifications"
-    | "/settings/storage"
-    | "/settings/updates"
-    | "/settings/ai"
-    | "/settings/voice"
-    | "/settings/general"
-    | "/settings/automations"
-    | "/settings/duplicates"
-    | "/settings/orders"
-    | "/settings/inbox"
-    | "/settings/routine-email"
-    | "/settings/plan"
-    | "/settings/support-access";
-}) {
+  to: LinkProps["to"];
+  params?: LinkProps["params"];
+  adminOnly?: boolean;
+  testId?: string;
+}
+
+function EntryCard({ entry }: { entry: Entry }) {
   return (
     <Link
-      to={to}
+      to={entry.to}
+      params={entry.params}
       className="rounded-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      data-testid={entry.testId}
     >
       <Card className="h-full transition-colors hover:bg-accent/50">
         <CardHeader className="flex flex-row items-start gap-3">
-          <div className="mt-0.5 text-muted-foreground">{icon}</div>
+          <div className="mt-0.5 text-muted-foreground">{entry.icon}</div>
           <div className="grid flex-1 gap-1">
-            <CardTitle className="text-base">{title}</CardTitle>
-            <CardDescription>{description}</CardDescription>
+            <CardTitle className="text-base">{entry.title}</CardTitle>
+            <CardDescription>{entry.description}</CardDescription>
           </div>
           <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden />
         </CardHeader>
@@ -97,38 +74,198 @@ function Section({
   );
 }
 
-/** Set-up records of extensions (navigation `settings`, e.g. Deals' pipelines and stages). */
-function ExtensionSettingsObjects() {
-  const objects = useExtensionObjects().filter((o) => o.navigation === "settings");
-  if (!objects.length) return null;
+function SettingsSection({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  children: ReactNode;
+}) {
   return (
-    <section aria-label="Extension set-up" className="grid gap-3">
-      <h2 className="text-sm font-medium text-muted-foreground">Set-up</h2>
-      <div className="grid gap-3 sm:grid-cols-2">
-        {objects.map((object) => (
-          <Link
-            key={object.name}
-            to="/x/$object"
-            params={{ object: object.name }}
-            className="rounded-xl focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-            data-testid={`settings-object-${object.name}`}
-          >
-            <Card className="h-full transition-colors hover:bg-accent/50">
-              <CardHeader className="flex flex-row items-start gap-3">
-                <div className="mt-0.5 text-muted-foreground">
-                  <ListOrderedIcon className="size-5" />
-                </div>
-                <div className="grid flex-1 gap-1">
-                  <CardTitle className="text-base">{object.plural ?? object.label}</CardTitle>
-                  <CardDescription>{object.description ?? object.extension}</CardDescription>
-                </div>
-                <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden />
-              </CardHeader>
-            </Card>
-          </Link>
-        ))}
+    <section aria-label={title} className="grid gap-3">
+      <div className="grid gap-0.5">
+        <h2 className="text-base font-semibold">{title}</h2>
+        <p className="text-sm text-muted-foreground">{description}</p>
       </div>
+      <div className="grid gap-3 sm:grid-cols-2">{children}</div>
     </section>
+  );
+}
+
+const icon = (Icon: typeof CoinsIcon) => <Icon className="size-5" />;
+
+/** People and access: who signs in and what they, and the AI, may do. */
+function peopleAndAccess(isAdmin: boolean): Entry[] {
+  return [
+    {
+      icon: icon(UsersIcon),
+      title: "Users and roles",
+      description: isAdmin
+        ? "See who can sign in and set their roles."
+        : "See who can sign in and their roles.",
+      to: "/settings/users",
+    },
+    {
+      icon: icon(ShieldCheckIcon),
+      title: "Approval policy",
+      description: isAdmin
+        ? "Choose how much AI and automations may do without review."
+        : "See how much AI and automations may do without review.",
+      to: "/settings/approval-policy",
+    },
+    {
+      icon: icon(UserCheckIcon),
+      title: "Assignment rules",
+      description:
+        "Who owns new people, organisations, leads and deals: round-robin or by field values, with a fallback owner.",
+      to: "/settings/assignment-rules",
+    },
+    {
+      icon: icon(TabletSmartphoneIcon),
+      title: "Devices",
+      description:
+        "The business's own tablets: enrol one for signing at the desk, see when each was last seen, and revoke a lost one.",
+      to: "/settings/devices",
+      adminOnly: true,
+    },
+    {
+      icon: icon(PlugIcon),
+      title: "Connected apps",
+      description: "AI apps connected over MCP, everyone's, with revoke.",
+      to: "/settings/connected-apps",
+      adminOnly: true,
+    },
+    {
+      icon: icon(LifeBuoyIcon),
+      title: "Support access",
+      description: "Approve, deny or revoke our support team's time-limited access.",
+      to: "/settings/support-access",
+      adminOnly: true,
+    },
+  ].filter((e) => isAdmin || !e.adminOnly) as Entry[];
+}
+
+/** Platform: the machinery, for admins (U14, U15). */
+const PLATFORM: Entry[] = [
+  {
+    icon: icon(PuzzleIcon),
+    title: "Installed features",
+    description: "What is installed, its permissions, runs and versions, and each one's switch.",
+    to: "/settings/extensions",
+    testId: "settings-installed-features",
+  },
+  {
+    icon: icon(ZapIcon),
+    title: "Automations",
+    description: "What runs on its own when something happens, and every run.",
+    to: "/automations",
+  },
+  {
+    icon: icon(WorkflowIcon),
+    title: "Automation settings",
+    description: "The kill switch, the schedule timezone and the debounce window.",
+    to: "/settings/automations",
+  },
+  {
+    icon: icon(Trash2Icon),
+    title: "Trash",
+    description: "Deleted records, restorable for 30 days.",
+    to: "/trash",
+  },
+  {
+    icon: icon(ActivityIcon),
+    title: "System status",
+    description: "Whether every part of the system is working.",
+    to: "/status",
+  },
+  {
+    icon: icon(PlugZapIcon),
+    title: "Integrations",
+    description:
+      "Connect mailboxes, calendars and other services, choose what syncs, and enable integrations.",
+    to: "/settings/integrations",
+  },
+  {
+    icon: icon(BotIcon),
+    title: "Agents",
+    description: "The kinds of agent the assistant can start, and the limits on them.",
+    to: "/settings/agents",
+  },
+  {
+    icon: icon(SparklesIcon),
+    title: "AI",
+    description: "Which model each AI feature uses, provider keys, usage and semantic search.",
+    to: "/settings/ai",
+  },
+  {
+    icon: icon(GavelIcon),
+    title: "Policy adjudicator",
+    description:
+      "An AI reviewer for changes waiting for approval: your written policy, shadow mode and its agreement rate.",
+    to: "/settings/adjudicator",
+  },
+  {
+    icon: icon(ScrollTextIcon),
+    title: "Audit log",
+    description: "Every change, who made it and how.",
+    to: "/settings/audit",
+  },
+  {
+    icon: icon(DatabaseIcon),
+    title: "Storage",
+    description: "Database size against its 10 GB limit, and how long history is kept.",
+    to: "/settings/storage",
+  },
+  {
+    icon: icon(DownloadCloudIcon),
+    title: "Updates",
+    description: "The installed version, new releases and their changelogs, update and roll back.",
+    to: "/settings/updates",
+  },
+  {
+    icon: icon(CreditCardIcon),
+    title: "Plan",
+    description: "Your plan's limits on users, records and AI, and how much you use.",
+    to: "/settings/plan",
+  },
+];
+
+/** Your business: one group per place of the menu, as `places.mine` files the set-up. */
+function YourBusiness() {
+  const places = useMyPlaces();
+  if (places.isPending) return <Skeleton className="h-24" />;
+  const groups = places.data?.settings ?? [];
+  const icons = new Map((places.data?.places ?? []).map((p) => [p.key, p.icon]));
+  if (!groups.length) {
+    return (
+      <EmptyState
+        title="Nothing to set up yet"
+        description="What the business offers and its rules appear here, under the part of the menu they are about, as features are installed."
+        className="py-6"
+      />
+    );
+  }
+  return (
+    <div className="grid gap-3 sm:grid-cols-2" data-testid="settings-your-business">
+      {groups.map((group) => {
+        const Icon = placeIcon(icons.get(group.place) ?? null);
+        return (
+          <EntryCard
+            key={group.place}
+            entry={{
+              icon: <Icon className="size-5" />,
+              title: group.label,
+              description: group.entries.map((e) => e.label).join(", "),
+              to: "/settings/business/$place",
+              params: { place: group.place },
+              testId: `settings-place-${group.place}`,
+            }}
+          />
+        );
+      })}
+    </div>
   );
 }
 
@@ -136,226 +273,34 @@ function SettingsPage() {
   const { isAdmin } = Route.useRouteContext();
   return (
     <PageLayout title="Settings" width="md">
-      <div className="grid gap-6">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Section
-            icon={<CoinsIcon className="size-5" />}
-            title="General"
-            description="Organisation name, logo, timezone and base currency; setup and sample data."
-            to="/settings/general"
-          />
-          <Section
-            icon={<MicIcon className="size-5" />}
-            title="Voice"
-            description="How the assistant sounds and how you talk to it."
-            to="/settings/voice"
-          />
-          <Section
-            icon={<ShieldCheckIcon className="size-5" />}
-            title="Approval policy"
-            description={
-              isAdmin
-                ? "Choose how much AI and automations may do without review."
-                : "See how much AI and automations may do without review."
-            }
-            to="/settings/approval-policy"
-          />
-          <Section
-            icon={<UsersIcon className="size-5" />}
-            title="Users and roles"
-            description={
-              isAdmin
-                ? "See who can sign in and set their roles."
-                : "See who can sign in and their roles."
-            }
-            to="/settings/users"
-          />
-          <Section
-            icon={<PlugZapIcon className="size-5" />}
-            title="Integrations"
-            description={
-              isAdmin
-                ? "Connect mailboxes, calendars and other services, choose what syncs, and enable integrations."
-                : "Connect your mailbox, calendar and other services, and choose what syncs."
-            }
-            to="/settings/integrations"
-          />
-          <Section
-            icon={<BellIcon className="size-5" />}
-            title="Notifications"
-            description={
-              isAdmin
-                ? "Which notifications reach you by email or Slack, the daily digest, and how the org delivers them."
-                : "Which notifications reach you by email or Slack, and the daily digest."
-            }
-            to="/settings/notifications"
-          />
-          <Section
-            icon={<BookmarkIcon className="size-5" />}
-            title="What your assistant remembers"
-            description="See, edit and pause what your assistant remembers, and the team's shared lines."
-            to="/settings/assistant-memory"
-          />
-          <Section
-            icon={<BotIcon className="size-5" />}
-            title="Agents"
-            description={
-              isAdmin
-                ? "The kinds of agent your assistant can start, and the limits on them."
-                : "The kinds of agent your assistant can start."
-            }
-            to="/settings/agents"
-          />
-          <Section
-            icon={<RepeatIcon className="size-5" />}
-            title="My routines"
-            description="What your assistant does on its own: pause, edit, test or delete it."
-            to="/settings/assistant-routines"
-          />
-          <Section
-            icon={<PlugIcon className="size-5" />}
-            title="Connected apps"
-            description={
-              isAdmin
-                ? "AI apps connected over MCP, yours and everyone's, with revoke."
-                : "AI apps you connected over MCP, with revoke."
-            }
-            to="/settings/connected-apps"
-          />
-          <Section
-            icon={<PuzzleIcon className="size-5" />}
-            title="Extensions"
-            description="Installed extensions, their permissions, runs and versions."
-            to="/settings/extensions"
-          />
-          <Section
-            icon={<UserCheckIcon className="size-5" />}
-            title="Assignment rules"
-            description="Who owns new people, organisations, leads and deals: round-robin or by field values, with a fallback owner."
-            to="/settings/assignment-rules"
-          />
-          <Section
-            icon={<WorkflowIcon className="size-5" />}
-            title="Automations"
-            description="The kill switch, the schedule timezone and the debounce window."
-            to="/settings/automations"
-          />
-          {isAdmin && (
-            <Section
-              icon={<CopyIcon className="size-5" />}
-              title="Duplicates"
-              description="Scan for duplicates now, and when a shared phone number stops counting."
-              to="/settings/duplicates"
-            />
-          )}
-          <Section
-            icon={<FileSignatureIcon className="size-5" />}
-            title="Agreements"
-            description="The documents people agree to (terms, a waiver, health questions, a parent's consent), their versions, and where each is needed."
-            to="/settings/agreements"
-          />
-          {isAdmin && (
-            <Section
-              icon={<TabletSmartphoneIcon className="size-5" />}
-              title="Devices"
-              description="The business's own tablets: enrol one for signing at the desk, see when each was last seen, and revoke a lost one."
-              to="/settings/devices"
-            />
-          )}
-          <Section
-            icon={<ListChecksIcon className="size-5" />}
-            title="Checklists"
-            description="Lists of steps staff tick off on a duty (a close-down clean, opening up), and which are in use."
-            to="/settings/checklists"
-          />
-          <Section
-            icon={<NotebookPenIcon className="size-5" />}
-            title="Notes"
-            description="The kinds of note staff write about a client, their templates, and who reads each."
-            to="/settings/notes"
-          />
-          {isAdmin && (
-            <Section
-              icon={<ShoppingBagIcon className="size-5" />}
-              title="Orders"
-              description="The order currency, how long an unpaid order lasts, part payments and where buyers come back to."
-              to="/settings/orders"
-            />
-          )}
-          {isAdmin && (
-            <Section
-              icon={<MessagesSquareIcon className="size-5" />}
-              title="Inbox"
-              description="The categories the shared inbox files its conversations under."
-              to="/settings/inbox"
-            />
-          )}
-          {isAdmin && (
-            <Section
-              icon={<MailCheckIcon className="size-5" />}
-              title="Routine email"
-              description="The fixed emails your packs send members on their own, each kind's switch, and what was sent."
-              to="/settings/routine-email"
-            />
-          )}
-          {isAdmin && (
-            <Section
-              icon={<ScrollTextIcon className="size-5" />}
-              title="Audit log"
-              description="Every change, who made it and how."
-              to="/settings/audit"
-            />
-          )}
-          {isAdmin && (
-            <Section
-              icon={<GavelIcon className="size-5" />}
-              title="Policy adjudicator"
-              description="An AI reviewer for changes waiting for approval: your written policy, shadow mode and its agreement rate."
-              to="/settings/adjudicator"
-            />
-          )}
-          {isAdmin && (
-            <Section
-              icon={<SparklesIcon className="size-5" />}
-              title="AI"
-              description="Which model each AI feature uses, provider keys, usage and semantic search."
-              to="/settings/ai"
-            />
-          )}
-          {isAdmin && (
-            <Section
-              icon={<DatabaseIcon className="size-5" />}
-              title="Storage"
-              description="Database size against its 10 GB limit, and how long history is kept."
-              to="/settings/storage"
-            />
-          )}
-          {isAdmin && (
-            <Section
-              icon={<DownloadCloudIcon className="size-5" />}
-              title="Updates"
-              description="The installed version, new releases and their changelogs, update and roll back."
-              to="/settings/updates"
-            />
-          )}
-          {isAdmin && (
-            <Section
-              icon={<CreditCardIcon className="size-5" />}
-              title="Plan"
-              description="Your plan's limits on users, records and AI, and how much you use."
-              to="/settings/plan"
-            />
-          )}
-          {isAdmin && (
-            <Section
-              icon={<LifeBuoyIcon className="size-5" />}
-              title="Support access"
-              description="Approve, deny or revoke our support team's time-limited access."
-              to="/settings/support-access"
-            />
-          )}
-        </div>
-        <ExtensionSettingsObjects />
+      <div className="grid gap-8">
+        <section aria-label="Your business" className="grid gap-3">
+          <div className="grid gap-0.5">
+            <h2 className="text-base font-semibold">Your business</h2>
+            <p className="text-sm text-muted-foreground">
+              What the business offers and how it runs, under the part of the menu each is about.
+            </p>
+          </div>
+          <YourBusiness />
+        </section>
+        <SettingsSection
+          title="People and access"
+          description="Who can sign in, their roles, and what AI may do without review."
+        >
+          {peopleAndAccess(isAdmin).map((entry) => (
+            <EntryCard key={entry.title} entry={entry} />
+          ))}
+        </SettingsSection>
+        {isAdmin && (
+          <SettingsSection
+            title="Platform"
+            description="How the system runs: what is installed, automations, AI, storage and updates."
+          >
+            {PLATFORM.map((entry) => (
+              <EntryCard key={entry.title} entry={entry} />
+            ))}
+          </SettingsSection>
+        )}
       </div>
     </PageLayout>
   );

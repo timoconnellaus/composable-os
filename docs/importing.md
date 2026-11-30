@@ -128,7 +128,7 @@ Example:
 
 Content and Ticketing are not packs the CRM lists, so local dev delivers them (with Programs and
 the box office fixture) as the org's own extensions, optional ones (`scripts/dev-setup.mjs`), the
-way `cos deploy` delivers a client's. Install Content once as an admin, from Settings → Extensions
+way `cos deploy` delivers a client's. Install Content once as an admin, from Settings → Platform → Installed features
 or with `extension.install { id: "content", shipped: true }`, before an import. Do not add them to
 the runner's `COS_PACKS`: an org extension and a pack may not share an id, so the runner refuses
 the whole list ("The org's extension content has a pack's id"). On a client host, the product's

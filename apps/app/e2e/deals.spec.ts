@@ -206,20 +206,21 @@ test("Sales overview reflects a win and clicks through to the deals it counted",
   await expect(page.getByTestId("page-count")).toHaveText(/^1\b/);
 });
 
-test("pipelines and stages are set up under Settings", async ({ page }) => {
+test("pipelines and stages are set up under Settings → Your business → Sales", async ({ page }) => {
   await open(page, "/settings");
-  await page.getByTestId("settings-object-deals.stage").click();
+  await page.getByTestId("settings-place-sales").click();
+  await page.getByTestId("settings-list-deals.stage").click();
   await expect(page.getByRole("heading", { level: 1, name: "Stages" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Negotiation" })).toBeVisible();
-  await open(page, "/settings");
-  await page.getByTestId("settings-object-deals.pipeline").click();
+  await open(page, "/settings/business/sales");
+  await page.getByTestId("settings-list-deals.pipeline").click();
   await expect(page.getByRole("link", { name: "New business" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Renewals" })).toBeVisible();
   await open(page, "/settings/general");
   await expect(page.getByRole("combobox", { name: "Currency" })).toContainText("USD");
 });
 
-test("Settings → Extensions lists the shipped Deals extension and its settings", async ({
+test("Installed features lists the shipped Deals extension, its settings in Your business", async ({
   page,
 }) => {
   await open(page, "/settings/extensions");
@@ -230,6 +231,10 @@ test("Settings → Extensions lists the shipped Deals extension and its settings
   await card.getByRole("button", { name: "Details" }).click();
   await expect(card).toContainText("Versions");
   await expect(card).toContainText("Run history");
+  // Its settings are edited under the place they are about, not here (one way in, U2).
+  await expect(page.getByTestId("extension-settings-deals")).toHaveCount(0);
+  await card.getByRole("link", { name: "Your business → Sales" }).click();
+  await expect(page).toHaveURL(/\/settings\/business\/sales#deals$/);
   const settings = page.getByTestId("extension-settings-deals");
   await expect(settings.getByLabel("Default pipeline")).toHaveValue("New business");
 });

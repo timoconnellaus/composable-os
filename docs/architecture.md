@@ -374,7 +374,7 @@ An **extension** is code against one contract (`packages/sdk`): `defineObject`, 
 - **Shipped extensions** are packs: they live in `packs/` and ship with the releases of the products
   that list them (stage 24). Deals/Pipelines is the first;
   Leads is the second business extension and depends on it. `lifecycle` is shipped but opt-in
-  (`composableOs.optional` in its `package.json`): an admin installs it from Settings → Extensions.
+  (`composableOs.optional` in its `package.json`): an admin installs it from Settings → Platform → Installed features.
 - **Runtime extensions** are written by Claude in-app or via MCP. They are stored in an
   `@cloudflare/computer` Workspace (a Durable Object filesystem with git), approved as a diff, and
   rolled back by reverting ([ADR 0006](adr/0006-dynamic-runtime-cloudflare-computer.md)).
@@ -442,8 +442,8 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   field widgets for every type (a select or multi-select shows up to seven options whole and
   searches more, chosen ones as chips; on a record form an admin adds to a field with
   `editableOptions` from its picker with `fieldOptions.add`; `docs/ui-rules.md` U4, U5), extension
-  fields on core record pages, Settings → Extensions, set-up objects (`navigation: "settings"`,
-  e.g. pipelines) under Settings, an object's list in the menu only when it suggests a place
+  fields on core record pages, Settings → Platform → Installed features, set-up objects
+  (`navigation: "settings"`, e.g. pipelines) under Settings → Your business, an object's list in the menu only when it suggests a place
   (`place`, ADR 1000), and Settings → General (the
   base currency, [ADR 0101](adr/0101-base-currency.md)).
 - **Presets** (stage 79, ADR 1000; `packages/presets`): the menu of one kind of business as a
@@ -469,8 +469,23 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   suggest neutral keys too, so with no preset the menu is one place per suggested key (Today,
   Inbox, People, Organisations first; Payments, Reports, Settings last). It also returns
   `settings`, by place: each pack's settings and set-up lists where the preset files them, with
-  whether the caller may change each. Two statements whatever is installed, as `screens.mine`;
+  whether the caller may change each, and core's own set-up pages (`CORE_SETTINGS`: general,
+  routine email, agreements, kinds of note, duplicate rules, checklists, order rules, inbox
+  categories) as entries of kind `core`, each gated by the operations its page reads and writes
+  with and suggesting a neutral place (General, the first group, for the business as a whole);
+  a pack's settings route to its place's page,
+  `/settings/business/<place>`. Settings itself is listed only for an admin or a person who may
+  change something there (U15). Two statements whatever is installed, as `screens.mine`;
   every pack role reaches it (`PACK_ROLE_CORE_READS`).
+- **Settings** (stage 79 step 11, ADR 1000 decision 7; `apps/app/src/routes/_app/settings/`): three
+  sections in order. Your business renders `places.mine`'s `settings` and nothing else, one group
+  per place, each opening `/settings/business/<place>` with the packs' settings forms, core's
+  set-up pages about it and the set-up lists; People and access (users and roles, approval
+  policy, assignment rules, devices, connected apps, support access); Platform, for admins only,
+  the machinery alone (Installed features, Automations and their settings, Trash, System status,
+  integrations, agents, AI, the adjudicator, the audit log, storage, updates, plan). A person's own
+  preferences (notifications, voice, the assistant's memory, routines, their own connections,
+  theme) are in the account menu. Every settings page keeps its URL.
 - **Shipped views and dashboards** ([ADR 0103](adr/0103-shipped-views-dashboards-and-relative-filters.md)):
   `view.list` adds active extensions' `views` (read-only, `vw_x_…`) and `dashboard.*` their
   `dashboards` (read-only, `dsh_x_…`). An extension dashboard marked `home` was the default Home

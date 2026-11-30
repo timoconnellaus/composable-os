@@ -52,7 +52,7 @@ Each was impossible to test with fakes; each has a fallback.
 | # | Check | How | If it fails |
 | --- | --- | --- | --- |
 | B1 | ~~AI Gateway allows only 20 gateways per account.~~ **Built 2026-11-05:** one shared platform gateway (`crm-platform`) with a tenant tag; the customer's own keys go in Settings → AI and are set as tenant Worker secrets over the signed deployment channel, called directly (ADR 0213 amendment, ADR 0250). | On the staging tenant, see **B1 checks** below. | Platform AI path: switch `platformBaseUrl` to the gateway's own URL form, or the binding (loses payload-off). Channel: see ADR 0250. |
-| B2 | A service binding from `<t>-crm-app` to `<t>-crm-runner` **inside the namespace** works | Provision a staging tenant (section 6) and load a page that calls the runner (Settings → Extensions) | Set `DEFAULT_PLACEMENT=account` (ordinary Workers in our account on Custom Domains; ask Cloudflare to raise the 500-scripts limit) |
+| B2 | A service binding from `<t>-crm-app` to `<t>-crm-runner` **inside the namespace** works | Provision a staging tenant (section 6) and load a page that calls the runner (Settings → Platform → Installed features) | Set `DEFAULT_PLACEMENT=account` (ordinary Workers in our account on Custom Domains; ask Cloudflare to raise the 500-scripts limit) |
 | B3 | Queue consumers attach to user Workers | Staging tenant: create a record, check the automation event outbox drains | as B2 |
 | B4 | Worker Loader works in user Workers | Staging tenant: install the Deals extension (`/setup`) | as B2 |
 | B5 | Workflows bindings work in user Workers | Staging tenant: System status → run the hello Workflow | as B2 |

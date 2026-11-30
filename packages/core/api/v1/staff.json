@@ -77641,7 +77641,8 @@
                         "type": "string",
                         "enum": [
                           "packSettings",
-                          "list"
+                          "list",
+                          "core"
                         ]
                       },
                       "ref": {
