@@ -2669,17 +2669,18 @@ day read, ADR 0553 as amended; Programs' coach: only the People its holder looks
 travel only on the role's calls and the runs they start. A role a part of which declares
 `people: "basics"` (Bookings' coach) also reaches `person.find` and `person.basics`
 (`packages/core/src/operations/person-basics.ts`): anyone by name or email, and one person's name,
-email, what they hold (the allowance holders, never a price) and bookings (the allowance
+email, primary phone, what they hold (the allowance holders, never a price) and bookings (the allowance
 spenders), their notes only for the People the holder looks after (stage 79 step 12, ADR 0436 as
 amended); nothing else of a Person.
 A role's `writes` ([ADR 1001](adr/1001-a-pack-role-that-makes-or-changes-records-itself.md)) names,
 by object of its pack, the records it makes or changes itself through the host's record operations:
-`where` values every such record holds, `create`, and `change` (those its holder made, and those a
-live record of a looked-after object points at). The pipeline reaches `PACK_ROLE_WRITES` for it and
+`where` values every such record holds, `create`, and `change` (`any` record holding `where`, those
+its holder made, or those a live record of a looked-after object points at). The pipeline reaches `PACK_ROLE_WRITES` for it and
 holds them (`pack-role-writes.ts`): a create outside `where` is refused, a change, publish or
 restore of a record it may not change is not found, and it reads a written object it does not
-`read` only as far as it may change it; never a delete or a batch. Programs' coach makes client
-programs and changes those it made or a client it looks after has, and adds to the exercise bank.
+`read` only as far as it may change it; never a delete or a batch. Programs' coach makes, changes
+and publishes any client program (shared templates, the owner's decision of 2026-12-01), never a
+class or course one, assigns only to a client it looks after, and adds to the exercise bank.
 `access.mine`, a core read every pack role reaches, tells a screen which tools the person may call
 and which records they may add, change and publish, so it offers nothing the host would refuse.
 A role's `looksAfter` names, by object, its relation to the Person; a pack's object declares a
@@ -3368,8 +3369,8 @@ shell sends a record's page (`/x/<object>/<id>`, a notice's link) to the record 
 it on that object (ADR 0708).
 
 **Places** (stage 79, [ADR 1000](adr/1000-places-and-presets-how-a-business-sees-the-admin.md);
-steps 1 to 12 and 14 built, step 13, a client's own words for places and tabs, waits on the
-owner): a pack offers and suggests, and names no menu section of its own. A screen
+built; step 13, a client's own words for places and tabs, was withdrawn by the owner on 2026-12-01:
+the words are the preset's, per kind of business): a pack offers and suggests, and names no menu section of its own. A screen
 and an object's list each suggest a place by a neutral key packs share (`place: { key, order }`:
 `bookings`, `people`, `sales`, `payments`, `courses`, `events`, `shop`, `team`, `equipment`,
 `website`; a domain pack may bring its own, as Programs' `programs`), an object with no place is

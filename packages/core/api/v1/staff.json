@@ -72999,7 +72999,7 @@
     },
     {
       "name": "person.basics",
-      "description": "One person's basics, as a coach sees them under Members: their name and email, what they hold (each pass or membership with its state and the uses left, never a price), and their bookings coming up and in the last month. Notes about them come only for the people the caller looks after (null otherwise), never a sensitive one. Never their phone, address, payments, orders, agreements or history. Read-only.",
+      "description": "One person's basics, as a coach sees them under Members: their name, email and primary phone, what they hold (each pass or membership with its state and the uses left, never a price), and their bookings coming up and in the last month. Notes about them come only for the people the caller looks after (null otherwise), never a sensitive one. Never their other phones, address, payments, orders, agreements or history. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -73031,6 +73031,12 @@
             ]
           },
           "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
             "type": [
               "string",
               "null"
@@ -73179,6 +73185,7 @@
           "id",
           "name",
           "email",
+          "phone",
           "holds",
           "bookings",
           "looksAfter",

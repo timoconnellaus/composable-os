@@ -8,7 +8,7 @@ editUrl: false
 
 ## person.basics
 
-One person's basics, as a coach sees them under Members: their name and email, what they hold (each pass or membership with its state and the uses left, never a price), and their bookings coming up and in the last month. Notes about them come only for the people the caller looks after (null otherwise), never a sensitive one. Never their phone, address, payments, orders, agreements or history. Read-only.
+One person's basics, as a coach sees them under Members: their name, email and primary phone, what they hold (each pass or membership with its state and the uses left, never a price), and their bookings coming up and in the last month. Notes about them come only for the people the caller looks after (null otherwise), never a sensitive one. Never their other phones, address, payments, orders, agreements or history. Read-only.
 
 |  |  |
 | --- | --- |
@@ -31,6 +31,7 @@ One person's basics, as a coach sees them under Members: their name and email, w
 | `id` | string | yes |   |   |
 | `name` | string or null | yes |   |   |
 | `email` | string or null | yes |   |   |
+| `phone` | string or null | yes |   |   |
 | `holds` | array of object | yes |   |   |
 | `holds[].object` | string | yes |   |   |
 | `holds[].kind` | string | yes |   |   |

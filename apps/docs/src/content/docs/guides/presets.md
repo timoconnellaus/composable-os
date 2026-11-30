@@ -113,8 +113,8 @@ The setting `COS_PRESET` names a preset by its id; an id the release does not ha
   `product.ts` (`crm` for the CRM).
 - **None set:** the menu is built from the packs' suggestions alone.
 
-The structure is not stored per client: changing a menu is a change to the preset and a release.
-A client's own words for a place or a tab are planned per client (stage 79 step 13).
+Nothing of a preset is stored per client, its words included: changing a menu or its words is a
+change to the preset and a release. A business whose words differ needs a preset of its own kind.
 
 
 This guide is [docs/guides/presets.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/guides/presets.md), written by hand beside the code.

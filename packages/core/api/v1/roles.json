@@ -42,7 +42,7 @@
       "name": "programs.coach",
       "pack": "programs",
       "label": "Coach",
-      "description": "Clients: sees the clients they coach (an active program naming them their coach), their sessions, sets, history and progress, and logs sets and marks sessions for them; builds client programs for them and assigns them, and adds to the exercise bank; no other clients, class programs or other coaches' programs.",
+      "description": "Clients: sees the clients they coach (an active program naming them their coach), their sessions, sets, history and progress, and logs sets and marks sessions for them; builds and changes client programs (shared templates) and assigns them to their clients, and adds to the exercise bank; no other clients, and no class programs.",
       "read": ["programs.assignment", "programs.exercise", "programs.session"],
       "operations": [
         "access.mine",

@@ -848,10 +848,11 @@ export interface RoleSpec {
   >;
   /**
    * The role finds anyone on file by name or email and reads their basics (stage 79, ADR 1000
-   * note): their name and email, what they hold (each pass or membership with its state and the
-   * uses left, never a price) and their bookings, through the host's `person.find` and
-   * `person.basics`. Their notes come with them only for the People the holder looks after (a
-   * part's `looksAfter`). Never their payments, orders, agreements, history or other fields.
+   * note): their name, email and primary phone (the owner, 2026-12-01), what they hold (each
+   * pass or membership with its state and the uses left, never a price) and their bookings,
+   * through the host's `person.find` and `person.basics`. Their notes come with them only for the
+   * People the holder looks after (a part's `looksAfter`). Never their address, birthday, payments,
+   * orders, agreements, history or other fields.
    */
   people?: "basics";
   /**
@@ -886,14 +887,15 @@ export interface RoleSpec {
    *     (`{ kind: ["client"] }`): a record holding another is neither made nor changed by it;
    *   - `create`: it may make new records (holding `where`);
    *   - `change`: which existing records it may change, publish or restore, and read beyond its
-   *     `read` (a record it may not change is not found): `made`, those its holder made, and
+   *     `read` (a record it may not change is not found): `any`, every record holding `where`
+   *     (shared templates, ADR 1001 as amended 2026-12-01); `made`, those its holder made, and
    *     `through`, those a live record of another of this extension's objects points at (its
    *     relation `field`) while that record is about a Person the holder looks after (the object
    *     must be in the role's `looksAfter`). Left out: none, create only;
    *   - it never deletes, archives or moves one to the Trash.
    * Programs' coach: `{ "programs.program": { where: { kind: ["client"] }, create: true, change:
-   * { made: true, through: { object: "programs.assignment", field: "program" } } },
-   * "programs.exercise": { create: true } }`. Other staff are not limited.
+   * { any: true } }, "programs.exercise": { create: true } }`: every client program, never a class
+   * or course one, and only adding to the bank. Other staff are not limited.
    */
   writes?: Readonly<Record<string, WriteSpec>>;
 }
@@ -902,7 +904,7 @@ export interface RoleSpec {
 export interface WriteSpec {
   where?: Readonly<Record<string, readonly string[]>>;
   create?: boolean;
-  change?: { made?: boolean; through?: { object: string; field: string } };
+  change?: { any?: boolean; made?: boolean; through?: { object: string; field: string } };
 }
 
 /**

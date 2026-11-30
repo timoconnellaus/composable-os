@@ -2,8 +2,8 @@
 // repository. It says which places the business has and in what order, what each holds as tabs,
 // which role sees which place, where each pack's settings and set-up lists sit in Settings, and
 // the order and labels of a record page's tabs. It is named for a kind of business (`gym`,
-// `crm`), never for a client. A client's own words replace its labels (step 13); its structure is
-// never stored per client.
+// `crm`), never for a client. Its words and its structure are the preset's: nothing of it is stored
+// per client (the owner withdrew a client's own words on 2026-12-01, ADR 1000 as amended).
 //
 // A preset names what packs offer; it declares nothing. The check (check.ts) holds it to what the
 // release's packs really declare.
@@ -30,7 +30,7 @@ export type PlaceTab = (PlaceItem & { label?: string }) | { label: string; parts
 export interface PresetPlace {
   /** The place's key in this preset: one camelCase word (`classes`, `myShifts`). */
   key: string;
-  /** Its name in the menu: "Classes". A client's own word replaces it (step 13). */
+  /** Its name in the menu, in the words of this kind of business: "Classes". */
   label: string;
   /** A lucide icon name: `calendar-days`. */
   icon: string;

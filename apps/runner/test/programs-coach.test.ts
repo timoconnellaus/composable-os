@@ -790,7 +790,8 @@ describe("one coach role with Bookings (ADR 0990)", () => {
 
 // Stage 79 step 12 (the owner's decisions of 2026-11-30): under Members a coach finds anyone by
 // name with the basics (what they hold, their bookings), and reads notes only about the people
-// they look after. Never a phone, an address, a payment, an order or the rest of the record.
+// they look after. Their primary phone (the owner, 2026-12-01); never another phone, an address, a
+// payment, an order or the rest of the record.
 describe("Members for a coach: anyone by name, with the basics (stage 79 step 12)", () => {
   it("finds anyone by name, and reads the basics; notes only of the people the coach looks after", async () => {
     const HOUR = 3_600_000;
@@ -808,6 +809,15 @@ describe("Members for a coach: anyone by name, with the basics (stage 79 step 12
       staff(admin),
     );
     expect(booked.result).toBe("booked");
+    // Two phones: the primary one is the basics', the other is not.
+    await run(
+      "person.update",
+      {
+        id: ben.personId,
+        phones: [{ number: "+61 400 000 111", primary: true }, { number: "+61 400 000 222" }],
+      },
+      staff(admin),
+    );
     for (const who of [ada, ben]) {
       await run(
         "activity.log",
@@ -834,13 +844,17 @@ describe("Members for a coach: anyone by name, with the basics (stage 79 step 12
       staff(kim),
     );
     expect(Object.keys(benBasics).sort()).toEqual(
-      ["bookings", "email", "holds", "id", "looksAfter", "name", "notes"].sort(),
+      ["bookings", "email", "holds", "id", "looksAfter", "name", "notes", "phone"].sort(),
     );
     expect(benBasics).toMatchObject({ id: ben.personId, looksAfter: false, notes: null });
     expect(benBasics.bookings).toEqual([
       expect.objectContaining({ id: booked.bookingId, at: startsAt, state: "booked" }),
     ]);
-    expect(JSON.stringify(benBasics)).not.toMatch(/price|amount|phone|currency/i);
+    // Their primary phone (the owner, 2026-12-01), and no price, amount or address.
+    expect(benBasics.phone).toBe("+61 400 000 111");
+    expect(JSON.stringify(benBasics)).not.toMatch(
+      /price|amount|currency|address|\+61 400 000 222/i,
+    );
 
     // Ada is: her notes come with her.
     const adaBasics = await run<{ looksAfter: boolean; notes: { body: string | null }[] | null }>(
@@ -926,7 +940,7 @@ describe("Programs for a coach: their clients' programs and adding to the bank (
     ).toBe("role_writes");
   });
 
-  it("changes, publishes and assigns what it made or a client it looks after has, and nobody else's", async () => {
+  it("changes and publishes any client program (shared templates), never a class one, and assigns only to its clients", async () => {
     const lee = await staffAccount("Coach Lee B");
     await run("user.setPackRole", { id: lee.id, role: "programs.coach" }, staff(admin));
     const leeAsCoach = { ...lee, role: "viewer" as const };
@@ -947,35 +961,36 @@ describe("Programs for a coach: their clients' programs and adding to the bank (
       staff(kim),
     );
     await run("record.publish", { object: PROGRAM, id: own.id }, staff(kim));
-    // Another coach's program: not found to it, to read, change, publish or see in a list.
+    // Another coach's client program: a shared template (the owner, 2026-12-01), read, changed
+    // and published.
+    expect(
+      (await run<{ id: string }>("record.get", { object: PROGRAM, id: theirs.id }, staff(kim))).id,
+    ).toBe(theirs.id);
+    await run(
+      "record.update",
+      { object: PROGRAM, id: theirs.id, values: { title: "Lee's, improved by Kim" } },
+      staff(kim),
+    );
+    await run("record.publish", { object: PROGRAM, id: theirs.id }, staff(kim));
+    await run("record.versions", { object: PROGRAM, id: theirs.id }, staff(kim));
+    const listed = (await run<Page>("record.list", { object: PROGRAM, limit: 100 }, staff(kim)))
+      .items;
+    expect(listed.map((p) => p.id)).toEqual(expect.arrayContaining([own.id, theirs.id]));
+    // Every program listed is a client one.
+    expect(listed.every((p) => p.values.kind === "client")).toBe(true);
+    // A class program, even one assigned to a class it coaches: the owner's, invisible and refused.
+    expect(listed.map((p) => p.id)).not.toContain(classProgram);
     for (const [name, input] of [
-      ["record.get", { object: PROGRAM, id: theirs.id }],
-      ["record.update", { object: PROGRAM, id: theirs.id, values: { title: "Mine now" } }],
-      ["record.publish", { object: PROGRAM, id: theirs.id }],
-      ["record.versions", { object: PROGRAM, id: theirs.id }],
+      ["record.get", { object: PROGRAM, id: classProgram }],
+      ["record.update", { object: PROGRAM, id: classProgram, values: { title: "x" } }],
+      ["record.publish", { object: PROGRAM, id: classProgram }],
+      ["record.versions", { object: PROGRAM, id: classProgram }],
     ] as const) {
       expect([name, (await refusal(run(name, input, staff(kim)))).code]).toEqual([
         name,
         "not_found",
       ]);
     }
-    const listed = (await run<Page>("record.list", { object: PROGRAM, limit: 100 }, staff(kim)))
-      .items;
-    expect(listed.map((p) => p.id)).toContain(own.id);
-    expect(listed.map((p) => p.id)).not.toContain(theirs.id);
-    // A class program, even one assigned to a class it coaches: the owner's.
-    expect(listed.map((p) => p.id)).not.toContain(classProgram);
-    expect(
-      (
-        await refusal(
-          run(
-            "record.update",
-            { object: PROGRAM, id: classProgram, values: { title: "x" } },
-            staff(kim),
-          ),
-        )
-      ).code,
-    ).toBe("not_found");
     // The admin's client program that a client Kim looks after (Ada) has: Kim may change it.
     expect(listed.map((p) => p.id)).toContain(clientProgram);
     await run(
@@ -992,7 +1007,7 @@ describe("Programs for a coach: their clients' programs and adding to the bank (
       staff(kim),
     );
     expect(access.records[0]?.create).toBe(true);
-    expect(access.records[0]?.change.sort()).toEqual([own.id, clientProgram].sort());
+    expect(access.records[0]?.change.sort()).toEqual([own.id, theirs.id, clientProgram].sort());
     // Assigning: to a client it looks after, yes; to anyone else, no.
     await run(
       "x.programs.assign",
