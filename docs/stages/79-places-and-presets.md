@@ -214,7 +214,10 @@ Spec agreed (owner, 2026-11-30). Each build step changes its own line here (CONT
   each failure. No migration, no ADR. Left: tabs with nothing behind them yet (stage 80); no
   menu for the `team`, `door` and `stockroom` roles (their small shell, step 5)
 
-- **Step 4** — not built — needs: step 3 — Picking a preset
+- **Step 4** — built — PR #584 — Picking a preset: the client setting `COS_PRESET` (checked
+  against the release's presets at `cos client add` and `cos client setting set`), `preset` on a
+  product (`crm` for products/crm), the client scope's `preset`, read per request by core's
+  `currentPreset`. No migration, no ADR. Left: no `preset` on a client repository's product
 
 - **Step 5** — not built — needs: step 2, step 3, step 4 — `places.mine`
 
