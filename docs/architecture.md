@@ -931,7 +931,9 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   (`deepseek/deepseek-flash`, `custom-<slug>/<model>`). Embeddings use the provider-native path.
   Other OpenAI-compatible endpoints are called directly. With no gateway every provider
   is called at its own URL. A deployment can pick a **model role preset**
-  (`create-composable-os --model-roles deepseek-flash`), stored as its `AI_MODEL_ROLES` in the deployment
+  (`create-composable-os --model-roles deepseek-flash`, or `workers-deepseek-flash` for the same
+  model on Workers AI with no key, [ADR 1003](adr/1003-deepseek-flash-on-workers-ai-and-a-fleets-model-roles.md);
+  a fleet's with `cos fleet install --model-roles`), stored as its `AI_MODEL_ROLES` in the deployment
   state, and `AI_GATEWAY_BYOK` says which providers' keys the gateway holds
   ([ADR 0192](adr/0192-deepseek-provider-and-model-role-presets.md)). The shipped defaults stay
   on Workers AI.

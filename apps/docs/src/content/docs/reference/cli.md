@@ -202,7 +202,7 @@ installing a product with no repository.
                          the judge's key, Jev, and sets JUDGE_BYOK). Never logged.
                          Keys can also be added later in Settings → AI
   --model-roles <m>      this deployment's model roles (the AI_MODEL_ROLES layer): a preset
-                         (deepseek-flash), a JSON file, inline JSON, or
+                         (deepseek-flash, workers-deepseek-flash), a JSON file, inline JSON, or
                          default (the shipped Workers AI roles). Kept by upgrades; Settings → AI
                          overrides still win
   --ai-admin-token <t>   Settings → AI's token (or COS_AI_ADMIN_TOKEN), stored on demo-app as

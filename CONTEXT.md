@@ -982,7 +982,9 @@ A named, ready deploy-config layer (`ROLE_PRESETS` in `roles.ts`) that one deplo
 with `create-composable-os --model-roles <name>` (or `COS_AI_MODEL_ROLES` for `pnpm run deploy`). It
 becomes that deployment's `AI_MODEL_ROLES` and never changes the shipped defaults. The first is
 `deepseek-flash`: every role but `embed` on DeepSeek V4.1 Flash with Workers AI fallbacks
-(ADR 0192).
+(ADR 0192). `workers-deepseek-flash` is the same model hosted by Workers AI, with no third-party
+key, for every text role but `review` (ADR 1003). A host of many clients chooses one for every
+client with `cos fleet install --model-roles`.
 _Avoid_: profile, model pack
 
 **AI summary**

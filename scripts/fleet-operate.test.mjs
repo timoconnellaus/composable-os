@@ -17,6 +17,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { hosts as products } from "../hosts/index.ts";
+import { modelRolesVar, ROLE_PRESETS } from "../packages/core/src/ai/roles.ts";
 import {
   clientIdProblem,
   firstAdminEmail,
@@ -34,11 +35,13 @@ import {
   COMMANDS,
   childEnv,
   chooseProduct,
+  MODEL_ROLE_CHOICES,
   NOT_ANSWERING,
   notAnswering,
   operate,
   plan,
   readInputs,
+  recordedModelRoles,
   redactEmail,
   TAKEN,
   takeSecrets,
@@ -1434,4 +1437,87 @@ test("the workflow: the first admin's address only from its environment secret, 
     const line = text.split("\n").find((l) => l.trim().startsWith(`${name}:`));
     assert.match(line, /inputs\.command == 'fleet-install' && vars\./, name);
   }
+});
+
+test("model_roles: a preset's name only, for install and upgrade, with AI on; mapped to --model-roles (ADR 1003)", async () => {
+  // Every choice but the two words is a preset of the registry, and needs no provider key.
+  for (const choice of MODEL_ROLE_CHOICES.filter((c) => c !== "as-installed" && c !== "default")) {
+    assert.ok(ROLE_PRESETS[choice], choice);
+    for (const role of Object.values(ROLE_PRESETS[choice].roles)) {
+      assert.equal(role.provider, "workers-ai", choice);
+    }
+  }
+  const install = {
+    ENV: "staging",
+    COMMAND: "fleet-install",
+    VERSION: "0.1.0-beta.16",
+    DOMAIN: "staging.composableos.app",
+    CALLBACK_HOSTNAME: "callback.staging.composableos.app",
+  };
+  const refused = [
+    { ...install, MODEL_ROLES: '{"summarise":{"provider":"openai","model":"gpt-4.1-mini"}}' },
+    { ...install, MODEL_ROLES: "deepseek-flash" },
+    { ...install, MODEL_ROLES: "./roles.json" },
+    { ...install, AI: "off", MODEL_ROLES: "workers-deepseek-flash" },
+    { ENV: "staging", COMMAND: "client-list", MODEL_ROLES: "workers-deepseek-flash" },
+  ];
+  for (const given of refused) {
+    const h = harness();
+    assert.equal(await h.run(given), 2, JSON.stringify(given));
+    assert.equal(h.calls.length, 0);
+  }
+  const read = (extra) => readInputs({ OP_ENV: "staging", ...extra }, rules);
+  const on = read({
+    OP_COMMAND: "fleet-install",
+    OP_VERSION: "0.1.0-beta.16",
+    OP_DOMAIN: "staging.composableos.app",
+    OP_CALLBACK_HOSTNAME: "callback.staging.composableos.app",
+    OP_AI: "on",
+    OP_MODEL_ROLES: "workers-deepseek-flash",
+  });
+  const argv = plan(on).argv;
+  assert.deepEqual(argv.slice(argv.indexOf("--ai"), argv.indexOf("--ai") + 4), [
+    "--ai",
+    "on",
+    "--model-roles",
+    "workers-deepseek-flash",
+  ]);
+  // Nothing given, nothing passed.
+  assert.ok(
+    !plan({ ...on, ai: "as-installed", modelRoles: "as-installed" }).argv.includes("--model-roles"),
+  );
+  const upgrade = read({
+    OP_COMMAND: "fleet-upgrade",
+    OP_VERSION: "0.1.0-beta.17",
+    OP_MODEL_ROLES: "default",
+  });
+  const up = plan(upgrade).argv;
+  assert.equal(up[up.indexOf("--model-roles") + 1], "default");
+  // The plan says whether AI is on and which roles, and that this run turns it on.
+  const there = harness({
+    recorded: async () => ({
+      fleet: true,
+      version: "0.1.0-beta.16",
+      domain: "staging.composableos.app",
+      callback: "callback.staging.composableos.app",
+      ai: false,
+    }),
+  });
+  assert.equal(
+    await there.run(
+      { ...install, AI: "on", MODEL_ROLES: "workers-deepseek-flash" },
+      { FLEET_KEYS: keys64({ ...KEYS, environment: "staging" }) },
+    ),
+    0,
+  );
+  assert.match(there.written.summary, /AI is off\. This run turns it on\./);
+  assert.match(there.written.summary, /--model-roles workers-deepseek-flash/);
+  // What a deployment's vars hold, named.
+  const presets = { "workers-deepseek-flash": modelRolesVar("workers-deepseek-flash") };
+  assert.equal(recordedModelRoles({}, presets), "default");
+  assert.equal(
+    recordedModelRoles({ app: { AI_MODEL_ROLES: presets["workers-deepseek-flash"] } }, presets),
+    "workers-deepseek-flash",
+  );
+  assert.equal(recordedModelRoles({ app: { AI_MODEL_ROLES: "{}" } }, presets), "custom");
 });

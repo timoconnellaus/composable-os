@@ -3,8 +3,9 @@
 //
 //   cos fleet keys --env <live|staging> --out <file>
 //   cos fleet install --env <e> --keys-file <file> --callback-hostname <h> --domain <d> [--version]
-//                     [--location <hint>] [--ai on|off]
-//   cos fleet upgrade --env <e> --keys-file <file> [--version] [--skip-staging] [--dry-run] [--yes]
+//                     [--location <hint>] [--ai on|off] [--model-roles <preset|file|default>]
+//   cos fleet upgrade --env <e> --keys-file <file> [--version] [--model-roles …] [--skip-staging]
+//                     [--dry-run] [--yes]
 //   cos client add <id> [--env] [--tier] [--repository] [--location] [--staff-hostname]
 //                  [--web-hostname] [--setting NAME=VALUE]… [--dry-run]
 //   cos client pause|resume <id>, cos client list
@@ -14,6 +15,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { ROLE_PRESETS } from "@composable-os/core/ai-roles";
 import { applyMigrations, type Migration } from "@composable-os/db";
 import { clientDbCallerProps, runnerCallerProps } from "@composable-os/db/client-proofs";
 import { firstAdminEmail, REGISTRY_MIGRATIONS_TABLE } from "@composable-os/db/registry";
@@ -31,8 +33,10 @@ import {
   healthSmoke,
   installRelease,
   locateDeployment,
+  MODEL_ROLES_VAR,
   provisionFleet,
   type ReleaseBundle,
+  withDeploymentVar,
   writeDeploymentState,
 } from "@composable-os/release";
 import {
@@ -42,6 +46,7 @@ import {
   type Flags,
   latestVersion,
   locationChoice,
+  modelRolesChoice,
   parseArgs,
   productOf,
   refuseOtherProduct,
@@ -114,14 +119,17 @@ export const CLIENT_COMMANDS = [
 export const FLEET_USAGE = `cos fleet: a host of many clients (stage 66, docs/deploying.md "A host of many clients")
   cos fleet keys --env <live|staging> --out <file>     the deployment's keys, into <file> (0600, outside any repository)
   cos fleet install --env <e> --keys-file <file> --callback-hostname <h> --domain <d> [--version x.y.z]
-                 [--location <hint>] [--ai on|off]   (both at the first install only)
+                 [--location <hint>] (at the first install only) [--ai on|off]
+                 (--ai on also on a re-run, to turn AI on; never off once on)
+                 [--model-roles <preset|file|default>]   every client's model roles (AI_MODEL_ROLES),
+                 e.g. workers-deepseek-flash; kept by upgrades
                  [--zone <zone>] [--attach custom-domains|wildcard]
                  the zone is the account's zone that holds --domain (learnt when not named);
                  wildcard: one route for the whole domain, only when it is the zone's apex and
                  the zone is the fleet's alone
                  [--stream-account-id <id> --stream-customer-code <c> --stream-signing-key-id <id>
                   --stream-token-file <f> --stream-jwk-file <f>]   the operator's Stream account
-  cos fleet upgrade --env <e> --keys-file <file> [--version x.y.z] [--dry-run] [--yes] [--skip-staging]
+  cos fleet upgrade --env <e> --keys-file <file> [--version x.y.z] [--model-roles <m>] [--dry-run] [--yes] [--skip-staging]
 cos client: the clients of a host of many clients (each takes --env <live|staging>, default live)
   cos client add <id> [--tier standard|bespoke] [--repository o/r] [--location oc] [--staff-hostname h]
                  [--desk | --desk-hostname h] [--web-hostname h] [--setting NAME=VALUE]… [--dry-run]
@@ -303,14 +311,29 @@ async function fleetInstall(flags: Flags, deps: Deps): Promise<number> {
   if (!app) throw new CliError("The release has no app Worker.");
   const names = fleetDeploymentNames(manifest, environment);
   const subdomain = await s.api.workersSubdomain(s.accountId);
-  // Chosen at the first install only, as for a single-client one: a store's place is where it was
-  // made, and AI's resources are made or not then (a later `--ai` or `--location` is refused).
+  // The location is chosen at the first install only, as for a single-client one: a store's place
+  // is where it was made. AI may be turned on later by a re-run with `--ai on` (ADR 1003): its
+  // index and bindings are made then, as a single-client install's re-run does. It is never turned
+  // off this way: the index and every client's vectors would be left behind.
   const ai = aiChoice(flags, deps.env);
   const location = locationChoice(flags);
-  if (existing?.state && (str(flags, "ai") !== undefined || location !== undefined)) {
+  if (existing?.state && location !== undefined) {
     throw new CliError(
-      "--ai and --location are chosen at the first install of a fleet: this one exists, and nothing was changed",
+      "--location is chosen at the first install of a fleet: this one exists, and nothing was changed",
     );
+  }
+  if (existing?.state && ai === false && existing.state.ai !== false) {
+    throw new CliError(
+      "AI is on for this fleet, and --ai off does not turn it off: nothing was changed",
+    );
+  }
+  // Every client's model roles (ADR 1003): the deployment's AI_MODEL_ROLES, which a client
+  // inherits (it cannot set its own: per-client AI waits for usage). Checked against the registry
+  // here, so a typo fails before anything is changed.
+  const modelRoles = modelRolesChoice(flags);
+  const aiOn = ai ?? existing?.state?.ai !== false;
+  if (modelRoles && !aiOn) {
+    throw new CliError("--model-roles needs AI on for the fleet (--ai on): nothing was changed");
   }
   const state: DeploymentState = existing?.state ?? {
     version,
@@ -331,6 +354,15 @@ async function fleetInstall(flags: Flags, deps: Deps): Promise<number> {
   };
   // A fleet's gatekeepers are the platform's fixed list (ADR 0618), on a re-run too.
   state.gatekeepers = fleetGatekeepers(manifest);
+  if (existing?.state && ai === true && state.ai === false) {
+    delete state.ai;
+    deps.io.out("  AI: turned on (the Workers AI binding and the Vectorize index, made now)");
+  }
+  if (modelRoles !== undefined) {
+    // Per deployment, in its state: upgrades keep it, as for a single-client one (ADR 0192).
+    state.vars = withDeploymentVar(state.vars, manifest, MODEL_ROLES_VAR, modelRoles);
+    deps.io.out(`  model roles: ${modelRolesLabel(flags, modelRoles)}`);
+  }
   // The operator's Stream account (stage 66 step 9): its ids kept in the state, so every upload
   // sets them again; its token and signing key the app Worker's secrets, kept by every upload.
   const stream = streamSettingsOf(flags, (v) => deps.redactor.add(v));
@@ -455,7 +487,18 @@ async function fleetUpgrade(flags: Flags, deps: Deps): Promise<number> {
     );
   }
   const to = str(flags, "version") ?? (await latestVersion(s, state.channel));
+  const modelRoles = modelRolesChoice(flags);
+  if (modelRoles && state.ai === false) {
+    throw new CliError(
+      "--model-roles needs AI on for the fleet: turn it on with cos fleet install --ai on (a re-run)",
+    );
+  }
   if (compareVersions(to, state.version) <= 0) {
+    if (modelRoles !== undefined) {
+      throw new CliError(
+        `${state.version} is installed; nothing newer, so nothing is deployed. To change the model roles at this version, run cos fleet install again with --model-roles (a re-run).`,
+      );
+    }
     deps.io.out(`${state.version} is installed; nothing newer.`);
     return 0;
   }
@@ -474,7 +517,12 @@ async function fleetUpgrade(flags: Flags, deps: Deps): Promise<number> {
     ...state,
     product: target.bundle.manifest.product,
     gatekeepers: fleetGatekeepers(target.bundle.manifest),
+    // Every client's model roles (ADR 1003), deployed with the new release and kept in its state.
+    ...(modelRoles !== undefined
+      ? { vars: withDeploymentVar(state.vars, target.bundle.manifest, MODEL_ROLES_VAR, modelRoles) }
+      : {}),
   };
+  if (modelRoles !== undefined) deps.io.out(`  model roles: ${modelRolesLabel(flags, modelRoles)}`);
   let previous: ReleaseBundle | null = null;
   const fleet = fleetInput(keys, environment);
   return withContext(`fleet upgrade ${environment}`, flags, deps, s, state, async (context) => {
@@ -533,6 +581,13 @@ async function fleetUpgrade(flags: Flags, deps: Deps): Promise<number> {
     });
     return outcome === "succeeded" || outcome === "nothing" ? 0 : 1;
   });
+}
+
+/** What `--model-roles` chose, for the log: a preset's name, the defaults, or custom JSON. */
+function modelRolesLabel(flags: Flags, value: string): string {
+  const name = str(flags, "model-roles")?.trim() ?? "";
+  if (!value) return "the shipped defaults";
+  return ROLE_PRESETS[name] ? name : "custom JSON";
 }
 
 /** cos-app's and cos-front's deployed names (the release names them from the product). */

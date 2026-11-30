@@ -46,6 +46,7 @@ import { redactError, redactorForEnv } from "./redact.ts";
 import {
   assertCapable,
   capabilitiesOf,
+  catalogueModel,
   gatewayModelId,
   isSpeechRole,
   type ModelCapabilities,
@@ -400,13 +401,26 @@ const REASONING_EFFORT_PROVIDERS = new Set<ProviderId>([
  * (ADR 0351): DeepSeek's thinking switch (a level turns it on), and `reasoning_effort` for a
  * thinking level on other OpenAI-compatible providers. The OpenAI-compatible provider copies
  * unknown provider options into the body. Providers without a switch get nothing.
+ *
+ * A catalogued Workers AI model with a `reasoningEffort` map (ADR 1003) gets its own
+ * `reasoning_effort` for thinking off and for each level, under `workers-ai` in both spellings:
+ * the binding's provider (workers-ai-provider) reads `reasoning_effort`, and the REST path's
+ * OpenAI-compatible client reads `reasoningEffort` and writes `reasoning_effort` over any copied
+ * key of that name. Thinking on (`true`) sends nothing: the model's default applies.
  */
 export function providerBody(
   provider: ProviderId,
   params: { thinking?: Thinking | undefined },
+  model?: string,
 ): Record<string, JSONObject> | undefined {
   const thinking = params.thinking;
   if (thinking === undefined) return undefined;
+  if (provider === "workers-ai") {
+    const effort = model ? catalogueModel(provider, model)?.reasoningEffort : undefined;
+    if (!effort || thinking === true) return undefined;
+    const value = thinking === false ? effort.off : effort[thinking];
+    return { "workers-ai": { reasoning_effort: value, reasoningEffort: value } };
+  }
   if (provider === "deepseek") {
     return { [provider]: { thinking: { type: thinking === false ? "disabled" : "enabled" } } };
   }
@@ -770,7 +784,7 @@ export function createModelRunner(options: ModelRunnerOptions): ModelRunner {
     const s = await settings();
     // AI SDK 7 takes system text as `instructions`, the rest as messages.
     const system = messages.filter((m) => m.role === "system").map((m) => m.content);
-    const providerOptions = providerBody(ref.provider, params);
+    const providerOptions = providerBody(ref.provider, params, ref.model);
     const tag = await tagFor(ref);
     const call = generateText({
       model: languageModel(options, s, role, ref, tag),
@@ -859,7 +873,7 @@ export function createModelRunner(options: ModelRunnerOptions): ModelRunner {
         : null;
     }
     const s = await settings();
-    const providerOptions = providerBody(ref.provider, params);
+    const providerOptions = providerBody(ref.provider, params, ref.model);
     const tag = await tagFor(ref);
     return {
       model: languageModel(options, s, role, ref, tag),
