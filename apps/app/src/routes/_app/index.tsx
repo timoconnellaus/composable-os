@@ -1,60 +1,11 @@
-// Home: the user's Home dashboard (dashboard.home), the shipped Overview until they choose
-// another. Filter values live in the URL (`?filters=`), so a filtered Home is shareable.
-import { Skeleton } from "@composable-os/ui/components/skeleton";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { DashboardPage, validateFiltersSearch } from "#/components/dashboards/dashboard-page";
-import { ErrorState } from "#/components/empty-state";
-import { PageLayout } from "#/components/layout/page-layout";
-import { FixedRoleHome } from "#/components/screens/fixed-role-shell";
-import { useOp } from "#/lib/query";
+// Today, the first screen for every account (stage 79 step 8, ADR 1000). Dashboards are at
+// `/dashboards`; none is "Home" any more.
+import { createFileRoute } from "@tanstack/react-router";
+import { TodayPage } from "#/components/today/today-page";
 
-export const Route = createFileRoute("/_app/")({
-  validateSearch: validateFiltersSearch,
-  component: Home,
-});
+export const Route = createFileRoute("/_app/")({ component: Today });
 
-function Home() {
-  // A fixed-role account's home is its screens (stage 47): no dashboard, which its role cannot read.
-  const { packRole } = Route.useRouteContext();
-  return packRole ? <FixedRoleHome /> : <StaffHome />;
-}
-
-function StaffHome() {
-  const { filters = {} } = Route.useSearch();
-  const { isAdmin } = Route.useRouteContext();
-  const navigate = useNavigate({ from: "/" });
-  const home = useOp("dashboard.home", {});
-  if (home.isPending) {
-    return (
-      <PageLayout title={<Skeleton className="h-7 w-40" />}>
-        <div className="grid gap-4 md:grid-cols-4">
-          <Skeleton className="h-28" />
-          <Skeleton className="h-28" />
-          <Skeleton className="h-28" />
-          <Skeleton className="h-28" />
-        </div>
-      </PageLayout>
-    );
-  }
-  if (home.isError) {
-    return (
-      <PageLayout title="Home">
-        <ErrorState
-          title="Could not load your Home dashboard"
-          error={home.error}
-          onRetry={() => void home.refetch()}
-        />
-      </PageLayout>
-    );
-  }
-  return (
-    <DashboardPage
-      key={home.data.id}
-      dashboard={home.data}
-      values={filters}
-      onValuesChange={(next) => navigate({ search: { filters: next }, replace: true })}
-      isAdmin={isAdmin}
-      home
-    />
-  );
+function Today() {
+  const { packRole, isAdmin } = Route.useRouteContext();
+  return <TodayPage isAdmin={isAdmin} fixedRole={Boolean(packRole)} />;
 }

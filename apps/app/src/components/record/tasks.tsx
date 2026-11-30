@@ -47,6 +47,8 @@ export interface TaskListProps {
   emptyDescription?: ReactNode;
   /** Accessible name of the list. */
   label?: string;
+  /** Rows a thumb can tick: each at least 44px high, the tick box's target as large (U10). */
+  touch?: boolean;
 }
 
 export function TaskList({
@@ -60,6 +62,7 @@ export function TaskList({
   emptyTitle = "No open tasks",
   emptyDescription,
   label = "Tasks",
+  touch,
 }: TaskListProps) {
   if (isPending) return <Skeleton className="h-16" />;
   if (error) {
@@ -88,13 +91,21 @@ export function TaskList({
   return (
     <ul className="grid gap-2" aria-label={label}>
       {shown.map((task) => (
-        <li key={task.id} className="flex items-start gap-2 text-sm" data-task-status={task.status}>
+        <li
+          key={task.id}
+          className={cn(
+            "flex gap-2 text-sm",
+            touch ? "min-h-11 items-center gap-3" : "items-start",
+          )}
+          data-task-status={task.status}
+        >
           <Checkbox
             checked={task.status === "done"}
             disabled={!onToggle}
             onCheckedChange={(checked) => void toggle(task.id, checked === true)}
             aria-label={`Done: ${task.title}`}
-            className="mt-0.5"
+            // The box stays 16px; its target grows to 44px around it.
+            className={touch ? "relative after:absolute after:-inset-3.5" : "mt-0.5"}
           />
           <div className="grid min-w-0 flex-1">
             <span

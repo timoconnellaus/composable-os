@@ -6,8 +6,8 @@
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { CheckCheckIcon, HistoryIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { HistoryIcon } from "lucide-react";
+import { AwaitingReview } from "#/components/approvals/awaiting-review";
 import { ChangeSetCard } from "#/components/approvals/change-set-card";
 import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
@@ -54,64 +54,9 @@ function ApprovalsPage() {
       {tab === "history" ? (
         <HistoryTab highlight={set} isAdmin={isAdmin} />
       ) : (
-        <AwaitingTab highlight={set} isAdmin={isAdmin} />
+        <AwaitingReview highlight={set} isAdmin={isAdmin} />
       )}
     </PageLayout>
-  );
-}
-
-function AwaitingTab({ highlight, isAdmin }: { highlight?: string; isAdmin: boolean }) {
-  const list = useOp(
-    "approval.list",
-    { status: "awaiting_review", limit: 50 },
-    { refetchOnWindowFocus: true, staleTime: 0 },
-  );
-  // Sets seen while this page is open stay listed once decided, showing their outcome.
-  const [seen, setSeen] = useState<string[]>(highlight ? [highlight] : []);
-  useEffect(() => {
-    const ids = list.data?.items.map((s) => s.id) ?? [];
-    setSeen((current) => {
-      const next = [...new Set([...current, ...ids])].sort().reverse();
-      return next.length === current.length && next.every((id, i) => id === current[i])
-        ? current
-        : next;
-    });
-  }, [list.data]);
-
-  if (list.isPending) return <Skeleton className="h-40 rounded-xl" />;
-  if (list.isError) {
-    return (
-      <ErrorState
-        title="Could not load approvals"
-        error={list.error}
-        onRetry={() => void list.refetch()}
-      />
-    );
-  }
-  if (!seen.length) {
-    return (
-      <EmptyState
-        icon={CheckCheckIcon}
-        title="Nothing waiting for review"
-        description="When an agent queues a change that needs a person, it shows up here."
-      />
-    );
-  }
-  return (
-    <div className="grid gap-4" data-testid="awaiting-review">
-      {seen.map((id) => {
-        const summary = list.data.items.find((s) => s.id === id);
-        return (
-          <ChangeSetCard
-            key={id}
-            changeSetId={id}
-            {...(summary ? { summary } : {})}
-            highlighted={id === highlight}
-            isAdmin={isAdmin}
-          />
-        );
-      })}
-    </div>
   );
 }
 
