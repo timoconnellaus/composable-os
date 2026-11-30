@@ -164,7 +164,10 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
   operator's Stream account with the deployment (ids in its state, token and key the app
   Worker's secrets, kept by every upgrade); `--label` sets
   the client's `COS_PRODUCT_LABEL`, which `productName` reads from the client scope the code runs
-  in, so the client's screens and mail name its product.
+  in, so the client's screens and mail name its product. A client's `COS_PRESET` (stage 79 step
+  4) is carried on its scope the same way and read by `currentPreset` (packages/core/src/preset.ts):
+  each client's menu follows its own preset; a single-client deployment's follows its
+  `COS_PRESET` var, else its product's `preset`.
   A fleet is installed as the **hosted product** (`products/composable/product.ts`, the owner's
   decision of 2026-11-27), not the CRM: `cos fleet install --product composable` takes that
   product's bundle (`composable-os-composable-<version>.tar.gz`) from a published, attested
@@ -443,6 +446,16 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   e.g. pipelines) under Settings, an object's list in the menu only when it suggests a place
   (`place`, ADR 1000), and Settings → General (the
   base currency, [ADR 0101](adr/0101-base-currency.md)).
+- **Presets** (stage 79, ADR 1000; `packages/presets`): the menu of one kind of business as a
+  typed value (`definePreset`): its places in order, each with a label, a lucide icon and its tabs
+  (a pack screen `<pack>/<key>`, a list `<pack>.<object>` with an optional saved view, or a core
+  page from `CORE_PAGES`), each role's menu by role key, where each pack's settings and set-up
+  lists sit, how a pack's suggested place key maps onto its places (`absorbs`), and the order of
+  record-page tab keys (empty until step 9). `gym` and `crm` ship. `checkPreset` holds a preset
+  to every pack the release carries; the package's tests run it, so a pack that adds a screen or
+  list fails CI until each preset that `covers` the pack holds it or names it as left to search.
+  A client picks its preset with the client setting `COS_PRESET` (step 4; `currentPreset` in core
+  reads it per request); nothing builds a menu from it yet (`places.mine` is step 5).
 - **Shipped views and dashboards** ([ADR 0103](adr/0103-shipped-views-dashboards-and-relative-filters.md)):
   `view.list` adds active extensions' `views` (read-only, `vw_x_…`) and `dashboard.*` their
   `dashboards` (read-only, `dsh_x_…`). An extension dashboard marked `home` was the default Home
@@ -1192,6 +1205,7 @@ packages/
   db/                  core D1 migrations (incl. core_base_* views), typed core schema
   auth/                IdentityProvider interface; better-auth and cloudflare-access adapters
   sdk/                 the extension contract (defineExtension, defineTool), formula language, test harness
+  presets/             the presets (gym, crm) and their check against every carried pack (stage 79, ADR 1000)
   extension-check/     the source checks of an extension (imports, type check), shared by cos-runner
                        and `cos ext check`; and the Node side of `cos ext check` / `cos ext test`
   ui/                  shared shadcn/ui components and the view-spec renderer
@@ -3299,7 +3313,8 @@ reached by links and search only, and a pack's settings name the place they are 
 (`settingsPlace`). The contract check refuses what this replaced (`nav` on a screen,
 `navigation: "main"` and `navigationOrder` on an object) by name. `screens.mine` and
 `schema.objects` carry the suggestion (`place`), and a screen's placement is not part of its gate
-fingerprint. Until a preset decides the menu (`packages/presets` and `places.mine`, not built),
+fingerprint. Until a preset decides the menu (the presets are in `packages/presets`; `places.mine`, which
+reads them, is not built),
 the admin's sidebar and the fixed-role shell show one section per suggested place
 (`components/screens/places-nav.tsx`, `placeGroups`), headed by the key's words (`placeLabel`),
 after the core entries.

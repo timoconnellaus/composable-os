@@ -10,6 +10,7 @@ import {
   type ClientScope,
   clientScopesHeld,
   currentClientLabel,
+  presetIdOf,
   provideClientScope,
   runInClientScope,
 } from "@composable-os/core";
@@ -29,8 +30,8 @@ export function provideRunnerClientScope(deployment: object): void {
 }
 
 /**
- * Runs `run` in the scope of `env`'s client: its database, one object per client environment, and
- * its product label.
+ * Runs `run` in the scope of `env`'s client: its database, one object per client environment, its
+ * product label and its preset.
  */
 export function inClientScope<T>(env: { DB?: unknown }, run: () => T): T {
   const label = (env as { COS_PRODUCT_LABEL?: unknown }).COS_PRODUCT_LABEL;
@@ -39,6 +40,8 @@ export function inClientScope<T>(env: { DB?: unknown }, run: () => T): T {
       database: env.DB as object,
       client: clientStampOf(env),
       label: typeof label === "string" && label.trim() ? label.trim() : null,
+      // The client's preset (stage 79 step 4): its own setting, else the deployment's.
+      preset: presetIdOf(env),
     },
     run,
   );

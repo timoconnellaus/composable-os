@@ -12,6 +12,8 @@ export const product = defineProduct({
     resourcePrefix: "crm-",
   },
   packs: ["deals", "leads", "lifecycle"],
+  // Its menu (stage 79, ADR 1000): the CRM's places, Organisations kept as one.
+  preset: "crm",
   updateRepository: "timoconnellaus/composable-os",
   // Where the hosted CRM is served from is still open (ADR 0400): the value is unchanged.
   billingUrl: "https://app.relationshiposcrm.com/billing",
