@@ -432,8 +432,11 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   [ADR 0425](adr/0425-one-transition-engine-for-stages-and-states.md)). The reconciler also
   creates declared `indexes` (partial, live rows) and inserts `seed` records once.
 - **UI**: generic list and record pages at `/x/<ext>.<object>` (with CSV import and export),
-  field widgets for every type, extension fields on core record pages, Settings → Extensions, set-up
-  objects (`navigation: "settings"`, e.g. pipelines) under Settings, and Settings → General (the
+  field widgets for every type (a select or multi-select shows up to seven options whole and
+  searches more, chosen ones as chips; on a record form an admin adds to a field with
+  `editableOptions` from its picker with `fieldOptions.add`; `docs/ui-rules.md` U4, U5), extension
+  fields on core record pages, Settings → Extensions, set-up objects (`navigation: "settings"`,
+  e.g. pipelines) under Settings, and Settings → General (the
   base currency, [ADR 0101](adr/0101-base-currency.md)).
 - **Shipped views and dashboards** ([ADR 0103](adr/0103-shipped-views-dashboards-and-relative-filters.md)):
   `view.list` adds active extensions' `views` (read-only, `vw_x_…`) and `dashboard.*` their
