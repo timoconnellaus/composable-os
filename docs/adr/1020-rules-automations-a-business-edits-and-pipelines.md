@@ -1,4 +1,4 @@
-# ADR 1003: Rules, automations a business edits, and pipelines
+# ADR 1020: Rules, automations a business edits, and pipelines
 
 Status: proposed, 2026-12-01 (the owner's interview of that day; the spec is
 [`docs/stages/82-rules-automations-pipelines.md`](../stages/82-rules-automations-pipelines.md),

@@ -1,7 +1,7 @@
 # Stage 82: Rules, automations and pipelines
 
 Read first: [`AGENTS.md`](../../AGENTS.md), ADRs
-[1003](../adr/1003-rules-automations-a-business-edits-and-pipelines.md) (the decisions this stage
+[1020](../adr/1020-rules-automations-a-business-edits-and-pipelines.md) (the decisions this stage
 builds, proposed), [0800](../adr/0800-journeys-as-a-host-primitive.md) (journeys),
 [0802](../adr/0802-journey-signals-declared-by-shipped-packs-recorded-in-the-write.md) (signals),
 [0130](../adr/0130-automation-runtime.md) (the automation runtime),
@@ -585,7 +585,7 @@ from the day's work), U26 (the member's tabs stay questions).
     preview, last-month preview, Switch on, Runs) and Messages (set-up); the member's Messages tab's
     automations; Today's To follow up. One e2e journey: an admin edits the At risk automation,
     previews last month and switches it on; a nudge appears on Today and a person sends its draft.
-11. **Step 11, docs.** ADR 1003 accepted; ADR 0800 and 0802 and stage 53 carry dated notes (its
+11. **Step 11, docs.** ADR 1020 accepted; ADR 0800 and 0802 and stage 53 carry dated notes (its
     steps 4 and 5 superseded by this stage's steps 5 and 10); `CONTEXT.md` (Measure, Rule, Match,
     Automation as a gym's journey, Pipeline, Card, Nudge, Starter); `docs/architecture.md`; the
     overviews of Bookings, Memberships, Forms, Ticketing and Pipelines; the generated docs and the
@@ -606,8 +606,8 @@ from the day's work), U26 (the member's tabs stay questions).
 
 ## Migrations and numbers
 
-Block **CK** (`docs/parallel-work.md`): migrations 1610 to 1629, ADRs 1020 to 1029. ADR 1003 is
-this stage's (block CI's next free, as stage 81 took 1002). Expected migrations:
+Block **CK** (`docs/parallel-work.md`): migrations 1610 to 1629, ADRs 1020 to 1029. ADR 1020 is
+this stage's. Expected migrations:
 
 - **1610** (step 1): `core_person_tally`, `core_person_answer`, `core_subscription.failed_in_row`.
 - **1611** (step 2): `core_rule`, `core_rule_match`, `core_rule_change`, `core_rule_dirty`.

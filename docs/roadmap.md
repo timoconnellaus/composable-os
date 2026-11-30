@@ -262,7 +262,7 @@ is renamed the host ([ADR 1002](adr/1002-products-built-once-added-to-or-bespoke
 No built-in journey: three pieces a business edits. Rules name facts about a person from measures
 the packs offer; automations say when, if and then; pipelines are boards people work by hand. The
 product ships a starting set, and the host's guard rails hold every automatic message
-([ADR 1003](adr/1003-rules-automations-a-business-edits-and-pipelines.md), proposed).
+([ADR 1020](adr/1020-rules-automations-a-business-edits-and-pipelines.md), proposed).
 
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
