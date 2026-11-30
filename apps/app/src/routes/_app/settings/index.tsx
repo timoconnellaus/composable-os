@@ -208,7 +208,8 @@ const PLATFORM: Entry[] = [
   {
     icon: icon(NotebookPenIcon),
     title: "Notes",
-    description: "The kinds of note staff write about a client, their templates, and who reads each.",
+    description:
+      "The kinds of note staff write about a client, their templates, and who reads each.",
     to: "/settings/notes",
   },
   {

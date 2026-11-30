@@ -267,7 +267,8 @@ export const placesMine = defineOperation({
     // A role with nothing to change in Settings has no Settings entry (U15).
     const changes = business.some((place) => place.entries.some((e) => e.mayChange));
     const page = offers.get("settings");
-    if (page && ctx.user.role !== "admin" && !changes) offers.set("settings", { ...page, passes: false });
+    if (page && ctx.user.role !== "admin" && !changes)
+      offers.set("settings", { ...page, passes: false });
     return {
       preset: preset?.id ?? null,
       role,

@@ -333,8 +333,8 @@ export function buildSettings(
         e.kind === "packSettings" ? { ...e, route: `/settings/business/${key}#${e.ref}` } : e,
       )
       .sort(
-      (a, b) =>
-        Number(a.kind === "list") - Number(b.kind === "list") || a.label.localeCompare(b.label),
-    ),
+        (a, b) =>
+          Number(a.kind === "list") - Number(b.kind === "list") || a.label.localeCompare(b.label),
+      ),
   }));
 }
