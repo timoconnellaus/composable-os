@@ -84,3 +84,26 @@ any pack's spelling names the same role (`samePackRole`, `packRoleKey` in
 - A pack declaring a role whose key another shipped pack uses joins that role: its label must be
   the same (the release test), and its description must read as a part.
 - Roles an admin composes, several roles per account, and teams remain stage 14's.
+
+## Amendment, 2026-11-30 (review of #571)
+- **A part never widens another.** A call of one pack's tool carries that pack's part's limits
+  alone, so the premise that each part's tools act only on its own pack's objects is now checked,
+  not assumed: `rolePartProblems` (`pack-roles.ts`) refuses a pack declaring a part of a role
+  whose tools may reach (its `permissions.read` or `write`) an object another pack's part of the
+  same role limits. Such a pack gives its role another key, or does not reach the object. Today's
+  packs pass (Programs reads `bookings.classtype`, which Bookings' part does not limit).
+- **Checked wherever a pack joins a role.** The same check, with one label for one role (U13),
+  runs in `checkManifest` for a shipped pack declaring roles, against the installed, active,
+  shipped packs, on install and upgrade, and in `cos ext check` against the packs beside it (in
+  this repository every carried pack; in a client repository its own); and a core test runs it
+  over the release.
+- **A person installing confirms a join.** Installing a shipped pack that adds a part to a role
+  live accounts already hold is refused by `extension.install` (conflict, `rule: "role_join"`,
+  each role's label and how many hold it) until it is called again with those keys in `joins`;
+  Settings → Extensions shows that sentence and asks before installing. A deploy's own install
+  (a person ran it) and an upgrade of a pack already giving its part are not asked.
+- **A smaller read.** The statement reads, of each installed pack naming the key (a substring
+  test first), only its declaration of the role and, of its objects, those with a `team` or
+  states (their states field), not the whole manifest.
+- **Exact keys.** The managers' list of who may do a checklist compares a pack role's key
+  exactly, as the triggers and the host do.

@@ -322,7 +322,7 @@ Get one installed extension: its summary, manifest, installed versions (git comm
 
 ## extension.install
 
-Install or upgrade an extension, admin and human only: commits the files (or a shipped extension's bundled source) to the extension workspace, checks it, reconciles its schema (x_* tables and rec_* views) and makes the commit the live version, all or nothing. Fails with the check's issues if it does not pass. Installing the current version again changes nothing.
+Install or upgrade an extension, admin and human only: commits the files (or a shipped extension's bundled source) to the extension workspace, checks it, reconciles its schema (x_* tables and rec_* views) and makes the commit the live version, all or nothing. Fails with the check's issues if it does not pass. Installing the current version again changes nothing. A shipped pack that adds its part to a role accounts already hold (the coach: ADR 0990) is refused (conflict, details.rule role_join, details.joins) until it is called again with those roles' keys in `joins`: their holders get the pack's part at once.
 
 |  |  |
 | --- | --- |
@@ -350,6 +350,10 @@ No fields.
 | `changes[].field` | string |   |   |   |
 | `changes[].from` | string |   |   |   |
 | `changes[].detail` | string |   |   |   |
+| `roleJoins` | array of object | yes |   |   |
+| `roleJoins[].key` | string | yes |   |   |
+| `roleJoins[].label` | string | yes |   |   |
+| `roleJoins[].holders` | number | yes |   |   |
 
 ## extension.list
 
@@ -565,6 +569,10 @@ Roll an extension back to a previously installed version (a commit from extensio
 | `changes[].field` | string |   |   |   |
 | `changes[].from` | string |   |   |   |
 | `changes[].detail` | string |   |   |   |
+| `roleJoins` | array of object | yes |   |   |
+| `roleJoins[].key` | string | yes |   |   |
+| `roleJoins[].label` | string | yes |   |   |
+| `roleJoins[].holders` | number | yes |   |   |
 
 ## extension.write
 

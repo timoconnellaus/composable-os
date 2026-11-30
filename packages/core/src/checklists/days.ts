@@ -222,7 +222,10 @@ export async function doersOf(
     const key = packRoleKey(value);
     q = q.where((eb) =>
       eb.or([
-        key === null ? eb("pack_role", "=", value) : eb("pack_role", "like", `%.${key}`),
+        // By its key, exactly (case and all), as migration 1550's triggers compare it.
+        key === null
+          ? eb("pack_role", "=", value)
+          : sql<boolean>`substr(pack_role, instr(pack_role, '.') + 1) = ${key}`,
         eb.and([eb("pack_role", "is", null), eb("role", "=", value as never)]),
       ]),
     );
