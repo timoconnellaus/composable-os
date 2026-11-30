@@ -383,6 +383,7 @@ export default defineExtension({
     personAnswers: {
       label: "Form answers",
       on: "person",
+      tab: "paperwork",
       view: {
         type: "table",
         object: "forms.submission",
@@ -395,6 +396,7 @@ export default defineExtension({
     formAnswers: {
       label: "Answers",
       on: "forms.form",
+      tab: "answers",
       view: {
         type: "table",
         object: "forms.submission",

@@ -373,6 +373,7 @@ export default defineExtension({
     itemFaults: {
       label: "Faults",
       on: ITEM,
+      tab: "faults",
       view: {
         type: "table",
         object: FAULT,

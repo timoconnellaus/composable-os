@@ -1526,6 +1526,7 @@ export default defineExtension({
     classBookings: {
       label: "Bookings",
       on: "bookings.class",
+      tab: "bookings",
       view: {
         type: "table",
         object: "bookings.booking",
@@ -1550,6 +1551,7 @@ export default defineExtension({
     seriesClasses: {
       label: "Classes",
       on: "bookings.series",
+      tab: "classes",
       view: {
         type: "table",
         object: "bookings.class",
@@ -1562,6 +1564,7 @@ export default defineExtension({
     personBookings: {
       label: "Bookings",
       on: "person",
+      tab: "bookings",
       view: {
         type: "table",
         object: "bookings.booking",
@@ -1575,6 +1578,7 @@ export default defineExtension({
     personAppointments: {
       label: "Appointments",
       on: "person",
+      tab: "bookings",
       view: {
         type: "table",
         object: "bookings.appointment",
@@ -1587,6 +1591,7 @@ export default defineExtension({
     serviceAppointments: {
       label: "Appointments",
       on: "bookings.service",
+      tab: "appointments",
       view: {
         type: "table",
         object: "bookings.appointment",
@@ -1848,7 +1853,7 @@ export default defineExtension({
       export: "TodayClassList",
       place: { key: "bookings", order: 20 },
       opens: ["roster", "markAttended"],
-      record: { object: "bookings.class", as: "classId" },
+      record: { object: "bookings.class", as: "classId", tab: "bookings" },
     },
   },
   // Its section of My account (stage 48, ADR 0710): shown to a member with a booking, or whose child

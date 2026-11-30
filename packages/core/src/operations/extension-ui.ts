@@ -1,13 +1,28 @@
 // What extensions declare for the host's UI to render (ADR 0058): record tabs and panels on any
 // object's record page (`view.recordViews`), and typed settings (`extensionSettings.*`).
 // Extensions ship no UI; these read active extensions' manifests and return plain view specs.
-import type { RecordViewManifest, SettingManifest, ToolManifest } from "@composable-os/sdk";
+//
+// A record page's tabs are named by key (stage 79 step 9, ADR 1000, U26): core's own sections and
+// every pack's record tabs, tabbed panels and record screens each name the tab they are a section
+// of, and sections naming one key are one tab. The client's preset orders and labels the keys;
+// with none, they follow `RECORD_TAB_KEYS` and are labelled by their words.
+import { coreRecordSections, type Preset } from "@composable-os/presets";
+import {
+  RECORD_TAB_KEYS,
+  type RecordViewManifest,
+  type ScreenManifest,
+  type SettingManifest,
+  type ToolManifest,
+  tabLabel,
+} from "@composable-os/sdk";
 import { z } from "zod";
 import { ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { Filter } from "../filter.ts";
 import { defineOperation } from "../operation.ts";
+import { currentPreset } from "../preset.ts";
 import { objectViewSpecSchema, validateViewSpec, viewObjectName } from "../views/spec.ts";
+import { type MyScreen, screensMine } from "./screens.ts";
 
 interface ActiveManifest {
   id: string;
@@ -18,6 +33,7 @@ interface ActiveManifest {
     recordPanels?: Record<string, RecordViewManifest>;
     settings?: Record<string, SettingManifest>;
     tools?: Record<string, ToolManifest>;
+    screens?: Record<string, ScreenManifest>;
   };
 }
 
@@ -41,6 +57,11 @@ const recordViewSchema = z.object({
   extension: z.string(),
   kind: z.enum(["tab", "panel"]),
   label: z.string(),
+  /**
+   * The tab key it is a section of (ADR 1000). Null: a side panel. A record tab stored before
+   * tab keys has its own key, `<extension>.<name>`.
+   */
+  tab: z.string().nullable(),
   order: z.number(),
   /** The field of spec.object that must equal the current record's id. */
   relation: z.string(),
@@ -84,6 +105,7 @@ function toRecordView(
     extension,
     kind,
     label: entry.label,
+    tab: entry.tab ?? (kind === "tab" ? `${extension}.${name}` : null),
     order: entry.order ?? 100,
     relation: entry.view.relation,
   };
@@ -117,18 +139,103 @@ function toRecordView(
   }
 }
 
+const sectionBase = {
+  /** Unique on the page: core's `<id>`, a view's `<extension>.<name>`, a screen's `<pack>.<key>`. */
+  id: z.string(),
+  /** Its heading inside the tab. */
+  label: z.string(),
+  order: z.number(),
+};
+const pageSectionSchema = z.discriminatedUnion("kind", [
+  /** One of core's own: the app draws it by `id` (`timeline`, `agreements`, …). */
+  z.object({ kind: z.literal("core"), ...sectionBase }),
+  /** A pack's record tab or tabbed panel: `view` lists another object's records. */
+  z.object({ kind: z.literal("view"), ...sectionBase, view: recordViewSchema }),
+  /** A pack's record screen the caller may open, given the record's id as the prop `as`. */
+  z.object({
+    kind: z.literal("screen"),
+    ...sectionBase,
+    pack: z.string(),
+    key: z.string(),
+    as: z.string(),
+  }),
+]);
+export type PageSection = z.infer<typeof pageSectionSchema>;
+
+const pageTabSchema = z.object({
+  /** The tab key (`bookings`), which the page's URL names. */
+  key: z.string(),
+  /** The preset's word for it, else the key's words. */
+  label: z.string(),
+  /** Its sections, in order. A tab is listed only with at least one. */
+  sections: z.array(pageSectionSchema),
+});
+export type PageTab = z.infer<typeof pageTabSchema>;
+
+/**
+ * A page's sections grouped into tabs by key: the preset's tabs in its order and words, then any
+ * key it does not order (an uncovered pack's, or every key with no preset) in `RECORD_TAB_KEYS`'s
+ * order, then by its first section, labelled by its words. A key with no section is no tab.
+ */
+export function groupPageTabs(
+  object: string,
+  sections: readonly (PageSection & { tab: string })[],
+  preset: Preset | null,
+): PageTab[] {
+  const byKey = new Map<string, (PageSection & { tab: string })[]>();
+  for (const section of sections) {
+    const list = byKey.get(section.tab) ?? [];
+    list.push(section);
+    byKey.set(section.tab, list);
+  }
+  const ordered = preset?.recordTabs?.[object] ?? [];
+  const known: readonly string[] = RECORD_TAB_KEYS;
+  const first = (key: string) => Math.min(...(byKey.get(key) ?? []).map((s) => s.order));
+  const rank = (key: string) => {
+    const atPreset = ordered.findIndex((t) => t.key === key);
+    if (atPreset >= 0) return [0, atPreset, 0] as const;
+    const atKnown = known.indexOf(key);
+    return atKnown >= 0 ? ([1, atKnown, 0] as const) : ([2, 0, first(key)] as const);
+  };
+  const keys = [...byKey.keys()].sort((a, b) => {
+    const [x, y] = [rank(a), rank(b)];
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2] || a.localeCompare(b);
+  });
+  const labels = new Set<string>();
+  return keys.map((key) => {
+    const list = (byKey.get(key) ?? []).sort(
+      (a, b) => a.order - b.order || a.id.localeCompare(b.id),
+    );
+    // A record tab stored before tab keys is a tab of its own (`<extension>.<name>`), named as it was.
+    let label =
+      ordered.find((t) => t.key === key)?.label ??
+      (key.includes(".") ? (list[0]?.label ?? key) : tabLabel(key));
+    // Two tabs never share a label (U26): a key whose words a preset gave another tab is named
+    // by its own key's words beside it.
+    if (labels.has(label)) label = `${label} (${key})`;
+    labels.add(label);
+    return { key, label, sections: list.map(({ tab: _tab, ...section }) => section) };
+  });
+}
+
 export const viewRecordViews = defineOperation({
   name: "view.recordViews",
   description:
     "List the tabs and side panels extensions add to an object's record page: each is a view " +
     "spec (table, board, calendar or gallery) of another object, to be filtered to records " +
     "whose `relation` field equals the record's id. Also lists the record actions (extension " +
-    "tools shown as buttons on the page, such as Convert to deal). Read-only.",
+    "tools shown as buttons on the page, such as Convert to deal), and `pageTabs`: the page's " +
+    "tabs in order, each a question about the record (Bookings, Payments) holding its sections " +
+    "from the host and every installed pack, ordered and named by the business's preset. " +
+    "Read-only.",
   input: z.object({ object: viewObjectName }),
   output: z.object({
+    /** Every pack's record tab as a flat list. Kept for clients built before `pageTabs`. */
     tabs: z.array(recordViewSchema),
+    /** Every pack's record panel; one with a `tab` is drawn in `pageTabs`, not beside the page. */
     panels: z.array(recordViewSchema),
     actions: z.array(recordActionSchema),
+    pageTabs: z.array(pageTabSchema),
   }),
   permission: "records:read",
   risk: "read",
@@ -137,7 +244,16 @@ export const viewRecordViews = defineOperation({
     const tabs: RecordView[] = [];
     const panels: RecordView[] = [];
     const actions: RecordAction[] = [];
-    for (const { id, manifest } of await activeManifests(ctx)) {
+    // Record screens the caller may open (screens.mine's own gate), with the tab each names.
+    const recordScreens = await recordScreensOn(input.object, ctx);
+    const screenTabs = new Map<string, string>();
+    const manifests = await activeManifests(ctx);
+    for (const { id, manifest } of manifests) {
+      for (const [key, screen] of Object.entries(manifest.screens ?? {})) {
+        if (screen.record?.object === input.object) {
+          screenTabs.set(`${id}.${key}`, screen.record.tab ?? `${id}.${key}`);
+        }
+      }
       for (const [name, tool] of Object.entries(manifest.tools ?? {})) {
         const action = tool.recordAction;
         if (action?.object !== input.object) continue;
@@ -160,9 +276,64 @@ export const viewRecordViews = defineOperation({
       }
     }
     const byOrder = (a: RecordView, b: RecordView) => a.order - b.order || a.id.localeCompare(b.id);
-    return { tabs: tabs.sort(byOrder), panels: panels.sort(byOrder), actions };
+    tabs.sort(byOrder);
+    panels.sort(byOrder);
+    const sections: (PageSection & { tab: string })[] = [
+      ...coreRecordSections(input.object).map((s) => ({
+        kind: "core" as const,
+        id: s.id,
+        label: s.label,
+        order: s.order,
+        tab: s.tab,
+      })),
+      // A declaration the host could not turn into a view is not drawn.
+      ...[...tabs, ...panels]
+        .filter((view): view is RecordView & { tab: string } => Boolean(view.spec && view.tab))
+        .map((view) => ({
+          kind: "view" as const,
+          id: view.id,
+          label: view.label,
+          order: view.order,
+          view,
+          tab: view.tab,
+        })),
+      ...recordScreens.flatMap((screen) => {
+        const id = `${screen.pack}.${screen.key}`;
+        const tab = screenTabs.get(id);
+        if (!tab || !screen.record) return [];
+        return [
+          {
+            kind: "screen" as const,
+            id,
+            label: screen.label,
+            // A screen leads its tab, after only a core summary: it is the pack's own page for
+            // this record.
+            order: 1,
+            pack: screen.pack,
+            key: screen.key,
+            as: screen.record.as,
+            tab,
+          },
+        ];
+      }),
+    ];
+    return {
+      tabs,
+      panels,
+      actions,
+      pageTabs: groupPageTabs(input.object, sections, currentPreset()),
+    };
   },
 });
+
+/** The shipped packs' record screens on `object`'s page that the caller may open (ADR 0660). */
+async function recordScreensOn(
+  object: string,
+  ctx: Parameters<typeof screensMine.handler>[1],
+): Promise<MyScreen[]> {
+  const { screens } = (await screensMine.handler({}, ctx)) as { screens: MyScreen[] };
+  return screens.filter((screen) => screen.record?.object === object);
+}
 
 /** The filter a record view lists with: its own filter AND relation = the record's id. */
 export function recordViewFilter(

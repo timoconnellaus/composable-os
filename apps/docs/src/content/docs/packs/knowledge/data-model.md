@@ -242,7 +242,7 @@ A group of help pages, as the help centre's menu shows them.
 
 ## On other records' pages
 
-| Kind | Key | On | Label |
-| --- | --- | --- | --- |
-| tab | `sectionProcedures` | `` | Procedures |
-| tab | `topicPages` | `` | Help pages |
+| Kind | Key | On | In the tab | Label |
+| --- | --- | --- | --- | --- |
+| tab | `sectionProcedures` | `knowledge.section` | `procedures` | Procedures |
+| tab | `topicPages` | `knowledge.helptopic` | `pages` | Help pages |

@@ -92,7 +92,11 @@ Read these before writing. They are the source of truth; this skill only gives t
    `navigation: "settings"`, with the `place` their list sits under in Settings. `settingsPlace`
    names the place your `settings` are about. `nav`, `navigation: "main"` and `navigationOrder`
    are refused. Then `owner`; `views` for saved lists and boards; `recordTabs` and `recordPanels` to show your
-   records on another record's page; `settings` for what an admin chooses. See Deals from
+   records on another record's page: each record tab (and a record screen's `record`) names the
+   `tab` it is a section of, a key packs share (U26, ADR 1000). On a person, join `overview`,
+   `bookings`, `training`, `payments`, `messages` or `paperwork` (`RECORD_TAB_KEYS`); bring a new
+   key only for a new question about the record, and a preset must then place it. `label` is the
+   section's heading inside the tab. A panel with a `tab` is a section of that tab, not a card; `settings` for what an admin chooses. See Deals from
    `views:` down. The host renders all of it. Nothing of the machinery may show (U14,
    `docs/ui-rules.md`): a number of minutes after midnight declares `format: "timeOfDay"`, a
    weekday number `format: "weekday"`, an upper bound of the day `format: "timeOfDayEnd"` (with
@@ -597,9 +601,9 @@ main action makes (at least one for staff only), not every tool it calls: the ho
 for exactly the people who could call every one of them, and refuses the rest of what the screen
 calls, so the block shows its own state for that. A screen that saves through the host's record
 writes rather than a tool (a course builder) is gated by `writes: ["<id>.<object>"]` instead: the
-viewer must be able to write that object. A record screen adds `record: { object: "person", as: "personId" }` (one of the
-pack's objects, `person` or `organisation`) and is a tab on that record page, given the record's id
-as that prop; with `place` too it is also in the menu, opened without a record. The block gets
+viewer must be able to write that object. A record screen adds `record: { object: "person", as: "personId", tab: "overview" }` (one of
+the pack's objects, `person` or `organisation`) and is a section of that tab of the record page,
+leading it, given the record's id as that prop; with `place` too it is also in the menu, opened without a record. The block gets
 the pack's hooks as the prop named for the pack and nothing else, so a screen whose block needs
 other props gets a small wrapper export that works them out (Bookings' `FrontDesk` around `Desk`).
 A runtime extension declaring `screens` is refused. See Bookings and Rostering: `screens`.

@@ -6,7 +6,7 @@ sidebar:
 editUrl: false
 ---
 
-Screens a shipped pack declares are built into the admin and shown to whoever could call every tool in `opens`. A screen suggests the place of the menu it goes in by a key packs share. Blocks are the pack's screens for client apps, copied with `cos add`.
+Screens a shipped pack declares are built into the admin and shown to whoever could call every tool in `opens`. A screen suggests the place of the menu it goes in by a key packs share, and a record screen names the tab of the record page it is a section of. Blocks are the pack's screens for client apps, copied with `cos add`.
 
 ## Staff screens
 
@@ -14,7 +14,7 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 | --- | --- | --- | --- | --- | --- |
 | `procedures` | Procedures | [knowledge-procedures](/reference/blocks/knowledge-procedures/) (`Procedures`) | `team`, 110 | [toRead](/packs/knowledge/tools/#toread), [confirm](/packs/knowledge/tools/#confirm) |   |
 | `toRead` | To read | [knowledge-to-read](/reference/blocks/knowledge-to-read/) (`ToRead`) | `team`, 120 | [toRead](/packs/knowledge/tools/#toread), [confirm](/packs/knowledge/tools/#confirm) |   |
-| `reader` | As published | [knowledge-procedures](/reference/blocks/knowledge-procedures/) (`ProcedureScreen`) |   | [toRead](/packs/knowledge/tools/#toread), [confirm](/packs/knowledge/tools/#confirm) | `knowledge.procedure` |
+| `reader` | As published | [knowledge-procedures](/reference/blocks/knowledge-procedures/) (`ProcedureScreen`) |   | [toRead](/packs/knowledge/tools/#toread), [confirm](/packs/knowledge/tools/#confirm) | `knowledge.procedure`, tab `published` |
 | `readStatus` | Read status | [knowledge-read-status](/reference/blocks/knowledge-read-status/) (`ReadStatus`) | `team`, 130 | [readStatus](/packs/knowledge/tools/#readstatus) |   |
 
 ## Blocks

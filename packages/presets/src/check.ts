@@ -5,11 +5,14 @@
 //
 // What it refuses:
 //   - a screen, list, saved view, core page, role key or record tab key that does not exist;
+//   - a record page whose tabs share a label (U26), or that leaves out a tab key core or a covered
+//     pack adds to it;
 //   - anything held twice: in two tabs, a tab and Settings, or held and also left to search (U2);
 //   - a menu naming a place the preset does not have, or out of the places' order;
 //   - for each pack the preset covers, a screen or list with a place, a set-up list or the pack's
 //     settings that the preset neither holds nor names as left to search.
 import type { Catalog } from "./catalog.ts";
+import { coreRecordSections } from "./core-pages.ts";
 import { itemRef, type PlaceItem, type Preset, tabItems } from "./preset.ts";
 
 export interface PresetIssue {
@@ -212,16 +215,34 @@ export function checkPreset(preset: Preset, catalog: Catalog): PresetIssue[] {
     }
   }
 
-  // Record pages: objects and tab keys packs offer (step 9).
+  // Record pages (step 9, U26): the keys that exist, each once, each label once; and every key a
+  // covered pack or core adds to a page the preset orders is ordered, so a pack that brings a new
+  // tab fails the check until the preset places it.
   for (const [object, tabs] of Object.entries(preset.recordTabs ?? {})) {
+    const at = `recordTabs.${object}`;
     const known = catalog.recordTabKeys[object] ?? [];
+    if (!known.length) issue(at, `no tab is offered on ${object}'s page`);
+    if (tabs.length === 0) issue(at, "a record page has at least one tab");
     const seen = new Set<string>();
+    const labels = new Set<string>();
     for (const tab of tabs) {
-      const at = `recordTabs.${object}`;
-      if (!known.includes(tab.key))
-        issue(at, `no pack names the tab key "${tab.key}" on ${object}`);
+      if (!known.includes(tab.key)) {
+        issue(at, `neither core nor a pack names the tab key "${tab.key}" on ${object}`);
+      }
       if (seen.has(tab.key)) issue(at, `tab key "${tab.key}" is ordered twice`);
       seen.add(tab.key);
+      if (!tab.label.trim()) issue(at, `tab "${tab.key}" has a label`);
+      if (labels.has(tab.label)) issue(at, `two tabs are "${tab.label}" (U26)`);
+      labels.add(tab.label);
+    }
+    const named = new Set<string>(coreRecordSections(object).map((section) => section.tab));
+    for (const pack of preset.covers) {
+      for (const key of catalog.packs[pack]?.recordTabs[object] ?? []) named.add(key);
+    }
+    for (const key of named) {
+      if (!seen.has(key)) {
+        issue(at, `tab key "${key}" is offered on ${object} and the preset does not order it`);
+      }
     }
   }
 

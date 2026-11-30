@@ -672,8 +672,9 @@ export default defineExtension({
   // A client's Person page: their sets (the Training tab), their assignments and their sessions.
   recordTabs: {
     personTraining: {
-      label: "Training",
+      label: "Logged sets",
       on: "person",
+      tab: "training",
       view: {
         type: "table",
         object: "programs.log",
@@ -698,8 +699,9 @@ export default defineExtension({
   },
   recordPanels: {
     personAssignments: {
-      label: "Programs",
+      label: "Assigned programs",
       on: "person",
+      tab: "training",
       view: {
         type: "table",
         object: "programs.assignment",
@@ -712,6 +714,7 @@ export default defineExtension({
     personSessions: {
       label: "Sessions",
       on: "person",
+      tab: "training",
       view: {
         type: "table",
         object: "programs.session",
@@ -783,7 +786,7 @@ export default defineExtension({
       block: "programs-coach-client",
       export: "CoachClient",
       opens: ["logAdd", "logRemove", "sessionComplete"],
-      record: { object: "person", as: "personId" },
+      record: { object: "person", as: "personId", tab: "training" },
     },
   },
   // Its section of My account (stage 48, ADR 0710): a member's progress, shown once they have a

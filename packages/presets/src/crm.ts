@@ -66,5 +66,22 @@ export const crm = definePreset({
   },
   // `products/crm`'s packs. Lifecycle offers no screen or list: it adds stages to a person.
   covers: ["deals", "leads", "lifecycle"],
-  recordTabs: {},
+  // A contact's and a company's page: what needs doing, what we are selling them, and the
+  // timeline a CRM is read by.
+  recordTabs: {
+    person: [
+      { key: "overview", label: "Overview" },
+      { key: "sales", label: "Sales" },
+      { key: "messages", label: "Timeline" },
+      { key: "payments", label: "Payments" },
+      { key: "paperwork", label: "Paperwork" },
+    ],
+    organisation: [
+      { key: "overview", label: "Overview" },
+      { key: "sales", label: "Sales" },
+      { key: "people", label: "People" },
+      { key: "messages", label: "Timeline" },
+      { key: "history", label: "History" },
+    ],
+  },
 });

@@ -324,6 +324,7 @@ export default defineExtension({
     sectionProcedures: {
       label: "Procedures",
       on: "knowledge.section",
+      tab: "procedures",
       view: {
         type: "table",
         object: "knowledge.procedure",
@@ -336,6 +337,7 @@ export default defineExtension({
     topicPages: {
       label: "Help pages",
       on: "knowledge.helptopic",
+      tab: "pages",
       view: {
         type: "table",
         object: "knowledge.helppage",
@@ -375,7 +377,7 @@ export default defineExtension({
       block: "knowledge-procedures",
       export: "ProcedureScreen",
       opens: ["toRead", "confirm"],
-      record: { object: "knowledge.procedure", as: "procedureId" },
+      record: { object: "knowledge.procedure", as: "procedureId", tab: "published" },
     },
     readStatus: {
       label: "Read status",

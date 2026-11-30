@@ -168,6 +168,6 @@ One of a batch of codes made for a discount, each good for a set number of order
 
 ## On other records' pages
 
-| Kind | Key | On | Label |
-| --- | --- | --- | --- |
-| tab | `discountCodes` | `` | Single-use codes |
+| Kind | Key | On | In the tab | Label |
+| --- | --- | --- | --- | --- |
+| tab | `discountCodes` | `offers.discount` | `codes` | Single-use codes |

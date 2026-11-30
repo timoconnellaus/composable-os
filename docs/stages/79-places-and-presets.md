@@ -231,7 +231,7 @@ Spec agreed (owner, 2026-11-30). Each build step changes its own line here (CONT
   no ADR. Left: no pack feeds Today yet (stage 80); the host's `dashboard.home` and
   `dashboard.setHome` remain, unused by any screen.
 
-- **Step 9** — not built — needs: step 3 — Named record tabs, host
+- **Step 9** — in progress — branch `feat/stage-79-step-9-record-tabs` — Named record tabs, host
 
 - **Step 10** — not built — needs: step 9 — Named record tabs, app
 
