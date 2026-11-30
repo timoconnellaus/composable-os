@@ -122,3 +122,11 @@ go to Settings → Platform. Home becomes Today (ADR 0874's operations, which no
 - The CRM product needs a preset of its own (`crm`), which keeps Organisations as a place.
 - Every finding about a screen against this ADR cites the rule it breaks (U1, U2, U3, U14, U15,
   U25, U26).
+
+## Note, 2026-11-30 (stage 79 step 12, part built)
+- **The coach's menu is built**, but for Programs: Today, Classes (the desk's day view, which is
+  the whole timetable and booking someone in, and the class list), Members (anyone by name with the
+  basics), My shifts and To read. Programs has no tab a coach can use until a pack role may build
+  client programs and add to the exercise bank: that reach is new platform work (a role writing
+  records under conditions) with an ADR of its own, and until then the coach's menu has no Programs
+  entry (U3).

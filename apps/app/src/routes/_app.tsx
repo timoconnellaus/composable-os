@@ -50,6 +50,7 @@ import { UserMenu } from "../components/user-menu.tsx";
 import { formatDateTime } from "../lib/format.ts";
 import { useHotkey } from "../lib/hotkeys.ts";
 import { callOp } from "../lib/operations.ts";
+import { splitRoute } from "../lib/places.ts";
 import { getSession } from "../server/session.public.ts";
 
 /**
@@ -68,6 +69,20 @@ async function recordScreenFor(pathname: string): Promise<string | null> {
   return `/s/${encodeURIComponent(screen.pack)}/${encodeURIComponent(screen.key)}?record=${encodeURIComponent(id)}`;
 }
 
+/**
+ * Whether a fixed-role account's places (`places.mine`) open `pathname`: a tab's own route, or a
+ * person's page under Members when Members is theirs (a coach's basics, stage 79 step 12).
+ */
+async function placesOpen(pathname: string): Promise<boolean> {
+  const mine = await callOp("places.mine", {}).catch(() => null);
+  const routes = (mine?.places ?? []).flatMap((p) =>
+    p.tabs.flatMap((t) => t.parts.map((part) => splitRoute(part.route).path)),
+  );
+  const path = pathname.replace(/\/$/, "") || "/";
+  if (routes.includes(path)) return true;
+  return routes.includes("/people") && /^\/people\/[A-Za-z0-9_-]{1,64}$/.test(path);
+}
+
 export const Route = createFileRoute("/_app")({
   beforeLoad: async ({ location }) => {
     const {
@@ -84,9 +99,14 @@ export const Route = createFileRoute("/_app")({
       throw redirect({ to: "/sign-in", search: { redirect: location.href } });
     }
     // A fixed-role account (a coach, the door, a rostered cleaner; ADR 0436) has the small shell
-    // and its screens only (stage 47, ADR 0660): every other page is "not found", before any of
-    // its loaders asks the host for anything the role is refused.
-    if (packRole && location.pathname !== "/" && !location.pathname.startsWith("/s/")) {
+    // and its places only (stage 47, ADR 0660; stage 79 step 12): every other page is "not
+    // found", before any of its loaders asks the host for anything the role is refused.
+    if (
+      packRole &&
+      location.pathname !== "/" &&
+      !location.pathname.startsWith("/s/") &&
+      !(await placesOpen(location.pathname))
+    ) {
       // A record's own page (a notice's link, `/x/<object>/<id>`) opens the record screen the host
       // lists for this account on that object, if there is one (ADR 0708: a procedure's reader).
       const opens = await recordScreenFor(location.pathname);

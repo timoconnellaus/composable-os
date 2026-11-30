@@ -227,3 +227,16 @@ in either pack's spelling; it gets every installed pack's part, each part's limi
 pack's tools. "A role whose pack is not installed holds nothing" now reads: a role whose key no
 installed, active, shipped pack declares holds nothing. An admin is offered one role per key. See
 [ADR 0990](0990-a-pack-role-is-named-by-its-key.md).
+
+## Amendment, 2026-11-30 (stage 79 step 12: Members for a coach)
+- **A part may let its holder find people by name.** A role's `people: "basics"` (contract,
+  `RoleSpec.people`) opens two core reads to it and nothing else of a Person: `person.find` (at
+  most 20 people by name or email, with their name and email) and `person.basics` (one person's
+  name and email, what they hold, each pass or membership with its state and the uses left and
+  never a price, read from the allowance holders, and their bookings, read from the allowance
+  spenders). Their notes come only for the People the holder looks after (ADR 0889's team), never
+  a sensitive one, each `coaches` note's reading audited. No phone, address, birthday, custom
+  field, payment, order, agreement or timeline. Bookings' coach part declares it (the owner's
+  decision: under Members a coach finds anyone by name with the basics). A reviewed reach, held
+  by the pipeline (`PACK_ROLE_PEOPLE`); tested in `apps/runner/test/programs-coach.test.ts` and
+  `packages/core/test/pack-roles-by-key.test.ts` (a role without it, the door, is refused).

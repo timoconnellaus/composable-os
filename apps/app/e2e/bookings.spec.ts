@@ -23,6 +23,7 @@ import {
   choose,
   daytimeZone,
   open,
+  openPlace,
   openScreen,
   staffAccount,
   unique,
@@ -281,20 +282,23 @@ test("staff book a walk-in into a class only staff book, paid at the desk", asyn
   await expect(page.getByRole("region", { name: "Class list" })).toContainText(given);
 });
 
-// Step 7 and stage 47: a coach (the coach role, nothing else) signs in to the admin and gets its
-// small shell: today's class list and nothing else, no call refused. It ticks the member booked,
-// and a second tick of the same name (another coach a moment later) is told who was first.
-// Granted the desk, it has the desk too; the grant removed, the desk is gone and "not found".
-test("a coach signs in to the admin, opens today's list and ticks who came", async ({
+// Stage 79 step 12 (the owner's decisions of 2026-11-30): a coach (the coach role, nothing else)
+// signs in to the admin's small shell and gets their places from the host (`places.mine`), with
+// nothing in them that refuses them (U3): no record lists, no Programs builder or bank yet. They
+// tick who came on today's class (a second tick is told who was first), book a member into
+// another day's class at the desk, and find that member under Members with the basics: what
+// they hold and their bookings, and no notes (the member is not one they look after).
+test("a coach's day: their places, ticking today's names, booking someone in on another day, and a member's basics", async ({
   page,
   browser,
   baseURL,
 }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(180_000);
   await setUp(page);
   // A zone where the class is today's whatever time this runs: the host's "today" is its zone's.
   const zone = daytimeZone();
   const klass = await oneOff(page, 30 * 60_000, {}, zone);
+  const later = await oneOff(page, 2 * 24 * HOUR, {}, zone);
   const person = await op<{ id: string }>(page.request, "person.create", {
     givenName: unique("Ticked"),
   });
@@ -306,8 +310,14 @@ test("a coach signs in to the admin, opens today's list and ticks who came", asy
     paidAtDesk: true,
   });
   expect(made.result).toBe("booked");
+  const member = await op<{ id: string }>(page.request, "person.create", {
+    givenName: unique("Member"),
+  });
+  const memberName = (
+    await op<{ displayName: string }>(page.request, "person.get", { id: member.id })
+  ).displayName;
   // With Bookings and Programs both installed (the global setup), an admin gives one Coach, not
-  // one per pack (ADR 0990, UI rule U13), described by both packs' parts.
+  // one per pack (ADR 0990, UI rule U13), described by every pack's part.
   await open(page, "/settings/users");
   await page.getByLabel("Fixed role", { exact: true }).click();
   await expect(page.getByRole("option", { name: "Coach", exact: true })).toHaveCount(1);
@@ -322,25 +332,36 @@ test("a coach signs in to the admin, opens today's list and ticks who came", asy
     const watch = watchRefusals(coach.page);
     await open(coach.page, "/");
     await expect(coach.page.locator('[data-shell="fixed-role"]')).toBeVisible();
-    // Its whole shell: Bookings' class list, and the screens every staff account has of the packs
-    // installed: Knowledge's (the global setup installs it), and Daily checklists' Today's
-    // checklists when a spec has installed that (read from the host just before comparing).
-    const screens = coach.page.locator('[data-testid^="place-nav-"] a');
-    const listed = await op<{ screens: { pack: string; place?: unknown }[] }>(
-      coach.page.request,
-      "screens.mine",
-      {},
-    );
-    const checklists = listed.screens.some((s) => s.pack === "dailychecks" && s.place)
-      ? ["Today's checklists"]
-      : [];
-    // In place order (Bookings, then Team), each place's screens in their suggested order.
-    const theirs = (bookings: string[]) => [...bookings, "Procedures", "To read", ...checklists];
-    await expect(screens).toHaveText(theirs(["Class list"]));
-    // No search, assistant, notifications or records in its shell.
+    // Its menu is the host's places for it, in order, each once.
+    const mine = await op<{
+      places: {
+        key: string;
+        label: string;
+        tabs: { label: string; parts: { route: string }[] }[];
+      }[];
+    }>(coach.page.request, "places.mine", {});
+    const entries = coach.page
+      .getByTestId("places-nav")
+      .locator('[data-testid^="place-nav-"]')
+      .getByRole("link");
+    await expect(entries).toHaveText(mine.places.map((p) => p.label));
+    const routes = mine.places.flatMap((p) => p.tabs.flatMap((t) => t.parts.map((x) => x.route)));
+    // No record list (a small shell has none, ADR 0660), and no Programs screen it cannot use.
+    expect(routes.filter((r) => r.startsWith("/x/") || r.startsWith("/s/programs/"))).toEqual([]);
+    const at = (route: string) => {
+      for (const place of mine.places) {
+        const tab = place.tabs.find((t) => t.parts.some((x) => x.route.startsWith(route)));
+        if (tab) return { place: place.key, tab: tab.label };
+      }
+      throw new Error(`no place holds ${route}`);
+    };
+    // No search, assistant or notifications in its shell.
     await expect(coach.page.getByTestId("open-palette")).toHaveCount(0);
     await expect(coach.page.getByTestId("open-assistant")).toHaveCount(0);
-    await openScreen(coach.page, "bookings", "Class list");
+
+    // Today's class: tick who came.
+    const classList = at("/s/bookings/classList");
+    await openScreen(coach.page, classList.place, classList.tab);
     await coach.page
       .getByRole("list", { name: "Today's classes" })
       .getByRole("button", { name: new RegExp(klass.name) })
@@ -358,19 +379,35 @@ test("a coach signs in to the admin, opens today's list and ticks who came", asy
     );
     expect(again.result).toBe("already");
     expect(again.message).toMatch(/^Already ticked as come by /);
-    const booking = await op<{ values: Record<string, unknown> }>(page.request, "record.get", {
-      object: "bookings.booking",
-      id: made.bookingId,
-    });
-    expect(booking.values).toMatchObject({ state: "attended" });
-    // Every other page of the admin is "not found" for it.
-    for (const path of [
-      "/people",
-      `/people/${person.id}`,
-      "/settings",
-      "/dashboards",
-      "/s/bookings/desk",
-    ]) {
+
+    // Another day's class: the whole timetable, and booking a member in.
+    const desk = at("/s/bookings/desk");
+    await openScreen(coach.page, desk.place, desk.tab);
+    const date = new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(
+      new Date(later.startsAt),
+    );
+    await coach.page.getByLabel("Day").fill(date);
+    const deskRegion = coach.page.getByRole("region", { name: "Front desk" });
+    await expect(deskRegion.getByText(later.name).first()).toBeVisible();
+    const form = deskRegion.getByRole("form", { name: "Book someone in" });
+    await choose(form.getByLabel("Class"), new RegExp(later.name));
+    await form.getByLabel("Find someone on file").fill(memberName);
+    await form.getByRole("radio", { name: new RegExp(memberName) }).check();
+    await form.getByRole("button", { name: "Book them in" }).click();
+    await expect(form.getByRole("status")).toHaveText("Booked in.");
+
+    // Members: find them by name, and their basics: the booking just made, no notes.
+    const members = at("/people");
+    await openPlace(coach.page, members.place, members.tab);
+    await expect(coach.page).toHaveURL(/\/people$/);
+    await coach.page.getByLabel("Find someone", { exact: true }).fill(memberName);
+    await coach.page.getByTestId("members-found").getByRole("link", { name: memberName }).click();
+    await expect(coach.page.getByRole("heading", { level: 1, name: memberName })).toBeVisible();
+    await expect(coach.page.getByTestId("basics-bookings")).toContainText(later.name);
+    await expect(coach.page.getByRole("heading", { name: "Notes" })).toHaveCount(0);
+
+    // Every page its places do not hold is "not found" for it.
+    for (const path of ["/settings", "/dashboards", "/x/bookings.booking", "/orders"]) {
       await coach.page.goto(path);
       await expect(coach.page.getByTestId("not-found"), path).toBeVisible();
     }
@@ -381,22 +418,6 @@ test("a coach signs in to the admin, opens today's list and ticks who came", asy
     await expect(coach.page.getByRole("region", { name: "Class list" })).toBeVisible();
     await watch.settled();
     expect(watch.refused).toEqual([]);
-
-    // Granted the desk: the desk is its screen too.
-    await op(page.request, "user.setPermissions", {
-      id: coach.id,
-      permissions: ["bookings:desk"],
-    });
-    await open(coach.page, "/");
-    await expect(screens).toHaveText(theirs(["Front desk", "Class list"]));
-    await openScreen(coach.page, "bookings", "Front desk");
-    await expect(coach.page.getByRole("region", { name: "Front desk" })).toBeVisible();
-    // The grant removed: gone on the next load, and its address is "not found".
-    await op(page.request, "user.setPermissions", { id: coach.id, permissions: [] });
-    await open(coach.page, "/");
-    await expect(screens).toHaveText(theirs(["Class list"]));
-    await coach.page.goto("/s/bookings/desk");
-    await expect(coach.page.getByTestId("not-found")).toBeVisible();
   } finally {
     await coach.context.close();
   }
@@ -606,11 +627,19 @@ test("an admin gives a coach the desk, and the coach books a walk-in", async ({
     headers: { origin },
   });
   expect(signedIn.ok(), await signedIn.text()).toBe(true);
-  // Without the desk: the coach cannot book anyone.
+  // Without the desk: the coach books people in (stage 79 step 12) but cancels nobody's booking.
+  const someone = await op<{ id: string }>(page.request, "person.create", {
+    givenName: unique("Booked"),
+  });
+  const theirs = await op<{ result: string; bookingId: string }>(
+    page.request,
+    "x.bookings.bookFor",
+    { classId: klass.id, personId: someone.id, paidAtDesk: true },
+  );
   const refused = await op<{ code: string }>(
     coach.request,
-    "x.bookings.bookFor",
-    { classId: klass.id, newPerson: { givenName: "Not yet" }, paidAtDesk: true },
+    "x.bookings.cancelFor",
+    { bookingId: theirs.bookingId },
     false,
   );
   expect(refused.code).toBe("forbidden");
@@ -646,22 +675,31 @@ test("an admin gives a coach the desk, and the coach books a walk-in", async ({
   await expect(form.getByLabel(/Paid at the desk/)).toBeChecked();
   await form.getByRole("button", { name: "Book walk-in" }).click();
   await expect(form.getByRole("status")).toHaveText("Booked in.");
-  const bookings = await op<{ items: { values: Record<string, unknown> }[] }>(
+  const bookings = await op<{ items: { id: string; values: Record<string, unknown> }[] }>(
     page.request,
     "record.list",
     { object: "bookings.booking", filter: { field: "class", op: "eq", value: klass.id } },
   );
-  expect(bookings.items.map((b) => b.values)).toEqual([
-    expect.objectContaining({ state: "booked", paidOtherwise: true, bookedBy: coachId }),
-  ]);
-  // Still a coach: another day's list is not theirs.
-  const roster = await op<unknown>(
-    coach.request,
-    "x.bookings.roster",
-    { classId: klass.id },
-    false,
+  expect(bookings.items.map((b) => b.values)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ state: "booked", paidOtherwise: true, bookedBy: coachId }),
+    ]),
   );
-  expect(JSON.stringify(roster)).toContain("not_found");
+  // With the desk, the coach cancels for someone; still a coach, a tick is today's only.
+  expect(
+    await op<{ result: string }>(coach.request, "x.bookings.cancelFor", {
+      bookingId: theirs.bookingId,
+    }),
+  ).toMatchObject({ result: "cancelled" });
+  const walkIn = bookings.items.find((b) => b.values.bookedBy === coachId);
+  const tick = await op<{ result: string; reason?: string }>(
+    coach.request,
+    "x.bookings.markAttended",
+    {
+      bookingId: walkIn?.id,
+    },
+  );
+  expect(tick).toMatchObject({ result: "refused", reason: "not_today" });
   await coach.close();
 });
 

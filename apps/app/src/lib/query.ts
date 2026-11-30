@@ -73,17 +73,14 @@ export function useOp<N extends CoreOperationName>(
   });
 }
 
-/** The read operations that page by cursor: `cursor` in, `nextCursor` out. */
-type PagedOperationName = {
-  [N in CoreOperationName]: CoreInput<N> extends { cursor?: string | undefined }
-    ? CoreOutput<N> extends { nextCursor: string | null }
-      ? N
-      : never
-    : never;
-}[CoreOperationName];
+/** What a cursor-paged read answers: a page, and the cursor of the next one. */
+type Paged = { nextCursor?: string | null };
 
 /** Runs a cursor-paged read as an infinite query, under the same key as `useOp` would use. */
-export function useInfiniteOp<N extends PagedOperationName>(
+// Any operation's name, not a union of the paged ones worked out over every operation: that
+// union grew past the compiler's limit at about 630 operations (stage 79 step 12). A read that
+// does not page answers no `nextCursor`, so it is one page.
+export function useInfiniteOp<N extends CoreOperationName>(
   name: N,
   input: CoreInput<N>,
   options: { staleTime?: number } = {},
@@ -91,10 +88,10 @@ export function useInfiniteOp<N extends PagedOperationName>(
   return useInfiniteQuery({
     queryKey: opKey(name, input),
     queryFn: ({ pageParam }) =>
-      // The cursor is the one field every paged input has (PagedOperationName).
+      // The cursor is the one field every paged input has.
       callOp(name, { ...input, ...(pageParam ? { cursor: pageParam } : {}) } as CoreInput<N>),
     initialPageParam: undefined as string | undefined,
-    getNextPageParam: (page: CoreOutput<N>) => page.nextCursor ?? undefined,
+    getNextPageParam: (page: CoreOutput<N>) => (page as Paged).nextCursor ?? undefined,
     ...options,
   });
 }

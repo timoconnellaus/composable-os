@@ -463,8 +463,9 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   place holding something it passes), each with tabs of parts (`screen`, `list`, `core`) carrying
   today's routes and the names they had before (`keywords`). A screen is the caller's by
   `screens.mine`'s check, a list by `record.list` on its object, a core page by the operation its
-  page reads with (`CORE_PAGE_GATES`); a dropped tab leaves no trace and an empty place is
-  dropped. What the preset does not mention goes where it suggests (the preset's place of that
+  page reads with (`CORE_PAGE_GATES`; People also by `person.find`, for a role that finds people
+  by name), and a pack role is given no list (its small shell has no record pages, stage 79 step
+  12); a dropped tab leaves no trace and an empty place is dropped. What the preset does not mention goes where it suggests (the preset's place of that
   key or the one it absorbs it into, else a place of that key after the preset's); core's pages
   suggest neutral keys too, so with no preset the menu is one place per suggested key (Today,
   Inbox, People, Organisations first; Payments, Reports, Settings last). It also returns
@@ -2517,8 +2518,9 @@ bookings ahead when a membership ends by cooling off, ADR 0647). It requires no 
 the desk) and a native timetable marked `noPurchase`. The booking declares its waitlist
 (`claims.waitlist`, ADR 0520): joined by a member or staff, promoted by the host. Step 7
 ([ADR 0553](adr/0553-attendance-the-coach-role-moves-and-cancelling-a-class.md)): the coach role
-(`bookings.coach`: `day`, `roster`, `markAttended`, `undoAttended`, `markNoShow`, `markAll`, and
-reading classes), ticking from an hour before the class, no-shows by `states.after` 30 minutes
+(`bookings.coach`: `day`, `roster`, `markAttended`, `undoAttended`, `markNoShow`, `markAll`,
+`bookFor` and `findPeople` since stage 79 step 12, and reading classes of any day; its changes held
+to today's classes, `only: "changes"`), ticking from an hour before the class, no-shows by `states.after` 30 minutes
 after the end where the list was taken, `move` (the new booking's create with `movedFrom`) and
 `cancelClass` (a tool a person approves, the class's only staff way into `cancelled`), and a web
 `bookings-class-list` block. Drop-ins (step 8, [ADR 0560](adr/0560-a-paid-line-moves-a-record-that-exists.md)):
@@ -2645,8 +2647,14 @@ who started them from the host (`ctx.caller`), to record who checked a ticket in
 pack permissions granted to its account add up
 ([ADR 0600](adr/0600-a-pack-role-and-its-grants-add-up.md)): `staffAuthority` decides per call
 whether a grant (a tool naming a granted, grantable permission; judged first) or the role allows
-it, and the role's limits (Bookings' coach: today only, ADR 0553; Programs' coach: only the People
-its holder looks after, ADR 0889) travel only on the role's calls and the runs they start.
+it, and the role's limits (Bookings' coach: changes to today's classes and bookings only, every
+day read, ADR 0553 as amended; Programs' coach: only the People its holder looks after, ADR 0889)
+travel only on the role's calls and the runs they start. A role a part of which declares
+`people: "basics"` (Bookings' coach) also reaches `person.find` and `person.basics`
+(`packages/core/src/operations/person-basics.ts`): anyone by name or email, and one person's name,
+email, what they hold (the allowance holders, never a price) and bookings (the allowance
+spenders), their notes only for the People the holder looks after (stage 79 step 12, ADR 0436 as
+amended); nothing else of a Person.
 A role's `looksAfter` names, by object, its relation to the Person; a pack's object declares a
 `team` (its user fields naming who looks after the Person it is about, while live), and the host
 holds a list of a limited object to those People in its own query (one subquery, the account bound
@@ -3324,7 +3332,9 @@ read every pack role reaches, as is its own Today, ADR 0874; a gate tool may be 
 "not found" when not listed) and the record tabs render that answer; each screen sits in an error
 boundary, with its pack's hooks over the staff client on the app's own origin
 (`src/lib/staff-client.ts`), and its data is forgotten when it closes. An account with a pack role
-gets a small shell (its screens, its account, sign out) that makes no call its role is refused;
+gets a small shell (its places from `places.mine` with a place's tabs, its account, sign out;
+stage 79 step 12) that makes no call its role is refused, and opens only the routes its places
+give (and, for a role that finds people by name, a person's basics page under Members);
 every other server function and `/api/*` route refuses it, and MCP holds it to its role
 (ADR 0436). `/s/<pack>/<screen>?record=<id>` opens a record screen on that record, and the small
 shell sends a record's page (`/x/<object>/<id>`, a notice's link) to the record screen listed for

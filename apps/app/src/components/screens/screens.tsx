@@ -28,8 +28,7 @@ import { EmptyState } from "#/components/empty-state";
 
 export { NotFoundPage } from "#/components/not-found";
 
-import type { CoreOutput, ObjectInfo } from "@composable-os/core";
-import { placeLabel } from "@composable-os/sdk";
+import type { CoreOutput } from "@composable-os/core";
 import { callOp } from "#/lib/operations";
 import { forgetScreen, staffClient } from "#/lib/staff-client";
 
@@ -236,53 +235,6 @@ function PackScreenView({ screen, recordId }: { screen: MyScreen; recordId?: str
       </div>
     </ScreenBoundary>
   );
-}
-
-/** One entry of a place: a pack's screen, or the list of one kind of record. */
-export type PlaceEntry =
-  | { kind: "screen"; id: string; label: string; order: number; screen: MyScreen }
-  | { kind: "list"; id: string; label: string; order: number; object: ObjectInfo };
-
-/**
- * The menu's sections until a preset decides it (stage 79 step 2, ADR 1000): one per place the
- * screens and lists suggest, headed by the key's words, in name order; a place's entries are in
- * their suggested order, then by name. A screen or a list with no place is in none, and a set-up
- * list (`navigation: "settings"`) is Settings'.
- */
-export function placeGroups(
-  screens: readonly MyScreen[],
-  lists: readonly ObjectInfo[] = [],
-): { key: string; label: string; entries: PlaceEntry[] }[] {
-  const groups = new Map<string, PlaceEntry[]>();
-  const add = (key: string, entry: PlaceEntry) =>
-    groups.set(key, [...(groups.get(key) ?? []), entry]);
-  for (const screen of screens) {
-    if (!screen.place || !isBuiltScreen(screen.pack, screen.key)) continue;
-    add(screen.place.key, {
-      kind: "screen",
-      id: `s:${screen.pack}/${screen.key}`,
-      label: screen.label,
-      order: screen.place.order,
-      screen,
-    });
-  }
-  for (const object of lists) {
-    if (!object.place || object.navigation === "settings") continue;
-    add(object.place.key, {
-      kind: "list",
-      id: `x:${object.name}`,
-      label: object.plural ?? object.label,
-      order: object.place.order,
-      object,
-    });
-  }
-  return [...groups.entries()]
-    .map(([key, entries]) => ({
-      key,
-      label: placeLabel(key),
-      entries: entries.sort((a, b) => a.order - b.order || a.label.localeCompare(b.label)),
-    }))
-    .sort((a, b) => a.label.localeCompare(b.label));
 }
 
 /** Record tab values of screens: `s:<pack>.<screen>`. */

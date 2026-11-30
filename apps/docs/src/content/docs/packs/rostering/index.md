@@ -65,7 +65,8 @@ The rules are platform behaviour, the screens and duties are the pack's:
   without Rostering requiring Bookings.
 - **Permissions** are the pack's ([permissions and roles](/packs/rostering/permissions/)):
   `rostering:team` (the team role), `rostering:roster` (the same tools, grantable to an account
-  with another role, such as a coach), `rostering:manage` (put people on shifts, qualifications,
+  with another role; a coach has it through Rostering's part of the coach role, with no grant),
+  `rostering:manage` (put people on shifts, qualifications,
   others' time off, uncovered shifts; restricted: admins and those granted it) and `rostering:pay`
   (pay totals, lock, reopen, export; restricted, and every pay tool is a person's only).
 - **Who is on a shift, and a duty series' regular person, are a person's to change**: an

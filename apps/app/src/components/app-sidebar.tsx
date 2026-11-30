@@ -94,10 +94,23 @@ function badgeOf(
   return undefined;
 }
 
+/** The full shell's menu: the places, with the counts waiting on Approvals and Duplicates. */
 export function AppSidebar() {
-  const productName = useProductName();
   const pendingCount = usePendingCount();
   const duplicateCount = useDuplicateCount();
+  return <PlacesSidebar badgeOf={(place) => badgeOf(place, pendingCount, duplicateCount)} />;
+}
+
+/**
+ * The places as a sidebar. A fixed-role account's small shell (ADR 0660, stage 79 step 12) shows
+ * the same menu with no counts: it reads neither approvals nor duplicates.
+ */
+export function PlacesSidebar({
+  badgeOf: badge = () => undefined,
+}: {
+  badgeOf?: (place: Place) => Badge | undefined;
+}) {
+  const productName = useProductName();
   const mine = useMyPlaces();
   const { pathname, search } = useRouterState({ select: (s) => s.location });
   const places = mine.data?.places ?? [];
@@ -130,7 +143,7 @@ export function AppSidebar() {
                       key={place.key}
                       place={place}
                       active={here?.place.key === place.key}
-                      badge={badgeOf(place, pendingCount, duplicateCount)}
+                      badge={badge(place)}
                     />
                   ))}
             </SidebarMenu>

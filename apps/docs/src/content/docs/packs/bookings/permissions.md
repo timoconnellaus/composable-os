@@ -13,7 +13,7 @@ A tool with no permission of its own is held by admins and members as any tool i
 | Permission | Tools | Restricted | Grantable | Roles holding it | What a grant gives |
 | --- | --- | --- | --- | --- | --- |
 | `bookings:desk` | [findPeople](/packs/bookings/tools/#findpeople), [bookFor](/packs/bookings/tools/#bookfor), [cancelFor](/packs/bookings/tools/#cancelfor), [returnUse](/packs/bookings/tools/#returnuse), [day](/packs/bookings/tools/#day), [classList](/packs/bookings/tools/#classlist), [move](/packs/bookings/tools/#move), [bookAppointment](/packs/bookings/tools/#bookappointment), [moveAppointment](/packs/bookings/tools/#moveappointment), [cancelAppointment](/packs/bookings/tools/#cancelappointment), [markAppointment](/packs/bookings/tools/#markappointment), [excuseAppointment](/packs/bookings/tools/#excuseappointment), [coachDay](/packs/bookings/tools/#coachday) |   | yes |   | Front desk: find people; book, cancel and move classes and one-to-one sessions for anyone; give a use back; mark sessions; see any day's classes and lists and every coach's day with its clients. For a coach who also works the desk. |
-| `bookings:coach` | [day](/packs/bookings/tools/#day), [roster](/packs/bookings/tools/#roster), [markAttended](/packs/bookings/tools/#markattended), [undoAttended](/packs/bookings/tools/#undoattended), [markNoShow](/packs/bookings/tools/#marknoshow), [markAll](/packs/bookings/tools/#markall) |   |   | `bookings.coach` |   |
+| `bookings:coach` | [findPeople](/packs/bookings/tools/#findpeople), [bookFor](/packs/bookings/tools/#bookfor), [day](/packs/bookings/tools/#day), [roster](/packs/bookings/tools/#roster), [markAttended](/packs/bookings/tools/#markattended), [undoAttended](/packs/bookings/tools/#undoattended), [markNoShow](/packs/bookings/tools/#marknoshow), [markAll](/packs/bookings/tools/#markall) |   |   | `bookings.coach` |   |
 | `bookings:cancelClasses` | [cancelClass](/packs/bookings/tools/#cancelclass) |   |   |   |   |
 | `bookings:appointments` | [bookAppointment](/packs/bookings/tools/#bookappointment), [moveAppointment](/packs/bookings/tools/#moveappointment), [cancelAppointment](/packs/bookings/tools/#cancelappointment), [cancelAppointmentByUs](/packs/bookings/tools/#cancelappointmentbyus), [markAppointment](/packs/bookings/tools/#markappointment), [excuseAppointment](/packs/bookings/tools/#excuseappointment), [reassignAppointment](/packs/bookings/tools/#reassignappointment), [coachDay](/packs/bookings/tools/#coachday) |   | yes |   | Appointments: book one-to-one sessions for clients, move, cancel and mark them, give a session back, give a session to another coach, and see any coach's day. For a coach who manages the others' sessions. |
 
@@ -21,7 +21,7 @@ A tool with no permission of its own is held by admins and members as any tool i
 
 ### Coach (`bookings.coach`)
 
-Classes: sees the day's classes and each class's list, and ticks who came (or marks who did not); no booking, cancelling or money.
+Classes: sees the timetable and each class's list, books someone in, finds anyone by name with what they hold and their bookings, and ticks who came on today's classes (or marks who did not); no cancelling, moving or money.
 
 |  |  |
 | --- | --- |

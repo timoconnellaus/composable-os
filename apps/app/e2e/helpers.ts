@@ -60,18 +60,8 @@ export function isPhone(page: Page): boolean {
  */
 export async function openPlace(page: Page, place: string, tab?: string): Promise<void> {
   if (isPhone(page)) await page.getByRole("button", { name: "Toggle navigation" }).click();
-  // A fixed-role account's small shell (until stage 79 step 12) lists each suggested place's
-  // screens under its heading: the tab is a link there.
-  const fixed = page.locator('[data-shell="fixed-role"]');
-  await expect(fixed.or(page.getByTestId("places-nav")).first()).toBeVisible({ timeout: 30_000 });
-  if ((await fixed.count()) > 0) {
-    if (!tab) throw new Error("a fixed-role shell opens a screen: name it");
-    await page
-      .getByTestId(`place-nav-${place}`)
-      .getByRole("link", { name: tab, exact: true })
-      .click();
-    return;
-  }
+  // Both shells draw the places (a fixed-role account's too, stage 79 step 12).
+  await expect(page.getByTestId("places-nav")).toBeVisible({ timeout: 30_000 });
   const entry = page.getByTestId(`place-nav-${place}`).getByRole("link");
   await entry.click();
   // The entry is current once its place's page is open; its strip draws with it.

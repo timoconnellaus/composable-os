@@ -214,7 +214,7 @@ Staff look a person up before booking them: People on file whose name or email c
 | --- | --- |
 | Risk | `read` |
 | Audiences | `staff` |
-| Permission | `bookings:desk` |
+| Permission | `bookings:desk`, `bookings:coach` |
 
 #### Input
 
@@ -239,7 +239,7 @@ Staff book a person into a class: someone on file (`personId`; look them up with
 | --- | --- |
 | Risk | `write` |
 | Audiences | `staff` |
-| Permission | `bookings:desk` |
+| Permission | `bookings:desk`, `bookings:coach` |
 
 #### Input
 

@@ -231,3 +231,11 @@ Until the menu is read from a preset (`places.mine`, stage 79 steps 5 and 6), th
 the fixed-role shell show one section per suggested place, headed by the key's words and holding
 the screens and the lists that suggest it; the "Extensions" heading and the packs' own headings
 are gone.
+
+## Amendment, 2026-11-30 (stage 79 step 12)
+- **The small shell draws the account's places** (`places.mine`, ADR 1000): the preset's menu for
+  its role key (a coach's: Today, Classes, Members, Programs, My shifts, To read), each place
+  holding only what the role may open, with a place's tabs over its page, in place of its screens
+  by suggested place. A place holds no record list for a pack role: the small shell has no record
+  pages. The route guard opens the routes its places give (and a person's page under Members for
+  a role that finds people by name), and every other page stays "not found".

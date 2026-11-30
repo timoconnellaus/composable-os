@@ -107,3 +107,10 @@ any pack's spelling names the same role (`samePackRole`, `packRoleKey` in
   states (their states field), not the whole manifest.
 - **Exact keys.** The managers' list of who may do a checklist compares a pack role's key
   exactly, as the triggers and the host do.
+
+## Amendment, 2026-11-30 (stage 79 step 12: the coach's own shifts)
+- **Rostering declares a part of the coach role** (`rostering.coach`, the rostered team's own
+  tools, `rostering:team`): every coach sees the roster and their own shifts, offers and takes
+  shifts, says when they are away and sees their own hours, with no grant. Its tools reach no
+  object another part of the role limits (`rolePartProblems` passes). The Coach an admin is offered
+  is described by three parts: Classes, Clients and Shifts.
