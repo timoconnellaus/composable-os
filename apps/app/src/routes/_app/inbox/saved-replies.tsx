@@ -15,8 +15,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Switch } from "@composable-os/ui/components/switch";
 import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
@@ -88,7 +88,7 @@ function SavedRepliesPage() {
       toolbar={
         <div className="flex items-center gap-2">
           <Switch id="show-archived" checked={archived} onCheckedChange={setArchived} />
-          <Label htmlFor="show-archived">Show archived</Label>
+          <FieldLabel htmlFor="show-archived">Show archived</FieldLabel>
         </div>
       }
     >
@@ -268,8 +268,8 @@ function SavedReplyDialog({
               Plain words, with slots the inbox fills in for each conversation.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-2">
-            <Label htmlFor="reply-title">Title</Label>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="reply-title">Title</FieldLabel>
             <Input
               id="reply-title"
               value={title}
@@ -277,9 +277,9 @@ function SavedReplyDialog({
               onChange={(e) => setTitle(e.target.value)}
               required
             />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="reply-body">Words</Label>
+          </Field>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="reply-body">Words</FieldLabel>
             <Textarea
               id="reply-body"
               ref={bodyRef}
@@ -303,7 +303,7 @@ function SavedReplyDialog({
                 </Button>
               ))}
             </div>
-          </div>
+          </Field>
           <fieldset className="grid gap-2">
             <legend className="mb-1 text-sm font-medium">Fits</legend>
             <div className="flex gap-4">
@@ -318,7 +318,7 @@ function SavedReplyDialog({
                       )
                     }
                   />
-                  <Label htmlFor={`fits-${c}`}>{CHANNEL_LABELS[c]}</Label>
+                  <FieldLabel htmlFor={`fits-${c}`}>{CHANNEL_LABELS[c]}</FieldLabel>
                 </div>
               ))}
             </div>
@@ -330,7 +330,7 @@ function SavedReplyDialog({
                 checked={shared}
                 onCheckedChange={(on) => setShared(on === true)}
               />
-              <Label htmlFor="reply-shared">Shared with everyone on the inbox</Label>
+              <FieldLabel htmlFor="reply-shared">Shared with everyone on the inbox</FieldLabel>
             </div>
           )}
           <DialogFooter>

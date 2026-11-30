@@ -26,10 +26,14 @@ import {
   StrokeRecorder,
   TYPED_NAME_MAX,
 } from "@composable-os/client";
-import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { Checkbox } from "../ui-checkbox/checkbox.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
-import { Label } from "../ui-label/label.tsx";
+import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
+import { Textarea } from "../ui-textarea/textarea.tsx";
 import { SignaturePad } from "./signature-pad.tsx";
 
 /**
@@ -49,28 +53,6 @@ export interface AgreeProps {
   onAgree: (input: AgreeInput) => Promise<void> | void;
   /** A second button, such as "Not now" or "Back". */
   secondary?: { label: string; onClick: () => void };
-}
-
-/**
- * Forgets what a person entered when they leave the page, and when the browser brings the page
- * back from its back-forward cache: a name typed, a signature or health answers are never shown
- * again to whoever presses Back on the device.
- */
-export function useForgetOnLeave(forget: () => void): void {
-  const latest = useRef(forget);
-  latest.current = forget;
-  useEffect(() => {
-    const hide = () => latest.current();
-    const show = (event: PageTransitionEvent) => {
-      if (event.persisted) latest.current();
-    };
-    window.addEventListener("pagehide", hide);
-    window.addEventListener("pageshow", show);
-    return () => {
-      window.removeEventListener("pagehide", hide);
-      window.removeEventListener("pageshow", show);
-    };
-  }, []);
 }
 
 /**
@@ -187,25 +169,24 @@ export function Agree({
       ) : null}
       <div className="grid gap-1">
         <div className="flex items-start gap-2">
-          <input
+          <Checkbox
             id={fieldId("ticked")}
-            type="checkbox"
-            className="mt-1 size-5 shrink-0"
+            className="mt-1 size-5"
             checked={form.ticked}
             aria-invalid={problemOf("ticked") ? true : undefined}
             aria-describedby={problemOf("ticked") ? `${fieldId("ticked")}-error` : undefined}
-            onChange={(e) => update({ ...form, ticked: e.target.checked })}
+            onCheckedChange={(on) => update({ ...form, ticked: on === true })}
           />
-          <Label htmlFor={fieldId("ticked")} className="leading-snug font-normal">
+          <FieldLabel htmlFor={fieldId("ticked")} className="leading-snug font-normal">
             {version.tickLabel}
-          </Label>
+          </FieldLabel>
         </div>
-        <FieldError id={`${fieldId("ticked")}-error`} problem={problemOf("ticked")} />
+        <FieldError id={`${fieldId("ticked")}-error`}>{problemOf("ticked")?.message}</FieldError>
       </div>
-      <div className="grid gap-1">
-        <Label htmlFor={fieldId("typedName")}>
+      <Field className="gap-1">
+        <FieldLabel htmlFor={fieldId("typedName")}>
           {forName ? "Your name (as their parent or guardian)" : "Your full name"}
-        </Label>
+        </FieldLabel>
         <Input
           id={fieldId("typedName")}
           autoComplete="name"
@@ -215,8 +196,10 @@ export function Agree({
           aria-describedby={problemOf("typedName") ? `${fieldId("typedName")}-error` : undefined}
           onChange={(e) => update({ ...form, typedName: e.target.value })}
         />
-        <FieldError id={`${fieldId("typedName")}-error`} problem={problemOf("typedName")} />
-      </div>
+        <FieldError id={`${fieldId("typedName")}-error`}>
+          {problemOf("typedName")?.message}
+        </FieldError>
+      </Field>
       {version.how === "drawn" ? (
         <SignaturePad
           id={fieldId("signature")}
@@ -225,11 +208,7 @@ export function Agree({
           onChange={() => check(form)}
         />
       ) : null}
-      {error ? (
-        <p role="alert" className="text-destructive text-sm">
-          {error}
-        </p>
-      ) : null}
+      {error ? <FieldError>{error}</FieldError> : null}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={busy}>
           {busy ? "Saving…" : submitLabel}
@@ -242,14 +221,6 @@ export function Agree({
       </div>
     </form>
   );
-}
-
-function FieldError({ id, problem }: { id: string; problem: AgreeProblem | undefined }) {
-  return problem ? (
-    <p id={id} className="text-destructive text-sm">
-      {problem.message}
-    </p>
-  ) : null;
 }
 
 /** A health form's questions: yes or no each, and a note on a yes where the question asks. */
@@ -281,46 +252,48 @@ function HealthQuestions({
         const group = fieldId(`answer:${q.key}`);
         return (
           <div key={q.key} className="grid gap-2">
-            <div
-              role="radiogroup"
-              aria-labelledby={`${group}-label`}
-              aria-describedby={problem ? `${group}-error` : undefined}
-              className="grid gap-1"
-            >
+            <div className="grid gap-1">
               <span id={`${group}-label`}>{q.text}</span>
-              <div className="flex gap-4">
+              <RadioGroup
+                aria-labelledby={`${group}-label`}
+                aria-describedby={problem ? `${group}-error` : undefined}
+                className="flex gap-4"
+                value={answer.yes === null ? "" : answer.yes ? "yes" : "no"}
+                onValueChange={(value) => set({ yes: value === "yes" })}
+              >
                 {([true, false] as const).map((yes) => (
-                  <label key={String(yes)} className="flex items-center gap-2">
-                    <input
+                  <Field key={String(yes)} orientation="horizontal" className="min-h-11 w-auto">
+                    <RadioGroupItem
                       // The first choice takes focus when the question is still unanswered.
-                      id={yes ? group : undefined}
-                      type="radio"
-                      name={group}
+                      id={yes ? group : `${group}-no`}
+                      value={yes ? "yes" : "no"}
                       className="size-5"
-                      checked={answer.yes === yes}
                       aria-invalid={problem ? true : undefined}
-                      onChange={() => set({ yes })}
                     />
-                    {yes ? "Yes" : "No"}
-                  </label>
+                    <FieldLabel htmlFor={yes ? group : `${group}-no`} className="font-normal">
+                      {yes ? "Yes" : "No"}
+                    </FieldLabel>
+                  </Field>
                 ))}
-              </div>
-              <FieldError id={`${group}-error`} problem={problem} />
+              </RadioGroup>
+              <FieldError id={`${group}-error`}>{problem?.message}</FieldError>
             </div>
             {answer.yes && q.noteOnYes ? (
-              <div className="grid gap-1">
-                <Label htmlFor={fieldId(`note:${q.key}`)}>Tell us more (optional)</Label>
-                <textarea
+              <Field className="gap-1">
+                <FieldLabel htmlFor={fieldId(`note:${q.key}`)}>Tell us more (optional)</FieldLabel>
+                <Textarea
                   id={fieldId(`note:${q.key}`)}
-                  className="min-h-20 rounded-md border p-2"
+                  className="min-h-20"
                   maxLength={NOTE_MAX}
                   value={answer.note}
                   aria-invalid={noteProblem ? true : undefined}
                   aria-describedby={noteProblem ? `${fieldId(`note:${q.key}`)}-error` : undefined}
                   onChange={(e) => set({ note: e.target.value })}
                 />
-                <FieldError id={`${fieldId(`note:${q.key}`)}-error`} problem={noteProblem} />
-              </div>
+                <FieldError id={`${fieldId(`note:${q.key}`)}-error`}>
+                  {noteProblem?.message}
+                </FieldError>
+              </Field>
             ) : null}
           </div>
         );

@@ -15,7 +15,9 @@ import type { FieldDefinition, Filter, ObjectDefinition, Sort } from "@composabl
 import { getField } from "@composable-os/core/client";
 import { Button } from "@composable-os/ui/components/button";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
+import { FieldError } from "@composable-os/ui/components/field";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { Table } from "@composable-os/ui/components/table";
 import { cn } from "@composable-os/ui/lib/utils";
 import { infiniteQueryOptions, useInfiniteQuery } from "@tanstack/react-query";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -422,7 +424,8 @@ export function DataTable<Row extends { id: string }>({
         className="relative min-h-0 flex-1 overflow-auto overscroll-contain"
         data-testid="data-table-scroll"
       >
-        <table
+        <Table
+          scroll={false}
           aria-label={label}
           aria-busy={query.isFetching}
           aria-rowcount={matching !== undefined && !total?.capped ? matching + 1 : -1}
@@ -467,9 +470,11 @@ export function DataTable<Row extends { id: string }>({
                     style={column === 0 ? { left: firstLeft } : undefined}
                   >
                     {field.sortable ? (
-                      <button
+                      <Button
+                        variant="ghost"
+                        size="inline"
                         type="button"
-                        className="-mx-2 inline-flex min-w-0 items-center gap-1 rounded px-2 py-1 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        className="-mx-2 inline-flex min-w-0 items-center gap-1 rounded px-2 py-1 hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none h-auto justify-start whitespace-normal font-normal"
                         onClick={() => onHeaderClick(field)}
                       >
                         <span className="truncate">{field.label}</span>
@@ -483,7 +488,7 @@ export function DataTable<Row extends { id: string }>({
                         <span className="sr-only">
                           {sorted ? `, sorted ${sorted}ending` : ", sortable"}
                         </span>
-                      </button>
+                      </Button>
                     ) : (
                       <span className="truncate">{field.label}</span>
                     )}
@@ -564,7 +569,7 @@ export function DataTable<Row extends { id: string }>({
               })}
             </tbody>
           )}
-        </table>
+        </Table>
         {query.isError && !rows.length && (
           <div className="p-4 sm:p-6">
             <ErrorState
@@ -589,11 +594,8 @@ export function DataTable<Row extends { id: string }>({
         )}
       </div>
       {isFetchNextPageError && (
-        <div
-          className="flex shrink-0 items-center gap-2 border-t px-4 py-2 text-sm sm:px-6"
-          role="alert"
-        >
-          <span className="text-destructive">Could not load more: {errorMessage(query.error)}</span>
+        <div className="flex shrink-0 items-center gap-2 border-t px-4 py-2 text-sm sm:px-6">
+          <FieldError>Could not load more: {errorMessage(query.error)}</FieldError>
           <Button
             variant="outline"
             size="sm"

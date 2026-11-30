@@ -17,6 +17,8 @@ import type {
 } from "@composable-os/pack-knowledge/client";
 import { helpHref, slugOf, titleOf } from "@composable-os/pack-knowledge/client";
 import { useEffect, useId, useState } from "react";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 
 export type HelpCentreHooks = Pick<
@@ -73,26 +75,31 @@ export function HelpSearch({
   const id = useId();
   return (
     <search className="grid gap-2" aria-label={label}>
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
-      <Input
-        id={id}
-        type="search"
-        value={q}
-        maxLength={200}
-        autoComplete="off"
-        placeholder="How do I…"
-        onChange={(e) => setQ(e.target.value)}
-      />
+      <Field className="gap-2">
+        <FieldLabel htmlFor={id} className="font-medium">
+          {label}
+        </FieldLabel>
+        <Input
+          id={id}
+          type="search"
+          value={q}
+          maxLength={200}
+          autoComplete="off"
+          placeholder="How do I…"
+          onChange={(e) => setQ(e.target.value)}
+        />
+      </Field>
       {settled ? (
         <div aria-live="polite">
           {found.isPending ? <p aria-busy="true">Searching…</p> : null}
           {found.error ? (
-            <p role="alert">We could not search just now. Try again in a moment.</p>
+            <FieldError>We could not search just now. Try again in a moment.</FieldError>
           ) : null}
           {found.data && !found.data.items.length ? (
-            <p>Nothing matches "{settled}". Try other words, or browse the topics.</p>
+            <EmptyState
+              title={`Nothing matches "${settled}".`}
+              description="Try other words, or browse the topics."
+            />
           ) : null}
           {found.data?.items.length ? (
             <ul className="grid gap-2" aria-label="Search results">
@@ -143,9 +150,9 @@ export function TopicPages({
     limit: 100,
   });
   if (pages.isPending) return <p aria-busy="true">Loading…</p>;
-  if (pages.error) return <p role="alert">We could not load these pages. Try again soon.</p>;
+  if (pages.error) return <FieldError>We could not load these pages. Try again soon.</FieldError>;
   const items = (pages.data?.items ?? []).filter((p): p is Published => slugOf(p) !== null);
-  if (!items.length) return <p className="text-sm text-muted-foreground">No pages here yet.</p>;
+  if (!items.length) return <EmptyState title="No pages here yet." />;
   return (
     <ul className="grid gap-1">
       {items.map((page) => (
@@ -186,7 +193,7 @@ export function HelpCentre({
       <HelpSearch knowledge={knowledge} hrefOf={hrefOf} />
       {topics.isPending ? <p aria-busy="true">Loading the topics…</p> : null}
       {topics.error ? (
-        <p role="alert">We could not load the help topics. Try again in a moment.</p>
+        <FieldError>We could not load the help topics. Try again in a moment.</FieldError>
       ) : null}
       {topics.data && !topics.data.topics.length ? <p>There is no help here yet.</p> : null}
       {topics.data?.topics.map((topic: HelpTopic) => (
@@ -226,7 +233,7 @@ export function HelpTopicPage({
   const topics = knowledge.useHelpTopics();
   if (topics.isPending) return <p aria-busy="true">Loading…</p>;
   const topic = topics.data?.topics.find((t) => t.slug === slug);
-  if (topics.error || !topic) return <p role="alert">This topic is not here.</p>;
+  if (topics.error || !topic) return <FieldError>This topic is not here.</FieldError>;
   return (
     <section className="mx-auto grid max-w-3xl gap-4" aria-label={topic.name ?? "Topic"}>
       <h1 className="text-3xl font-semibold" data-icon={topic.icon ?? undefined}>

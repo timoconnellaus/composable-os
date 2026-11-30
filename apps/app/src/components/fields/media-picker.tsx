@@ -10,8 +10,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -78,9 +78,9 @@ export function MediaPicker({
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-2">
-          <Label htmlFor="media-alt">What the picture shows (alt text)</Label>
+          <FieldLabel htmlFor="media-alt">What the picture shows (alt text)</FieldLabel>
           <Input id="media-alt" value={alt} onChange={(e) => setAlt(e.target.value)} />
-          <Label htmlFor="media-file">Upload</Label>
+          <FieldLabel htmlFor="media-file">Upload</FieldLabel>
           <Input
             id="media-file"
             type="file"

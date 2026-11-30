@@ -5,6 +5,7 @@
 import { boxPoint, SIGNATURE_BOX, type StrokeRecorder, strokePath } from "@composable-os/client";
 import { type PointerEvent, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 
 export function SignaturePad({
   id,
@@ -143,11 +144,7 @@ export function SignaturePad({
               : "Nothing drawn yet."}
         </span>
       </div>
-      {problem ? (
-        <p id={`${id}-error`} className="text-destructive text-sm">
-          {problem}
-        </p>
-      ) : null}
+      {problem ? <FieldError id={`${id}-error`}>{problem}</FieldError> : null}
     </div>
   );
 }

@@ -18,7 +18,9 @@ import {
 } from "@composable-os/client";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
-import { Agree, GuardianAgrees, useForgetOnLeave } from "./agree.tsx";
+import { FieldError } from "../ui-field/field.tsx";
+import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
+import { Agree, GuardianAgrees } from "./agree.tsx";
 
 export function MemberAgreementStep({
   agreements,
@@ -54,7 +56,7 @@ export function MemberAgreementStep({
   if (due.error || !steps) {
     return (
       <div className="grid gap-2">
-        <p role="alert">We could not load what to agree to. Try again soon.</p>
+        <FieldError>We could not load what to agree to. Try again soon.</FieldError>
         <Button type="button" variant="outline" onClick={onCancel}>
           Back
         </Button>
@@ -146,11 +148,11 @@ export function GuestAgreementStep({
     // A version the host no longer asks for (a new one took effect): start again from "Pay".
     return (
       <div className="grid gap-2">
-        <p role="alert">
+        <FieldError>
           {versions.error
             ? "We could not load what to agree to. Try again soon."
             : "What must be agreed to has just changed. Please start again."}
-        </p>
+        </FieldError>
         <Button type="button" variant="outline" onClick={onCancel}>
           Back
         </Button>

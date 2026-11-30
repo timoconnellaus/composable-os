@@ -1,7 +1,7 @@
-// Person record page, layout B: header with actions, tabs (Overview, Timeline, Tasks, History,
-// Agreements, Conversations),
-// composer + timeline in the main column, and details, organisations and tasks in the side
-// panel. Deleted people stay viewable here with a Restore banner.
+// Person record page, layout B: header with actions, the page's tabs (a member's in the gym
+// preset: Overview, Bookings, Training, Payments, Messages, Paperwork; ADR 1000, U26), each
+// holding core's sections and every installed pack's, and details, family and organisations in
+// the side panel. Deleted people stay viewable here with a Restore banner.
 import { personObject } from "@composable-os/core/client";
 import {
   AlertDialog,
@@ -41,6 +41,7 @@ import { PersonConversations } from "#/components/inbox/person-conversations";
 import { useEnrichAction } from "#/components/integrations/enrich-action";
 import { useMergeAction } from "#/components/merge/merge-action";
 import { CustomerAccountCard } from "#/components/people/customer-account-card";
+import { PersonAttention } from "#/components/people/person-attention";
 import { PersonDetailsCard } from "#/components/people/person-details-card";
 import {
   type ActivityType,
@@ -63,23 +64,21 @@ import { CarersCard } from "#/components/record/carers-card";
 import { FamilyCard } from "#/components/record/family-card";
 import { HistoryList } from "#/components/record/history";
 import { RecordLayout, RecordLayoutSkeleton } from "#/components/record/record-layout";
-import { isRecordViewTab, useRecordViews } from "#/components/record/record-views";
-import { TaskList, TasksCard } from "#/components/record/tasks";
+import {
+  type CoreSections,
+  isRecordTabValue,
+  useRecordTabs,
+} from "#/components/record/record-tabs";
 import { ActivityComposer, Timeline, TimelineFilter } from "#/components/record/timeline";
 import { PersonSubscriptionsCard } from "#/components/subscriptions/person-subscriptions-card";
 import { formatDate } from "#/lib/format";
 import { callOp, OperationCallError } from "#/lib/operations";
 import { errorMessage, opKey, useOp, useOpMutation } from "#/lib/query";
 
-const TABS = ["overview", "timeline", "tasks", "history", "agreements", "conversations"] as const;
-type Tab = (typeof TABS)[number] | `x:${string}`;
-
 export const Route = createFileRoute("/_app/people/$id")({
-  validateSearch: (search: Record<string, unknown>): { tab?: Tab } =>
-    (TABS.includes(search.tab as (typeof TABS)[number]) && search.tab !== "overview") ||
-    isRecordViewTab(search.tab)
-      ? { tab: search.tab as Tab }
-      : {},
+  // A tab key (`payments`), or a value from before named tabs, which opens the tab holding it.
+  validateSearch: (search: Record<string, unknown>): { tab?: string } =>
+    isRecordTabValue(search.tab) ? { tab: search.tab } : {},
   // Intent preloading: hovering a link to this record warms the record and its timeline.
   loader: ({ context, params }) => {
     if (typeof window === "undefined") return;
@@ -95,7 +94,7 @@ export const Route = createFileRoute("/_app/people/$id")({
 
 function PersonPage() {
   const { id } = Route.useParams();
-  const { tab = "overview" } = Route.useSearch();
+  const { tab } = Route.useSearch();
   const navigate = useNavigate({ from: "/people/$id" });
   const person = useOp("person.get", { id, includeDeleted: true });
 
@@ -124,8 +123,8 @@ function PersonPage() {
     <PersonRecord
       person={person.data}
       tab={tab}
-      onTabChange={(next) =>
-        navigate({ search: next === "overview" ? {} : { tab: next as Tab }, replace: true })
+      onTabChange={(next, first) =>
+        navigate({ search: next === first ? {} : { tab: next }, replace: true })
       }
     />
   );
@@ -139,8 +138,8 @@ function PersonRecord({
   onTabChange,
 }: {
   person: PersonData;
-  tab: Tab;
-  onTabChange: (tab: string) => void;
+  tab: string | undefined;
+  onTabChange: (tab: string, first: string | undefined) => void;
 }) {
   const deleted = Boolean(person.deletedAt);
   // customer.list is admins only: other users never see the customer account card.
@@ -148,7 +147,6 @@ function PersonRecord({
   const inbox = useInboxAccess();
   const [types, setTypes] = useState<ActivityType[]>([]);
   const timeline = useTimeline("person", person.id, { types });
-  const recordViews = useRecordViews("person", person.id);
   const composer = useLogActivity("person", person.id);
   const tasks = useRecordTasks("person", person.id);
   const taskActions = useTaskActions("person", person.id);
@@ -172,7 +170,7 @@ function PersonRecord({
         }
       : null;
   const toggle = deleted ? null : taskActions.setDone;
-  const timelinePanel = (limit?: number) => (
+  const timelinePanel = () => (
     <>
       {!deleted && (
         <ActivityComposer
@@ -191,7 +189,6 @@ function PersonRecord({
         isLoadingMore={timeline.isLoadingMore}
         loadMoreFailed={timeline.loadMoreFailed}
         emptyTitle={types.length ? "No matching activity" : "No activity yet"}
-        {...(limit ? { limit } : {})}
       />
     </>
   );
@@ -212,6 +209,53 @@ function PersonRecord({
   }
 
   const openTasks = tasks.data.filter((t) => t.status === "open").length;
+  // Core's own sections, by the id the host places in a tab (CORE_RECORD_SECTIONS).
+  const core: CoreSections = {
+    summary: { content: <RecordSummaryCard object="person" id={person.id} />, titled: true },
+    attention: {
+      titled: true,
+      count: openTasks,
+      content: (
+        <PersonAttention
+          personId={person.id}
+          tasks={{
+            tasks: tasks.data,
+            isPending: tasks.isPending,
+            error: tasks.error,
+            onToggle: toggle,
+          }}
+          onAddTask={addTask}
+        />
+      ),
+    },
+    timeline: { content: timelinePanel() },
+    // The inbox's section, for an account that reads the inbox.
+    conversations: inbox.reads ? { content: <PersonConversations personId={person.id} /> } : null,
+    subscriptions: {
+      titled: true,
+      content: <PersonSubscriptionsCard personId={person.id} showNone />,
+    },
+    agreements: {
+      content: (
+        <PersonAgreements personId={person.id} personName={person.displayName} readOnly={deleted} />
+      ),
+    },
+    history: {
+      content: (
+        <HistoryList
+          object={personObject}
+          entries={history.data}
+          isPending={history.isPending}
+          error={history.error}
+          hasMore={history.hasMore}
+          onLoadMore={history.loadMore}
+          isLoadingMore={history.isLoadingMore}
+          loadMoreFailed={history.loadMoreFailed}
+        />
+      ),
+    },
+  };
+  const page = useRecordTabs("person", person.id, core);
 
   return (
     <>
@@ -251,90 +295,17 @@ function PersonRecord({
             </div>
           )
         }
-        tab={tab}
-        onTabChange={onTabChange}
-        tabs={[
-          {
-            value: "overview",
-            label: "Overview",
-            content: timelinePanel(10),
-          },
-          {
-            value: "timeline",
-            label: "Timeline",
-            content: timelinePanel(),
-          },
-          {
-            value: "tasks",
-            label: "Tasks",
-            count: openTasks,
-            content: (
-              <>
-                {addTask && (
-                  <Button variant="outline" size="sm" className="w-fit" onClick={addTask}>
-                    <PlusIcon />
-                    Add task
-                  </Button>
-                )}
-                <TaskList
-                  tasks={tasks.data}
-                  isPending={tasks.isPending}
-                  error={tasks.error}
-                  onToggle={toggle}
-                  emptyTitle="No tasks"
-                />
-              </>
-            ),
-          },
-          {
-            value: "history",
-            label: "History",
-            content: (
-              <HistoryList
-                object={personObject}
-                entries={history.data}
-                isPending={history.isPending}
-                error={history.error}
-                hasMore={history.hasMore}
-                onLoadMore={history.loadMore}
-                isLoadingMore={history.isLoadingMore}
-                loadMoreFailed={history.loadMoreFailed}
-              />
-            ),
-          },
-          {
-            value: "agreements",
-            label: "Agreements",
-            content: (
-              <PersonAgreements
-                personId={person.id}
-                personName={person.displayName}
-                readOnly={deleted}
-              />
-            ),
-          },
-          // The inbox's tab, for an account that reads the inbox.
-          ...(inbox.reads
-            ? [
-                {
-                  value: "conversations",
-                  label: "Conversations",
-                  content: <PersonConversations personId={person.id} />,
-                },
-              ]
-            : []),
-          ...recordViews.tabs,
-        ]}
+        tab={page.resolve(tab)}
+        onTabChange={(next) => onTabChange(next, page.tabs[0]?.value)}
+        tabs={page.tabs}
+        tabsPending={page.isPending}
         side={
           <>
             <PersonDetailsCard person={person} readOnly={deleted} />
             {isAdmin && <CustomerAccountCard personId={person.id} />}
-            <PersonSubscriptionsCard personId={person.id} />
             <FamilyCard personId={person.id} personName={person.displayName} readOnly={deleted} />
             <CarersCard personId={person.id} personName={person.displayName} readOnly={deleted} />
-
-            <RecordSummaryCard object="person" id={person.id} />
-            {recordViews.panels}
+            {page.panels}
             <RecordAutomationsCard object={"person"} id={person.id} />
             <ExtensionFieldsCards object="person" id={person.id} readOnly={deleted} />
             <AffiliationsCard
@@ -345,13 +316,6 @@ function PersonRecord({
               onAdd={deleted ? null : () => setDialog("add")}
               onChangeJob={deleted ? null : () => setDialog("changeJob")}
               onEnd={deleted ? null : setEnding}
-            />
-            <TasksCard
-              tasks={tasks.data}
-              isPending={tasks.isPending}
-              error={tasks.error}
-              onToggle={toggle}
-              onAdd={addTask}
             />
             <SimilarRecordsCard object="person" id={person.id} />
           </>

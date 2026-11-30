@@ -4,6 +4,8 @@
 // opener wrote into this popup's sessionStorage before sending it to the provider, so a connect
 // link phished into someone else's browser activates nothing. A companion gatekeeper (Slack
 // posting) may connect next in the same popup.
+
+import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
 import { createFileRoute } from "@tanstack/react-router";
 import { CheckCircle2Icon, CircleAlertIcon, LoaderIcon } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -78,9 +80,9 @@ function ConnectHandoff() {
         <>
           <CircleAlertIcon className="mx-auto size-8 text-destructive" aria-hidden />
           <h1 className="text-lg font-semibold">The connection was not made</h1>
-          <p role="alert" className="text-muted-foreground">
-            {state.message}
-          </p>
+          <Alert>
+            <AlertDescription className="justify-items-center">{state.message}</AlertDescription>
+          </Alert>
         </>
       )}
     </main>

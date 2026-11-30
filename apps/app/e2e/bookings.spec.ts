@@ -274,9 +274,10 @@ test("staff book a walk-in into a class only staff book, paid at the desk", asyn
     id: klass.id,
   });
   expect(after.values.taken).toBe(1);
-  // The class's page lists its list as a tab, for staff who may use it.
+  // The class's Bookings tab leads with its list, for staff who may use it (ADR 1000: the list
+  // screen and the bookings are sections of one tab).
   await open(page, `/x/bookings.class/${klass.id}`);
-  await page.getByRole("tab", { name: "Class list" }).click();
+  await page.getByRole("tab", { name: "Bookings" }).click();
   await expect(page.getByRole("region", { name: "Class list" })).toContainText(given);
 });
 

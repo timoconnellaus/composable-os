@@ -12,7 +12,7 @@
     "agreement.guestVersions"
   ],
   "files": ["ticket-picker.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-input", "ui-label", "web-agree"],
+  "dependsOn": ["ui-button", "ui-input", "web-agree", "ui-radio-group", "ui-field", "ui-hooks"],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-ticketing": "*"

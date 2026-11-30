@@ -9,8 +9,8 @@ import {
 } from "@composable-os/agent-a2ui/react";
 import { Button } from "@composable-os/ui/components/button";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
+import { FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from "@composable-os/ui/components/select";
 import { Textarea } from "@composable-os/ui/components/textarea";
+import { Toggle } from "@composable-os/ui/components/toggle";
 import { cn } from "@composable-os/ui/lib/utils";
 import { UploadIcon } from "lucide-react";
 import { useId, useMemo, useState } from "react";
@@ -191,10 +192,10 @@ export function Fields({ fields, form }: { fields: readonly FormField[]; form: F
               field.kind === "checkbox" && "flex flex-row-reverse items-center justify-end gap-2",
             )}
           >
-            <Label htmlFor={id} className="text-xs">
+            <FieldLabel htmlFor={id} className="text-xs">
               {field.label}
-              {field.required && <span className="text-destructive"> *</span>}
-            </Label>
+              {field.required && <FieldError> *</FieldError>}
+            </FieldLabel>
             <Control field={field} form={form} id={id} />
             {field.help && <p className="text-xs text-muted-foreground">{field.help}</p>}
           </div>
@@ -287,29 +288,43 @@ export function ChoiceComponent({ props }: RendererProps<"choice">) {
       <fieldset className="flex flex-wrap gap-1.5" aria-label={props.question ?? "Choices"}>
         {props.options.map((option) => {
           const on = picked.includes(option.label);
-          return (
-            <button
+          const look =
+            "h-auto max-w-full truncate rounded-full border px-3 py-1 text-[13px] font-normal hover:bg-accent disabled:opacity-60";
+          // Several to pick: each is pressed on and off, then sent. One to pick: pressing sends it.
+          return props.multiple ? (
+            <Toggle
+              key={option.label}
+              disabled={sent}
+              pressed={on}
+              className={cn(
+                look,
+                "data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground data-[state=on]:hover:bg-primary",
+              )}
+              onPressedChange={() =>
+                setPicked((current) =>
+                  on ? current.filter((l) => l !== option.label) : [...current, option.label],
+                )
+              }
+            >
+              {option.label}
+            </Toggle>
+          ) : (
+            <Button
               key={option.label}
               type="button"
+              variant="ghost"
               disabled={sent}
-              aria-pressed={props.multiple ? on : undefined}
               className={cn(
-                "max-w-full truncate rounded-full border px-3 py-1 text-[13px] hover:bg-accent disabled:opacity-60",
+                look,
                 on && "border-primary bg-primary text-primary-foreground hover:bg-primary",
               )}
               onClick={() => {
-                if (!props.multiple) {
-                  setPicked([option.label]);
-                  send(answer(option));
-                  return;
-                }
-                setPicked((current) =>
-                  on ? current.filter((l) => l !== option.label) : [...current, option.label],
-                );
+                setPicked([option.label]);
+                send(answer(option));
               }}
             >
               {option.label}
-            </button>
+            </Button>
           );
         })}
       </fieldset>

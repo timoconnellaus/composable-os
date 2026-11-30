@@ -11,6 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import {
   Select,
   SelectContent,
@@ -87,7 +88,7 @@ export function CarersCard({
         {carers.isPending ? (
           <Skeleton className="h-8" />
         ) : carers.error ? (
-          <p className="text-sm text-destructive">{errorMessage(carers.error)}</p>
+          <FieldError>{errorMessage(carers.error)}</FieldError>
         ) : items.length === 0 && !adding ? (
           <p className="text-sm text-muted-foreground">
             No one yet. Who looks after {personName} reads the notes kept to their coaches.
@@ -115,10 +116,10 @@ export function CarersCard({
         )}
         {adding && (
           <div className="grid gap-2 rounded-md border p-2 text-sm">
-            <div className="grid gap-1">
-              <label htmlFor="carer-user">
+            <Field className="grid gap-1">
+              <FieldLabel htmlFor="carer-user">
                 <span className="text-muted-foreground">Staff account</span>
-              </label>
+              </FieldLabel>
               <Select value={userId} onValueChange={setUserId}>
                 <SelectTrigger id="carer-user" className="w-full" data-testid="carer-user">
                   <SelectValue placeholder="Choose someone" />
@@ -131,7 +132,7 @@ export function CarersCard({
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </Field>
             <div className="flex justify-end gap-2">
               <Button variant="ghost" size="sm" onClick={() => setAdding(false)}>
                 Cancel

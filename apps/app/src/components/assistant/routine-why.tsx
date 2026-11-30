@@ -12,11 +12,14 @@ import { errorMessage, useOpMutation } from "#/lib/query";
 
 export function WhyDot({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   return (
-    <button
+    <Button
+      variant="ghost"
+      size="inline"
       type="button"
       className={cn(
         "rounded p-0.5 opacity-0 group-hover/msg:opacity-100 hover:text-foreground focus-visible:opacity-100 [@media(hover:none)]:opacity-100",
         open && "opacity-100",
+        "h-auto font-normal",
       )}
       aria-label="Why did I get this?"
       aria-expanded={open}
@@ -24,7 +27,7 @@ export function WhyDot({ open, onToggle }: { open: boolean; onToggle: () => void
       onClick={onToggle}
     >
       <InfoIcon className="size-3.5" />
-    </button>
+    </Button>
   );
 }
 

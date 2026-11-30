@@ -34,9 +34,13 @@ import {
   useRef,
   useState,
 } from "react";
+import { Alert } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
+import { Checkbox } from "../ui-checkbox/checkbox.tsx";
+import { FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
-import { Label } from "../ui-label/label.tsx";
+import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
+import { Textarea } from "../ui-textarea/textarea.tsx";
 
 /**
  * The app's Turnstile widget (for example `@marsidev/react-turnstile` with the site key of the
@@ -103,9 +107,10 @@ function Notes({ item, error }: { item: { key: string; help?: string }; error?: 
         </p>
       ) : null}
       {error ? (
-        <p id={errorId(item.key)} className="text-sm font-medium text-destructive">
+        // Not announced on its own: the summary above the form is the one alert.
+        <FieldError id={errorId(item.key)} role="none" className="font-medium">
           {error}
-        </p>
+        </FieldError>
       ) : null}
     </>
   );
@@ -142,20 +147,19 @@ export function Question({
     return (
       <div className="grid gap-1">
         <div className="flex items-start gap-2">
-          <input
-            type="checkbox"
+          <Checkbox
             id={id}
-            className="mt-1 size-4"
+            className="mt-1"
             checked={value === true}
             aria-invalid={invalid}
             aria-describedby={describes}
             aria-required={item.required || undefined}
-            onChange={(e) => onChange(e.target.checked)}
+            onCheckedChange={(on) => onChange(on === true)}
           />
-          <label htmlFor={id} className="whitespace-pre-line text-sm">
+          <FieldLabel htmlFor={id} className="block whitespace-pre-line font-normal">
             {item.words}
             <Required on={item.required} />
-          </label>
+          </FieldLabel>
         </div>
         <Notes item={item} error={error} />
       </div>
@@ -179,6 +183,11 @@ export function Question({
       const now = Array.isArray(value) ? value : [];
       onChange(on ? [...now, v as string] : now.filter((x) => x !== v));
     };
+    const layout = item.kind === "choice" ? "grid gap-1" : "flex flex-wrap gap-2";
+    const optionClass =
+      item.kind === "choice"
+        ? "flex min-h-11 w-full items-center gap-2 font-normal"
+        : "flex min-h-11 items-center gap-2 rounded-md border border-input px-3 font-normal has-[[data-state=checked]]:border-primary has-[[data-state=checked]]:bg-accent";
     return (
       <fieldset className="grid gap-2" aria-describedby={describes}>
         <legend className="mb-1 text-sm font-medium">
@@ -186,30 +195,39 @@ export function Question({
           <Required on={item.required} />
         </legend>
         <Notes item={item} error={error} />
-        <div className={item.kind === "choice" ? "grid gap-1" : "flex flex-wrap gap-2"}>
-          {options.map((option, i) => (
-            <label
-              key={String(option.value)}
-              htmlFor={`${id}-${i}`}
-              className={
-                item.kind === "choice"
-                  ? "flex min-h-11 items-center gap-2 text-sm"
-                  : "flex min-h-11 items-center gap-2 rounded-md border border-input px-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-accent"
-              }
-            >
-              <input
-                type={several ? "checkbox" : "radio"}
-                id={`${id}-${i}`}
-                name={id}
-                className="size-4"
-                checked={chosen(option.value)}
-                aria-invalid={invalid}
-                onChange={(e) => pick(option.value, e.target.checked)}
-              />
-              {option.label}
-            </label>
-          ))}
-        </div>
+        {several ? (
+          <div className={layout}>
+            {options.map((option, i) => (
+              <FieldLabel key={String(option.value)} htmlFor={`${id}-${i}`} className={optionClass}>
+                <Checkbox
+                  id={`${id}-${i}`}
+                  checked={chosen(option.value)}
+                  aria-invalid={invalid}
+                  onCheckedChange={(on) => pick(option.value, on === true)}
+                />
+                {option.label}
+              </FieldLabel>
+            ))}
+          </div>
+        ) : (
+          // The options' values are words, numbers or yes and no: the group holds which one by
+          // its place in the list.
+          <RadioGroup
+            className={layout}
+            value={String(options.findIndex((option) => chosen(option.value)))}
+            onValueChange={(at) => {
+              const option = options[Number(at)];
+              if (option) pick(option.value, true);
+            }}
+          >
+            {options.map((option, i) => (
+              <FieldLabel key={String(option.value)} htmlFor={`${id}-${i}`} className={optionClass}>
+                <RadioGroupItem id={`${id}-${i}`} value={String(i)} aria-invalid={invalid} />
+                {option.label}
+              </FieldLabel>
+            ))}
+          </RadioGroup>
+        )}
       </fieldset>
     );
   }
@@ -227,15 +245,15 @@ export function Question({
       : undefined;
   return (
     <div className="grid gap-2">
-      <Label htmlFor={id}>
+      <FieldLabel htmlFor={id}>
         <span>
           {item.label}
           <Required on={item.required} />
         </span>
-      </Label>
+      </FieldLabel>
       <Notes item={item} error={error} />
       {item.kind === "text" && item.long ? (
-        <textarea
+        <Textarea
           {...common}
           rows={6}
           maxLength={item.max ?? 5000}
@@ -320,11 +338,10 @@ export function FormFields({
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-6">
       {faults.length || filler.problem ? (
-        <div
+        <Alert
           ref={summary}
           tabIndex={-1}
-          role="alert"
-          className="rounded-md border-2 border-destructive p-4 text-sm outline-none"
+          className="block border-2 border-destructive p-4 outline-none"
         >
           <p className="font-semibold">
             {faults.length ? "Some answers need another look" : "Your answers were not sent"}
@@ -346,7 +363,7 @@ export function FormFields({
               ))}
             </ul>
           ) : null}
-        </div>
+        </Alert>
       ) : null}
       {/* A field a person never sees: a bot fills it, and the host keeps nothing it sends. */}
       <div aria-hidden="true" className="absolute -left-[10000px] h-px w-px overflow-hidden">
@@ -440,11 +457,7 @@ function NotOpen({ error, link }: { error: unknown; link: boolean }) {
       : link
         ? "This link cannot be used: it may have been used already or have expired."
         : "This form is not taking answers just now.";
-  return (
-    <p className="text-sm" role="alert">
-      {words}
-    </p>
-  );
+  return <FieldError>{words}</FieldError>;
 }
 
 /**

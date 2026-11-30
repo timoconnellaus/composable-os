@@ -3,6 +3,7 @@
 // card lists organisations whose parent this one is.
 import { Avatar, AvatarFallback } from "@composable-os/ui/components/avatar";
 import { Badge } from "@composable-os/ui/components/badge";
+import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Link } from "@tanstack/react-router";
@@ -128,13 +129,15 @@ export function OrganisationPeopleCard({
               ))}
             </ul>
             {affiliations.length > CARD_LIMIT && (
-              <button
+              <Button
+                variant="link"
+                size="inline"
                 type="button"
                 className="mt-1 text-sm text-muted-foreground hover:text-foreground hover:underline"
                 onClick={onShowAll}
               >
                 Show all {affiliations.length}
-              </button>
+              </Button>
             )}
           </>
         ) : (

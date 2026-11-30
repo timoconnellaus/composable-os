@@ -6,7 +6,7 @@ editUrl: false
 
 Qualifications (stage 45 step 7), for someone who rosters: people down, kinds of work across (each class type, each duty), a tick each. A ticked person may take an offered shift of that kind without anybody approving; putting someone unticked on one is made with a warning. Who is qualified is the host's (`qualifications`), and each tick is the host's write (`qualify`). Shown only when the host says the reader rosters (`me.rosters`). On a phone the grid scrolls sideways inside its own box; the page does not.
 
-<img class="cos-screen" src="/screens/rostering-qualifications.png" alt="rostering-qualifications, drawn with dummy data" width="900" height="468" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/rostering-qualifications.png" alt="rostering-qualifications, drawn with dummy data" width="900" height="462" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 
@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [rostering](/packs/rostering/screens/) |
 | Add it | `cos add rostering-qualifications` |
 | Files | `qualifications.tsx`, `LICENSE` |
-| Depends on | nothing |
+| Depends on | [ui-table](/reference/blocks/ui-table/), [ui-checkbox](/reference/blocks/ui-checkbox/), [ui-field](/reference/blocks/ui-field/) |
 | Packages | `@composable-os/pack-rostering` |
 
 ## Operations it calls

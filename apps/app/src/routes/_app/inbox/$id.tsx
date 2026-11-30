@@ -19,8 +19,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { FieldLabel, Field as FieldPart } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -353,12 +353,12 @@ function Field({
   children: ReactNode;
 }) {
   return (
-    <div className="grid gap-1.5">
-      <Label htmlFor={htmlFor} className="text-xs text-muted-foreground">
+    <FieldPart className="grid gap-1.5">
+      <FieldLabel htmlFor={htmlFor} className="text-xs text-muted-foreground">
         {label}
-      </Label>
+      </FieldLabel>
       {children}
-    </div>
+    </FieldPart>
   );
 }
 
@@ -520,12 +520,12 @@ function WorkCard({
                   )
                 }
               />
-              <div className="grid gap-0.5">
-                <Label htmlFor="private">Private</Label>
+              <FieldPart className="grid gap-0.5">
+                <FieldLabel htmlFor="private">Private</FieldLabel>
                 <p className="text-xs text-muted-foreground">
                   Only admins and whoever has it see it, its messages and notes.
                 </p>
-              </div>
+              </FieldPart>
             </div>
           </>
         )}
@@ -717,14 +717,14 @@ function MakePersonDialog({
               timeline.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-2">
-            <Label htmlFor="make-given">Given name</Label>
+          <FieldPart className="grid gap-2">
+            <FieldLabel htmlFor="make-given">Given name</FieldLabel>
             <Input id="make-given" value={given} onChange={(e) => setGiven(e.target.value)} />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="make-family">Family name</Label>
+          </FieldPart>
+          <FieldPart className="grid gap-2">
+            <FieldLabel htmlFor="make-family">Family name</FieldLabel>
             <Input id="make-family" value={family} onChange={(e) => setFamily(e.target.value)} />
-          </div>
+          </FieldPart>
           <DialogFooter>
             <Button type="submit" disabled={busy || !given.trim()}>
               Make and link

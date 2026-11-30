@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [courses](/packs/courses/screens/) |
 | Add it | `cos add courses-player` |
 | Files | `player.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [content-rich-text](/reference/blocks/content-rich-text/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [content-rich-text](/reference/blocks/content-rich-text/), [ui-field](/reference/blocks/ui-field/) |
 | Packages | `@composable-os/pack-courses` |
 
 ## Operations it calls

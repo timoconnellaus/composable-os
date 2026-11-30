@@ -1,13 +1,20 @@
 // Record tabs and side panels that extensions declare (ADR 0058, `recordTabs` / `recordPanels`):
 // each is a view spec of another object, filtered to records whose relation field points at the
-// record being shown, rendered with our own table, board, calendar and gallery components.
+// record being shown, rendered with our own table, board, calendar and gallery components. Which
+// tab each is a section of is record-tabs.tsx's (stage 79 step 10).
 import { Skeleton } from "@composable-os/ui/components/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@composable-os/ui/components/table";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { type ReactNode, useMemo, useState } from "react";
+import { useState } from "react";
 import { EmptyState } from "#/components/empty-state";
 import { LoadMoreSentinel } from "#/components/layout/infinite";
-import type { RecordTab } from "#/components/record/record-layout";
-import { isBuiltScreen, isScreenTab, ScreenView, useMyScreens } from "#/components/screens/screens";
 import { BoardView } from "#/components/views/board-view";
 import { CalendarView } from "#/components/views/calendar-view";
 import { GalleryView } from "#/components/views/gallery-view";
@@ -18,20 +25,12 @@ import {
   RecordTitleLink,
   viewKey,
 } from "#/components/views/records";
-import { useOp } from "#/lib/query";
 import { type ObjectInfo, useObjectInfo } from "#/lib/schema";
 
 type RecordViewsOutput = Awaited<
   ReturnType<typeof import("#/lib/operations").callOp<"view.recordViews">>
 >;
-type RecordView = RecordViewsOutput["tabs"][number];
-
-/**
- * Tab values of extension record tabs, `x:<extension>.<name>`, and of a shipped pack's record
- * screens (stage 47), `s:<pack>.<screen>`.
- */
-export const isRecordViewTab = (tab: unknown): tab is string =>
-  (typeof tab === "string" && /^x:[a-z][a-z0-9]*\.[a-zA-Z0-9]+$/.test(tab)) || isScreenTab(tab);
+export type RecordView = RecordViewsOutput["tabs"][number];
 
 function RecordViewTable({
   info,
@@ -77,39 +76,40 @@ function RecordViewTable({
   return (
     <div className="grid gap-2">
       <div className="overflow-x-auto rounded-lg border">
-        <table className="w-full text-sm" aria-label={view.label} data-testid="record-view-table">
-          <thead>
-            <tr className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
+        <Table className="w-full text-sm" aria-label={view.label} data-testid="record-view-table">
+          <TableHeader>
+            <TableRow className="border-b bg-muted/40 text-left text-xs text-muted-foreground">
               {fields.map((f) => (
-                <th key={f.name} className="px-3 py-2 font-medium">
+                <TableHead key={f.name} className="px-3 py-2 font-medium whitespace-normal">
                   {f.label}
-                </th>
+                </TableHead>
               ))}
-            </tr>
-          </thead>
-          <tbody>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {rows.map((row) => (
-              <tr key={row.id} className="border-b last:border-0">
+              <TableRow key={row.id} className="border-b last:border-0">
                 {fields.map((f, i) => (
-                  <td key={f.name} className="max-w-64 truncate px-3 py-2">
+                  <TableCell key={f.name} className="max-w-64 truncate px-3 py-2 whitespace-normal">
                     {i === 0 || f.name === info.titleField ? (
                       <RecordTitleLink info={info} record={row} />
                     ) : (
                       <CardValue field={f} value={row.values[f.name]} />
                     )}
-                  </td>
+                  </TableCell>
                 ))}
-              </tr>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       <LoadMoreSentinel source={query} label={info.plural ?? info.label} />
     </div>
   );
 }
 
-function RecordViewBody({
+/** One pack's record view, filtered to the record shown: a table, board, calendar or gallery. */
+export function RecordViewBody({
   view,
   recordId,
   compact,
@@ -179,34 +179,13 @@ function RecordViewBody({
   }
 }
 
-/** The record page's extension tabs (as RecordTab entries) and side panels. */
-export function useRecordViews(
-  object: string,
-  recordId: string,
-): { tabs: RecordTab[]; panels: ReactNode } {
-  const views = useOp("view.recordViews", { object }, { staleTime: 60_000 });
-  // A shipped pack's record screens on this object (stage 47), for a viewer the host lets open
-  // them: a person's memberships, a class's list.
-  const screens = useMyScreens();
-  return useMemo(() => {
-    const tabs: RecordTab[] = (views.data?.tabs ?? [])
-      .filter((v) => v.spec)
-      .map((view) => ({
-        value: `x:${view.id}`,
-        label: view.label,
-        content: <RecordViewBody view={view} recordId={recordId} />,
-      }));
-    for (const screen of screens.data?.screens ?? []) {
-      if (screen.record?.object !== object || !isBuiltScreen(screen.pack, screen.key)) continue;
-      tabs.push({
-        value: `s:${screen.pack}.${screen.key}`,
-        label: screen.label,
-        content: <ScreenView key={recordId} screen={screen} recordId={recordId} />,
-      });
-    }
-    const panels = (views.data?.panels ?? [])
-      .filter((v) => v.spec)
-      .map((view) => (
+/** The side panels packs add to a record page that name no tab: cards beside the page. */
+export function RecordSidePanels({ panels, recordId }: { panels: RecordView[]; recordId: string }) {
+  const shown = panels.filter((view) => view.spec && !view.tab);
+  if (!shown.length) return null;
+  return (
+    <>
+      {shown.map((view) => (
         <section
           key={view.id}
           className="grid gap-2 rounded-lg border p-4"
@@ -215,7 +194,7 @@ export function useRecordViews(
           <h2 className="text-sm font-medium">{view.label}</h2>
           <RecordViewBody view={view} recordId={recordId} compact />
         </section>
-      ));
-    return { tabs, panels: panels.length ? panels : null };
-  }, [views.data, screens.data, object, recordId]);
+      ))}
+    </>
+  );
 }

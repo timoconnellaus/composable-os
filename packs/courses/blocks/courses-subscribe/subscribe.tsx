@@ -43,9 +43,10 @@ import {
 import { type FormEvent, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
+import { FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
-import { Label } from "../ui-label/label.tsx";
-import { useForgetOnLeave } from "../web-agree/agree.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 
 /** The agreements hooks the inline step uses: a member's (due, accept) and a visitor's (words). */
@@ -129,8 +130,8 @@ export function Subscribe({
   if (isPending || (asCustomer && offers.isPending)) {
     return <p aria-busy="true">Loading the plans…</p>;
   }
-  if (error || !data) return <p role="alert">We could not load the plans.</p>;
-  if (!data.plans.length) return <p>No plans are offered yet.</p>;
+  if (error || !data) return <FieldError>We could not load the plans.</FieldError>;
+  if (!data.plans.length) return <EmptyState title="No plans are offered yet." />;
   // Only offers on the course plan object matter here (another pack's plans are its own).
   const onPlans = (list: readonly ContinuationOffer[] | undefined) =>
     (list ?? []).filter((o) => o.planObject === PLAN);
@@ -294,7 +295,7 @@ export function Subscribe({
                 <p className="text-sm">
                   {`If ${email} can sign in here, we have emailed it a code.`}
                 </p>
-                <Label htmlFor="subscriber-code">The code we emailed you</Label>
+                <FieldLabel htmlFor="subscriber-code">The code we emailed you</FieldLabel>
                 <Input
                   id="subscriber-code"
                   inputMode="numeric"
@@ -318,7 +319,7 @@ export function Subscribe({
                 Send me a new code
               </Button>
             ) : null}
-            {problem ? <p role="alert">{problem}</p> : null}
+            {problem ? <FieldError>{problem}</FieldError> : null}
           </form>
         ) : reason === "sign_in" && (onSignInForTrial || signInUrl) ? (
           <Button
@@ -388,7 +389,7 @@ export function Subscribe({
                         , or subscribe now and pay from today.
                       </p>
                     ) : null}
-                    <Label htmlFor={`subscriber-email-${plan.id}`}>Your email</Label>
+                    <FieldLabel htmlFor={`subscriber-email-${plan.id}`}>Your email</FieldLabel>
                     <Input
                       id={`subscriber-email-${plan.id}`}
                       type="email"
@@ -429,7 +430,7 @@ export function Subscribe({
           What you agreed to is kept for this subscription: press Subscribe to try again.
         </p>
       ) : null}
-      {problem ? <p role="alert">{problem}</p> : null}
+      {problem ? <FieldError>{problem}</FieldError> : null}
     </section>
   );
 }

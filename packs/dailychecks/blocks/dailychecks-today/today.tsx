@@ -23,8 +23,12 @@ import {
   tickLabel,
   timeIn,
 } from "@composable-os/pack-dailychecks/client";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
+import { Input } from "../ui-input/input.tsx";
 import {
   Select,
   SelectContent,
@@ -42,26 +46,6 @@ interface Draft {
   notDone: boolean;
 }
 const EMPTY: Draft = { note: "", why: "", notDone: false };
-
-/** Forgets what was typed when the page is left, or brought back from the back-forward cache. */
-function useForgetOnLeave(forget: () => void, cameBack: () => void): void {
-  const latest = useRef({ forget, cameBack });
-  latest.current = { forget, cameBack };
-  useEffect(() => {
-    const hide = () => latest.current.forget();
-    const show = (event: PageTransitionEvent) => {
-      if (!event.persisted) return;
-      latest.current.forget();
-      latest.current.cameBack();
-    };
-    window.addEventListener("pagehide", hide);
-    window.addEventListener("pageshow", show);
-    return () => {
-      window.removeEventListener("pagehide", hide);
-      window.removeEventListener("pageshow", show);
-    };
-  }, []);
-}
 
 export function TodaysChecklists({
   dailychecks,
@@ -86,11 +70,13 @@ export function TodaysChecklists({
       <h2 className="text-lg font-semibold">Today's checklists</h2>
       {answer.isPending || hidden ? <p aria-busy="true">Loading today's checklists…</p> : null}
       {answer.error ? (
-        <p role="alert" data-refusal={dayRefusal(answer.error).kind}>
+        <FieldError data-refusal={dayRefusal(answer.error).kind}>
           {dayRefusal(answer.error).message}
-        </p>
+        </FieldError>
       ) : null}
-      {data && !data.items.length ? <p data-empty="today">Nothing is due for you today.</p> : null}
+      {data && !data.items.length ? (
+        <EmptyState data-empty="today" title="Nothing is due for you today." />
+      ) : null}
       {data?.items.map((item) => (
         <DayChecklist
           key={`${item.template.id}:${epoch}`}
@@ -214,8 +200,8 @@ function DayChecklist({
       {item.run?.closedWhy ? <p className="text-xs">Why: {item.run.closedWhy}</p> : null}
       {item.canTick && youManage ? (
         <div className="grid gap-1 rounded-md border p-2">
-          <label className="grid gap-1" htmlFor={`${id}-for`}>
-            <span>Ticking as</span>
+          <Field className="gap-1">
+            <FieldLabel htmlFor={`${id}-for`}>Ticking as</FieldLabel>
             <Select value={forWhom} onValueChange={setForWhom}>
               <SelectTrigger id={`${id}-for`}>
                 <SelectValue placeholder="Choose someone" />
@@ -231,19 +217,18 @@ function DayChecklist({
                   ))}
               </SelectContent>
             </Select>
-          </label>
+          </Field>
           {forOther ? (
-            <label className="grid gap-1" htmlFor={`${id}-forwhy`}>
-              <span>Why you are ticking it for them</span>
-              <input
+            <Field className="gap-1">
+              <FieldLabel htmlFor={`${id}-forwhy`}>Why you are ticking it for them</FieldLabel>
+              <Input
                 id={`${id}-forwhy`}
-                className="rounded-md border px-2 py-1"
                 value={forWhy}
                 maxLength={500}
                 autoComplete="off"
                 onChange={(e) => setForWhy(e.target.value)}
               />
-            </label>
+            </Field>
           ) : null}
         </div>
       ) : null}
@@ -282,33 +267,31 @@ function DayChecklist({
               {step.missed ? <p className="text-xs font-semibold">Missed</p> : null}
               {editable ? (
                 <div className="grid gap-1">
-                  <label className="grid gap-1" htmlFor={`${id}-note-${step.position}`}>
+                  <FieldLabel className="grid gap-1" htmlFor={`${id}-note-${step.position}`}>
                     <span className="text-xs">
                       {step.asksNote ? "Note (needed to tick it done)" : "Note (optional)"}
                     </span>
-                    <input
+                    <Input
                       id={`${id}-note-${step.position}`}
-                      className="rounded-md border px-2 py-1"
                       value={d.note}
                       maxLength={1000}
                       autoComplete="off"
                       aria-label={`Note on ${step.text}`}
                       onChange={(e) => setDraft(step.position, { note: e.target.value })}
                     />
-                  </label>
+                  </FieldLabel>
                   {d.notDone ? (
-                    <label className="grid gap-1" htmlFor={`${id}-why-${step.position}`}>
+                    <FieldLabel className="grid gap-1" htmlFor={`${id}-why-${step.position}`}>
                       <span className="text-xs">Why it was not done</span>
-                      <input
+                      <Input
                         id={`${id}-why-${step.position}`}
-                        className="rounded-md border px-2 py-1"
                         value={d.why}
                         maxLength={500}
                         autoComplete="off"
                         aria-label={`Why ${step.text} was not done`}
                         onChange={(e) => setDraft(step.position, { why: e.target.value })}
                       />
-                    </label>
+                    </FieldLabel>
                   ) : null}
                   <div className="flex flex-wrap gap-2">
                     <Button
@@ -388,8 +371,8 @@ function DayChecklist({
 
 function Refusal({ refusal }: { refusal: DayRefusal }) {
   return (
-    <p role="alert" className="text-xs" data-refusal={refusal.kind}>
+    <FieldError className="text-xs" data-refusal={refusal.kind}>
       {refusal.message}
-    </p>
+    </FieldError>
   );
 }

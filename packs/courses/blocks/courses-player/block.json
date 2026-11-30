@@ -4,7 +4,7 @@
   "skin": "web",
   "operations": ["x.courses.lesson", "media.play", "x.courses.progress"],
   "files": ["player.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "content-rich-text"],
+  "dependsOn": ["ui-button", "content-rich-text", "ui-field"],
   "packages": {
     "@composable-os/pack-courses": "*"
   }

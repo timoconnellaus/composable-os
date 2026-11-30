@@ -5,7 +5,7 @@ import type { CoreOutput } from "@composable-os/core";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
-import { Label } from "@composable-os/ui/components/label";
+import { FieldLabel } from "@composable-os/ui/components/field";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import { Link } from "@tanstack/react-router";
 import { useId } from "react";
@@ -39,9 +39,9 @@ function MemberCard({
     >
       <div className="flex items-center gap-2">
         <RadioGroupItem value={member.id} id={radioId} aria-label={`Keep ${member.title}`} />
-        <Label htmlFor={radioId} className="font-normal text-muted-foreground">
+        <FieldLabel htmlFor={radioId} className="font-normal text-muted-foreground">
           {isSurvivor ? "Keep this one" : "Merge into the other"}
-        </Label>
+        </FieldLabel>
       </div>
       <Link
         to={to}

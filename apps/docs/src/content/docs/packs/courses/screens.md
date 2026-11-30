@@ -22,7 +22,7 @@ Each drawn with dummy data.
 
 Web. The course builder (stage 42), a staff block in the company's web app: sections and lessons in order (moved by buttons, so by keyboard too), each lesson's kind, video from the media library, session from a published Programs program, text, preview flag and minutes; save, then publish. [The block](/reference/blocks/courses-builder/).
 
-<img class="cos-screen" src="/screens/courses-builder.png" alt="courses-builder, drawn with dummy data" width="880" height="1580" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/courses-builder.png" alt="courses-builder, drawn with dummy data" width="880" height="1577" loading="lazy" decoding="async" />
 
 ### courses-catalogue
 
@@ -34,7 +34,7 @@ Web. The course catalogue for a studio's site (stage 42): courses by theme and l
 
 Web. A course's page on a studio's site (stage 42): its description, trailer and outline with lesson titles and minutes, the free previews, and either "buy" or "open". [The block](/reference/blocks/courses-course/).
 
-<img class="cos-screen" src="/screens/courses-course.png" alt="courses-course, drawn with dummy data" width="800" height="714" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/courses-course.png" alt="courses-course, drawn with dummy data" width="800" height="719" loading="lazy" decoding="async" />
 
 ### courses-my-courses
 

@@ -10,8 +10,8 @@ import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -242,8 +242,8 @@ function ChecklistEditor({ id, onDone }: { id: string | null; onDone: () => void
       </CardHeader>
       <CardContent>
         <form className="grid gap-4" onSubmit={submit} data-testid="checklist-form">
-          <div className="grid gap-1">
-            <Label htmlFor="checklist-name">Name</Label>
+          <Field className="grid gap-1">
+            <FieldLabel htmlFor="checklist-name">Name</FieldLabel>
             <Input
               id="checklist-name"
               data-testid="checklist-name"
@@ -252,9 +252,9 @@ function ChecklistEditor({ id, onDone }: { id: string | null; onDone: () => void
               required
               maxLength={120}
             />
-          </div>
-          <div className="grid gap-1">
-            <Label htmlFor="checklist-purpose">What it is for</Label>
+          </Field>
+          <Field className="grid gap-1">
+            <FieldLabel htmlFor="checklist-purpose">What it is for</FieldLabel>
             <Textarea
               id="checklist-purpose"
               data-testid="checklist-purpose"
@@ -262,7 +262,7 @@ function ChecklistEditor({ id, onDone }: { id: string | null; onDone: () => void
               onChange={(e) => setPurpose(e.target.value)}
               maxLength={500}
             />
-          </div>
+          </Field>
           <div className="flex items-center gap-2">
             <Switch
               id="checklist-active"
@@ -270,7 +270,7 @@ function ChecklistEditor({ id, onDone }: { id: string | null; onDone: () => void
               checked={active}
               onCheckedChange={setActive}
             />
-            <Label htmlFor="checklist-active">In use (it can be picked on a duty)</Label>
+            <FieldLabel htmlFor="checklist-active">In use (it can be picked on a duty)</FieldLabel>
           </div>
           <fieldset className="grid gap-2 rounded-md border p-3" data-testid="checklist-own">
             <legend className="px-1 text-sm font-medium">Done on its own</legend>
@@ -281,9 +281,9 @@ function ChecklistEditor({ id, onDone }: { id: string | null; onDone: () => void
                 checked={onOwn}
                 onCheckedChange={setOnOwn}
               />
-              <Label htmlFor="checklist-on-own">
+              <FieldLabel htmlFor="checklist-on-own">
                 Due on set days, without a shift (opening, closing, cleaning)
-              </Label>
+              </FieldLabel>
             </div>
             {onOwn ? (
               <>
@@ -307,19 +307,19 @@ function ChecklistEditor({ id, onDone }: { id: string | null; onDone: () => void
                     </span>
                   ))}
                 </fieldset>
-                <div className="grid gap-1">
-                  <Label htmlFor="checklist-due-by">Due by (the business's time)</Label>
+                <Field className="grid gap-1">
+                  <FieldLabel htmlFor="checklist-due-by">Due by (the business's time)</FieldLabel>
                   <Input
                     id="checklist-due-by"
                     data-testid="checklist-due-by"
                     type="time"
-                    className="w-40"
+                    className="max-w-40"
                     value={dueBy}
                     onChange={(e) => setDueBy(e.target.value)}
                   />
-                </div>
-                <div className="grid gap-1">
-                  <Label htmlFor="checklist-who">Who may do it</Label>
+                </Field>
+                <Field className="grid gap-1">
+                  <FieldLabel htmlFor="checklist-who">Who may do it</FieldLabel>
                   <Select value={who} onValueChange={setWho}>
                     <SelectTrigger id="checklist-who" data-testid="checklist-who">
                       <SelectValue />
@@ -338,7 +338,7 @@ function ChecklistEditor({ id, onDone }: { id: string | null; onDone: () => void
                       ))}
                     </SelectContent>
                   </Select>
-                </div>
+                </Field>
                 <p className="text-muted-foreground text-sm">
                   Each day it is due gets one checklist, on Today's checklists, from the start of
                   the day. Whoever ticks the last step finishes it; not finished by the end of the

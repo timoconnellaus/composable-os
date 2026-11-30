@@ -39,14 +39,16 @@ export function TagInput({ value, onChange, id, placeholder = "Add a tag…" }: 
       {value.map((tag) => (
         <Badge key={tag} variant="secondary" className="gap-1 pr-1">
           {tag}
-          <button
+          <Button
+            variant="ghost"
+            size="inline"
             type="button"
-            className="rounded-sm hover:bg-muted-foreground/20"
+            className="rounded-sm hover:bg-muted-foreground/20 h-auto font-normal"
             aria-label={`Remove tag ${tag}`}
             onClick={() => onChange(value.filter((t) => t !== tag))}
           >
             <XIcon className="size-3" />
-          </button>
+          </Button>
         </Badge>
       ))}
       <input

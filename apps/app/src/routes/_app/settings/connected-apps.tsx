@@ -17,8 +17,8 @@ import {
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
 import { CopyIcon, PlugIcon, UnplugIcon } from "lucide-react";
@@ -59,9 +59,9 @@ function ConnectedAppsPage() {
               checked={includeRevoked}
               onCheckedChange={(v) => setIncludeRevoked(v === true)}
             />
-            <Label htmlFor="include-revoked" className="text-sm font-normal">
+            <FieldLabel htmlFor="include-revoked" className="text-sm font-normal">
               Show disconnected
-            </Label>
+            </FieldLabel>
           </div>
         </div>
         <AppList
@@ -81,8 +81,8 @@ function McpAddress() {
   const [url, setUrl] = useState("");
   useEffect(() => setUrl(`${window.location.origin}/mcp`), []);
   return (
-    <div className="grid gap-1.5 rounded-lg border p-3">
-      <Label htmlFor="mcp-url">MCP server address</Label>
+    <Field className="grid gap-1.5 rounded-lg border p-3">
+      <FieldLabel htmlFor="mcp-url">MCP server address</FieldLabel>
       <div className="flex gap-2">
         <Input id="mcp-url" readOnly value={url} className="font-mono text-sm" />
         <Button
@@ -103,7 +103,7 @@ function McpAddress() {
         In your MCP client, add a custom connector (remote MCP server), paste this address and sign
         in.
       </p>
-    </div>
+    </Field>
   );
 }
 

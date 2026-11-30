@@ -41,8 +41,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -189,11 +189,7 @@ function AiSettings() {
   const settings = useOp("ai.settings", {});
   if (settings.isPending) return <Skeleton className="h-64 w-full" />;
   if (settings.isError || !settings.data) {
-    return (
-      <p className="text-sm text-destructive" role="alert">
-        {errorMessage(settings.error)}
-      </p>
-    );
+    return <FieldError>{errorMessage(settings.error)}</FieldError>;
   }
   const data = settings.data;
   return (
@@ -409,9 +405,7 @@ function RoleCard({
               Voice is off until the {providerLabel(role.provider)} key is set.
             </p>
           ) : (
-            <p className="text-destructive" data-testid="role-not-ready">
-              {role.notReadyReason}
-            </p>
+            <FieldError data-testid="role-not-ready">{role.notReadyReason}</FieldError>
           ))}
         {role.warnings.map((warning) => (
           <p
@@ -617,8 +611,8 @@ function EditRoleDialog({
               .join(", ")}
             .
           </p>
-          <div className="grid gap-2">
-            <Label htmlFor="ai-provider">Provider</Label>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="ai-provider">Provider</FieldLabel>
             <Select value={provider} onValueChange={onProvider}>
               <SelectTrigger id="ai-provider" className="w-full">
                 <SelectValue />
@@ -632,10 +626,10 @@ function EditRoleDialog({
                 ))}
               </SelectContent>
             </Select>
-          </div>
+          </Field>
           {!FREE_TEXT_PROVIDERS.has(provider) && models.length > 0 && (
-            <div className="grid gap-2">
-              <Label htmlFor="ai-model">Model</Label>
+            <Field className="grid gap-2">
+              <FieldLabel htmlFor="ai-model">Model</FieldLabel>
               <Select value={model} onValueChange={setModel}>
                 <SelectTrigger id="ai-model" className="w-full">
                   <SelectValue />
@@ -656,13 +650,13 @@ function EditRoleDialog({
                   }
                 />
               )}
-            </div>
+            </Field>
           )}
           {freeText && (
             <fieldset className="grid gap-3 rounded-md border p-3">
               <legend className="px-1 text-sm font-medium">Model and its capabilities</legend>
-              <div className="grid gap-2">
-                <Label htmlFor="ai-custom-model">Model id</Label>
+              <Field className="grid gap-2">
+                <FieldLabel htmlFor="ai-custom-model">Model id</FieldLabel>
                 <Input
                   id="ai-custom-model"
                   value={customModel}
@@ -676,7 +670,7 @@ function EditRoleDialog({
                     <code>custom-together/deepseek-ai/DeepSeek-V4.1-Flash-1017</code>.
                   </p>
                 )}
-              </div>
+              </Field>
               <div className="grid grid-cols-2 gap-2">
                 {(
                   [
@@ -687,7 +681,7 @@ function EditRoleDialog({
                     ["embedding", "Embeddings"],
                   ] as const
                 ).map(([key, label]) => (
-                  <Label key={key} className="flex items-center gap-2 font-normal">
+                  <FieldLabel key={key} className="flex items-center gap-2 font-normal">
                     <Checkbox
                       checked={caps[key] === true}
                       onCheckedChange={(checked) =>
@@ -695,11 +689,11 @@ function EditRoleDialog({
                       }
                     />
                     {label}
-                  </Label>
+                  </FieldLabel>
                 ))}
               </div>
-              <div className="grid gap-2">
-                <Label htmlFor="ai-context">Context window (tokens)</Label>
+              <Field className="grid gap-2">
+                <FieldLabel htmlFor="ai-context">Context window (tokens)</FieldLabel>
                 <Input
                   id="ai-context"
                   type="number"
@@ -709,15 +703,15 @@ function EditRoleDialog({
                     setCaps((c) => ({ ...c, contextTokens: Number(e.target.value) || 1 }))
                   }
                 />
-              </div>
+              </Field>
             </fieldset>
           )}
           {textRole && (
             <fieldset className="grid gap-3 rounded-md border p-3" data-testid="role-settings">
               <legend className="px-1 text-sm font-medium">Settings</legend>
               <div className="grid grid-cols-2 gap-3">
-                <div className="grid gap-2">
-                  <Label htmlFor="ai-max-tokens">Max output tokens</Label>
+                <Field className="grid gap-2">
+                  <FieldLabel htmlFor="ai-max-tokens">Max output tokens</FieldLabel>
                   <Input
                     id="ai-max-tokens"
                     type="number"
@@ -726,9 +720,9 @@ function EditRoleDialog({
                     value={maxTokens}
                     onChange={(e) => setMaxTokens(e.target.value)}
                   />
-                </div>
-                <div className="grid gap-2">
-                  <Label htmlFor="ai-temperature">Temperature</Label>
+                </Field>
+                <Field className="grid gap-2">
+                  <FieldLabel htmlFor="ai-temperature">Temperature</FieldLabel>
                   <Input
                     id="ai-temperature"
                     type="number"
@@ -738,10 +732,10 @@ function EditRoleDialog({
                     value={temperature}
                     onChange={(e) => setTemperature(e.target.value)}
                   />
-                </div>
+                </Field>
               </div>
-              <div className="grid gap-2">
-                <Label htmlFor="ai-thinking">Thinking</Label>
+              <Field className="grid gap-2">
+                <FieldLabel htmlFor="ai-thinking">Thinking</FieldLabel>
                 <Select value={thinking} onValueChange={setThinking}>
                   <SelectTrigger id="ai-thinking" className="w-full">
                     <SelectValue />
@@ -758,11 +752,11 @@ function EditRoleDialog({
                   For models that reason before answering. Thinking counts against max output
                   tokens. Models without a switch ignore it.
                 </p>
-              </div>
+              </Field>
             </fieldset>
           )}
-          <div className="grid gap-2">
-            <Label htmlFor="ai-fallback">Fallback</Label>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="ai-fallback">Fallback</FieldLabel>
             <Select value={fallback} onValueChange={setFallback}>
               <SelectTrigger id="ai-fallback" className="w-full">
                 <SelectValue />
@@ -779,7 +773,7 @@ function EditRoleDialog({
             <p className="text-xs text-muted-foreground">
               Used when the model fails or its provider is down.
             </p>
-          </div>
+          </Field>
           {testResult && (
             <p
               className={
@@ -794,11 +788,7 @@ function EditRoleDialog({
                 : `Failed: ${testResult.error ?? "no answer"}`}
             </p>
           )}
-          {error && (
-            <p className="text-sm text-destructive" role="alert" data-testid="role-edit-error">
-              {error}
-            </p>
-          )}
+          {error && <FieldError data-testid="role-edit-error">{error}</FieldError>}
           <DialogFooter className="gap-2 sm:justify-between">
             <Button
               type="button"
@@ -1042,8 +1032,8 @@ function AddKeyDialog({
             </DialogDescription>
           </DialogHeader>
           {custom && (
-            <div className="grid gap-2">
-              <Label htmlFor="ai-custom-slug">Custom provider</Label>
+            <Field className="grid gap-2">
+              <FieldLabel htmlFor="ai-custom-slug">Custom provider</FieldLabel>
               <Input
                 id="ai-custom-slug"
                 value={slug}
@@ -1055,10 +1045,10 @@ function AddKeyDialog({
               <p className="text-xs text-muted-foreground">
                 Its slug in AI Gateway. The key is stored under <code>custom-{"<slug>"}</code>.
               </p>
-            </div>
+            </Field>
           )}
-          <div className="grid gap-2">
-            <Label htmlFor="ai-api-key">API key</Label>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="ai-api-key">API key</FieldLabel>
             <Input
               id="ai-api-key"
               type="password"
@@ -1068,9 +1058,9 @@ function AddKeyDialog({
               required
               minLength={8}
             />
-          </div>
+          </Field>
           <div className={hosted ? "hidden" : "grid gap-2"}>
-            <Label htmlFor="ai-key-mode">Store it as</Label>
+            <FieldLabel htmlFor="ai-key-mode">Store it as</FieldLabel>
             <Select value={mode} onValueChange={(v) => setMode(v as typeof mode)}>
               <SelectTrigger id="ai-key-mode" className="w-full">
                 <SelectValue />
@@ -1087,11 +1077,7 @@ function AddKeyDialog({
               <p className="text-xs text-muted-foreground">In the AI Gateway “{gateway}”.</p>
             )}
           </div>
-          {error && (
-            <p className="text-sm text-destructive" role="alert">
-              {error}
-            </p>
-          )}
+          {error && <FieldError>{error}</FieldError>}
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={onClose}>
               Cancel
@@ -1171,8 +1157,8 @@ function OwnGatewayCard({ settings }: { settings: Settings }) {
           </div>
         ) : (
           <form onSubmit={(e) => void submit(e)} className="grid gap-3">
-            <div className="grid gap-2">
-              <Label htmlFor="ai-own-account">Cloudflare account id</Label>
+            <Field className="grid gap-2">
+              <FieldLabel htmlFor="ai-own-account">Cloudflare account id</FieldLabel>
               <Input
                 id="ai-own-account"
                 value={accountId}
@@ -1180,9 +1166,9 @@ function OwnGatewayCard({ settings }: { settings: Settings }) {
                 autoComplete="off"
                 required
               />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="ai-own-gateway">Gateway id</Label>
+            </Field>
+            <Field className="grid gap-2">
+              <FieldLabel htmlFor="ai-own-gateway">Gateway id</FieldLabel>
               <Input
                 id="ai-own-gateway"
                 value={gatewayId}
@@ -1190,9 +1176,9 @@ function OwnGatewayCard({ settings }: { settings: Settings }) {
                 autoComplete="off"
                 required
               />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="ai-own-token">Token (for an authenticated gateway)</Label>
+            </Field>
+            <Field className="grid gap-2">
+              <FieldLabel htmlFor="ai-own-token">Token (for an authenticated gateway)</FieldLabel>
               <Input
                 id="ai-own-token"
                 type="password"
@@ -1204,12 +1190,8 @@ function OwnGatewayCard({ settings }: { settings: Settings }) {
                 A token with AI Gateway Run. Stored as a secret on your workspace, never shown
                 again.
               </p>
-            </div>
-            {error && (
-              <p className="text-sm text-destructive" role="alert">
-                {error}
-              </p>
-            )}
+            </Field>
+            {error && <FieldError>{error}</FieldError>}
             <div>
               <Button
                 type="submit"
@@ -1262,9 +1244,7 @@ function UsageCard() {
         {usage.isPending ? (
           <Skeleton className="h-24 w-full" />
         ) : usage.isError || !data ? (
-          <p className="text-sm text-destructive" role="alert">
-            {errorMessage(usage.error)}
-          </p>
+          <FieldError>{errorMessage(usage.error)}</FieldError>
         ) : !data.available ? (
           <p className="text-sm text-muted-foreground" data-testid="ai-usage-unavailable">
             Usage is not available: {data.reason ?? "AI Gateway is not configured"}.

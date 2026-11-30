@@ -31,6 +31,8 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import {
   Select,
   SelectContent,
@@ -75,7 +77,7 @@ export function Timetable({
   const [message, setMessage] = useState<string | null>(null);
   if (timetable.isPending) return <p aria-busy="true">Loading the timetable…</p>;
   if (timetable.error || !timetable.data) {
-    return <p role="alert">We could not load the timetable. Try again soon.</p>;
+    return <FieldError>We could not load the timetable. Try again soon.</FieldError>;
   }
   const refresh = () => {
     timetable.refetch?.();
@@ -84,8 +86,8 @@ export function Timetable({
   return (
     <section className="grid gap-4" aria-label="Timetable">
       {people.length > 1 ? (
-        <div className="grid gap-1 text-sm">
-          <label htmlFor={forId}>Booking for</label>
+        <Field className="gap-1 text-sm">
+          <FieldLabel htmlFor={forId}>Booking for</FieldLabel>
           <Select
             value={chosen?.personId ?? ""}
             onValueChange={(value) => {
@@ -107,10 +109,12 @@ export function Timetable({
                 ))}
             </SelectContent>
           </Select>
-        </div>
+        </Field>
       ) : null}
       {message ? <p role="status">{message}</p> : null}
-      {timetable.data.classes.length === 0 ? <p>No classes in these days.</p> : null}
+      {timetable.data.classes.length === 0 ? (
+        <EmptyState title="No classes in these days." />
+      ) : null}
       <ul className="grid gap-2">
         {timetable.data.classes.map((klass) => (
           <ClassRow

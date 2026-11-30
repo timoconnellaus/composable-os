@@ -17,8 +17,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Switch } from "@composable-os/ui/components/switch";
@@ -98,7 +98,7 @@ export function PersonAgreements({
     null,
   );
   if (data.isPending) return <Skeleton className="h-32 w-full" />;
-  if (data.isError) return <p className="text-destructive text-sm">{errorMessage(data.error)}</p>;
+  if (data.isError) return <FieldError>{errorMessage(data.error)}</FieldError>;
   const { documents, acceptances, minor, can, healthNote } = data.data;
   return (
     <div className="grid gap-4" data-testid="person-agreements">
@@ -247,7 +247,7 @@ function MinorCard({
           disabled={!canSet || set.isPending}
           onCheckedChange={(v) => void toggle(v)}
         />
-        <Label htmlFor="minor-mark">A minor: a parent or guardian agrees for them</Label>
+        <FieldLabel htmlFor="minor-mark">A minor: a parent or guardian agrees for them</FieldLabel>
         <span className="text-muted-foreground w-full text-sm" data-testid="minor-state">
           {minor.dependant
             ? "A child of a family link: only a parent or guardian, or a paper form, counts."
@@ -316,7 +316,7 @@ function AcceptanceDialog({
         {one.isPending ? (
           <Skeleton className="h-20 w-full" />
         ) : one.isError ? (
-          <p className="text-destructive text-sm">{errorMessage(one.error)}</p>
+          <FieldError>{errorMessage(one.error)}</FieldError>
         ) : (
           <div className="grid gap-2 text-sm" data-testid="acceptance-detail">
             <p>
@@ -427,7 +427,7 @@ function EmailCopyDialog({ acceptanceId, onClose }: { acceptanceId: string; onCl
           {preview.isPending ? (
             <Skeleton className="h-16 w-full" />
           ) : preview.isError ? (
-            <p className="text-destructive text-sm">{errorMessage(preview.error)}</p>
+            <FieldError>{errorMessage(preview.error)}</FieldError>
           ) : preview.data.state && !preview.data.askAgain ? (
             <p className="text-sm">
               A copy was already asked for: {COPY_STATE[preview.data.state]}.
@@ -459,7 +459,7 @@ function EmailCopyDialog({ acceptanceId, onClose }: { acceptanceId: string; onCl
                 {guardians.map((g) => {
                   const itemId = `${radioName}-${g.personId}`;
                   return (
-                    <Label
+                    <FieldLabel
                       key={g.personId}
                       htmlFor={itemId}
                       className="flex cursor-pointer items-start gap-3 rounded-md border p-3 font-normal has-[[data-state=checked]]:border-primary"
@@ -469,7 +469,7 @@ function EmailCopyDialog({ acceptanceId, onClose }: { acceptanceId: string; onCl
                         <span className="font-medium">{g.name}</span>
                         <span className="text-muted-foreground break-all text-sm">{g.to}</span>
                       </span>
-                    </Label>
+                    </FieldLabel>
                   );
                 })}
               </RadioGroup>
@@ -508,7 +508,7 @@ function Answers({ acceptanceId }: { acceptanceId: string }) {
     { staleTime: Number.POSITIVE_INFINITY },
   );
   if (read.isPending) return <Skeleton className="h-16 w-full" />;
-  if (read.isError) return <p className="text-destructive">{errorMessage(read.error)}</p>;
+  if (read.isError) return <FieldError>{errorMessage(read.error)}</FieldError>;
   return (
     <ul className="grid gap-1" data-testid="health-answers">
       {read.data.enteredByStaff && (
@@ -569,17 +569,17 @@ function PaperDialog({
                 " A paper health form's answers stay on the paper unless typed in elsewhere."}
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-1">
-            <Label htmlFor="paper-name">Name on the form</Label>
+          <Field className="grid gap-1">
+            <FieldLabel htmlFor="paper-name">Name on the form</FieldLabel>
             <Input
               id="paper-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
               required
             />
-          </div>
-          <div className="grid gap-1">
-            <Label htmlFor="paper-date">Date on the form</Label>
+          </Field>
+          <Field className="grid gap-1">
+            <FieldLabel htmlFor="paper-date">Date on the form</FieldLabel>
             <Input
               id="paper-date"
               type="date"
@@ -587,15 +587,15 @@ function PaperDialog({
               onChange={(e) => setSignedOn(e.target.value)}
               required
             />
-          </div>
-          <div className="grid gap-1">
-            <Label htmlFor="paper-by">Signed by (for a child)</Label>
+          </Field>
+          <Field className="grid gap-1">
+            <FieldLabel htmlFor="paper-by">Signed by (for a child)</FieldLabel>
             <Input id="paper-by" value={signedBy} onChange={(e) => setSignedBy(e.target.value)} />
-          </div>
-          <div className="grid gap-1">
-            <Label htmlFor="paper-note">Note</Label>
+          </Field>
+          <Field className="grid gap-1">
+            <FieldLabel htmlFor="paper-note">Note</FieldLabel>
             <Textarea id="paper-note" value={note} onChange={(e) => setNote(e.target.value)} />
-          </div>
+          </Field>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
               Cancel

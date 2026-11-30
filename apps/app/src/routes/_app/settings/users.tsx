@@ -35,8 +35,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import {
   Select,
@@ -167,9 +167,9 @@ function PermissionChecks({
                 )
               }
             />
-            <Label htmlFor={id} className="font-normal">
+            <FieldLabel htmlFor={id} className="font-normal">
               {g.label}
-            </Label>
+            </FieldLabel>
           </div>
         );
       })}
@@ -230,8 +230,8 @@ function InviteCard() {
       </CardHeader>
       <CardContent>
         <form className="grid gap-4" onSubmit={submit} aria-label="Invite someone">
-          <div className="grid gap-1.5">
-            <Label htmlFor="invite-email">Email</Label>
+          <Field className="grid gap-1.5">
+            <FieldLabel htmlFor="invite-email">Email</FieldLabel>
             <Input
               id="invite-email"
               type="email"
@@ -239,10 +239,10 @@ function InviteCard() {
               onChange={(e) => setEmail(e.target.value)}
               required
             />
-          </div>
+          </Field>
           <div className="flex flex-wrap gap-4">
-            <div className="grid gap-1.5">
-              <Label htmlFor="invite-role">Role</Label>
+            <Field className="grid gap-1.5">
+              <FieldLabel htmlFor="invite-role">Role</FieldLabel>
               <Select
                 value={role}
                 onValueChange={(v) => setRole(v as Role)}
@@ -259,10 +259,10 @@ function InviteCard() {
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </Field>
             {packRoles.length > 0 && (
-              <div className="grid gap-1.5">
-                <Label htmlFor="invite-pack-role">Fixed role</Label>
+              <Field className="grid gap-1.5">
+                <FieldLabel htmlFor="invite-pack-role">Fixed role</FieldLabel>
                 <Select value={packRole} onValueChange={setPackRole}>
                   <SelectTrigger id="invite-pack-role" className="w-56">
                     <SelectValue />
@@ -276,7 +276,7 @@ function InviteCard() {
                     ))}
                   </SelectContent>
                 </Select>
-              </div>
+              </Field>
             )}
           </div>
           {packRole !== NONE && (
@@ -291,11 +291,7 @@ function InviteCard() {
             onChange={setPermissions}
             fixedRole={packRole !== NONE}
           />
-          {error && (
-            <p role="alert" className="text-sm text-destructive">
-              {error}
-            </p>
-          )}
+          {error && <FieldError>{error}</FieldError>}
           <Button type="submit" className="justify-self-start" disabled={invite.isPending}>
             {invite.isPending ? "Inviting…" : "Send invite"}
           </Button>
@@ -434,11 +430,7 @@ function UserList() {
                     Also: {(u.permissions ?? []).join(", ")}
                   </span>
                 )}
-                {errors[u.id] && (
-                  <span className="text-xs text-destructive" role="alert">
-                    {errors[u.id]}
-                  </span>
-                )}
+                {errors[u.id] && <FieldError className="text-xs">{errors[u.id]}</FieldError>}
               </div>
               {isAdmin ? (
                 <>
@@ -583,9 +575,9 @@ function FixedRoleGrants({ user }: { user: ListedUser }) {
                 }
               }}
             />
-            <Label htmlFor={id} className="font-normal leading-snug">
+            <FieldLabel htmlFor={id} className="font-normal leading-snug">
               {g.label}
-            </Label>
+            </FieldLabel>
           </div>
         );
       })}
@@ -687,15 +679,15 @@ function HostMailCard() {
                 : ", which has no inbox. Sign-in emails go from the connection chosen below."}
             </p>
           ) : (
-            <p className="text-sm text-destructive" role="status" data-testid="host-mail-sender">
+            <FieldError data-testid="host-mail-sender">
               Your host has not set up email for this business yet. Ask your provider to set it up.
-            </p>
+            </FieldError>
           )}
           {(options.length > 0 || selected) && (
             <>
-              <Label htmlFor="host-mail" className="mt-2">
+              <FieldLabel htmlFor="host-mail" className="mt-2">
                 Send from
-              </Label>
+              </FieldLabel>
               <Select
                 value={selected ?? HOST_SENDER}
                 disabled={settings.isPending || save.isPending}
@@ -750,7 +742,7 @@ function HostMailCard() {
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-1.5">
-        <Label htmlFor="host-mail">Mail connection</Label>
+        <FieldLabel htmlFor="host-mail">Mail connection</FieldLabel>
         <Select
           value={selected ?? NONE}
           disabled={settings.isPending || save.isPending}
@@ -835,9 +827,9 @@ function SignInMailState({ state }: { state: SignInMail }) {
               else void apply(false);
             }}
           />
-          <Label htmlFor="sign-in-mail-auto" className="font-normal">
+          <FieldLabel htmlFor="sign-in-mail-auto" className="font-normal">
             Send sign-in codes without review
-          </Label>
+          </FieldLabel>
         </div>
       )}
       {kind && state.byHost && (
@@ -929,12 +921,12 @@ function CustomerSignupCard() {
           {(Object.keys(SIGNUP_COPY) as CustomerSignup[]).map((mode) => (
             <div key={mode} className="flex items-start gap-2">
               <RadioGroupItem id={`signup-${mode}`} value={mode} className="mt-1" />
-              <Label htmlFor={`signup-${mode}`} className="grid gap-0.5 font-normal">
+              <FieldLabel htmlFor={`signup-${mode}`} className="grid gap-0.5 font-normal">
                 <span className="font-medium">{SIGNUP_COPY[mode].label}</span>
                 <span className="text-xs text-muted-foreground">
                   {SIGNUP_COPY[mode].description}
                 </span>
-              </Label>
+              </FieldLabel>
             </div>
           ))}
         </RadioGroup>
@@ -959,7 +951,7 @@ function CustomerSignupCard() {
             }}
             className="mt-1"
           />
-          <Label htmlFor="signup-starting-subscription" className="grid gap-0.5 font-normal">
+          <FieldLabel htmlFor="signup-starting-subscription" className="grid gap-0.5 font-normal">
             <span className="font-medium">Also anyone starting a subscription</span>
             <span className="text-xs text-muted-foreground">
               A new visitor confirms their address with a code, then starts a plan signed in, with
@@ -984,7 +976,7 @@ function CustomerSignupCard() {
                   : "No plan is on sale now; the moment one is, anyone can get a code."}
               </span>
             ) : null}
-          </Label>
+          </FieldLabel>
         </div>
       </CardContent>
     </Card>

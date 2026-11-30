@@ -9,8 +9,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Switch } from "@composable-os/ui/components/switch";
 import { Textarea } from "@composable-os/ui/components/textarea";
@@ -116,29 +116,29 @@ function TaxSettings() {
             disabled={update.isPending}
             onCheckedChange={(on) => void save({ tax: on })}
           />
-          <Label htmlFor="order-tax">
+          <FieldLabel htmlFor="order-tax">
             {current.tax ? "On: the provider calculates tax" : "Off: no tax is calculated"}
-          </Label>
+          </FieldLabel>
         </div>
         {current.taxObjects.length ? (
           <form onSubmit={onCodes} className="grid gap-3" key={JSON.stringify(current.taxCodes)}>
             {current.taxObjects.map((item) => (
-              <div key={item.object} className="grid gap-1">
-                <Label htmlFor={`tax-${item.object}`}>
+              <Field key={item.object} className="grid gap-1">
+                <FieldLabel htmlFor={`tax-${item.object}`}>
                   {item.label} {item.place ? "(taxed where the event is held)" : ""}
-                </Label>
+                </FieldLabel>
                 <Input
                   id={`tax-${item.object}`}
                   name={item.object}
                   defaultValue={item.code}
                   placeholder={item.declared}
-                  className="w-48 font-mono"
+                  className="max-w-48 font-mono"
                 />
                 <p className="text-xs text-muted-foreground">
                   Its pack's code is {item.declared}. Which code applies is the company's call with
                   its accountant.
                 </p>
-              </div>
+              </Field>
             ))}
             <div>
               <Button type="submit" variant="outline" disabled={update.isPending}>
@@ -151,11 +151,7 @@ function TaxSettings() {
             Nothing for sale declares a tax code yet, so nothing would be taxed.
           </p>
         )}
-        {error && (
-          <p className="text-sm text-destructive" role="alert">
-            {error}
-          </p>
-        )}
+        {error && <FieldError>{error}</FieldError>}
       </CardContent>
     </Card>
   );
@@ -233,8 +229,8 @@ function OrderSettingsForm() {
           key={JSON.stringify(current)}
           data-testid="order-settings"
         >
-          <div className="grid gap-2">
-            <Label htmlFor="order-currency">Currency</Label>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="order-currency">Currency</FieldLabel>
             <Input
               id="order-currency"
               name="currency"
@@ -242,16 +238,16 @@ function OrderSettingsForm() {
               placeholder="AUD"
               maxLength={3}
               autoCapitalize="characters"
-              className="w-28 uppercase"
+              className="max-w-28 uppercase"
             />
             <p className="text-xs text-muted-foreground">
               {current.currency
                 ? "Every new order is in this currency."
                 : "Not set yet: nothing can be sold until it is."}
             </p>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="order-expiry">Minutes an unpaid order lasts</Label>
+          </Field>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="order-expiry">Minutes an unpaid order lasts</FieldLabel>
             <Input
               id="order-expiry"
               name="expiryMinutes"
@@ -259,28 +255,28 @@ function OrderSettingsForm() {
               min={1}
               required
               defaultValue={current.expiryMinutes}
-              className="w-28"
+              className="max-w-28"
             />
             <p className="text-xs text-muted-foreground">
               An order nothing has been paid on expires after this, and what it held goes back.
             </p>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="order-min-part">Least part payment</Label>
+          </Field>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="order-min-part">Least part payment</FieldLabel>
             <Input
               id="order-min-part"
               name="minPartPayment"
               inputMode="decimal"
               required
               defaultValue={toMajorInput(current.minPartPayment, pricedIn)}
-              className="w-36"
+              className="max-w-36"
             />
             <p className="text-xs text-muted-foreground">
               The least a buyer may pay towards a balance at a time, in the order currency.
             </p>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="order-origins">Sites a buyer may come back to</Label>
+          </Field>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="order-origins">Sites a buyer may come back to</FieldLabel>
             <Textarea
               id="order-origins"
               name="returnOrigins"
@@ -291,12 +287,8 @@ function OrderSettingsForm() {
             <p className="text-xs text-muted-foreground">
               One site per line. After paying, the provider sends the buyer back to one of these.
             </p>
-          </div>
-          {error && (
-            <p className="text-sm text-destructive" role="alert">
-              {error}
-            </p>
-          )}
+          </Field>
+          {error && <FieldError>{error}</FieldError>}
           <div>
             <Button type="submit" disabled={update.isPending}>
               {update.isPending ? "Saving…" : "Save"}

@@ -20,31 +20,16 @@ import {
   shiftTime,
   warningLabel,
 } from "@composable-os/pack-rostering/client";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
+import { Input } from "../ui-input/input.tsx";
 
 export type AssignHooks = Pick<
   RosteringHooks,
   "useCandidates" | "useAssign" | "useFollow" | "useOffer" | "useMarkNotWorked"
 >;
-
-/** Forgets what was typed when the page is left, or brought back from the back-forward cache. */
-function useForgetOnLeave(forget: () => void): void {
-  const latest = useRef(forget);
-  latest.current = forget;
-  useEffect(() => {
-    const hide = () => latest.current();
-    const show = (event: PageTransitionEvent) => {
-      if (event.persisted) latest.current();
-    };
-    window.addEventListener("pagehide", hide);
-    window.addEventListener("pageshow", show);
-    return () => {
-      window.removeEventListener("pagehide", hide);
-      window.removeEventListener("pageshow", show);
-    };
-  }, []);
-}
 
 export function Assign({
   rostering,
@@ -150,15 +135,14 @@ export function Assign({
         </Button>
       </header>
       {refusal ? (
-        <div
-          role="alert"
-          className="rounded-md border border-destructive p-2 text-sm"
+        <FieldError
+          className="rounded-md border border-destructive p-2"
           data-refusal={refusal.kind}
         >
           <p>{refusal.message}</p>
           {refusal.dates?.length ? <p>Dates: {refusal.dates.join(", ")}</p> : null}
           {refusalNext(refusal.kind, true) ? <p>{refusalNext(refusal.kind, true)}</p> : null}
-        </div>
+        </FieldError>
       ) : null}
       {done ? (
         <p role="status" className="text-sm">
@@ -167,9 +151,9 @@ export function Assign({
       ) : null}
       {candidates.isPending ? <p aria-busy="true">Loading who could take it…</p> : null}
       {candidates.error ? (
-        <p role="alert" data-refusal={rosterRefusal(candidates.error).kind}>
+        <FieldError data-refusal={rosterRefusal(candidates.error).kind}>
           {rosterRefusal(candidates.error).message}
-        </p>
+        </FieldError>
       ) : null}
       {data ? (
         <>
@@ -299,17 +283,18 @@ export function Assign({
           {/* Offered once its day has come; whether it has started is the host's (shift_not_started). */}
           {dateIn(shift.startsAt, zone) <= today && !shift.uncovered ? (
             <form className="grid gap-1" onSubmit={markNotWorked} aria-label="Mark not worked">
-              <label htmlFor={reasonId} className="text-sm font-medium">
-                Not worked? Say why (kept with the shift, for pay)
-              </label>
-              <input
-                id={reasonId}
-                className="rounded-md border border-input px-2 py-1 text-sm"
-                value={reason}
-                maxLength={500}
-                autoComplete="off"
-                onChange={(e) => setReason(e.target.value)}
-              />
+              <Field className="gap-1">
+                <FieldLabel htmlFor={reasonId} className="font-medium">
+                  Not worked? Say why (kept with the shift, for pay)
+                </FieldLabel>
+                <Input
+                  id={reasonId}
+                  value={reason}
+                  maxLength={500}
+                  autoComplete="off"
+                  onChange={(e) => setReason(e.target.value)}
+                />
+              </Field>
               <Button type="submit" variant="outline" disabled={busy}>
                 Mark not worked
               </Button>

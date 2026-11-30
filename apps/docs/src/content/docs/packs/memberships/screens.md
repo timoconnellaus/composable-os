@@ -46,4 +46,4 @@ Web. Joining a gym on its site (stage 32b): the membership plans on sale with th
 
 Web. For staff (stage 32b): one person's memberships and passes, with what each allows and what is left, as the host counts it; giving a pass by hand or voiding one given by hand, with a reason; and pausing their membership for a set time or ending a pause (stage 32b, decision 10: the host holds the plan's shortest and longest pause and asks the provider; the membership shows paused once the provider confirms). [The block](/reference/blocks/memberships-staff-holdings/).
 
-<img class="cos-screen" src="/screens/memberships-staff-holdings.png" alt="memberships-staff-holdings, drawn with dummy data" width="720" height="1208" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/memberships-staff-holdings.png" alt="memberships-staff-holdings, drawn with dummy data" width="720" height="1224" loading="lazy" decoding="async" />

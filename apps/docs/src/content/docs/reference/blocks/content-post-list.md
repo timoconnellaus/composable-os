@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [content](/packs/content/screens/) |
 | Add it | `cos add content-post-list` |
 | Files | `post-list.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/) |
 | Packages | `@composable-os/pack-content` |
 
 ## Operations it calls

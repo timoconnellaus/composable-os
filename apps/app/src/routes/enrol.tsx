@@ -3,8 +3,8 @@
 // that device. The host sets its credential in a cookie this page never sees (HttpOnly).
 import { NetworkError } from "@composable-os/client";
 import { Button } from "@composable-os/ui/components/button";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { createFileRoute } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { deskCall, deskRule } from "#/lib/desk-api";
@@ -61,8 +61,8 @@ function EnrolPage() {
             Type the enrolment code an admin was given in Settings, Devices. It works once, for 10
             minutes.
           </p>
-          <div className="grid gap-2">
-            <Label htmlFor="enrol-code">Enrolment code</Label>
+          <Field className="grid gap-2">
+            <FieldLabel htmlFor="enrol-code">Enrolment code</FieldLabel>
             <Input
               id="enrol-code"
               value={code}
@@ -75,12 +75,8 @@ function EnrolPage() {
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? "enrol-code-error" : undefined}
             />
-            {error && (
-              <p id="enrol-code-error" role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            )}
-          </div>
+            {error && <FieldError id="enrol-code-error">{error}</FieldError>}
+          </Field>
           <Button type="submit" size="lg" disabled={busy || code.trim().length < 4}>
             {busy ? "Checking…" : "Enrol"}
           </Button>

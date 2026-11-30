@@ -5,6 +5,7 @@
 import type { ProgramsHooks } from "@composable-os/pack-programs/client";
 import { useState } from "react";
 import { SessionView } from "../programs-session/session-view.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Input } from "../ui-input/input.tsx";
 import {
   Select,
@@ -58,7 +59,9 @@ export function ClassToday({
         />
       </div>
       {classes.isPending ? <p aria-busy="true">Loading the class…</p> : null}
-      {classes.data && !classes.data.sessions.length ? <p>No class session on this day.</p> : null}
+      {classes.data && !classes.data.sessions.length ? (
+        <EmptyState title="No class session on this day." />
+      ) : null}
       {(classes.data?.sessions ?? []).map((s) => (
         <SessionView key={s.id} programs={programs} sessionId={s.id} />
       ))}

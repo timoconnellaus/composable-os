@@ -7,6 +7,7 @@ import type { CoursesHooks } from "@composable-os/pack-courses/client";
 import { mediaPath } from "@composable-os/pack-courses/client";
 import { type ReactNode, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 
 /** How often the player keeps the position while a video plays, in seconds of video. */
 const KEEP_EVERY = 15;
@@ -44,7 +45,7 @@ export function LessonPlayer({
   }
 
   if (isPending) return <p aria-busy="true">Loading the lesson…</p>;
-  if (error || !data) return <p role="alert">This lesson is not here.</p>;
+  if (error || !data) return <FieldError>This lesson is not here.</FieldError>;
   const lesson = data.lesson as {
     kind: string;
     title: string;

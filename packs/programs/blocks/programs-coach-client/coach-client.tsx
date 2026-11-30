@@ -7,6 +7,7 @@ import { useState } from "react";
 import { Progress } from "../programs-progress/progress.tsx";
 import { SessionView } from "../programs-session/session-view.tsx";
 import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 
 export function CoachClient({
   programs,
@@ -42,7 +43,7 @@ export function CoachClient({
           </div>
         ))}
         {sessions.data && !sessions.data.items.length ? (
-          <p>No sessions yet: assign a program.</p>
+          <EmptyState title="No sessions yet: assign a program." />
         ) : null}
       </section>
       <Progress programs={programs} personId={personId} />

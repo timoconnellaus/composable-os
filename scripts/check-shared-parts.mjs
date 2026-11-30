@@ -3,10 +3,16 @@
 // 2026-11-30): a web block or the app never hand-writes an element a shared part holds. This
 // check, run by `pnpm lint`, reads every .tsx of the web blocks (blocks/, packs/<id>/blocks/) and
 // of the app (apps/app/src) and refuses a hand-written <select>, <textarea>, <table>, text or date
-// <input>, checkbox or radio <input>, or <button>, naming the part to use.
+// <input>, checkbox or radio <input>, or <button>, naming the part to use. It refuses three
+// patterns above one element too (issue #577, step 4), each found by its mark: an error line
+// (role="alert", or words in the destructive colour), a hand-written label (<label> or a bare
+// Label, where Field and FieldLabel are the part) and a button with aria-pressed (picking by
+// toggling buttons: ToggleGroup, Picker or ItemButton).
 //
 //   node scripts/check-shared-parts.mjs            fails on a hand-written element
 //   node scripts/check-shared-parts.mjs --update   records fewer in the baseline, never more
+//   node scripts/check-shared-parts.mjs --begin "<element>"
+//                                                  the day a new kind is counted: records it
 //
 // Three things may hold one:
 // - the shared parts themselves (packages/ui, and blocks/ui-* written from it);
@@ -29,6 +35,16 @@ export const PARTS = {
   checkbox: "Checkbox (ui-checkbox; @composable-os/ui/components/checkbox)",
   radio: "RadioGroup (ui-radio-group; @composable-os/ui/components/radio-group)",
   button: "Button (ui-button; @composable-os/ui/components/button)",
+  // The patterns above one element (issue #577, step 4), each found by its mark.
+  // An element with role="alert", or words in the destructive colour: the line that says what
+  // went wrong.
+  "error line":
+    "FieldError (ui-field) for a line, Alert (ui-alert; @composable-os/ui/components/alert) for a notice with more in it",
+  // A <label> or a bare Label: a control's label is the field's.
+  label: "Field with FieldLabel around the control (ui-field; @composable-os/ui/components/field)",
+  // A button with aria-pressed: picking by toggling buttons.
+  "pressed button":
+    "ToggleGroup or Toggle (ui-toggle-group, ui-toggle), or a picker that searches where the list can be long (U5); a row that is chosen is ItemButton (ui-item)",
 };
 
 /** `<input>` types no shared part holds: the browser's own control is the part. */
@@ -43,11 +59,45 @@ const DATES = new Set(["date", "datetime-local", "time", "month", "week"]);
  */
 export const ALLOW = [
   {
+    file: "packs/forms/blocks/forms-form/form.tsx",
+    element: "text input",
+    why: "the field a person never sees and a bot fills (off the screen, out of the tab order): it must stay a plain input with nothing drawn",
+  },
+  {
+    file: "packs/forms/blocks/forms-form/form.tsx",
+    element: "label",
+    why: "the label of that unseen field, for a screen reader that reaches it anyway: plain, as the field is",
+  },
+  {
     file: "apps/app/src/components/fields.tsx",
     element: "text input",
     why: "the text box inside the chip input: the chips and the box share one border, which Input draws for itself",
   },
 ];
+
+/** Elements that hold words: one of these in the destructive colour is an error line. */
+const WORDS = new Set(["p", "span", "div", "li"]);
+
+/** The elements refused by their tag alone. */
+const ELEMENTS = new Set(["select", "textarea", "table", "button"]);
+
+function has(element, name, file) {
+  return element.attributes.properties.some(
+    (a) => ts.isJsxAttribute(a) && a.name.getText(file) === name,
+  );
+}
+
+/** An attribute's value when it is written as a string, else null. */
+function literal(element, name, file) {
+  const attr = element.attributes.properties.find(
+    (a) => ts.isJsxAttribute(a) && a.name.getText(file) === name,
+  );
+  const init = attr?.initializer;
+  if (init && ts.isStringLiteral(init)) return init.text;
+  if (init && ts.isJsxExpression(init) && init.expression && ts.isStringLiteral(init.expression))
+    return init.expression.text;
+  return null;
+}
 
 function inputKind(element, file) {
   const attr = element.attributes.properties.find(
@@ -89,13 +139,20 @@ export function handWritten(source, fileName = "screen.tsx") {
         : null;
     if (element) {
       const tag = element.tagName.getText(file);
-      const kind = tag === "input" ? inputKind(element, file) : tag in PARTS ? tag : null;
-      if (kind) {
-        found.push({
-          line: file.getLineAndCharacterOfPosition(element.getStart(file)).line + 1,
-          element: kind,
-        });
-      }
+      const line = file.getLineAndCharacterOfPosition(element.getStart(file)).line + 1;
+      const intrinsic = /^[a-z]/.test(tag);
+      const kind = tag === "input" ? inputKind(element, file) : ELEMENTS.has(tag) ? tag : null;
+      if (kind) found.push({ line, element: kind });
+      if (
+        intrinsic &&
+        (literal(element, "role", file) === "alert" ||
+          (WORDS.has(tag) &&
+            /(^|\s)text-destructive(\s|$)/.test(literal(element, "className", file) ?? "")))
+      )
+        found.push({ line, element: "error line" });
+      if (tag === "label" || tag === "Label") found.push({ line, element: "label" });
+      if ((intrinsic || tag === "Button") && has(element, "aria-pressed", file))
+        found.push({ line, element: "pressed button" });
     }
     ts.forEachChild(node, visit);
   };
@@ -215,7 +272,7 @@ export function baselineText(baseline) {
         .sort()
         .map((element) => `  ${JSON.stringify(`${file} ${element}`)}: ${baseline[file][element]}`),
     );
-  return `{\n${lines.join(",\n")}\n}\n`;
+  return lines.length ? `{\n${lines.join(",\n")}\n}\n` : "{}\n";
 }
 
 /** The baseline file's text as `{ "<file>": { "<element>": n } }`. */
@@ -237,14 +294,23 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const found = survey(root);
   const everything = survey(root, []);
   const allowed = (entry) => Boolean(everything[entry.file]?.[entry.element]);
-  if (process.argv.includes("--update")) {
+  // `--begin "<element>"` (repeatable): the day the check begins to count a new kind of element
+  // or pattern, it records what is there of that kind; it is never used for one already counted.
+  const begun = process.argv.flatMap((arg, i) => (process.argv[i - 1] === "--begin" ? [arg] : []));
+  for (const element of begun) {
+    if (!(element in PARTS)) throw new Error(`--begin: no such element: ${element}`);
+    if (Object.values(baseline).some((elements) => element in elements))
+      throw new Error(`--begin: the baseline already counts <${element}>: it only comes down`);
+  }
+  if (process.argv.includes("--update") || begun.length) {
     // Only ever down: a file's line takes the smaller of what is there and what was recorded.
     // With no baseline file at all (the day the check began) it records what is there.
     const beginning = !existsSync(baselineFile);
     const next = {};
     for (const [file, elements] of Object.entries(counts(found))) {
       for (const [element, n] of Object.entries(elements)) {
-        const kept = beginning ? n : Math.min(n, baseline[file]?.[element] ?? 0);
+        const kept =
+          beginning || begun.includes(element) ? n : Math.min(n, baseline[file]?.[element] ?? 0);
         if (!kept) continue;
         next[file] ??= {};
         next[file][element] = kept;

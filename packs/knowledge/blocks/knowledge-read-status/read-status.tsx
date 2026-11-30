@@ -17,17 +17,27 @@ import {
 } from "@composable-os/pack-knowledge/client";
 import { useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
+import { FieldError } from "../ui-field/field.tsx";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../ui-table/table.tsx";
 
 export type ReadStatusHooks = Pick<KnowledgeHooks, "useReadStatus">;
 
 function Refused({ error }: { error: unknown }) {
   const refusal = knowledgeRefusal(error);
   return (
-    <p role="alert" data-refusal={refusal.kind}>
+    <FieldError data-refusal={refusal.kind}>
       {refusal.kind === "forbidden"
         ? "Read status is for admins and the people they allow to manage procedures."
         : refusal.message}
-    </p>
+    </FieldError>
   );
 }
 
@@ -72,30 +82,30 @@ function People({ status, locale }: { status: ProcedureStatus; locale?: string }
           Export as CSV
         </Button>
       </div>
-      <table className="w-full text-left text-sm" aria-label={`Who has read ${title}`}>
-        <thead>
-          <tr>
-            <th scope="col" className="py-1 pr-2">
+      <Table className="w-full text-left text-sm" aria-label={`Who has read ${title}`}>
+        <TableHeader>
+          <TableRow>
+            <TableHead scope="col" className="py-1 pr-2">
               Name
-            </th>
-            <th scope="col" className="py-1 pr-2">
+            </TableHead>
+            <TableHead scope="col" className="py-1 pr-2">
               Confirmed
-            </th>
-          </tr>
-        </thead>
-        <tbody>
+            </TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {[...waiting, ...confirmed].map((p) => (
-            <tr
+            <TableRow
               key={p.account}
               className="border-t"
               data-person={p.account}
               data-state={p.confirmed ? "confirmed" : "to_read"}
             >
-              <td className="py-1 pr-2">
+              <TableCell className="py-1 pr-2">
                 <span className="font-medium">{p.name}</span>
                 <span className="block text-xs text-muted-foreground">{p.email}</span>
-              </td>
-              <td className="py-1 pr-2">
+              </TableCell>
+              <TableCell className="py-1 pr-2">
                 {p.confirmed
                   ? `Yes, on ${dayWords(p.confirmed.confirmedAt, locale)}`
                   : `Not yet${p.since ? `: to read since ${dayWords(p.since, locale)}` : ""}${
@@ -103,11 +113,11 @@ function People({ status, locale }: { status: ProcedureStatus; locale?: string }
                         ? ` (last confirmed version ${p.lastConfirmed.version} on ${dayWords(p.lastConfirmed.confirmedAt, locale)})`
                         : ""
                     }`}
-              </td>
-            </tr>
+              </TableCell>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }
@@ -160,7 +170,7 @@ export function ReadStatus({ knowledge, locale }: { knowledge: ReadStatusHooks; 
   if (all.error) return <Refused error={all.error} />;
   const procedures = all.data?.procedures ?? [];
   if (!procedures.length) {
-    return <p>No published procedure asks anyone to confirm it yet.</p>;
+    return <EmptyState title="No published procedure asks anyone to confirm it yet." />;
   }
   return (
     <div className="grid max-w-3xl gap-2">

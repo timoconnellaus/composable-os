@@ -41,9 +41,14 @@ import {
   weighed,
 } from "@composable-os/pack-programs/client";
 import { useEffect, useState } from "react";
+import { Alert, AlertDescription } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { ItemButton } from "../ui-item/item.tsx";
+import { Toggle } from "../ui-toggle/toggle.tsx";
+import { ToggleGroup, ToggleGroupItem } from "../ui-toggle-group/toggle-group.tsx";
 
 type Programs = Pick<ProgramsHooks, "useMarkSession" | "useSessionLog">;
 type Log = ReturnType<Programs["useSessionLog"]>["log"];
@@ -115,7 +120,7 @@ export function SessionView({
   }, [now, restUntil, onRestDone]);
 
   if (detail.isPending) return <p aria-busy="true">Loading the session…</p>;
-  if (detail.error || !detail.data) return <p role="alert">We could not load this session.</p>;
+  if (detail.error || !detail.data) return <FieldError>We could not load this session.</FieldError>;
   const { session, exercises } = detail.data;
   const plan = session.plan as unknown as Session | null;
   const byId = new Map(exercises.map((e) => [e.id, e]));
@@ -180,17 +185,16 @@ export function SessionView({
           <progress className="h-1.5 w-full" max={progress.planned || 1} value={progress.done} />
         </div>
         {waiting && state.failure ? (
-          <div
-            role="alert"
-            className="flex items-center gap-3 rounded-md border border-destructive p-3 text-sm"
-          >
-            <span>
-              {waiting === 1 ? "1 set is" : `${waiting} sets are`} not saved yet. {state.failure}
-            </span>
-            <Button size="sm" variant="outline" onClick={() => void log.flush()}>
-              Try now
-            </Button>
-          </div>
+          <Alert variant="destructive">
+            <AlertDescription className="flex items-center gap-3">
+              <span>
+                {waiting === 1 ? "1 set is" : `${waiting} sets are`} not saved yet. {state.failure}
+              </span>
+              <Button size="sm" variant="outline" onClick={() => void log.flush()}>
+                Try now
+              </Button>
+            </AlertDescription>
+          </Alert>
         ) : null}
         {restFor !== null ? (
           <div
@@ -247,17 +251,19 @@ export function SessionView({
           </section>
         ))}
         {finishing ? (
-          <div role="alert" className="grid gap-2 rounded-md border p-3 text-sm">
-            <p>Not ticked: {finishing}.</p>
-            <div className="flex gap-2">
-              <Button size="sm" onClick={() => void finish(true)}>
-                Finish anyway
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setFinishing(null)}>
-                Keep going
-              </Button>
-            </div>
-          </div>
+          <Alert>
+            <AlertDescription className="gap-2 text-foreground">
+              <p>Not ticked: {finishing}.</p>
+              <div className="flex gap-2">
+                <Button size="sm" onClick={() => void finish(true)}>
+                  Finish anyway
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setFinishing(null)}>
+                  Keep going
+                </Button>
+              </div>
+            </AlertDescription>
+          </Alert>
         ) : null}
         {said ? <p aria-live="polite">{said}</p> : null}
         <div className="flex gap-2">
@@ -316,21 +322,26 @@ function ItemToDo({
         </p>
       ))}
       {levels.length > 1 ? (
-        <fieldset className="flex flex-wrap gap-1" aria-label="The level you take">
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          size="sm"
+          spacing={1}
+          className="flex-wrap"
+          aria-label="The level you take"
+          value={level ? String(level.level) : ""}
+          onValueChange={(value) => {
+            // Pressing the level already taken leaves it taken.
+            if (value)
+              shared.log.dispatch({ type: "level", item: item.label, level: Number(value) });
+          }}
+        >
           {levels.map((l) => (
-            <Button
-              key={l.level}
-              size="sm"
-              variant={l.level === level?.level ? "default" : "outline"}
-              aria-pressed={l.level === level?.level}
-              onClick={() =>
-                shared.log.dispatch({ type: "level", item: item.label, level: l.level })
-              }
-            >
+            <ToggleGroupItem key={l.level} value={String(l.level)}>
               {levelLabel(l)}
-            </Button>
+            </ToggleGroupItem>
           ))}
-        </fieldset>
+        </ToggleGroup>
       ) : null}
       {level?.mode === "alternatives" ? (
         <p className="text-xs text-muted-foreground">Do one of these.</p>
@@ -372,15 +383,15 @@ function ExerciseToDo({
   );
   if (folded && !open) {
     return (
-      <button
-        type="button"
-        className="flex items-baseline justify-between text-left text-sm"
+      <ItemButton
+        variant="default"
+        className="items-baseline justify-between p-0"
         data-testid="exercise-folded"
         onClick={() => setOpen(true)}
       >
         <strong>✓ {name}</strong>
         <span className="text-muted-foreground">{prescription.sets.length} sets done</span>
-      </button>
+      </ItemButton>
     );
   }
   return (
@@ -501,45 +512,45 @@ function SetRow({
             {running ? `Stop ${secondsBetween(clock?.from ?? now, now)} s` : "Start"}
           </Button>
         ) : null}
-        <button
-          type="button"
-          aria-pressed={row.done}
+        <Toggle
+          variant="outline"
+          pressed={row.done}
           aria-label={`Set ${setNumber} done`}
-          className={`flex h-9 w-9 items-center justify-center rounded-md border-2 ${row.done ? "border-primary bg-primary text-primary-foreground" : "text-muted-foreground"}`}
+          className="border-2 text-muted-foreground data-[state=on]:border-primary data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
           // Before the field loses focus: the tick takes the number as typed.
           onPointerDown={(e) => e.preventDefault()}
-          onClick={() => {
+          onPressedChange={() => {
             if (!row.done) onTicked(target);
             log.dispatch({ type: "toggle", ...at });
           }}
         >
           ✓
-        </button>
+        </Toggle>
         <span className="text-muted-foreground">{describeSet(target)}</span>
       </div>
       {effortOpen ? (
-        <fieldset className="flex flex-wrap gap-1" aria-label={`Set ${setNumber} effort`}>
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          size="sm"
+          spacing={1}
+          className="flex-wrap"
+          aria-label={`Set ${setNumber} effort`}
+          value={row.rpe === null || row.rpe === undefined ? "" : String(row.rpe)}
+          onValueChange={(value) => {
+            // Pressing the effort already given takes it off.
+            log.dispatch({ type: "rpe", ...at, rpe: value ? Number(value) : null });
+            setEffortOpen(false);
+          }}
+        >
           {EFFORTS.map((e) => (
-            <Button
-              key={e}
-              size="sm"
-              variant={row.rpe === e ? "default" : "outline"}
-              aria-pressed={row.rpe === e}
-              onClick={() => {
-                log.dispatch({ type: "rpe", ...at, rpe: row.rpe === e ? null : e });
-                setEffortOpen(false);
-              }}
-            >
+            <ToggleGroupItem key={e} value={String(e)}>
               {e}
-            </Button>
+            </ToggleGroupItem>
           ))}
-        </fieldset>
+        </ToggleGroup>
       ) : null}
-      {row.error ? (
-        <span role="alert" className="text-destructive">
-          {row.error}
-        </span>
-      ) : null}
+      {row.error ? <FieldError>{row.error}</FieldError> : null}
     </li>
   );
 }

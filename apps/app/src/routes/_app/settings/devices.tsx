@@ -15,8 +15,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
+import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import {
   Select,
   SelectContent,
@@ -74,7 +74,7 @@ function DevicesPage() {
       {list.isLoading ? (
         <Skeleton className="h-32 w-full" />
       ) : list.isError ? (
-        <p className="text-sm text-destructive">{errorMessage(list.error)}</p>
+        <FieldError>{errorMessage(list.error)}</FieldError>
       ) : (
         <>
           {!list.data?.configured && (
@@ -155,9 +155,9 @@ function DeviceCard({ device }: { device: Device }) {
           </ul>
         )}
         {device.lockedUntil && (
-          <p className="text-destructive">
+          <FieldError>
             Locked after wrong codes until {formatDateTime(device.lockedUntil)}
-          </p>
+          </FieldError>
         )}
         {revoked && (
           <p className="text-muted-foreground">
@@ -198,8 +198,8 @@ function DeviceCard({ device }: { device: Device }) {
               );
             }}
           >
-            <div className="grid gap-1">
-              <Label htmlFor={`use-${device.id}`}>Use</Label>
+            <Field className="grid gap-1">
+              <FieldLabel htmlFor={`use-${device.id}`}>Use</FieldLabel>
               <Select value={use} onValueChange={(value) => setUseValue(value as typeof use)}>
                 <SelectTrigger id={`use-${device.id}`}>
                   <SelectValue />
@@ -210,17 +210,17 @@ function DeviceCard({ device }: { device: Device }) {
                   <SelectItem value="till">A till</SelectItem>
                 </SelectContent>
               </Select>
-            </div>
+            </Field>
             {use === "role" && (
-              <div className="grid gap-1">
-                <Label htmlFor={`role-${device.id}`}>Device role</Label>
+              <Field className="grid gap-1">
+                <FieldLabel htmlFor={`role-${device.id}`}>Device role</FieldLabel>
                 <Input
                   id={`role-${device.id}`}
                   placeholder="pack.role"
                   value={role}
                   onChange={(e) => setRole(e.target.value)}
                 />
-              </div>
+              </Field>
             )}
             <Button type="submit" size="sm" disabled={setUse.isPending}>
               Save
@@ -312,8 +312,8 @@ function EnrolDialog({ deskUrl, onClose }: { deskUrl: string | null; onClose: ()
           </div>
         ) : (
           <form onSubmit={submit} className="grid gap-3">
-            <div className="grid gap-1">
-              <Label htmlFor="device-name">Name</Label>
+            <Field className="grid gap-1">
+              <FieldLabel htmlFor="device-name">Name</FieldLabel>
               <Input
                 id="device-name"
                 placeholder="Front desk tablet"
@@ -321,10 +321,8 @@ function EnrolDialog({ deskUrl, onClose }: { deskUrl: string | null; onClose: ()
                 maxLength={80}
                 onChange={(e) => setName(e.target.value)}
               />
-            </div>
-            {!deskUrl && (
-              <p className="text-sm text-destructive">This deployment has no desk hostname.</p>
-            )}
+            </Field>
+            {!deskUrl && <FieldError>This deployment has no desk hostname.</FieldError>}
             <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose}>
                 Cancel

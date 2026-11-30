@@ -8,6 +8,7 @@
 // swapped in silently: the page says who changed it and offers to load it.
 
 import type { CoreOutput } from "@composable-os/core";
+import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,8 +23,8 @@ import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
+import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import { Label } from "@composable-os/ui/components/label";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import {
   Select,
@@ -201,32 +202,30 @@ function WorkingCopy({
           {formatDateTime(doc.draft.updatedAt)} by {savedBy(doc.draft)}.
         </p>
         {changedElsewhere && (
-          <div
-            className="flex flex-wrap items-center gap-2 rounded-md border border-amber-500 p-2 text-sm"
-            role="alert"
-            data-testid="draft-changed"
-          >
-            The working copy was changed by {savedBy(doc.draft)} at{" "}
-            {formatDateTime(doc.draft.updatedAt)}, after you opened it. You are still looking at the
-            copy you opened.
-            <Button size="sm" variant="outline" onClick={loadNewest}>
-              {dirty ? "Discard my edits and load it" : "Load the newest copy"}
-            </Button>
-          </div>
+          <Alert variant="warning" data-testid="draft-changed">
+            <AlertDescription className="flex flex-wrap items-center gap-2">
+              The working copy was changed by {savedBy(doc.draft)} at{" "}
+              {formatDateTime(doc.draft.updatedAt)}, after you opened it. You are still looking at
+              the copy you opened.
+              <Button size="sm" variant="outline" onClick={loadNewest}>
+                {dirty ? "Discard my edits and load it" : "Load the newest copy"}
+              </Button>
+            </AlertDescription>
+          </Alert>
         )}
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="grid gap-1">
-          <Label htmlFor="draft-title">Title</Label>
+        <Field className="grid gap-1">
+          <FieldLabel htmlFor="draft-title">Title</FieldLabel>
           <Input
             id="draft-title"
             value={draft.title}
             maxLength={200}
             onChange={(e) => set("title", e.target.value)}
           />
-        </div>
-        <div className="grid gap-1">
-          <Label htmlFor="draft-body">The document</Label>
+        </Field>
+        <Field className="grid gap-1">
+          <FieldLabel htmlFor="draft-body">The document</FieldLabel>
           <p className="text-muted-foreground text-xs">
             No pictures. A link must show its own address, and a linked page is not part of what a
             person agrees to.
@@ -239,16 +238,16 @@ function WorkingCopy({
               onChange={(v) => set("body", v)}
             />
           </div>
-        </div>
-        <div className="grid gap-1">
-          <Label htmlFor="draft-tick">The words beside the box</Label>
+        </Field>
+        <Field className="grid gap-1">
+          <FieldLabel htmlFor="draft-tick">The words beside the box</FieldLabel>
           <Input
             id="draft-tick"
             value={draft.tickLabel ?? ""}
             maxLength={500}
             onChange={(e) => set("tickLabel", e.target.value)}
           />
-        </div>
+        </Field>
         <Choice
           id="draft-how"
           label="How a person agrees"
@@ -300,8 +299,8 @@ function Choice({
   onChange: (value: string) => void;
 }) {
   return (
-    <div className="grid gap-1">
-      <Label htmlFor={id}>{label}</Label>
+    <Field className="grid gap-1">
+      <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Select value={value} onValueChange={onChange}>
         <SelectTrigger id={id} className="w-full sm:w-96">
           <SelectValue />
@@ -314,7 +313,7 @@ function Choice({
           ))}
         </SelectContent>
       </Select>
-    </div>
+    </Field>
   );
 }
 
@@ -343,13 +342,13 @@ function Questions({
             maxLength={500}
             onChange={(e) => update(i, { text: e.target.value })}
           />
-          <Label className="flex items-center gap-1 text-sm">
+          <FieldLabel className="flex items-center gap-1 text-sm">
             <Checkbox
               checked={q.noteOnYes}
               onCheckedChange={(c) => update(i, { noteOnYes: c === true })}
             />
             A yes asks for a note
-          </Label>
+          </FieldLabel>
           <Button
             variant="ghost"
             size="icon"
@@ -373,18 +372,18 @@ function Questions({
       >
         <PlusIcon className="size-4" /> Add a question
       </Button>
-      <div className="grid gap-1 pt-2">
-        <Label htmlFor="draft-ask-again">Ask again after (months; empty for never)</Label>
+      <Field className="grid gap-1 pt-2">
+        <FieldLabel htmlFor="draft-ask-again">Ask again after (months; empty for never)</FieldLabel>
         <Input
           id="draft-ask-again"
           type="number"
           min={1}
           max={120}
-          className="w-32"
+          className="max-w-32"
           value={askAgainMonths ?? ""}
           onChange={(e) => onAskAgain(e.target.value ? Number(e.target.value) : null)}
         />
-      </div>
+      </Field>
     </fieldset>
   );
 }
@@ -475,13 +474,13 @@ function Publish({
                 onValueChange={(v) => setChange(v as "small" | "agree_again")}
                 aria-label="What kind of change"
               >
-                <Label className="flex items-center gap-2">
+                <FieldLabel className="flex items-center gap-2">
                   <RadioGroupItem value="small" /> Small change: earlier agreements still count
-                </Label>
-                <Label className="flex items-center gap-2">
+                </FieldLabel>
+                <FieldLabel className="flex items-center gap-2">
                   <RadioGroupItem value="agree_again" /> Everyone agrees again before their next
                   booking or purchase
-                </Label>
+                </FieldLabel>
                 {change === "agree_again" && (
                   <p className="text-muted-foreground text-sm" data-testid="asks-again">
                     This asks {p.asksAgain} {p.asksAgain === 1 ? "person" : "people"} who agreed to
@@ -490,16 +489,16 @@ function Publish({
                 )}
               </RadioGroup>
             )}
-            <div className="grid gap-1">
-              <Label htmlFor="publish-when">Takes effect (empty: now)</Label>
+            <Field className="grid gap-1">
+              <FieldLabel htmlFor="publish-when">Takes effect (empty: now)</FieldLabel>
               <Input
                 id="publish-when"
                 type="datetime-local"
-                className="w-64"
+                className="max-w-64"
                 value={when}
                 onChange={(e) => setWhen(e.target.value)}
               />
-            </div>
+            </Field>
             {blocked && (
               <p className="text-sm text-amber-700" role="note" data-testid="publish-blocked">
                 {blocked}
@@ -523,15 +522,13 @@ function Publish({
             </AlertDialogDescription>
           </AlertDialogHeader>
           {reviewing && shownRev !== null && reviewing.draftRev !== shownRev && (
-            <p
-              className="rounded-md border border-amber-500 p-2 text-sm"
-              role="alert"
-              data-testid="snapshot-differs"
-            >
-              This is not the copy the editor is showing: it was saved again by{" "}
-              {savedBy(reviewing.snapshot)} at {formatDateTime(reviewing.snapshot.updatedAt)}. Read
-              it below before publishing.
-            </p>
+            <Alert variant="warning" data-testid="snapshot-differs">
+              <AlertDescription>
+                This is not the copy the editor is showing: it was saved again by{" "}
+                {savedBy(reviewing.snapshot)} at {formatDateTime(reviewing.snapshot.updatedAt)}.
+                Read it below before publishing.
+              </AlertDescription>
+            </Alert>
           )}
           {reviewing && <Snapshot preview={reviewing} />}
           <AlertDialogFooter>
@@ -645,7 +642,7 @@ function Points({ doc }: { doc: Doc }) {
           <p className="text-muted-foreground text-sm">No installed pack marks a place yet.</p>
         )}
         {items.map((point) => (
-          <Label key={point.point} className="flex items-center gap-2">
+          <FieldLabel key={point.point} className="flex items-center gap-2">
             <Checkbox
               checked={doc.points.includes(point.point)}
               disabled={doc.state !== "live" || attach.isPending || detach.isPending}
@@ -655,7 +652,7 @@ function Points({ doc }: { doc: Doc }) {
             {point.suggests.includes(doc.kind) && (
               <span className="text-muted-foreground text-xs">(suggested)</span>
             )}
-          </Label>
+          </FieldLabel>
         ))}
         {items
           .filter((point) => !point.inlineStep)

@@ -2,8 +2,10 @@
 // and a run's detail: trigger and record, steps with timings, operations and logs, its waiting,
 // review or failed state, the change set it is waiting on, and Retry / Replay / Cancel.
 import type { RunOperationRecord, RunStepRecord } from "@composable-os/core";
+import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
+import { FieldError } from "@composable-os/ui/components/field";
 import {
   Select,
   SelectContent,
@@ -12,6 +14,7 @@ import {
   SelectValue,
 } from "@composable-os/ui/components/select";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { Toggle } from "@composable-os/ui/components/toggle";
 import { cn } from "@composable-os/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
 import { ChevronLeftIcon, PlayIcon, RotateCcwIcon, SquareIcon, WorkflowIcon } from "lucide-react";
@@ -75,14 +78,9 @@ function RunsList({
             ))}
           </SelectContent>
         </Select>
-        <Button
-          variant={tests ? "secondary" : "outline"}
-          size="sm"
-          aria-pressed={tests}
-          onClick={() => setTests(!tests)}
-        >
+        <Toggle variant="outline" size="sm" pressed={tests} onPressedChange={setTests}>
           Include test runs
-        </Button>
+        </Toggle>
       </div>
       {query.isPending ? (
         <div className="grid gap-2" aria-busy="true">
@@ -121,10 +119,12 @@ function RunsList({
 
 function RunRow({ run, onOpen }: { run: RunData; onOpen: () => void }) {
   return (
-    <button
+    <Button
+      variant="ghost"
+      size="inline"
       type="button"
       onClick={onOpen}
-      className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left text-sm hover:bg-muted/50"
+      className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left text-sm hover:bg-muted/50 h-auto justify-start whitespace-normal font-normal"
     >
       <span className="min-w-0 flex-1 truncate font-medium">{runLabel(run)}</span>
       {run.test && <Badge variant="outline">Test</Badge>}
@@ -133,7 +133,7 @@ function RunRow({ run, onOpen }: { run: RunData; onOpen: () => void }) {
       <span className="w-20 text-right text-muted-foreground" title={formatDateTime(run.startedAt)}>
         {compactRelative(run.startedAt)}
       </span>
-    </button>
+    </Button>
   );
 }
 
@@ -276,13 +276,15 @@ export function RunDetail({
             <>
               <dt className="text-muted-foreground">{run.retryOf ? "Retry of" : "Replay of"}</dt>
               <dd>
-                <button
+                <Button
+                  variant="link"
+                  size="inline"
                   type="button"
                   className="font-mono text-xs underline"
                   onClick={() => onOpenRun((run.retryOf ?? run.replayOf) as string)}
                 >
                   {run.retryOf ?? run.replayOf}
-                </button>
+                </Button>
               </dd>
             </>
           )}
@@ -305,12 +307,9 @@ export function RunDetail({
           </div>
         )}
         {failure && (
-          <p
-            className="rounded-md bg-destructive/5 px-3 py-2 text-sm text-destructive"
-            role="alert"
-          >
-            {failure}
-          </p>
+          <Alert variant="destructive">
+            <AlertDescription>{failure}</AlertDescription>
+          </Alert>
         )}
         <div className="flex flex-wrap gap-2">
           {run.status === "failed" && (
@@ -386,9 +385,9 @@ function StepItem({ index, step }: { index: number; step: RunStepRecord }) {
         </p>
       )}
       {step.error && (
-        <p className="text-destructive">
+        <FieldError>
           {step.error.code}: {step.error.message}
-        </p>
+        </FieldError>
       )}
       {step.operations.length > 0 && (
         <ul className="grid gap-1" aria-label="Operations">

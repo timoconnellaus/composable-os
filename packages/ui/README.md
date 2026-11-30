@@ -19,11 +19,14 @@ What a screen is built from, and the hand-written element each replaces:
 | `input`, `textarea` | `<input>`, `<input type="date">`, `<textarea>` |
 | `checkbox`, `radio-group`, `switch` | `<input type="checkbox">`, `<input type="radio">` |
 | `button` (`variant="link"`, `ghost`, `size="icon"`) | `<button>` |
-| `table` | `<table>` |
+| `table` (`scroll={false}`, ours, in a scroller of its own) | `<table>` |
 | `field` (`Field`, `FieldLabel`, `FieldDescription`, `FieldError`) | a label, its control and its error line in a `div` |
 | `toggle-group` (`type="single"` or `"multiple"`), `toggle` | a row of buttons whose variant follows what is chosen |
-| `item` (`asChild` for a row that is a link or a button) | a bordered `<li>` or a `<button>` row |
-| `empty` | a "No … yet" line |
+| `alert` (`variant="destructive"`, or `"warning"`, ours) | a bordered `role="alert"` box: a refusal or a notice with actions |
+| `picker` (ours: several from a list of any length; a search beyond seven, U5) | a wall of toggling buttons |
+| `item` (`ItemButton`, ours, for a row that is pressed; `asChild` for a link) | a bordered `<li>` or a `<button>` row |
+| `empty-state` (ours, on `empty`: `title`, `description`, `icon`, `action`) | a "No … yet" line |
+| `button` `size="inline"` (ours) | a `<button>` styled as words in a sentence ("Try again") |
 | `badge`, `tabs`, `alert-dialog`, `skeleton`, `separator`, `card`, `label` | their hand-rolled versions |
 
 These components are also the web base layer a client app copies (`blocks/ui-*`, ADR 0424):
@@ -32,4 +35,7 @@ A block needs a component that is not there yet: add it here (or take it from sh
 `COMPONENTS` in `blocks/web-base.mjs`, run the generator, and add its preview
 (`apps/screens/previews/ui-<name>.tsx`). Never write a component in `blocks/ui-*`, and never
 hand-write in a screen an element one of these holds.
+
+The hooks a block may use are `src/hooks` (`useForgetOnLeave`: forget what was typed or shown when
+the page is left), written to one block, `ui-hooks`, from `HOOKS` in `blocks/web-base.mjs`.
 
