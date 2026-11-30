@@ -24,7 +24,7 @@ import { getObject } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
-import { parseGrants } from "../pack-roles.ts";
+import { packRoleKey, parseGrants } from "../pack-roles.ts";
 
 /** Statements a low-stock check queues per object it touched (at most). */
 export const LOW_STATEMENTS = 4;
@@ -180,8 +180,12 @@ export async function stockKeepers(
         // A fixed role's account is told only of what its role reads, with no limit on it
         // (today's records, the People it looks after): the notice names the record and its
         // numbers (the review of #422). A grant opens tools, never reads (ADR 0600).
-        const [extension, local] = u.pack_role.split(".");
-        const role = extension === object.extension ? manifest.roles?.[local ?? ""] : undefined;
+        // The role by its key (ADR 0990): the object's pack's part of it, whichever pack's
+        // spelling the account holds.
+        const local = packRoleKey(u.pack_role) ?? "";
+        const role = Object.hasOwn(manifest.roles ?? {}, local)
+          ? manifest.roles?.[local]
+          : undefined;
         const reads =
           (role?.read ?? []).includes(object.name) &&
           !Object.hasOwn(role?.today ?? {}, object.name) &&

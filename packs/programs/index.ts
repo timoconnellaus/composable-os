@@ -729,14 +729,15 @@ export default defineExtension({
   // The coach role (ADR 0889): a coach's own clients, in the app: their sessions and sets, logging
   // and marking for them, their history and progress. Only the People an active assignment names
   // them coach of; nothing else: no class sessions, no programs or the builder, no assigning, no
-  // people, no settings.
+  // people, no settings. One role with Bookings' coach (ADR 0990: the same key): with both
+  // installed, a coach holds both parts, each held to its own limits.
   roles: {
     coach: {
       label: "Coach",
       description:
-        "Sees the clients they coach (an active program naming them their coach): their " +
-        "sessions, sets, history and progress, and logs sets and marks sessions for them. " +
-        "Nothing else: no other clients, no class sessions, no programs, no assigning, no people.",
+        "Clients: sees the clients they coach (an active program naming them their coach), " +
+        "their sessions, sets, history and progress, and logs sets and marks sessions for " +
+        "them; no other clients, programs or assigning.",
       permissions: ["programs:coach"],
       read: ["programs.assignment", "programs.session"],
       looksAfter: {

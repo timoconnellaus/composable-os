@@ -101281,7 +101281,7 @@
     },
     {
       "name": "user.packRoles",
-      "description": "List the fixed staff roles the installed packs declare that an admin can give to a staff account (for example Ticketing's door role: check tickets in and read events, ticket types and tickets, nothing else), with what each holds. Read-only.",
+      "description": "List the fixed staff roles the installed packs declare that an admin can give to a staff account (for example Ticketing's door role: check tickets in and read events, ticket types and tickets, nothing else), with what each holds. A role several packs declare (the coach: Bookings' class list and Programs' clients) is listed once, with every pack giving it. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -101319,6 +101319,12 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "packs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 }
               },
               "required": [
@@ -101326,7 +101332,8 @@
                 "label",
                 "description",
                 "permissions",
-                "read"
+                "read",
+                "packs"
               ],
               "additionalProperties": false
             }

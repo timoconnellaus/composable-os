@@ -790,10 +790,19 @@ export interface ToolSpec<In extends z.ZodType = z.ZodType, Out extends z.ZodTyp
  * nothing else: no other records, no settings, no other operation. The door role of Ticketing:
  * `{ permissions: ["ticketing:checkin"], read: ["ticketing.event", ...] }`. Only shipped
  * extensions and an org's own may declare one.
+ *
+ * Its key in `roles` names it (ADR 0990): extensions declaring a role under the same key declare
+ * parts of one role (Bookings' and Programs' `coach`), whose holder gets every installed part, each
+ * part's limits holding on its own extension's tools. They must give it the same label, and two
+ * different keys never share a label (the release's test).
  */
 export interface RoleSpec {
   label: string;
-  /** What the role is for, shown to the admin who gives it. */
+  /**
+   * What the role is for, shown to the admin who gives it. With other packs declaring the same
+   * key, the parts' descriptions are shown together in pack order: word it as a part ("Classes:
+   * …").
+   */
   description: string;
   /** Permissions of this extension's tools (`<id>:<word>`) the role holds. */
   permissions: readonly string[];

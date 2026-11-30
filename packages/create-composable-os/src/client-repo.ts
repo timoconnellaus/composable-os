@@ -300,7 +300,21 @@ export async function generateClients(
     }
     for (const entry of roles) {
       const { role: name, grants } = mobileRole(entry);
-      const role = declared.find((r) => r.name === name);
+      const named = declared.find((r) => r.name === name);
+      // One role per key (ADR 0990): the product's other packs declaring the same key (Programs'
+      // coach beside Bookings') add their operations and reads to its client, as the host adds
+      // them up for the account.
+      const key = (n: string) => n.slice(n.indexOf(".") + 1);
+      const parts = named
+        ? declared.filter(
+            (r) => r === named || (key(r.name) === key(name) && product.packs.includes(r.pack)),
+          )
+        : [];
+      const role = named && {
+        ...named,
+        read: [...new Set(parts.flatMap((r) => r.read))].sort(),
+        operations: [...new Set(parts.flatMap((r) => r.operations))].sort(),
+      };
       if (!role) {
         throw new CliError(
           `The release has no pack role ${name}. Its roles: ${declared.map((r) => r.name).join(", ") || "none"}.`,
