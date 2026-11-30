@@ -74,7 +74,7 @@ and activity links by record.
 - **Settings** (Settings → Extensions): Default pipeline (by name or id; "New business"), used
   when a deal is created without a pipeline or stage.
 - **Dashboards** (read-only, copyable; ADR 0103):
-  - **Sales overview**, the default Home: won (vs the previous period), win rate, average deal
+  - **Sales overview**: won (vs the previous period), win rate, average deal
     size, open pipeline, open pipeline by stage, weighted forecast by close month (value ×
     probability), open pipeline by owner, won by month. Filters: Closed (date range, default this
     quarter) and Owner.

@@ -84,7 +84,7 @@ test("people as a gallery", async ({ page }) => {
 test("the Overview renders, follows its filters and clicks through", { tag: "@phone" }, async ({
   page,
 }) => {
-  // With Deals installed, Home is Sales overview (deals.spec.ts); the Overview is a dashboard.
+  // `/` is Today (today.spec.ts); the Overview is a dashboard like any other.
   await open(page, "/dashboards/dsh_overview");
   await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
   const kpi = page.getByTestId("widget-people-added");

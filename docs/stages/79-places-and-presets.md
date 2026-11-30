@@ -218,7 +218,7 @@ Spec agreed (owner, 2026-11-30). Each build step changes its own line here (CONT
 
 - **Step 7** — not built — needs: step 5 — Search over places
 
-- **Step 8** — not built — Today as the first screen
+- **Step 8** — in progress — branch `timoconnellaus/stage-79-step-8-today` — Today as the first screen
 
 - **Step 9** — not built — needs: step 3 — Named record tabs, host
 
