@@ -1,0 +1,82 @@
+# Screen standards
+
+What a finished screen has. The [UI rules](ui-rules.md) judge what is on a screen; these say what
+must be there. They were agreed with the owner on 2026-11-30, after the first client's staff app
+went to staging with screens that broke few rules and still lacked most of what their job needs
+(an exercise's form without four of its fields, no filters, nothing showing where an exercise is
+used).
+
+- **Every screen is one of five kinds.** A screen made of two (a library with its editor) meets
+  both standards.
+- **A PR that adds or changes a screen names its kind** and meets every line of that kind's
+  standard, or says which line it leaves out and why, and the owner agrees. A line marked "where it
+  applies" is left out without asking when it plainly does not apply, and the PR says so.
+- **A finding about a screen cites the line it misses** ("misses L2"), as a finding against a UI
+  rule cites the rule.
+- **Every screen is built from the shared parts.** No screen hand-writes an element or a pattern a
+  shared part holds (a select, a labelled field, an error line, an empty state); when the part is
+  missing, adding it to the shared set is part of the work.
+- **Before a place is built or rebuilt,** its screens get a short "what good looks like", written
+  from these standards and agreed with the owner.
+
+## 1. A library: things you keep and pick from
+
+The exercise bank, shop items, courses, procedures, forms, equipment, membership plans.
+
+- **L1.** Search, and a filter for every attribute people choose by, with counts.
+- **L2.** Each row shows enough to pick the right one without opening it, with a picture or
+  thumbnail where the thing has one.
+- **L3.** The list stays put while one is open, beside it or on its own page.
+- **L4.** Add, duplicate and archive. Never a plain delete of something other records use.
+- **L5.** Each one shows where it is used, so an edit or an archive is safe.
+- **L6.** An empty library says what it is for and offers the first one, or a starter set.
+- **L7.** Where it applies: bring many in at once, change many at once, and merge two that are the
+  same.
+
+## 2. An editor: making or changing one thing
+
+An exercise, a program, a course, a form's questions, an event.
+
+- **E1.** Every field the record has is on the form, or the pack names it as deliberately left out.
+- **E2.** Required fields are marked, and a disabled Save says what is missing.
+- **E3.** Pictures and video are added and seen in place, not as a pasted link.
+- **E4.** Related things are picked by search, never from a wall of buttons (U5).
+- **E5.** It is clear whether changes are saved, and leaving with unsaved changes asks first.
+- **E6.** Where customers see the thing: a preview of what they will see, and draft and published
+  as different states.
+
+## 3. A day's-work screen: what staff do during the day
+
+Today, a class list, booking someone in, orders to send, the roster, faults to fix.
+
+- **D1.** Opens on now: today, this week, what is waiting.
+- **D2.** The common action is one tap, with undo (U20).
+- **D3.** Shows what is left to do and what is done, with a count.
+- **D4.** Works on a phone, one-handed, with 44px targets (U10).
+- **D5.** Every action the pack supports for this work has a button here.
+- **D6.** Where two people work the same list at once: it updates when someone else changes it.
+
+## 4. A record page: one member, one class, one order
+
+- **R1.** A header that says who or what this is, and its state, at a glance.
+- **R2.** A few tabs, each a question (U26); the first answers what people most often come to find.
+- **R3.** The actions for this record in one place, the common one first.
+- **R4.** What happened to it, and who did it.
+- **R5.** Related records are named and linked, never shown as ids (U14).
+
+## 5. A set-up page: what the business offers and its rules
+
+Class types, ticket types, booking rules, the pay period.
+
+- **S1.** In Settings → Your business, under the place it is about (U25).
+- **S2.** Each setting says what it changes, in the business's words, with a sensible default (U22).
+- **S3.** A change that affects customers or money says what will happen before it is saved (U11).
+- **S4.** Reached by a link from the day's-work screen it governs.
+
+## Example: the exercise bank
+
+A library with an editor. On 2026-11-30 it missed L1 (no filters, though an exercise has a theme, a
+level, equipment and body areas), L2 (no thumbnail), L3 (the form opens above the list), L4 (no
+duplicate or archive), L5, L6 (an empty bank said "No exercise matches."), E1 (four fields not on
+the form), E2, E3 (a pasted link), E4 (every other exercise as a button) and E6 (no preview of what
+a member sees).

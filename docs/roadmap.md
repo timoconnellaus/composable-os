@@ -235,3 +235,13 @@ Named so they are not forgotten, not staged:
 - **Skills** for starting a client app, adding a pack, building a screen and migrating a system
   (the first two arrive with stage 24).
 - **The Composable OS site's own content** beyond what stage 20 writes.
+
+## Stage 79: places and presets
+
+How a business sees the admin: a short menu of places in its own words, a preset per kind of
+business holding the structure in code, a few named tabs on a record page, and Settings grouped by
+the same places ([ADR 1000](adr/1000-places-and-presets-how-a-business-sees-the-admin.md)).
+
+| # | Stage | Scope | Status |
+| --- | --- | --- | --- |
+| 79 | Places and presets | A place key on what a pack offers; the `gym` and `crm` presets and their build check; `COS_PRESET`; `places.mine`; the sidebar, search, Today, named record tabs, Settings in three sections and the coach's menu from it ([spec](stages/79-places-and-presets.md)) | spec agreed (owner, 2026-11-30); not built |

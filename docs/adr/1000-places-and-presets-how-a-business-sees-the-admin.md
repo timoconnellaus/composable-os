@@ -1,0 +1,124 @@
+# ADR 1000: Places and presets, how a business sees the admin
+
+Status: accepted, 2026-11-30 (the owner's decisions in that day's interview on the first client's
+staff app; the plan is `.kim/plans/2026-11-30-ghetto-staff-app-the-mental-model-for-the-menu-and-screens.md`
+and the mockups are beside it in `.kim/mockups/`). **Not built.** Builds on ADRs
+[0100](0100-stage-behaviour-and-object-contract-additions.md) (`navigation` on an object),
+[0660](0660-pack-screens-in-the-admin.md) (pack screens and `nav.group`) and
+[0980](0980-general-and-domain-packs.md) (general packs; wording is configuration). Amends 0100
+and 0660, each with a dated note when this is built. Changes UI rules U1, U14 and U15 and adds U26
+(`docs/ui-rules.md`).
+
+## Context
+
+The first client's staff app went to staging on 2026-11-29 with 12 packs. An admin's sidebar had
+67 entries in 9 blocks, about three screens tall on a laptop and four on a phone:
+
+- 15 core entries, the CRM's (Organisations, Suggested contacts, Duplicates), not a gym's;
+- 30 under a heading "Extensions", one per object a pack declares, because an object's
+  `navigation` defaults to `main` (ADR 0100);
+- 20 pack screens under six headings each pack named for itself (`nav.group`, ADR 0660);
+- Settings and System status.
+
+A person's page had 18 tabs, two of them "Memberships". Settings was 28 cards and 13 set-up lists
+with no grouping, and a pack's own settings were edited only under Settings → Extensions. Search
+did not find pack screens.
+
+The UI rules agreed the same day (U1 menus follow jobs, U2 one way in, U3 each role sees its own
+menu, U14 never show the machinery, U15, U25) already said what was wrong. Nothing decided the menu
+as a whole: it was the sum of what each pack declared, and a pack had no way to fit into anything
+larger.
+
+## Decision
+
+**1. The menu lists places.** A place is what a person at this business goes to find, in the
+business's words (Today, Classes, Members). A list of one kind of record is a tab or a link inside
+its place, never a menu entry. Set-up lives in Settings. The machinery lives in Settings →
+Platform, for admins.
+
+**2. A preset per kind of business, in code.** A preset says which places a kind of business has,
+what each holds (which pack screens and which lists, as tabs), their order, and which role sees
+which. It is a typed file in the repository, shipped in the Worker, checked at build against the
+screens and objects of every pack the release carries, and tested. A place whose packs a client has
+not installed is left out of that client's menu. `gym` is the first. A client picks its preset
+with one setting when it is added (stage 78 step 9 already plans this for wording).
+
+**3. Words are per client, structure is not.** A client's own words ("Members" for People) are
+stored in its database (ADR 0980 decision 5). A label is a string and cannot drift. The structure
+is not stored per client.
+
+**4. A pack offers and suggests.** A pack declares its screens and lists under neutral names and
+suggests a default place for each, so a client with no preset still gets a sensible menu. A pack
+no longer names a menu section of its own, and an object no longer enters the menu by default.
+
+**5. The platform owns the rules, not the places:** no list of a record type in the menu, one way
+in, a role's menu holds only what that role uses, set-up in Settings, machinery in Platform. Search
+finds every place, tab and screen, and each by the name it had before.
+
+**6. A record page follows the same model** (U26): a few tabs, each a question about the record. A
+pack puts its list into a named tab rather than adding a tab of its own.
+
+**7. Settings has three sections:** Your business (grouped like the menu, holding each pack's
+set-up lists and its settings), People and access, and Platform. A person's own preferences
+(notifications, the assistant's memory and voice, routines, theme) are in the account menu.
+"Extensions" is "Installed features", in Platform only.
+
+**8. The menu is flat for now.** Grouping places under areas of the business (Sales, Marketing,
+Team) was drawn for a menu of 22 entries and left out, to refine later. A preset's format allows
+groups with headings, so adding areas needs no further platform work.
+
+### The gym preset
+
+An owner (admin), in this order:
+
+| Place | Holds |
+|---|---|
+| Today | What is on, tasks, what waits for you (approvals), today's checklists. The first screen |
+| Classes | The timetable, appointments, bookings; a class's list and ticking who came; booking someone in |
+| Members | Everyone, memberships, passes, and one "To review" tab (suggested contacts, duplicates), recent activity |
+| Programs | Programs, the exercise bank, who has what |
+| Courses | Courses, bundles, students |
+| Events | Events, tickets |
+| Shop | To send, items, stock, suppliers (the organisations list) |
+| Inbox | As now |
+| Payments | Orders, recurring payments, overdue |
+| Team | Roster, time off, pay, procedures |
+| Equipment | Equipment, faults |
+| Website | Posts, help pages, forms, answers |
+| Reports | The dashboards |
+| Settings | Decision 7 |
+
+A coach: Today, Classes, Members, Programs, My shifts, To read. The first client has no staffed
+front desk, so the preset has no front-desk menu; the coach taking a class books people in and
+ticks who came. Rostered staff and door staff keep the small shell of ADR 0660, with the same
+names.
+
+The Assistant leaves the menu (the "Ask AI" button opens it on every page). Trash and Automations
+go to Settings → Platform. Home becomes Today (ADR 0874's operations, which no screen shows yet).
+
+## Considered and rejected
+
+- **One standard set of places for every business.** A general pack sits differently in different
+  kinds of business: Bookings is "Classes" in a gym and "Appointments", the centre of the app, in
+  a clinic. Places are a business's words and cannot live in the platform or in a general pack.
+- **Each client's whole menu in its database.** It buys changing a menu without a release, which
+  nobody needs: a menu is written at set-up. It costs drift (a stored menu names pack screens, and
+  a renamed screen breaks every client's silently), the loss of the build check and of review, and
+  an operation, validation and migrations that code does not need.
+- **Each business arranges its menu by hand in the app.** Later, if a client asks (as ADR 0660
+  already said).
+- **Areas as separate workspaces to switch between.** An owner moves between classes, members and
+  payments all day, and a switcher hides half the menu.
+
+## Consequences
+
+- A business no preset fits needs a new preset and a release. Presets are in the public
+  repository and are named for a kind of business, never for a client.
+- The platform work comes first: the preset and its build check, a pack's suggested place for a
+  screen and for a list, a named tab on a record page that packs add to, a pack's settings shown
+  under Your business, and search over places and screens. Then the gym preset, then each screen.
+- Stage 78 step 9 (per-client wording and presets) and this share the preset and the setting that
+  picks it, and are built together.
+- The CRM product needs a preset of its own (`crm`), which keeps Organisations as a place.
+- Every finding about a screen against this ADR cites the rule it breaks (U1, U2, U3, U14, U15,
+  U25, U26).

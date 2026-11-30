@@ -76,6 +76,11 @@ extension code is never acceptable (ADR 0405).
 - **Web and native share logic, not screens.**
 - **Screens follow [`docs/ui-rules.md`](docs/ui-rules.md).** A PR that adds or changes a screen names
   the rules it applies; a finding no rule covers adds a rule, with the owner's agreement.
+- **Screens meet [`docs/screen-standards.md`](docs/screen-standards.md).** Every screen is one of five
+  kinds (library, editor, day's-work screen, record page, set-up page); a PR that adds or changes a
+  screen names its kind and meets that kind's standard, or says which line it leaves out and why.
+  Screens are built from the shared parts: never hand-write an element or pattern a shared part
+  holds; add the part when it is missing.
 - Vendored code (see `UPSTREAMS.md`) is edited deliberately. Note local changes in `UPSTREAMS.md`.
 
 ## The site

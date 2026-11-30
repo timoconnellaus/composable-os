@@ -98,6 +98,7 @@ here is what made parallel PRs conflict.
 | CF | 1510–1529 | 0970–0979 | Stage 77, An organisation's own admin screens (spec `docs/stages/77-admin-screens.md`, `docs/stage-77-admin-screens`): regions, the screen record, custom blocks run on the host, edit mode, the admin as a version; each step's numbers are in its Status | specced |
 | CG | 1530–1549 | 0980–0989 | Stage 78, General packs (spec `docs/stages/78-general-packs.md`, `feat/stage-78-general-packs`, issue #545): the two tiers of packs, the class type moved into Bookings; each step's numbers are in its Status | specced |
 | CH | 1550–1569 | 0990–0999 | One coach role (`fix/combined-pack-roles`): a pack role named by its key, packs adding parts to it; migration 1550, ADR 0990. The host's built-in mail on a host of many clients (`feat/fleet-builtin-host-mail`): ADR 0991, no migration | in flight |
+| CI | 1570–1589 | 1000–1009 | Stage 79, Places and presets (spec `docs/stages/79-places-and-presets.md`, `timoconnellaus/ghetto-app-ux-sidebar`): how a business sees the admin, the gym preset, named record tabs, Settings in three sections; ADR 1000 written; each step's numbers are in its Status | specced |
 
 **`core_write_guard` remakes come in order.** Each kind added drops and recreates the table and its
 trigger, carrying every earlier kind. Stage 44 step 2's remake (migration 0851, kind `agreements`)
