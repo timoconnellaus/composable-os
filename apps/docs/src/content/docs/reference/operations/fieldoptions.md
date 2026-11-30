@@ -6,6 +6,51 @@ sidebar:
 editUrl: false
 ---
 
+## fieldOptions.add
+
+Add one option to an editable select field (admins), from the field's picker: give its label; its value is made from the label as Settings makes it. Appends to the stored list, so others' edits stay. If an option with that value or label is there already, nothing is written and that option is returned (added false). Pick it on the record with record.update.
+
+|  |  |
+| --- | --- |
+| Permission | `extensions:manage` |
+| Risk | `write` |
+| Audiences | `staff` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 80 |   |
+| `field` | string | yes | min length 1, max length 80 |   |
+| `label` | string | yes | min length 1, max length 100 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes |   |   |
+| `objectLabel` | string | yes |   |   |
+| `field` | string | yes |   |   |
+| `label` | string | yes |   |   |
+| `extension` | string or null | yes |   |   |
+| `options` | array of object | yes |   |   |
+| `options[].value` | string | yes | min length 1, max length 100 |   |
+| `options[].label` | string | yes | min length 1, max length 100 |   |
+| `options[].color` | string |   | max length 20 |   |
+| `options[].fixed` | boolean | yes |   |   |
+| `defaults` | array of object | yes |   |   |
+| `defaults[].value` | string | yes | min length 1, max length 100 |   |
+| `defaults[].label` | string | yes | min length 1, max length 100 |   |
+| `defaults[].color` | string |   | max length 20 |   |
+| `defaults[].fixed` | boolean | yes |   |   |
+| `edited` | boolean | yes |   |   |
+| `option` | object | yes |   |   |
+| `option.value` | string | yes | min length 1, max length 100 |   |
+| `option.label` | string | yes | min length 1, max length 100 |   |
+| `option.color` | string |   | max length 20 |   |
+| `option.fixed` | boolean | yes |   |   |
+| `added` | boolean | yes |   |   |
+
 ## fieldOptions.list
 
 List the select fields whose options admins can edit (declared by extensions with editableOptions, such as a lead's status and source): the options in use and the declared defaults. Fixed options cannot be removed. Read-only.

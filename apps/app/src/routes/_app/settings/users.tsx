@@ -115,6 +115,20 @@ function UsersPage() {
   );
 }
 
+/**
+ * The listed role a stored pack role is (ADR 0990): by its key, whichever pack's spelling the
+ * account holds (`programs.coach` is the one Coach, listed as `bookings.coach` while Bookings is
+ * installed).
+ */
+function listedPackRole<T extends { name: string }>(
+  roles: readonly T[],
+  name: string | null | undefined,
+): T | undefined {
+  if (!name) return undefined;
+  const key = (n: string) => n.slice(n.indexOf(".") + 1);
+  return roles.find((r) => key(r.name) === key(name));
+}
+
 /** The pack roles and grantable permissions an admin can choose from. */
 function useAccessChoices() {
   const packRoles = useOp("user.packRoles", {});
@@ -267,8 +281,8 @@ function InviteCard() {
           </div>
           {packRole !== NONE && (
             <p className="text-xs text-muted-foreground">
-              {packRoles.find((r) => r.name === packRole)?.description} This, and what you tick
-              below, is all the account may do.
+              {listedPackRole(packRoles, packRole)?.description} This, and what you tick below, is
+              all the account may do.
             </p>
           )}
           <PermissionChecks
@@ -293,6 +307,7 @@ function InviteCard() {
 
 function PendingInvites() {
   const invites = useOp("user.invites", {});
+  const { packRoles } = useAccessChoices();
   const revoke = useOpMutation("user.revokeInvite", { invalidates: ["user.invites"] });
   if (invites.isPending) return <Skeleton className="h-16" />;
   if (invites.isError) {
@@ -324,7 +339,11 @@ function PendingInvites() {
                   : `Expires ${formatDate(invite.expiresAt)}`}
               </span>
             </div>
-            <Badge variant="outline">{invite.packRole ?? ROLE_COPY[invite.role].label}</Badge>
+            <Badge variant="outline">
+              {invite.packRole
+                ? (listedPackRole(packRoles, invite.packRole)?.label ?? "Fixed role")
+                : ROLE_COPY[invite.role].label}
+            </Badge>
             {invite.permissions.map((p) => (
               <Badge key={p} variant="secondary">
                 {p}
@@ -425,7 +444,7 @@ function UserList() {
                 <>
                   {packRoles.length > 0 && role !== "admin" && (
                     <Select
-                      value={u.packRole ?? NONE}
+                      value={listedPackRole(packRoles, u.packRole)?.name ?? NONE}
                       onValueChange={(next) =>
                         void run(u.id, async () => {
                           const result = await setPack.mutateAsync({
@@ -433,7 +452,7 @@ function UserList() {
                             role: next === NONE ? null : next,
                           });
                           return result.packRole
-                            ? `${name} now holds ${result.packRole} only`
+                            ? `${name} is now ${listedPackRole(packRoles, result.packRole)?.label ?? "on a fixed role"} only`
                             : `${name} no longer holds a fixed role`;
                         })
                       }
@@ -487,7 +506,11 @@ function UserList() {
                   {u.packRole && <FixedRoleGrants user={u} />}
                 </>
               ) : (
-                <Badge variant="outline">{u.packRole ?? ROLE_COPY[role].label}</Badge>
+                <Badge variant="outline">
+                  {u.packRole
+                    ? (listedPackRole(packRoles, u.packRole)?.label ?? "Fixed role")
+                    : ROLE_COPY[role].label}
+                </Badge>
               )}
             </li>
           );

@@ -164,23 +164,27 @@ describe("screens.mine (ADR 0660)", () => {
     );
   });
 
-  it("a coach sees today's class list only; with the desk granted, the desk too", async () => {
+  // With Bookings and Programs both installed the coach is one role (ADR 0990): today's class
+  // list and the client tab, whichever pack's spelling the account holds.
+  const COACH = ["bookings/classList", "programs/client"];
+
+  it("a coach sees today's class list and the client tab; with the desk granted, the desk too", async () => {
     const coach = await account("viewer", "bookings.coach");
-    expect(await mine(coach)).toEqual(["bookings/classList"]);
+    expect(await mine(coach)).toEqual(COACH);
     const desk = await account("viewer", "bookings.coach", ["bookings:desk"]);
-    expect(await mine(desk)).toEqual(BOOKINGS);
+    expect(await mine(desk)).toEqual([...BOOKINGS, "programs/client"].sort());
     // The grant removed: gone on the next ask.
     await env.DB.prepare("UPDATE core_user SET granted_permissions = NULL WHERE id = ?")
       .bind(desk.id)
       .run();
-    expect(await mine(desk)).toEqual(["bookings/classList"]);
+    expect(await mine(desk)).toEqual(COACH);
     // A coach granted the team's tools is rostered too.
     const rostered = await account("viewer", "bookings.coach", ["rostering:roster"]);
-    expect(await mine(rostered)).toEqual(["bookings/classList", ...TEAM].sort());
+    expect(await mine(rostered)).toEqual([...COACH, ...TEAM].sort());
     // A coach granted agreements:desk (core's one permission for a fixed-role account, ADR 0600
     // amended) gets core's Sign at the desk (stage 44 step 6).
     const signing = await account("viewer", "bookings.coach", ["agreements:desk"]);
-    expect(await mine(signing)).toEqual(["bookings/classList", "core/desk"]);
+    expect(await mine(signing)).toEqual([...COACH, "core/desk"].sort());
   });
 
   it("a team account sees the team's screens; granted, the rosterers'; never pay ungranted", async () => {
@@ -194,9 +198,24 @@ describe("screens.mine (ADR 0660)", () => {
 
   it("a Programs coach passes the client tab's gate only (ADR 0889); its work is in the app", async () => {
     // A tab on a Person's page, which the role never opens (it reads no Person): no bank, no
-    // builder.
+    // builder. With Bookings installed too it is the one coach (ADR 0990): the class list too.
     const coach = await account("viewer", "programs.coach");
-    expect(await mine(coach)).toEqual(["programs/client"]);
+    expect(await mine(coach)).toEqual(COACH);
+    await install("bookings", "disabled");
+    try {
+      expect(await mine(coach)).toEqual(["programs/client"]);
+      // Bookings' spelling of it, held while Bookings is off: Programs' part still holds.
+      expect(await mine(await account("viewer", "bookings.coach"))).toEqual(["programs/client"]);
+    } finally {
+      await install("bookings");
+    }
+    await install("programs", "disabled");
+    try {
+      // Bookings alone: the class list, and nothing of Programs.
+      expect(await mine(coach)).toEqual(["bookings/classList"]);
+    } finally {
+      await install("programs");
+    }
   });
 
   it("a door account has no screen (its work is in the app)", async () => {
@@ -258,7 +277,7 @@ describe("screens.mine (ADR 0660)", () => {
       db: counted.query,
     };
     const out = (await screensMine.handler({}, ctx as never)) as { screens: { key: string }[] };
-    expect(out.screens.map((s) => s.key).sort()).toEqual(["classList", "desk"]);
+    expect(out.screens.map((s) => s.key).sort()).toEqual(["classList", "client", "desk"]);
     expect(statements).toBe(2);
   });
 });

@@ -241,7 +241,7 @@ _Avoid_: type (an activity's type: note, email, call), category, template (a kin
 A staff account that looks after a Person (stage 56, ADR 0831): it reads their `coaches` notes
 while the row is live. Set on the Person's page with `carer.set` by a person with `people:link`,
 never worked out from bookings; ended with `carer.end`, effective on the next read.
-_Avoid_: assigned, owner (a record's owner field), coach (the Bookings pack role)
+_Avoid_: assigned, owner (a record's owner field), coach (the fixed role)
 
 **Operation**
 One thing a user or AI can do, defined once in the operations registry with zod input/output, a
@@ -1882,16 +1882,22 @@ it ticked or marked as not come): the host moves it to `no_show`. It keeps its p
 nothing else follows. A class whose list nobody took has no no-shows (stage 31, ADR 0550).
 _Avoid_: absence, missed class
 
-**Coach** (the Bookings role)
-The pack role `bookings.coach`: the day's classes, a class list and ticking names, today's only;
-nothing else (no money, no other people, no booking or cancelling). An account holds one pack role
-(ADR 0436). A coach who also works the desk is granted the **Desk permission** on top (ADR 0600).
+**Coach** (the fixed role)
+One pack role, `coach`, that Bookings and Programs each give a part of (ADR 0990: a pack role is
+named by its key; stored as `bookings.coach` or `programs.coach`, either names it). An account holds
+one pack role (ADR 0436); a coach gets the part of each installed pack, each held to its own limits.
+Bookings' part: the day's classes, a class list and ticking names, today's only; no money, no other
+people, no booking or cancelling. Programs' part (ADR 0889): a coach's own clients, the People an
+active assignment names them coach of: their assignments and sessions, logging and marking for them,
+their history and progress; nobody else's, no programs, no assigning. With one pack installed, its
+part alone. A coach who also works the desk is granted the **Desk permission** on top (ADR 0600).
+Who a client's coach is, is the assignment's `coach`, the object's **team**.
+_Avoid_: two coach roles; "Bookings coach" or "Programs coach" as separate roles
 
-**Coach** (the Programs role)
-The pack role `programs.coach` (ADR 0889): a coach's own clients in the app, the People an active
-assignment names them coach of: their assignments and sessions, logging and marking for them, their
-history and progress. Nobody else's, no class sessions, no programs, no assigning, no people. Who a
-client's coach is, is the assignment's `coach`, the object's **team**.
+**Pack role key**
+The name of a pack role after its pack (`coach` of `bookings.coach`). Packs declaring a role with
+the same key declare parts of one role, under one label; an admin is offered one role per key, and
+two different keys never share a label (ADR 0990, UI rule U13).
 
 **Team** (on an object)
 A shipped pack's declaration of who on the staff looks after the Person a record is about (`team:

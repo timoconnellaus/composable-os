@@ -80,6 +80,7 @@ export function FieldsCard({
                 <Label htmlFor={`f-${field.name}`}>{field.label}</Label>
                 <FieldEditor
                   id={`f-${field.name}`}
+                  object={object}
                   field={field}
                   value={field.readOnly ? values[field.name] : draft[field.name]}
                   onChange={(value) => setDraft((d) => ({ ...d, [field.name]: value }))}

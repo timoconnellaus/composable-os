@@ -310,6 +310,7 @@ describe("the pack in a product (criterion 1)", () => {
         description: expect.any(String),
         permissions: ["ticketing:checkin"],
         read: [EVENT, TICKET_TYPE, TICKET],
+        packs: ["ticketing"],
       },
     ]);
   });

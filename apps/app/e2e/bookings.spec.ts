@@ -297,8 +297,16 @@ test("a coach signs in to the admin, opens today's list and ticks who came", asy
     paidAtDesk: true,
   });
   expect(made.result).toBe("booked");
+  // With Bookings and Programs both installed (the global setup), an admin gives one Coach, not
+  // one per pack (ADR 0990, UI rule U13), described by both packs' parts.
+  await open(page, "/settings/users");
+  await page.getByLabel("Fixed role", { exact: true }).click();
+  await expect(page.getByRole("option", { name: "Coach", exact: true })).toHaveCount(1);
+  await page.getByRole("option", { name: "Coach", exact: true }).click();
+  await expect(page.getByText(/^Classes: .* Clients: /)).toBeVisible();
+  // Given Programs' spelling of it, the account holds the one coach role.
   const coach = await staffAccount(browser, page, baseURL ?? "", unique("Coach "), {
-    packRole: "bookings.coach",
+    packRole: "programs.coach",
     timezoneId: zone,
   });
   try {

@@ -373,9 +373,22 @@ describe("the coach role (ADR 0889)", () => {
       ...(await loadExtensionOperations(db.query)),
     ];
     expect(all.some((op) => op.name === "x.programs.logAdd")).toBe(true);
+    // Bookings is installed too (Programs requires it): the coach is one role with Bookings'
+    // (ADR 0990), so its holder also has Bookings' part, the day's classes and ticking names.
+    const BOOKINGS_PART = new Set(
+      (roles.roles.find((r) => r.name === "bookings.coach")?.operations ?? []) as string[],
+    );
+    expect([...BOOKINGS_PART].filter((n) => n.startsWith("x.bookings.")).sort()).toEqual([
+      "x.bookings.day",
+      "x.bookings.markAll",
+      "x.bookings.markAttended",
+      "x.bookings.markNoShow",
+      "x.bookings.roster",
+      "x.bookings.undoAttended",
+    ]);
     const leaked: string[] = [];
     for (const op of all) {
-      if (COACH_MAY.has(op.name)) continue;
+      if (COACH_MAY.has(op.name) || BOOKINGS_PART.has(op.name)) continue;
       const outcome = await refusal(run(op.name, {}, staff(kim))).catch(() => ({ code: "ran" }));
       if (outcome.code !== "forbidden" && outcome.code !== "unknown_operation") {
         leaked.push(`${op.name}: ${outcome.code}`);

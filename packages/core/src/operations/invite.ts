@@ -64,11 +64,14 @@ async function checkAccess(
   ctx: HandlerContext,
   input: { role: (typeof ROLES)[number]; packRole: string | null; permissions: string[] },
 ) {
-  if (input.packRole !== null) await checkPackRole(ctx, input.packRole, input.role, "packRole");
-  const permissions = await checkGrants(ctx, input.permissions, "permissions", input.packRole);
+  const packRole =
+    input.packRole === null
+      ? null
+      : await checkPackRole(ctx, input.packRole, input.role, "packRole");
+  const permissions = await checkGrants(ctx, input.permissions, "permissions", packRole);
   return {
-    role: input.packRole !== null ? ("viewer" as const) : input.role,
-    pack_role: input.packRole,
+    role: packRole !== null ? ("viewer" as const) : input.role,
+    pack_role: packRole,
     granted_permissions: permissions.length ? JSON.stringify(permissions) : null,
   };
 }

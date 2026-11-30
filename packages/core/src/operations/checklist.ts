@@ -56,7 +56,7 @@ import type { GateFloor } from "../gate.ts";
 import { newId } from "../ids.ts";
 import { invoke } from "../invoke.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
-import { availablePackRoles } from "../pack-roles.ts";
+import { availablePackRoles, spells } from "../pack-roles.ts";
 import { jsonList } from "../records/common.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { isRosterer, toolCaller } from "../staffing/rosterers.ts";
@@ -422,15 +422,18 @@ async function scheduleColumns(
   doers_value: string | null;
 }> {
   if (schedule === null) return { days: null, due_by: null, doers_kind: null, doers_value: null };
-  const who = schedule.who;
+  let who = schedule.who;
   if (who.kind === "role" && who.role !== "admin" && who.role !== "member") {
-    const roles = await availablePackRoles(ctx.db);
-    if (!roles.some((r) => r.name === who.role)) {
+    const named = who.role;
+    const found = (await availablePackRoles(ctx.db)).find((r) => spells(r, named));
+    if (!found) {
       throw new ValidationError(
-        `${who.role} is not a role: name admin, member or a pack's fixed role that is installed.`,
+        `${named} is not a role: name admin, member or a pack's fixed role that is installed.`,
         { field: "schedule.who.role", rule: "checklist_who" },
       );
     }
+    // Stored as the role is listed (ADR 0990), whichever pack's spelling was given.
+    who = { ...who, role: found.name };
   }
   if (who.kind === "grant") {
     const choices = await grantable(ctx);

@@ -1739,13 +1739,15 @@ export default defineExtension({
   },
   // The coach role (spec 31, decision 10; ADR 0436): the day's classes and their lists, and ticking
   // names. Nothing else: no money (no holders, no desk payments, no orders), no people beyond the
-  // names on a list, no bookings made or cancelled, no settings.
+  // names on a list, no bookings made or cancelled, no settings. One role with Programs' coach
+  // (ADR 0990: the same key): with both installed, a coach holds both parts, and an admin sees
+  // one Coach, described by both parts' sentences.
   roles: {
     coach: {
       label: "Coach",
       description:
-        "Sees the day's classes and each class's list, and ticks who came (or marks who did " +
-        "not). Nothing else: no money, no other people, no booking or cancelling, no settings.",
+        "Classes: sees the day's classes and each class's list, and ticks who came (or marks " +
+        "who did not); no booking, cancelling or money.",
       permissions: ["bookings:coach"],
       read: ["bookings.class"],
       // Today's classes and lists only (spec 31: "read today's classes and their lists"): a class

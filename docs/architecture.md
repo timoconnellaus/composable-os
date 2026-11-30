@@ -436,8 +436,11 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   [ADR 0425](adr/0425-one-transition-engine-for-stages-and-states.md)). The reconciler also
   creates declared `indexes` (partial, live rows) and inserts `seed` records once.
 - **UI**: generic list and record pages at `/x/<ext>.<object>` (with CSV import and export),
-  field widgets for every type, extension fields on core record pages, Settings → Extensions, set-up
-  objects (`navigation: "settings"`, e.g. pipelines) under Settings, and Settings → General (the
+  field widgets for every type (a select or multi-select shows up to seven options whole and
+  searches more, chosen ones as chips; on a record form an admin adds to a field with
+  `editableOptions` from its picker with `fieldOptions.add`; `docs/ui-rules.md` U4, U5), extension
+  fields on core record pages, Settings → Extensions, set-up objects (`navigation: "settings"`,
+  e.g. pipelines) under Settings, and Settings → General (the
   base currency, [ADR 0101](adr/0101-base-currency.md)).
 - **Shipped views and dashboards** ([ADR 0103](adr/0103-shipped-views-dashboards-and-relative-filters.md)):
   `view.list` adds active extensions' `views` (read-only, `vw_x_…`) and `dashboard.*` their
@@ -2587,7 +2590,13 @@ read. A human admin gives one to a staff account (`user.setPackRole`, `core_user
 migration 0451). While it is held it is all the account may do: the pipeline reads the column on
 every staff call and refuses any other operation before its input is parsed, and the account's
 own role grants nothing. Ticketing's door role checks tickets in and reads events, ticket types
-and tickets. Stage 14a's roles and teams extend this check rather than add another. Tools learn
+and tickets. A role is named by its key
+([ADR 0990](adr/0990-a-pack-role-is-named-by-its-key.md)): packs declaring the same key (Bookings'
+and Programs' `coach`) give parts of one role, read in the same statement (the manifests of the
+installed packs declaring it, for an account holding a role only); permissions and reads add up,
+each part's limits hold on its own pack's tools and on record operations, either pack's spelling of
+the stored name names it, an admin is offered one role per key, and a release test refuses one
+label for two different roles. Stage 14a's roles and teams extend this check rather than add another. Tools learn
 who started them from the host (`ctx.caller`), to record who checked a ticket in. A role and the
 pack permissions granted to its account add up
 ([ADR 0600](adr/0600-a-pack-role-and-its-grants-add-up.md)): `staffAuthority` decides per call

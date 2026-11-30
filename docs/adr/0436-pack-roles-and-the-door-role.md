@@ -219,3 +219,11 @@ every-staff tool counting for nothing); one the role opens reading only views of
 reads; one over an object the role reaches only for some People hidden, and one over an object it
 reaches only on today read in today's window with no comparison, whatever opened it; its rows only
 over objects the role reads; and no host item (no money, approvals, roster, checklist or inbox). See [ADR 0874](0874-today-get-the-host-items-and-a-pack-roles-today.md).
+
+## Amendment, 2026-11-30 (ADR 0990)
+A pack role is named by its key: packs declaring a role with the same key (Bookings' and Programs'
+`coach`) declare parts of one role. An account still holds one pack role, stored as `<pack>.<key>`
+in either pack's spelling; it gets every installed pack's part, each part's limits holding on that
+pack's tools. "A role whose pack is not installed holds nothing" now reads: a role whose key no
+installed, active, shipped pack declares holds nothing. An admin is offered one role per key. See
+[ADR 0990](0990-a-pack-role-is-named-by-its-key.md).

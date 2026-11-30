@@ -41696,6 +41696,175 @@
       ]
     },
     {
+      "name": "fieldOptions.add",
+      "description": "Add one option to an editable select field (admins), from the field's picker: give its label; its value is made from the label as Settings makes it. Appends to the stored list, so others' edits stay. If an option with that value or label is there already, nothing is written and that option is returned (added false). Pick it on the record with record.update.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "field": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          }
+        },
+        "required": [
+          "object",
+          "field",
+          "label"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string"
+          },
+          "objectLabel": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "extension": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "color": {
+                  "type": "string",
+                  "maxLength": 20
+                },
+                "fixed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "value",
+                "label",
+                "fixed"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "defaults": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "value": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100
+                },
+                "color": {
+                  "type": "string",
+                  "maxLength": 20
+                },
+                "fixed": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "value",
+                "label",
+                "fixed"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "edited": {
+            "type": "boolean"
+          },
+          "option": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 100
+              },
+              "color": {
+                "type": "string",
+                "maxLength": 20
+              },
+              "fixed": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "value",
+              "label",
+              "fixed"
+            ],
+            "additionalProperties": false
+          },
+          "added": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "object",
+          "objectLabel",
+          "field",
+          "label",
+          "extension",
+          "options",
+          "defaults",
+          "edited",
+          "option",
+          "added"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "fieldOptions.list"
+      ]
+    },
+    {
       "name": "fieldOptions.list",
       "description": "List the select fields whose options admins can edit (declared by extensions with editableOptions, such as a lead's status and source): the options in use and the declared defaults. Fixed options cannot be removed. Read-only.",
       "risk": "read",
@@ -101152,7 +101321,7 @@
     },
     {
       "name": "user.packRoles",
-      "description": "List the fixed staff roles the installed packs declare that an admin can give to a staff account (for example Ticketing's door role: check tickets in and read events, ticket types and tickets, nothing else), with what each holds. Read-only.",
+      "description": "List the fixed staff roles the installed packs declare that an admin can give to a staff account (for example Ticketing's door role: check tickets in and read events, ticket types and tickets, nothing else), with what each holds. A role several packs declare (the coach: Bookings' class list and Programs' clients) is listed once, with every pack giving it. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -101190,6 +101359,12 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "packs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 }
               },
               "required": [
@@ -101197,7 +101372,8 @@
                 "label",
                 "description",
                 "permissions",
-                "read"
+                "read",
+                "packs"
               ],
               "additionalProperties": false
             }

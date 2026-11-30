@@ -12,6 +12,7 @@ export { activityObject } from "./activity.ts";
 export * from "./invoice.ts";
 export * from "./location.ts";
 export * from "./media.ts";
+export * from "./option-value.ts";
 export * from "./order.ts";
 export { organisationObject } from "./organisation.ts";
 export { personObject } from "./person.ts";

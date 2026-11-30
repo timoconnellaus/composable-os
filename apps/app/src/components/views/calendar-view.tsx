@@ -67,6 +67,25 @@ export function moveToDay(value: unknown, key: string, fieldType: string): strin
   return target.toISOString();
 }
 
+/**
+ * The agenda's lower bound on the field, from local day `start` on. A datetime field may hold
+ * date-only values (a task's due date): as a string "2026-11-30" sorts before
+ * "2026-11-30T00:00:00.000Z", so an ISO bound alone drops today's date-only values at UTC and
+ * west of it. The bound is the smaller of the two; `onOrAfterDay` then drops what it lets in early.
+ */
+export function agendaBound(start: Date, fieldType: string): string {
+  const day = localDay(start);
+  if (fieldType === "date") return day;
+  const instant = start.toISOString();
+  return day < instant ? day : instant;
+}
+
+/** Whether a stored value falls on local day `day` or later. */
+export function onOrAfterDay(value: unknown, day: string): boolean {
+  const key = valueDay(value);
+  return key !== null && key >= day;
+}
+
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const monthTitle = new Intl.DateTimeFormat("en", { month: "long", year: "numeric" });
 const dayTitle = new Intl.DateTimeFormat("en", {
@@ -452,8 +471,9 @@ function Agenda({
   const filter = andFilters(spec.filter, {
     field: spec.dateField,
     op: "gte",
-    value: fieldType === "date" ? localDay(start) : start.toISOString(),
+    value: agendaBound(start, fieldType),
   });
+  const today = localDay(start);
   const fields = [spec.dateField, ...spec.cardFields];
   const query = useInfiniteQuery({
     queryKey: viewKey(info.name, "agenda", filter ?? null, fields),
@@ -471,11 +491,12 @@ function Agenda({
   const groups = useMemo(() => {
     const map = new Map<string, ViewRecord[]>();
     for (const record of query.data?.pages.flatMap((p) => p.items) ?? []) {
+      if (!onOrAfterDay(record.values[spec.dateField], today)) continue;
       const key = valueDay(record.values[spec.dateField]) ?? "";
       map.set(key, [...(map.get(key) ?? []), record]);
     }
     return [...map];
-  }, [query.data, spec.dateField]);
+  }, [query.data, spec.dateField, today]);
 
   if (query.isPending) {
     return (
