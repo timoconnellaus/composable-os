@@ -113,9 +113,16 @@ const TYPE_WORDS: Record<ObjectViewType, string> = {
   gallery: "a gallery",
 };
 
+/**
+ * The type a list asked for and could not be, by object, kept outside the switcher: changing the
+ * URL to a table may draw the page's toolbar anew, and the line must stay until a type is picked.
+ */
+const askedFor = new Map<string, ObjectViewType>();
+
 export function ViewTypeSwitcher({ info, view }: { info: ObjectInfo; view: ViewStateApi }) {
   const current = view.state.type;
-  const [shownAsTable, setShownAsTable] = useState<ObjectViewType | null>(null);
+  const [, redraw] = useState(0);
+  const shownAsTable = askedFor.get(info.name) ?? null;
   // A view this object cannot be (a saved one from before ADR 1051, a link): its own settings
   // when the type fits with another group or date, else a table, and a line saying so.
   useEffect(() => {
@@ -124,7 +131,8 @@ export function ViewTypeSwitcher({ info, view }: { info: ObjectInfo; view: ViewS
     if (layout) {
       view.setLayout(layout);
     } else {
-      setShownAsTable(current);
+      askedFor.set(info.name, current);
+      redraw((n) => n + 1);
       view.setType("table", {});
     }
   }, [info, current, view]);
@@ -136,8 +144,7 @@ export function ViewTypeSwitcher({ info, view }: { info: ObjectInfo; view: ViewS
     <div className="flex items-center gap-1">
       {shownAsTable && current === "table" && (
         <p role="status" className="text-xs text-muted-foreground" data-testid="view-type-fallback">
-          Shown as a table: {(info.plural ?? info.label).toLowerCase()} cannot be{" "}
-          {TYPE_WORDS[shownAsTable]}.
+          Shown as a table: this list cannot be {TYPE_WORDS[shownAsTable]}.
         </p>
       )}
       {offered.length > 1 && (
@@ -160,7 +167,10 @@ export function ViewTypeSwitcher({ info, view }: { info: ObjectInfo; view: ViewS
                       aria-checked={current === type}
                       aria-label={label}
                       data-testid={`view-type-${type}`}
-                      onClick={() => layout && view.setType(type, type === "table" ? {} : layout)}
+                      onClick={() => {
+                        askedFor.delete(info.name);
+                        if (layout) view.setType(type, type === "table" ? {} : layout);
+                      }}
                     >
                       <Icon />
                       <span className="max-lg:sr-only">{label}</span>

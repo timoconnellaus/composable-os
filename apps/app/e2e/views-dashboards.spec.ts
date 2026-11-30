@@ -94,7 +94,7 @@ test("a list offers only the view types its object supports (ADR 1051)", async (
   await open(page, `/people?vt=gallery&layout=${q({ cardFields: ["jobTitle"] })}`);
   await expect(page.getByRole("table", { name: "People" })).toBeVisible();
   await expect(page.getByTestId("view-type-fallback")).toHaveText(
-    "Shown as a table: people cannot be a gallery.",
+    "Shown as a table: this list cannot be a gallery.",
   );
   await expect(page.getByTestId("view-type-gallery")).toHaveCount(0);
 });
