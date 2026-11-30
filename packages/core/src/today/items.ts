@@ -21,6 +21,7 @@
 // "Today" is the organisation's local day (`localDay`, ADR 0871), never the caller's or the
 // server's: `:today_from`, `:today_to` and `:now`, and for a comparison the same window a day or
 // a week earlier with `:now` at the same local time.
+import { formatDayTime, formatMinor } from "@composable-os/client";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { allowsAudience } from "../audiences.ts";
 import type { AnyOperation, HandlerContext } from "../operation.ts";
@@ -179,32 +180,15 @@ export function inOrder(items: readonly PlacedItem[]): TodayItem[] {
     .map(({ order: _order, ...item }) => item);
 }
 
-/** An amount in a currency's minor unit, in words (`A$45.00`), for a row's line. */
+/** An amount in a currency's minor unit, as every screen words it (`$45.00`), for a row's line. */
 export function moneyWords(minor: number, currency: string | null): string {
   if (!currency) return String(minor);
-  try {
-    const format = new Intl.NumberFormat("en", { style: "currency", currency });
-    const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
-    return format.format(minor / 10 ** digits);
-  } catch {
-    return `${currency} ${minor}`;
-  }
+  return formatMinor(minor, currency);
 }
 
-/** A moment as the business reads it: `Tue 24 Nov, 06:00` in its zone. */
+/** A moment as the business reads it: `Tue 24 Nov, 6:00 am` in its zone. */
 export function momentWords(iso: string, zone: string): string {
-  try {
-    return new Intl.DateTimeFormat("en-GB", {
-      weekday: "short",
-      day: "numeric",
-      month: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-      timeZone: zone,
-    }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
+  return formatDayTime(iso, { zone, weekday: "short", year: false }) || iso;
 }
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

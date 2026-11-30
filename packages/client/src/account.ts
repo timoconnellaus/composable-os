@@ -14,6 +14,7 @@
 // `deletePreviewWords`), and `sensitive`, which makes the host's `sign_in_again` its own outcome
 // so a block signs the customer in again in place and carries on (ADR 0715).
 import type { QueryName } from "./client.ts";
+import { formatDay, formatDayTime, formatMinor, monthName } from "./display.ts";
 import type { ClientHolding, PackClient, UseMutation, UseQuery } from "./hooks.ts";
 import { packHooks } from "./hooks.ts";
 
@@ -573,45 +574,14 @@ export function hiddenSections(
 
 // --- Words (display only) ----------------------------------------------------------------------------
 
-/**
- * An amount the host gave in the currency's minor unit, in that currency: `$29.00`. Display only:
- * the minor unit's digits are the currency's own.
- */
-export function formatMinor(minor: number, currency: string, locale?: string): string {
-  try {
-    const format = new Intl.NumberFormat(locale, { style: "currency", currency });
-    const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
-    return format.format(minor / 10 ** digits);
-  } catch {
-    return `${minor} ${currency}`;
-  }
-}
-
-/** The host's ISO timestamp as a reader sees it, or "" for none or one that does not parse. */
-function localWhen(
-  iso: string | null | undefined,
-  locale: string | undefined,
-  format: Intl.DateTimeFormatOptions,
-): string {
-  if (!iso) return "";
-  const at = new Date(iso);
-  return Number.isNaN(at.getTime()) ? "" : at.toLocaleString(locale, format);
-}
-
 /** A date as a reader sees it (`3 Dec 2026`), from the host's ISO timestamp. Display only. */
 export function accountDay(iso: string | null | undefined, locale?: string): string {
-  return localWhen(iso, locale, { day: "numeric", month: "short", year: "numeric" });
+  return formatDay(iso, { locale });
 }
 
-/** A moment as a reader sees it (`3 Dec 2026, 09:30`). Display only. */
+/** A moment as a reader sees it (`3 Dec 2026, 9:30 am`). Display only. */
 export function accountTime(iso: string | null | undefined, locale?: string): string {
-  return localWhen(iso, locale, {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  return formatDayTime(iso, { locale });
 }
 
 /** A session in words: what it is, and when it began and was last used. */
@@ -665,7 +635,7 @@ export function orderMoney(
   order: AccountOrder,
   locale?: string,
 ): { key: string; label: string; value: string }[] {
-  const money = (minor: number) => formatMinor(minor, order.currency, locale);
+  const money = (minor: number) => formatMinor(minor, order.currency, { locale });
   const out = [{ key: "total", label: "Total", value: money(order.total) }];
   if (order.taxAmount > 0)
     out.push({ key: "tax", label: "Tax included", value: money(order.taxAmount) });
@@ -788,7 +758,7 @@ export function subscriptionStatus(sub: AccountSubscription, locale?: string): s
 
 /** One period's price in words (`$29.00 a month`), as the host gave it. */
 export function subscriptionPrice(sub: AccountSubscription, locale?: string): string {
-  return `${formatMinor(sub.amount, sub.currency, locale)} a ${sub.interval}`;
+  return `${formatMinor(sub.amount, sub.currency, { locale })} a ${sub.interval}`;
 }
 
 /** What a native shell says where money is managed on the website (ADR 0714). */
@@ -875,10 +845,9 @@ export function birthdayDays(month: string): number[] {
 
 /** The twelve months' names in `locale`, January first, with their numbers. */
 export function birthdayMonths(locale?: string): { value: string; label: string }[] {
-  const format = new Intl.DateTimeFormat(locale, { month: "long", timeZone: "UTC" });
   return DAYS_IN_MONTH.map((_, i) => ({
     value: String(i + 1),
-    label: format.format(Date.UTC(2000, i, 1)),
+    label: monthName(i + 1, { locale }),
   }));
 }
 
@@ -1167,7 +1136,7 @@ export function deletePreviewWords(
   preview: DeletePreview,
   locale?: string,
 ): { ends: string[]; cancelled: string[]; left: string[]; erase: string } {
-  const money = (minor: number, currency: string) => formatMinor(minor, currency, locale);
+  const money = (minor: number, currency: string) => formatMinor(minor, currency, { locale });
   const ends = preview.subscriptions.map((sub) => {
     const what = `${sub.title} (${money(sub.amount, sub.currency)} a ${sub.interval})`;
     const when = sub.endsAt ? ` on ${accountDay(sub.endsAt, locale)}` : "";
@@ -1233,7 +1202,9 @@ export function attentionWords(
 ): { title: string; detail: string; action: string | null; whose: string | null } {
   const day = accountDay(item.at, locale);
   const money =
-    item.amount !== null && item.currency ? formatMinor(item.amount, item.currency, locale) : "";
+    item.amount !== null && item.currency
+      ? formatMinor(item.amount, item.currency, { locale })
+      : "";
   const left =
     item.usesLeft === null ? "" : item.usesLeft === 1 ? "1 left" : `${item.usesLeft} left`;
   const title = item.record.title;

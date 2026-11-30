@@ -1,27 +1,12 @@
 // Order amounts (stage 25) are integers in the currency's minor unit (cents). These turn them into
 // text and back, with the currency's own number of decimal places (2 for AUD, 0 for JPY).
+import { currencyDigits, formatMinor } from "@composable-os/client";
 
-/** How many decimal places `currency` has. */
-export function currencyDigits(currency: string): number {
-  try {
-    return (
-      new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions()
-        .maximumFractionDigits ?? 2
-    );
-  } catch {
-    return 2;
-  }
-}
-
-/** An amount in minor units as money, e.g. 12345 AUD → "A$123.45". */
-export function formatMoney(amount: number, currency: string): string {
-  const major = amount / 10 ** currencyDigits(currency);
-  try {
-    return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(major);
-  } catch {
-    return `${major.toFixed(2)} ${currency}`;
-  }
-}
+/**
+ * How many decimal places `currency` has, and an amount in minor units as money (12345 AUD is
+ * `$123.45`), as every screen words it (`@composable-os/client`, issue #577).
+ */
+export { currencyDigits, formatMinor as formatMoney };
 
 /** Minor units as a plain number in major units, for a form field ("123.45"). */
 export function toMajorInput(amount: number, currency: string): string {

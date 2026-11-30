@@ -5,6 +5,7 @@
 // multi-selects use the option pickers (option-picker.tsx): all options when few, a search when
 // many, and an admin's "Add" (U4, U5).
 
+import { formatMajor } from "@composable-os/client";
 import { FIELD_TYPE_REGISTRY, reasonWords } from "@composable-os/core/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
@@ -75,19 +76,14 @@ export function useBaseCurrency(): string {
   return settings.data?.baseCurrency ?? "USD";
 }
 
-/** A currency amount in `currency`. */
-export function formatCurrency(value: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat("en", { style: "currency", currency }).format(value);
-  } catch {
-    return `${currency} ${value}`;
-  }
-}
-
-/** A currency field's value: in the field's own currency, else the base currency. */
+/**
+ * A currency field's value: in the field's own currency, else the base currency. Its code is said
+ * only when it is not the base currency (`$99.00 USD`, issue #577).
+ */
 function CurrencyValue({ field, value }: { field: FieldInfo; value: number }) {
   const base = useBaseCurrency();
-  return <>{formatCurrency(value, (field.options?.currency as string | undefined) ?? base)}</>;
+  const currency = (field.options?.currency as string | undefined) ?? base;
+  return <>{formatMajor(value, currency, { among: [base] })}</>;
 }
 
 function formatNumber(value: number, kind: string): string {

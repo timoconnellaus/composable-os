@@ -4,6 +4,7 @@
 // outbound action, so under Balanced it waits in Approvals until the internal kinds are set to
 // auto-approve on Settings → Integrations: the page says so.
 
+import { formatMinuteOfDay } from "@composable-os/client";
 import type { CoreOutput } from "@composable-os/core";
 import { CHANNEL_RESOURCE_PATTERNS, CHANNEL_VENDORS } from "@composable-os/core/client";
 import { Button } from "@composable-os/ui/components/button";
@@ -79,7 +80,7 @@ function candidates(connections: Connection[] | undefined, channel: Channel): Co
 }
 
 function hourLabel(hour: number): string {
-  return `${String(hour).padStart(2, "0")}:00`;
+  return formatMinuteOfDay(hour * 60);
 }
 
 function DeliverySettingsForm() {
