@@ -3,7 +3,7 @@
 //   without its required fields, naming them. "Moved to …" shows on the deal's and the
 //   organisation's timelines, and the deal on the organisation's Deals tab and panel.
 // - Drag a deal across the board by stage and mark it lost: the dialog asks for the lost reason.
-// - Win a deal; Sales overview (the default Home) reflects it after a refresh, and clicking the
+// - Win a deal; the Sales overview dashboard reflects it after a refresh, and clicking the
 //   KPI lands on the list of exactly those deals.
 // - Pipelines and stages under Settings, the base currency, the Default pipeline setting.
 
@@ -15,6 +15,8 @@ import { createOrganisation } from "./org-helpers.ts";
 const q = (value: unknown) => encodeURIComponent(JSON.stringify(value));
 const NB = seedRecordId("deals", "pipeline", "newBusiness");
 const stage = (key: string) => seedRecordId("deals", "stage", key);
+/** Deals' shipped dashboard. `/` is Today (stage 79 step 8): no dashboard is Home. */
+const SALES_OVERVIEW = "/dashboards/dsh_x_deals_salesOverview";
 
 async function choose(
   page: Page,
@@ -156,7 +158,7 @@ test("Sales overview reflects a win and clicks through to the deals it counted",
   const name = `Won deal ${unique()}`;
   await createDeal(page, name, "4321");
 
-  await open(page, "/");
+  await open(page, SALES_OVERVIEW);
   await expect(page.getByRole("heading", { level: 1, name: "Sales overview" })).toBeVisible();
   const kpi = page.getByTestId("widget-won");
   await expect(kpi.getByTestId("kpi-value")).toBeVisible();
@@ -185,7 +187,7 @@ test("Sales overview reflects a win and clicks through to the deals it counted",
   ).toContainText(name);
 
   // After a refresh the Won KPI counts it; clicking the KPI lists exactly the deals it counted.
-  await open(page, "/");
+  await open(page, SALES_OVERVIEW);
   await kpi.getByRole("button", { name: /actions$/ }).click();
   await page.getByRole("menuitem", { name: "Refresh" }).click();
   await expect(kpi.getByText("cached")).toHaveCount(0);

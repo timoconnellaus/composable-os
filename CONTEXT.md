@@ -78,8 +78,8 @@ _Avoid_: kanban (in code and copy; fine as a synonym in prose)
 **Dashboard**
 A title, filters and widgets on a grid. Personal or shared; the shipped **Overview** lives in
 code, and extensions can ship read-only dashboards (Deals' **Sales overview** and **Pipeline
-health**). Any dashboard can be a user's **Home** (the page at `/`); the default is Sales overview
-while Deals is installed, else the Overview.
+health**). Dashboards are at `/dashboards`. The page at `/` is **Today**
+(stage 79, ADR 1000), for every account; no dashboard is "Home" any more.
 
 **Widget**
 One tile on a dashboard: KPI, bar, line, donut, funnel, table, leaderboard or markdown. Data

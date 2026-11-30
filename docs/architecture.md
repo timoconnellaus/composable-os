@@ -444,7 +444,8 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   base currency, [ADR 0101](adr/0101-base-currency.md)).
 - **Shipped views and dashboards** ([ADR 0103](adr/0103-shipped-views-dashboards-and-relative-filters.md)):
   `view.list` adds active extensions' `views` (read-only, `vw_x_…`) and `dashboard.*` their
-  `dashboards` (read-only, `dsh_x_…`); an extension dashboard marked `home` is the default Home.
+  `dashboards` (read-only, `dsh_x_…`). An extension dashboard marked `home` was the default Home
+  until `/` became Today (stage 79 step 8); the admin no longer reads it.
   Filter values `{ $relative }` resolve in the pipeline per call. Boards group by a select or by a
   relation (a deal's stage, columns in stage order).
 
@@ -1119,7 +1120,9 @@ How stage 4a built it:
   `vt`/`layout` search params; boards move cards through each object's update operation (stage
   rules apply), with `record.groups` for column counts and sums.
 - **Dashboards** ([ADR 0057](adr/0057-dashboards-params-cache-and-click-through.md)):
-  `core_dashboards` plus the code-defined Overview, Home per user (`core_user_home`). Widget SQL
+  `core_dashboards` plus the code-defined Overview. A Home per user (`core_user_home`,
+  `dashboard.home`, `dashboard.setHome`) is still in the host, and no screen uses it: `/` is Today
+  (stage 79 step 8, ADR 1000). Widget SQL
   uses named params (`:date_from`, `:owner`, `:now`, …) rewritten to `?N` and run through
   `runReadOnlySql`; results are cached 60 s in the Workers Cache API by a hash of SQL, params,
   visibility scope and time zone; click-through templates resolve to list filters. Date presets
@@ -3311,6 +3314,16 @@ reads; whatever opened it, one reading an object the role reaches only for some 
 and one over an object it reaches only on today is read in today's window with no comparison;
 rows only over objects the role reads (`roleReach`, crossed with every shipped item and role in
 `today-reach.test.ts`).
+
+**Today in the admin** (stage 79 step 8, [ADR 1000](adr/1000-places-and-presets-how-a-business-sees-the-admin.md)):
+`/` is Today for every account (`apps/app/src/components/today/`). It is the app's composition of
+reads that exist, with no operation of its own: the numbers are `today.get`'s items as tiles (a
+tile opens `today.rows` in a sheet, the changes waiting, the notice inbox or the pack screen the
+host names), then the person's tasks that are overdue or due today (`task.listMine`, ticked with
+undo), the changes waiting (`approval.list`, approved or rejected in place) and today's checklists
+(the Daily checklists screen, for whoever `screens.mine` lists it for). A fixed-role account has
+the numbers and the checklists only, and keeps its screens page when it has neither. No dashboard
+is "Home": dashboards are at `/dashboards`.
 
 **My account** (stage 48, [spec](stages/48-my-account.md)) is base-layer blocks over a base
 headless entry in the typed client's runtime (`packages/client/src/account.ts`:

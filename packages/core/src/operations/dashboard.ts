@@ -244,7 +244,8 @@ export const dashboardList = defineOperation({
   description:
     "List the dashboards you can open: the shipped ones (the Overview and those installed " +
     "extensions ship, e.g. Deals' Sales overview), every shared dashboard and your " +
-    "own personal ones, with whether you can edit each and which is your Home. Read-only.",
+    "own personal ones, with whether you can edit each and which is your Home dashboard (no " +
+    "screen shows a Home: the admin's first screen is Today). Read-only.",
   input: z.object({}),
   output: z.object({ items: z.array(dashboardSummarySchema), homeId: z.string() }),
   permission: "records:read",
@@ -295,9 +296,10 @@ export const dashboardGet = defineOperation({
 export const dashboardHome = defineOperation({
   name: "dashboard.home",
   description:
-    "Get your Home dashboard (the one shown at /): the one you set with dashboard.setHome, or " +
-    "the default: an installed extension's home dashboard (Sales overview with Deals), else the " +
-    "shipped Overview. Read-only.",
+    "Get your Home dashboard: the one you set with dashboard.setHome, or the default: an " +
+    "installed extension's home dashboard (Sales overview with Deals), else the shipped " +
+    "Overview. The admin's first screen is Today (today.get), not this dashboard; dashboards " +
+    "are opened from the dashboards list. Read-only.",
   input: z.object({}),
   output: dashboardSchema,
   permission: "records:read",
@@ -445,8 +447,9 @@ export const dashboardDelete = defineOperation({
 export const dashboardSetHome = defineOperation({
   name: "dashboard.setHome",
   description:
-    "Make a dashboard you can open your Home, shown at /. Pass null to go back to the default " +
-    "(see dashboard.home). Only changes your own Home.",
+    "Make a dashboard you can open your Home dashboard (what dashboard.home returns). Pass null " +
+    "to go back to the default. Only changes your own. The admin does not show a Home " +
+    "dashboard: its first screen is Today.",
   input: z.object({ id: dashboardId.nullable() }),
   output: z.object({ homeId: z.string() }),
   permission: "records:read",

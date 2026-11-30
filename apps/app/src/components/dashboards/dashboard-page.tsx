@@ -1,5 +1,6 @@
-// A dashboard page (Home at `/`, and `/dashboards/$id`): the fixed header (title, ownership,
-// actions: edit, add widget, set as Home, copy, share, delete), the filter bar, and the grid.
+// A dashboard page (`/dashboards/$id`): the fixed header (title, ownership, actions: edit, add
+// widget, copy, share, delete), the filter bar, and the grid. `/` is Today (stage 79 step 8), so
+// no dashboard is "Home".
 // Widget edits save at once through dashboard.update, shown optimistically and rolled back on
 // failure.
 import type { WidgetSpec } from "@composable-os/core/client";
@@ -15,7 +16,6 @@ import { useNavigate } from "@tanstack/react-router";
 import {
   CheckIcon,
   CopyIcon,
-  HomeIcon,
   MoreHorizontalIcon,
   PencilIcon,
   PlusIcon,
@@ -42,14 +42,11 @@ export function DashboardPage({
   values,
   onValuesChange,
   isAdmin,
-  home,
 }: {
   dashboard: DashboardData;
   values: FilterValues;
   onValuesChange: (values: FilterValues) => void;
   isAdmin: boolean;
-  /** Rendered as Home (`/`). */
-  home?: boolean;
 }) {
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -124,19 +121,6 @@ export function DashboardPage({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              {!dashboard.isHome && (
-                <DropdownMenuItem
-                  onSelect={() =>
-                    void run(
-                      () => callOp("dashboard.setHome", { id: dashboard.id }),
-                      "Set as your Home",
-                    )
-                  }
-                >
-                  <HomeIcon />
-                  Set as Home
-                </DropdownMenuItem>
-              )}
               <DropdownMenuItem
                 onSelect={async () => {
                   const copy = await run(
@@ -191,7 +175,7 @@ export function DashboardPage({
           <DashboardFilters filters={dashboard.filters} values={values} onChange={onValuesChange} />
         ) : undefined
       }
-      scrollId={home ? "home" : "dashboard"}
+      scrollId="dashboard"
     >
       <div className="pb-6" data-testid="dashboard">
         <DashboardGrid
