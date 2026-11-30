@@ -174,6 +174,14 @@ describe("a member's page in the gym preset, with the first client's twelve pack
     const tabs = await pageTabs("organisation");
     expect(labels(tabs)).toEqual(["Overview", "Supplies", "People", "Messages", "History"]);
     expect(sectionsOf(tabs, "Supplies")).toEqual(["shop.supplierVariants"]);
+    // It offers linking a variant (Shop declares `link`): a variant has one usual supplier.
+    const supplies = tabs.find((t) => t.label === "Supplies")?.sections[0];
+    expect(supplies?.kind === "view" && supplies.view.link).toBe(true);
+    // No other section of a supplier's page links: its people are affiliations, not a relation.
+    const others = tabs
+      .flatMap((t) => t.sections)
+      .filter((s) => s.kind === "view" && s.id !== "shop.supplierVariants");
+    expect(others.filter((s) => s.kind === "view" && s.view.link)).toEqual([]);
   });
 });
 

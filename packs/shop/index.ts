@@ -559,6 +559,8 @@ export default defineExtension({
       label: "Supplies",
       on: "organisation",
       tab: "supplies",
+      // A variant has one usual supplier: link one from the supplier's page.
+      link: true,
       view: {
         type: "table",
         object: "shop.variant",
