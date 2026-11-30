@@ -84,14 +84,14 @@ describe("the manifest", () => {
         label: "Today's checklists",
         block: "dailychecks-today",
         export: "TodaysChecklists",
-        nav: { group: "Checklists", order: 10 },
+        place: { key: "team", order: 150 },
         opens: ["today", "tick"],
       },
       history: {
         label: "Checklist history",
         block: "dailychecks-history",
         export: "ChecklistHistory",
-        nav: { group: "Checklists", order: 20 },
+        place: { key: "team", order: 160 },
         opens: ["history"],
       },
     });

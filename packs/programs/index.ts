@@ -98,8 +98,7 @@ export default defineExtension({
       icon: "dumbbell",
       titleField: "name",
       description: "One exercise of the bank every program is built from.",
-      navigation: "main",
-      navigationOrder: 20,
+      place: { key: "programs", order: 20 },
       fields: {
         name: { type: "text", label: "Name", required: true },
         video: { type: "url", label: "Demo video" },
@@ -207,8 +206,7 @@ export default defineExtension({
         "A plan of weeks of sessions, built from the bank: a class program, a client's own, or " +
         "the sessions of an online course. Coaches edit the working copy; people are given a " +
         "published version.",
-      navigation: "main",
-      navigationOrder: 21,
+      place: { key: "programs", order: 21 },
       fields: {
         title: { type: "text", label: "Title", required: true },
         kind: {
@@ -267,8 +265,7 @@ export default defineExtension({
       description:
         "A published version of a program given to a person or to a class type from a start " +
         "date: its dated sessions are made from that version and keep it.",
-      navigation: "main",
-      navigationOrder: 22,
+      place: { key: "programs", order: 22 },
       fields: {
         title: { type: "text", label: "Title", required: true },
         program: { type: "relation", label: "Program", to: "programs.program", required: true },
@@ -506,8 +503,7 @@ export default defineExtension({
       description:
         "One set someone did: the exercise, the target and what was done, how hard it felt, " +
         "the level taken, and who recorded it. The table training data comes from.",
-      navigation: "main",
-      navigationOrder: 23,
+      place: { key: "programs", order: 23 },
       fields: {
         label: { type: "text", label: "Set", required: true },
         person: { type: "relation", label: "Person", to: "person", required: true },
@@ -771,14 +767,14 @@ export default defineExtension({
       label: "Exercise bank",
       block: "programs-bank",
       export: "ExerciseBank",
-      nav: { group: "Programs", order: 10 },
+      place: { key: "programs", order: 10 },
       writes: ["programs.exercise"],
     },
     builder: {
       label: "Program builder",
       block: "programs-builder",
       export: "ProgramWorkspace",
-      nav: { group: "Programs", order: 20 },
+      place: { key: "programs", order: 20 },
       opens: ["importText"],
       writes: ["programs.program"],
     },

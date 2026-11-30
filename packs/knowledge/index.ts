@@ -88,8 +88,7 @@ export default defineExtension({
         "How the business does something, for staff: read by every staff account in the wording " +
         "last published, never the draft, and confirmed as read and understood by those who " +
         "must read it.",
-      navigation: "main",
-      navigationOrder: 60,
+      place: { key: "team", order: 140 },
       fields: {
         title: { type: "text", label: "Title", required: true },
         slug: {
@@ -182,6 +181,7 @@ export default defineExtension({
       icon: "shapes",
       titleField: "name",
       navigation: "settings",
+      place: { key: "team" },
       description:
         "A group of procedures (opening and closing, safety, the front desk). Staff only.",
       fields: {
@@ -198,8 +198,7 @@ export default defineExtension({
       description:
         "An answer to a customer's question, on the business's website for anyone. The public " +
         "reads the version last published.",
-      navigation: "main",
-      navigationOrder: 61,
+      place: { key: "website", order: 61 },
       fields: {
         title: { type: "text", label: "Title", required: true },
         slug: {
@@ -266,6 +265,7 @@ export default defineExtension({
       icon: "tags",
       titleField: "name",
       navigation: "settings",
+      place: { key: "website" },
       description: "A group of help pages, as the help centre's menu shows them.",
       fields: {
         name: { type: "text", label: "Name", required: true },
@@ -360,14 +360,14 @@ export default defineExtension({
       label: "Procedures",
       block: "knowledge-procedures",
       export: "Procedures",
-      nav: { group: "Knowledge", order: 10 },
+      place: { key: "team", order: 110 },
       opens: ["toRead", "confirm"],
     },
     toRead: {
       label: "To read",
       block: "knowledge-to-read",
       export: "ToRead",
-      nav: { group: "Knowledge", order: 20 },
+      place: { key: "team", order: 120 },
       opens: ["toRead", "confirm"],
     },
     reader: {
@@ -381,7 +381,7 @@ export default defineExtension({
       label: "Read status",
       block: "knowledge-read-status",
       export: "ReadStatus",
-      nav: { group: "Knowledge", order: 30 },
+      place: { key: "team", order: 130 },
       opens: ["readStatus"],
     },
   },

@@ -244,7 +244,7 @@ test("staff book a walk-in into a class only staff book, paid at the desk", asyn
   test.setTimeout(120_000);
   await setUp(page);
   const klass = await oneOff(page, 2 * HOUR, { staffOnly: true });
-  await openScreen(page, "Bookings", "Front desk");
+  await openScreen(page, "bookings", "Front desk");
   // The day the class is on, where this browser is: the desk shows its own zone's days.
   const zone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
   const date = new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(
@@ -324,21 +324,22 @@ test("a coach signs in to the admin, opens today's list and ticks who came", asy
     // Its whole shell: Bookings' class list, and the screens every staff account has of the packs
     // installed: Knowledge's (the global setup installs it), and Daily checklists' Today's
     // checklists when a spec has installed that (read from the host just before comparing).
-    const screens = coach.page.locator('[data-testid^="screens-nav-"] a');
-    const listed = await op<{ screens: { pack: string; nav?: unknown }[] }>(
+    const screens = coach.page.locator('[data-testid^="place-nav-"] a');
+    const listed = await op<{ screens: { pack: string; place?: unknown }[] }>(
       coach.page.request,
       "screens.mine",
       {},
     );
-    const checklists = listed.screens.some((s) => s.pack === "dailychecks" && s.nav)
+    const checklists = listed.screens.some((s) => s.pack === "dailychecks" && s.place)
       ? ["Today's checklists"]
       : [];
-    const theirs = (bookings: string[]) => [...bookings, ...checklists, "Procedures", "To read"];
+    // In place order (Bookings, then Team), each place's screens in their suggested order.
+    const theirs = (bookings: string[]) => [...bookings, "Procedures", "To read", ...checklists];
     await expect(screens).toHaveText(theirs(["Class list"]));
     // No search, assistant, notifications or records in its shell.
     await expect(coach.page.getByTestId("open-palette")).toHaveCount(0);
     await expect(coach.page.getByTestId("open-assistant")).toHaveCount(0);
-    await openScreen(coach.page, "Bookings", "Class list");
+    await openScreen(coach.page, "bookings", "Class list");
     await coach.page
       .getByRole("list", { name: "Today's classes" })
       .getByRole("button", { name: new RegExp(klass.name) })
@@ -387,7 +388,7 @@ test("a coach signs in to the admin, opens today's list and ticks who came", asy
     });
     await open(coach.page, "/");
     await expect(screens).toHaveText(theirs(["Front desk", "Class list"]));
-    await openScreen(coach.page, "Bookings", "Front desk");
+    await openScreen(coach.page, "bookings", "Front desk");
     await expect(coach.page.getByRole("region", { name: "Front desk" })).toBeVisible();
     // The grant removed: gone on the next load, and its address is "not found".
     await op(page.request, "user.setPermissions", { id: coach.id, permissions: [] });
@@ -631,7 +632,7 @@ test("an admin gives a coach the desk, and the coach books a walk-in", async ({
 
   // The coach books a walk-in two days ahead on the desk, opened from the admin's navigation.
   const screen = await coach.newPage();
-  await openScreen(screen, "Bookings", "Front desk");
+  await openScreen(screen, "bookings", "Front desk");
   const zone = await screen.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
   await screen
     .getByLabel("Day")

@@ -16,7 +16,8 @@ One thing the business owns and looks after: a machine, a rack, a tool, a van. I
 | --- | --- |
 | Plural | Equipment |
 | Title field | `name` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `equipment`, position 70 |
 | Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
 | Indexes | `state, category`; `category`; `keeper`; `warrantyUntil` |
 | Owner field | `keeper` |
@@ -131,7 +132,8 @@ A report that something is wrong with an item: what is wrong and how bad. Report
 | --- | --- |
 | Plural | Faults |
 | Title field | `title` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `equipment`, position 71 |
 | Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
 | Indexes | `item, state`; `state, severity` |
 

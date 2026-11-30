@@ -25,12 +25,12 @@ export function useObjectInfo(name: string): {
   };
 }
 
-/** Extension objects (`<extension>.<object>`), for navigation. */
+/** Extension objects (`<extension>.<object>`), for the menu and for Settings' set-up lists. */
 export function useExtensionObjects(): ObjectInfo[] {
   const query = useSchemaObjects();
   return (query.data?.objects ?? [])
     .filter((o) => o.extension && o.name.includes("."))
-    .sort((a, b) => a.navigationOrder - b.navigationOrder);
+    .sort((a, b) => (a.place?.order ?? 100) - (b.place?.order ?? 100));
 }
 
 /**

@@ -6,16 +6,16 @@ sidebar:
 editUrl: false
 ---
 
-Screens a shipped pack declares are built into the admin and shown to whoever could call every tool in `opens`. Blocks are the pack's screens for client apps, copied with `cos add`.
+Screens a shipped pack declares are built into the admin and shown to whoever could call every tool in `opens`. A screen suggests the place of the menu it goes in by a key packs share. Blocks are the pack's screens for client apps, copied with `cos add`.
 
 ## Staff screens
 
-| Screen | Label | Block | Navigation | Opens | On a record |
+| Screen | Label | Block | Suggested place | Opens | On a record |
 | --- | --- | --- | --- | --- | --- |
-| `procedures` | Procedures | [knowledge-procedures](/reference/blocks/knowledge-procedures/) (`Procedures`) | Knowledge, 10 | [toRead](/packs/knowledge/tools/#toread), [confirm](/packs/knowledge/tools/#confirm) |   |
-| `toRead` | To read | [knowledge-to-read](/reference/blocks/knowledge-to-read/) (`ToRead`) | Knowledge, 20 | [toRead](/packs/knowledge/tools/#toread), [confirm](/packs/knowledge/tools/#confirm) |   |
+| `procedures` | Procedures | [knowledge-procedures](/reference/blocks/knowledge-procedures/) (`Procedures`) | `team`, 110 | [toRead](/packs/knowledge/tools/#toread), [confirm](/packs/knowledge/tools/#confirm) |   |
+| `toRead` | To read | [knowledge-to-read](/reference/blocks/knowledge-to-read/) (`ToRead`) | `team`, 120 | [toRead](/packs/knowledge/tools/#toread), [confirm](/packs/knowledge/tools/#confirm) |   |
 | `reader` | As published | [knowledge-procedures](/reference/blocks/knowledge-procedures/) (`ProcedureScreen`) |   | [toRead](/packs/knowledge/tools/#toread), [confirm](/packs/knowledge/tools/#confirm) | `knowledge.procedure` |
-| `readStatus` | Read status | [knowledge-read-status](/reference/blocks/knowledge-read-status/) (`ReadStatus`) | Knowledge, 30 | [readStatus](/packs/knowledge/tools/#readstatus) |   |
+| `readStatus` | Read status | [knowledge-read-status](/reference/blocks/knowledge-read-status/) (`ReadStatus`) | `team`, 130 | [readStatus](/packs/knowledge/tools/#readstatus) |   |
 
 ## Blocks
 

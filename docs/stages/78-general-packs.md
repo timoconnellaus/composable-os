@@ -160,7 +160,11 @@ hard-coded list with gym labels.
 labels, option labels, navigation) stored in the client's database through an operation, applied by
 the host's screens, record views, routine mail and Today, read by blocks and client apps; a preset
 ("gym") chosen at `cos client add` or install that reproduces today's words exactly. Who may change
-them follows question 3.
+them follows question 3. **The preset is [stage 79](79-places-and-presets.md)'s** (ADR 1000,
+agreed 2026-11-30): its steps 3 and 4 build `packages/presets` and the client setting `COS_PRESET`
+that picks one, and its step 13 stores a client's own words for places and tabs. This step shares
+that preset and setting and adds the other labels. The gym preset no longer reproduces the words of
+before exactly: ADR 1000 renames the menu (Members, Classes, Team).
 
 **Step 10 (neutral strings).** General packs' display strings and the host's operation
 descriptions lose gym words; the gym preset gives them back. What the assistant reads follows
@@ -267,7 +271,7 @@ build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 8** — not built — needs: step 1 — Offers' covered objects from what is installed
 
-- **Step 9** — not built — needs: step 1, an owner decision — Per-client wording
+- **Step 9** — not built — needs: step 1, an owner decision, stage 79 step 4 — Per-client wording
 
 - **Step 10** — not built — needs: step 9 — Neutral strings, the gym preset
 

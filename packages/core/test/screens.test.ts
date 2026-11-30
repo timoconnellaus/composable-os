@@ -114,7 +114,7 @@ beforeAll(async () => {
 });
 
 describe("screens.mine (ADR 0660)", () => {
-  it("an admin sees every screen of the installed packs, with its route, nav and record", async () => {
+  it("an admin sees every screen of the installed packs, with its route, place and record", async () => {
     const admin = await createUser("admin");
     // Core's own Sign at the desk too (stage 44 step 6, ADR 0649): an admin holds agreements:desk.
     expect(await mine(admin)).toEqual(
@@ -125,7 +125,8 @@ describe("screens.mine (ADR 0660)", () => {
       pack: "core",
       key: "desk",
       label: "Sign at the desk",
-      nav: { group: "Agreements", order: 10 },
+      place: { key: "people", order: 80 },
+      nav: { group: "People", order: 80 },
       route: "/s/core/desk",
       record: null,
       writes: [],
@@ -134,12 +135,14 @@ describe("screens.mine (ADR 0660)", () => {
       pack: "bookings",
       key: "desk",
       label: "Front desk",
+      place: { key: "bookings", order: 10 },
       nav: { group: "Bookings", order: 10 },
       route: "/s/bookings/desk",
       record: null,
       writes: [],
     });
     expect(screens.find((s) => s.pack === "memberships")).toMatchObject({
+      place: null,
       nav: null,
       record: { object: "person", as: "personId" },
     });
@@ -375,6 +378,7 @@ describe("what the admin's build holds (review of PR #303)", () => {
       pack: "memberships",
       key: "holdings",
       label: "Memberships",
+      place: null,
       nav: null,
       route: "/s/memberships/holdings",
       record: { object: "person", as: "personId" },

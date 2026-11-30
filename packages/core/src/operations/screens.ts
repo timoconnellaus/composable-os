@@ -16,6 +16,7 @@
 // (`PACK_ROLE_CORE_READS`), so a coach's or a door account's admin can ask it.
 import {
   type ExtensionManifest,
+  placeLabel,
   type ScreenManifest,
   screenGateFingerprint,
 } from "@composable-os/sdk";
@@ -31,6 +32,15 @@ const screenOut = z.object({
   pack: z.string(),
   key: z.string(),
   label: z.string(),
+  /**
+   * The place the screen is suggested for (ADR 1000) and its position among what else suggests
+   * it. Null: the screen is in no menu, reached from a record or a link.
+   */
+  place: z.object({ key: z.string(), order: z.number().int() }).nullable(),
+  /**
+   * The place as a heading and the position in it. Kept for clients compiled before ADR 1000,
+   * when a screen named a section of its own; read `place`.
+   */
   nav: z.object({ group: z.string(), order: z.number().int() }).nullable(),
   /** The screen's page in the admin: `/s/<pack>/<key>`. */
   route: z.string(),
@@ -62,14 +72,24 @@ export function setBuiltScreens(fingerprints: Readonly<Record<string, string>> |
  * granted agreements:desk (a fixed-role account, ADR 0600 amended) finds it in their small shell.
  */
 export const CORE_SCREENS: Readonly<
-  Record<string, { label: string; nav: { group: string; order: number }; opens: readonly string[] }>
+  Record<string, { label: string; place: { key: string; order: number }; opens: readonly string[] }>
 > = Object.freeze({
   desk: {
     label: "Sign at the desk",
-    nav: { group: "Agreements", order: 10 },
+    // Signing is about a person: the neutral place people are found in (ADR 1000).
+    place: { key: "people", order: 80 },
     opens: ["agreement.desk.start", "agreement.desk.find"],
   },
 });
+
+/** A screen's place as `screens.mine` gives it: the suggestion, and the older `nav` from it. */
+function placed(
+  place: { key: string; order?: number } | undefined,
+): Pick<MyScreen, "place" | "nav"> {
+  if (!place) return { place: null, nav: null };
+  const order = place.order ?? 100;
+  return { place: { key: place.key, order }, nav: { group: placeLabel(place.key), order } };
+}
 
 /** Core's screens are under this name, which no extension may take as its id (reserved). */
 export const CORE_SCREEN_PACK = "core";
@@ -81,7 +101,7 @@ export const screensMine = defineOperation({
   name: "screens.mine",
   description:
     "The staff screens of the installed packs the signed-in person may open in the admin: each " +
-    "one's pack, key, label, where it sits in the navigation, its route, and the object whose " +
+    "one's pack, key, label, the place it is suggested for, its route, and the object whose " +
     "record page shows it as a tab. A screen is listed only when the person could call every " +
     "tool that gates it. Empty for anyone but a person. Read-only.",
   input: z.object({}),
@@ -112,7 +132,7 @@ export const screensMine = defineOperation({
         pack: CORE_SCREEN_PACK,
         key,
         label: screen.label,
-        nav: screen.nav,
+        ...placed(screen.place),
         route: screenRoute(CORE_SCREEN_PACK, key),
         record: null,
         writes: [],
@@ -132,7 +152,7 @@ export const screensMine = defineOperation({
             pack: row.id,
             key,
             label: screen.label,
-            nav: screen.nav ? { group: screen.nav.group, order: screen.nav.order ?? 100 } : null,
+            ...placed(screen.place),
             route: screenRoute(row.id, key),
             record: screen.record ? { object: screen.record.object, as: screen.record.as } : null,
             writes: [...(screen.writes ?? [])],

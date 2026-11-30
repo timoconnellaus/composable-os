@@ -51,6 +51,9 @@ List every object in the field registry (core objects and extension objects) wit
 | `objects[].fields[].extension` | string or null | yes |   |   |
 | `objects[].fields[].description` | string or null | yes |   |   |
 | `objects[].fields[].options` | map of any or null | yes |   |   |
+| `objects[].place` | object or null | yes |   |   |
+| `objects[].place.key` | string | yes |   |   |
+| `objects[].place.order` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `objects[].navigation` | `"main"`, `"settings"`, `"none"` | yes |   |   |
 | `objects[].stages` | map of any or null | yes |   |   |
 | `objects[].capacity` | object or null | yes |   |   |

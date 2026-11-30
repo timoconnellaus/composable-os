@@ -16,7 +16,8 @@ How the business does something, for staff: read by every staff account in the w
 | --- | --- |
 | Plural | Procedures |
 | Title field | `title` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `team`, position 140 |
 | Behaviours | [`publishable`](/reference/behaviours/#publishable) |
 | Indexes | `section`; `owner` |
 | Owner field | `owner` |
@@ -102,7 +103,8 @@ A group of procedures (opening and closing, safety, the front desk). Staff only.
 | --- | --- |
 | Plural | Sections |
 | Title field | `name` |
-| Listed in | settings |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `team` |
 | Indexes | `order` |
 
 ### Fields
@@ -120,7 +122,8 @@ An answer to a customer's question, on the business's website for anyone. The pu
 | --- | --- |
 | Plural | Help pages |
 | Title field | `title` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `website`, position 61 |
 | Behaviours | [`publishable`](/reference/behaviours/#publishable), [`public`](/reference/behaviours/#public) |
 | Indexes | `topic, order` |
 
@@ -193,7 +196,8 @@ A group of help pages, as the help centre's menu shows them.
 | --- | --- |
 | Plural | Help topics |
 | Title field | `name` |
-| Listed in | settings |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `website` |
 | Behaviours | [`public`](/reference/behaviours/#public) |
 | Indexes | `order` |
 

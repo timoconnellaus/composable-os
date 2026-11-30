@@ -723,6 +723,7 @@ export function planFromState(
       ...(object.description ? { description: object.description } : {}),
       fieldOrder: Object.keys(object.fields),
       ...(object.navigation ? { navigation: object.navigation } : {}),
+      ...(object.place ? { place: object.place } : {}),
       ...(object.indexes?.length ? { indexes: object.indexes } : {}),
       ...(object.timelineLinks?.length ? { timelineLinks: object.timelineLinks } : {}),
       ...(object.stages ? { stages: object.stages } : {}),
@@ -754,7 +755,6 @@ export function planFromState(
       ...(object.customerVia ? { customerVia: object.customerVia } : {}),
       ...(object.access ? { access: object.access } : {}),
       ...(object.publishable ? { publishable: object.publishable } : {}),
-      ...(object.navigationOrder !== undefined ? { navigationOrder: object.navigationOrder } : {}),
       ...(object.requireOneOf?.length ? { requireOneOf: object.requireOneOf } : {}),
       ...(object.titleDefault ? { titleDefault: object.titleDefault } : {}),
     };

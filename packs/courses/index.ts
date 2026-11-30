@@ -89,6 +89,7 @@ export default defineExtension({
       titleField: "name",
       description: "What courses are grouped by in the catalogue: handstands, mobility.",
       navigation: "settings",
+      place: { key: "courses" },
       fields: {
         name: { type: "text", label: "Name", required: true },
         slug: { type: "slug", label: "Slug" },
@@ -105,8 +106,7 @@ export default defineExtension({
       icon: "graduation-cap",
       titleField: "title",
       description: "A course of lessons a studio sells: its outline, price, trailer and cover.",
-      navigation: "main",
-      navigationOrder: 15,
+      place: { key: "courses", order: 15 },
       fields: {
         title: { type: "text", label: "Title", required: true },
         slug: { type: "slug", label: "Slug" },
@@ -197,8 +197,7 @@ export default defineExtension({
       icon: "package",
       titleField: "title",
       description: "A fixed set of courses sold together at one price.",
-      navigation: "main",
-      navigationOrder: 16,
+      place: { key: "courses", order: 16 },
       fields: {
         title: { type: "text", label: "Title", required: true },
         slug: { type: "slug", label: "Slug" },
@@ -256,8 +255,7 @@ export default defineExtension({
       description:
         "A subscription to every published course, paid every month, with a free trial when it " +
         "has trial days. One trial per person per plan; the payment provider charges each month.",
-      navigation: "main",
-      navigationOrder: 18,
+      place: { key: "courses", order: 18 },
       fields: {
         title: { type: "text", label: "Title", required: true },
         description: { type: "text", label: "Description" },
@@ -295,8 +293,7 @@ export default defineExtension({
       description:
         "A student's access to a course or a bundle: bought (granted by a paid order), given by " +
         "staff, or imported. Voided when its order is refunded in full.",
-      navigation: "main",
-      navigationOrder: 17,
+      place: { key: "courses", order: 17 },
       fields: {
         title: {
           type: "text",
@@ -390,6 +387,7 @@ export default defineExtension({
       description:
         "One student's progress on one lesson: started or done, and where a video was left.",
       navigation: "settings",
+      place: { key: "courses" },
       fields: {
         holder: { type: "relation", label: "Student", to: "person", required: true },
         course: { type: "relation", label: "Course", to: "courses.course", required: true },

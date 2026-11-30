@@ -16,7 +16,8 @@ Something tickets are sold for: a camp, a workshop, a night.
 | --- | --- |
 | Plural | Events |
 | Title field | `name` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `events`, position 10 |
 | Behaviours | [`states`](/reference/behaviours/#states), [`capacity`](/reference/behaviours/#capacity), [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia) |
 | Indexes | `status, startsAt`; `startsAt` |
 
@@ -131,7 +132,8 @@ One kind of ticket for an event, with its own price and places: a package, a roo
 | --- | --- |
 | Plural | Ticket types |
 | Title field | `name` |
-| Listed in | settings |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `events` |
 | Behaviours | [`capacity`](/reference/behaviours/#capacity), [`agreements`](/reference/behaviours/#agreements), [`sellable`](/reference/behaviours/#sellable), [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia) |
 | Indexes | `event` |
 
@@ -258,7 +260,8 @@ One person's ticket, granted by the host when its order was paid, with a code th
 | --- | --- |
 | Plural | Tickets |
 | Title field | `name` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `events`, position 11 |
 | Behaviours | [`states`](/reference/behaviours/#states), [`agreements`](/reference/behaviours/#agreements), [`customer`](/reference/behaviours/#customer) |
 | Indexes | `code`; `event, state`; `holder`; `order` |
 

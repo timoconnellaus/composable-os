@@ -16,7 +16,8 @@ A thing in the shop (a club hoodie, a protein bar), with its pictures and where 
 | --- | --- |
 | Plural | Items |
 | Title field | `name` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `shop`, position 10 |
 | Behaviours | [`publishable`](/reference/behaviours/#publishable), [`public`](/reference/behaviours/#public) |
 | Indexes | `category`; `whereSold` |
 
@@ -87,7 +88,8 @@ One version of an item that is bought and counted (large, black), with its price
 | --- | --- |
 | Plural | Variants |
 | Title field | `name` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `shop`, position 11 |
 | Behaviours | [`states`](/reference/behaviours/#states), [`sellable`](/reference/behaviours/#sellable), [`stock`](/reference/behaviours/#stock), [`agreements`](/reference/behaviours/#agreements), [`public`](/reference/behaviours/#public) |
 | Indexes | `item`; `sku`; `barcode`; `supplier`; `state` |
 
@@ -205,7 +207,8 @@ A way an order's goods reach the buyer: posted, collected, or taken now at the g
 | --- | --- |
 | Plural | Delivery options |
 | Title field | `name` |
-| Listed in | settings |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `shop` |
 | Behaviours | [`sellable`](/reference/behaviours/#sellable), [`public`](/reference/behaviours/#public) |
 
 ### Fields
@@ -282,7 +285,8 @@ What a paid order to post or collect gives staff to do: pack it, then send it or
 | --- | --- |
 | Plural | Shipments |
 | Title field | `name` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `shop`, position 12 |
 | Behaviours | [`states`](/reference/behaviours/#states), [`customer`](/reference/behaviours/#customer) |
 | Indexes | `state`; `order`; `buyer` |
 

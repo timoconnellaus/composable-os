@@ -1,6 +1,6 @@
 ---
 name: write-extension
-description: Write a new Composable OS extension from a request, the way Deals is written - choosing an id, objects, fields and formulas, relations to base records and other extensions' objects, permissions, indexes, seeds, views, record tabs and panels, navigation, settings and behaviours (stages, states). Use when asked for a new extension, a new kind of record, or new fields on people, organisations or another extension's objects. For tools, automations and dashboards, continue with add-automations-tools-dashboards.
+description: Write a new Composable OS extension from a request, the way Deals is written - choosing an id, objects, fields and formulas, relations to base records and other extensions' objects, permissions, indexes, seeds, views, record tabs and panels, the place each list is suggested for, settings and behaviours (stages, states). Use when asked for a new extension, a new kind of record, or new fields on people, organisations or another extension's objects. For tools, automations and dashboards, continue with add-automations-tools-dashboards.
 ---
 
 # Write an extension
@@ -83,8 +83,15 @@ Read these before writing. They are the source of truth; this skill only gives t
    (ADR 0414, amended); without it a customer deletes nothing.
 7. **Add indexes and seeds.** One index for each field a list filters or sorts by. `seed` for
    set-up records people will then edit (Deals: `objects.pipeline.seed`, `objects.stage.seed`).
-8. **Show it.** `navigation` (`main`, `settings` for set-up records, `none`), `navigationOrder`,
-   `owner`; `views` for saved lists and boards; `recordTabs` and `recordPanels` to show your
+8. **Show it.** `place: { key, order }` suggests the place the object's list goes in (ADR 1000):
+   a neutral key packs share, never a section named for your extension and never a word of one
+   kind of business. Use one in use when it fits (`people`, `sales`, `payments`, `bookings`,
+   `courses`, `events`, `shop`, `team`, `equipment`, `website`); a new key is one camelCase word.
+   With no `place` the object is in no menu, reached by links and search only: right for records
+   that are only ever seen on another record's page (Deals' participants). Set-up records are
+   `navigation: "settings"`, with the `place` their list sits under in Settings. `settingsPlace`
+   names the place your `settings` are about. `nav`, `navigation: "main"` and `navigationOrder`
+   are refused. Then `owner`; `views` for saved lists and boards; `recordTabs` and `recordPanels` to show your
    records on another record's page; `settings` for what an admin chooses. See Deals from
    `views:` down. The host renders all of it. Nothing of the machinery may show (U14,
    `docs/ui-rules.md`): a number of minutes after midnight declares `format: "timeOfDay"`, a
@@ -581,8 +588,9 @@ permissions are `records:publish` (a coach who is a member publishing programs) 
 
 A **shipped pack** (in `packs/<id>/`, never one written in the app) may show its staff web blocks
 in the product's admin by declaring **screens** (`screens`, `ScreenSpec` in `contract.ts`, ADR
-0660): `screens: { desk: { label: "Front desk", block: "<id>-desk", export: "FrontDesk", nav:
-{ group: "Bookings", order: 10 }, opens: ["findPeople", "bookFor"] } }`. `block` is a web
+0660): `screens: { desk: { label: "Front desk", block: "<id>-desk", export: "FrontDesk", place:
+{ key: "bookings", order: 10 }, opens: ["findPeople", "bookFor"] } }`. `place` suggests where the
+screen goes, as an object's does (step 8): a neutral key, never a heading of the pack's own. `block` is a web
 block of the same pack and `export` a component one of its files exports; the admin's build fails
 if either is missing. `opens` names the pack's own tools that decide who may open it, its main read and the write its
 main action makes (at least one for staff only), not every tool it calls: the host lists the screen
@@ -591,7 +599,7 @@ calls, so the block shows its own state for that. A screen that saves through th
 writes rather than a tool (a course builder) is gated by `writes: ["<id>.<object>"]` instead: the
 viewer must be able to write that object. A record screen adds `record: { object: "person", as: "personId" }` (one of the
 pack's objects, `person` or `organisation`) and is a tab on that record page, given the record's id
-as that prop; with `nav` too it is also in the navigation, opened without a record. The block gets
+as that prop; with `place` too it is also in the menu, opened without a record. The block gets
 the pack's hooks as the prop named for the pack and nothing else, so a screen whose block needs
 other props gets a small wrapper export that works them out (Bookings' `FrontDesk` around `Desk`).
 A runtime extension declaring `screens` is refused. See Bookings and Rostering: `screens`.

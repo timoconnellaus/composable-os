@@ -16,7 +16,8 @@ One exercise of the bank every program is built from.
 | --- | --- |
 | Plural | Exercises |
 | Title field | `name` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `programs`, position 20 |
 | Behaviours | [`signedIn`](/reference/behaviours/#signedin) |
 | Indexes | `theme`; `measure` |
 
@@ -74,7 +75,8 @@ A plan of weeks of sessions, built from the bank: a class program, a client's ow
 | --- | --- |
 | Plural | Programs |
 | Title field | `title` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `programs`, position 21 |
 | Behaviours | [`publishable`](/reference/behaviours/#publishable), [`unique`](/reference/behaviours/#unique) |
 | Indexes | `kind` |
 
@@ -126,7 +128,8 @@ A published version of a program given to a person or to a class type from a sta
 | --- | --- |
 | Plural | Assignments |
 | Title field | `title` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `programs`, position 22 |
 | Behaviours | [`team`](/reference/behaviours/#team), [`states`](/reference/behaviours/#states), [`customer`](/reference/behaviours/#customer), [`signedIn`](/reference/behaviours/#signedin) |
 | Indexes | `person, state`; `kind, state`; `classType, state`; `program`; `coach, state` |
 
@@ -246,7 +249,7 @@ One dated session of an assignment: its plan as the assigned version had it, and
 | --- | --- |
 | Plural | Sessions |
 | Title field | `name` |
-| Listed in | none |
+| Listed in | no menu: reached by links and search |
 | Behaviours | [`states`](/reference/behaviours/#states), [`customer`](/reference/behaviours/#customer), [`signedIn`](/reference/behaviours/#signedin) |
 | Indexes | `person, date`; `kind, date`; `classType, date`; `assignment, week`; `key` |
 
@@ -384,7 +387,8 @@ One set someone did: the exercise, the target and what was done, how hard it fel
 | --- | --- |
 | Plural | Logged sets |
 | Title field | `label` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `programs`, position 23 |
 | Behaviours | [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer) |
 | Indexes | `person, exercise, date`; `session`; `exercise, date`; `person, date` |
 

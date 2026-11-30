@@ -262,10 +262,18 @@ export interface ObjectSpec {
   renamedFrom?: string;
   fields: FieldSpecs;
   /**
-   * Where the object is listed: `main` (the sidebar, default), `settings` (set-up records such as
-   * pipelines, listed under Settings → Extensions) or `none` (reached from other records only).
+   * The place this object's list is suggested for (ADR 1000): a neutral key a business's preset
+   * maps to its own place (`bookings` is "Classes" in a gym), and the list's position among what
+   * else suggests that place. Left out, the object is in no menu: it is reached by links and by
+   * search only. On a set-up object (`navigation: "settings"`) it is the place its set-up list
+   * sits under in Settings.
    */
-  navigation?: "main" | "settings" | "none";
+  place?: PlaceSuggestion;
+  /**
+   * `settings` for set-up records such as pipelines: listed in Settings, never in the menu.
+   * `none` (the default) for everything else: in the menu only when it suggests a `place`.
+   */
+  navigation?: "settings" | "none";
   /**
    * Indexes on the object's table, each a list of up to 4 own, single-valued, non-formula fields
    * (or `createdAt` / `updatedAt`). They cover live rows only. Declare one for every field the
@@ -445,8 +453,6 @@ export interface ObjectSpec {
    * Staff still publish, unpublish and move the record's states.
    */
   publishable?: PublishableSpec;
-  /** Position in the sidebar among extension objects (lower first). Default 100. */
-  navigationOrder?: number;
   /**
    * Groups of fields of which a record must have at least one (ADR 0246): `[["person",
    * "organisation"]]` refuses a lead with neither. Checked by the host on every create and update.
@@ -1161,8 +1167,13 @@ export interface ExtensionSpec {
   recordTabs?: Record<string, RecordViewSpec>;
   /** Side panels on other objects' record pages (ADR 0058). */
   recordPanels?: Record<string, RecordViewSpec>;
-  /** Typed settings, edited in Settings → Extensions (ADR 0058). */
+  /** Typed settings, edited in Settings (ADR 0058). */
   settings?: Record<string, SettingSpec>;
+  /**
+   * The place this extension's settings are about (ADR 1000): a place key, as an object's or a
+   * screen's `place.key`. Settings shows the settings under that place. Only with `settings`.
+   */
+  settingsPlace?: string;
   // biome-ignore lint/suspicious/noExplicitAny: tools of any input/output schema.
   tools?: Record<string, ToolSpec<any, any>>;
   // biome-ignore lint/suspicious/noExplicitAny: automations of any trigger type.
@@ -1325,6 +1336,18 @@ export interface TodayItemSpec {
 }
 
 /**
+ * Where a pack suggests a screen or a list goes (stage 79, ADR 1000). A pack offers and suggests;
+ * the business's preset decides. `key` is a place key: a neutral camelCase word (`bookings`,
+ * `people`, `team`), never a word of one kind of business, and never a section of the pack's own.
+ * Packs suggesting the same key land in the same place. `order` is the position among what
+ * suggests that place (lower first, default 100).
+ */
+export interface PlaceSuggestion {
+  key: string;
+  order?: number;
+}
+
+/**
  * One staff screen of a shipped pack (stage 47, ADR 0660). The admin renders `export` of the web
  * block `block` with the pack's hooks, inside its shell; the host lists the screen for a viewer
  * only when they could call every tool in `opens` (`screens.mine`).
@@ -1337,10 +1360,10 @@ export interface ScreenSpec {
   /** The component the block exports that renders the screen: "Desk". */
   export: string;
   /**
-   * Where it sits in the admin's navigation: a section headed `group`, in `order`. Left out, the
+   * The place this screen is suggested for (ADR 1000), as an object's `place`. Left out, the
    * screen is reached only from a record (`record`) or a link.
    */
-  nav?: { group: string; order?: number };
+  place?: PlaceSuggestion;
   /**
    * The tools that decide who may open the screen: this pack's own, every one of which the viewer
    * must be able to call. Name those that decide (the screen's main read and the write its main
@@ -1359,8 +1382,8 @@ export interface ScreenSpec {
   writes?: readonly string[];
   /**
    * A record screen: a tab on this object's record page (one of this pack's objects, `person` or
-   * `organisation`), given the record's id as the prop `as`. With `nav` too, it is also listed in
-   * the navigation, opened without a record: its block then chooses one itself.
+   * `organisation`), given the record's id as the prop `as`. With `place` too, it is also listed
+   * in the menu, opened without a record: its block then chooses one itself.
    */
   record?: { object: string; as: string };
 }
