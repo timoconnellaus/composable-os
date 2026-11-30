@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [rostering](/packs/rostering/screens/) |
 | Add it | `cos add rostering-qualifications` |
 | Files | `qualifications.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/) |
+| Depends on | nothing |
 | Packages | `@composable-os/pack-rostering` |
 
 ## Operations it calls

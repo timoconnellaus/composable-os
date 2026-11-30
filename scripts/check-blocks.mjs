@@ -13,7 +13,7 @@
 // subscription's billing operations (start, cancel, resume, the portal) and their hooks, and holds
 // every native block to them whether marked or not: in the app a subscription is read only.
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, relative, sep } from "node:path";
+import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import {
@@ -322,6 +322,83 @@ export function lintNativeColour(source, fileName = "block.tsx") {
   return problems;
 }
 
+// A block's `dependsOn` is what `cos add` copies with it (ADR 0424), so it says exactly what the
+// block's files import from the blocks beside it (`../ui-select/select.tsx`): an import of a
+// block it does not list would not compile in a client app, and a block listed for nothing is
+// copied for nothing. Issue #577.
+/**
+ * Blocks listed and not imported, on purpose: `"<block>": { "<dependency>": "why" }`. A block
+ * that is handed another's component as a prop still needs it copied.
+ */
+export const GIVEN = {
+  "courses-player": {
+    "content-rich-text":
+      "the lesson's rich text is drawn by a renderer passed in as a prop (ADR 0478): the page that mounts the player imports Content's renderer, so it is copied with the player",
+  },
+  "courses-native-player": {
+    "content-native-rich-text":
+      "as courses-player: the native renderer is passed in as a prop, and copied with the player",
+  },
+};
+
+const BLOCK_IMPORT = /(?:\bfrom\s+|\bimport\s*\(?\s*)["'](\.{1,2}\/[^"']+)["']/g;
+
+/**
+ * The problems of a block's `dependsOn` against its files' imports: `{ file, line, message }`.
+ * `names` is every block's name; an import of a folder beside the block that is not a block (the
+ * app's own generated wiring, a shared constant) is not a dependency.
+ */
+export function lintDependsOn(dir, spec, names, given = GIVEN) {
+  const problems = [];
+  const name = basename(dir);
+  const listed = spec.dependsOn ?? [];
+  const imported = new Set();
+  for (const file of codeFiles(dir)) {
+    codeOnlyKeepingStrings(readFileSync(file, "utf8"))
+      .split("\n")
+      .forEach((text, index) => {
+        for (const match of text.matchAll(BLOCK_IMPORT)) {
+          const target = relative(dirname(dir), resolve(dirname(file), match[1])).split(sep)[0];
+          if (target === name || target === ".." || !names.has(target)) continue;
+          imported.add(target);
+          if (!listed.includes(target)) {
+            problems.push({
+              file,
+              line: index + 1,
+              message: `imports ${target}, which its block.json does not list in dependsOn: cos add would not copy it, and a client app would not compile`,
+            });
+          }
+        }
+      });
+  }
+  for (const dep of listed) {
+    if (!imported.has(dep) && !given[name]?.[dep]) {
+      problems.push({
+        file: join(dir, "block.json"),
+        line: 1,
+        message: `lists ${dep} in dependsOn and imports nothing from it: remove it, or say why in GIVEN (scripts/check-blocks.mjs)`,
+      });
+    }
+  }
+  for (const dep of Object.keys(given[name] ?? {})) {
+    if (!listed.includes(dep) || imported.has(dep)) {
+      problems.push({
+        file: join(dir, "block.json"),
+        line: 1,
+        message: `is in GIVEN for ${dep}, which it ${imported.has(dep) ? "imports" : "does not list"}: remove the entry (scripts/check-blocks.mjs)`,
+      });
+    }
+  }
+  return problems;
+}
+
+/** A file's text with its comments blanked and its strings kept: an import in a comment is not one. */
+function codeOnlyKeepingStrings(source) {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, " "))
+    .replace(/^\s*\/\/.*$/gm, "");
+}
+
 /** Every block folder (one with a block.json) under the given roots. */
 export function blockFolders(root) {
   const found = [];
@@ -342,8 +419,12 @@ export function blockFolders(root) {
 /** Lints the blocks in `folders`; returns lines to print, empty when every block is clean. */
 export function lintBlocks(folders, root) {
   const out = [];
+  const names = new Set([...blockFolders(root), ...folders].map((dir) => basename(dir)));
   for (const dir of folders) {
     const spec = JSON.parse(readFileSync(join(dir, "block.json"), "utf8"));
+    for (const p of lintDependsOn(dir, spec, names)) {
+      out.push(`${relative(root, p.file)}:${p.line}: depends-on: the block ${p.message}`);
+    }
     const noPurchase = spec.noPurchase === true;
     // The screens a push may open (ADR 0670): a native block's, each a name a kind's `open` uses.
     if (spec.screens !== undefined) {
@@ -415,5 +496,8 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const problems = lintBlocks(folders, root);
   for (const line of problems) console.error(line);
   if (problems.length) process.exitCode = 1;
-  else console.log(`blocks: ok (${folders.length} blocks hold no rules)`);
+  else
+    console.log(
+      `blocks: ok (${folders.length} blocks hold no rules, and each lists the blocks it imports)`,
+    );
 }
