@@ -59,7 +59,10 @@ test("synced mail suggests a contact, who is added in one click", async ({ page,
 
   // The stranger is suggested under their domain.
   await open(page, "/suggested-contacts");
-  await expect(page.getByRole("heading", { level: 1, name: "Suggested contacts" })).toBeVisible();
+  // The page is the first part of the CRM's "To review" tab (stage 79 step 7): it is headed by
+  // the tab's name once the menu has loaded, with its own section under it.
+  await expect(page.getByRole("heading", { level: 1, name: "To review" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "New contacts" })).toBeVisible();
   const group = page.locator(`[data-testid=suggested-domain][data-domain="${domain}"]`);
   await expect(group).toBeVisible();
   await expect(group).toContainText("No organisation");
