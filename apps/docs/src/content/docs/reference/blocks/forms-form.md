@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [forms](/packs/forms/screens/) |
 | Add it | `cos add forms-form` |
 | Files | `form.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-input](/reference/blocks/ui-input/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-checkbox](/reference/blocks/ui-checkbox/), [ui-radio-group](/reference/blocks/ui-radio-group/), [ui-field](/reference/blocks/ui-field/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-input](/reference/blocks/ui-input/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-checkbox](/reference/blocks/ui-checkbox/), [ui-radio-group](/reference/blocks/ui-radio-group/), [ui-field](/reference/blocks/ui-field/), [ui-alert](/reference/blocks/ui-alert/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-forms` |
 
 ## Operations it calls

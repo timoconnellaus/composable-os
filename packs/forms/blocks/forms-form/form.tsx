@@ -34,6 +34,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Alert } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
 import { FieldError, FieldLabel } from "../ui-field/field.tsx";
@@ -106,7 +107,8 @@ function Notes({ item, error }: { item: { key: string; help?: string }; error?: 
         </p>
       ) : null}
       {error ? (
-        <FieldError id={errorId(item.key)} className="font-medium">
+        // Not announced on its own: the summary above the form is the one alert.
+        <FieldError id={errorId(item.key)} role="none" className="font-medium">
           {error}
         </FieldError>
       ) : null}
@@ -336,10 +338,10 @@ export function FormFields({
   return (
     <form onSubmit={onSubmit} noValidate className="grid gap-6">
       {faults.length || filler.problem ? (
-        <FieldError
+        <Alert
           ref={summary}
           tabIndex={-1}
-          className="rounded-md border-2 border-destructive p-4 text-foreground outline-none"
+          className="block border-2 border-destructive p-4 outline-none"
         >
           <p className="font-semibold">
             {faults.length ? "Some answers need another look" : "Your answers were not sent"}
@@ -361,7 +363,7 @@ export function FormFields({
               ))}
             </ul>
           ) : null}
-        </FieldError>
+        </Alert>
       ) : null}
       {/* A field a person never sees: a bot fills it, and the host keeps nothing it sends. */}
       <div aria-hidden="true" className="absolute -left-[10000px] h-px w-px overflow-hidden">
