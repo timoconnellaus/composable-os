@@ -1148,7 +1148,11 @@ How stage 4a built it:
   (stage 79 step 9, ADR 1000, U26): `view.recordViews`'s `pageTabs` is the page's tabs, each one
   key holding core's own sections (`CORE_RECORD_SECTIONS` in `packages/presets`) and every
   installed pack's, the record screens the caller may open (`screens.mine`'s gate) among them,
-  ordered and labelled by the client's preset (`currentPreset`).
+  ordered and labelled by the client's preset (`currentPreset`). The admin's person,
+  organisation and pack-record pages draw exactly those tabs (`useRecordTabs`,
+  `apps/app/src/components/record/record-tabs.tsx`): the page gives core's sections by id, a
+  pack's list or record screen is drawn there, a tab's URL value is its key, and a link from
+  before named tabs (`?tab=timeline`, `?tab=x:<ext>.<name>`) opens the tab that holds it.
 - **Describe a widget** ([ADR 0059](adr/0059-describe-a-widget.md)): `widget.describe` asks the
   `build` role (Workers AI through the optional `AI` binding on cos-app) for a widget, validates
   and previews it; without AI it says so.

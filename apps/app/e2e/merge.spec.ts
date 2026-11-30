@@ -68,7 +68,10 @@ test("merge two people, keeping activities, with the loser in Trash", { tag: "@p
 
   // The duplicate's note moved onto the survivor's Timeline tab, next to the merge event.
   await page.getByRole("tab", { name: "Timeline" }).click();
-  await expect(page).toHaveURL(/tab=timeline/);
+  await expect(page.getByRole("tab", { name: "Timeline" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   const survivorTimeline = page.getByRole("list", { name: "Timeline" });
   await expect(survivorTimeline).toContainText(note);
 

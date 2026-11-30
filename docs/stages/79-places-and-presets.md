@@ -237,7 +237,7 @@ Spec agreed (owner, 2026-11-30). Each build step changes its own line here (CONT
   labelled by `currentPreset`); every pack's keys; the `gym` and `crm` presets' record tabs, held
   by `checkPreset`. No migration, no ADR. Left: "coming up" on Overview (stage 80)
 
-- **Step 10** — not built — needs: step 9 — Named record tabs, app
+- **Step 10** — in progress — branch `feat/stage-79-step-10-record-tabs-app` — Named record tabs, app
 
 - **Step 11** — not built — needs: step 2, step 5 — Settings in three sections
 
