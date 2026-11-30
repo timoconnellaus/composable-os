@@ -206,6 +206,23 @@ twice ([screen standards](../screen-standards.md)). A survey that day found the 
   the app has and no block needs yet (dialog, popover, sheet, command, tooltip, sidebar, chart) is
   added to `COMPONENTS` by the pull request whose block first needs it.
 
+- **`pnpm lint` keeps it so** (the third step, same day). `scripts/check-shared-parts.mjs` reads
+  every `.tsx` of the web blocks outside the base layer and of the app (`apps/app/src`) and
+  refuses a hand-written `<select>`, `<textarea>`, `<table>`, text or date `<input>`, checkbox or
+  radio `<input>`, or `<button>`, naming the part to use. An `<input>` of a type no part holds
+  (`file`, `hidden`, `range`, `color`) is the browser's own and is let through. `ALLOW` in the
+  script names the places with no part to use, each with its reason; an entry for nothing fails.
+  What was hand-written when the check began is in `scripts/shared-parts-baseline.json`, a line
+  for each element of each file: 108 on 2026-11-30 (43 buttons, 18 tables, 13 text inputs, 11
+  radios, 9 checkboxes, 7 text areas, 7 date inputs) and no `<select>`. It only shrinks: a file with more than its line fails, and a file with fewer
+  fails until `--update` takes the line down, so a replaced element cannot come back. The
+  call-site passes (issue #577, step 4) bring it to zero.
+- **A block's `dependsOn` matches its imports** (`scripts/check-blocks.mjs`, `depends-on`): an
+  import of a block it does not list fails (a client app would not compile after `cos add`), and
+  so does a block listed and never imported, unless `GIVEN` in the script says why (the Courses
+  players are handed Content's renderer as a prop). It found two blocks listing `ui-button` for
+  nothing (`web-account`, `rostering-qualifications`), now removed.
+
 Tests: `blocks/web-base.test.mjs` (the imports rewritten, `dependsOn` and `packages` read from
 them, a component outside the base layer refused, a stray `ui-*` folder found), and the e2e specs
 that choose from a block's select (`bookings`, `courses`, `memberships`, `my-account`,

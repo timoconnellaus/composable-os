@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | the base layer |
 | Add it | `cos add web-account` |
 | Files | `account.tsx`, `LICENSE` |
-| Depends on | [web-account-attention](/reference/blocks/web-account-attention/), [web-account-delete](/reference/blocks/web-account-delete/), [web-account-contact](/reference/blocks/web-account-contact/), [web-account-details](/reference/blocks/web-account-details/), [web-account-devices](/reference/blocks/web-account-devices/), [web-account-family](/reference/blocks/web-account-family/), [web-account-orders](/reference/blocks/web-account-orders/), [web-account-payment](/reference/blocks/web-account-payment/), [web-my-agreements](/reference/blocks/web-my-agreements/), [ui-button](/reference/blocks/ui-button/) |
+| Depends on | [web-account-attention](/reference/blocks/web-account-attention/), [web-account-delete](/reference/blocks/web-account-delete/), [web-account-contact](/reference/blocks/web-account-contact/), [web-account-details](/reference/blocks/web-account-details/), [web-account-devices](/reference/blocks/web-account-devices/), [web-account-family](/reference/blocks/web-account-family/), [web-account-orders](/reference/blocks/web-account-orders/), [web-account-payment](/reference/blocks/web-account-payment/), [web-my-agreements](/reference/blocks/web-my-agreements/) |
 | Packages | `@composable-os/client` |
 
 ## Operations it calls

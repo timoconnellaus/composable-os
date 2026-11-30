@@ -3250,9 +3250,12 @@ skin, operations, files, dependsOn, packages) in `blocks/` or `packs/<id>/blocks
 in the release's client kit and copied with `cos add`. The web base layer (`blocks/ui-*`) is
 generated from `packages/ui` (Radix underneath) and never written by hand, each block's
 `dependsOn` and `packages` read from its imports; the dropdown in the app and in every block is its
-select (`ui-select`, ADR 0424 as amended 2026-11-30); the native base layer is `blocks/native-base`;
+select (`ui-select`, ADR 0424 as amended 2026-11-30), and `scripts/check-shared-parts.mjs` (in
+`pnpm lint`) refuses a hand-written element a shared part holds in a web block or the app, over a
+baseline that only shrinks; the native base layer is `blocks/native-base`;
 sign-in ships in both skins. `scripts/check-blocks.mjs` (in `pnpm lint`) refuses a block that
-calculates a price, checks a capacity or checks a permission, and a native block whose text or
+calculates a price, checks a capacity or checks a permission, a block whose `dependsOn` does not
+match the blocks its files import, and a native block whose text or
 spinner takes no colour from `native-base/theme.ts` or that names a colour of its own (ADR 0424,
 amended 2026-11-24): a dark theme is the theme changed. A block may depend on a block of a pack its
 pack requires (the Courses players on Content's rich text); `cos add` and `cos deploy` read each

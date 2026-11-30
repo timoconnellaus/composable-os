@@ -9,7 +9,7 @@
     "x.rostering.qualify"
   ],
   "files": ["qualifications.tsx", "LICENSE"],
-  "dependsOn": ["ui-button"],
+  "dependsOn": [],
   "packages": {
     "@composable-os/pack-rostering": "*"
   }

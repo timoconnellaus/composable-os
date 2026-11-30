@@ -34,8 +34,7 @@
     "web-account-family",
     "web-account-orders",
     "web-account-payment",
-    "web-my-agreements",
-    "ui-button"
+    "web-my-agreements"
   ],
   "packages": {
     "@composable-os/client": "*"

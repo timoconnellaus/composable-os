@@ -1,6 +1,8 @@
 // The block lint (stage 24, acceptance criterion 12): a fixture block with a price calculation
 // fails, a clean one passes, and so does every block the platform ships.
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -8,6 +10,7 @@ import {
   blockFolders,
   lintBillingNames,
   lintBlocks,
+  lintDependsOn,
   lintNativeColour,
   lintNoPurchase,
   lintSource,
@@ -175,5 +178,66 @@ test("a native block's text, spinner and colours come from the theme (readable o
       'import { Text, StyleSheet } from "react-native";\nconst a = <Text style={on ? s.a : s.b}>Hi</Text>;\nconst s = StyleSheet.create({ a: { color: theme.color.text }, b: { fontSize: 1 } });',
     ),
     ["native-text-colour"],
+  );
+});
+
+// dependsOn is what cos add copies with a block (issue #577): it matches the block's imports.
+function blocksOf(files) {
+  const dir = mkdtempSync(join(tmpdir(), "blocks-"));
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(dir, "blocks", path)), { recursive: true });
+    writeFileSync(join(dir, "blocks", path), text);
+  }
+  return dir;
+}
+const manifest = (name, dependsOn) =>
+  JSON.stringify({ name, pack: null, skin: "web", operations: [], files: [], dependsOn });
+
+test("a block that imports a block it does not list fails, at the import", () => {
+  const dir = blocksOf({
+    "ui-select/block.json": manifest("ui-select", []),
+    "ui-select/select.tsx": "export const Select = () => null;",
+    "ui-button/block.json": manifest("ui-button", []),
+    "ui-button/button.tsx": "export const Button = () => null;",
+    "web-form/block.json": manifest("web-form", ["ui-button"]),
+    "web-form/form.tsx": [
+      'import { Button } from "../ui-button/button.tsx";',
+      '// import { Old } from "../ui-old/old.tsx";',
+      'import { Select } from "../ui-select/select.tsx";',
+      'import { rows } from "./rows.ts";',
+      'import { sections } from "../blocks/account-sections.gen.ts";',
+    ].join("\n"),
+    "web-form/parts/row.tsx": 'import { Select } from "../../ui-select/select.tsx";',
+  });
+  const problems = lintBlocks([join(dir, "blocks", "web-form")], dir);
+  assert.equal(problems.length, 2, problems.join("\n"));
+  assert.match(
+    problems[0],
+    /web-form\/form\.tsx:3: depends-on: the block imports ui-select, which its block\.json does not list/,
+  );
+  // A file in a folder of the block is read too.
+  assert.match(problems[1], /web-form\/parts\/row\.tsx:1: depends-on/);
+});
+
+test("a block listed and never imported fails, unless it is given as a prop and says so", () => {
+  const dir = blocksOf({
+    "ui-button/block.json": manifest("ui-button", []),
+    "rich-text/block.json": manifest("rich-text", []),
+    "web-player/block.json": manifest("web-player", ["ui-button", "rich-text"]),
+    "web-player/player.tsx": 'import { Button } from "../ui-button/button.tsx";',
+  });
+  const player = join(dir, "blocks", "web-player");
+  const names = new Set(["ui-button", "rich-text", "web-player"]);
+  const spec = JSON.parse(manifest("web-player", ["ui-button", "rich-text"]));
+  const unused = lintDependsOn(player, spec, names, {});
+  assert.equal(unused.length, 1);
+  assert.match(unused[0].message, /lists rich-text in dependsOn and imports nothing from it/);
+  const given = { "web-player": { "rich-text": "drawn by a renderer passed in as a prop" } };
+  assert.deepEqual(lintDependsOn(player, spec, names, given), []);
+  // An allowance nothing needs any more is refused, so the list stays true.
+  const stale = { "web-player": { "ui-button": "was a prop once" } };
+  assert.match(
+    lintDependsOn(player, spec, names, stale)[1].message,
+    /is in GIVEN for ui-button, which it imports/,
   );
 });

@@ -80,7 +80,10 @@ extension code is never acceptable (ADR 0405).
   kinds (library, editor, day's-work screen, record page, set-up page); a PR that adds or changes a
   screen names its kind and meets that kind's standard, or says which line it leaves out and why.
   Screens are built from the shared parts: never hand-write an element or pattern a shared part
-  holds; add the part when it is missing.
+  holds; add the part when it is missing. `pnpm lint` refuses a hand-written `<select>`,
+  `<textarea>`, `<table>`, `<input>` or `<button>` in a web block or the app
+  (`scripts/check-shared-parts.mjs`; the parts are listed in `packages/ui/README.md`), and a
+  block whose `dependsOn` does not match its imports.
 - Vendored code (see `UPSTREAMS.md`) is edited deliberately. Note local changes in `UPSTREAMS.md`.
 
 ## The site
