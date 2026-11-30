@@ -158,4 +158,7 @@ only be fixed inside vendored code, so we propose them upstream instead of patch
   were changed to `@composable-os/ui/lib/utils`. Files are formatted by Biome. `noDocumentCookie` and
   `useExhaustiveDependencies` are switched off for these files (biome.json) to stay close to
   upstream. The theme in `src/styles/globals.css` is the standard neutral theme plus a `--success`
-  colour.
+  colour. `select.tsx` has two local changes (2026-11-30, ADR 0424 as amended): a `none` prop
+  on `Select`, the words for no choice, listed first and giving `""` (Radix refuses an empty item
+  value), and `max-sm:min-h-11 pointer-coarse:min-h-11` on the trigger and the items (44px targets
+  on a phone, U10). Keep both when the component is regenerated.

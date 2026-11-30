@@ -25,6 +25,13 @@ import {
 } from "@composable-os/pack-dailychecks/client";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
 
 export type TodayHooks = Pick<DailyChecksHooks, "useToday" | "useDay" | "useTick" | "useDone">;
 
@@ -209,25 +216,21 @@ function DayChecklist({
         <div className="grid gap-1 rounded-md border p-2">
           <label className="grid gap-1" htmlFor={`${id}-for`}>
             <span>Ticking as</span>
-            <select
-              id={`${id}-for`}
-              className="rounded-md border px-2 py-1"
-              value={forWhom}
-              onChange={(e) => setForWhom(e.target.value)}
-            >
-              {item.mayDo ? (
-                <option value={you}>Myself</option>
-              ) : (
-                <option value="">Choose someone</option>
-              )}
-              {(detail.data?.doers ?? [])
-                .filter((d) => d.id !== you)
-                .map((d) => (
-                  <option key={d.id} value={d.id}>
-                    For {d.name}
-                  </option>
-                ))}
-            </select>
+            <Select value={forWhom} onValueChange={setForWhom}>
+              <SelectTrigger id={`${id}-for`}>
+                <SelectValue placeholder="Choose someone" />
+              </SelectTrigger>
+              <SelectContent>
+                {item.mayDo ? <SelectItem value={you}>Myself</SelectItem> : null}
+                {(detail.data?.doers ?? [])
+                  .filter((d) => d.id !== you)
+                  .map((d) => (
+                    <SelectItem key={d.id} value={d.id}>
+                      For {d.name}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
           </label>
           {forOther ? (
             <label className="grid gap-1" htmlFor={`${id}-forwhy`}>

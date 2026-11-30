@@ -17,6 +17,13 @@ import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { Label } from "../ui-label/label.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
 
 /**
  * The staff screen as the product's admin shows it on a Person (stage 47): `PersonHoldings` with
@@ -180,18 +187,18 @@ export function PersonHoldings({
         }}
       >
         <Label htmlFor="give-pass-type">Pass to give</Label>
-        <select
-          id="give-pass-type"
-          className="rounded-md border px-2 py-1"
-          value={type}
-          onChange={(e) => setType(e.target.value)}
-        >
-          {passTypes.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.title}
-            </option>
-          ))}
-        </select>
+        <Select value={type} onValueChange={setType}>
+          <SelectTrigger id="give-pass-type">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {passTypes.map((t) => (
+              <SelectItem key={t.id} value={t.id}>
+                {t.title}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <Label htmlFor="give-pass-reason">Why (kept on the pass, or the pause)</Label>
         <Input
           id="give-pass-reason"

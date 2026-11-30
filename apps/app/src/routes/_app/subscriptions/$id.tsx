@@ -22,6 +22,13 @@ import {
 } from "@composable-os/ui/components/dialog";
 import { Input } from "@composable-os/ui/components/input";
 import { Label } from "@composable-os/ui/components/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@composable-os/ui/components/select";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import {
   Table,
@@ -618,20 +625,18 @@ function ChangePlanDialog({
           </DialogHeader>
           <div className="grid gap-2">
             <Label htmlFor="subscription-change-plan">New plan</Label>
-            <select
-              id="subscription-change-plan"
-              className="rounded-md border bg-background px-2 py-1.5 text-sm"
-              value={planId}
-              onChange={(e) => setPlanId(e.target.value)}
-              required
-            >
-              <option value="">Choose a plan</option>
-              {options.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.title ?? p.id}
-                </option>
-              ))}
-            </select>
+            <Select value={planId} onValueChange={setPlanId} required>
+              <SelectTrigger id="subscription-change-plan" className="w-full">
+                <SelectValue placeholder="Choose a plan" />
+              </SelectTrigger>
+              <SelectContent>
+                {options.map((p) => (
+                  <SelectItem key={p.id} value={p.id}>
+                    {p.title ?? p.id}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="grid gap-2">
             <Label htmlFor="subscription-change-reason">Reason</Label>

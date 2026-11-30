@@ -12,7 +12,7 @@ Its blocks, for client apps (copied with `cos add`) and the admin, each drawn wi
 
 Web. The note composer (stage 56 step 2), for the web: a staff screen writes a note about a Person (and, beside them, a class, a session, a job): it picks a kind, fills the kind's template (or writes the note, for a kind with none) and picks who reads it from the levels the host lists for that kind. [The block](/reference/blocks/web-note-composer/).
 
-<img class="cos-screen" src="/screens/web-note-composer.png" alt="web-note-composer, drawn with dummy data" width="640" height="745" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/web-note-composer.png" alt="web-note-composer, drawn with dummy data" width="640" height="744" loading="lazy" decoding="async" />
 
 ### native-note-composer
 

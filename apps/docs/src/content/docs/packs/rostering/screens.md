@@ -31,7 +31,7 @@ Each drawn with dummy data.
 
 Web. Everyone's time off (stage 45 step 7), for someone who rosters: by week, who said they cannot work, with their notes, and adding or ending someone's time off for them. [The block](/reference/blocks/rostering-away/).
 
-<img class="cos-screen" src="/screens/rostering-away.png" alt="rostering-away, drawn with dummy data" width="800" height="1037" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/rostering-away.png" alt="rostering-away, drawn with dummy data" width="800" height="1044" loading="lazy" decoding="async" />
 
 ### rostering-checklist
 
@@ -43,7 +43,7 @@ Web. A shift's checklist (stage 45 step 4b, ADR 0650), for the `shiftExtra` slot
 
 Web. How checklists went (stage 45 step 4b, ADR 0650), for whoever rosters: every checklist run in a range of dates, by checklist and then by date, each with its shift, its person, whether it is open, done, missed or cancelled, how many steps were ticked, how many were ticked for the person by someone else, and the steps nobody ticked when it was missed. [The block](/reference/blocks/rostering-checklists/).
 
-<img class="cos-screen" src="/screens/rostering-checklists.png" alt="rostering-checklists, drawn with dummy data" width="800" height="1602" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/rostering-checklists.png" alt="rostering-checklists, drawn with dummy data" width="800" height="1608" loading="lazy" decoding="async" />
 
 ### rostering-my-availability
 

@@ -35,6 +35,19 @@ export async function expectNoHorizontalScroll(page: Page): Promise<void> {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
+/**
+ * Chooses `option` in a dropdown: the shared select (packages/ui's, the same in blocks as
+ * ui-select), which is drawn by the app, so a browser's `selectOption` does not drive it.
+ */
+export async function choose(
+  trigger: Locator,
+  option: string | RegExp,
+  options: { exact?: boolean } = {},
+): Promise<void> {
+  await trigger.click();
+  await trigger.page().getByRole("option", { name: option, exact: options.exact }).click();
+}
+
 export function isPhone(page: Page): boolean {
   return (page.viewportSize()?.width ?? 1280) < 768;
 }

@@ -14,7 +14,7 @@
     "me.agreements.accept"
   ],
   "files": ["timetable.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "web-agree"],
+  "dependsOn": ["ui-button", "web-agree", "ui-select"],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*"

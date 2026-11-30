@@ -2,7 +2,14 @@
 // export round trip. Runs at desktop and phone width.
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
-import { createPerson, expectNoHorizontalScroll, open, unique } from "./helpers.ts";
+import {
+  choose,
+  createPerson,
+  expectNoHorizontalScroll,
+  isPhone,
+  open,
+  unique,
+} from "./helpers.ts";
 import { commitImport, filterList, importToReview, rowsOf } from "./org-helpers.ts";
 
 test("import people with an organisation column, matching a duplicate email", {
@@ -34,11 +41,25 @@ test("import people with an organisation column, matching a duplicate email", {
 
   // Suggested mapping from the headers; ignore the Notes column.
   const mapping = page.getByRole("list", { name: "Column mapping" });
-  await expect(mapping.getByLabel("Field for column Full Name")).toHaveValue("displayName");
-  await expect(mapping.getByLabel("Field for column Email")).toHaveValue("emails");
-  await expect(mapping.getByLabel("Field for column Company")).toHaveValue("organisation");
-  await expect(mapping.getByLabel("Field for column Job Title")).toHaveValue("jobTitle");
-  await mapping.getByLabel("Field for column Notes").selectOption("");
+  await expect(mapping.getByLabel("Field for column Full Name")).toHaveText("Name");
+  await expect(mapping.getByLabel("Field for column Email")).toHaveText("Emails");
+  await expect(mapping.getByLabel("Field for column Company")).toHaveText("Organisation");
+  await expect(mapping.getByLabel("Field for column Job Title")).toHaveText("Job title");
+  // On a phone the dropdown and each of its options is a 44px target (U10).
+  const notes = mapping.getByLabel("Field for column Notes");
+  if (isPhone(page)) {
+    expect((await notes.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await notes.click();
+    const option = page.getByRole("option", { name: "Ignore" });
+    // Read once the list has finished opening (it grows from 95%).
+    await expect
+      .poll(async () => (await option.boundingBox())?.height ?? 0)
+      .toBeGreaterThanOrEqual(44);
+    await page.keyboard.press("Escape");
+  }
+  // "Ignore" is the select's own way to clear a choice: the column is mapped to nothing.
+  await choose(notes, "Ignore");
+  await expect(notes).toHaveText("Ignore");
   await expectNoHorizontalScroll(page);
   await page.getByRole("button", { name: "Review rows" }).click();
 
@@ -51,7 +72,7 @@ test("import people with an organisation column, matching a duplicate email", {
   );
   await expect(rows.nth(1)).toContainText("Matched by email");
   await expect(rows.nth(2)).toContainText("Duplicate of row 1");
-  await page.getByLabel("Row 4 decision").selectOption("skip");
+  await choose(page.getByLabel("Row 4 decision"), "Skip");
   const counts = page.getByTestId("import-counts");
   await expect(counts.getByTestId("count-create")).toHaveText("1");
   await expect(counts.getByTestId("count-update")).toHaveText("1");

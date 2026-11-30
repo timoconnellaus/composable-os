@@ -11,6 +11,13 @@ import {
   CardHeader,
   CardTitle,
 } from "@composable-os/ui/components/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@composable-os/ui/components/select";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { PlusIcon, UsersIcon } from "lucide-react";
 import { useState } from "react";
@@ -138,17 +145,23 @@ export function FamilyCard({
         )}
         {adding && (
           <div className="grid gap-2 rounded-md border p-2 text-sm">
-            <label className="grid gap-1">
-              <span className="text-muted-foreground">{personName} is</span>
-              <select
-                className="rounded-md border bg-background p-1.5"
+            <div className="grid gap-1">
+              <label htmlFor="family-role">
+                <span className="text-muted-foreground">{personName} is</span>
+              </label>
+              <Select
                 value={role}
-                onChange={(event) => setRole(event.target.value as "guardian" | "dependant")}
+                onValueChange={(value) => setRole(value as "guardian" | "dependant")}
               >
-                <option value="dependant">the parent or guardian of</option>
-                <option value="guardian">the child of</option>
-              </select>
-            </label>
+                <SelectTrigger id="family-role" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="dependant">the parent or guardian of</SelectItem>
+                  <SelectItem value="guardian">the child of</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
             <RecordPicker
               object="person"
               value={other}

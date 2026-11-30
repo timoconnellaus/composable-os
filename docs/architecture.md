@@ -3245,7 +3245,9 @@ a loud failure, never dropped (ADR 0420 as amended). The API contract files are 
 carried packs, each tool named with its `pack`; a deployment serves `forPacks(file, installed)`. A block is a folder with a `block.json` (pack,
 skin, operations, files, dependsOn, packages) in `blocks/` or `packs/<id>/blocks/`, MIT, shipped
 in the release's client kit and copied with `cos add`. The web base layer (`blocks/ui-*`) is
-generated from `packages/ui` (Radix underneath); the native base layer is `blocks/native-base`;
+generated from `packages/ui` (Radix underneath) and never written by hand, each block's
+`dependsOn` and `packages` read from its imports; the dropdown in the app and in every block is its
+select (`ui-select`, ADR 0424 as amended 2026-11-30); the native base layer is `blocks/native-base`;
 sign-in ships in both skins. `scripts/check-blocks.mjs` (in `pnpm lint`) refuses a block that
 calculates a price, checks a capacity or checks a permission, and a native block whose text or
 spinner takes no colour from `native-base/theme.ts` or that names a colour of its own (ADR 0424,

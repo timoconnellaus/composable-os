@@ -110,6 +110,7 @@ A block is a screen, or part of one, for a pack or the base layer, in a web or a
 | [ui-card](/reference/blocks/ui-card/) | web | base layer |   |
 | [ui-input](/reference/blocks/ui-input/) | web | base layer |   |
 | [ui-label](/reference/blocks/ui-label/) | web | base layer |   |
+| [ui-select](/reference/blocks/ui-select/) | web | base layer |   |
 | [ui-utils](/reference/blocks/ui-utils/) | web | base layer |   |
 | [web-account](/reference/blocks/web-account/) | web | base layer | My account (stage 48), for the web: the signed-in customer's own area, one page of sections. |
 | [web-account-attention](/reference/blocks/web-account-attention/) | web | base layer | Needs your attention (stage 48), for the web: the top of My account. |

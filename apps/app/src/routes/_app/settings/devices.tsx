@@ -17,6 +17,13 @@ import {
 } from "@composable-os/ui/components/dialog";
 import { Input } from "@composable-os/ui/components/input";
 import { Label } from "@composable-os/ui/components/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@composable-os/ui/components/select";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
@@ -193,16 +200,16 @@ function DeviceCard({ device }: { device: Device }) {
           >
             <div className="grid gap-1">
               <Label htmlFor={`use-${device.id}`}>Use</Label>
-              <select
-                id={`use-${device.id}`}
-                className="h-9 rounded-md border bg-background px-2"
-                value={use}
-                onChange={(e) => setUseValue(e.target.value as typeof use)}
-              >
-                <option value="signing">Desk signing</option>
-                <option value="role">A device role</option>
-                <option value="till">A till</option>
-              </select>
+              <Select value={use} onValueChange={(value) => setUseValue(value as typeof use)}>
+                <SelectTrigger id={`use-${device.id}`}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="signing">Desk signing</SelectItem>
+                  <SelectItem value="role">A device role</SelectItem>
+                  <SelectItem value="till">A till</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             {use === "role" && (
               <div className="grid gap-1">

@@ -8,3 +8,13 @@ points the generated imports at `@composable-os/ui/*`. Check the generated impor
 `cn` helper to a bare `"cn"` package; it must be `@composable-os/ui/lib/utils`.
 
 Import components as `@composable-os/ui/components/<name>` and the theme as `@composable-os/ui/globals.css`.
+
+## The blocks' base layer
+
+These components are also the web base layer a client app copies (`blocks/ui-*`, ADR 0424):
+`node blocks/web-base.mjs` writes them from this folder, and `pnpm lint` fails when they differ.
+A block needs a component that is not there yet: add it here (or take it from shadcn), name it in
+`COMPONENTS` in `blocks/web-base.mjs`, run the generator, and add its preview
+(`apps/screens/previews/ui-<name>.tsx`). Never write a component in `blocks/ui-*`, and never
+hand-write in a screen an element one of these holds.
+

@@ -24,6 +24,13 @@ import {
 import { type FormEvent, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Label } from "../ui-label/label.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../ui-select/select.tsx";
 import { cn } from "../ui-utils/utils.ts";
 
 type Hooks = Pick<NotesHooks, "useNoteKinds" | "useWriteNote">;
@@ -108,21 +115,24 @@ function Composer({
     <form className={cn("grid gap-4", className)} onSubmit={submit} aria-label="Write a note">
       <div className="grid gap-2">
         <Label htmlFor={`${id}-kind`}>Kind</Label>
-        <select
-          id={`${id}-kind`}
-          className={FIELD}
+        <Select
           value={kind.id}
-          onChange={(e) => {
-            const next = kinds.find((k) => k.id === e.target.value);
+          onValueChange={(value) => {
+            const next = kinds.find((k) => k.id === value);
             if (next) setDraft(draftForKind(draft, next));
           }}
         >
-          {kinds.map((k) => (
-            <option key={k.id} value={k.id}>
-              {k.name}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger id={`${id}-kind`} className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {kinds.map((k) => (
+              <SelectItem key={k.id} value={k.id}>
+                {k.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
 
       {kind.sections.length ? (
