@@ -1,6 +1,7 @@
 // The app's sections, shared by the sidebar and the command palette.
 import {
   ActivityIcon,
+  ActivitySquareIcon,
   BellIcon,
   BotIcon,
   Building2Icon,
@@ -60,7 +61,8 @@ export interface NavItem {
     | "/settings/ai"
     | "/settings/duplicates"
     | "/settings/orders"
-    | "/settings/inbox";
+    | "/settings/inbox"
+    | "/status";
   label: string;
   icon: LucideIcon;
   /** Extra words the palette matches on. */
@@ -79,7 +81,7 @@ export function navItemShown(item: NavItem, held: readonly string[]): boolean {
 }
 
 export const MAIN_NAV: NavItem[] = [
-  { to: "/", label: "Home", icon: HomeIcon },
+  { to: "/", label: "Today", icon: HomeIcon, keywords: ["home", "start"] },
   {
     to: "/dashboards",
     label: "Dashboards",
@@ -239,6 +241,17 @@ export const SETTINGS_NAV: NavItem[] = [
     adminOnly: true,
   },
 ];
+
+/**
+ * In no menu since the sidebar became places (stage 79 step 6, U14), and found by search until
+ * step 11 puts it in Settings → Platform.
+ */
+export const STATUS_NAV: NavItem = {
+  to: "/status",
+  label: "System status",
+  icon: ActivitySquareIcon,
+  keywords: ["health", "uptime", "version", "platform"],
+};
 
 /** Not in the sidebar (the header bell opens it), but in the command palette. */
 export const NOTIFICATIONS_NAV: NavItem = {

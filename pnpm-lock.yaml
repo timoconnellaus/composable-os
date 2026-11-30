@@ -162,6 +162,9 @@ importers:
       '@composable-os/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@composable-os/presets':
+        specifier: workspace:*
+        version: link:../../packages/presets
       '@composable-os/runner':
         specifier: workspace:*
         version: link:../runner

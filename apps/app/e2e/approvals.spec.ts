@@ -11,7 +11,8 @@ import { type SeededSet, seedChangeSet } from "./mcp.ts";
  * its own: compare it with what the host says (`expectSidebarCount`), never read it as a baseline.
  */
 async function sidebarCount(page: Page): Promise<number> {
-  const nav = page.getByRole("link", { name: /^Approvals/ });
+  // Approvals is a tab of Today: the count is on Today's entry (stage 79 step 6).
+  const nav = page.getByTestId("place-nav-today").getByRole("link");
   if (isPhone(page)) await page.getByRole("button", { name: "Toggle navigation" }).click();
   await expect(nav).toBeVisible();
   const badge = page.getByTestId("approvals-count");

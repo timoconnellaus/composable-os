@@ -5,10 +5,10 @@
 //   timeline who assigned it.
 // - Convert to deal opens the new deal, linked to the lead; a converted lead offers no Convert.
 // - Disqualify asks for a reason.
-// - Leads sits above Deals in the sidebar; Lifecycle stage installs from Settings → Extensions.
+// - Leads comes before Deals in the Sales place; Lifecycle stage installs from Settings → Extensions.
 
 import { expect, type Page, test } from "@playwright/test";
-import { expectNoHorizontalScroll, isPhone, open, unique } from "./helpers.ts";
+import { expectNoHorizontalScroll, open, openPlace, placeTabs, unique } from "./helpers.ts";
 import { createOrganisation } from "./org-helpers.ts";
 import { TEST_USER } from "./test-user.ts";
 
@@ -122,12 +122,13 @@ test("a lead needs a person or an organisation", async ({ page }) => {
   await expect(page.getByText("Lead needs Person or Organisation")).toBeVisible();
 });
 
-test("Leads sits above Deals, and Lifecycle stage installs from Settings", async ({ page }) => {
-  test.skip(isPhone(page), "the sidebar is a drawer; the order is the same");
+test("Leads comes before Deals, and Lifecycle stage installs from Settings", async ({ page }) => {
   await open(page, "/");
-  const leads = await page.getByRole("link", { name: "Leads", exact: true }).boundingBox();
-  const deals = await page.getByRole("link", { name: "Deals", exact: true }).boundingBox();
-  expect(leads?.y ?? Infinity).toBeLessThan(deals?.y ?? 0);
+  // Both are tabs of the CRM's Sales place, Leads first (stage 79 step 6).
+  await openPlace(page, "sales");
+  const tabs = await placeTabs(page).allTextContents();
+  expect(tabs.indexOf("Leads")).toBeGreaterThanOrEqual(0);
+  expect(tabs.indexOf("Leads")).toBeLessThan(tabs.indexOf("Deals"));
 
   await open(page, "/settings/extensions");
   // Wait for the list: it shows one or the other, depending on an earlier run.

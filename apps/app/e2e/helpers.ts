@@ -53,18 +53,50 @@ export function isPhone(page: Page): boolean {
 }
 
 /**
- * Opens a shipped pack's staff screen through the admin's own menu (stage 47): the place it
- * suggests (`place`, its key: stage 79, ADR 1000) and its link, as a person does, then waits
- * until the screen has drawn.
+ * Opens a place from the admin's menu (stage 79 step 6, ADR 1000), as a person does: its entry in
+ * the sidebar (the drawer on a phone), then, when `tab` is given and the place has more than one
+ * tab, that tab of its strip. The menu is `places.mine`'s: with no preset or a place the preset
+ * does not hold, a pack's place is keyed by the place its screens and lists suggest (`team`).
+ */
+export async function openPlace(page: Page, place: string, tab?: string): Promise<void> {
+  if (isPhone(page)) await page.getByRole("button", { name: "Toggle navigation" }).click();
+  // A fixed-role account's small shell (until stage 79 step 12) lists each suggested place's
+  // screens under its heading: the tab is a link there.
+  const fixed = page.locator('[data-shell="fixed-role"]');
+  await expect(fixed.or(page.getByTestId("places-nav")).first()).toBeVisible({ timeout: 30_000 });
+  if ((await fixed.count()) > 0) {
+    if (!tab) throw new Error("a fixed-role shell opens a screen: name it");
+    await page
+      .getByTestId(`place-nav-${place}`)
+      .getByRole("link", { name: tab, exact: true })
+      .click();
+    return;
+  }
+  const entry = page.getByTestId(`place-nav-${place}`).getByRole("link");
+  await entry.click();
+  // The entry is current once its place's page is open; its strip draws with it.
+  await expect(entry).toHaveAttribute("aria-current", "page", { timeout: 30_000 });
+  if (!tab) return;
+  const strip = page.getByTestId("place-tabs");
+  // A place of one tab has no strip: its entry opened that tab.
+  if ((await strip.count()) === 0) return;
+  const link = strip.getByRole("tab", { name: tab, exact: true });
+  if ((await link.getAttribute("aria-selected")) !== "true") await link.click();
+  await expect(link).toHaveAttribute("aria-selected", "true");
+}
+
+/** The tabs of the place open now (none for a place of one tab). */
+export function placeTabs(page: Page) {
+  return page.getByTestId("place-tabs").getByRole("tab");
+}
+
+/**
+ * Opens a shipped pack's staff screen through the admin's own menu: the place it is in (`place`,
+ * its key) and its tab, then waits until the screen has drawn.
  */
 export async function openScreen(page: Page, place: string, label: string): Promise<void> {
   await open(page, "/");
-  const link = page.getByTestId(`place-nav-${place}`).getByRole("link", {
-    name: label,
-    exact: true,
-  });
-  if (isPhone(page)) await page.getByRole("button", { name: "Toggle navigation" }).click();
-  await link.click();
+  await openPlace(page, place, label);
   // Today (`/`) shows a screen of its own, today's checklists, and stays drawn until the opened
   // screen's page is ready: wait for Today to go, so what follows is the screen that was opened.
   await page.waitForURL(/\/s\//);

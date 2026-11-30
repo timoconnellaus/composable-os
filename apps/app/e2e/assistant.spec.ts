@@ -107,8 +107,9 @@ test("/assistant is the same thread: kept across reloads, searchable, no convers
   }
 });
 
-test("an unread reply badges Ask AI and the nav until it is seen", async ({ page }) => {
-  test.skip(isPhone(page), "The nav is a drawer on phones");
+// The Assistant has no menu entry since stage 79 step 6 (U14): Ask AI, on every page, carries
+// the badge.
+test("an unread reply badges Ask AI until it is seen", async ({ page }) => {
   const token = unique("unread");
   // A reply that arrives while the chat is closed (sent through the turn route, as evals do).
   await open(page, "/people");
@@ -123,10 +124,8 @@ test("an unread reply badges Ask AI and the nav until it is seen", async ({ page
   }, `Ping ${token}`);
   expect(status).toBe(200);
   await expect(page.getByTestId("assistant-unread")).toBeVisible();
-  await expect(page.getByTestId("assistant-unread-nav")).toBeVisible();
   // Opening the chat clears it.
   const panel = await openPanel(page);
   await expect(panel.getByTestId("assistant-transcript")).toContainText(`Ping ${token}`);
   await expect(page.getByTestId("assistant-unread")).toHaveCount(0);
-  await expect(page.getByTestId("assistant-unread-nav")).toHaveCount(0);
 });
