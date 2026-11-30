@@ -1,0 +1,390 @@
+# UI rules
+
+Every staff, customer and public screen follows these rules, in the product's admin, on a client's
+website and in its app. They were agreed with the owner on 2026-11-30.
+
+- A finding about a screen cites the rule it breaks ("breaks U13").
+- A PR that adds or changes a screen names the rules it applies.
+- A finding no rule covers adds a rule: a PR to this file, with the owner's agreement. Rules are
+  numbered in order and a number is never reused.
+
+Each rule has the rule in one line, why it holds, how to check a screen against it, an example, and
+its source. Most sources are Nielsen's 10 usability heuristics; the rest are named on the rule.
+
+## Reviewing screens
+
+Work through the screens as a role's day goes, not screen by screen in the order of the code:
+
+1. **The owner:** setting up the business, then a normal day of checking what happened, approving
+   what waits and changing what needs it.
+2. **The front desk:** opening up, checking people in, booking and taking walk-ins, answering
+   questions, closing.
+3. **A coach:** seeing today's classes, ticking who came, giving and recording training, on a phone,
+   during a class.
+
+Then the customer's screens (signing up, booking, paying, their own account) and the public ones. At
+each screen, grade it against every rule and write down each break with its rule's number.
+
+## The rules
+
+### U1. Menus follow jobs, not tables
+
+**Rule:** the menu lists what a person comes to do (Today, Classes, Programs, Members), never one
+entry per record type.
+
+**Why:** people arrive with a job to do; a menu of tables makes them translate that job into the
+data model first.
+
+**Check:** every menu entry names a job; no entry exists only because a table does.
+
+**Example:** a "Class types" entry beside "Classes" and "Bookings" breaks it; class types are set up
+in Settings and reached from Classes.
+
+**Source:** task-based information architecture.
+
+### U2. One way in
+
+**Rule:** each thing has one place in the menu. Raw record pages stay reachable by link and search,
+not as a second menu entry.
+
+**Why:** two entries for one thing make a person wonder whether they are different, and which one
+is right.
+
+**Check:** no two menu entries lead to the same records; every record list in the menu appears
+once.
+
+**Example:** a sidebar "Exercises" entry as well as Programs → Exercise bank breaks it.
+
+**Source:** task-based information architecture; Nielsen, consistency and standards.
+
+### U3. Each role sees its own menu
+
+**Rule:** the owner, the front desk and a coach each get the menu for their work, not everyone's.
+
+**Why:** entries a person can't or won't use bury the ones they need and invite them into screens
+that refuse them.
+
+**Check:** signed in as each role, every menu entry is one that role uses; nothing in it answers
+"you don't have permission".
+
+**Example:** a coach's menu is Today, Classes and Programs, not Settings, Payments and Reports.
+
+**Source:** role-based navigation.
+
+### U4. Edit where you use it
+
+**Rule:** a list you pick from (equipment, a lead's source) is added to from the picker itself, by
+those allowed. Settings is not the only way.
+
+**Why:** a missing option found mid-task otherwise means leaving the task, finding the list in
+Settings and starting again.
+
+**Check:** every picker over a list the business keeps has an "Add …" in it for those who may add
+to the list.
+
+**Example:** adding "Sandbag" to the equipment list while writing an exercise. U17 is the general
+case.
+
+**Source:** Nielsen, flexibility and efficiency of use.
+
+### U5. Pickers scale
+
+**Rule:** up to about 7 options, show them all; beyond that, a search box with chips. Never a wall
+of checkboxes or a dropdown of 100.
+
+**Why:** a person recognises a short list at a glance, and finds an item in a long one by typing
+it, not by scanning.
+
+**Check:** a picker of up to about 7 options shows them all; a picker of more is a search box, with
+the chosen items as chips; none is a wall of checkboxes or a long dropdown.
+
+**Example:** an exercise's equipment is a search box with chips, not 40 checkboxes.
+
+**Source:** Nielsen, recognition rather than recall.
+
+### U6. The words are the business's
+
+**Rule:** no developer words (record, object, extension, pack, field, operation, schema) in front of
+staff or customers. General packs use no gym-only words; a business's product names its own.
+
+**Why:** a screen in the platform's words makes people learn the platform before they can do their
+work.
+
+**Check:** read every label, heading, button, message and empty state on the screen; none uses a
+developer word, and a general pack's screen uses no gym-only word.
+
+**Example:** "No records in this object" breaks it; "No classes yet" follows it.
+
+**Source:** Nielsen, match between system and the real world.
+
+### U7. An empty screen says what to do next
+
+**Rule:** an empty screen says what will be there and gives the one action that fills it.
+
+**Why:** an empty table looks broken, and a new business sees many of them on its first day.
+
+**Check:** empty each list, board and dashboard on the screen; each says what goes there and offers
+one action to add it (or says who can).
+
+**Example:** "No class types yet. Class types set how a class is booked. Add a class type."
+
+**Source:** empty-state design.
+
+### U8. Nothing half-set-up shows
+
+**Rule:** a switched-off or unconfigured part stays out of sight, rather than showing a warning
+wall.
+
+**Why:** warnings about what the business doesn't use read as faults, and hide the ones that
+matter.
+
+**Check:** on a host with a feature off or not set up, no screen shows that feature's errors or
+controls outside the place where it is switched on.
+
+**Example:** the automation editor showing the AI step's red binding error on a host where AI is
+off breaks it; the AI step should not be offered there.
+
+**Source:** Nielsen, aesthetic and minimalist design; progressive disclosure.
+
+### U9. Screens speak for where they run
+
+**Rule:** a client on a shared host never sees instructions meant for a self-hosted install (your
+Cloudflare account, docs/deploying.md, command-line flags).
+
+**Why:** a client on a host of many clients can't act on them, and they suggest the client must run
+infrastructure.
+
+**Check:** signed in to a client on a shared host, no screen, message or email tells the client to
+do something in a Cloudflare account, read the repository's docs, or run a command or set a flag.
+
+**Example:** "Set the secret with wrangler secret put" on a shared-host client's settings breaks it;
+"Ask your provider to connect email" follows it.
+
+**Source:** ours, specific to a host of many clients.
+
+### U10. Phone first for the floor
+
+**Rule:** anything a coach or the desk does during a class works one-handed at phone width.
+
+**Why:** on the floor staff stand with a phone in one hand and people in front of them, not at a
+desk.
+
+**Check:** at 375px wide, every action of a coach's or the desk's in-class work is reachable with
+a thumb, with targets at least 44px, no sideways scroll and no hover. The 44px is ours, from Apple's
+Human Interface Guidelines; WCAG 2.2 AA asks only 24px.
+
+**Example:** ticking who came to a class is a list of names with a tap target each, not a table
+with a checkbox column at the far right.
+
+**Source:** mobile-first for frontline staff.
+
+### U11. Dangerous and lasting actions say what will happen
+
+**Rule:** dangerous and lasting actions say what will happen before they happen, in plain words
+(can't be undone, who is told, what is charged).
+
+**Why:** people stop a mistake when they see its effects, not when they see "Are you sure?".
+
+**Check:** for each dangerous or lasting action (one that can't be undone, tells people, charges
+money or changes who may do what, such as a role change), the confirmation names its effects; none
+is just "Are you sure?".
+
+**Example:** "Cancel this class? The 12 people booked are emailed. Those who booked with a
+membership or pass get the class back; anyone who paid on the website is refunded once a member of
+staff approves it. This can't be undone."
+
+**Source:** Nielsen, error prevention.
+
+### U12. A screen shows a person's work, not the data model
+
+**Rule:** a form asks for what the person knows, in the order they know it; computed and system
+fields stay out of the form.
+
+**Why:** a form laid out like a table asks people for things they don't know and things the system
+works out.
+
+**Check:** every field on the form is one the person fills from what they know; no field is computed,
+an id or a timestamp the system sets; the order follows the task.
+
+**Example:** a new booking asks who and which class, then shows the rest; it doesn't ask for
+"status" or "created by".
+
+**Source:** Nielsen, match between system and the real world.
+
+### U13. One word, one meaning
+
+**Rule:** a word names one thing across the whole app.
+
+**Why:** when one word means several things, people can't tell which one a screen or a message is
+about.
+
+**Check:** each noun in the menu and in the screen's headings, buttons and messages names the same
+thing everywhere it is used.
+
+**Example:** "Bookings" as a list, a menu heading, a person's tab, a class's tab and a dashboard
+breaks it; so do "Desk" and "Plan" each meaning three things.
+
+**Source:** Nielsen, consistency and standards; match between system and the real world.
+
+### U14. Never show the machinery
+
+**Rule:** no formulas, JSON, internal keys, "(computed: …)", "(untitled)" or raw minute counts on
+any screen.
+
+**Why:** the machinery means nothing to the person and makes the screen look unfinished.
+
+**Check:** no value on the screen is JSON, a key, a formula, a placeholder for a missing name or a
+number that needs converting.
+
+**Example:** a program's layout shown as JSON, or a time shown as "Local minute 758" instead of
+12:38 pm.
+
+**Source:** Nielsen, match between system and the real world; aesthetic and minimalist design.
+
+### U15. The business's set-up comes first
+
+**Rule:** Settings opens with what the business runs on (class types, rooms, coaches, booking
+rules), in plain screens; platform plumbing (AI, MCP, storage, updates, system status) sits in an
+admin-only corner below.
+
+**Why:** the owner goes to Settings to set up the business, and the plumbing is rarely touched and
+only by an admin.
+
+**Check:** Settings' first section is the business's own set-up; the plumbing is grouped below it
+and shown only to admins.
+
+**Example:** Settings opens on Classes, Rooms and Coaches, with "Platform" (AI, connections,
+updates) at the bottom for admins.
+
+**Source:** progressive disclosure.
+
+### U16. Search reaches everything
+
+**Rule:** ⌘K finds every page and every record a person may open, not just the base records.
+
+**Why:** people remember a name, not where its page sits in the menu.
+
+**Check:** from ⌘K, type the name of any screen and of any record of any pack the person may open;
+each comes up.
+
+**Example:** typing an exercise's name finds it in the exercise bank, and typing "roster" finds the
+roster.
+
+**Source:** Nielsen, recognition rather than recall.
+
+### U17. Never make me leave a screen to fix something it needs
+
+**Rule:** if a screen needs a missing option, record, setting or permission, it offers to fix it
+right there, or says exactly who can.
+
+**Why:** a person who leaves to fix something loses their place and often their work.
+
+**Check:** for every way the screen can be blocked, it offers the fix in place, or names the person
+or role who can fix it.
+
+**Example:** a class can't be booked because no room exists: "Add a room" on the spot, not a hunt
+through Settings. U4 is one case of this.
+
+**Source:** ours, the owner's.
+
+### U18. Always say what happened
+
+**Rule:** after every action the screen shows the result in plain words: saved, sent, waiting for
+approval, failed. Nothing happens silently.
+
+**Why:** without it people repeat the action or leave unsure it took.
+
+**Check:** do each action on the screen; each shows its result, including when it waits for
+approval.
+
+**Example:** "Sent for approval. You'll see it here once someone approves it."
+
+**Source:** Nielsen, visibility of system status.
+
+### U19. Errors say how to fix them
+
+**Rule:** an error names what went wrong in the person's terms and the next step, never a code or
+"Something went wrong".
+
+**Why:** a person can act on what went wrong and what to do; they can't act on a code.
+
+**Check:** cause each error the screen can show; each says what happened and what to do next, with
+no code, stack or internal name.
+
+**Example:** "This class is full. Add them to the waitlist?" instead of "409 CONFLICT".
+
+**Source:** Nielsen, help users recognise, diagnose and recover from errors.
+
+### U20. Undo beats "Are you sure?"
+
+**Rule:** everyday actions can be undone for a short while; a confirmation is kept for what truly
+can't be undone (U11).
+
+**Why:** confirmations on every action are clicked through without reading; undo catches the slip
+afterwards.
+
+**Check:** each everyday action (archive, remove, move) offers undo; a confirmation is allowed only for
+what U11 covers.
+
+**Example:** "Booking removed. Undo" instead of a dialog before removing it.
+
+**Source:** Nielsen, user control and freedom.
+
+### U21. The same action looks and sits the same everywhere
+
+**Rule:** save, add, filter, back and the record's main action are in the same place with the same
+words on every screen.
+
+**Why:** people learn where things are once and then stop looking.
+
+**Check:** against two other screens of the same kind (list, record, form), the screen's common
+actions are in the same places with the same words.
+
+**Example:** "Add" is top right on every list, never "New" on one and "Create" on another.
+
+**Source:** Nielsen, consistency and standards.
+
+### U22. Good defaults
+
+**Rule:** a new record starts filled with the likely answer (today, this coach, the usual room); a
+person changes, not types.
+
+**Why:** most new records take the usual answer, and typing it each time is slow and invites
+mistakes.
+
+**Check:** open each "add" form; every field with a likely answer starts with it.
+
+**Example:** adding a class from the timetable starts with that day, its usual coach and its usual
+room.
+
+**Source:** Nielsen, flexibility and efficiency of use; error prevention.
+
+### U23. Usable by everyone
+
+**Rule:** readable contrast, every action reachable by keyboard, labels screen readers can read,
+nothing told by colour alone.
+
+**Why:** staff and customers include people who can't see colour, use a keyboard or use a screen
+reader.
+
+**Check:** the screen meets WCAG 2.2 AA in full. Its main points: contrast of at least 4.5:1 for
+text, every control reached and used by keyboard with visible focus, every control and image
+labelled, every state told in words or a shape as well as colour.
+
+**Example:** a late cancel shown as a red dot breaks it; a red dot with "Late cancel" follows it.
+
+**Source:** WCAG 2.2 AA.
+
+### U24. Fast for repeat work
+
+**Rule:** the desk's and a coach's frequent actions take one or two taps or a shortcut, with no page
+loads in between.
+
+**Why:** they do these actions dozens of times a day, often with a queue in front of them.
+
+**Check:** count the taps and page loads for each frequent desk and coach action; none takes more
+than two taps or loads a new page.
+
+**Example:** checking someone in is one tap on their name on today's class list.
+
+**Source:** Nielsen, flexibility and efficiency of use.

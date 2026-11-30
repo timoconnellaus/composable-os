@@ -1222,6 +1222,7 @@ docs/
   spikes/              time-boxed experiments and their findings
   deploying.md         install, secrets, Deploy button, upgrades
   guides/              cross-cutting guides, published on the docs site (ADR 0930)
+  ui-rules.md          the rules every staff, customer and public screen follows
 scripts/
   deploy.mjs           deploy both Workers and apply migrations (`pnpm run deploy`)
   dev-setup.mjs        local .dev.vars + local migrations (runs before `pnpm dev`)
