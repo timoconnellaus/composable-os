@@ -228,7 +228,7 @@ Spec agreed (owner, 2026-11-30). Each build step changes its own line here (CONT
   `places.mine`, a tab strip over today's routes, no machinery entry, 44px entries in the phone
   drawer, Today the first place; the fixed-role shell unchanged (step 12). No migration, no ADR
 
-- **Step 7** — built — PR #TBD — Search over places: the palette's places, tabs and settings
+- **Step 7** — built — PR #594 — Search over places: the palette's places, tabs and settings
   entries from `places.mine`, each by the name it had before; a tab of several parts shows them
   one under another (To review). No migration, no ADR
 
