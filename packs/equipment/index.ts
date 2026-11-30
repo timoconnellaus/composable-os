@@ -104,8 +104,7 @@ export default defineExtension({
         "One thing the business owns and looks after: a machine, a rack, a tool, a van. In " +
         "service, out of service (why, since when) or retired. Its tag is the code on its " +
         "sticker, unique in the register.",
-      navigation: "main",
-      navigationOrder: 70,
+      place: { key: "equipment", order: 70 },
       fields: {
         name: { type: "text", label: "Name", required: true },
         category: {
@@ -253,8 +252,7 @@ export default defineExtension({
       description:
         "A report that something is wrong with an item: what is wrong and how bad. Reported by " +
         "staff, then acknowledged and closed as fixed, not a fault or a duplicate by a manager.",
-      navigation: "main",
-      navigationOrder: 71,
+      place: { key: "equipment", order: 71 },
       fields: {
         title: { type: "text", label: "Title" },
         // The item the report is about: set by the report tools, never re-pointed (a safety risk

@@ -1604,14 +1604,45 @@ _Avoid_: module (for a pack), wiki
 ### Screen
 
 A shipped pack's staff screen in the product's admin (stage 47, ADR 0660): one of its web blocks,
-declared in its manifest (`screens`: a label, the block and export, where it sits in the
-navigation, the tools that gate it, and optionally the record whose page shows it as a tab),
+declared in its manifest (`screens`: a label, the block and export, the place it suggests, the
+tools that gate it, and optionally the record whose page shows it as a tab),
 built into the admin and shown to whoever could call every tool in its gate (`screens.mine`).
 Runtime extensions declare none. A fixed-role account's admin shows its screens and nothing else;
 a record's link (a notice's) opens the record screen it is listed on that object, if any (ADR
 0708: a procedure's reader, a class's list).
 _Avoid_: page (an admin page is the host's own), view (a view is a saved spec), app screen (the
 app's screens are native blocks, not declared screens)
+
+### Place
+
+What a person at a business goes to the menu to find, in the business's words (Today, Classes,
+Members): an entry of the admin's menu, holding pack screens, lists and core pages as its tabs
+(ADR 1000). A list of one kind of record is inside a place, never a menu entry. A pack does not
+own a place: each screen and each object's list **suggests** one by a **place key** (`place:
+{ key, order }`; a neutral camelCase word such as `bookings`, `people` or `team` that packs
+share), and a pack's settings name the place they are about (`settingsPlace`). An object with no
+place is reached by links and search only. A business's preset decides its places and maps the
+keys to them; with no preset the menu has one place per suggested key, named by the key's words.
+_Avoid_: section, group, nav group (a pack names no section of its own), module, the "Extensions"
+list
+
+### Preset
+
+The menu of one kind of business, in code (ADR 1000; stage 79 step 3, not built): its places in
+order, what each holds, which role sees which, and the order and labels of a record page's tabs.
+Named for a kind of business (`gym`, `crm`), never for a client, checked at build against every
+pack the release carries, and picked per client by the client setting `COS_PRESET`. Its structure
+is not stored per client; a client's own words for a place or a tab are.
+_Avoid_: template, theme, layout, menu configuration
+
+### Tab key
+
+The name of one tab of a record page, which is a question about the record (`bookings`,
+`training`, `payments`; U26, ADR 1000; stage 79 step 9, not built). Packs that name the same key
+add sections to one tab, as packs naming the same role key add parts to one role (ADR 0990); the
+preset orders and labels the keys. Until it is built a record page has one tab per declaration
+(**Record tab**).
+_Avoid_: tab id, tab name (the label is the preset's or the client's word)
 
 ### Today item
 

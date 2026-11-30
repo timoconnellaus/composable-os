@@ -16,7 +16,8 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 | --- | --- |
 | Plural | Class types |
 | Title field | `name` |
-| Listed in | settings |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `bookings` |
 | Behaviours | [`signedIn`](/reference/behaviours/#signedin) |
 
 ### Fields
@@ -62,7 +63,8 @@ Where classes are held.
 | --- | --- |
 | Plural | Rooms |
 | Title field | `name` |
-| Listed in | settings |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `bookings` |
 | Behaviours | [`public`](/reference/behaviours/#public) |
 
 ### Fields
@@ -99,7 +101,8 @@ Who teaches classes. Name, photo and bio are shown on the timetable.
 | --- | --- |
 | Plural | Coaches |
 | Title field | `name` |
-| Listed in | settings |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `bookings` |
 | Behaviours | [`unique`](/reference/behaviours/#unique), [`public`](/reference/behaviours/#public) |
 
 ### Fields
@@ -146,7 +149,8 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
 | --- | --- |
 | Plural | Series |
 | Title field | `title` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `bookings`, position 31 |
 | Behaviours | [`states`](/reference/behaviours/#states), [`recurring`](/reference/behaviours/#recurring) |
 | Indexes | `state`; `classType` |
 
@@ -249,7 +253,8 @@ One dated class: made by a series, or a one-off. Members book its places; its re
 | --- | --- |
 | Plural | Classes |
 | Title field | `title` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `bookings`, position 30 |
 | Behaviours | [`states`](/reference/behaviours/#states), [`capacity`](/reference/behaviours/#capacity), [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia) |
 | Indexes | `startsAt`; `state, startsAt`; `series`; `classType, startsAt`; `endsAt` |
 
@@ -408,7 +413,8 @@ Dates the gym is closed (holidays): no classes are made on them, and classes alr
 | --- | --- |
 | Plural | Closures |
 | Title field | `name` |
-| Listed in | settings |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `bookings` |
 
 ### Fields
 
@@ -426,7 +432,8 @@ One person's place in one class.
 | --- | --- |
 | Plural | Bookings |
 | Title field | `title` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `bookings`, position 32 |
 | Behaviours | [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`agreements`](/reference/behaviours/#agreements), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer) |
 | Indexes | `class, state`; `person, state`; `state` |
 
@@ -874,7 +881,8 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
 | --- | --- |
 | Plural | Services |
 | Title field | `title` |
-| Listed in | settings |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `bookings` |
 | Indexes | `active` |
 
 ### Fields
@@ -909,7 +917,8 @@ One booked one-to-one session: a client, a coach, a service, a start and an end,
 | --- | --- |
 | Plural | Appointments |
 | Title field | `title` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `bookings`, position 33 |
 | Behaviours | [`states`](/reference/behaviours/#states), [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`allowance`](/reference/behaviours/#allowance), [`agreements`](/reference/behaviours/#agreements) |
 | Indexes | `startsAt`; `coach, startsAt`; `person, startsAt`; `state, startsAt`; `service`; `endsAt` |
 

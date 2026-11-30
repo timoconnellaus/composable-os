@@ -28,7 +28,8 @@ import { EmptyState } from "#/components/empty-state";
 
 export { NotFoundPage } from "#/components/not-found";
 
-import type { CoreOutput } from "@composable-os/core";
+import type { CoreOutput, ObjectInfo } from "@composable-os/core";
+import { placeLabel } from "@composable-os/sdk";
 import { callOp } from "#/lib/operations";
 import { forgetScreen, staffClient } from "#/lib/staff-client";
 
@@ -237,23 +238,51 @@ function PackScreenView({ screen, recordId }: { screen: MyScreen; recordId?: str
   );
 }
 
-/** The navigation's sections: one per `nav.group`, its screens in order. Groups by name. */
-export function screenGroups(
+/** One entry of a place: a pack's screen, or the list of one kind of record. */
+export type PlaceEntry =
+  | { kind: "screen"; id: string; label: string; order: number; screen: MyScreen }
+  | { kind: "list"; id: string; label: string; order: number; object: ObjectInfo };
+
+/**
+ * The menu's sections until a preset decides it (stage 79 step 2, ADR 1000): one per place the
+ * screens and lists suggest, headed by the key's words, in name order; a place's entries are in
+ * their suggested order, then by name. A screen or a list with no place is in none, and a set-up
+ * list (`navigation: "settings"`) is Settings'.
+ */
+export function placeGroups(
   screens: readonly MyScreen[],
-): { group: string; screens: MyScreen[] }[] {
-  const groups = new Map<string, MyScreen[]>();
+  lists: readonly ObjectInfo[] = [],
+): { key: string; label: string; entries: PlaceEntry[] }[] {
+  const groups = new Map<string, PlaceEntry[]>();
+  const add = (key: string, entry: PlaceEntry) =>
+    groups.set(key, [...(groups.get(key) ?? []), entry]);
   for (const screen of screens) {
-    if (!screen.nav || !isBuiltScreen(screen.pack, screen.key)) continue;
-    const list = groups.get(screen.nav.group) ?? [];
-    list.push(screen);
-    groups.set(screen.nav.group, list);
+    if (!screen.place || !isBuiltScreen(screen.pack, screen.key)) continue;
+    add(screen.place.key, {
+      kind: "screen",
+      id: `s:${screen.pack}/${screen.key}`,
+      label: screen.label,
+      order: screen.place.order,
+      screen,
+    });
+  }
+  for (const object of lists) {
+    if (!object.place || object.navigation === "settings") continue;
+    add(object.place.key, {
+      kind: "list",
+      id: `x:${object.name}`,
+      label: object.plural ?? object.label,
+      order: object.place.order,
+      object,
+    });
   }
   return [...groups.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([group, list]) => ({
-      group,
-      screens: list.sort((a, b) => (a.nav?.order ?? 0) - (b.nav?.order ?? 0)),
-    }));
+    .map(([key, entries]) => ({
+      key,
+      label: placeLabel(key),
+      entries: entries.sort((a, b) => a.order - b.order || a.label.localeCompare(b.label)),
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label));
 }
 
 /** Record tab values of screens: `s:<pack>.<screen>`. */
@@ -263,7 +292,7 @@ export const isScreenTab = (tab: unknown): tab is string =>
 /**
  * Where a record of `object` is edited in a screen made for it, for a document field's "Open in"
  * link on the generic record page (U14): a record screen on the object (its tab on this page,
- * `s:<pack>.<screen>`), else a navigation screen that writes the object (its page). Null when no
+ * `s:<pack>.<screen>`), else a screen in the menu that writes the object (its page). Null when no
  * screen the signed-in person may open edits it.
  */
 export function useEditingScreen(
@@ -273,6 +302,6 @@ export function useEditingScreen(
   const built = (mine.data?.screens ?? []).filter((s) => isBuiltScreen(s.pack, s.key));
   const tab = built.find((s) => s.record?.object === object);
   if (tab) return { label: tab.label, tab: `s:${tab.pack}.${tab.key}` };
-  const page = built.find((s) => s.nav && !s.record && s.writes.includes(object));
+  const page = built.find((s) => s.place && !s.record && s.writes.includes(object));
   return page ? { label: page.label, route: page.route } : null;
 }

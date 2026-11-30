@@ -100,6 +100,12 @@ the host's operations and add no rules of their own.
   item, and the answer is tied to the booking. It needs the Forms pack, the business's site and
   Bookings' routine email turned on: an email with a personal link is never sent for approval.
 
+**In the admin's menu** the pack names no section of its own (ADR 1000). Its lists (classes, series,
+bookings, appointments) and its screens (Front desk, Class list) suggest the place `bookings`, and
+its settings and set-up lists (class types, rooms, coaches, closures, services) are about the same
+place. The admin's menu shows each suggested place as one section, named by the key's words, holding
+whatever suggests it.
+
 ## Main flows
 
 1. **Set the timetable.** Staff make a series for each regular class; the host makes its classes

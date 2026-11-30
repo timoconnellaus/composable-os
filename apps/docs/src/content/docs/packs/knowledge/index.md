@@ -91,6 +91,12 @@ the assistant or by an MCP client, with a person publishing each. It requires no
   HTML, with each heading's anchor as its id, so a search result opens at its section. Knowledge
   still requires no other pack: the renderer calls no operation.
 
+**In the admin's menu** the pack names no section of its own (ADR 1000). What staff read suggests
+the place `team` (the Procedures list and the screens Procedures, To read and Read status, with
+Sections as its set-up list); what customers read suggests `website` (Help pages, with Help topics
+as its set-up list). The admin's menu shows each suggested place as one section, named by the key's
+words, holding whatever suggests it.
+
 ## Main flows
 
 1. **Write a procedure.** Staff, or the assistant through `draftProcedure` (notes become rich

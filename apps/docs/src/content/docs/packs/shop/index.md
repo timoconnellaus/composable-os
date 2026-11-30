@@ -69,6 +69,11 @@ It requires no other pack.
   and stock levels and nothing else. A coach or desk account may be granted `shop:read` (stock
   levels) or `shop:fulfil` (shipments).
 
+**In the admin's menu** the pack names no section of its own (ADR 1000): its lists (items, variants,
+shipments) suggest the place `shop`, which its settings and its set-up list (delivery options) are
+about too. The admin's menu shows each suggested place as one section, named by the key's words,
+holding whatever suggests it.
+
 ## Main flows
 
 1. **Set up the shop.** A new shop has "Collect at the gym" and "Take it now" at no charge, and

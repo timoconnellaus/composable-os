@@ -16,7 +16,8 @@ A blog post. Its working copy is what staff edit; the public reads the version l
 | --- | --- |
 | Plural | Posts |
 | Title field | `title` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `website`, position 10 |
 | Behaviours | [`publishable`](/reference/behaviours/#publishable), [`public`](/reference/behaviours/#public) |
 | Indexes | `category`; `date` |
 
@@ -95,7 +96,8 @@ A blog post. Its working copy is what staff edit; the public reads the version l
 | --- | --- |
 | Plural | Categories |
 | Title field | `name` |
-| Listed in | settings |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `website` |
 | Behaviours | [`public`](/reference/behaviours/#public) |
 
 ### Fields

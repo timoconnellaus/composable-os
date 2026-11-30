@@ -21,7 +21,11 @@ function canonical(value: unknown): string {
 
 const sorted = (list: readonly string[] | undefined) => [...(list ?? [])].sort();
 
-/** The gate fingerprint of a manifest's screens, or null when it declares none. */
+/**
+ * The gate fingerprint of a manifest's screens, or null when it declares none. Where a screen is
+ * placed (`place`, ADR 1000) is not part of it: placement gates nothing, so moving a screen to
+ * another place never makes a host stop listing a pack's screens.
+ */
 export function screenGateFingerprint(m: Partial<ExtensionManifest>): string | null {
   const screens = m.screens ?? {};
   if (!Object.keys(screens).length) return null;
@@ -61,7 +65,6 @@ export function screenGateFingerprint(m: Partial<ExtensionManifest>): string | n
           label: s.label,
           block: s.block,
           export: s.export,
-          nav: s.nav ? { group: s.nav.group, order: s.nav.order ?? null } : null,
           opens: [...(s.opens ?? [])],
           writes: [...(s.writes ?? [])],
           record: s.record ? { object: s.record.object, as: s.record.as } : null,

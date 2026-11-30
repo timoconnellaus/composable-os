@@ -166,6 +166,7 @@ export default defineExtension({
         "A kind of work that is not a class: cleaning, opening up. Its shifts are made by duty " +
         "series; who may do it is a qualification.",
       navigation: "settings",
+      place: { key: "team" },
       fields: {
         name: { type: "text", label: "Name", required: true },
         colour: { type: "select", label: "Colour", options: COLOURS },
@@ -199,8 +200,7 @@ export default defineExtension({
       description:
         "A duty on chosen weekdays at a local time, from a date, with its regular person. The " +
         "host makes its shifts ahead.",
-      navigation: "main",
-      navigationOrder: 41,
+      place: { key: "team", order: 96 },
       fields: {
         title: { type: "text", label: "Title" },
         duty: { type: "relation", label: "Duty", to: "rostering.duty", required: true },
@@ -274,8 +274,7 @@ export default defineExtension({
       description:
         "One dated duty shift: made by a duty series, or a one-off. Its person works it; nobody " +
         "is ever on two shifts at once.",
-      navigation: "main",
-      navigationOrder: 40,
+      place: { key: "team", order: 95 },
       fields: {
         title: { type: "text", label: "Title" },
         // Which duty, and so which checklist, a shift is: a person's to change (ADR 0650).
@@ -365,6 +364,7 @@ export default defineExtension({
     },
   },
   // The roster's numbers (decisions 17 and 21; the uncovered window a guess): a person's to change.
+  settingsPlace: "team",
   settings: {
     offerCutoffMinutes: {
       type: "number",
@@ -528,7 +528,7 @@ export default defineExtension({
       label: "Roster",
       block: "rostering-week",
       export: "RosterWeek",
-      nav: { group: "Rostering", order: 10 },
+      place: { key: "team", order: 10 },
       opens: ["week"],
     },
     myShifts: {
@@ -536,56 +536,56 @@ export default defineExtension({
       // My shifts with each duty's checklist under it (step 4b) and My hours.
       block: "rostering-checklist",
       export: "MyShiftsWithChecklist",
-      nav: { group: "Rostering", order: 20 },
+      place: { key: "team", order: 20 },
       opens: ["mine", "offer"],
     },
     offers: {
       label: "Offers",
       block: "rostering-offers",
       export: "OffersToMe",
-      nav: { group: "Rostering", order: 30 },
+      place: { key: "team", order: 30 },
       opens: ["offers", "take"],
     },
     myTimeOff: {
       label: "My time off",
       block: "rostering-my-availability",
       export: "MyAvailability",
-      nav: { group: "Rostering", order: 40 },
+      place: { key: "team", order: 40 },
       opens: ["myAway", "away"],
     },
     myCalendar: {
       label: "My calendar",
       block: "rostering-my-calendar",
       export: "MyCalendar",
-      nav: { group: "Rostering", order: 50 },
+      place: { key: "team", order: 50 },
       opens: ["feed", "feedRotate"],
     },
     patterns: {
       label: "Patterns",
       block: "rostering-patterns",
       export: "Patterns",
-      nav: { group: "Rostering", order: 60 },
+      place: { key: "team", order: 60 },
       opens: ["patterns", "setPattern"],
     },
     qualifications: {
       label: "Who may do what",
       block: "rostering-qualifications",
       export: "Qualifications",
-      nav: { group: "Rostering", order: 70 },
+      place: { key: "team", order: 70 },
       opens: ["qualifications", "qualify"],
     },
     timeOff: {
       label: "Time off",
       block: "rostering-away",
       export: "TimeOff",
-      nav: { group: "Rostering", order: 80 },
+      place: { key: "team", order: 80 },
       opens: ["awayList", "awayFor"],
     },
     pay: {
       label: "Pay",
       block: "rostering-pay",
       export: "Pay",
-      nav: { group: "Rostering", order: 90 },
+      place: { key: "team", order: 90 },
       opens: ["periods", "lock"],
     },
     // The duties' checklists by checklist and date (step 4b): the rosterers' (rostering:manage).
@@ -593,7 +593,7 @@ export default defineExtension({
       label: "Checklists",
       block: "rostering-checklists",
       export: "ChecklistRuns",
-      nav: { group: "Rostering", order: 85 },
+      place: { key: "team", order: 85 },
       opens: ["checklistRuns", "checklistCorrect"],
     },
   },

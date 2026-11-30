@@ -62,8 +62,7 @@ export default defineExtension({
       icon: "calendar",
       titleField: "name",
       description: "Something tickets are sold for: a camp, a workshop, a night.",
-      navigation: "main",
-      navigationOrder: 10,
+      place: { key: "events", order: 10 },
       fields: {
         name: { type: "text", label: "Name", required: true },
         startsAt: { type: "datetime", label: "Starts" },
@@ -147,6 +146,7 @@ export default defineExtension({
         "One kind of ticket for an event, with its own price and places: a package, a room " +
         "type. One ticket is one person.",
       navigation: "settings",
+      place: { key: "events" },
       fields: {
         event: { type: "relation", label: "Event", to: "ticketing.event", required: true },
         name: { type: "text", label: "Name", required: true },
@@ -249,8 +249,7 @@ export default defineExtension({
       description:
         "One person's ticket, granted by the host when its order was paid, with a code that " +
         "is checked at the door.",
-      navigation: "main",
-      navigationOrder: 11,
+      place: { key: "events", order: 11 },
       fields: {
         name: { type: "text", label: "Name", required: true },
         code: {
@@ -370,6 +369,7 @@ export default defineExtension({
       order: 30,
     },
   },
+  settingsPlace: "events",
   settings: {
     ticketsUrl: {
       type: "text",

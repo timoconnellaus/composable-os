@@ -225,8 +225,7 @@ export default defineExtension({
       description:
         "A membership paid every month: unlimited classes, or a number a week or a month, of " +
         "the class types and times it allows. One free trial per person per plan.",
-      navigation: "main",
-      navigationOrder: 30,
+      place: { key: "people", order: 30 },
       fields: {
         title: { type: "text", label: "Title", required: true },
         summary: {
@@ -351,8 +350,7 @@ export default defineExtension({
         "A member's membership: granted by the host when their subscription to a plan starts, " +
         "and moved with it (on trial, active, past due, paused, ended). What it allows is the " +
         "plan's as it was at the start.",
-      navigation: "main",
-      navigationOrder: 31,
+      place: { key: "people", order: 31 },
       fields: {
         title: { type: "text", label: "Plan", readOnly: true },
         person: { type: "relation", label: "Member", to: "person", readOnly: true },
@@ -441,8 +439,7 @@ export default defineExtension({
       description:
         "A pass bought once: a class pack of N that expires, a drop-in (a pass of one), or an " +
         "intro offer, one per person.",
-      navigation: "main",
-      navigationOrder: 32,
+      place: { key: "people", order: 32 },
       fields: {
         title: { type: "text", label: "Title", required: true },
         summary: { type: "text", label: "What it gives, in a line" },
@@ -525,8 +522,7 @@ export default defineExtension({
       description:
         "A member's pass: granted by a paid order (or given by staff), with its classes and its " +
         "expiry. Voided when its order is refunded in full; classes already taken stay taken.",
-      navigation: "main",
-      navigationOrder: 33,
+      place: { key: "people", order: 33 },
       fields: {
         title: { type: "text", label: "Pass", readOnly: true },
         person: { type: "relation", label: "Member", to: "person", readOnly: true },
@@ -746,6 +742,7 @@ export default defineExtension({
   },
   // Cooling off (stage 44 step 7, decision 11, ADR 0647): the business's own number, for every
   // plan. Off until a person sets it; what any law requires is the business's to confirm.
+  settingsPlace: "people",
   settings: {
     coolingOffDays: {
       type: "number",

@@ -92,7 +92,7 @@ describe("install", () => {
     const schema = await call<{
       objects: {
         name: string;
-        navigationOrder: number;
+        place: { key: string; order: number } | null;
         ownerField: string | null;
         fields: { name: string; readOnly: boolean }[];
       }[];
@@ -101,7 +101,10 @@ describe("install", () => {
     const deal = schema.objects.find((o) => o.name === "deals.deal");
     expect(lead?.ownerField).toBe("owner");
     expect(deal?.ownerField).toBe("owner");
-    expect(lead?.navigationOrder).toBeLessThan(deal?.navigationOrder ?? 0);
+    // Both lists suggest one place, Leads above Deals (ADR 1000).
+    expect(lead?.place?.key).toBe("sales");
+    expect(deal?.place?.key).toBe("sales");
+    expect(lead?.place?.order).toBeLessThan(deal?.place?.order ?? 0);
     expect(deal?.fields.find((f) => f.name === "leads.lead")?.readOnly).toBe(true);
     const automations = await env.DB.prepare(
       "SELECT enabled FROM core_automations WHERE extension_id = 'leads' AND removed_at IS NULL",

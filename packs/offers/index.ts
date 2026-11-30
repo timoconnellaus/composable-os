@@ -65,8 +65,7 @@ export default defineExtension({
         "Money off: a percentage, an amount or a set price, on what it covers, for whom, when " +
         "and how often. Applied by a promo code or by itself (a member's price). Made as a draft " +
         "and made live by a person.",
-      navigation: "main",
-      navigationOrder: 30,
+      place: { key: "payments", order: 30 },
       fields: {
         name: {
           type: "text",

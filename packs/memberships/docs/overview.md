@@ -44,6 +44,11 @@ Bookings'. It needs no Programs.
   actor.
 - Buying asks the agreement point `membership` ([Agreements](/capabilities/agreements/)).
 
+**In the admin's menu** the pack names no section of its own (ADR 1000): its lists (membership
+plans, memberships, pass types, passes) suggest the place `people`, which its settings are about
+too. The admin's menu shows each suggested place as one section, named by the key's words, holding
+whatever suggests it.
+
 ## Main flows
 
 1. **Sell a plan or a pass.** A member buys on the web (`plans`, `passTypes`, `buy`); a verified
