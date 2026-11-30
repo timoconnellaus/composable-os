@@ -82,7 +82,9 @@ function ObjectList({ info }: { info: ObjectInfo }) {
   const available = useMemo(
     () => [
       // The host's own bookkeeping (internal fields) is never a column (U14).
-      ...info.fields.filter((f) => f.extension && !f.internal).map((f) => f.name),
+      ...info.fields
+        .filter((f) => f.extension && !f.internal && !f.options?.snapshotOf)
+        .map((f) => f.name),
       "createdAt",
       "updatedAt",
     ],

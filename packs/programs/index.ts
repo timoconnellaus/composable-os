@@ -379,7 +379,15 @@ export default defineExtension({
         },
         date: { type: "date", label: "Date", required: true },
         week: { type: "number", label: "Week", readOnly: true, min: 1, max: 52, step: 1 },
-        day: { type: "number", label: "Day of the week", readOnly: true, min: 1, max: 7, step: 1 },
+        day: {
+          type: "number",
+          label: "Day of the week",
+          format: "weekday",
+          readOnly: true,
+          min: 1,
+          max: 7,
+          step: 1,
+        },
         position: {
           type: "number",
           label: "Place in its week",

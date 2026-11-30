@@ -44,8 +44,9 @@ export function toObjectDefinition(info: ObjectInfo): ObjectDefinition {
     type: f.type as FieldType,
     ...(f.enumValues ? { enumValues: f.enumValues } : {}),
     ...(f.multi ? { related: { from: "", link: "", column: "" } } : { column: f.name }),
-    // The host's own bookkeeping is never offered as a filter (U14).
-    filterable: f.filterable && !f.internal,
+    // Neither the host's own bookkeeping nor a name kept beside its field (whose own filter is
+    // the one to use) is offered as a filter (U14).
+    filterable: f.filterable && !f.internal && !f.options?.snapshotOf,
     sortable: f.sortable,
     ...(f.track ? { track: "timeline" as const } : {}),
     ...(f.extension ? { extension: f.extension } : {}),

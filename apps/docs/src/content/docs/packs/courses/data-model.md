@@ -354,7 +354,7 @@ A student's access to a course or a bundle: bought (granted by a paid order), gi
 
 | Field | Type | Label | Required | Details | Description |
 | --- | --- | --- | --- | --- | --- |
-| `title` | `text` | Name |   |   |   |
+| `title` | `text` | Name |   |   | Its course's or bundle's name, filled by the host when it is made (and for enrolments made before it had one), unless someone writes another. |
 | `code` | `text` | Code |   | read-only |   |
 | `holder` | `relation` | Student |   | to `person` |   |
 | `course` | `relation` | Course |   | to `courses.course` |   |

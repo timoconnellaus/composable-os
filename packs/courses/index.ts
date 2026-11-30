@@ -298,7 +298,13 @@ export default defineExtension({
       navigation: "main",
       navigationOrder: 17,
       fields: {
-        title: { type: "text", label: "Name" },
+        title: {
+          type: "text",
+          label: "Name",
+          description:
+            "Its course's or bundle's name, filled by the host when it is made (and for enrolments " +
+            "made before it had one), unless someone writes another.",
+        },
         code: { type: "text", label: "Code", readOnly: true, internal: true },
         holder: { type: "relation", label: "Student", to: "person" },
         course: { type: "relation", label: "Course", to: "courses.course" },
