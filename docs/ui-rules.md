@@ -29,18 +29,20 @@ each screen, grade it against every rule and write down each break with its rule
 
 ### U1. Menus follow jobs, not tables
 
-**Rule:** the menu lists what a person comes to do (Today, Classes, Programs, Members), never one
-entry per record type.
+**Rule:** menus follow jobs, not tables, and each item is named by the thing a person goes to find,
+in the business's words (Today, Classes, Programs, Members), never one entry per record type.
 
 **Why:** people arrive with a job to do; a menu of tables makes them translate that job into the
-data model first.
+data model first, and a category made up for the menu makes them guess what is inside it.
 
-**Check:** every menu entry names a job; no entry exists only because a table does.
+**Check:** every menu entry serves a job; no entry exists only because a table does; each is named
+by what a person goes to find, in the business's words, not a category invented for the menu.
 
 **Example:** a "Class types" entry beside "Classes" and "Bookings" breaks it; class types are set up
-in Settings and reached from Classes.
+in Settings and reached from Classes. "Memberships", not a made-up category like "Sell"; "Roster",
+not "Team".
 
-**Source:** task-based information architecture.
+**Source:** task-based information architecture; Nielsen, match between system and the real world.
 
 ### U2. One way in
 
@@ -253,8 +255,8 @@ only by an admin.
 **Check:** Settings' first section is the business's own set-up; the plumbing is grouped below it
 and shown only to admins.
 
-**Example:** Settings opens on Classes, Rooms and Coaches, with "Platform" (AI, connections,
-updates) at the bottom for admins.
+**Example:** Settings opens on Your business, grouped like the menu (Classes, Memberships,
+Programs…), with "Platform" (AI, connections, updates) at the bottom for admins.
 
 **Source:** progressive disclosure.
 
@@ -388,3 +390,28 @@ than two taps or loads a new page.
 **Example:** checking someone in is one tap on their name on today's class list.
 
 **Source:** Nielsen, flexibility and efficiency of use.
+
+### U25. Set-up and day-to-day live apart
+
+**Rule:** what the business offers and how it runs is set up in Settings → Your business, grouped
+like the menu; the menu is for the day's work, and each day-to-day screen links to its set-up.
+
+**Why:** set-up is done once and changed now and then, by a few people; the day's work is done all
+day, by everyone. Mixed together, set-up forms crowd the screens people use most, and people who
+may not change them still see them.
+
+**Check:** each menu item other than Settings opens on the day's work; no set-up form sits in the
+menu; each group in Settings → Your business has the name of the menu item whose set-up it holds;
+each day-to-day screen that has set-up links to it, and, signed in as each role, the link shows
+only to those allowed to change that set-up.
+
+**Example:** set-up is membership and pass types, class types, rooms, the timetable, booking rules,
+products, ticket types and shift patterns; the day's work is who holds what, today's classes,
+orders and this week's roster. Memberships opens on who holds which membership; membership types
+are in Settings → Your business → Memberships, and the Memberships screen links there for those who
+may change membership types. A membership types form as the Memberships landing page breaks it.
+U25 says where U15's business set-up lives, and the set-up link is U3 within a screen. Adding an
+option or a missing record from where you are (U4, U17) is still allowed: a new pass type made
+while selling one doesn't break it.
+
+**Source:** progressive disclosure; role-based navigation.
