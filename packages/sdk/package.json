@@ -6,6 +6,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./display": "./src/display.ts",
     "./formula": "./src/formula/index.ts",
     "./questions": "./src/questions.ts",
     "./rich-text": "./src/rich-text.ts",

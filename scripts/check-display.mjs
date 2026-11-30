@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Money, clock times and dates read one way everywhere (issue #577): `$99.00` and `6:00 am`, from
-// the display helpers in `@composable-os/client` (packages/client/src/display.ts). This check, run
+// the display helpers (packages/sdk/src/display.ts, re-exported by `@composable-os/client`). This check, run
 // by `pnpm lint`, reads the screens' code (the app, the blocks, the packs' clients and blocks, the
 // shared parts) and the host's Today lines, and refuses a formatter written beside the helpers:
 //
@@ -23,6 +23,7 @@ export const ROOTS = [
   "packages/client/src",
   "packages/ui/src",
   "packages/core/src/today",
+  "packages/sdk/src",
 ];
 const PACK_FOLDERS = ["client", "blocks"];
 
@@ -33,7 +34,7 @@ const PACK_FOLDERS = ["client", "blocks"];
  */
 export const ALLOW = [
   {
-    file: "packages/client/src/display.ts",
+    file: "packages/sdk/src/display.ts",
     why: "the display helpers themselves: the one definition of each format",
   },
 ];

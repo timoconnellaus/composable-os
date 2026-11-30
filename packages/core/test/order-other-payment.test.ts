@@ -252,7 +252,7 @@ describe("a payment recorded by a person (criterion 17)", () => {
     )
       .bind(person)
       .first<{ subject: string }>();
-    expect(post?.subject).toBe("Payment recorded: 100.00 AUD by cash");
+    expect(post?.subject).toBe("Payment recorded: $100.00 by cash");
     expect(await told(`order.payment_recorded:${paid.paymentId}`)).toBeGreaterThan(0);
     // The report view has it, by method.
     const view = await env.DB.prepare(

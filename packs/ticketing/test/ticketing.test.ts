@@ -429,7 +429,7 @@ describe("checkIn (test host)", () => {
       currency: "AUD",
       dueAt: "2027-01-31T23:59:59.999Z",
     });
-    expect(out.message).toContain("300.00 AUD");
+    expect(out.message).toContain("$300.00");
   });
 
   it("says a balance owing in its currency's own unit, as the scanner shows it", async () => {
@@ -444,7 +444,7 @@ describe("checkIn (test host)", () => {
       { code: CODE },
       { caller: scanner },
     );
-    expect(out.message).toContain("A balance of 5000 JPY is owing.");
+    expect(out.message).toContain("A balance of ¥5,000 is owing.");
   });
 
   it("normalises a typed code", () => {

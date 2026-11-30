@@ -860,6 +860,10 @@ importers:
         version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
   packages/client:
+    dependencies:
+      '@composable-os/sdk':
+        specifier: workspace:*
+        version: link:../sdk
     devDependencies:
       '@cloudflare/vitest-plugin':
         specifier: 1.5.1
@@ -952,9 +956,6 @@ importers:
       '@composable-os/agent-core':
         specifier: workspace:*
         version: link:../agent-core
-      '@composable-os/client':
-        specifier: workspace:*
-        version: link:../client
       '@composable-os/db':
         specifier: workspace:*
         version: link:../db
@@ -998,6 +999,9 @@ importers:
       '@cloudflare/workers-types':
         specifier: 5.20261104.1
         version: 5.20261104.1
+      '@composable-os/client':
+        specifier: workspace:*
+        version: link:../client
       '@composable-os/config':
         specifier: workspace:*
         version: link:../config

@@ -2,12 +2,13 @@
 // statements that move it. An offer leaves `open` once; migration 0812's trigger refuses every
 // later move, so of two writes that would both end one offer (twenty takes at once, a take and a
 // rosterer's reassignment) exactly one commits and the others fail whole.
+
 import type { CoreDatabase } from "@composable-os/db";
+import { formatDayTime, isTimeZone } from "@composable-os/sdk/display";
 import type { Kysely } from "kysely";
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
 import { loadGeneralSettings } from "../settings.ts";
-import { localParts } from "../time/local.ts";
 import { actingAccount } from "./rosterers.ts";
 
 // How long before a shift starts its offer closes (decision 21) is the Rostering pack's setting
@@ -161,8 +162,6 @@ export function pastCutoff(starts: number | null, now: string, cutoffMinutes: nu
   return starts - cutoffMinutes * 60 <= Math.floor(Date.parse(now) / 1000);
 }
 
-const pad = (n: number) => String(n).padStart(2, "0");
-
 /** A shift's start as notices show it: its local date and time in its zone (or the org's). */
 export async function whenOf(
   ctx: Pick<HandlerContext, "db">,
@@ -171,10 +170,7 @@ export async function whenOf(
 ): Promise<string> {
   if (starts === null) return "no time set";
   const tz = zone ?? (await loadGeneralSettings(ctx.db)).timezone;
-  try {
-    const p = localParts(starts * 1000, tz);
-    return `${p.date} ${pad(p.hour)}:${pad(p.minute)}`;
-  } catch {
-    return new Date(starts * 1000).toISOString();
-  }
+  const at = new Date(starts * 1000);
+  if (!isTimeZone(tz)) return at.toISOString();
+  return formatDayTime(at, { zone: tz, weekday: "short", year: false });
 }

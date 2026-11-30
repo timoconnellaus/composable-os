@@ -2,7 +2,13 @@
 // the host only through ctx.ops. None of them holds a rule: prices, the sale window, the most per
 // order, places, who may see a ticket and that a ticket is used once are all the host's. A tool
 // asks, and reports what the host answered.
-import { defineTool, type ExtensionContext, OpsCallError, z } from "@composable-os/sdk";
+import {
+  defineTool,
+  type ExtensionContext,
+  formatMoney,
+  OpsCallError,
+  z,
+} from "@composable-os/sdk";
 
 export const EVENT = "ticketing.event";
 export const TICKET_TYPE = "ticketing.tickettype";
@@ -35,20 +41,11 @@ const num = (value: unknown): number | null =>
 const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0);
 
 /**
- * An amount in the minor unit as the door reads it: `300.00 AUD`, `5000 JPY`. The same as the
- * headless entry's formatMoney, which the blocks use; the host bundles only the extension's own
- * files, so the tools cannot import client code.
+ * An amount in the minor unit as the door reads it: `$300.00`, `¥5,000`. The SDK's formatMoney,
+ * the same words the blocks show (the host bundles only the extension's own files and the SDK).
  */
 function moneyText(minor: number, currency: string): string {
-  let digits = 2;
-  try {
-    digits =
-      new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions()
-        .maximumFractionDigits ?? 2;
-  } catch {
-    // Not a currency Intl knows: two places, as the blocks show it.
-  }
-  return `${(minor / 10 ** digits).toFixed(digits)} ${currency}`;
+  return formatMoney(minor, currency) ?? `${minor} ${currency}`;
 }
 
 // --- On sale -------------------------------------------------------------------------------------
