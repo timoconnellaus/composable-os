@@ -1,9 +1,16 @@
-// Main navigation. On phone widths the shadcn Sidebar renders as a drawer (Sheet); following a
-// link closes it.
+// Main navigation (stage 79 step 6, ADR 1000): the caller's places, in the business's order and
+// words, one entry each, as the host decides them (`places.mine`). A place opens its first tab;
+// its other tabs are the strip over the page (place-tabs.tsx). A list is never a menu entry
+// (U1), nothing appears twice (U2), each role sees its own (U3), and the machinery (Assistant,
+// Automations, Trash, System status, Installed features) is in no entry (U14): each is still
+// reached by its URL and by search, and step 11 puts them in Settings → Platform.
+//
+// On phone widths the shadcn Sidebar renders as a drawer (Sheet); following a link closes it, and
+// each entry is a 44px target (U10).
+
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarHeader,
@@ -13,63 +20,92 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@composable-os/ui/components/sidebar";
-import { Link, useRouteContext } from "@tanstack/react-router";
-import { ActivitySquareIcon } from "lucide-react";
-import { MAIN_NAV, type NavItem, navItemShown, SETTINGS_NAV } from "#/lib/nav";
-import { useExtensionObjects } from "#/lib/schema";
+import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { useRouterState } from "@tanstack/react-router";
+import { type Place, placeIcon, useMyPlaces, whereIs } from "#/lib/places";
 import { usePendingCount } from "./approvals/hooks.ts";
-import { useThreadUnread } from "./assistant/thread-provider.tsx";
 import { useDuplicateCount } from "./duplicates/hooks.ts";
+import { RouteLink } from "./places/route-link.tsx";
 import { useProductName } from "./product-name.ts";
-import { PlacesNav } from "./screens/places-nav.tsx";
 
-function NavLink({
-  item,
-  badge,
-  badgeLabel = "waiting for review",
-  badgeTestId = "approvals-count",
-}: {
-  item: NavItem;
-  badge?: number | undefined;
-  badgeLabel?: string;
-  badgeTestId?: string;
-}) {
+/** A place's entry: its first tab's route, active while the page is any of its tabs. */
+interface Badge {
+  count: number;
+  label: string;
+  testId: string;
+}
+
+function PlaceLink({ place, active, badge }: { place: Place; active: boolean; badge?: Badge }) {
   const { setOpenMobile } = useSidebar();
+  const Icon = placeIcon(place.icon);
+  const route = place.tabs[0]?.parts[0]?.route ?? "/";
   return (
-    <SidebarMenuItem>
-      <SidebarMenuButton asChild tooltip={item.label}>
-        <Link
-          to={item.to}
-          activeOptions={{ exact: item.to === "/" }}
-          activeProps={{ "data-active": true, "aria-current": "page" }}
+    <SidebarMenuItem data-testid={`place-nav-${place.key}`}>
+      <SidebarMenuButton
+        asChild
+        tooltip={place.label}
+        isActive={active}
+        className="max-md:h-11 max-md:text-base"
+      >
+        <RouteLink
+          route={route}
+          aria-current={active ? "page" : undefined}
           onClick={() => setOpenMobile(false)}
         >
-          <item.icon />
-          <span>{item.label}</span>
-        </Link>
+          <Icon />
+          <span>{place.label}</span>
+        </RouteLink>
       </SidebarMenuButton>
-      {badge ? (
+      {badge?.count ? (
         <SidebarMenuBadge
           className="rounded-full bg-primary text-primary-foreground peer-hover/menu-button:text-primary-foreground peer-data-[active=true]/menu-button:text-primary-foreground"
-          aria-label={`${badge} ${badgeLabel}`}
-          data-testid={badgeTestId}
+          aria-label={`${badge.count} ${badge.label}`}
+          data-testid={badge.testId}
         >
-          {badge > 99 ? "99+" : badge}
+          {badge.count > 99 ? "99+" : badge.count}
         </SidebarMenuBadge>
       ) : null}
     </SidebarMenuItem>
   );
 }
 
+const holds = (place: Place, ref: string) =>
+  place.tabs.some((t) => t.parts.some((p) => p.ref === ref));
+
+/**
+ * A place's count: what waits for the person's OK on the place holding Approvals, else the
+ * possible duplicates on the place holding Duplicates.
+ */
+function badgeOf(
+  place: Place,
+  pending: number | undefined,
+  duplicates: number | undefined,
+): Badge | undefined {
+  if (holds(place, "approvals")) {
+    return { count: pending ?? 0, label: "waiting for review", testId: "approvals-count" };
+  }
+  if (holds(place, "duplicates")) {
+    return {
+      count: duplicates ?? 0,
+      label: "possible duplicates to review",
+      testId: "duplicates-count",
+    };
+  }
+  return undefined;
+}
+
 export function AppSidebar() {
   const productName = useProductName();
-  const { setOpenMobile } = useSidebar();
   const pendingCount = usePendingCount();
   const duplicateCount = useDuplicateCount();
-  const unread = useThreadUnread().unread;
-  const { navPermissions } = useRouteContext({ from: "/_app" });
-  const nav = MAIN_NAV.filter((item) => navItemShown(item, navPermissions));
-  const lists = useExtensionObjects();
+  const mine = useMyPlaces();
+  const { pathname, search } = useRouterState({ select: (s) => s.location });
+  const places = mine.data?.places ?? [];
+  const view =
+    typeof (search as { view?: unknown }).view === "string"
+      ? (search as { view: string }).view
+      : null;
+  const here = whereIs(places, pathname, view);
   return (
     <Sidebar
       aria-label="Main navigation"
@@ -81,53 +117,26 @@ export function AppSidebar() {
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupContent>
-            <SidebarMenu>
-              {nav.map((item) =>
-                item.to === "/duplicates" ? (
-                  <NavLink
-                    key={item.to}
-                    item={item}
-                    badge={duplicateCount}
-                    badgeLabel="possible duplicates to review"
-                    badgeTestId="duplicates-count"
-                  />
-                ) : item.to === "/assistant" ? (
-                  <NavLink
-                    key={item.to}
-                    item={item}
-                    badge={unread}
-                    badgeLabel="unread in your chat"
-                    badgeTestId="assistant-unread-nav"
-                  />
-                ) : (
-                  <NavLink
-                    key={item.to}
-                    item={item}
-                    badge={item.to === "/approvals" ? pendingCount : undefined}
-                  />
-                ),
-              )}
+            <SidebarMenu data-testid="places-nav">
+              {mine.isPending
+                ? Array.from({ length: 6 }, (_, i) => (
+                    // biome-ignore lint/suspicious/noArrayIndexKey: placeholders have no identity.
+                    <SidebarMenuItem key={i}>
+                      <Skeleton className="h-8 w-full" />
+                    </SidebarMenuItem>
+                  ))
+                : places.map((place) => (
+                    <PlaceLink
+                      key={place.key}
+                      place={place}
+                      active={here?.place.key === place.key}
+                      badge={badgeOf(place, pendingCount, duplicateCount)}
+                    />
+                  ))}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
-        {/* What the installed packs offer, by the place each suggests (stage 79, ADR 1000). */}
-        <PlacesNav lists={lists} />
       </SidebarContent>
-      <SidebarFooter>
-        <SidebarMenu>
-          {SETTINGS_NAV.filter((item) => item.to === "/settings").map((item) => (
-            <NavLink key={item.to} item={item} />
-          ))}
-          <SidebarMenuItem>
-            <SidebarMenuButton asChild>
-              <Link to="/status" onClick={() => setOpenMobile(false)}>
-                <ActivitySquareIcon />
-                <span>System status</span>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
-      </SidebarFooter>
     </Sidebar>
   );
 }

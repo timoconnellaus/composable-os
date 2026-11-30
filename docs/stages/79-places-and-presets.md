@@ -224,7 +224,9 @@ Spec agreed (owner, 2026-11-30). Each build step changes its own line here (CONT
   passes), unmentioned screens and lists placed by suggestion, Settings → Your business by place;
   two statements; every pack role reaches it. No migration, no ADR
 
-- **Step 6** — not built — needs: step 5 — The sidebar and a place's tabs
+- **Step 6** — built — PR #TBD — The sidebar and a place's tabs: one entry per place from
+  `places.mine`, a tab strip over today's routes, no machinery entry, 44px entries in the phone
+  drawer, Today the first place; the fixed-role shell unchanged (step 12). No migration, no ADR
 
 - **Step 7** — not built — needs: step 5 — Search over places
 

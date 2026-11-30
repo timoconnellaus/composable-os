@@ -256,6 +256,7 @@ export * from "./operations/notification-delivery.ts";
 export * from "./operations/organisation.ts";
 export * from "./operations/person.ts";
 export type { MyPlaces } from "./operations/places.ts";
+export { NEUTRAL_PLACE_ICONS } from "./places.ts";
 export * from "./operations/plan.ts";
 export * from "./operations/policy.ts";
 export * from "./operations/query.ts";

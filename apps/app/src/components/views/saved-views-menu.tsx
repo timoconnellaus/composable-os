@@ -34,7 +34,7 @@ import {
   TableIcon,
   Trash2Icon,
 } from "lucide-react";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { errorMessage } from "#/lib/query";
 import {
@@ -76,6 +76,23 @@ export function SavedViewsMenu({
   const [saving, setSaving] = useState(false);
   const [share, setShare] = useState(false);
   const active = views.find((v) => v.id === view.viewId);
+  // A link that names only a saved view (`?view=`, a place's tab: stage 79 step 6) opens the list
+  // on that view: its filter, sort and columns are applied once, as choosing it here would.
+  const opened = useRef<string | null>(null);
+  useEffect(() => {
+    if (!active || view.isDirty || opened.current === active.id) return;
+    opened.current = active.id;
+    view.apply(
+      {
+        type: active.spec.type,
+        filter: active.spec.filter,
+        ...(active.spec.sort ? { sort: active.spec.sort } : {}),
+        ...(active.spec.columns ? { columns: active.spec.columns } : {}),
+        ...(active.spec.layout ? { layout: active.spec.layout } : {}),
+      },
+      active.id,
+    );
+  }, [active, view]);
 
   const spec = (): SavedViewSpec => ({
     type: view.state.type,

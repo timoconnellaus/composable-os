@@ -11,7 +11,14 @@
 // dev server made: never a server it reuses (E2E_REUSE_SERVER=1) unless E2E_CHECKLISTS_REUSED=1
 // says that database may be changed.
 import { type APIRequestContext, expect, test } from "@playwright/test";
-import { expectNoHorizontalScroll, open, openScreen, unique } from "./helpers.ts";
+import {
+  expectNoHorizontalScroll,
+  open,
+  openPlace,
+  openScreen,
+  placeTabs,
+  unique,
+} from "./helpers.ts";
 
 test.skip(
   process.env.E2E_REUSE_SERVER === "1" && process.env.E2E_CHECKLISTS_REUSED !== "1",
@@ -100,9 +107,8 @@ test("the owner sets a checklist's days, a member ticks today's off, and the own
     await expect(card.getByRole("button", { name: /Tick .* done/ })).toHaveCount(0);
     await expectNoHorizontalScroll(member);
     // How every day went is not a member's: no Checklist history, and its address is not found.
-    await expect(
-      member.getByTestId("place-nav-team").getByRole("link", { name: "Checklist history" }),
-    ).toHaveCount(0);
+    await openPlace(member, "team");
+    await expect(placeTabs(member).filter({ hasText: /^Checklist history$/ })).toHaveCount(0);
     await member.goto("/s/dailychecks/history");
     await expect(member.getByTestId("not-found")).toBeVisible();
   } finally {

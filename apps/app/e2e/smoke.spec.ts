@@ -24,7 +24,11 @@ test("sign in, see the shell, health is green, run the hello Workflow", async ({
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { level: 1, name: "Today" })).toBeVisible();
   await expect(page.getByTestId("user-menu")).toContainText(TEST_USER.name);
-  await expect(page.getByRole("link", { name: "System status" })).toBeVisible();
+  // The machinery is in no menu (U14, stage 79 step 6): System status is reached by its address
+  // and by search.
+  await expect(
+    page.getByLabel("Main navigation").getByRole("link", { name: "System status" }),
+  ).toHaveCount(0);
 
   // Theme toggle from the user menu. Retry the first click: in dev the page can still be
   // hydrating when the shell becomes visible.
@@ -38,7 +42,7 @@ test("sign in, see the shell, health is green, run the hello Workflow", async ({
   await page.keyboard.press("Escape");
 
   // System status: health is green, and the runner's Workflow completes.
-  await page.getByRole("link", { name: "System status" }).click();
+  await page.goto("/status");
   await expect(page.getByTestId("status-overall")).toHaveAttribute("data-ok", "true");
   await expect(page.getByTestId("status-database")).toHaveAttribute("data-ok", "true");
   await expect(page.getByTestId("status-runner")).toHaveAttribute("data-ok", "true");

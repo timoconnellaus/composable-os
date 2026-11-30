@@ -417,6 +417,7 @@ test("someone who handles pay totals, locks and exports a period", async ({
     // Someone who does not handle pay is shown nothing of the business's pay: no Pay in their
     // navigation, and its address is "not found".
     await open(ann.page, "/");
+    // A rostered account's small shell lists its screens under each place (until step 12).
     const theirs = ann.page.getByTestId("place-nav-team").getByRole("link");
     await expect(theirs.first()).toBeVisible();
     await expect(theirs.filter({ hasText: /^Pay$/ })).toHaveCount(0);

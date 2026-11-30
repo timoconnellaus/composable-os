@@ -42,6 +42,7 @@ import { NotFoundPage } from "../components/not-found.tsx";
 import { NotificationBell } from "../components/notifications/notification-bell.tsx";
 import { CreateOrganisationDialog } from "../components/organisations/create-organisation-dialog.tsx";
 import { CreatePersonDialog } from "../components/people/create-person-dialog.tsx";
+import { PlaceTabs } from "../components/places/place-tabs.tsx";
 import { FixedRoleLayout } from "../components/screens/fixed-role-shell.tsx";
 import { ShortcutSheet } from "../components/shortcut-sheet.tsx";
 import { CreateTaskDialog } from "../components/tasks/create-task-dialog.tsx";
@@ -141,6 +142,8 @@ function FullLayout() {
                   id="main"
                   tabIndex={-1}
                 >
+                  {/* A place's tabs, over the page of each (stage 79 step 6). */}
+                  <PlaceTabs />
                   <Outlet />
                 </div>
               </SidebarInset>
