@@ -575,6 +575,18 @@
     "height": 240,
     "fingerprint": "d3c2fb6399a81425"
   },
+  "ui-alert-dialog": {
+    "skin": "web",
+    "width": 640,
+    "height": 432,
+    "fingerprint": "14cc51aa616ece7d"
+  },
+  "ui-badge": {
+    "skin": "web",
+    "width": 480,
+    "height": 70,
+    "fingerprint": "6ed84a67df403911"
+  },
   "ui-button": {
     "skin": "web",
     "width": 720,
@@ -587,11 +599,35 @@
     "height": 302,
     "fingerprint": "877c93b113a01dff"
   },
+  "ui-checkbox": {
+    "skin": "web",
+    "width": 480,
+    "height": 160,
+    "fingerprint": "0d6157fedb0df8b5"
+  },
+  "ui-empty": {
+    "skin": "web",
+    "width": 560,
+    "height": 288,
+    "fingerprint": "dc40e9ab7eebb43e"
+  },
+  "ui-field": {
+    "skin": "web",
+    "width": 480,
+    "height": 407,
+    "fingerprint": "d1d1014f7ee45656"
+  },
   "ui-input": {
     "skin": "web",
     "width": 480,
     "height": 368,
     "fingerprint": "9f51078b1b1fc82c"
+  },
+  "ui-item": {
+    "skin": "web",
+    "width": 560,
+    "height": 278,
+    "fingerprint": "7f0c51cbe16d5994"
   },
   "ui-label": {
     "skin": "web",
@@ -599,11 +635,65 @@
     "height": 178,
     "fingerprint": "014f77791c84be01"
   },
+  "ui-radio-group": {
+    "skin": "web",
+    "width": 480,
+    "height": 120,
+    "fingerprint": "06f1a38e3e6beead"
+  },
   "ui-select": {
     "skin": "web",
     "width": 480,
     "height": 496,
     "fingerprint": "7a64f12156b23ea3"
+  },
+  "ui-separator": {
+    "skin": "web",
+    "width": 480,
+    "height": 174,
+    "fingerprint": "a27a72aad6ab9769"
+  },
+  "ui-skeleton": {
+    "skin": "web",
+    "width": 480,
+    "height": 200,
+    "fingerprint": "222e5b814cc2f23b"
+  },
+  "ui-switch": {
+    "skin": "web",
+    "width": 480,
+    "height": 135,
+    "fingerprint": "6b7e0f736cabaaf1"
+  },
+  "ui-table": {
+    "skin": "web",
+    "width": 640,
+    "height": 281,
+    "fingerprint": "c6e85d7b35a51d3a"
+  },
+  "ui-tabs": {
+    "skin": "web",
+    "width": 480,
+    "height": 132,
+    "fingerprint": "c898b216cf5511f9"
+  },
+  "ui-textarea": {
+    "skin": "web",
+    "width": 480,
+    "height": 374,
+    "fingerprint": "b3b06ca7b3fe6db6"
+  },
+  "ui-toggle": {
+    "skin": "web",
+    "width": 480,
+    "height": 128,
+    "fingerprint": "654848d8e83ed08c"
+  },
+  "ui-toggle-group": {
+    "skin": "web",
+    "width": 480,
+    "height": 240,
+    "fingerprint": "5d9eacc740f8fdc9"
   },
   "web-account": {
     "skin": "web",

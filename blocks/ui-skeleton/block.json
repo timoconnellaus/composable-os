@@ -1,0 +1,14 @@
+{
+  "name": "ui-skeleton",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "skeleton.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-utils"
+  ],
+  "packages": {}
+}

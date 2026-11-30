@@ -1553,6 +1553,23 @@ describe("blocks (criterion 10)", () => {
     expect(added.output).toMatch(/pnpm add .*lucide-react@/);
   });
 
+  it("cos add of a base-layer part copies the parts it is built on (issue #577)", async () => {
+    await publish("1.0.0");
+    const dir = await created();
+    const added = await cos("add", "ui-field");
+    expect(added.code, added.output).toBe(0);
+    expect((await cos("add", "ui-toggle-group")).code).toBe(0);
+    expect(Object.keys(JSON.parse(read(dir, "blocks.lock.json"))).sort()).toEqual([
+      "ui-field",
+      "ui-label",
+      "ui-separator",
+      "ui-toggle",
+      "ui-toggle-group",
+      "ui-utils",
+    ]);
+    expect(added.output).toMatch(/pnpm add .*class-variance-authority@/);
+  });
+
   // The review of #467, F1: a section's declared export changed (Courses' `MyCourses` became
   // `MyCoursesSection`, and the block gained a dependency); an app holding the older copy must
   // still compile after cos upgrade, and be told which block is out of date.
