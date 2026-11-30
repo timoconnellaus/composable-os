@@ -279,4 +279,9 @@ Spec agreed (owner, 2026-11-30). Each build step changes its own line here (CONT
 
 - **Step 13** — not built — needs: step 5, an owner decision — A client's own words for places and tabs
 
-- **Step 14** — not built — needs: step 6, step 10, step 11 — Docs, pictures and the site
+- **Step 14** — built — PR #597 — Docs, pictures and the site: `docs/architecture.md`,
+  `CONTEXT.md` (Screen, Coach, Pack role, Basics, Settings sections), every pack's overview (where
+  its lists sit by preset, its settings under Settings → Your business), Settings' section paths
+  in every doc, guide and skill, a guide to presets (`docs/guides/presets.md`); the pictures were
+  current; `SITE.md` checked (the page unchanged). No migration, no ADR. Left: a client repo's
+  `product.ts` has no `preset` (step 4)
