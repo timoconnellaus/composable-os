@@ -467,6 +467,8 @@ describe("the team role (criterion 7)", () => {
         ...TEAM_TOOLS,
         "screens.mine",
         "places.mine",
+        // What it may do, for a screen to offer only that (ADR 1001).
+        "access.mine",
         "ack.confirm",
         "ack.mine",
         "content.search",
