@@ -88,8 +88,11 @@ Read these before writing. They are the source of truth; this skill only gives t
    records on another record's page; `settings` for what an admin chooses. See Deals from
    `views:` down. The host renders all of it. Nothing of the machinery may show (U14,
    `docs/ui-rules.md`): a number of minutes after midnight declares `format: "timeOfDay"`, a
-   weekday number `format: "weekday"`, an order's id `format: "order"`; a key, hash or id the host
-   keeps for itself is `internal: true` (the generic pages never show it). Give every record a
+   weekday number `format: "weekday"`, an upper bound of the day `format: "timeOfDayEnd"` (with
+   `min: 1`), an order's id `format: "order"`, another record's id `format: "record"` with
+   `refersTo`, a reason code the host writes `format: "reason"`; a name kept beside a user or
+   relation field is `snapshotOf: "<that field>"`; a key, hash or id the host keeps for itself is
+   `internal: true` (the generic pages never show it). Give every record a
    name: a `titleField` people read, with `titleDefault` (a related record's name) when it may be
    left empty, never a code. A document field's object gets a screen that edits it.
 9. **Add behaviours** the request needs (below).

@@ -3,7 +3,7 @@
 // `format` (a clock time, a weekday, an order). Nothing of the machinery shows (U14): a formula
 // shows its value only, a document its summary in words, never its JSON.
 
-import { FIELD_TYPE_REGISTRY } from "@composable-os/core/client";
+import { FIELD_TYPE_REGISTRY, reasonWords } from "@composable-os/core/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
 import { Input } from "@composable-os/ui/components/input";
@@ -19,10 +19,10 @@ import { HrefLink } from "#/components/href-link";
 import { RecordPicker } from "#/components/record-picker";
 import {
   documentSummary,
+  END_OF_DAY,
   formatDate,
   formatDateTime,
-  formatTimeOfDay,
-  formatWeekday,
+  formatNumberIn,
   minutesOf,
   timeInputOf,
   WEEKDAY_NAMES,
@@ -61,10 +61,7 @@ function formatOf(field: FieldInfo): string | undefined {
 
 /** A number in the field's format: a clock time, a weekday, or the number. */
 function formatNumberAs(field: FieldInfo, value: number, kind: string): string {
-  const format = formatOf(field);
-  if (format === "timeOfDay") return formatTimeOfDay(value);
-  if (format === "weekday") return formatWeekday(value);
-  return formatNumber(value, kind);
+  return formatNumberIn(formatOf(field), value) ?? formatNumber(value, kind);
 }
 
 /** The deployment's base currency (Settings → General, ADR 0101). */
@@ -93,17 +90,101 @@ function formatNumber(value: number, kind: string): string {
   return new Intl.NumberFormat("en").format(value);
 }
 
-function RecordLink({ object, id }: { object: string; id: string }) {
+function RecordLink({ object, id, kept }: { object: string; id: string; kept?: string }) {
   const query = useOp("record.get", { object, id }, { staleTime: 60_000, retry: false });
+  // Gone (or not this person's to read): its name as it was kept, never its id (U14).
+  if (query.error) {
+    return <span className="text-muted-foreground">{kept || "No longer here"}</span>;
+  }
   return (
     <HrefLink href={recordHref(object, id)} className="hover:underline">
-      {query.data?.title ?? id}
+      {query.data?.title?.trim() || kept || ""}
     </HrefLink>
   );
 }
 
-function UserName({ id }: { id: string }) {
+/**
+ * A record of one of `objects` by its name: each is asked in turn (an id names one record of
+ * one object), skipping objects this deployment does not have. Its id never shows (U14).
+ */
+function RecordAmong({ objects, id }: { objects: string[]; id: string }) {
+  const schema = useOp("schema.objects", {}, { staleTime: 60_000 });
+  if (!schema.data) return null;
+  const known = objects.flatMap((name) => {
+    const found = schema.data.objects.find((o) => o.name === name);
+    return found ? [{ name, label: found.label }] : [];
+  });
+  return <RecordAmongFrom objects={known} id={id} />;
+}
+
+function RecordAmongFrom({
+  objects,
+  id,
+}: {
+  objects: { name: string; label: string }[];
+  id: string;
+}) {
+  const [object, ...rest] = objects;
+  const query = useOp(
+    "record.get",
+    { object: object?.name ?? "", id },
+    { enabled: Boolean(object), staleTime: 60_000, retry: false },
+  );
+  // Gone, or of an object this deployment no longer has: said so, never its id.
+  if (!object) return <span className="text-muted-foreground">No longer here</span>;
+  if (query.isPending) return null;
+  if (query.error) return <RecordAmongFrom objects={rest} id={id} />;
+  return (
+    <HrefLink href={recordHref(object.name, id)} className="hover:underline">
+      {query.data?.title?.trim() || object.label}
+    </HrefLink>
+  );
+}
+
+/**
+ * An upper bound's time (`timeOfDayEnd`): a time of day, or the end of the day (1440). 00:00
+ * typed here means the end of the day, since nothing starts before midnight at the day's start.
+ */
+function EndTimeEditor({
+  id,
+  value,
+  onChange,
+}: {
+  id?: string;
+  value: unknown;
+  onChange: (value: unknown) => void;
+}) {
+  const atEnd = value === 1440;
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <Input
+        id={id}
+        type="time"
+        className="w-36"
+        disabled={atEnd}
+        value={typeof value === "number" && !atEnd ? timeInputOf(value) : ""}
+        onChange={(e) => {
+          const minutes = minutesOf(e.target.value);
+          onChange(minutes === 0 ? 1440 : minutes);
+        }}
+      />
+      <div className="flex items-center gap-1.5 text-sm">
+        <Checkbox
+          id={id ? `${id}-end` : undefined}
+          checked={atEnd}
+          onCheckedChange={(on) => onChange(on === true ? 1440 : null)}
+        />
+        <label htmlFor={id ? `${id}-end` : undefined}>{END_OF_DAY}</label>
+      </div>
+    </div>
+  );
+}
+
+function UserName({ id, kept }: { id: string; kept?: string }) {
+  const users = useUsers();
   const label = useUserLabel();
+  // An account no longer here reads as its name as it was kept, never its id (U14).
+  if (users.length && label(id) === id) return <>{kept || "A former staff member"}</>;
   return <>{label(id)}</>;
 }
 
@@ -149,7 +230,16 @@ function ChecklistEditor({
 }
 
 /** Read-only rendering of a field value. */
-export function FieldDisplay({ field, value }: { field: FieldInfo; value: unknown }) {
+export function FieldDisplay({
+  field,
+  value,
+  kept,
+}: {
+  field: FieldInfo;
+  value: unknown;
+  /** The name a `snapshotOf` field kept for this one, shown once its user or record is gone. */
+  kept?: string;
+}) {
   const kind = widgetOf(field).display;
   if (kind === "formula") return <FormulaValue field={field} value={value} />;
   if (
@@ -196,13 +286,13 @@ export function FieldDisplay({ field, value }: { field: FieldInfo; value: unknow
       return (
         <span className="flex flex-wrap gap-x-2">
           {ids.map((id) => (
-            <RecordLink key={id} object={to} id={id} />
+            <RecordLink key={id} object={to} id={id} {...(kept ? { kept } : {})} />
           ))}
         </span>
       );
     }
     case "user":
-      return <UserName id={String(value)} />;
+      return <UserName id={String(value)} {...(kept ? { kept } : {})} />;
     case "checklist":
       return <ChecklistName id={String(value)} />;
     case "email":
@@ -255,6 +345,17 @@ export function FieldDisplay({ field, value }: { field: FieldInfo; value: unknow
       // A structured document (ADR 0445): its summary in words; a pack's screen edits it.
       return <span data-document-summary="">{documentSummary(value) || "Filled in"}</span>;
     default:
+      // The id of a record of one of several objects (a membership or a pass): its name.
+      if (formatOf(field) === "record") {
+        return (
+          <RecordAmong
+            objects={(field.options?.refersTo as string[] | undefined) ?? []}
+            id={String(value)}
+          />
+        );
+      }
+      // A reason code the host wrote (`no_uses_left`): in words.
+      if (formatOf(field) === "reason") return <>{reasonWords(String(value))}</>;
       // An order's id (an order has no name of its own): a link to the order, never the id.
       if (formatOf(field) === "order") {
         return (
@@ -441,6 +542,8 @@ export function FieldEditor({
 }) {
   const kind = widgetOf(field).edit;
   const text = (v: string) => onChange(v === "" ? null : v);
+  // A record's id is chosen by the host or a pack's screen, never typed: shown by its name.
+  if (formatOf(field) === "record") return <FieldDisplay field={field} value={value} />;
   switch (kind) {
     case null:
     case "formula":
@@ -467,6 +570,9 @@ export function FieldEditor({
             onChange={(e) => onChange(minutesOf(e.target.value))}
           />
         );
+      }
+      if (formatOf(field) === "timeOfDayEnd") {
+        return <EndTimeEditor id={id} value={value} onChange={onChange} />;
       }
       if (formatOf(field) === "weekday") {
         return (

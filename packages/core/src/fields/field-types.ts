@@ -141,6 +141,40 @@ function textType(max: number, widget: WidgetKind, edit: WidgetKind, schema?: z.
   } satisfies FieldTypeSpec;
 }
 
+const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+/**
+ * A number field's CSV cell in its display format (ADR 0023, amended 2026-11-30): a time of day
+ * as `HH:MM` (the end of the day as `24:00`), a weekday by its name; null for a plain number. The
+ * import reads the same words back (`parseFormattedCell`).
+ */
+export function formattedCell(format: string | undefined, value: unknown): string | null {
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  if (format === "timeOfDay" || format === "timeOfDayEnd") {
+    const m = Math.round(value);
+    if (m < 0 || m > 1440) return null;
+    return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+  }
+  if (format === "weekday") return WEEKDAYS[value - 1] ?? null;
+  return null;
+}
+
+/** A CSV cell of a formatted number field: `HH:MM` or a weekday's name; null when neither. */
+export function parseFormattedCell(format: string | undefined, cell: string): number | null {
+  const text = cell.trim();
+  if (format === "timeOfDay" || format === "timeOfDayEnd") {
+    const match = /^(\d{1,2}):(\d{2})$/.exec(text);
+    if (!match) return null;
+    const minutes = Number(match[1]) * 60 + Number(match[2]);
+    return Number(match[2]) < 60 && minutes <= 1440 ? minutes : null;
+  }
+  if (format === "weekday") {
+    const day = WEEKDAYS.findIndex((d) => d.toLowerCase() === text.toLowerCase());
+    return day >= 0 ? day + 1 : null;
+  }
+  return null;
+}
+
 function numberType(widget: WidgetKind) {
   return {
     storage: "REAL",
@@ -162,7 +196,12 @@ function numberType(widget: WidgetKind) {
     },
     toStorage: identity,
     fromStorage: identity,
-    csv: csvNumber,
+    // A time or a weekday reads as the export writes it ("09:30", "Monday"), or as a number.
+    csv: {
+      parse: (cell: string, field: FieldManifest) =>
+        parseFormattedCell(field.format, cell) ?? csvNumber.parse(cell),
+      format: csvNumber.format,
+    },
     widget: { display: widget, edit: widget },
   } satisfies FieldTypeSpec;
 }

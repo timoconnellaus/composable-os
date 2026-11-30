@@ -31,3 +31,21 @@ validation, filters and the API value stay the type's.
 
 A formula field shows its value only, never its expression, and a document field its summary in
 words with a link to the screen that edits its object, never its JSON (`docs/ui-rules.md`, U14).
+
+## Note, 2026-11-30 (review of #569)
+More display settings, under the same rule (storage, validation and filters stay the type's):
+
+- `format: "timeOfDayEnd"`: an upper bound in minutes after midnight, where 1440 is the end of the
+  day. It shows as "End of day" and is chosen with an explicit "End of day" box; 00:00 typed there
+  means the end of the day. An editable one declares `min` of at least 1, so 0 (which no class
+  starts before) is refused.
+- `format: "record"` with `refersTo`: a text field holding the id of a record of one of those
+  objects (a booking's membership or pass), shown by that record's name. A form shows it, never
+  asks for it.
+- `format: "reason"`: a reason code the host wrote (`no_uses_left`), shown in words.
+- `snapshotOf: "<field>"`: a text field keeping a user's or a related record's name as it was then.
+  The generic pages show it only in that field's place once the user or record is gone, never as
+  a second row.
+
+The CSV export writes a time as `HH:MM` (`24:00` for the end of the day) and a weekday by name,
+and the import reads them back; the filter builder chooses them as a time or a day.

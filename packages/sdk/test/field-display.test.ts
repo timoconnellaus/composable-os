@@ -65,3 +65,34 @@ describe("internal fields", () => {
     );
   });
 });
+
+describe("an end-of-day time, another record's id and a kept name", () => {
+  it("are taken where they fit", () => {
+    expect(
+      issues({
+        before: { type: "number", label: "Before", format: "timeOfDayEnd", min: 1, max: 1440 },
+        copied: { type: "number", label: "Copied", format: "timeOfDayEnd", readOnly: true },
+        paidFrom: { type: "text", label: "Paid from", format: "record", refersTo: ["a.b"] },
+        why: { type: "text", label: "Why", format: "reason", readOnly: true },
+        markedBy: { type: "user", label: "Marked by" },
+        markedByName: { type: "text", label: "Marked by", snapshotOf: "markedBy" },
+      }),
+    ).toEqual([]);
+  });
+
+  it("refuse an editable end of day that takes 0, a record without its objects, a kept name of nothing", () => {
+    expect(
+      issues({
+        before: { type: "number", label: "Before", format: "timeOfDayEnd" },
+        paidFrom: { type: "text", label: "Paid from", format: "record" },
+        other: { type: "text", label: "Other", refersTo: ["a.b"] },
+        name: { type: "text", label: "Name", snapshotOf: "nobody" },
+      }),
+    ).toEqual([
+      "objects.visit.fields.before.min: An end-of-day time is an upper bound: give it min 1, so 00:00 (allowing nothing) is refused",
+      "objects.visit.fields.paidFrom.refersTo: A record format names the objects its id may be of (refersTo), and only it does",
+      "objects.visit.fields.other.refersTo: A record format names the objects its id may be of (refersTo), and only it does",
+      'objects.visit.fields.name.snapshotOf: "nobody" is not a user field or a single relation here',
+    ]);
+  });
+});

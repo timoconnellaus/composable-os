@@ -129,16 +129,18 @@ const limits = (readOnly: boolean) =>
         "09:00). Empty: any.",
       ...(readOnly ? { readOnly: true } : {}),
     },
+    // An upper bound (U14, review of #569): 1440 is the end of the day, and the plan's own
+    // field refuses 0, which no class starts before. The copies keep what the plan had.
     untilMinute: {
       type: "number",
       label: "Classes before",
-      format: "timeOfDay",
-      min: 0,
+      format: "timeOfDayEnd",
+      min: readOnly ? 0 : 1,
       max: 1440,
       step: 1,
       description:
         "A class must start before this time of day (minutes after local midnight: 960 is " +
-        "16:00). Empty: any.",
+        "16:00, 1440 the end of the day). Empty: any.",
       ...(readOnly ? { readOnly: true } : {}),
     },
   }) as const;

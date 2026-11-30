@@ -107,12 +107,33 @@ export function recordHref(object: string, id: string): string {
  * as `<object>.<field>` (for the assistant and MCP clients), which a person reads as its label.
  */
 export function recordErrorMessage(error: unknown, info: ObjectInfo): string {
-  const message = error instanceof Error ? error.message : "Something went wrong";
+  // Not the host's answer (the connection dropped): what happened and what to do, never
+  // "Something went wrong".
+  if (!(error instanceof Error) || !error.message.trim()) {
+    return "That didn't reach the server. Check your connection, then try again.";
+  }
   const prefix = `${info.name}.`;
-  let out = message;
+  let out = error.message;
   for (const field of [...info.fields].sort((a, b) => b.name.length - a.name.length)) {
     out = out.replaceAll(`${prefix}${field.name}`, field.label);
   }
+  // "Invalid value for Classes before: untilMinute: At least 1" reads "Classes before: At least 1".
+  out = out.replace(/^Invalid value for ([^:]+): [A-Za-z0-9_.]+: /, "$1: ");
   // "Ticket type is required": say what to do about it.
-  return /^[^.]+ is required$/.test(out) ? `${out}. Fill it in, then save again.` : out;
+  return / is required\.?$/.test(out)
+    ? `${out.replace(/\.$/, "")}. Fill it in, then save again.`
+    : out;
+}
+
+/**
+ * Extensions' names as people read them ("Daily checks"), from the installed list; an id the
+ * list lacks reads as itself capitalised. Never the bare id (U14).
+ */
+export function useExtensionLabel(): (id: string | null | undefined) => string {
+  const list = useOp("extension.list", {}, { staleTime: 5 * 60_000 });
+  return (id) => {
+    if (!id) return "";
+    const found = list.data?.items.find((e) => e.id === id)?.label;
+    return found ?? `${id.charAt(0).toUpperCase()}${id.slice(1)}`;
+  };
 }

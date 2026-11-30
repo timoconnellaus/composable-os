@@ -69,9 +69,11 @@ export function HistoryList({
     <div className="grid gap-3">
       <ol className="grid gap-4" aria-label="Change history">
         {entries.map((entry) => {
-          const changes = Object.entries(entry.diff).filter(
-            ([field]) => !info?.fields.find((f) => f.name === field)?.internal,
-          );
+          // Neither the host's bookkeeping nor a kept name beside its user or record (U14).
+          const changes = Object.entries(entry.diff).filter(([field]) => {
+            const spec = info?.fields.find((f) => f.name === field);
+            return !spec?.internal && !spec?.options?.snapshotOf;
+          });
           const who = [entry.userName, ACTOR_LABEL[entry.actor] ?? entry.actor]
             .filter(Boolean)
             .join(" via ");

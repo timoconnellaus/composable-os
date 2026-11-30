@@ -145,7 +145,7 @@ A report that something is wrong with an item: what is wrong and how bad. Report
 | `severity` | `select` | How bad |   | one of `safety_risk`, `not_working`, `worn`; default `"not_working"`; read-only |   |
 | `photo` | `image` | Photo |   |   |   |
 | `reportedBy` | `user` | Reported by |   | read-only | The staff member who reported it, set by the report. |
-| `reportedByName` | `text` | Reported by (name) |   | read-only |   |
+| `reportedByName` | `text` | Reported by |   | read-only |   |
 | `reportKey` | `text` | Report key |   | read-only | Set by the report: the same report again, or a retry, finds this fault while it is open. |
 | `state` | `select` | State |   | one of `reported`, `acknowledged`, `fixed`, `not_a_fault`, `duplicate`; default `"reported"` |   |
 | `closedWhy` | `text` | Closed because |   |   | Why it was closed: what fixed it, or why it is not a fault. |

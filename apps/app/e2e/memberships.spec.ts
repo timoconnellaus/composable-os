@@ -418,3 +418,34 @@ test("staff pause a membership from its subscription's page", async ({
     await resetSignUp(page);
   }
 });
+
+test("staff set a plan's class hours as times, up to the end of the day", async ({ page }) => {
+  for (const id of ["bookings", "memberships"]) {
+    await op(page.request, "extension.install", { id, shipped: true }, false);
+  }
+  const plan = await op<{ id: string }>(page.request, "record.create", {
+    object: "memberships.plan",
+    values: { title: unique("Off-peak "), price: 30, untilMinute: 1440 },
+  });
+  // An end of the day already set reads as one, never as 12 am or 1440 (U14).
+  await open(page, `/x/memberships.plan/${plan.id}`);
+  const details = page.getByTestId("record-fields");
+  await expect(details.locator('[data-field="untilMinute"]')).toHaveText("End of day");
+  await details.getByRole("button", { name: "Edit Details" }).click();
+  await expect(page.getByLabel("End of day")).toBeChecked();
+  await page.locator("#f-fromMinute").fill("07:30");
+  // 00:00 as an upper bound is the end of the day, never a bound no class starts before.
+  await page.getByLabel("End of day").click();
+  await page.locator("#f-untilMinute").fill("00:00");
+  await expect(page.getByLabel("End of day")).toBeChecked();
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(details.locator('[data-field="fromMinute"]')).toHaveText(/7:30\sam/);
+  const saved = await op<{ values: Record<string, unknown> }>(page.request, "record.get", {
+    object: "memberships.plan",
+    id: plan.id,
+  });
+  expect(saved.values).toMatchObject({ fromMinute: 450, untilMinute: 1440 });
+  // History says it in the same words.
+  await open(page, `/x/memberships.plan/${plan.id}?tab=history`);
+  await expect(page.getByRole("list", { name: "Change history" })).toContainText(/7:30\sam/);
+});

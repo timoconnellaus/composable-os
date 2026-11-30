@@ -291,7 +291,8 @@ export default defineExtension({
         usedBy: { type: "user", label: "Checked in by" },
         usedByName: {
           type: "text",
-          label: "Checked in by (name)",
+          label: "Checked in by",
+          snapshotOf: "usedBy",
           description: "The name of whoever checked the ticket in, as it was then.",
         },
       },

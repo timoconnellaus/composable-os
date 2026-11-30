@@ -145,7 +145,7 @@ A published version of a program given to a person or to a class type from a sta
 | `sessionCount` | `number` | Sessions |   | min 0; read-only |   |
 | `state` | `select` | State |   | one of `generating`, `active`, `ended`, `cancelled` |   |
 | `assignedBy` | `user` | Assigned by |   |   |   |
-| `assignedByName` | `text` | Assigned by (name) |   |   |   |
+| `assignedByName` | `text` | Assigned by |   |   |   |
 | `coach` | `user` | Coach |   | a person's to change | Who looks after this client on it. With the coach role, they see and log this person's training while it is active, and no one else's. A person chooses it: anyone else's change waits for a person. |
 
 ### Relations
@@ -262,7 +262,7 @@ One dated session of an assignment: its plan as the assigned version had it, and
 | `person` | `relation` | Person |   | to `person` |   |
 | `classType` | `relation` | Class type |   | to `bookings.classtype` |   |
 | `programTitle` | `text` | Program |   | read-only | The program's title in the assigned version, so a member reads it with the session. |
-| `classTypeName` | `text` | Class type (name) |   | read-only |   |
+| `classTypeName` | `text` | Class type |   | read-only |   |
 | `date` | `date` | Date | yes |   |   |
 | `week` | `number` | Week |   | min 1; max 52; read-only |   |
 | `day` | `number` | Day of the week |   | min 1; max 7; read-only |   |
@@ -273,7 +273,7 @@ One dated session of an assignment: its plan as the assigned version had it, and
 | `state` | `select` | State |   | one of `planned`, `done`, `skipped` |   |
 | `completedAt` | `datetime` | Marked at |   |   |   |
 | `completedBy` | `user` | Marked by |   |   |   |
-| `completedByName` | `text` | Marked by (name) |   |   |   |
+| `completedByName` | `text` | Marked by |   |   |   |
 | `source` | `select` | Where it came from |   | one of `import` | Imported: brought in from before the platform; it started nothing when it was. |
 | `imported` | `formula` | Imported |   |   |   |
 
@@ -397,7 +397,7 @@ One set someone did: the exercise, the target and what was done, how hard it fel
 | `session` | `relation` | Session | yes | to `programs.session` |   |
 | `assignment` | `relation` | Assignment |   | to `programs.assignment` |   |
 | `exercise` | `relation` | Exercise | yes | to `programs.exercise` |   |
-| `exerciseName` | `text` | Exercise (name) |   |   | The exercise's name when the set was logged, so a member reads it with the set. |
+| `exerciseName` | `text` | Exercise |   |   | The exercise's name when the set was logged, so a member reads it with the set. |
 | `item` | `text` | Item |   |   | The item's label: A1. |
 | `setNumber` | `number` | Set number |   | min 1; max 30 |   |
 | `level` | `number` | Level taken |   | min 1; max 5 |   |
@@ -412,7 +412,7 @@ One set someone did: the exercise, the target and what was done, how hard it fel
 | `note` | `text` | Note |   |   |   |
 | `recordedAs` | `select` | Recorded by |   | one of `self`, `staff` |   |
 | `recordedBy` | `user` | Recorded by (coach) |   |   |   |
-| `recordedByName` | `text` | Recorded by (name) |   |   |   |
+| `recordedByName` | `text` | Recorded by (coach) |   |   |   |
 | `setKey` | `text` | Set key |   |   | Session, item, exercise and set number: one row per set and person, however many saves of it arrive. |
 | `source` | `select` | Where it came from |   | one of `import` | Imported: brought in from before the platform; it started nothing when it was. |
 

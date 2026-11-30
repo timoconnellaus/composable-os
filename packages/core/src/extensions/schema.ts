@@ -1351,6 +1351,8 @@ function registryField(field: FieldState, object: string): FieldDefinition {
     // No currency of its own: the deployment's base currency applies (ADR 0101).
     ...(field.type === "currency" && def.currency ? { currency: def.currency } : {}),
     ...(def.format ? { format: def.format } : {}),
+    ...(def.refersTo ? { refersTo: [...def.refersTo] } : {}),
+    ...(def.snapshotOf ? { snapshotOf: def.snapshotOf } : {}),
     ...(field.type === "formula"
       ? { expression: def.expression ?? "", resultType: def.resultType ?? "text" }
       : {}),

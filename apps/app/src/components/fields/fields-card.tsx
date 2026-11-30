@@ -16,6 +16,7 @@ import {
   fieldsByExtension,
   recordErrorMessage,
   recordHref,
+  useExtensionLabel,
   useObjectInfo,
 } from "#/lib/schema";
 import { FieldDisplay, FieldEditor } from "./field-widgets.tsx";
@@ -41,7 +42,14 @@ export function FieldsCard({
   testId,
 }: FieldsCardProps) {
   // The host's own bookkeeping (a key, a hash) is never shown (U14).
-  const fields = declared.filter((f) => !f.internal);
+  // Nor a name kept beside its user or record ("Marked by (name)"): it shows in that field's
+  // place once the user or record is gone.
+  const fields = declared.filter((f) => !f.internal && !f.options?.snapshotOf);
+  const keptFor = (name: string) => {
+    const snapshot = declared.find((f) => f.options?.snapshotOf === name);
+    const value = snapshot ? values[snapshot.name] : undefined;
+    return typeof value === "string" && value ? { kept: value } : {};
+  };
   const editor = useEditingScreen(object);
   const { object: info } = useObjectInfo(object);
   const [editing, setEditing] = useState(false);
@@ -113,7 +121,7 @@ export function FieldsCard({
               <div key={field.name} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2">
                 <dt className="text-muted-foreground">{field.label}</dt>
                 <dd className="min-w-0 truncate" data-field={field.name}>
-                  <FieldDisplay field={field} value={values[field.name]} />
+                  <FieldDisplay field={field} value={values[field.name]} {...keptFor(field.name)} />
                   {field.fieldType === "document" && editor && (
                     <HrefLink
                       href={
@@ -151,6 +159,7 @@ export function ExtensionFieldsCards({
   readOnly?: boolean;
 }) {
   const { object: info } = useObjectInfo(object);
+  const extensionLabel = useExtensionLabel();
   const groups = info
     ? fieldsByExtension(info).filter(([, fields]) => fields.some((f) => !f.internal))
     : [];
@@ -174,8 +183,4 @@ export function ExtensionFieldsCards({
       ))}
     </>
   );
-}
-
-function extensionLabel(id: string): string {
-  return `${id.charAt(0).toUpperCase()}${id.slice(1)}`;
 }

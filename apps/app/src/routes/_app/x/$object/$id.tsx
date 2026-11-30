@@ -31,6 +31,7 @@ import {
   type ObjectInfo,
   recordErrorMessage,
   toObjectDefinition,
+  useExtensionLabel,
   useObjectInfo,
 } from "#/lib/schema";
 
@@ -73,6 +74,7 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
   const definition = useMemo(() => toObjectDefinition(info), [info]);
   const remove = useOpMutation("record.delete", { invalidates: ["record."] });
   const name = useRecordName(info, record.data ?? { values: {} });
+  const extensionLabel = useExtensionLabel();
 
   if (record.isPending) return <RecordLayoutSkeleton />;
   if (record.error || !record.data) {
@@ -161,7 +163,7 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
               {others.map(([extension, fields]) => (
                 <FieldsCard
                   key={extension}
-                  title={packLabel(extension)}
+                  title={extensionLabel(extension)}
                   object={info.name}
                   id={id}
                   fields={fields}
@@ -228,16 +230,11 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
             <dt className="text-muted-foreground">Updated</dt>
             <dd>{formatDateTime(data.updatedAt)}</dd>
             <dt className="text-muted-foreground">Extension</dt>
-            <dd>{packLabel(info.extension)}</dd>
+            <dd>{extensionLabel(info.extension)}</dd>
           </dl>
           {info.name === "deals.deal" && <SimilarRecordsCard object="deals.deal" id={id} />}
         </>
       }
     />
   );
-}
-
-/** An extension's id as a word for people (`programs` is "Programs"), never the id itself. */
-function packLabel(id: string | null): string {
-  return id ? `${id.charAt(0).toUpperCase()}${id.slice(1)}` : "";
 }

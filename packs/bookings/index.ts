@@ -678,11 +678,12 @@ export default defineExtension({
         // payment is verified (`sellable.moves.guest`: the host keeps it set in every other state).
         person: { type: "relation", label: "Person", to: "person" },
         state: { type: "select", label: "State", track: "timeline", options: BOOKING_STATES },
-        // The holder's id: the host's to choose and read, never shown on a generic page (U14).
+        // The holder's id, shown by the membership's or pass's name (U14).
         holder: {
           type: "text",
           label: "Paid from",
-          internal: true,
+          format: "record",
+          refersTo: ["memberships.membership", "memberships.pass"],
           description:
             "The membership or pass the booking spent a use of (its id). Left empty, the host " +
             "chooses the one whose use would lapse first.",
@@ -773,7 +774,8 @@ export default defineExtension({
         },
         markedByName: {
           type: "text",
-          label: "Marked by (name)",
+          label: "Marked by",
+          snapshotOf: "markedBy",
           readOnly: true,
           description: "That staff member's name as it was then.",
         },
@@ -794,8 +796,10 @@ export default defineExtension({
         passedOverReason: {
           type: "text",
           label: "Why passed over",
+          format: "reason",
           readOnly: true,
-          description: "The host's reason (no_uses_left, ended, not_live, not_covered…).",
+          description:
+            "The host's reason (no_uses_left, ended, not_live, not_covered…), shown in words.",
         },
       },
       states: {
@@ -1176,11 +1180,12 @@ export default defineExtension({
           track: "timeline",
           options: APPOINTMENT_STATES,
         },
-        // The holder's id: the host's to choose and read, never shown on a generic page (U14).
+        // The holder's id, shown by the pass's or membership's name (U14).
         holder: {
           type: "text",
           label: "Paid from",
-          internal: true,
+          format: "record",
+          refersTo: ["memberships.pass", "memberships.membership"],
           description:
             "The pass or membership the appointment spent a session of (its id). Left empty, the " +
             "host chooses the one whose session would lapse first.",
@@ -1242,7 +1247,8 @@ export default defineExtension({
         },
         markedByName: {
           type: "text",
-          label: "Marked by (name)",
+          label: "Marked by",
+          snapshotOf: "markedBy",
           readOnly: true,
           description: "That staff member's name as it was then.",
         },

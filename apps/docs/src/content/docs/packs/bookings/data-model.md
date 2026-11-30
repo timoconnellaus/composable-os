@@ -451,10 +451,10 @@ One person's place in one class.
 | `note` | `longText` | Staff note |   |   |   |
 | `markedAt` | `datetime` | Attendance marked |   | read-only | When a coach ticked them as come, or marked them as not come. |
 | `markedBy` | `user` | Marked by |   | read-only | The staff account that marked their attendance. |
-| `markedByName` | `text` | Marked by (name) |   | read-only | That staff member's name as it was then. |
+| `markedByName` | `text` | Marked by |   | read-only | That staff member's name as it was then. |
 | `promotedAt` | `datetime` | Moved in from the waitlist |   | read-only | When the host moved them in from the waitlist. |
 | `passedOverAt` | `datetime` | Passed over |   | read-only | When a place was free but nothing they hold could pay for it: they stay waiting. |
-| `passedOverReason` | `text` | Why passed over |   | read-only | The host's reason (no_uses_left, ended, not_live, not_covered…). |
+| `passedOverReason` | `text` | Why passed over |   | read-only | The host's reason (no_uses_left, ended, not_live, not_covered…), shown in words. |
 
 ### Relations
 
@@ -937,7 +937,7 @@ One booked one-to-one session: a client, a coach, a service, a start and an end,
 | `note` | `longText` | Staff note |   |   |   |
 | `markedAt` | `datetime` | Attendance marked |   | read-only | When it was marked attended or not come. |
 | `markedBy` | `user` | Marked by |   | read-only | The staff account that marked it. Empty when the host marked it attended. |
-| `markedByName` | `text` | Marked by (name) |   | read-only | That staff member's name as it was then. |
+| `markedByName` | `text` | Marked by |   | read-only | That staff member's name as it was then. |
 | `cancelledReason` | `longText` | Why it was cancelled or given back |   | read-only |   |
 
 ### Relations

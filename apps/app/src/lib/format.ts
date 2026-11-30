@@ -66,10 +66,16 @@ const clock = new Intl.DateTimeFormat("en", {
   timeZone: "UTC",
 });
 
-/** Minutes after midnight as a clock time ("12:38 pm"); a number outside a day as itself. */
-export function formatTimeOfDay(minutes: number): string {
+/** What an upper bound of 1440 minutes reads as: the end of the day, not 12 am. */
+export const END_OF_DAY = "End of day";
+
+/**
+ * Minutes after midnight as a clock time ("12:38 pm"); a number outside a day as itself. As an
+ * upper bound (`end`), 1440 is the end of the day ("classes before midnight").
+ */
+export function formatTimeOfDay(minutes: number, { end = false }: { end?: boolean } = {}): string {
   if (!Number.isFinite(minutes) || minutes < 0 || minutes > 1440) return String(minutes);
-  // 1440 is midnight at the day's end: a bound such as "classes before midnight".
+  if (minutes === 1440 && end) return END_OF_DAY;
   return clock
     .format(new Date(Date.UTC(1970, 0, 1, 0, Math.round(minutes) % 1440)))
     .replace("AM", "am")
@@ -86,6 +92,18 @@ export function timeInputOf(minutes: number): string {
 export function minutesOf(input: string): number | null {
   const match = /^(\d{2}):(\d{2})/.exec(input);
   return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+}
+
+/**
+ * A number in a field's declared display format (ADR 0023, amended 2026-11-30): a clock time, an
+ * upper bound's clock time or a weekday's name; null for a number without one. Lists, cards,
+ * filters and the CSV export say it the same way.
+ */
+export function formatNumberIn(format: unknown, value: number): string | null {
+  if (format === "timeOfDay") return formatTimeOfDay(value);
+  if (format === "timeOfDayEnd") return formatTimeOfDay(value, { end: true });
+  if (format === "weekday") return formatWeekday(value);
+  return null;
 }
 
 /** ISO weekdays, 1 Monday to 7 Sunday. */

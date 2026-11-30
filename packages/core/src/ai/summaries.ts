@@ -15,6 +15,8 @@ import { getObject } from "../fields/index.ts";
 import { notInPrivateConversation } from "../inbox/index.ts";
 import type { BlobStore } from "../integrations/runtime.ts";
 import { jsonList } from "../records/common.ts";
+import { displayNameSql } from "../records/display-name.ts";
+import { orgReader } from "../visibility/index.ts";
 import type { ModelMessage, ModelRunner } from "./client.ts";
 
 export const SUMMARY_KINDS = ["record", "meeting", "activity", "changeset"] as const;
@@ -89,11 +91,12 @@ async function titles(
   const def = getObject(object);
   const column = def?.fields.find((f) => f.name === def.titleField)?.column;
   if (!def?.extension || !column) return out;
-  const rows = await sql<{ id: string; title: string | null }>`
-    SELECT id, ${sql.ref(column)} AS title FROM ${sql.table(def.source)} WHERE id IN ${jsonList(unique)}`.execute(
+  // Never "(untitled)" (U14): its title, else what it is about.
+  const rows = await sql<{ id: string; title: string }>`
+    SELECT id, ${displayNameSql(orgReader(db), def, def.source)} AS title FROM ${sql.table(def.source)} WHERE id IN ${jsonList(unique)}`.execute(
     db,
   );
-  for (const r of rows.rows) out.set(r.id, r.title ?? "(untitled)");
+  for (const r of rows.rows) out.set(r.id, r.title);
   return out;
 }
 

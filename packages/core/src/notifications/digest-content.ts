@@ -19,6 +19,8 @@ import { refreshSchemaRegistry } from "../extensions/schema.ts";
 import { getField, getObject, isCoreObject, type ObjectDefinition } from "../fields/index.ts";
 import { notificationHref } from "../operations/notification.ts";
 import { jsonList } from "../records/common.ts";
+import { displayNameSql } from "../records/display-name.ts";
+import { orgReader } from "../visibility/index.ts";
 import {
   DIGEST_COUNT_CAP,
   DIGEST_SECTION_ITEMS,
@@ -137,7 +139,7 @@ export async function loadRecentChanges(
     const list = [...ids];
     for (let i = 0; i < list.length; i += 100) {
       const found = await sql<Record<string, string | null>>`
-        SELECT id, ${title ? sql.ref(title) : sql.lit(null)} AS title,
+        SELECT id, ${title ? displayNameSql(orgReader(db), object, object.source) : sql.lit(object.label)} AS title,
           ${sql.join(owners.map((c, n) => sql`${sql.ref(c)} AS ${sql.ref(`o${n}`)}`))}
         FROM ${sql.table(object.source)} WHERE id IN ${jsonList(list.slice(i, i + 100))}`.execute(
         db,
@@ -148,7 +150,7 @@ export async function loadRecentChanges(
           .filter((v): v is string => typeof v === "string" && v.length > 0);
         if (!ownerIds.length) continue;
         records.set(`${name}\u0000${row.id}`, {
-          title: row.title || "(untitled)",
+          title: row.title || object.label,
           owners: [...new Set(ownerIds)],
         });
       }

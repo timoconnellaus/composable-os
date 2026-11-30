@@ -130,12 +130,22 @@ const optionSchema = z.object({
 });
 
 /** Display formats a field may declare (`format`), and the field types each one fits. */
-export const FIELD_FORMATS = ["timeOfDay", "weekday", "order"] as const;
+export const FIELD_FORMATS = [
+  "timeOfDay",
+  "timeOfDayEnd",
+  "weekday",
+  "order",
+  "record",
+  "reason",
+] as const;
 export type FieldFormat = (typeof FIELD_FORMATS)[number];
 const FORMAT_TYPES: Record<FieldFormat, readonly FieldTypeName[]> = {
   timeOfDay: ["number"],
+  timeOfDayEnd: ["number"],
   weekday: ["number"],
   order: ["text"],
+  record: ["text"],
+  reason: ["text"],
 };
 
 export const fieldManifestSchema = z.object({
@@ -163,10 +173,17 @@ export const fieldManifestSchema = z.object({
   many: z.boolean().optional(),
   expression: z.string().max(2000).optional(),
   // How a value reads to a person (ADR 0023, amended 2026-11-30): a number field holding minutes
-  // after midnight shows as a clock time (`timeOfDay`), one holding 1 Monday to 7 Sunday as the
-  // day's name (`weekday`); a text field holding an order's id shows as a link to the order
-  // (`order`). Storage, validation and filters are the type's, unchanged.
+  // after midnight shows as a clock time (`timeOfDay`, or `timeOfDayEnd` for an upper bound, where
+  // 1440 is the end of the day), one holding 1 Monday to 7 Sunday as the day's name (`weekday`); a
+  // text field holding an order's id shows as a link to the order (`order`), one holding the id of
+  // a record of one of `refersTo`'s objects as that record's name (`record`). Storage, validation
+  // and filters are the type's, unchanged.
   format: z.enum(FIELD_FORMATS).optional(),
+  refersTo: z.array(z.string().max(80)).min(1).max(10).optional(),
+  // A text field that keeps a user's or a related record's name as it was then (ADR 0023,
+  // amended 2026-11-30): the generic pages show it only in place of that field's value once the
+  // user or record is gone, never beside it as a second row ("Marked by (name)").
+  snapshotOf: z.string().max(40).optional(),
   // The host's own bookkeeping (a key, a hash, an id it chose): never shown on the admin's
   // generic record pages, lists or forms (ADR 0023, amended 2026-11-30). Operations, MCP and a
   // pack's blocks still read it.
@@ -1741,6 +1758,29 @@ export function validateManifest(
           `${path}.format`,
           `The ${field.format} format is for ${FORMAT_TYPES[field.format].join(" or ")} fields`,
         );
+      }
+      if ((field.format === "record") !== (field.refersTo !== undefined)) {
+        contract(
+          `${path}.refersTo`,
+          "A record format names the objects its id may be of (refersTo), and only it does",
+        );
+      }
+      if (field.format === "timeOfDayEnd" && !field.readOnly && (field.min ?? 0) < 1) {
+        contract(
+          `${path}.min`,
+          "An end-of-day time is an upper bound: give it min 1, so 00:00 (allowing nothing) is refused",
+        );
+      }
+      if (field.snapshotOf !== undefined) {
+        const of = fields[field.snapshotOf];
+        if (field.type !== "text") {
+          contract(`${path}.snapshotOf`, "Only a text field keeps a name (snapshotOf)");
+        } else if (!of || !(of.type === "user" || (of.type === "relation" && !of.many))) {
+          contract(
+            `${path}.snapshotOf`,
+            `"${field.snapshotOf}" is not a user field or a single relation here`,
+          );
+        }
       }
       if (field.internal && field.required) {
         contract(
