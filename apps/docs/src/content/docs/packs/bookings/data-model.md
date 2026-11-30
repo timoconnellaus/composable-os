@@ -18,7 +18,7 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 | Title field | `name` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `bookings` |
-| Behaviours | [`signedIn`](/reference/behaviours/#signedin) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`signedIn`](/reference/behaviours/#signedin) |
 
 ### Fields
 
@@ -44,6 +44,13 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 
 ```json
 {
+  "byHand": {
+    "label": "New class type",
+    "fields": [
+      "name",
+      "colour"
+    ]
+  },
   "signedIn": {
     "read": [
       "name",
@@ -65,7 +72,7 @@ Where classes are held.
 | Title field | `name` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `bookings` |
-| Behaviours | [`public`](/reference/behaviours/#public) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`public`](/reference/behaviours/#public) |
 
 ### Fields
 
@@ -83,6 +90,14 @@ Where classes are held.
 
 ```json
 {
+  "byHand": {
+    "label": "New room",
+    "fields": [
+      "name",
+      "places",
+      "exclusive"
+    ]
+  },
   "public": {
     "read": [
       "name"
@@ -103,7 +118,7 @@ Who teaches classes. Name, photo and bio are shown on the timetable.
 | Title field | `name` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `bookings` |
-| Behaviours | [`unique`](/reference/behaviours/#unique), [`public`](/reference/behaviours/#public) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`unique`](/reference/behaviours/#unique), [`public`](/reference/behaviours/#public) |
 
 ### Fields
 
@@ -122,6 +137,13 @@ Who teaches classes. Name, photo and bio are shown on the timetable.
 
 ```json
 {
+  "byHand": {
+    "label": "New coach",
+    "fields": [
+      "name",
+      "user"
+    ]
+  },
   "unique": [
     {
       "fields": [
@@ -151,7 +173,7 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 31 |
-| Behaviours | [`states`](/reference/behaviours/#states), [`recurring`](/reference/behaviours/#recurring) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`recurring`](/reference/behaviours/#recurring) |
 | Indexes | `state`; `classType` |
 
 ### Fields
@@ -184,6 +206,20 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
 
 ```json
 {
+  "byHand": {
+    "label": "New weekly class",
+    "help": "Makes the class on these days every week, eight weeks ahead.",
+    "fields": [
+      "classType",
+      "weekdays",
+      "time",
+      "length",
+      "firstDate",
+      "room",
+      "coach",
+      "places"
+    ]
+  },
   "states": {
     "field": "state",
     "initial": "active",
@@ -255,7 +291,7 @@ One dated class: made by a series, or a one-off. Members book its places; its re
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 30 |
-| Behaviours | [`states`](/reference/behaviours/#states), [`capacity`](/reference/behaviours/#capacity), [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`capacity`](/reference/behaviours/#capacity), [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia) |
 | Indexes | `startsAt`; `state, startsAt`; `series`; `classType, startsAt`; `endsAt` |
 
 ### Fields
@@ -291,6 +327,18 @@ One dated class: made by a series, or a one-off. Members book its places; its re
 
 ```json
 {
+  "byHand": {
+    "label": "Add a one-off class",
+    "help": "A class outside the weekly timetable. Classes every week come from a weekly class.",
+    "fields": [
+      "classType",
+      "startsAt",
+      "endsAt",
+      "room",
+      "coach",
+      "places"
+    ]
+  },
   "states": {
     "field": "state",
     "initial": "scheduled",
@@ -415,6 +463,7 @@ Dates the gym is closed (holidays): no classes are made on them, and classes alr
 | Title field | `name` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `bookings` |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand) |
 
 ### Fields
 
@@ -423,6 +472,27 @@ Dates the gym is closed (holidays): no classes are made on them, and classes alr
 | `name` | `text` | Reason | yes |   |   |
 | `fromDate` | `date` | From | yes |   |   |
 | `untilDate` | `date` | Until | yes |   |   |
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New closure",
+    "help": "Days the gym is shut: no class is held or booked on them.",
+    "fields": [
+      "name",
+      "fromDate",
+      "untilDate"
+    ]
+  }
+}
+```
+
+</details>
 
 ## Booking (`bookings.booking`)
 
@@ -883,6 +953,7 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
 | Title field | `title` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `bookings` |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand) |
 | Indexes | `active` |
 
 ### Fields
@@ -908,6 +979,26 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
 ### Relations
 
 - `rooms` → `bookings.room` (many)
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New service",
+    "fields": [
+      "title",
+      "length",
+      "price"
+    ]
+  }
+}
+```
+
+</details>
 
 ## Appointment (`bookings.appointment`)
 

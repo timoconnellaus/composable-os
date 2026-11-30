@@ -2230,6 +2230,21 @@ export const objectInfoSchema = z.object({
   navigationOrder: z.number(),
   /** The relations an untitled record is named after (ADR 0246), when it has any. */
   titleDefaultFrom: z.array(z.string()),
+  /**
+   * How a person makes one by hand (ADR 1003): the New button's and dialog's words, a line for
+   * the person, the fields asked and the relations another field of the form narrows. Null: no
+   * New button; its records are made by the host, a tool or a pack's screen.
+   */
+  byHand: z
+    .object({
+      label: z.string(),
+      help: z.string().nullable(),
+      fields: z.array(z.string()),
+      narrow: z.record(z.string(), z.record(z.string(), z.string())),
+      /** Values the form writes without asking (an enrolment given by hand: source staff). */
+      set: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
+    })
+    .nullable(),
 });
 export type ObjectInfo = z.infer<typeof objectInfoSchema>;
 
@@ -2270,6 +2285,17 @@ export function objectInfo(object: ObjectDefinition): ObjectInfo {
     ownerField: object.ownerField ?? null,
     navigationOrder: object.place?.order ?? 100,
     titleDefaultFrom: [...(object.titleDefault?.from ?? [])],
+    byHand: object.byHand
+      ? {
+          label: object.byHand.label,
+          help: object.byHand.help ?? null,
+          fields: [...object.byHand.fields],
+          narrow: Object.fromEntries(
+            Object.entries(object.byHand.narrow ?? {}).map(([k, v]) => [k, { ...v }]),
+          ),
+          set: { ...(object.byHand.set ?? {}) },
+        }
+      : null,
     fields: object.fields.map((f) => ({
       name: f.name,
       label: f.label,

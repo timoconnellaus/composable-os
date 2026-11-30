@@ -99,6 +99,8 @@ export default defineExtension({
       plural: "Equipment",
       icon: "wrench",
       titleField: "name",
+      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      byHand: { label: "Add equipment", fields: ["name", "category", "place", "tag"] },
       owner: "keeper",
       description:
         "One thing the business owns and looks after: a machine, a rack, a tool, a van. In " +

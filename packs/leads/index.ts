@@ -41,6 +41,11 @@ export default defineExtension({
       plural: "Leads",
       icon: "target",
       titleField: "name",
+      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      byHand: {
+        label: "New lead",
+        fields: ["name", "person", "organisation", "source", "owner", "notes"],
+      },
       description:
         "Inbound interest: a person and/or organisation who may buy, with a status, a source and " +
         "an owner. Converting a lead creates a deal for the same organisation and person.",

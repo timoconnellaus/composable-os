@@ -1,0 +1,121 @@
+// Making a record by hand (ADR 1003): `byHand` names the job and the few fields asked, and the
+// check refuses a form that asks what a person cannot set (the state, a field the host keeps or a
+// move fills) or leaves out a required field nothing fills.
+import { describe, expect, it } from "vitest";
+import { defineExtension, toManifest, validateManifest } from "../src/index.ts";
+
+function pass(byHand: unknown, extra: Record<string, unknown> = {}) {
+  return defineExtension({
+    id: "door",
+    version: "1.0.0",
+    contractVersion: 1,
+    objects: {
+      event: {
+        label: "Event",
+        plural: "Events",
+        titleField: "name",
+        fields: { name: { type: "text", label: "Name", required: true } },
+      },
+      kind: {
+        label: "Kind",
+        plural: "Kinds",
+        titleField: "name",
+        fields: {
+          name: { type: "text", label: "Name", required: true },
+          event: { type: "relation", label: "Event", to: "door.event", required: true },
+        },
+      },
+      pass: {
+        label: "Pass",
+        plural: "Passes",
+        titleField: "name",
+        titleDefault: { from: ["holder", "kind"] },
+        fields: {
+          name: { type: "text", label: "Name", required: true },
+          kind: { type: "relation", label: "Kind", to: "door.kind", required: true },
+          event: { type: "relation", label: "Event", to: "door.event", required: true },
+          holder: { type: "relation", label: "Holder", to: "person" },
+          code: { type: "text", label: "Code", readOnly: true },
+          usedAt: { type: "datetime", label: "Used at" },
+          state: {
+            type: "select",
+            label: "State",
+            options: [
+              { value: "valid", label: "Valid" },
+              { value: "used", label: "Used" },
+            ],
+          },
+        },
+        states: {
+          field: "state",
+          initial: "valid",
+          moves: [{ from: "valid", to: "used", by: ["staff"], requires: ["usedAt"] }],
+        },
+        ...(byHand === undefined ? {} : { byHand }),
+        ...extra,
+      } as never,
+    },
+  });
+}
+
+const issues = (byHand: unknown, extra: Record<string, unknown> = {}) =>
+  validateManifest(toManifest(pass(byHand, extra)))
+    .issues.filter((i) => i.path.includes("byHand"))
+    .map((i) => `${i.path}: ${i.message}`);
+
+const give = {
+  label: "Give a pass",
+  help: "A complimentary pass.",
+  fields: ["event", "kind", "holder"],
+  narrow: { kind: { event: "event" } },
+};
+
+describe("making a record by hand (ADR 1003)", () => {
+  it("accepts the job, a line for the person and the fields asked, and keeps them", () => {
+    expect(issues(give)).toEqual([]);
+    expect(toManifest(pass(give)).objects.pass?.byHand).toEqual(give);
+    // An object with none is valid: it has no New button.
+    expect(issues(undefined)).toEqual([]);
+  });
+
+  it("never asks the state, a field the host keeps, or a field a move fills", () => {
+    expect(issues({ ...give, fields: [...give.fields, "state", "code", "usedAt"] })).toEqual([
+      'objects.pass.byHand.fields.3: "state" is never asked when making one: it holds the state: a new record starts in "valid"',
+      'objects.pass.byHand.fields.4: "code" is never asked when making one: it is read-only: the host sets it',
+      'objects.pass.byHand.fields.5: "usedAt" is never asked when making one: the move to "used" fills it',
+    ]);
+  });
+
+  it("refuses a required field left out that nothing fills, but not a title named after relations", () => {
+    expect(issues({ ...give, fields: ["kind", "holder"], narrow: undefined })).toEqual([
+      'objects.pass.byHand.fields: "event" is required and nothing fills it: ask it, give it a default, or name the record after its relations (titleDefault)',
+    ]);
+  });
+
+  it("narrows a relation only by a field the form asks, on a field the target has", () => {
+    expect(issues({ ...give, narrow: { kind: { venue: "event" } } })).toEqual([
+      'objects.pass.byHand.narrow.kind: "venue" is not a field of door.kind',
+    ]);
+    expect(issues({ ...give, narrow: { holder: { event: "event" } } })).toEqual([
+      "objects.pass.byHand.narrow.holder: person is not one of this extension's objects: its fields are unknown here",
+    ]);
+  });
+
+  it("writes fixed values it does not ask, never one a person cannot set", () => {
+    expect(issues({ ...give, set: { holder: "x", code: "y", state: "used" } })).toEqual([
+      'objects.pass.byHand.set.holder: "holder" is asked: the form cannot also set it',
+      'objects.pass.byHand.set.code: "code" is never set when making one: it is read-only: the host sets it',
+      'objects.pass.byHand.set.state: "state" is never set when making one: it holds the state: a new record starts in "valid"',
+    ]);
+    expect(issues({ ...give, set: { state: "lost" } })).toContain(
+      'objects.pass.byHand.set.state: "lost" is not one of state\'s options',
+    );
+  });
+
+  it("refuses an unknown field and one asked twice", () => {
+    expect(issues({ ...give, fields: [...give.fields, "nope", "event"] })).toEqual([
+      'objects.pass.byHand.fields.3: "nope" is not a field of pass',
+      'objects.pass.byHand.fields.4: "event" is asked twice',
+    ]);
+  });
+});

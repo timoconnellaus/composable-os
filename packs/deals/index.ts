@@ -67,6 +67,8 @@ export default defineExtension({
       plural: "Pipelines",
       icon: "kanban",
       titleField: "name",
+      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      byHand: { label: "New pipeline", fields: ["name"] },
       description: "A sales process: an ordered set of stages deals move through.",
       navigation: "settings",
       place: { key: "sales" },
@@ -86,6 +88,8 @@ export default defineExtension({
       plural: "Stages",
       icon: "list-ordered",
       titleField: "name",
+      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      byHand: { label: "New stage", fields: ["name", "pipeline", "type", "position"] },
       description:
         "One step of a pipeline: its order, whether deals in it are open, won or lost, the " +
         "default probability, and the deal fields required to enter it (stage rules).",
@@ -140,6 +144,11 @@ export default defineExtension({
       plural: "Deals",
       icon: "handshake",
       titleField: "name",
+      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      byHand: {
+        label: "New deal",
+        fields: ["name", "organisation", "value", "pipeline", "expectedClose", "owner"],
+      },
       description: "A potential sale moving through a pipeline.",
       // The deal's owner, which assignment rules set for deals created without one (ADR 0246).
       owner: "owner",

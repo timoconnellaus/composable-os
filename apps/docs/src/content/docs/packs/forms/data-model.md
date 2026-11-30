@@ -18,7 +18,7 @@ Questions the business asks, published as versions: an enquiry, a sign-up, a sur
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `website`, position 40 |
-| Behaviours | [`states`](/reference/behaviours/#states), [`publishable`](/reference/behaviours/#publishable), [`intake`](/reference/behaviours/#intake) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`publishable`](/reference/behaviours/#publishable), [`intake`](/reference/behaviours/#intake) |
 | Indexes | `status`; `kind` |
 
 ### Fields
@@ -48,6 +48,13 @@ Questions the business asks, published as versions: an enquiry, a sign-up, a sur
 
 ```json
 {
+  "byHand": {
+    "label": "New form",
+    "fields": [
+      "title",
+      "kind"
+    ]
+  },
   "states": {
     "field": "status",
     "initial": "draft",

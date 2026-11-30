@@ -31,6 +31,8 @@ export default defineExtension({
       plural: "Posts",
       icon: "newspaper",
       titleField: "title",
+      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      byHand: { label: "New post", fields: ["title", "category"] },
       place: { key: "website", order: 10 },
       description:
         "A blog post. Its working copy is what staff edit; the public reads the version last " +
@@ -117,6 +119,8 @@ export default defineExtension({
       plural: "Categories",
       icon: "tags",
       titleField: "name",
+      // Made by hand in the admin (ADR 1003): the New button's words and what it asks.
+      byHand: { label: "New category", fields: ["name"] },
       navigation: "settings",
       place: { key: "website" },
       fields: {

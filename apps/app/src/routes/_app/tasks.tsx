@@ -70,6 +70,9 @@ function TasksPage() {
   const { create } = useAppCommands();
   const all = useAllTasksFilters(view);
   const { object: info } = useObjectInfo("task");
+  // Made by hand as its declaration says (ADR 1003): no declaration, no New button.
+  const mayCreate = !info || Boolean(info.byHand);
+  const newLabel = info?.byHand?.label ?? "New task";
   const timezone = useMemo(browserTimeZone, []);
   // Only the My tasks tab shows its count (MyTasks reads the same query).
   const mine = useOp("task.listMine", { timezone }, { enabled: tab !== "all" });
@@ -101,13 +104,15 @@ function TasksPage() {
         ) : undefined
       }
       actions={
-        <Button onClick={() => create("task")} aria-keyshortcuts="c">
-          <ListPlusIcon />
-          <span className="max-sm:sr-only">New task</span>
-          <Kbd className="ml-1 hidden bg-primary-foreground/20 text-primary-foreground sm:inline-flex">
-            C
-          </Kbd>
-        </Button>
+        mayCreate && (
+          <Button onClick={() => create("task")} aria-keyshortcuts="c">
+            <ListPlusIcon />
+            <span className="max-sm:sr-only">{newLabel}</span>
+            <Kbd className="ml-1 hidden bg-primary-foreground/20 text-primary-foreground sm:inline-flex">
+              C
+            </Kbd>
+          </Button>
+        )
       }
       tabs={
         <Tabs

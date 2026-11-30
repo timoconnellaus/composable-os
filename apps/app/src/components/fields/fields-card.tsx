@@ -19,6 +19,7 @@ import {
   useExtensionLabel,
   useObjectInfo,
 } from "#/lib/schema";
+import { stateMoves } from "#/lib/states";
 import { FieldDisplay, FieldEditor } from "./field-widgets.tsx";
 
 export interface FieldsCardProps {
@@ -56,6 +57,9 @@ export function FieldsCard({
   const [draft, setDraft] = useState<Record<string, unknown>>({});
   const update = useOpMutation("record.update", { invalidates: ["record.", "schema."] });
   const editable = fields.filter((f) => !f.readOnly);
+  // The state field offers only where the record may move from here (ADR 1003, ADR 0425): the
+  // moves staff make by an edit. Never a free choice of every state; the host refuses the rest.
+  const moves = stateMoves(info, values);
 
   function start() {
     setDraft(Object.fromEntries(editable.map((f) => [f.name, values[f.name] ?? null])));
@@ -98,13 +102,18 @@ export function FieldsCard({
             {fields.map((field) => (
               <Field key={field.name} className="grid gap-1.5">
                 <FieldLabel htmlFor={`f-${field.name}`}>{field.label}</FieldLabel>
-                <FieldEditor
-                  id={`f-${field.name}`}
-                  object={object}
-                  field={field}
-                  value={field.readOnly ? values[field.name] : draft[field.name]}
-                  onChange={(value) => setDraft((d) => ({ ...d, [field.name]: value }))}
-                />
+                {moves && field.name === moves.field && moves.to.length < 2 ? (
+                  <FieldDisplay field={field} value={values[field.name]} />
+                ) : (
+                  <FieldEditor
+                    id={`f-${field.name}`}
+                    object={object}
+                    field={field}
+                    value={field.readOnly ? values[field.name] : draft[field.name]}
+                    onChange={(value) => setDraft((d) => ({ ...d, [field.name]: value }))}
+                    only={moves && field.name === moves.field ? moves.to : undefined}
+                  />
+                )}
               </Field>
             ))}
             <div className="flex justify-end gap-2">
