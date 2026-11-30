@@ -7,6 +7,7 @@ import type { BookingsHooks, MarkResult } from "@composable-os/pack-bookings/cli
 import { classTime, todayIn } from "@composable-os/pack-bookings/client";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 
 type Hooks = Pick<BookingsHooks, "useRoster" | "useMarkAttended" | "useUndoAttended">;
@@ -49,7 +50,7 @@ function TodayClasses({
   const day = bookings.useDay({ date: todayIn(timeZone), timeZone });
   if (day.isPending) return <p aria-busy="true">Loading today's classes…</p>;
   if (day.error || !day.data) return <FieldError>We could not load today's classes.</FieldError>;
-  if (!day.data.classes.length) return <p role="status">No classes today.</p>;
+  if (!day.data.classes.length) return <EmptyState role="status" title="No classes today." />;
   return (
     <ul className="grid gap-2" aria-label="Today's classes">
       {day.data.classes.map((klass) => (

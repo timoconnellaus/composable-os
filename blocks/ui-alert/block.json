@@ -1,0 +1,16 @@
+{
+  "name": "ui-alert",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "alert.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-utils"
+  ],
+  "packages": {
+    "class-variance-authority": "0.7.1"
+  }
+}

@@ -29,6 +29,7 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { type FormEvent, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
@@ -91,7 +92,9 @@ export function DropIn({
   }
   return (
     <section className="grid gap-4" aria-label="Pay for a class">
-      {timetable.data.classes.length === 0 ? <p>No classes in these days.</p> : null}
+      {timetable.data.classes.length === 0 ? (
+        <EmptyState title="No classes in these days." />
+      ) : null}
       <ul className="grid gap-2">
         {timetable.data.classes.map((klass) => (
           <li

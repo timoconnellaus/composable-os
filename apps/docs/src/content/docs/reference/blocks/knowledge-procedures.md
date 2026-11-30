@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [knowledge](/packs/knowledge/screens/) |
 | Add it | `cos add knowledge-procedures` |
 | Files | `procedures.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-input](/reference/blocks/ui-input/), [content-rich-text](/reference/blocks/content-rich-text/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-input](/reference/blocks/ui-input/), [content-rich-text](/reference/blocks/content-rich-text/), [ui-item](/reference/blocks/ui-item/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/) |
 | Packages | `@composable-os/pack-knowledge` |
 
 ## Operations it calls

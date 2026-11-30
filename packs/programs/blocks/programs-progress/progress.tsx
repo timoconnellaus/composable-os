@@ -6,6 +6,7 @@ import type { ProgramsHooks } from "@composable-os/pack-programs/client";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui-card/card.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import {
   Table,
@@ -43,14 +44,18 @@ export function Progress({
           <CardTitle>Programs</CardTitle>
         </CardHeader>
         <CardContent>
-          <ul className="grid gap-1 text-sm">
-            {progress.data.assignments.map((a) => (
-              <li key={a.id}>
-                {a.title}: {a.done} done, {a.skipped} skipped, {a.planned} to come, of {a.sessions}
-              </li>
-            ))}
-            {!progress.data.assignments.length ? <li>No program yet.</li> : null}
-          </ul>
+          {progress.data.assignments.length ? (
+            <ul className="grid gap-1 text-sm">
+              {progress.data.assignments.map((a) => (
+                <li key={a.id}>
+                  {a.title}: {a.done} done, {a.skipped} skipped, {a.planned} to come, of{" "}
+                  {a.sessions}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState title="No program yet." />
+          )}
         </CardContent>
       </Card>
       <Card>

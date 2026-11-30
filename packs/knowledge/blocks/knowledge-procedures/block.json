@@ -10,7 +10,14 @@
     "x.knowledge.confirm"
   ],
   "files": ["procedures.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-input", "content-rich-text", "ui-item", "ui-field"],
+  "dependsOn": [
+    "ui-button",
+    "ui-input",
+    "content-rich-text",
+    "ui-item",
+    "ui-field",
+    "ui-empty-state"
+  ],
   "packages": {
     "@composable-os/pack-knowledge": "*"
   }

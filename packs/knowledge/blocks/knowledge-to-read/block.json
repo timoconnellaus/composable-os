@@ -4,7 +4,7 @@
   "skin": "web",
   "operations": ["x.knowledge.toRead", "x.knowledge.confirm", "content.staffGet"],
   "files": ["to-read.tsx", "LICENSE"],
-  "dependsOn": ["knowledge-procedures", "ui-button", "ui-item", "ui-field"],
+  "dependsOn": ["knowledge-procedures", "ui-button", "ui-item", "ui-field", "ui-empty-state"],
   "packages": {
     "@composable-os/pack-knowledge": "*"
   }

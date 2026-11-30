@@ -18,6 +18,7 @@ import {
 } from "@composable-os/pack-dailychecks/client";
 import { useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import {
@@ -79,7 +80,7 @@ export function ChecklistHistory({
         </FieldError>
       ) : null}
       {data && !data.days.length ? (
-        <p data-empty="history">No checklist was due in these days.</p>
+        <EmptyState data-empty="history" title="No checklist was due in these days." />
       ) : null}
       {data?.days.length ? (
         <Table className="w-full text-sm">

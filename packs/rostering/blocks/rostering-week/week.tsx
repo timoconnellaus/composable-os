@@ -26,6 +26,7 @@ import {
   weekOf,
 } from "@composable-os/pack-rostering/client";
 import { type ReactNode, useId, useState } from "react";
+import { Badge } from "../ui-badge/badge.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { ItemButton } from "../ui-item/item.tsx";
@@ -232,14 +233,15 @@ function ShiftCard({
         </span>
       ) : null}
       {(shift.warnings ?? []).map((w) => (
-        <span
+        <Badge
           key={`${w.code}:${w.account ?? ""}`}
-          className="mt-1 mr-1 inline-block rounded border border-destructive px-1 text-xs text-destructive"
+          variant="destructive"
+          className="mt-1 mr-1"
           title={w.message}
           data-warning={w.code}
         >
           {warningLabel(w.code)}
-        </span>
+        </Badge>
       ))}
     </>
   );

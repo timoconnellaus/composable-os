@@ -154,9 +154,9 @@ export function ProgramBuilder({
           <FieldError data-testid="save-refused">Not saved: {copy.message}</FieldError>
         ) : null}
         {missing.length ? (
-          <p className="text-sm text-destructive">
+          <FieldError>
             {missing.length} exercise(s) in this layout are no longer in the bank.
-          </p>
+          </FieldError>
         ) : null}
       </header>
 

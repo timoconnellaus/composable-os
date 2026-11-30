@@ -31,6 +31,7 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import {
   Select,
@@ -111,7 +112,9 @@ export function Timetable({
         </Field>
       ) : null}
       {message ? <p role="status">{message}</p> : null}
-      {timetable.data.classes.length === 0 ? <p>No classes in these days.</p> : null}
+      {timetable.data.classes.length === 0 ? (
+        <EmptyState title="No classes in these days." />
+      ) : null}
       <ul className="grid gap-2">
         {timetable.data.classes.map((klass) => (
           <ClassRow

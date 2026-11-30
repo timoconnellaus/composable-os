@@ -6,6 +6,7 @@ import { formatPrice, levelName, mediaPath } from "@composable-os/pack-courses/c
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 
 export function CourseCatalogue({
@@ -45,7 +46,7 @@ export function CourseCatalogue({
           ))}
         </nav>
       ) : null}
-      {data.courses.length ? null : <p>No courses yet.</p>}
+      {data.courses.length ? null : <EmptyState title="No courses yet." />}
       <ul className="grid gap-4 sm:grid-cols-2">
         {data.courses.map((course) => (
           <li key={course.id}>

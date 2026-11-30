@@ -6,7 +6,7 @@ editUrl: false
 
 The coach's view of one client (stage 41): their sessions, newest first, each opened to see what was logged and to log on their behalf, and their progress. Built on the web base layer and the session and progress blocks. Logging for a client is the host's (`logAdd` with the session's person; the row records the coach).
 
-<img class="cos-screen" src="/screens/programs-coach-client.png" alt="programs-coach-client, drawn with dummy data" width="880" height="776" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/programs-coach-client.png" alt="programs-coach-client, drawn with dummy data" width="880" height="919" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 
@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [programs](/packs/programs/screens/) |
 | Add it | `cos add programs-coach-client` |
 | Files | `coach-client.tsx`, `LICENSE` |
-| Depends on | [programs-session](/reference/blocks/programs-session/), [programs-progress](/reference/blocks/programs-progress/), [ui-button](/reference/blocks/ui-button/) |
+| Depends on | [programs-session](/reference/blocks/programs-session/), [programs-progress](/reference/blocks/programs-progress/), [ui-button](/reference/blocks/ui-button/), [ui-empty-state](/reference/blocks/ui-empty-state/) |
 | Packages | `@composable-os/pack-programs` |
 
 ## Operations it calls

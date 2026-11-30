@@ -17,6 +17,7 @@ import {
   followableUrl,
 } from "@composable-os/client";
 import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 
 type Hooks = Pick<AccountHooks, "useAttention"> & Partial<Pick<AccountHooks, "useSubscriptions">>;
@@ -89,7 +90,7 @@ export function NeedsAttention({
           })}
         </ul>
       ) : (
-        <p className="text-muted-foreground text-sm">Nothing needs your attention.</p>
+        <EmptyState title="Nothing needs your attention." />
       )}
     </section>
   );

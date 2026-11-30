@@ -43,6 +43,7 @@ import {
 import { type FormEvent, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
@@ -130,7 +131,7 @@ export function Subscribe({
     return <p aria-busy="true">Loading the plans…</p>;
   }
   if (error || !data) return <FieldError>We could not load the plans.</FieldError>;
-  if (!data.plans.length) return <p>No plans are offered yet.</p>;
+  if (!data.plans.length) return <EmptyState title="No plans are offered yet." />;
   // Only offers on the course plan object matter here (another pack's plans are its own).
   const onPlans = (list: readonly ContinuationOffer[] | undefined) =>
     (list ?? []).filter((o) => o.planObject === PLAN);

@@ -31,31 +31,31 @@ Each drawn with dummy data.
 
 Web. Everyone's time off (stage 45 step 7), for someone who rosters: by week, who said they cannot work, with their notes, and adding or ending someone's time off for them. [The block](/reference/blocks/rostering-away/).
 
-<img class="cos-screen" src="/screens/rostering-away.png" alt="rostering-away, drawn with dummy data" width="800" height="1044" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/rostering-away.png" alt="rostering-away, drawn with dummy data" width="800" height="1059" loading="lazy" decoding="async" />
 
 ### rostering-checklist
 
 Web. A shift's checklist (stage 45 step 4b, ADR 0650), for the `shiftExtra` slot under a shift (my shifts; a rosterer's week). [The block](/reference/blocks/rostering-checklist/).
 
-<img class="cos-screen" src="/screens/rostering-checklist.png" alt="rostering-checklist, drawn with dummy data" width="720" height="954" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/rostering-checklist.png" alt="rostering-checklist, drawn with dummy data" width="720" height="984" loading="lazy" decoding="async" />
 
 ### rostering-checklists
 
 Web. How checklists went (stage 45 step 4b, ADR 0650), for whoever rosters: every checklist run in a range of dates, by checklist and then by date, each with its shift, its person, whether it is open, done, missed or cancelled, how many steps were ticked, how many were ticked for the person by someone else, and the steps nobody ticked when it was missed. [The block](/reference/blocks/rostering-checklists/).
 
-<img class="cos-screen" src="/screens/rostering-checklists.png" alt="rostering-checklists, drawn with dummy data" width="800" height="1608" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/rostering-checklists.png" alt="rostering-checklists, drawn with dummy data" width="800" height="1786" loading="lazy" decoding="async" />
 
 ### rostering-my-availability
 
 Web. My availability (stage 45 step 7), for every rostered person: the times I said I cannot work (leave and other one-off times, and regular time off such as every Wednesday afternoon), to add and to end. [The block](/reference/blocks/rostering-my-availability/).
 
-<img class="cos-screen" src="/screens/rostering-my-availability.png" alt="rostering-my-availability, drawn with dummy data" width="800" height="777" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/rostering-my-availability.png" alt="rostering-my-availability, drawn with dummy data" width="800" height="868" loading="lazy" decoding="async" />
 
 ### rostering-my-calendar
 
 Web. My calendar (stage 45 step 7, over step 5's feed, ADR 0628), for every rostered person: whether I have a private calendar address for my own shifts, making one (or a new one, which stops the old), and switching it off. [The block](/reference/blocks/rostering-my-calendar/).
 
-<img class="cos-screen" src="/screens/rostering-my-calendar.png" alt="rostering-my-calendar, drawn with dummy data" width="720" height="356" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/rostering-my-calendar.png" alt="rostering-my-calendar, drawn with dummy data" width="720" height="365" loading="lazy" decoding="async" />
 
 ### rostering-my-shifts
 
@@ -115,13 +115,13 @@ Web. The regular week (stage 45 step 7), for someone who rosters: every class se
 
 Web. Pay (stage 45 step 7), for someone who handles pay, a person only: the pay periods, who is counted and how, a period's hours and shifts per person and kind of work with each shift's evidence (its class list taken, by whom, flagged when not by its person), locking a period that has ended, reopening one with why, and its CSV for payroll. [The block](/reference/blocks/rostering-pay/).
 
-<img class="cos-screen" src="/screens/rostering-pay.png" alt="rostering-pay, drawn with dummy data" width="900" height="1210" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/rostering-pay.png" alt="rostering-pay, drawn with dummy data" width="900" height="1310" loading="lazy" decoding="async" />
 
 ### rostering-qualifications
 
 Web. Qualifications (stage 45 step 7), for someone who rosters: people down, kinds of work across (each class type, each duty), a tick each. [The block](/reference/blocks/rostering-qualifications/).
 
-<img class="cos-screen" src="/screens/rostering-qualifications.png" alt="rostering-qualifications, drawn with dummy data" width="900" height="468" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/rostering-qualifications.png" alt="rostering-qualifications, drawn with dummy data" width="900" height="462" loading="lazy" decoding="async" />
 
 ### rostering-week
 

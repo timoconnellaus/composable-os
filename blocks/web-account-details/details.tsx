@@ -110,21 +110,17 @@ export function YourDetails({
     <div className="grid gap-8">
       <form className="grid gap-4" onSubmit={submit} noValidate aria-label="Your details">
         {FIELDS.map((field) => (
-          <div key={field.key} className="grid gap-1">
-            <Field className="gap-1">
-              <FieldLabel htmlFor={`account-${field.key}`}>{field.label}</FieldLabel>
-              <Input
-                id={`account-${field.key}`}
-                autoComplete={field.autoComplete}
-                value={shown[field.key]}
-                aria-invalid={problems[field.key] ? true : undefined}
-                onChange={(e) => setForm({ ...shown, [field.key]: e.target.value })}
-              />
-            </Field>
-            {problems[field.key] ? (
-              <span className="text-destructive text-sm">{problems[field.key]}</span>
-            ) : null}
-          </div>
+          <Field key={field.key} className="gap-1">
+            <FieldLabel htmlFor={`account-${field.key}`}>{field.label}</FieldLabel>
+            <Input
+              id={`account-${field.key}`}
+              autoComplete={field.autoComplete}
+              value={shown[field.key]}
+              aria-invalid={problems[field.key] ? true : undefined}
+              onChange={(e) => setForm({ ...shown, [field.key]: e.target.value })}
+            />
+            {problems[field.key] ? <FieldError>{problems[field.key]}</FieldError> : null}
+          </Field>
         ))}
         <div className="grid gap-1">
           <span className="text-sm font-medium">You sign in with</span>
@@ -223,7 +219,7 @@ function YourBirthday({
         <span className="text-muted-foreground text-sm">
           Day and month only. The business may send you a message on the day.
         </span>
-        {problem ? <span className="text-destructive text-sm">{problem}</span> : null}
+        {problem ? <FieldError>{problem}</FieldError> : null}
       </fieldset>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={set.isPending}>

@@ -16,7 +16,8 @@
     "ui-item",
     "ui-toggle",
     "ui-field",
-    "ui-toggle-group"
+    "ui-toggle-group",
+    "ui-alert"
   ],
   "packages": {
     "@composable-os/pack-programs": "*"

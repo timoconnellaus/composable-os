@@ -4,7 +4,7 @@
   "skin": "web",
   "operations": ["x.dailychecks.history", "x.dailychecks.day"],
   "files": ["history.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-input", "ui-table", "ui-field"],
+  "dependsOn": ["ui-button", "ui-input", "ui-table", "ui-field", "ui-empty-state"],
   "packages": {
     "@composable-os/pack-dailychecks": "*"
   }

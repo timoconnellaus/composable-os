@@ -41,6 +41,7 @@ import {
   weighed,
 } from "@composable-os/pack-programs/client";
 import { useEffect, useState } from "react";
+import { Alert, AlertDescription } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { FieldError } from "../ui-field/field.tsx";
@@ -184,14 +185,16 @@ export function SessionView({
           <progress className="h-1.5 w-full" max={progress.planned || 1} value={progress.done} />
         </div>
         {waiting && state.failure ? (
-          <FieldError className="flex items-center gap-3 rounded-md border border-destructive p-3">
-            <span>
-              {waiting === 1 ? "1 set is" : `${waiting} sets are`} not saved yet. {state.failure}
-            </span>
-            <Button size="sm" variant="outline" onClick={() => void log.flush()}>
-              Try now
-            </Button>
-          </FieldError>
+          <Alert variant="destructive">
+            <AlertDescription className="flex items-center gap-3">
+              <span>
+                {waiting === 1 ? "1 set is" : `${waiting} sets are`} not saved yet. {state.failure}
+              </span>
+              <Button size="sm" variant="outline" onClick={() => void log.flush()}>
+                Try now
+              </Button>
+            </AlertDescription>
+          </Alert>
         ) : null}
         {restFor !== null ? (
           <div
@@ -248,17 +251,19 @@ export function SessionView({
           </section>
         ))}
         {finishing ? (
-          <FieldError className="grid gap-2 rounded-md border p-3">
-            <p>Not ticked: {finishing}.</p>
-            <div className="flex gap-2">
-              <Button size="sm" onClick={() => void finish(true)}>
-                Finish anyway
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => setFinishing(null)}>
-                Keep going
-              </Button>
-            </div>
-          </FieldError>
+          <Alert>
+            <AlertDescription className="gap-2 text-foreground">
+              <p>Not ticked: {finishing}.</p>
+              <div className="flex gap-2">
+                <Button size="sm" onClick={() => void finish(true)}>
+                  Finish anyway
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setFinishing(null)}>
+                  Keep going
+                </Button>
+              </div>
+            </AlertDescription>
+          </Alert>
         ) : null}
         {said ? <p aria-live="polite">{said}</p> : null}
         <div className="flex gap-2">

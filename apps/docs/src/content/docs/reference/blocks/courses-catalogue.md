@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [courses](/packs/courses/screens/) |
 | Add it | `cos add courses-catalogue` |
 | Files | `catalogue.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/) |
 | Packages | `@composable-os/pack-courses` |
 
 ## Operations it calls

@@ -17,7 +17,9 @@ import {
   shiftTime,
 } from "@composable-os/pack-rostering/client";
 import { useId, useState } from "react";
+import { Alert, AlertDescription } from "../ui-alert/alert.tsx";
 import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 
 type Hooks = Pick<RosteringHooks, "useMe" | "useOffers" | "useTake">;
@@ -70,15 +72,19 @@ export function OffersToMe({ rostering, locale = "en-AU" }: { rostering: Hooks; 
         </p>
       ) : null}
       {refusal && !open.some((o) => o.id === refusal.id) ? (
-        <FieldError className="rounded-md border p-2" data-refusal={refusal.refusal.kind}>
-          <p>{refusal.refusal.message}</p>
-          {refusalNext(refusal.refusal.kind, me.data.rosters) ? (
-            <p>{refusalNext(refusal.refusal.kind, me.data.rosters)}</p>
-          ) : null}
-        </FieldError>
+        <Alert variant="destructive" data-refusal={refusal.refusal.kind}>
+          <AlertDescription>
+            <p>{refusal.refusal.message}</p>
+            {refusalNext(refusal.refusal.kind, me.data.rosters) ? (
+              <p>{refusalNext(refusal.refusal.kind, me.data.rosters)}</p>
+            ) : null}
+          </AlertDescription>
+        </Alert>
       ) : null}
       {offers.error ? <FieldError>{rosterRefusal(offers.error).message}</FieldError> : null}
-      {offers.data && !open.length ? <p>No shifts are offered to you right now.</p> : null}
+      {offers.data && !open.length ? (
+        <EmptyState title="No shifts are offered to you right now." />
+      ) : null}
       <ul className="grid gap-2">
         {open.map((o) => (
           <li

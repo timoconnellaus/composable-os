@@ -11,6 +11,7 @@ import { dayWords, knowledgeRefusal, versionLine } from "@composable-os/pack-kno
 import { useState } from "react";
 import { ProcedureReader, type ReaderHooks } from "../knowledge-procedures/procedures.tsx";
 import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { ItemButton } from "../ui-item/item.tsx";
 
@@ -81,7 +82,7 @@ export function ToRead({
             ))}
           </ul>
         ) : (
-          <p role="status">Nothing to read: you are up to date.</p>
+          <EmptyState role="status" title="Nothing to read: you are up to date." />
         )}
       </section>
       {confirmed.length ? (

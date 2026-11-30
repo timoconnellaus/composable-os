@@ -31,6 +31,7 @@ import { allowsWords, formatPrice, PLAN } from "@composable-os/pack-memberships/
 import { type FormEvent, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
@@ -107,7 +108,7 @@ export function Plans({
   const asCustomer = signedIn || confirmed;
   if (isPending) return <p aria-busy="true">Loading the memberships…</p>;
   if (error || !data) return <FieldError>We could not load the memberships.</FieldError>;
-  if (!data.plans.length) return <p>No memberships are on sale yet.</p>;
+  if (!data.plans.length) return <EmptyState title="No memberships are on sale yet." />;
 
   async function onSubscribe(
     planId: string,

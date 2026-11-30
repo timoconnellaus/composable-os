@@ -36,6 +36,7 @@ import {
 import { useEffect, useId, useState } from "react";
 import { RichText } from "../content-rich-text/rich-text.tsx";
 import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { ItemButton } from "../ui-item/item.tsx";
@@ -357,7 +358,8 @@ function SearchResults({
   if (found.error) {
     return <FieldError>{knowledgeRefusal(found.error).message}</FieldError>;
   }
-  if (!found.data?.items.length) return <p>No published procedure matches "{q}".</p>;
+  if (!found.data?.items.length)
+    return <EmptyState title={`No published procedure matches "${q}".`} />;
   return (
     <ul className="grid gap-2" aria-label="Search results">
       {found.data.items.map((hit) => (
@@ -408,7 +410,7 @@ function ProcedureList({
   if (list.isPending) return <p aria-busy="true">Loading the procedures…</p>;
   if (list.error) return <FieldError>{knowledgeRefusal(list.error).message}</FieldError>;
   const items = list.data?.items ?? [];
-  if (!items.length) return <p>No procedure has been published yet.</p>;
+  if (!items.length) return <EmptyState title="No procedure has been published yet." />;
   // Sections only once they are known; an account refused them sees one list.
   const groups = bySection(items);
   const due = new Set((mine.data?.toRead ?? []).map((r) => r.id));

@@ -17,6 +17,7 @@ import {
 } from "@composable-os/pack-knowledge/client";
 import { useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import {
   Table,
@@ -169,7 +170,7 @@ export function ReadStatus({ knowledge, locale }: { knowledge: ReadStatusHooks; 
   if (all.error) return <Refused error={all.error} />;
   const procedures = all.data?.procedures ?? [];
   if (!procedures.length) {
-    return <p>No published procedure asks anyone to confirm it yet.</p>;
+    return <EmptyState title="No published procedure asks anyone to confirm it yet." />;
   }
   return (
     <div className="grid max-w-3xl gap-2">

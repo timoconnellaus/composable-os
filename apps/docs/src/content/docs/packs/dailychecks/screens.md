@@ -23,7 +23,7 @@ Each drawn with dummy data.
 
 Web. How each day went (ADR 0651), for those who manage checklists: every checklist done on its own, day by day, done (by whom, for whom, when, and whether after its due time) or missed (with the steps nobody ticked). [The block](/reference/blocks/dailychecks-history/).
 
-<img class="cos-screen" src="/screens/dailychecks-history.png" alt="dailychecks-history, drawn with dummy data" width="1024" height="462" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/dailychecks-history.png" alt="dailychecks-history, drawn with dummy data" width="1024" height="667" loading="lazy" decoding="async" />
 
 ### dailychecks-native-today
 
@@ -35,4 +35,4 @@ Native. Today's checklists in the app (ADR 0651): the same as the web's, over th
 
 Web. Today's checklists (ADR 0651): the checklists done on their own (opening, closing, cleaning) that are due today and that the viewer may do, each with when it is due by and its steps. [The block](/reference/blocks/dailychecks-today/).
 
-<img class="cos-screen" src="/screens/dailychecks-today.png" alt="dailychecks-today, drawn with dummy data" width="720" height="1388" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/dailychecks-today.png" alt="dailychecks-today, drawn with dummy data" width="720" height="1412" loading="lazy" decoding="async" />

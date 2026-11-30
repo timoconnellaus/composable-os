@@ -5,8 +5,10 @@ import type { ProgramsHooks, RecordOut } from "@composable-os/pack-programs/clie
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui-card/card.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { Picker } from "../ui-picker/picker.tsx";
 import {
   Select,
   SelectContent,
@@ -15,7 +17,6 @@ import {
   SelectValue,
 } from "../ui-select/select.tsx";
 import { Textarea } from "../ui-textarea/textarea.tsx";
-import { Picker } from "../ui-picker/picker.tsx";
 
 const MEASURES = [
   { value: "weight_reps", label: "Weight and reps" },
@@ -74,8 +75,8 @@ export function ExerciseBank({
             </span>
           </li>
         ))}
-        {bank.data && !bank.data.items.length ? <li>No exercise matches.</li> : null}
       </ul>
+      {bank.data && !bank.data.items.length ? <EmptyState title="No exercise matches." /> : null}
     </div>
   );
 }
@@ -102,8 +103,6 @@ function ExerciseForm({
   const [harder, setHarder] = useState<string[]>((v.harder as string[] | null) ?? []);
   const [error, setError] = useState<string | null>(null);
   const others = bank.filter((e) => e.id !== exercise?.id);
-  const toggle = (list: string[], id: string) =>
-    list.includes(id) ? list.filter((x) => x !== id) : [...list, id];
   const save = async () => {
     setError(null);
     const values = {

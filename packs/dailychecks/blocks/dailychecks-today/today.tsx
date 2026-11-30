@@ -25,6 +25,7 @@ import {
 } from "@composable-os/pack-dailychecks/client";
 import { useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
@@ -73,7 +74,9 @@ export function TodaysChecklists({
           {dayRefusal(answer.error).message}
         </FieldError>
       ) : null}
-      {data && !data.items.length ? <p data-empty="today">Nothing is due for you today.</p> : null}
+      {data && !data.items.length ? (
+        <EmptyState data-empty="today" title="Nothing is due for you today." />
+      ) : null}
       {data?.items.map((item) => (
         <DayChecklist
           key={`${item.template.id}:${epoch}`}

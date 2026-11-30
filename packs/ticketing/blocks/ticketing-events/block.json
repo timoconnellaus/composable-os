@@ -4,7 +4,7 @@
   "skin": "web",
   "operations": ["x.ticketing.eventsOnSale"],
   "files": ["event-list.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-card", "ui-field"],
+  "dependsOn": ["ui-button", "ui-card", "ui-field", "ui-empty-state"],
   "packages": {
     "@composable-os/pack-ticketing": "*"
   }

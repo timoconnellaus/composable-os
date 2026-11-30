@@ -4,7 +4,7 @@
   "skin": "web",
   "operations": ["my.list", "record.list", "x.programs.sessionGet", "x.programs.logUpdate"],
   "files": ["history.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-card", "ui-input", "ui-field"],
+  "dependsOn": ["ui-button", "ui-card", "ui-input", "ui-field", "ui-empty-state"],
   "packages": {
     "@composable-os/pack-programs": "*"
   }

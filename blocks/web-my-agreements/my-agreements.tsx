@@ -21,6 +21,7 @@ import {
 } from "@composable-os/client";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { Agree, AgreementText } from "../web-agree/agree.tsx";
 
@@ -100,7 +101,7 @@ function PersonAgreements({
           ))}
         </ul>
       ) : (
-        <p className="text-muted-foreground text-sm">Nothing to agree to.</p>
+        <EmptyState title="Nothing to agree to." />
       )}
       {items.length ? (
         <ul className="grid gap-2" aria-label="Agreed">

@@ -25,7 +25,7 @@ Each drawn with dummy data.
 
 Web. The help centre (stage 38 step 6, ADR 0708), for a business's own website: a search box with results as the visitor types, and the help topics with their pages; a topic's own page. [The block](/reference/blocks/knowledge-help-centre/).
 
-<img class="cos-screen" src="/screens/knowledge-help-centre.png" alt="knowledge-help-centre, drawn with dummy data" width="860" height="708" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/knowledge-help-centre.png" alt="knowledge-help-centre, drawn with dummy data" width="860" height="707" loading="lazy" decoding="async" />
 
 ### knowledge-help-page
 
@@ -61,10 +61,10 @@ Web. Procedures for staff (stage 38 step 6, ADR 0708): every published procedure
 
 Web. Read status (stage 38 step 6, ADR 0708): for those who manage procedures, every published procedure staff must read with how many have confirmed its current version of how many must, and for one, everyone who must read it: who confirmed and when, who has not and since when; with an export as CSV. [The block](/reference/blocks/knowledge-read-status/).
 
-<img class="cos-screen" src="/screens/knowledge-read-status.png" alt="knowledge-read-status, drawn with dummy data" width="760" height="505" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/knowledge-read-status.png" alt="knowledge-read-status, drawn with dummy data" width="760" height="517" loading="lazy" decoding="async" />
 
 ### knowledge-to-read
 
 Web. To read (stage 38 step 6, ADR 0708): the procedures I must read and have not confirmed, oldest first, each with the version to read and since when, and what I have confirmed and when. [The block](/reference/blocks/knowledge-to-read/).
 
-<img class="cos-screen" src="/screens/knowledge-to-read.png" alt="knowledge-to-read, drawn with dummy data" width="760" height="440" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/knowledge-to-read.png" alt="knowledge-to-read, drawn with dummy data" width="760" height="436" loading="lazy" decoding="async" />

@@ -20,6 +20,7 @@ import {
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 
@@ -78,7 +79,7 @@ export function SessionHistory({
           </li>
         ))}
       </ol>
-      {!sessions.length && !cursor ? <p>No past sessions yet.</p> : null}
+      {!sessions.length && !cursor ? <EmptyState title="No past sessions yet." /> : null}
       <div className="flex gap-2">
         {cursor ? (
           <Button variant="ghost" size="sm" onClick={() => setCursors((c) => c.slice(0, -1))}>

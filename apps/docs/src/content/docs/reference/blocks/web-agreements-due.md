@@ -6,7 +6,7 @@ editUrl: false
 
 "Before you go on" (stage 44 step 5), for the web: shown after sign-in when the host says something is due (me.agreements.due). Each due document in turn, the member's own first, then each child's linked to them; "Not now" goes on to their account. It is a convenience: the host refuses a booking or a purchase while anything it needs is due, whatever this screen did.
 
-<img class="cos-screen" src="/screens/web-agreements-due.png" alt="web-agreements-due, drawn with dummy data" width="720" height="731" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/web-agreements-due.png" alt="web-agreements-due, drawn with dummy data" width="720" height="796" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 
@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | the base layer |
 | Add it | `cos add web-agreements-due` |
 | Files | `before-you-go-on.tsx`, `LICENSE` |
-| Depends on | [web-agree](/reference/blocks/web-agree/), [ui-button](/reference/blocks/ui-button/) |
+| Depends on | [web-agree](/reference/blocks/web-agree/), [ui-button](/reference/blocks/ui-button/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/) |
 | Packages | `@composable-os/client` |
 
 ## Operations it calls

@@ -23,6 +23,7 @@ import { allowsWords, formatPrice, refusalWords } from "@composable-os/pack-memb
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
@@ -63,7 +64,7 @@ export function Passes({
   useForgetOnLeave(() => setAgreed(null));
   if (isPending) return <p aria-busy="true">Loading the passes…</p>;
   if (error || !data) return <FieldError>We could not load the passes.</FieldError>;
-  if (!data.passTypes.length) return <p>No passes are on sale yet.</p>;
+  if (!data.passTypes.length) return <EmptyState title="No passes are on sale yet." />;
 
   async function onBuy(
     passTypeId: string,

@@ -17,6 +17,7 @@ import type {
 } from "@composable-os/pack-knowledge/client";
 import { helpHref, slugOf, titleOf } from "@composable-os/pack-knowledge/client";
 import { useEffect, useId, useState } from "react";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 
@@ -95,7 +96,10 @@ export function HelpSearch({
             <FieldError>We could not search just now. Try again in a moment.</FieldError>
           ) : null}
           {found.data && !found.data.items.length ? (
-            <p>Nothing matches "{settled}". Try other words, or browse the topics.</p>
+            <EmptyState
+              title={`Nothing matches "${settled}".`}
+              description="Try other words, or browse the topics."
+            />
           ) : null}
           {found.data?.items.length ? (
             <ul className="grid gap-2" aria-label="Search results">
@@ -148,7 +152,7 @@ export function TopicPages({
   if (pages.isPending) return <p aria-busy="true">Loading…</p>;
   if (pages.error) return <FieldError>We could not load these pages. Try again soon.</FieldError>;
   const items = (pages.data?.items ?? []).filter((p): p is Published => slugOf(p) !== null);
-  if (!items.length) return <p className="text-sm text-muted-foreground">No pages here yet.</p>;
+  if (!items.length) return <EmptyState title="No pages here yet." />;
   return (
     <ul className="grid gap-1">
       {items.map((page) => (

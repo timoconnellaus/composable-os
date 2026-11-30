@@ -4,7 +4,16 @@
   "skin": "web",
   "operations": ["record.list", "record.create", "record.update"],
   "files": ["exercise-bank.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-card", "ui-input", "ui-select", "ui-textarea", "ui-field", "ui-picker"],
+  "dependsOn": [
+    "ui-button",
+    "ui-card",
+    "ui-input",
+    "ui-select",
+    "ui-textarea",
+    "ui-field",
+    "ui-picker",
+    "ui-empty-state"
+  ],
   "packages": {
     "@composable-os/pack-programs": "*"
   }

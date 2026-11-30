@@ -24,12 +24,14 @@ const uiPackage = JSON.parse(
 
 /** The components of packages/ui that are in the base layer: `ui-<name>` each. */
 export const COMPONENTS = [
+  "alert",
   "alert-dialog",
   "badge",
   "button",
   "card",
   "checkbox",
   "empty",
+  "empty-state",
   "field",
   "input",
   "item",

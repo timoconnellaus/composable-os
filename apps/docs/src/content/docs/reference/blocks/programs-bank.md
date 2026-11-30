@@ -6,7 +6,7 @@ editUrl: false
 
 The exercise bank (stage 41): browse and search the gym's exercises, add one, and edit one with its easier and harder versions. Built on the web base layer. What an exercise may hold is the host's (a refused save shows its words); this edits the fields.
 
-<img class="cos-screen" src="/screens/programs-bank.png" alt="programs-bank, drawn with dummy data" width="880" height="1498" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/programs-bank.png" alt="programs-bank, drawn with dummy data" width="880" height="1519" loading="lazy" decoding="async" />
 
 Drawn with dummy data.
 
@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [programs](/packs/programs/screens/) |
 | Add it | `cos add programs-bank` |
 | Files | `exercise-bank.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [ui-input](/reference/blocks/ui-input/), [ui-label](/reference/blocks/ui-label/), [ui-select](/reference/blocks/ui-select/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [ui-input](/reference/blocks/ui-input/), [ui-select](/reference/blocks/ui-select/), [ui-textarea](/reference/blocks/ui-textarea/), [ui-field](/reference/blocks/ui-field/), [ui-picker](/reference/blocks/ui-picker/), [ui-empty-state](/reference/blocks/ui-empty-state/) |
 | Packages | `@composable-os/pack-programs` |
 
 ## Operations it calls

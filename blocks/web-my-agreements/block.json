@@ -9,7 +9,7 @@
     "me.agreements.accept"
   ],
   "files": ["my-agreements.tsx", "LICENSE"],
-  "dependsOn": ["web-agree", "ui-button", "ui-field"],
+  "dependsOn": ["web-agree", "ui-button", "ui-field", "ui-empty-state"],
   "packages": {
     "@composable-os/client": "*"
   }

@@ -21,6 +21,7 @@ import {
 } from "@composable-os/pack-rostering/client";
 import { type FormEvent, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import {
@@ -153,7 +154,7 @@ export function ChecklistRuns({
         </p>
       ) : null}
       {refusal ? <FieldError data-refusal={refusal.kind}>{refusal.message}</FieldError> : null}
-      {runs.data && !list.length ? <p>No checklists in these dates.</p> : null}
+      {runs.data && !list.length ? <EmptyState title="No checklists in these dates." /> : null}
       {[...byTemplate].map(([tid, dates]) => (
         <section key={tid} className="grid gap-2" aria-label={templates.get(tid)}>
           <h3 className="font-medium">{templates.get(tid)}</h3>

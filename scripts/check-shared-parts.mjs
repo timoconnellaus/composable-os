@@ -3,10 +3,16 @@
 // 2026-11-30): a web block or the app never hand-writes an element a shared part holds. This
 // check, run by `pnpm lint`, reads every .tsx of the web blocks (blocks/, packs/<id>/blocks/) and
 // of the app (apps/app/src) and refuses a hand-written <select>, <textarea>, <table>, text or date
-// <input>, checkbox or radio <input>, or <button>, naming the part to use.
+// <input>, checkbox or radio <input>, or <button>, naming the part to use. It refuses three
+// patterns above one element too (issue #577, step 4), each found by its mark: an error line
+// (role="alert", or words in the destructive colour), a hand-written label (<label> or a bare
+// Label, where Field and FieldLabel are the part) and a button with aria-pressed (picking by
+// toggling buttons: ToggleGroup, Picker or ItemButton).
 //
 //   node scripts/check-shared-parts.mjs            fails on a hand-written element
 //   node scripts/check-shared-parts.mjs --update   records fewer in the baseline, never more
+//   node scripts/check-shared-parts.mjs --begin "<element>"
+//                                                  the day a new kind is counted: records it
 //
 // Three things may hold one:
 // - the shared parts themselves (packages/ui, and blocks/ui-* written from it);
@@ -30,8 +36,10 @@ export const PARTS = {
   radio: "RadioGroup (ui-radio-group; @composable-os/ui/components/radio-group)",
   button: "Button (ui-button; @composable-os/ui/components/button)",
   // The patterns above one element (issue #577, step 4), each found by its mark.
-  // An element with role="alert": the line that says what went wrong.
-  "error line": "FieldError (ui-field; @composable-os/ui/components/field)",
+  // An element with role="alert", or words in the destructive colour: the line that says what
+  // went wrong.
+  "error line":
+    "FieldError (ui-field) for a line, Alert (ui-alert; @composable-os/ui/components/alert) for a notice with more in it",
   // A <label> or a bare Label: a control's label is the field's.
   label: "Field with FieldLabel around the control (ui-field; @composable-os/ui/components/field)",
   // A button with aria-pressed: picking by toggling buttons.
@@ -66,6 +74,9 @@ export const ALLOW = [
     why: "the text box inside the chip input: the chips and the box share one border, which Input draws for itself",
   },
 ];
+
+/** Elements that hold words: one of these in the destructive colour is an error line. */
+const WORDS = new Set(["p", "span", "div", "li"]);
 
 /** The elements refused by their tag alone. */
 const ELEMENTS = new Set(["select", "textarea", "table", "button"]);
@@ -132,7 +143,12 @@ export function handWritten(source, fileName = "screen.tsx") {
       const intrinsic = /^[a-z]/.test(tag);
       const kind = tag === "input" ? inputKind(element, file) : ELEMENTS.has(tag) ? tag : null;
       if (kind) found.push({ line, element: kind });
-      if (intrinsic && literal(element, "role", file) === "alert")
+      if (
+        intrinsic &&
+        (literal(element, "role", file) === "alert" ||
+          (WORDS.has(tag) &&
+            /(^|\s)text-destructive(\s|$)/.test(literal(element, "className", file) ?? "")))
+      )
         found.push({ line, element: "error line" });
       if (tag === "label" || tag === "Label") found.push({ line, element: "label" });
       if ((intrinsic || tag === "Button") && has(element, "aria-pressed", file))
@@ -278,14 +294,23 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const found = survey(root);
   const everything = survey(root, []);
   const allowed = (entry) => Boolean(everything[entry.file]?.[entry.element]);
-  if (process.argv.includes("--update")) {
+  // `--begin "<element>"` (repeatable): the day the check begins to count a new kind of element
+  // or pattern, it records what is there of that kind; it is never used for one already counted.
+  const begun = process.argv.flatMap((arg, i) => (process.argv[i - 1] === "--begin" ? [arg] : []));
+  for (const element of begun) {
+    if (!(element in PARTS)) throw new Error(`--begin: no such element: ${element}`);
+    if (Object.values(baseline).some((elements) => element in elements))
+      throw new Error(`--begin: the baseline already counts <${element}>: it only comes down`);
+  }
+  if (process.argv.includes("--update") || begun.length) {
     // Only ever down: a file's line takes the smaller of what is there and what was recorded.
     // With no baseline file at all (the day the check began) it records what is there.
     const beginning = !existsSync(baselineFile);
     const next = {};
     for (const [file, elements] of Object.entries(counts(found))) {
       for (const [element, n] of Object.entries(elements)) {
-        const kept = beginning ? n : Math.min(n, baseline[file]?.[element] ?? 0);
+        const kept =
+          beginning || begun.includes(element) ? n : Math.min(n, baseline[file]?.[element] ?? 0);
         if (!kept) continue;
         next[file] ??= {};
         next[file][element] = kept;
