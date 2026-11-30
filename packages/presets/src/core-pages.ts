@@ -36,3 +36,53 @@ export const CORE_SCREEN_PACK = "core";
 
 /** Core's own staff screens (`CORE_SCREENS` in core), by key: a preset holds one as `core/<key>`. */
 export const CORE_SCREEN_KEYS = ["desk"] as const;
+
+/**
+ * One of core's own sections of a record page (stage 79 step 9, ADR 1000): what the host itself
+ * shows, in the tab its key names, beside the sections packs add. The app draws each by its `id`.
+ */
+export interface CoreRecordSection {
+  id: string;
+  /** The tab key it is a section of. */
+  tab: string;
+  /** Its heading inside the tab. */
+  label: string;
+  /** Its place among the tab's sections (lower first); a pack's default is 100. */
+  order: number;
+}
+
+/**
+ * Core's sections of a person's and an organisation's page, and of any pack record's page
+ * (`record`). On a person (the member's page of ADR 1000): the summary and what needs attention
+ * open the page; notes, calls and conversations are its messages; agreements and the history of
+ * changes its paperwork.
+ */
+export const CORE_RECORD_SECTIONS = {
+  person: [
+    { id: "summary", tab: "overview", label: "Summary", order: 0 },
+    { id: "attention", tab: "overview", label: "Needs attention", order: 80 },
+    { id: "timeline", tab: "messages", label: "Notes and calls", order: 10 },
+    { id: "conversations", tab: "messages", label: "Conversations", order: 20 },
+    { id: "subscriptions", tab: "payments", label: "Recurring payments", order: 90 },
+    { id: "agreements", tab: "paperwork", label: "Agreements", order: 10 },
+    { id: "history", tab: "paperwork", label: "Changes to this page", order: 90 },
+  ],
+  organisation: [
+    { id: "summary", tab: "overview", label: "Summary", order: 0 },
+    { id: "attention", tab: "overview", label: "Needs attention", order: 80 },
+    { id: "timeline", tab: "messages", label: "Notes and calls", order: 10 },
+    { id: "people", tab: "people", label: "People", order: 10 },
+    { id: "history", tab: "history", label: "Changes to this page", order: 90 },
+  ],
+  record: [
+    { id: "fields", tab: "overview", label: "Details", order: 0 },
+    { id: "timeline", tab: "timeline", label: "Timeline", order: 900 },
+    { id: "history", tab: "history", label: "History", order: 950 },
+  ],
+} as const satisfies Record<string, readonly CoreRecordSection[]>;
+
+/** Core's sections of `object`'s page: a person's, an organisation's, a pack record's, or none. */
+export function coreRecordSections(object: string): readonly CoreRecordSection[] {
+  if (object === "person" || object === "organisation") return CORE_RECORD_SECTIONS[object];
+  return object.includes(".") ? CORE_RECORD_SECTIONS.record : [];
+}

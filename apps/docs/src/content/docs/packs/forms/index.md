@@ -143,7 +143,7 @@ each suggested place as one section, named by the key's words, holding whatever 
 ## What is built
 
 The forms and submissions, the tools above, the views (new answers, in hand, spam, asked to hear
-from us, open forms), the answers tab on a Person and on a form, the hourly cap setting, the
+from us, open forms), the answers on a Person (a section of its `paperwork` tab) and on a form (its `answers` tab), the hourly cap setting, the
 low-rating notice, personal links (answered with `link`, or signed in with `linkedForm` and
 `submitLinked`), the receipt, the form page (`/f/<slug>` and `/form`, on the host's address and
 the business's site), the `forms-form` and `forms-native-form` blocks and the headless entry.

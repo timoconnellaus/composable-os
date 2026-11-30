@@ -9,10 +9,13 @@ export { type Catalog, catalogOf, type PackFacts, packFacts } from "./catalog.ts
 export { checkPreset, type PresetIssue } from "./check.ts";
 export {
   CORE_PAGES,
+  CORE_RECORD_SECTIONS,
   CORE_ROLE_KEYS,
   CORE_SCREEN_KEYS,
   CORE_SCREEN_PACK,
   type CorePageId,
+  type CoreRecordSection,
+  coreRecordSections,
 } from "./core-pages.ts";
 export { crm } from "./crm.ts";
 export { gym } from "./gym.ts";

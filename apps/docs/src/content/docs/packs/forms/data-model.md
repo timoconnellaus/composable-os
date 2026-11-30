@@ -236,7 +236,7 @@ One set of answers to one version of a form, made only by the answers someone se
 
 ## On other records' pages
 
-| Kind | Key | On | Label |
-| --- | --- | --- | --- |
-| tab | `personAnswers` | `` | Form answers |
-| tab | `formAnswers` | `` | Answers |
+| Kind | Key | On | In the tab | Label |
+| --- | --- | --- | --- | --- |
+| tab | `personAnswers` | `person` | `paperwork` | Form answers |
+| tab | `formAnswers` | `forms.form` | `answers` | Answers |

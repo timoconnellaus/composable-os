@@ -302,6 +302,46 @@ export function placeLabel(key: string): string {
   return `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
 }
 
+/**
+ * A record page's tab key (ADR 1000, U26): one camelCase word, as a place key. Packs naming the
+ * same key on the same page add sections to one tab; a preset orders and labels the keys.
+ */
+export const TAB_KEY_RE = PLACE_KEY_RE;
+const TAB_KEY_MESSAGE =
+  "A tab key is one camelCase word of letters and digits, starting lowercase (bookings, paperwork)";
+
+/**
+ * The tab keys of a person's and an organisation's page that packs join (ADR 1000): each a
+ * question about the record. `overview` is what they hold and what needs sorting; the rest are
+ * what we are selling them, what they are booked into, how they train or learn, what they pay and
+ * buy, what was said, and the paperwork. A pack brings a new key only for a new question, and a
+ * preset must then place it. With no preset, a page's tabs are in this order, then other keys.
+ */
+export const RECORD_TAB_KEYS = [
+  "overview",
+  "sales",
+  "bookings",
+  "training",
+  "payments",
+  "messages",
+  "paperwork",
+] as const;
+
+/** A tab's name when no preset gives it one: the key's words (`paperwork` reads "Paperwork"). */
+export const tabLabel = placeLabel;
+
+/** What `cos ext check` tells an author whose record tab or record screen names no tab. */
+export function missingTabMessage(on: string): string {
+  const shared = on === "person" || on === "organisation";
+  return (
+    'Name the tab this is a section of (ADR 1000, U26): `tab: "<key>"`. ' +
+    (shared
+      ? `Join a tab packs share on ${on === "person" ? "a person" : "an organisation"}'s page (${RECORD_TAB_KEYS.join(", ")}), `
+      : "Join the tab another declaration on this page names, ") +
+    "or bring a new key only for a new question about the record"
+  );
+}
+
 const objectManifestSchema = z.object({
   label: z.string().min(1).max(100),
   plural: z.string().min(1).max(100),
@@ -620,6 +660,11 @@ export const recordViewManifestSchema = z.object({
     imageField: z.string().max(80).optional(),
     cardFields: z.array(z.string().max(80)).max(8).optional(),
   }),
+  /**
+   * The tab it is a section of (ADR 1000). Optional here so a manifest stored before it still
+   * reads (the host then gives it a tab of its own); the check requires it on a record tab.
+   */
+  tab: z.string().regex(TAB_KEY_RE, TAB_KEY_MESSAGE).optional(),
   order: z.number().int().min(0).max(10_000).default(100),
 });
 export type RecordViewManifest = z.infer<typeof recordViewManifestSchema>;
@@ -685,7 +730,12 @@ export const screenManifestSchema = z
     opens: z.array(z.string().max(80)).max(10).default([]),
     writes: z.array(z.string().max(81)).max(10).optional(),
     record: z
-      .object({ object: z.string().min(1).max(81), as: z.string().min(1).max(40) })
+      .object({
+        object: z.string().min(1).max(81),
+        as: z.string().min(1).max(40),
+        // Optional here as on a record tab: the check requires it (ADR 1000).
+        tab: z.string().regex(TAB_KEY_RE, TAB_KEY_MESSAGE).optional(),
+      })
       .strict()
       .optional(),
   })
@@ -1089,7 +1139,14 @@ export function toManifest(extension: Extension): ExtensionManifest {
                 opens: [...(screen.opens ?? [])],
                 ...(screen.writes?.length ? { writes: [...screen.writes] } : {}),
                 ...(screen.record
-                  ? { record: { object: screen.record.object, as: screen.record.as } }
+                  ? {
+                      record: {
+                        object: screen.record.object,
+                        as: screen.record.as,
+                        // A pack compiled before ADR 1000 names no tab: the check says what to write.
+                        ...(screen.record.tab !== undefined ? { tab: screen.record.tab } : {}),
+                      },
+                    }
                   : {}),
               },
             ]),
@@ -1393,6 +1450,7 @@ export function screenIssues(m: ExtensionManifest): { path: string; message: str
         );
       }
       if (!FIELD_NAME_RE.test(as)) add(`${path}.record.as`, `"${as}" must be a camelCase prop`);
+      if (screen.record.tab === undefined) add(`${path}.record.tab`, missingTabMessage(object));
     }
   }
   return issues;
@@ -3038,6 +3096,9 @@ export function validateManifest(
       const path = `${kind}.${name}`;
       if (!FIELD_NAME_RE.test(name)) contract(path, `${kind} names must be camelCase`);
       if (!known.has(entry.on)) contract(`${path}.on`, `Unknown object "${entry.on}"`);
+      if (kind === "recordTabs" && entry.tab === undefined) {
+        contract(`${path}.tab`, missingTabMessage(entry.on));
+      }
       if (!known.has(entry.view.object)) {
         contract(`${path}.view.object`, `Unknown object "${entry.view.object}"`);
         continue;

@@ -60,7 +60,9 @@ whatever suggests it.
 2. **Spend it.** Booking a class, or staff booking a one-to-one session for a client, spends a
    use from the holder whose use would lapse first; a cancel in time gives it back.
 3. **See what is left.** A member reads their own and a linked child's (`mine`); staff read a
-   person's (`holdings`).
+   person's (`holdings`). On a person's page the holdings screen ("What they hold") is a section
+   of the `overview` tab, and the lists of their memberships and passes are sections of the
+   `payments` tab (ADR 1000).
 4. **Give or void a pass by hand.** A person on the staff with `memberships:passes` gives a pass
    (`givePass`, with what its type pays for) or voids one (`voidPass`).
 5. **Change, pause or cool off a membership.** A member upgrades or downgrades; staff pause it for

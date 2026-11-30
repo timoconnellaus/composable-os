@@ -664,7 +664,7 @@ A member's pass: granted by a paid order (or given by staff), with its classes a
 
 ## On other records' pages
 
-| Kind | Key | On | Label |
-| --- | --- | --- | --- |
-| tab | `personMemberships` | `` | Memberships |
-| tab | `personPasses` | `` | Passes |
+| Kind | Key | On | In the tab | Label |
+| --- | --- | --- | --- | --- |
+| tab | `personMemberships` | `person` | `payments` | Memberships |
+| tab | `personPasses` | `person` | `payments` | Passes |

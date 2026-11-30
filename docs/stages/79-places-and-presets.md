@@ -231,7 +231,11 @@ Spec agreed (owner, 2026-11-30). Each build step changes its own line here (CONT
   no ADR. Left: no pack feeds Today yet (stage 80); the host's `dashboard.home` and
   `dashboard.setHome` remain, unused by any screen.
 
-- **Step 9** — not built — needs: step 3 — Named record tabs, host
+- **Step 9** — built — PR #588 — Named record tabs, host: `tab` on a record tab, a panel and a
+  record screen's `record`, checked by `cos ext check`; `view.recordViews`' `pageTabs` (core's own
+  sections, `CORE_RECORD_SECTIONS`, and every installed pack's, merged by key and ordered and
+  labelled by `currentPreset`); every pack's keys; the `gym` and `crm` presets' record tabs, held
+  by `checkPreset`. No migration, no ADR. Left: "coming up" on Overview (stage 80)
 
 - **Step 10** — not built — needs: step 9 — Named record tabs, app
 

@@ -467,6 +467,7 @@ export default defineExtension({
     personCourses: {
       label: "Courses",
       on: "person",
+      tab: "training",
       view: {
         type: "table",
         object: "courses.enrolment",
@@ -479,6 +480,7 @@ export default defineExtension({
     personProgress: {
       label: "Lessons",
       on: "person",
+      tab: "training",
       view: {
         type: "table",
         object: "courses.progress",
@@ -514,7 +516,7 @@ export default defineExtension({
       block: "courses-builder",
       export: "CourseBuilder",
       writes: ["courses.course"],
-      record: { object: "courses.course", as: "courseId" },
+      record: { object: "courses.course", as: "courseId", tab: "content" },
     },
   },
   // Its section of My account (stage 48, ADR 0710): the courses a student holds, shown once they
