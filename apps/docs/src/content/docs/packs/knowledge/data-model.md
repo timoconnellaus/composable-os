@@ -245,4 +245,4 @@ A group of help pages, as the help centre's menu shows them.
 | Kind | Key | On | In the tab | Label |
 | --- | --- | --- | --- | --- |
 | tab | `sectionProcedures` | `knowledge.section` | `procedures` | Procedures |
-| tab | `topicPages` | `knowledge.helptopic` | `pages` | Help pages |
+| tab | `topicPages` | `knowledge.helptopic` | `helpPages` | Help pages |

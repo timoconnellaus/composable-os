@@ -170,4 +170,4 @@ One of a batch of codes made for a discount, each good for a set number of order
 
 | Kind | Key | On | In the tab | Label |
 | --- | --- | --- | --- | --- |
-| tab | `discountCodes` | `offers.discount` | `codes` | Single-use codes |
+| tab | `discountCodes` | `offers.discount` | `singleUseCodes` | Single-use codes |

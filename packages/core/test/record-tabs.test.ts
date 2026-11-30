@@ -197,8 +197,8 @@ describe("with no preset, or another", () => {
     const tabs = await pageTabs("person");
     // The gym's packs bring keys the crm preset does not order: they follow its own.
     expect(labels(tabs)).toEqual([
-      "Overview",
       "Timeline",
+      "Overview",
       "Payments",
       "Paperwork",
       "Bookings",

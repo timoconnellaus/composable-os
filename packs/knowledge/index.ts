@@ -337,7 +337,7 @@ export default defineExtension({
     topicPages: {
       label: "Help pages",
       on: "knowledge.helptopic",
-      tab: "pages",
+      tab: "helpPages",
       view: {
         type: "table",
         object: "knowledge.helppage",
