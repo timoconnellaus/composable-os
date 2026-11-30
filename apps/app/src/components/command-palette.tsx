@@ -44,6 +44,7 @@ import {
   SETTINGS_NAV,
   STATUS_NAV,
 } from "#/lib/nav";
+import { placeCommands, placeIcon, splitRoute, useMyPlaces } from "#/lib/places";
 import {
   type HighlightSegment,
   type SearchAdapter,
@@ -69,6 +70,8 @@ export interface CommandPaletteProps {
 interface PaletteCommand {
   id: string;
   label: string;
+  /** Where it is (a tab's place), shown beside the label. */
+  hint?: string | null;
   icon: LucideIcon;
   keywords?: string[];
   shortcut?: string;
@@ -218,12 +221,43 @@ export function CommandPalette({
       run: close(() => navigate({ to: "/import" })),
     },
   ];
+  // The menu's places, their tabs and Settings → Your business, as the host gives them to this
+  // person (`places.mine`, stage 79 step 7); then what no place holds: the machinery (Assistant,
+  // Automations, Trash, System status), notifications and Settings' own pages (U16).
+  const mine = useMyPlaces();
+  const placed = placeCommands(mine.data ?? { places: [], settings: [] });
+  const placedRoutes = new Set<string>([
+    ...(mine.data?.places ?? []).flatMap((p) =>
+      p.tabs.flatMap((t) => t.parts.map((part) => splitRoute(part.route).path)),
+    ),
+    ...placed.map((c) => splitRoute(c.route).path),
+  ]);
+  /** A core page's older words (`MAIN_NAV`'s keywords: "contacts" for People). */
+  const olderWords = new Map(MAIN_NAV.map((item) => [item.to as string, item.keywords ?? []]));
   const nav = [
-    ...MAIN_NAV.filter((item) => navItemShown(item, navPermissions)),
-    NOTIFICATIONS_NAV,
-    ...SETTINGS_NAV.filter((item) => isAdmin || !item.adminOnly),
-    STATUS_NAV,
-  ].map(go);
+    ...placed.map(
+      (command): PaletteCommand => ({
+        id: command.id,
+        label: command.kind === "place" ? `Go to ${command.label}` : command.label,
+        hint: command.hint,
+        icon: placeIcon(command.icon),
+        keywords: [
+          command.label,
+          ...command.keywords,
+          ...(olderWords.get(splitRoute(command.route).path) ?? []),
+        ],
+        run: close(() => navigate({ href: command.route })),
+      }),
+    ),
+    ...[
+      ...MAIN_NAV.filter(
+        (item) => navItemShown(item, navPermissions) && !placedRoutes.has(item.to),
+      ),
+      NOTIFICATIONS_NAV,
+      ...SETTINGS_NAV.filter((item) => (isAdmin || !item.adminOnly) && !placedRoutes.has(item.to)),
+      STATUS_NAV,
+    ].map(go),
+  ];
   const themeCommand = (theme: Theme, label: string, icon: LucideIcon): PaletteCommand => ({
     id: `theme:${theme}`,
     label,
@@ -299,6 +333,9 @@ export function CommandPalette({
           <CommandItem key={command.id} value={command.id} onSelect={command.run}>
             <command.icon />
             {command.label}
+            {command.hint && (
+              <span className="ml-auto truncate text-xs text-muted-foreground">{command.hint}</span>
+            )}
             {command.shortcut && <CommandShortcut>{command.shortcut}</CommandShortcut>}
           </CommandItem>
         ))}

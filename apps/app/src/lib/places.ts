@@ -120,3 +120,69 @@ export function whereIs(
   if (!best) return null;
   return { place: best.place, tab: best.tab, exact: best.exact };
 }
+
+/** One thing search can open from the menu: a place, one of its tabs, or a settings entry. */
+export interface PlaceCommand {
+  id: string;
+  label: string;
+  /** Where it is: the place a tab is in, Settings → Your business for a settings entry. */
+  hint: string | null;
+  route: string;
+  /** Words it is also found by: the names its parts had before (U16), and the place's name. */
+  keywords: string[];
+  kind: "place" | "tab" | "settings";
+  icon: string | null;
+}
+
+/**
+ * What the palette offers to open (stage 79 step 7): every place, every tab of a place of more
+ * than one, and every settings page and set-up list `places.mine` files by place, each by the
+ * names it had before. Only what the host gave this person: a coach's are the coach's places.
+ */
+export function placeCommands(answer: Pick<MyPlaces, "places" | "settings">): PlaceCommand[] {
+  const commands: PlaceCommand[] = [];
+  for (const place of answer.places) {
+    const first = place.tabs[0];
+    if (!first) continue;
+    const parts = place.tabs.flatMap((t) => t.parts.map((p) => p.label));
+    commands.push({
+      id: `place:${place.key}`,
+      label: place.label,
+      hint: null,
+      route: first.parts[0]?.route ?? "/",
+      // A place of one tab is found by its tab's names too (Inbox, Reports' Dashboards).
+      keywords:
+        place.tabs.length === 1
+          ? [...new Set([first.label, ...first.keywords, ...parts])]
+          : [place.key],
+      kind: "place",
+      icon: place.icon,
+    });
+    if (place.tabs.length < 2) continue;
+    for (const tab of place.tabs) {
+      commands.push({
+        id: `tab:${place.key}:${tab.key}`,
+        label: tab.label,
+        hint: place.label,
+        route: tab.parts[0]?.route ?? "/",
+        keywords: [...new Set([...tab.keywords, ...tab.parts.map((p) => p.label), place.label])],
+        kind: "tab",
+        icon: place.icon,
+      });
+    }
+  }
+  for (const group of answer.settings) {
+    for (const entry of group.entries) {
+      commands.push({
+        id: `settings:${entry.kind}:${entry.ref}`,
+        label: entry.kind === "packSettings" ? `${entry.label} settings` : entry.label,
+        hint: `Settings · ${group.label}`,
+        route: entry.route,
+        keywords: ["settings", "set up", group.label],
+        kind: "settings",
+        icon: "settings",
+      });
+    }
+  }
+  return commands;
+}
