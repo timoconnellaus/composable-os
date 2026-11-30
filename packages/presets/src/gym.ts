@@ -1,0 +1,219 @@
+// The gym preset (stage 79, ADR 1000): the menu of a gym or studio, as the owner agreed it on
+// 2026-11-30 (ADR 1000's table, the spec's answers and the mockups in `.kim/mockups/`). It holds
+// only screens and lists that exist; a tab the mockups drew with nothing behind it yet (Overdue in
+// Payments, Mine and Unassigned in Inbox, Reports' own pages) is stage 80's.
+import { definePreset } from "./preset.ts";
+
+/** An owner's places, in order: the admin's menu. */
+const OWNER = [
+  "today",
+  "classes",
+  "members",
+  "programs",
+  "courses",
+  "events",
+  "shop",
+  "inbox",
+  "payments",
+  "team",
+  "equipment",
+  "website",
+  "reports",
+  "settings",
+];
+
+export const gym = definePreset({
+  id: "gym",
+  label: "Gym",
+  places: [
+    {
+      key: "today",
+      label: "Today",
+      icon: "sun",
+      holds: [
+        // Today's page shows today's checklists in it (step 8).
+        { label: "Today", parts: [{ core: "today" }, { screen: "dailychecks/today" }] },
+        { core: "tasks" },
+        { core: "approvals", label: "Waiting for you" },
+        { screen: "core/desk" },
+      ],
+    },
+    {
+      key: "classes",
+      label: "Classes",
+      icon: "calendar-days",
+      holds: [
+        { list: "bookings.class", label: "Timetable" },
+        { screen: "bookings/classList" },
+        { screen: "bookings/desk", label: "Book someone in" },
+        { list: "bookings.appointment" },
+        { list: "bookings.booking" },
+        { list: "bookings.series", label: "Weekly classes" },
+      ],
+    },
+    {
+      key: "members",
+      label: "Members",
+      icon: "users",
+      holds: [
+        { core: "people", label: "Everyone" },
+        { list: "memberships.membership" },
+        { list: "memberships.pass" },
+        { label: "To review", parts: [{ core: "suggestedContacts" }, { core: "duplicates" }] },
+        { core: "activity", label: "Recent activity" },
+      ],
+    },
+    {
+      key: "programs",
+      label: "Programs",
+      icon: "dumbbell",
+      holds: [
+        { list: "programs.program" },
+        { screen: "programs/bank" },
+        { list: "programs.assignment", label: "Who has what" },
+        { screen: "programs/builder" },
+      ],
+    },
+    {
+      key: "courses",
+      label: "Courses",
+      icon: "graduation-cap",
+      holds: [
+        { list: "courses.course" },
+        { list: "courses.bundle" },
+        { list: "courses.enrolment", label: "Students" },
+      ],
+    },
+    {
+      key: "events",
+      label: "Events",
+      icon: "ticket",
+      holds: [{ list: "ticketing.event" }, { list: "ticketing.ticket" }],
+    },
+    {
+      key: "shop",
+      label: "Shop",
+      icon: "shopping-bag",
+      holds: [
+        { list: "shop.shipment", view: "toPack", label: "To send" },
+        { list: "shop.item" },
+        { list: "shop.variant", view: "stock", label: "Stock" },
+        { core: "organisations", label: "Suppliers" },
+      ],
+    },
+    { key: "inbox", label: "Inbox", icon: "inbox", holds: [{ core: "inbox" }] },
+    {
+      key: "payments",
+      label: "Payments",
+      icon: "credit-card",
+      holds: [{ core: "orders" }, { core: "subscriptions", label: "Recurring payments" }],
+    },
+    {
+      key: "team",
+      label: "Team",
+      icon: "contact",
+      holds: [
+        { screen: "rostering/roster" },
+        { screen: "rostering/timeOff" },
+        { screen: "rostering/pay" },
+        { list: "knowledge.procedure" },
+        { screen: "rostering/patterns" },
+        { screen: "rostering/qualifications" },
+        { screen: "rostering/checklists" },
+        { screen: "knowledge/readStatus" },
+        { screen: "dailychecks/history" },
+      ],
+    },
+    {
+      key: "equipment",
+      label: "Equipment",
+      icon: "wrench",
+      holds: [{ list: "equipment.item", label: "Equipment" }, { list: "equipment.fault" }],
+    },
+    {
+      key: "website",
+      label: "Website",
+      icon: "globe",
+      holds: [
+        { list: "content.post" },
+        { list: "knowledge.helppage" },
+        { list: "forms.form" },
+        { list: "forms.submission", label: "Answers" },
+      ],
+    },
+    { key: "reports", label: "Reports", icon: "chart-column", holds: [{ core: "dashboards" }] },
+    { key: "settings", label: "Settings", icon: "settings", holds: [{ core: "settings" }] },
+    // A coach's own places (ADR 1000): in no owner's menu.
+    {
+      key: "myShifts",
+      label: "My shifts",
+      icon: "calendar-clock",
+      holds: [
+        { screen: "rostering/myShifts" },
+        { screen: "rostering/offers", label: "On offer" },
+        { screen: "rostering/myTimeOff" },
+        { screen: "rostering/myCalendar" },
+      ],
+    },
+    {
+      key: "toRead",
+      label: "To read",
+      icon: "book-open",
+      holds: [
+        { screen: "knowledge/toRead" },
+        { screen: "knowledge/procedures", label: "All procedures" },
+      ],
+    },
+  ],
+  menus: {
+    admin: OWNER,
+    // Staff who are neither admin nor a pack role see the admin's menu, cut down by the gates
+    // to what they may open (the spec, "Decided by this spec").
+    member: OWNER,
+    viewer: OWNER,
+    coach: ["today", "classes", "members", "programs", "myShifts", "toRead"],
+  },
+  absorbs: { bookings: "classes", people: "members" },
+  settings: {
+    classes: {
+      packs: ["bookings"],
+      lists: [
+        "bookings.classtype",
+        "bookings.room",
+        "bookings.coach",
+        "bookings.closure",
+        "bookings.service",
+      ],
+    },
+    members: { packs: ["memberships"], lists: ["memberships.plan", "memberships.passtype"] },
+    courses: { lists: ["courses.plan", "courses.theme", "courses.progress"] },
+    events: { packs: ["ticketing"], lists: ["ticketing.tickettype"] },
+    shop: { packs: ["shop"], lists: ["shop.delivery"] },
+    team: { packs: ["rostering"], lists: ["rostering.duty", "knowledge.section"] },
+    website: { packs: ["forms"], lists: ["content.category", "knowledge.helptopic"] },
+  },
+  // The first client's twelve packs.
+  covers: [
+    "bookings",
+    "content",
+    "courses",
+    "dailychecks",
+    "equipment",
+    "forms",
+    "knowledge",
+    "memberships",
+    "programs",
+    "rostering",
+    "shop",
+    "ticketing",
+  ],
+  leaves: [
+    // The bank screen is the way in to exercises, the roster to duty shifts, Patterns to duty
+    // series, a person's training to logged sets.
+    "programs.exercise",
+    "programs.log",
+    "rostering.shift",
+    "rostering.dutyseries",
+  ],
+  recordTabs: {},
+});
