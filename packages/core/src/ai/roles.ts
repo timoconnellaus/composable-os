@@ -272,6 +272,13 @@ export interface CatalogueModel {
   cacheLifetimeSeconds?: number;
   /** Speech models (ADR 0351): their own price unit. */
   speechPrice?: SpeechPrice;
+  /**
+   * A Workers AI reasoning model's `reasoning_effort` for each `params.thinking` (ADR 1003): the
+   * value for thinking off and for each level. Thinking on (`true`) sends nothing, so the model's
+   * own default applies. Only catalogued Workers AI models with this map get a reasoning switch;
+   * the others ignore `params.thinking`, as before.
+   */
+  reasoningEffort?: { off: string } & Record<ThinkingLevel, string>;
   note?: string;
 }
 
@@ -379,6 +386,31 @@ export const MODEL_CATALOGUE: readonly CatalogueModel[] = [
     label: "Gemma 4 26B",
     capabilities: chat(256_000, { toolUse: true, jsonSchema: true, vision: true }),
     price: { input: 0.1, output: 0.3 },
+  },
+  // DeepSeek V4.1 Flash hosted by Cloudflare (ADR 1003): no third-party key, the `AI` binding or
+  // Workers AI's REST endpoint. From the model page and its JSON schemas
+  // (https://developers.cloudflare.com/workers-ai/models/deepseek-v4.1-flash-1017/, read
+  // 2026-12-01), NOT probed (no account was used): a 1,048,576-token context; function calling;
+  // vision (image_url parts); `response_format` json_object and json_schema; `reasoning_effort`
+  // none | low | high (default) | max; paid access only (the Workers Paid plan or prepaid AI
+  // Gateway credits). The page states no maximum output, no reasoning field in the reply (only
+  // `usage.completion_tokens_details.reasoning_tokens`) and no rule for passing reasoning back
+  // between tool-call turns, and it also lists `chat_template_kwargs.enable_thinking` (default
+  // false) without saying how it combines with `reasoning_effort`. To probe on staging before
+  // relying on it: json_schema, thinking with multi-turn tool calls, image input by data URI,
+  // and whether `reasoning_effort: "none"` alone turns thinking off. It replaces
+  // `@cf/deepseek-ai/deepseek-v4-flash-0731`, deprecated 2026-11-20, which is not catalogued.
+  {
+    provider: "workers-ai",
+    model: "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+    label: "DeepSeek V4.1 Flash (Workers AI)",
+    capabilities: chat(1_048_576, { toolUse: true, jsonSchema: true, vision: true }),
+    // The model page's unit prices (also the pricing page, modified 2026-11-18).
+    price: { input: 0.3, cachedInput: 0.006, output: 1.2 },
+    // Thinking off is `none`; our levels map onto the model's (it has no `medium`, which the page
+    // says maps to `high`). `max` is never sent: no level of ours asks for it.
+    reasoningEffort: { off: "none", low: "low", medium: "high", high: "high" },
+    note: "Needs the Workers Paid plan (or prepaid AI Gateway credits). Thinks by default (reasoning_effort high). From Cloudflare's model page; not yet probed.",
   },
   {
     provider: "workers-ai",
@@ -579,7 +611,8 @@ export interface ModelParams {
    * Reasoning models (ADR 0351): false asks the provider to skip thinking (DeepSeek:
    * `thinking: {"type":"disabled"}`), true turns it on, and a level also says how much
    * (`reasoning_effort` on OpenAI-compatible providers). Unset keeps the provider's default.
-   * Providers without such a switch ignore it, including the Workers AI fallbacks.
+   * Providers without such a switch ignore it, as do Workers AI models without a
+   * `reasoningEffort` map in the catalogue (ADR 1003: those with one get `reasoning_effort`).
    */
   thinking?: Thinking;
 }
@@ -994,6 +1027,22 @@ function onDeepSeekFlash(role: ModelRole, params: ModelParams): Partial<RoleConf
   };
 }
 
+/**
+ * A role on DeepSeek V4.1 Flash hosted by Workers AI (ADR 1003), falling back to the role's
+ * shipped Workers AI model. No third-party key and no gateway are needed.
+ */
+function onWorkersDeepSeekFlash(role: ModelRole, params: ModelParams): Partial<RoleConfig> {
+  return {
+    provider: "workers-ai",
+    model: WORKERS_DEEPSEEK_FLASH,
+    params,
+    fallback: { provider: "workers-ai", model: SHIPPED_ROLES[role].model },
+  };
+}
+
+/** The Workers AI model id of DeepSeek V4.1 Flash (ADR 1003). */
+export const WORKERS_DEEPSEEK_FLASH = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
+
 export interface RolePreset {
   description: string;
   roles: RoleLayer;
@@ -1024,6 +1073,58 @@ export const ROLE_PRESETS: Record<string, RolePreset> = {
       vision: onDeepSeekFlash("vision", { maxTokens: 800, temperature: 0.1, thinking: false }),
       review: onDeepSeekFlash("review", { maxTokens: 4000, temperature: 0 }),
       "dictation.cleanup": onDeepSeekFlash("dictation.cleanup", {
+        maxTokens: 1000,
+        temperature: 0,
+        thinking: false,
+      }),
+    },
+  },
+  // `workers-deepseek-flash` (ADR 1003): the same model as `deepseek-flash`, but hosted by Cloudflare
+  // and reached through the deployment's own `AI` binding (or Workers AI's REST endpoint through its
+  // gateway), so it needs no DeepSeek key, no BYOK and no third-party provider. A different name, so
+  // a deployment that chose `deepseek-flash` (DeepSeek's own platform) never changes under it.
+  // The params are `deepseek-flash`'s, except:
+  // - `review` is not set, so the policy adjudicator stays on its shipped model (gpt-oss 120B): ADR
+  //   0031 wants it on a different model from the assistant's (`reviewIndependence`);
+  // - `embed` stays on Workers AI (bge-small, 384 dims) and voice on AssemblyAI, as there.
+  "workers-deepseek-flash": {
+    description:
+      "DeepSeek V4.1 Flash on Workers AI (no third-party key) for every text role but review, each with its Workers AI default as the fallback; review keeps its own model, embed stays on Workers AI and voice on AssemblyAI. Needs the Workers Paid plan",
+    roles: {
+      build: onWorkersDeepSeekFlash("build", {
+        maxTokens: 1200,
+        temperature: 0.1,
+        thinking: false,
+      }),
+      "assistant.core": onWorkersDeepSeekFlash("assistant.core", {
+        maxTokens: 8000,
+        temperature: 0.2,
+      }),
+      "assistant.subagent": onWorkersDeepSeekFlash("assistant.subagent", {
+        maxTokens: 8000,
+        temperature: 0.2,
+      }),
+      summarise: onWorkersDeepSeekFlash("summarise", {
+        maxTokens: 500,
+        temperature: 0.2,
+        thinking: false,
+      }),
+      extract: onWorkersDeepSeekFlash("extract", {
+        maxTokens: 512,
+        temperature: 0,
+        thinking: false,
+      }),
+      classify: onWorkersDeepSeekFlash("classify", {
+        maxTokens: 64,
+        temperature: 0,
+        thinking: false,
+      }),
+      vision: onWorkersDeepSeekFlash("vision", {
+        maxTokens: 800,
+        temperature: 0.1,
+        thinking: false,
+      }),
+      "dictation.cleanup": onWorkersDeepSeekFlash("dictation.cleanup", {
         maxTokens: 1000,
         temperature: 0,
         thinking: false,

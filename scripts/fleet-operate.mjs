@@ -51,6 +51,12 @@ const ENV = process.env;
 export const THROWAWAY = "cosstg";
 
 const LOCATIONS = ["oc", "apac", "wnam", "enam", "weur", "eeur"];
+/**
+ * What `model_roles` may be (ADR 1003): nothing given, the shipped defaults, or a preset of the
+ * registry (packages/core/src/ai/roles.ts, ROLE_PRESETS) that needs no provider key, since a run
+ * cannot store one. Never JSON or a file. The test checks each is a preset.
+ */
+export const MODEL_ROLE_CHOICES = ["as-installed", "default", "workers-deepseek-flash"];
 const HOSTNAME = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/;
 const VERSION = /^\d{1,4}\.\d{1,4}\.\d{1,4}(?:-beta\.\d{1,4})?$/;
 const CLIENT = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
@@ -234,6 +240,7 @@ export function readInputs(
     zone: words(env.OP_ZONE).toLowerCase(),
     location: words(env.OP_LOCATION),
     ai: words(env.OP_AI) || "as-installed",
+    modelRoles: words(env.OP_MODEL_ROLES) || "as-installed",
     settings: [],
     hostname: words(env.OP_HOSTNAME).toLowerCase(),
     senderDomain: words(env.OP_SENDER_DOMAIN).toLowerCase(),
@@ -323,6 +330,17 @@ export function readInputs(
     fail(`location is not taken by ${i.command}`);
   }
   if (!["on", "off", "as-installed"].includes(i.ai)) fail("ai is on, off or as-installed");
+  // A preset's name only (ADR 1003), never JSON or a file: what every client's AI runs on is a
+  // reviewed list, here and in the workflow's options.
+  if (!MODEL_ROLE_CHOICES.includes(i.modelRoles)) {
+    fail(`model_roles is one of ${MODEL_ROLE_CHOICES.join(", ")}`);
+  }
+  if (i.modelRoles !== "as-installed" && !["fleet-install", "fleet-upgrade"].includes(i.command)) {
+    fail(`model_roles is not taken by ${i.command}`);
+  }
+  if (i.ai === "off" && !["as-installed", "default"].includes(i.modelRoles)) {
+    fail("model_roles needs AI on: ai is off");
+  }
   // As long as a hostname can be, or a client's id and a setting's name.
   if (i.confirm && !/^[A-Za-z0-9._:-]{1,300}$/.test(i.confirm)) fail("confirm is not valid");
   for (const pair of words(env.OP_SETTINGS).split(/\s+/).filter(Boolean)) {
@@ -424,7 +442,9 @@ export function plan(i) {
       "--version",
       i.version,
       // At a first install only: a re-run that names it is refused, so as-installed passes none.
+      // On a re-run only on: AI is turned on then, never off (ADR 1003).
       ...(i.ai === "as-installed" ? [] : ["--ai", i.ai]),
+      ...(i.modelRoles === "as-installed" ? [] : ["--model-roles", i.modelRoles]),
       ...(i.location ? ["--location", i.location] : []),
       ...(i.zone ? ["--zone", i.zone] : []),
       // The operator's Stream account: all five or none (the token and key by file).
@@ -443,7 +463,15 @@ export function plan(i) {
           ]
         : []),
     ],
-    "fleet-upgrade": () => ["fleet", "upgrade", "--keys-file", KEYS, "--version", i.version],
+    "fleet-upgrade": () => [
+      "fleet",
+      "upgrade",
+      "--keys-file",
+      KEYS,
+      "--version",
+      i.version,
+      ...(i.modelRoles === "as-installed" ? [] : ["--model-roles", i.modelRoles]),
+    ],
     "client-list": () => ["client", "list"],
     "client-add": () => [
       "client",
@@ -890,6 +918,19 @@ export function streamTogether(i, token, jwk) {
   }
 }
 
+/**
+ * Which preset a deployment's vars hold in AI_MODEL_ROLES, for the plan: `default` when none, the
+ * preset whose value it is, or `custom`. `presets` is each preset's name and value.
+ */
+export function recordedModelRoles(vars, presets) {
+  const values = Object.values(vars ?? {})
+    .map((worker) => worker?.AI_MODEL_ROLES)
+    .filter(Boolean);
+  if (!values.length) return "default";
+  const found = Object.entries(presets).find(([, value]) => value === values[0]);
+  return found ? found[0] : "custom";
+}
+
 /** What is installed where an install would go, in a line, and what cos would do with it. */
 export function describeRecorded(recorded, i) {
   if (!recorded) return `No ${i.env} fleet exists yet: this is its first install.`;
@@ -900,7 +941,11 @@ export function describeRecorded(recorded, i) {
     recorded.version === i.version &&
     recorded.domain === i.domain &&
     recorded.callback === i.callback;
-  return `The ${i.env} fleet exists: version ${recorded.version}, domain ${recorded.domain}, callback hostname ${recorded.callback}. ${same ? "These inputs name it as it is: a re-run, to finish an install that stopped." : "These inputs differ from it: cos refuses (an upgrade is fleet-upgrade)."}`;
+  const ai =
+    recorded.ai === undefined
+      ? ""
+      : ` AI is ${recorded.ai ? "on" : "off"}${recorded.ai && recorded.modelRoles !== undefined ? `, model roles ${recorded.modelRoles}` : ""}.${i.ai === "on" && !recorded.ai ? " This run turns it on." : ""}`;
+  return `The ${i.env} fleet exists: version ${recorded.version}, domain ${recorded.domain}, callback hostname ${recorded.callback}.${ai} ${same ? "These inputs name it as it is: a re-run, to finish an install that stopped." : "These inputs differ from it: cos refuses (an upgrade is fleet-upgrade)."}`;
 }
 
 /**
@@ -1021,6 +1066,10 @@ async function main(argv) {
     return 2;
   }
   const productsModule = await import("../products/index.ts");
+  const presetValues = async () => {
+    const { ROLE_PRESETS, modelRolesVar } = await import("../packages/core/src/ai/roles.ts");
+    return Object.fromEntries(Object.keys(ROLE_PRESETS).map((n) => [n, modelRolesVar(n)]));
+  };
   const { CloudflareClient } = await import("../packages/release/src/cloudflare.ts");
   const { locateDeployment } = await import("../packages/release/src/operator.ts");
   const cli = join(ROOT, "packages/create-composable-os/dist/cli.js");
@@ -1071,6 +1120,8 @@ async function main(argv) {
               version: found.state.version,
               domain: fleet.domain,
               callback: fleet.callbackHostname,
+              ai: found.state.ai !== false,
+              modelRoles: recordedModelRoles(found.state.vars, await presetValues()),
             }
           : { fleet: false };
       },

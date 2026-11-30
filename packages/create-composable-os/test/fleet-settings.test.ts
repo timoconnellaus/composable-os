@@ -176,7 +176,7 @@ describe("cos client setting (G4)", () => {
       ["IDENTITY_PROVIDER", /who every staff account is/],
       ["COS_FIRST_ADMIN", /first-admin/],
       ["COS_ORG_EXTENSIONS", /deploy/],
-      ["AI_PROVIDERS", /first install/],
+      ["AI_PROVIDERS", /the fleet's, for every client/],
       ["NOT_A_SETTING", /not a client setting/],
     ] as const) {
       await expect(set(name, "x"), name).rejects.toThrow(why);
@@ -293,7 +293,7 @@ describe("COS_PACKS (G4)", () => {
     for (const [name, value, why] of [
       ["AUTH_ALLOW_SIGNUP", "true", /never on a fleet/],
       ["IDENTITY_PROVIDER", "cloudflare-access", /who every staff account is/],
-      ["AI_MODEL_ROLES", "{}", /first install/],
+      ["AI_MODEL_ROLES", "{}", /the fleet's, for every client/],
       ["APPROVAL_FLOOR", '{"*":{}}', /policy/],
     ] as const) {
       expect(addSettingsProblems({ [name]: value }, release)[0], name).toMatch(why);

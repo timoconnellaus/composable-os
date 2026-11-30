@@ -532,9 +532,9 @@ export const NOT_OPERATOR_SETTINGS: Readonly<Record<string, string>> = {
   COS_ORG_EXTENSIONS:
     "the hash of the client's own extensions is written by its repository's deploy",
   AI_MODEL_ROLES:
-    "AI on a fleet is the fleet's choice at its first install (per-client AI waits for usage)",
+    "AI on a fleet is the fleet's, for every client (cos fleet install --ai on, --model-roles; ADR 1003): per-client AI waits for usage",
   AI_PROVIDERS:
-    "AI on a fleet is the fleet's choice at its first install (per-client AI waits for usage)",
+    "AI on a fleet is the fleet's, for every client (cos fleet install --ai on, --model-roles; ADR 1003): per-client AI waits for usage",
   COS_FIRST_ADMIN: "written by cos client add --admin and cos client first-admin",
 };
 
