@@ -5,6 +5,7 @@
 // longer to erase someone, or change how far ahead a customer's "Needs your attention" looks
 // (stage 48, ADR 0711).
 import { z } from "zod";
+import { loadHostMailSender } from "../customers/host-mail.ts";
 import { findPlanOnSale, forgetPlanOnSale, hasPlanOnSale } from "../customers/plan-on-sale.ts";
 import {
   ACCOUNT_ATTENTION_DAYS_SETTING,
@@ -61,7 +62,8 @@ const emailConnectionId = z
   .describe(
     "The org email-send connection (con_…) the host's mail goes out from: customer and staff " +
       "sign-in codes, invite notices and a declined erase request. The host sends it itself, as " +
-      "no staff member. Null: nobody can sign in by code, and is told sign-in is not set up.",
+      "no staff member. Null: on a host of many clients, the host's built-in mail (hostMail) " +
+      "when it has one; otherwise nobody can sign in by code, and is told sign-in is not set up.",
   );
 const customerSettings = z.object({
   signup,
@@ -74,9 +76,33 @@ const customerSettings = z.object({
 const signInMail = z.object({
   kind: z.object({ tag: z.string(), label: z.string() }).nullable(),
   autoApproved: z.boolean(),
+  byHost: z
+    .boolean()
+    .describe(
+      "True when the sign-in kind applies without review only by the host's default: its " +
+        "built-in mail, whose switch no admin has set (ADR 0991)",
+    ),
   ready: z.boolean(),
   problem: z.string().nullable(),
 });
+/** The host's built-in mail on a host of many clients (ADR 0991); null on any other host. */
+const hostMail = z
+  .object({
+    address: z
+      .string()
+      .nullable()
+      .describe("The sender, no-reply@ a domain the host verified; null while there is none"),
+    problem: z.string().nullable().describe("Why there is no sender yet"),
+    inUse: z
+      .boolean()
+      .describe("Whether the host's mail goes out from it now (no other connection chosen)"),
+  })
+  .nullable()
+  .describe(
+    "The host's built-in mail on a host of many clients: set up by the host from the sender " +
+      "domain it verified for this business, used while no emailConnectionId is chosen. It has " +
+      "no inbox: nobody reads replies to it. Null on any other host.",
+  );
 
 async function load(ctx: HandlerContext) {
   return {
@@ -95,11 +121,13 @@ export const customerSettingsGet = defineOperation({
     "whether anyone starting a subscription may sign in too (and whether a plan is on sale), " +
     "how many days staff have to action a deleted account's erase request, how many days ahead " +
     "a customer's Needs your attention looks, which email " +
-    "connection the host's mail goes out from, and whether sign-in codes go out through it " +
-    "now (signInMail: not until an admin lets its sign-in kind apply without review). Read-only.",
+    "connection the host's mail goes out from (or, on a host of many clients, its built-in " +
+    "no-reply mail, hostMail), and whether sign-in codes go out through it now (signInMail: " +
+    "not until its sign-in kind applies without review). Read-only.",
   input: z.object({}),
   output: customerSettings.extend({
     signInMail,
+    hostMail,
     planOnSale: z
       .boolean()
       .describe(
@@ -111,9 +139,18 @@ export const customerSettingsGet = defineOperation({
   risk: "read",
   mcp: { idempotent: true },
   async handler(_input, ctx) {
+    const settings = await load(ctx);
+    const builtIn = await loadHostMailSender(ctx.integrations);
     return {
-      ...(await load(ctx)),
-      signInMail: await signInMailState(ctx.db, ctx.floor),
+      ...settings,
+      signInMail: await signInMailState(ctx.db, ctx.floor, builtIn),
+      hostMail: builtIn
+        ? {
+            address: builtIn.address,
+            problem: builtIn.problem,
+            inUse: settings.emailConnectionId === null && builtIn.address !== null,
+          }
+        : null,
       planOnSale: await hasPlanOnSale(ctx.db, ctx.now),
     };
   },

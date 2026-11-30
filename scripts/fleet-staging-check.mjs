@@ -995,10 +995,12 @@ async function staffOp(ctx, hostname, cookie, name, input = {}) {
   const text = answer.response ? await answer.response.text() : "";
   let code = null;
   let installing = false;
+  let data = null;
   try {
     const body = JSON.parse(text);
     code = body?.error?.code ?? body?.code ?? null;
     installing = body?.error?.details?.installing === true;
+    data = body?.data ?? null;
   } catch {
     code = null;
   }
@@ -1016,9 +1018,34 @@ async function staffOp(ctx, hostname, cookie, name, input = {}) {
     status: answer.status,
     code,
     installing,
+    data,
     said: saidTimed(answer),
     ms: answer.ms,
     repeat,
+  };
+}
+
+/**
+ * Asks `id`'s customer.settings.get, as its admin, until its `hostMail` (ADR 0991) passes `ok`,
+ * up to HOST_MAIL_BOUND_MS: a running host reads a registry change at its next check.
+ */
+export const HOST_MAIL_BOUND_MS = 60_000;
+export const HOST_MAIL_POLL_MS = 5000;
+export async function hostMailUntil(ctx, id, ok) {
+  const tries = Math.ceil(HOST_MAIL_BOUND_MS / HOST_MAIL_POLL_MS) + 1;
+  let last = null;
+  let hostMail;
+  for (let n = 1; n <= tries; n += 1) {
+    last = await staffOp(ctx, ctx.hosts.staff[id], ctx.staff[id].cookie, "customer.settings.get");
+    hostMail = last.status === 200 ? (last.data?.hostMail ?? null) : undefined;
+    if (hostMail !== undefined && ok(hostMail)) {
+      return { ok: true, said: `after ${((n - 1) * HOST_MAIL_POLL_MS) / 1000} s` };
+    }
+    if (n < tries) await ctx.sleep(HOST_MAIL_POLL_MS);
+  }
+  return {
+    ok: false,
+    said: `still not after ${HOST_MAIL_BOUND_MS / 1000} s: customer.settings.get last answered ${last?.said}, hostMail ${JSON.stringify(hostMail ?? null)}`,
   };
 }
 
@@ -2105,15 +2132,25 @@ export function checkSteps() {
     },
     {
       id: "sender",
-      needs: ["add"],
-      name: "4. cos client sender add, verify, unverify",
+      needs: ["add", "requests"],
+      name: "4. cos client sender add, verify, unverify: the host's built-in mail follows",
       async run(ctx) {
+        const notes = [];
         await must(ctx, ["client", "sender", "add", a, ctx.hosts.sender, "--yes"]);
         await must(ctx, ["client", "sender", "verify", a, ctx.hosts.sender, "--yes"]);
+        // ADR 0991: once verified, the client's host mail is no-reply@ the domain, with nothing
+        // set up in the app; the admin's settings say so within the registry check.
+        const address = `no-reply@${ctx.hosts.sender}`;
+        const on = await hostMailUntil(ctx, a, (m) => m?.address === address);
+        if (!on.ok) fail(`${a}'s host's mail did not become ${address} once verified (${on.said})`);
+        notes.push(
+          `${a}'s settings show its host's mail from ${address} once verified (${on.said})`,
+        );
         await must(ctx, ["client", "sender", "unverify", a, ctx.hosts.sender, "--yes"]);
-        return {
-          note: `${ctx.hosts.sender} added to ${a} unverified, verified, then unverified again`,
-        };
+        const off = await hostMailUntil(ctx, a, (m) => m !== null && m?.address === null);
+        if (!off.ok) fail(`${a}'s host's mail was not taken away once unverified (${off.said})`);
+        notes.push(`and none once unverified again (${off.said})`);
+        return { note: notes.join("; ") };
       },
     },
     {
@@ -2132,12 +2169,12 @@ export function checkSteps() {
       id: "send",
       name: "4b. A send (refused unverified, or real)",
       async run(ctx) {
-        // `cos fleet install` installs the email-send gatekeeper (step 4a), but a real send needs
-        // a domain onboarded to Email Sending in this account and a client's admin to connect it in
-        // the app (docs/deploying.md, "A host of many clients"): not automated here.
+        // `cos fleet install` installs the email-send gatekeeper (step 4a) and step 4 checks the
+        // host's built-in mail follows the verified domain (ADR 0991), but a real send needs a
+        // domain onboarded to Email Sending in this account: not automated here.
         return {
           status: "not checked",
-          note: `the gatekeeper is checked in step 4a; a real send needs a domain onboarded to Email Sending and the client's in-app set-up, which this check does not do; ${ctx.sendingDomain ? `the sending domain ${ctx.sendingDomain} was given and not used` : "no sending domain was given"}`,
+          note: `the gatekeeper is checked in step 4a and the host's built-in mail in step 4; a real send needs a domain onboarded to Email Sending, which this check does not do; ${ctx.sendingDomain ? `the sending domain ${ctx.sendingDomain} was given and not used` : "no sending domain was given"}`,
         };
       },
     },

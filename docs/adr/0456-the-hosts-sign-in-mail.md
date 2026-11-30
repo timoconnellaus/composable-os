@@ -102,3 +102,13 @@ code sent to a new sign-in address ("Confirm your new … sign-in address", six 
 and the notice to the old address ("Your … sign-in address was changed", the new address only as
 `<first character>•••@<domain>`). The rest of the rule is unchanged: only the host's sign-in queue,
 only the exact words, one recipient, plain text.
+
+## Amended 2026-11-30 (ADR 0991: the host's built-in mail)
+On a host of many clients, through the host's built-in mail (`no-reply@` a sender domain the
+operator verified for the client, the integration host `con_host_mail`), the operator's
+verification stands for the sign-in kind's switch until a human admin sets it either way
+(`signInKindApplies`: on while the kind's row has no `updated_by`). Only the integration host's
+sign-in queue on that object says so (`hostSignInDefault`), only for the kind the gatekeeper gave
+its fixed templates; the approval policy and the floor decide as before, and an admin's off is
+obeyed. Everywhere else, and on any single-client deployment, the kind stays a human admin's to
+turn on, as decided here.

@@ -39,6 +39,7 @@ import { type HandlerContext, recordHostChange } from "../operation.ts";
 import { erasedAddresses } from "../sync/ingest.ts";
 import { normaliseCustomerEmail } from "./accounts.ts";
 import { customerCodeTarget } from "./code-email.ts";
+import { hostMailSenderInUse } from "./host-mail.ts";
 import { mailboxKey } from "./limits.ts";
 import { signInMailCall, signInMailState } from "./sign-in-mail.ts";
 
@@ -167,11 +168,12 @@ async function sendHostMail(
   if (!ctx.integrations?.callAsHost) {
     throw new ConfigError("The host's mail is not reachable here (no integration host)");
   }
-  const state = await signInMailState(ctx.db, ctx.floor);
+  const builtIn = await hostMailSenderInUse(ctx.db, ctx.integrations);
+  const state = await signInMailState(ctx.db, ctx.floor, builtIn);
   if (!state.ready) {
     throw new ConfigError(`Changing a sign-in address is not set up here: ${state.problem}`);
   }
-  const target = await customerCodeTarget(ctx.db);
+  const target = await customerCodeTarget(ctx.db, builtIn);
   if ("problem" in target) {
     throw new ConfigError(`Changing a sign-in address is not set up here: ${target.problem}`);
   }

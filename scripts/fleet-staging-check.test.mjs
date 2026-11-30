@@ -23,6 +23,9 @@ import {
   explainFailure,
   exportFacts,
   FIRST_OP_BOUND_MS,
+  HOST_MAIL_BOUND_MS,
+  HOST_MAIL_POLL_MS,
+  hostMailUntil,
   hostnamesOf,
   inventory,
   owned,
@@ -1409,6 +1412,44 @@ test("the requests step: B's password at A must be the wrong-password answer, no
     assert.equal(cancelled, repeat === 200 ? 1 : 0);
     assert.ok(slept.includes(5000));
   }
+});
+
+test("the sender step: the host's built-in mail follows the verified domain within HOST_MAIL_BOUND_MS (ADR 0991)", async () => {
+  /** A fetch whose customer.settings.get answers `answers[n]` (the last one after). */
+  const ctxWith = (answers) => {
+    let asked = 0;
+    const slept = [];
+    const ctx = {
+      ...stepCtx({ answer: () => ({ code: 0, out: "", ms: 1 }) }),
+      fetch: async (url) => {
+        if (url.endsWith("/api/v1/op/customer.settings.get")) {
+          const hostMail = answers[Math.min(asked, answers.length - 1)];
+          asked += 1;
+          return new Response(JSON.stringify({ data: { hostMail } }), { status: 200 });
+        }
+        return new Response("{}", { status: 200 });
+      },
+      sleep: async (ms) => {
+        slept.push(ms);
+      },
+    };
+    ctx.staff[CLIENTS.a] = { cookie: "c" };
+    return { ctx, asked: () => asked, slept };
+  };
+  const address = "no-reply@cosstg-123-mail.example";
+  const later = ctxWith([
+    { address: null, problem: "not yet", inUse: false },
+    { address, problem: null, inUse: true },
+  ]);
+  const on = await hostMailUntil(later.ctx, CLIENTS.a, (m) => m?.address === address);
+  assert.deepEqual(on, { ok: true, said: "after 5 s" });
+  assert.deepEqual(later.slept, [HOST_MAIL_POLL_MS]);
+
+  const never = ctxWith([{ address: null, problem: "not yet", inUse: false }]);
+  const off = await hostMailUntil(never.ctx, CLIENTS.a, (m) => m?.address === address);
+  assert.equal(off.ok, false);
+  assert.match(off.said, /still not after 60 s: customer\.settings\.get last answered 200/);
+  assert.equal(never.asked(), HOST_MAIL_BOUND_MS / HOST_MAIL_POLL_MS + 1);
 });
 
 test("a client's packs must answer within PACKS_BOUND_MS: at once, after 503s still installing, or never (issue #558)", async () => {

@@ -1371,14 +1371,19 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
      `hello@mail.gym.example`; register `mail.gym.example` itself for that.
   2. The operator runs `cos client sender add <id> <domain>`, then `cos client sender verify <id>
      <domain>`.
-  3. The client's human admin, in the app: Settings → Integrations, turn on email sending and
-     create the org connection; bind a sender address on the verified domain (`hello@<domain>`);
-     then Settings → Users, choose that connection as "The host's mail" and turn on "Send sign-in
-     codes without review". This needs the Balanced approval policy and an `APPROVAL_FLOOR` that
-     does not review the host's sends ("Customer sign-in" above).
 
-  Until all three are done, a sign-in code request answers 503 `sign_in_not_set_up` and no code is
-  made. A client sends only from its own verified domains, never another client's or the fleet's
+  That is all (ADR 0991): within 10 seconds the client's host sends its own mail from
+  **`no-reply@<domain>`**, its built-in mail, with no connection for its admin to set up. Its
+  sign-in codes go out at once, under the Balanced approval policy and an `APPROVAL_FLOOR` that
+  does not review automations' outbound sends ("Customer sign-in" above). Everything else it sends
+  from there (staff and practitioner invites, a declined erase request) waits for a person's
+  approval each time, as the host's ordinary mail does. Nobody can
+  reply to `no-reply@`; Settings → Users says so. A client wanting an address of its own (one that
+  takes replies) connects Email sending with a sender on its verified domain and chooses it as "The
+  host's mail" on Settings → Users; it then turns on "Send sign-in codes without review" for that
+  connection itself. Its admin can turn sign-in codes without review off on the built-in mail too.
+  Until a domain is verified, a sign-in code request answers 503 `sign_in_not_set_up` and no code
+  is made. A client sends only from its own verified domains, never another client's or the fleet's
   own. A pause, an unverify or a removal reaches a running host within 10 seconds (its registry
   check, `REGISTRY_REFRESH_MS`); from then nothing is sent for that client while it is paused (a
   send queued before may still be approved once it is resumed), and nothing ever after it is

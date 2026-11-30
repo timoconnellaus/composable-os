@@ -4,6 +4,7 @@
 // binding. Integration operations receive it through the invocation context, so packages/core
 // never imports the runtime or the gatekeeper interface.
 import type { Stoppable } from "../contact/senders.ts";
+import type { HostMailSender } from "../customers/host-mail.ts";
 import type { PendingApproval } from "../errors.ts";
 import type { Actor, Origin, Permission, Role } from "../principals.ts";
 
@@ -172,6 +173,14 @@ export interface IntegrationRuntime {
     purpose: "orders" | "sign-in" | "agreements" | "accounting" | "phone-check";
     origin?: "system.customer-mail" | "system.staff-mail";
   }): Promise<IntegrationCallResult>;
+  /**
+   * The host's built-in mail on a host of many clients (ADR 0991): kept by the runner from the
+   * client's own verified sender domains (`no-reply@<domain>`, the integration host object
+   * `con_host_mail`), made or bound anew as they change, and returned as it is now. Null on
+   * a single-client deployment. Platform code only: no operation input reaches it. Optional: a
+   * runtime without it has no built-in mail.
+   */
+  hostMail?(): Promise<HostMailSender | null>;
   /**
    * Sends one email row of core_routine_mail through `connectionId` (ADR 0670): a host kind's
    * routine message, asked for by host code. The integration host claims the row and sends its

@@ -572,3 +572,10 @@ domain the check refuses the origin, so the write fails closed rather than skipp
   install on, with no switch of the client's admin; what they show is the pack's records under its
   own visibility rules, of which a newly installed pack has none until staff make them. Its
   routine email stays off until the admin turns it on.
+
+## Amended 2026-11-30 (ADR 0991)
+"The first admin (G5)" says a new client's sender domain and its "host's mail" connection are set
+up in the app by its admin. Since ADR 0991 only the first is the operator's (`cos client sender add`
+and `verify`, as before) and the second is gone: the client's host then sends its sign-in codes,
+invites and other host mail from a built-in `no-reply@<domain>` with no admin step. The first admin
+still signs in by the setup link, which needs no mail.

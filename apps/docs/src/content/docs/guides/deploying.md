@@ -56,17 +56,22 @@ the steps are in [docs/deploying.md](https://github.com/timoconnellaus/composabl
   `resume`, `secret`, `export`, `import` and `remove` follow it through its life.
 - **Email.** Every fleet gets the email-send gatekeeper from `cos fleet install`, kept by each
   upgrade; it is the only gatekeeper on a fleet. It needs no secret: it sends through Cloudflare
-  Email Service in the fleet's own account. A client's sign-in mail takes three steps:
+  Email Service in the fleet's own account. A client's sign-in mail takes two steps, both the
+  operator's:
   1. The operator onboards the client's domain to Email Sending in that account, with every record
      valid. The domain must be exactly the From address's domain: `gym.example` does not cover
      `hello@mail.gym.example`.
   2. The operator runs `cos client sender add <id> <domain>`, then `cos client sender verify <id>
      <domain>`.
-  3. The client's admin, in the app: on Settings → Integrations, turns on email sending and creates
-     the connection, and binds a sender address on that domain; on Settings → Users, chooses it as
-     "The host's mail" and turns on "Send sign-in codes without review".
 
-  Until then a sign-in code request answers 503 `sign_in_not_set_up`. A client sends only from its
+  Then the client's host sends its own mail from `no-reply@<domain>`, its built-in mail, with no
+  connection for the client's admin to set up; nobody can reply to it. Its sign-in codes go out at
+  once (under the Balanced approval policy, where the deployment's approval floor allows); its
+  invites and a declined erase request wait for a person's approval each time. A client that wants an address of its own connects Email sending, binds a sender on
+  that domain and chooses it as "The host's mail" on Settings → Users
+  ([ADR 0991](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0991-the-hosts-built-in-mail-on-a-host-of-many-clients.md)).
+
+  Until a domain is verified a sign-in code request answers 503 `sign_in_not_set_up`. A client sends only from its
   own verified domains: never from another client's, the fleet's own or an unverified one. A pause,
   an unverify or a removal takes effect within 10 seconds; nothing is sent while a client is
   paused, and nothing after it is removed

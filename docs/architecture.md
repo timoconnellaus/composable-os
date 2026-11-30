@@ -272,7 +272,11 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
   the deployment's account), and only the verified ones reach its environment
   (`COS_SENDER_DOMAINS`). The client's integration host passes them to the email-send gatekeeper
   with every bind, send and apply; with `SENDER_DOMAINS_PER_CLIENT` set the gatekeeper never reads
-  `ALLOWED_SENDER_DOMAINS` and refuses any sender off them. A fleet's gatekeepers are a fixed
+  `ALLOWED_SENDER_DOMAINS` and refuses any sender off them. A client with a verified domain has the
+  host's **built-in mail** (ADR 0991): the runner keeps `no-reply@<domain>` bound in the client's
+  integration host object `con_host_mail` (no connection row, so nothing but host code reaches it)
+  and the host's mail goes from it while no admin has chosen a connection; its sign-in codes apply
+  without review until a human admin sets that switch. A fleet's gatekeepers are a fixed
   list, today email sending alone, installed by `cos fleet install` and kept by `cos fleet upgrade`
   (ADR 0618, "A fleet's gatekeepers"); it needs no secret, only each client's domain onboarded.
 
@@ -825,7 +829,7 @@ emails to that address (Better Auth's email OTP plugin, two of its routes served
 made in one insert with what the invite says, and an invite never applies to an account that
 exists. Under Cloudflare Access, Access decides who gets in and the invite is accepted on the
 person's first request. The host sends staff mail itself, on the one connection chosen for the
-host's mail. A code goes only to a verified address; a staff member confirms their own (the first
+host's mail (on a host of many clients, with none chosen, its built-in `no-reply@` mail, ADR 0991). A code goes only to a verified address; a staff member confirms their own (the first
 admin's password sign-up leaves it unconfirmed) with a code sent to it (`user.confirmEmail`,
 ADR 0457). A native app's or a command-line tool's browser sign-in (`/native/staff-sign-in`) shows
 a confirm page and hands its code over only on the confirmed, same-origin POST. Deactivating an

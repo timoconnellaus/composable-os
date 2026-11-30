@@ -119,6 +119,11 @@ export interface QueueHost {
   ownerUserId: string;
   facetKey: string;
   resourceTitle: string;
+  /**
+   * The host's built-in mail of a client with a verified sender domain (ADR 0991): the
+   * integration host `con_host_mail` the runner made itself, never a connection anyone made.
+   */
+  builtInHostMail?: boolean;
   apply(facetKey: string, action: number, stoppable?: Stoppable): Promise<void>;
   reject(facetKey: string, action: number): Promise<void>;
   /** Keeps a hook controller stub in the host's storage; returns its hook id. */
@@ -540,6 +545,14 @@ export class HostQueue extends RpcTarget {
       // Routine mail (ADR 0590): the host's decision, which the gate applies only with the
       // gatekeeper's routine kind; anything else from this queue waits for a person.
       ...(routine ? { routineMail: { routine: routine.routine, ordinary: routine.ordinary } } : {}),
+      // The host's sign-in mail through its built-in mail (ADR 0991): the operator's verified
+      // domain stands for the sign-in kind's switch until a human admin sets it. Only this queue
+      // (`callAsHost`, purpose `sign-in`) on the built-in connection says so.
+      ...(this.#caller.kind === "system" &&
+      this.#caller.purpose === "sign-in" &&
+      host.builtInHostMail
+        ? { hostSignInDefault: true }
+        : {}),
       ...(this.#caller.kind === "actor" && this.#caller.caller.request
         ? { asked: this.#caller.caller.request }
         : {}),

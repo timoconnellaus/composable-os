@@ -71,6 +71,8 @@ const ROLE_COPY: Record<Role, { label: string; description: string }> = {
 };
 
 const NONE = "__none__";
+/** The host's built-in sender in the host's mail list (ADR 0991): choosing it chooses none. */
+const HOST_SENDER = "__host__";
 
 /** A friendlier line for the refusals user.updateRole and user.setPackRole can give. */
 function roleError(error: unknown): string {
@@ -651,7 +653,7 @@ function HostMailCard() {
   const settings = useOp("customer.settings.get", {});
   const connections = useOp("connection.list", { scope: "org", includeDisconnected: false });
   const save = useOpMutation("customer.settings.update", {
-    invalidates: ["customer.settings.get", "user.emailStatus"],
+    invalidates: ["customer.settings.get", "user.emailStatus", "outbound.kinds"],
   });
   const options = (connections.data?.items ?? []).filter(
     (c) =>
@@ -660,6 +662,84 @@ function HostMailCard() {
       c.resources.some((r) => CHANNEL_RESOURCE_PATTERNS.email.includes(r.pattern)),
   );
   const selected = settings.data?.emailConnectionId ?? null;
+  // On a host of many clients the host sets up its own mail (ADR 0991): no-reply@ the domain it
+  // verified for this business, used while no other connection is chosen.
+  const hostMail = settings.data?.hostMail ?? null;
+  // Which card this is depends on the host: none until the settings say.
+  if (settings.isPending) return <Skeleton className="h-40" />;
+  if (hostMail) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>The host's mail</CardTitle>
+          <CardDescription>
+            Sign-in codes, for staff and customers, and invite emails, sent by the host itself. This
+            is also customer sign-in's mail.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-1.5">
+          {hostMail.address ? (
+            <p className="text-sm" data-testid="host-mail-sender">
+              {hostMail.inUse ? "Sign-in emails go from " : "Your host set up "}
+              <span className="font-medium">{hostMail.address}</span>
+              {hostMail.inUse
+                ? " (set up by your host). Nobody can reply to it: it has no inbox."
+                : ", which has no inbox. Sign-in emails go from the connection chosen below."}
+            </p>
+          ) : (
+            <p className="text-sm text-destructive" role="status" data-testid="host-mail-sender">
+              Your host has not set up email for this business yet. Ask your provider to set it up.
+            </p>
+          )}
+          {(options.length > 0 || selected) && (
+            <>
+              <Label htmlFor="host-mail" className="mt-2">
+                Send from
+              </Label>
+              <Select
+                value={selected ?? HOST_SENDER}
+                disabled={settings.isPending || save.isPending}
+                onValueChange={async (v) => {
+                  try {
+                    await save.mutateAsync({ emailConnectionId: v === HOST_SENDER ? null : v });
+                    toast.success(
+                      v === HOST_SENDER
+                        ? "The host's mail goes from your host's address again"
+                        : "The host's mail connection is saved",
+                    );
+                  } catch (error) {
+                    toast.error(errorMessage(error));
+                  }
+                }}
+              >
+                <SelectTrigger id="host-mail" className="w-full sm:w-96">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={HOST_SENDER}>
+                    {hostMail.address
+                      ? `${hostMail.address} (set up by your host)`
+                      : "Your host's address (not set up yet)"}
+                  </SelectItem>
+                  {selected && !options.some((o) => o.id === selected) && (
+                    <SelectItem value={selected}>{selected} (unavailable)</SelectItem>
+                  )}
+                  {options.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.title}
+                      {c.accountLabel ? ` · ${c.accountLabel}` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </>
+          )}
+          {settings.data && <SignInMailState state={settings.data.signInMail} />}
+          <UnconfirmedEmailNotice />
+        </CardContent>
+      </Card>
+    );
+  }
   return (
     <Card>
       <CardHeader>
@@ -759,6 +839,11 @@ function SignInMailState({ state }: { state: SignInMail }) {
             Send sign-in codes without review
           </Label>
         </div>
+      )}
+      {kind && state.byHost && (
+        <p className="text-xs text-muted-foreground" data-testid="sign-in-mail-by-host">
+          Turned on by your host when it set up this email. Turning it off stops sign-in by code.
+        </p>
       )}
       <AlertDialog open={confirming} onOpenChange={setConfirming}>
         <AlertDialogContent>

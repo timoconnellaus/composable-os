@@ -27,6 +27,7 @@ import {
   dropStopTokens,
   errorForLog,
   evaluateGate,
+  HOST_MAIL_CONNECTION_ID,
   type IntegrationCaller,
   type IntegrationCallResult,
   invoke,
@@ -66,6 +67,7 @@ import {
 import { PROOF } from "@composable-os/db/client-proofs";
 import { inClientScope } from "../client-scope.ts";
 import { runnerJudge } from "../extensions/ai.ts";
+import { isBuiltInHostMail } from "./host-mail.ts";
 import { paymentEventDeps } from "./payments.ts";
 import { HostQueue, type QueueCaller, type QueueHost } from "./queue.ts";
 import { EMAIL_SEND_VENDOR, senderOptions } from "./senders.ts";
@@ -87,6 +89,11 @@ interface Meta {
   scope: "personal" | "org";
   ownerUserId: string;
   title: string;
+  /**
+   * The host's built-in mail (ADR 0991): written only by `ensureHostMail`, on the object
+   * `con_host_mail`, which has no row in core_integration_connection.
+   */
+  builtIn?: true;
 }
 
 interface PendingConnect {
@@ -663,6 +670,46 @@ export class IntegrationHost extends ClientDurableObject(DurableObject<Env>) {
     return { accountLabel: d?.displayName ?? null };
   }
 
+  /**
+   * The host's built-in mail (ADR 0991), kept to `address` (`no-reply@<the client's first verified
+   * sender domain>`), or with no sender while there is none. Only the runtime's `hostMail` calls
+   * it, on the object `con_host_mail`, with an address it made from the client's own environment.
+   * The account is the email-send gatekeeper's, as an admin's Email sending connection's is; the
+   * sender is bound exactly as `connection.bindResource` binds one, so the gatekeeper checks its
+   * domain against the client's verified ones. A sender no longer wanted stays bound (see below).
+   */
+  async ensureHostMail(address: string | null): Promise<{ resource: string } | null> {
+    if (this.#client.name !== HOST_MAIL_CONNECTION_ID) {
+      throw new Error("Only the host's built-in mail object keeps the host's mail");
+    }
+    let meta = await this.ctx.storage.get<Meta>("meta");
+    if (meta && !meta.builtIn) throw new Error("This object is not the host's built-in mail");
+    // A client that never had a sender gets no object state at all.
+    if (!meta && !address) return null;
+    if (!meta) {
+      meta = {
+        connectionId: HOST_MAIL_CONNECTION_ID,
+        vendor: EMAIL_SEND_VENDOR,
+        scope: "org",
+        ownerUserId: SYSTEM_USER.id,
+        title: "Your host's mail",
+        builtIn: true,
+      };
+      await this.ctx.storage.put("meta", meta);
+    }
+    // A sender no longer wanted stays bound: an action waiting for approval keeps its facet, and the
+    // gatekeeper refuses it at apply once its domain is not verified (ADR 0616), cleanly, as for
+    // any sender. The host's mail names only the sender wanted now.
+    if (!address) return null;
+    const url = `email-send://sender/${encodeURIComponent(address)}`;
+    if (!(await this.ctx.storage.get<Stub>("account"))) {
+      const account = await this.#vendor(EMAIL_SEND_VENDOR).createAccount();
+      await this.ctx.storage.put("account", account);
+    }
+    const bound = await this.bindResource(url);
+    return { resource: bound.key };
+  }
+
   async disconnect(): Promise<void> {
     await this.ctx.storage.delete("sync");
     for (const hook of (await this.ctx.storage.list<HookRecord>({ prefix: "hook:" })).values()) {
@@ -872,6 +919,7 @@ export class IntegrationHost extends ClientDurableObject(DurableObject<Env>) {
       ownerUserId: meta.ownerUserId,
       facetKey: record.key,
       resourceTitle: record.title,
+      builtInHostMail: isBuiltInHostMail(this.env, meta),
       apply: (facetKey, action, stoppable) => this.applyOutbound(facetKey, action, stoppable),
       reject: async (facetKey, action) => {
         await this.rejectOutbound(facetKey, action);
@@ -941,6 +989,13 @@ export class IntegrationHost extends ClientDurableObject(DurableObject<Env>) {
     const meta = await this.#meta();
     if (meta.scope === "personal" && input.caller.userId !== meta.ownerUserId) {
       throw new Error("A personal connection is used only by its owner's actors");
+    }
+    // The built-in mail sends the host's own mail only (ADR 0991): the system user, from host
+    // code. No person, assistant, agent, MCP client, automation or extension: none can name it
+    // anyway (it has no connection row), and this holds if one ever could. A person's send would
+    // apply at once (people's outbound actions are auto), and nobody set this address up.
+    if (meta.builtIn && input.caller.userId !== SYSTEM_USER.id) {
+      throw new Error("Your host's mail sends only the host's own mail");
     }
     if (!isCallableName(input.method)) {
       throw new Error("Not a session method");

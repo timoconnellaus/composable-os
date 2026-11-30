@@ -183,7 +183,9 @@ describe("each client's product label (stage 66 step 9, G8)", () => {
       await runInClientEnv(clientEnvironment, () =>
         sendSignInCode(clientEnvironment, "staff", { to: "staff@outside.test", code: "482913" }),
       ).catch(() => undefined);
-      const calls = (await recorded()).slice(before).filter((x) => x.method === "integration");
+      const calls = (await recorded())
+        .slice(before)
+        .filter((x) => x.method === "integration" && x.args[0] !== "hostMail");
       expect(calls).toHaveLength(1);
       const text = JSON.stringify(calls[0]?.args);
       expect(calls[0]?.client).toBe(c.id);
@@ -209,9 +211,11 @@ describe("gym-a's host mail", () => {
     connection = await hostMailConnection(aEnv, "hello@mail.gym-a.test");
   });
 
-  /** The runner calls made since `before`, the method `integration` only. */
+  /** The runner calls made since `before`, the method `integration` only (not `hostMail`, ADR 0991: the built-in mail asked about, which a chosen connection overrides). */
   const since = async (before: number) =>
-    (await recorded()).slice(before).filter((call) => call.method === "integration");
+    (await recorded())
+      .slice(before)
+      .filter((call) => call.method === "integration" && call.args[0] !== "hostMail");
 
   it("asks the runner as gym-a, on gym-a's connection, with gym-a's own sign-in link", async () => {
     const before = (await recorded()).length;
@@ -273,7 +277,9 @@ describe("gym-b's host mail", () => {
       to: "new-staff@outside.test",
       invitedBy: "Admin",
     });
-    const calls = (await recorded()).slice(before).filter((call) => call.method === "integration");
+    const calls = (await recorded())
+      .slice(before)
+      .filter((call) => call.method === "integration" && call.args[0] !== "hostMail");
     expect(calls).toHaveLength(1);
     const [call] = calls as [RunnerCall];
     expect(call.client).toBe(b.id);

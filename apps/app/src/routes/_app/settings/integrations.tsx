@@ -2,10 +2,11 @@
 // its status, sharing level, resources and sync; the integrations this deployment offers, with
 // Connect (and, for admins, enable switches); and for admins the internal domains sync excludes
 // and which outbound action kinds may auto-apply.
+import { Card, CardContent } from "@composable-os/ui/components/card";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
 import { Label } from "@composable-os/ui/components/label";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { Building2Icon, PlugZapIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { EmptyState, ErrorState } from "#/components/empty-state";
@@ -105,6 +106,7 @@ function IntegrationsPage() {
         title="Org connections"
         description="Shared by everyone, set up by admins: a shared inbox, the company Slack, ZoomInfo."
       >
+        <HostMailNotice />
         {list(
           org,
           org.data?.items,
@@ -152,6 +154,38 @@ function IntegrationsPage() {
         </>
       )}
     </PageLayout>
+  );
+}
+
+/**
+ * The host's built-in mail on a host of many clients (ADR 0991): not a connection anyone made, so
+ * it is not in the list above; said here so the page tells the whole truth about email.
+ */
+function HostMailNotice() {
+  const settings = useOp("customer.settings.get", {});
+  const hostMail = settings.data?.hostMail;
+  if (!hostMail) return null;
+  return (
+    <Card data-testid="host-mail-notice">
+      <CardContent className="grid gap-1 text-sm">
+        <span className="font-medium">Your host's mail</span>
+        {hostMail.address ? (
+          <span className="text-muted-foreground">
+            {hostMail.inUse ? "Sign-in emails go from " : "Set up for you: "}
+            {hostMail.address} (set up by your host). Nobody can reply to it: it has no inbox. To
+            send from an address of your own, connect Email sending below and choose it on{" "}
+            <Link to="/settings/users" className="underline underline-offset-2">
+              Settings → Users
+            </Link>
+            .
+          </span>
+        ) : (
+          <span className="text-muted-foreground">
+            Your host has not set up email for this business yet. Ask your provider to set it up.
+          </span>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
