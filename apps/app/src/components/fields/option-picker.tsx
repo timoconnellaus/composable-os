@@ -24,8 +24,10 @@ import {
 import { CheckIcon, ChevronsUpDownIcon, PlusIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import {
+  addState,
+  legacyValues,
+  MAX_OPTION_LABEL,
   matchOptions,
-  optionToAdd,
   type PickerOption,
   pickerLayout,
   toggled,
@@ -34,7 +36,10 @@ import {
 const NONE = "__none__";
 const ADD = "__add__";
 
-/** Adds an option made from what was typed; resolves once it is saved (and picked). */
+/**
+ * Adds an option made from what was typed; resolves once it is saved and picked, and rejects
+ * (with a message for the person) when it was not, so the search keeps what was typed.
+ */
 export type AddOption = (option: { value: string; label: string }) => Promise<void>;
 
 interface OptionSearchProps {
@@ -43,24 +48,50 @@ interface OptionSearchProps {
   chosen: readonly string[];
   onPick: (value: string | null) => void;
   onAdd?: AddOption | undefined;
+  /** Who can add a missing option, for those who cannot (U17): "An admin can add it to …". */
+  addHint?: string | undefined;
   /** A "None" item first (a single select that may be empty). */
   none?: boolean;
 }
 
 /** The search list: matching options, then the add item when what was typed is new. */
-export function OptionSearch({ label, options, chosen, onPick, onAdd, none }: OptionSearchProps) {
+export function OptionSearch({
+  label,
+  options,
+  chosen,
+  onPick,
+  onAdd,
+  addHint,
+  none,
+}: OptionSearchProps) {
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
-  const hits = matchOptions(options, query);
-  const add = onAdd ? optionToAdd(options, query) : null;
+  const [error, setError] = useState<string | null>(null);
+  const state = addState(options, query);
+  const matched = matchOptions(options, query);
+  // Another spelling of an option that is there ("Sand-bag" for "Sand bag"): offer that one.
+  const hits =
+    state.kind === "taken" && !matched.includes(state.option)
+      ? [...matched, state.option]
+      : matched;
+  const add = onAdd && state.kind === "add" ? state.option : null;
   const lower = label.toLowerCase();
+  const empty =
+    state.kind === "tooLong"
+      ? `No matches. An option's name is at most ${MAX_OPTION_LABEL} characters.`
+      : !onAdd && addHint
+        ? `No matches. ${addHint}`
+        : "No matches.";
 
   async function addTyped() {
     if (!add || !onAdd || adding) return;
     setAdding(true);
+    setError(null);
     try {
       await onAdd(add);
       setQuery("");
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "The option was not added");
     } finally {
       setAdding(false);
     }
@@ -70,13 +101,16 @@ export function OptionSearch({ label, options, chosen, onPick, onAdd, none }: Op
     <Command shouldFilter={false} loop>
       <CommandInput
         value={query}
-        onValueChange={setQuery}
+        onValueChange={(next) => {
+          setQuery(next);
+          setError(null);
+        }}
         placeholder={onAdd ? `Search or add ${lower}…` : `Search ${lower}…`}
         aria-label={`Search ${lower}`}
         autoFocus
       />
       <CommandList className="max-h-60" aria-label={label}>
-        <CommandEmpty>No matches.</CommandEmpty>
+        <CommandEmpty>{empty}</CommandEmpty>
         {none && !query.trim() && (
           <CommandItem value={NONE} onSelect={() => onPick(null)} aria-checked={!chosen.length}>
             <CheckIcon className={chosen.length ? "opacity-0" : ""} aria-hidden />
@@ -104,6 +138,11 @@ export function OptionSearch({ label, options, chosen, onPick, onAdd, none }: Op
           </CommandItem>
         )}
       </CommandList>
+      {error && (
+        <p role="alert" className="border-t px-3 py-2 text-sm text-destructive">
+          {error}
+        </p>
+      )}
     </Command>
   );
 }
@@ -161,6 +200,7 @@ export interface MultiOptionPickerProps {
   value: readonly string[];
   onChange: (value: string[] | null) => void;
   onAdd?: AddOption | undefined;
+  addHint?: string | undefined;
 }
 
 export function MultiOptionPicker({
@@ -170,6 +210,7 @@ export function MultiOptionPicker({
   value,
   onChange,
   onAdd,
+  addHint,
 }: MultiOptionPickerProps) {
   const [open, setOpen] = useState(false);
   const toggle = (v: string | null) => v !== null && onChange(toggled(value, v));
@@ -186,6 +227,18 @@ export function MultiOptionPicker({
               onCheckedChange={() => toggle(option.value)}
             />
             <span aria-hidden>{option.label}</span>
+          </div>
+        ))}
+        {legacyValues(options, value).map((v) => (
+          <div key={v} className="flex items-center gap-1.5 text-sm">
+            <Checkbox
+              aria-label={`${v} (no longer an option)`}
+              checked
+              onCheckedChange={() => toggle(v)}
+            />
+            <span aria-hidden className="text-muted-foreground">
+              {v}
+            </span>
           </div>
         ))}
         {onAdd && (
@@ -247,6 +300,7 @@ export function MultiOptionPicker({
             chosen={value}
             onPick={toggle}
             onAdd={onAdd}
+            addHint={addHint}
           />
         </PopoverContent>
       </Popover>
@@ -261,6 +315,7 @@ export interface SingleOptionPickerProps {
   value: string | null;
   onChange: (value: string | null) => void;
   onAdd?: AddOption | undefined;
+  addHint?: string | undefined;
 }
 
 export function SingleOptionPicker({
@@ -270,6 +325,7 @@ export function SingleOptionPicker({
   value,
   onChange,
   onAdd,
+  addHint,
 }: SingleOptionPickerProps) {
   const [open, setOpen] = useState(false);
   const chosen = value === null ? [] : [value];
@@ -330,6 +386,7 @@ export function SingleOptionPicker({
           label={label}
           options={options}
           chosen={chosen}
+          addHint={addHint}
           none
           onPick={(v) => {
             onChange(v);

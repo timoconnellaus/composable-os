@@ -433,40 +433,43 @@ function ChoiceEditor(props: ChoiceEditorProps) {
 }
 
 /**
- * A field whose options the business keeps: an admin (fieldOptions.update needs
- * extensions:manage) adds a missing one from the picker, and it is picked (U4, U17, U18).
+ * A field whose options the business keeps: an admin (fieldOptions.add needs extensions:manage)
+ * adds a missing one from the picker, and it is picked (U4, U17, U18). The host appends it to the
+ * stored list, so an edit another admin made since this form loaded stays. Others are told who
+ * can add one.
  */
 function AddableChoiceEditor(props: ChoiceEditorProps & { object: string }) {
   const { isAdmin } = useRouteContext({ from: "/_app" });
-  const save = useOpMutation("fieldOptions.update", { invalidates: ["schema.", "record."] });
+  const save = useOpMutation("fieldOptions.add", { invalidates: ["schema.", "record."] });
   const { field, object, multiple, value, onChange } = props;
   async function add(option: { value: string; label: string }) {
+    let result: Awaited<ReturnType<typeof save.mutateAsync>>;
     try {
-      await save.mutateAsync({
-        object,
-        field: field.name,
-        options: [
-          ...choices(field).map((c) => ({
-            value: c.value,
-            label: c.label,
-            ...(c.color ? { color: c.color } : {}),
-          })),
-          option,
-        ],
-      });
+      result = await save.mutateAsync({ object, field: field.name, label: option.label });
     } catch (error) {
-      toast.error(errorMessage(error));
-      return;
+      const message = errorMessage(error);
+      toast.error(message);
+      throw new Error(message);
     }
+    const picked = result.option.value;
     if (multiple) {
       const current = Array.isArray(value) ? (value as string[]) : [];
-      onChange(current.includes(option.value) ? current : [...current, option.value]);
+      onChange(current.includes(picked) ? current : [...current, picked]);
     } else {
-      onChange(option.value);
+      onChange(picked);
     }
-    toast.success(`Added “${option.label}” to ${field.label}`);
+    toast.success(
+      result.added
+        ? `Added “${result.option.label}” to ${field.label}`
+        : `“${result.option.label}” was already in ${field.label}; picked it`,
+    );
   }
-  return <ChoicePicker {...props} {...(isAdmin ? { onAdd: add } : {})} />;
+  return (
+    <ChoicePicker
+      {...props}
+      {...(isAdmin ? { onAdd: add } : { addHint: `An admin can add it to ${field.label}.` })}
+    />
+  );
 }
 
 function ChoicePicker({
@@ -476,7 +479,8 @@ function ChoicePicker({
   multiple,
   id,
   onAdd,
-}: ChoiceEditorProps & { onAdd?: AddOption }) {
+  addHint,
+}: ChoiceEditorProps & { onAdd?: AddOption; addHint?: string }) {
   const options = choices(field);
   if (multiple) {
     return (
@@ -487,6 +491,7 @@ function ChoicePicker({
         value={Array.isArray(value) ? (value as string[]) : []}
         onChange={onChange}
         onAdd={onAdd}
+        addHint={addHint}
       />
     );
   }
@@ -498,6 +503,7 @@ function ChoicePicker({
       value={typeof value === "string" ? value : null}
       onChange={onChange}
       onAdd={onAdd}
+      addHint={addHint}
     />
   );
 }

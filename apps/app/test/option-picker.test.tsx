@@ -2,8 +2,14 @@
 // with the chosen ones as chips, and an admin's typing offers to add what the list lacks.
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { MultiOptionPicker, SingleOptionPicker } from "../src/components/fields/option-picker.tsx";
 import {
+  MultiOptionPicker,
+  OptionSearch,
+  SingleOptionPicker,
+} from "../src/components/fields/option-picker.tsx";
+import {
+  addState,
+  legacyValues,
   matchOptions,
   optionToAdd,
   optionValue,
@@ -110,5 +116,48 @@ describe("the single-select picker", () => {
     );
     expect(long).not.toContain('data-slot="select-trigger"');
     expect(long).toContain('aria-label="Source: Mat"');
+  });
+});
+
+describe("what typing does when the option is not offered", () => {
+  it("names the option another spelling already is, and refuses a name that is too long", () => {
+    const list = opts(["Sand bag", "Caf"]);
+    expect(addState(list, "Sand-bag")).toMatchObject({
+      kind: "taken",
+      option: { label: "Sand bag" },
+    });
+    expect(addState(list, "Café")).toMatchObject({ kind: "taken", option: { value: "caf" } });
+    expect(addState(list, "x".repeat(101))).toEqual({ kind: "tooLong" });
+    expect(addState(list, "Foam roller")).toMatchObject({ kind: "add" });
+  });
+
+  it("tells someone who cannot add who can (U17)", () => {
+    const html = renderToStaticMarkup(
+      <OptionSearch
+        label="Equipment"
+        options={[]}
+        chosen={[]}
+        onPick={() => {}}
+        addHint="An admin can add it to Equipment."
+      />,
+    );
+    expect(html).toContain("No matches. An admin can add it to Equipment.");
+    expect(html).not.toContain("Add “");
+  });
+});
+
+describe("a value the options no longer list", () => {
+  it("stays on a short list, checked, so it can be removed", () => {
+    expect(legacyValues(seven, ["bar", "mat"])).toEqual(["mat"]);
+    const html = renderToStaticMarkup(
+      <MultiOptionPicker
+        label="Equipment"
+        options={seven}
+        value={["bar", "mat"]}
+        onChange={() => {}}
+      />,
+    );
+    expect(html).toContain('aria-label="mat (no longer an option)"');
+    expect(html.match(/role="checkbox"/g)).toHaveLength(8);
   });
 });

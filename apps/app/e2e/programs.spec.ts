@@ -4,8 +4,8 @@
 // where they sit (`/blocks`, development only), calling the host's HTTP surface from the browser
 // as a client app would. In local dev Programs is the org's own extension (scripts/dev-setup.mjs),
 // installed by an admin here as a product that lists the pack would have it.
-import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
-import { open, unique } from "./helpers.ts";
+import { type APIRequestContext, expect, type Page, type Route, test } from "@playwright/test";
+import { open, staffAccount, unique } from "./helpers.ts";
 import {
   addFakeResource,
   connectFake,
@@ -302,9 +302,15 @@ async function memberLogsTheirSession(
   ]);
 }
 
-// UI rules U4 and U5: an exercise's equipment (more than seven options) is a search box with
-// chips, and an admin adds a piece the list lacks from the picker itself, without Settings.
-test("an admin adds a piece of equipment while editing an exercise", async ({ page }) => {
+// UI rules U4, U5, U17 and U18: an exercise's equipment (more than seven options) is a search box
+// with chips, and an admin adds a piece the list lacks from the picker itself, without Settings.
+// A failed add keeps what was typed and says why; a member is told who can add one.
+test("an admin adds a piece of equipment while editing an exercise", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
   const bank = await setUp(page);
   const piece = unique("Sandbag ");
   type Editable = {
@@ -326,12 +332,36 @@ test("an admin adds a piece of equipment while editing an exercise", async ({ pa
     await card.getByRole("combobox", { name: /equipment/i }).click();
     await page.getByRole("combobox", { name: "Search equipment" }).fill("ring");
     await page.getByRole("option", { name: "Rings", exact: true }).click();
-    await page.getByRole("combobox", { name: "Search equipment" }).fill(piece);
+    const search = page.getByRole("combobox", { name: "Search equipment" });
+
+    // A failed add: the search stays open with what was typed, and says why.
+    const refuse = async (route: Route) =>
+      (route.request().postData() ?? "").includes("fieldOptions.add")
+        ? route.fulfill({ status: 500, body: "refused for the test" })
+        : route.fallback();
+    await page.route("**/_serverFn/**", refuse);
+    await search.fill(piece);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alert").filter({ hasText: /./ })).toBeVisible();
+    await expect(search).toHaveValue(piece);
+    await page.unroute("**/_serverFn/**", refuse);
+
+    await search.fill(piece);
     await expect(page.getByRole("option", { name: `Add “${piece}” to Equipment` })).toBeVisible();
     await page.keyboard.press("Enter");
     await expect(page.getByText(`Added “${piece}” to Equipment`)).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("combobox", { name: "Search equipment" })).toBeHidden();
+    // The host appended it to the list as it was: nothing else changed.
+    const after = (
+      await op<{ items: Editable[] }>(page.request, "fieldOptions.list", {
+        object: "programs.exercise",
+      })
+    ).items.find((f) => f.field === "equipment");
+    expect(after?.options.map((o) => [o.value, o.label])).toEqual([
+      ...(before?.options ?? []).map((o) => [o.value, o.label]),
+      [expect.stringMatching(/^sandbag/), piece],
+    ]);
     await expect(card.getByRole("button", { name: "Remove Rings" })).toBeVisible();
     await expect(card.getByRole("button", { name: `Remove ${piece}` })).toBeVisible();
     await card.getByRole("button", { name: "Save" }).click();
@@ -342,6 +372,28 @@ test("an admin adds a piece of equipment while editing an exercise", async ({ pa
       id: bank.row,
     });
     expect(saved.values.equipment).toEqual(["rings", expect.stringMatching(/^sandbag/)]);
+
+    // A short list (body areas, seven) has an Add button for the admin.
+    await card.getByRole("button", { name: "Edit Details" }).click();
+    await card.getByRole("button", { name: "Add to Body areas" }).click();
+    await page.getByRole("combobox", { name: "Search body areas" }).fill("Neck");
+    await expect(page.getByRole("option", { name: "Add “Neck” to Body areas" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await card.getByRole("button", { name: "Cancel" }).click();
+
+    // A member picks but cannot add, and is told who can.
+    const member = await staffAccount(browser, page, baseURL as string, unique("Coach "));
+    await open(member.page, `/x/programs.exercise/${bank.row}`);
+    const theirs = member.page.getByTestId("record-fields");
+    await theirs.getByRole("button", { name: "Edit Details" }).click();
+    await expect(theirs.getByRole("button", { name: "Add to Body areas" })).toHaveCount(0);
+    await theirs.getByRole("combobox", { name: /equipment/i }).click();
+    await member.page.getByRole("combobox", { name: "Search equipment" }).fill("Foam roller");
+    await expect(
+      member.page.getByText("No matches. An admin can add it to Equipment."),
+    ).toBeVisible();
+    await expect(member.page.getByRole("option", { name: /^Add “/ })).toHaveCount(0);
+    await member.context.close();
   } finally {
     if (before) {
       await op(page.request, "fieldOptions.update", {

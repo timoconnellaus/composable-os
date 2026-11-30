@@ -55,8 +55,13 @@ differently:
   `fieldOptions.list` and `fieldOptions.update` (`extensions:manage`) read and write it, from
   Settings → Extensions. Records holding a removed option keep their value. *(2026-11-30, UI rules
   U4 and U17: an admin also adds an option from the field's picker on a record form, "Add “<value>”
-  to <field>", which calls the same `fieldOptions.update` with the list plus the new option and
-  picks it. Members see no add.)*
+  to <field>", and it is picked. That calls `fieldOptions.add` (`extensions:manage`): given a
+  label, the host makes the value as Settings does and appends it to the stored list in one
+  statement, so an edit another admin made since the form loaded is never undone. An option with
+  that value or label already there is returned, not added twice. Members see no add and are told
+  an admin can add one. An inline add stores the field's list, like a Settings save: the field
+  counts as edited from then on, so a non-fixed option a later version of the pack declares does
+  not appear until an admin adds it or resets the field to the defaults.)*
 - **More contract keys, all general.** Object `owner`, `navigationOrder`, `requireOneOf` (the "at
   least one of person and organisation" check, in the host rather than in tools, so `record.create`
   and imports hold it too) and `titleDefault` (a lead left unnamed is "<person or organisation>
