@@ -3,6 +3,7 @@
 import type { TicketingHooks } from "@composable-os/pack-ticketing/client";
 import { eventTime, ticketStateLabel } from "@composable-os/pack-ticketing/client";
 import { Button } from "../ui-button/button.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 
 export function MyTickets({
   ticketing,
@@ -14,7 +15,7 @@ export function MyTickets({
 }) {
   const { data, isPending, error } = ticketing.useMyTickets();
   if (isPending) return <p aria-busy="true">Loading your tickets…</p>;
-  if (error) return <p role="alert">We could not load your tickets.</p>;
+  if (error) return <FieldError>We could not load your tickets.</FieldError>;
   if (!data?.items.length) return <p>You have no tickets yet.</p>;
   return (
     <ul className="grid gap-2" aria-label="Your tickets">

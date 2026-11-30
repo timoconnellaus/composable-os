@@ -23,7 +23,8 @@ import {
 } from "@composable-os/client";
 import { type FormEvent, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
-import { Label } from "../ui-label/label.tsx";
+import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "../ui-field/field.tsx";
+import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import {
   Select,
   SelectContent,
@@ -31,12 +32,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui-select/select.tsx";
+import { Textarea } from "../ui-textarea/textarea.tsx";
 import { cn } from "../ui-utils/utils.ts";
 
 type Hooks = Pick<NotesHooks, "useNoteKinds" | "useWriteNote">;
-
-const FIELD =
-  "border-input placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-ring/50 w-full rounded-md border bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:ring-[3px]";
 
 export function NoteComposer({
   notes,
@@ -57,7 +56,7 @@ export function NoteComposer({
   const kinds = notes.useNoteKinds();
   if (kinds.isPending) return <p aria-busy="true">Loading…</p>;
   if (kinds.error || !kinds.data?.items.length) {
-    return <p role="alert">The kinds of note could not be loaded. Try again soon.</p>;
+    return <FieldError>The kinds of note could not be loaded. Try again soon.</FieldError>;
   }
   const items = kinds.data.items;
   const first = items.find((k) => k.key === kindKey) ?? items[0];
@@ -113,8 +112,8 @@ function Composer({
 
   return (
     <form className={cn("grid gap-4", className)} onSubmit={submit} aria-label="Write a note">
-      <div className="grid gap-2">
-        <Label htmlFor={`${id}-kind`}>Kind</Label>
+      <Field className="gap-2">
+        <FieldLabel htmlFor={`${id}-kind`}>Kind</FieldLabel>
         <Select
           value={kind.id}
           onValueChange={(value) => {
@@ -133,23 +132,23 @@ function Composer({
             ))}
           </SelectContent>
         </Select>
-      </div>
+      </Field>
 
       {kind.sections.length ? (
         kind.sections.map((section) => (
           <div key={section.key} className="grid gap-2">
-            <Label htmlFor={`${id}-${section.key}`}>
+            <FieldLabel htmlFor={`${id}-${section.key}`}>
               {section.label}
               {section.required ? <span aria-hidden="true">*</span> : null}
-            </Label>
+            </FieldLabel>
             {section.hint ? (
               <p id={`${id}-${section.key}-hint`} className="text-muted-foreground text-sm">
                 {section.hint}
               </p>
             ) : null}
-            <textarea
+            <Textarea
               id={`${id}-${section.key}`}
-              className={cn(FIELD, "min-h-20")}
+              className="min-h-20"
               required={section.required}
               aria-describedby={section.hint ? `${id}-${section.key}-hint` : undefined}
               value={draft.sections[section.key] ?? ""}
@@ -163,42 +162,40 @@ function Composer({
           </div>
         ))
       ) : (
-        <div className="grid gap-2">
-          <Label htmlFor={`${id}-body`}>Note</Label>
-          <textarea
+        <Field className="gap-2">
+          <FieldLabel htmlFor={`${id}-body`}>Note</FieldLabel>
+          <Textarea
             id={`${id}-body`}
-            className={cn(FIELD, "min-h-28")}
+            className="min-h-28"
             value={draft.body}
             onChange={(e) => setDraft({ ...draft, body: e.target.value })}
           />
-        </div>
+        </Field>
       )}
 
-      <fieldset className="grid gap-2">
-        <legend className="mb-1 text-sm font-medium">Who can read it</legend>
-        {kind.levels.map((level: NoteLevel) => (
-          <label key={level} className="flex items-start gap-2 text-sm">
-            <input
-              type="radio"
-              name={`${id}-level`}
-              value={level}
-              checked={draft.level === level}
-              onChange={() => setDraft({ ...draft, level })}
-              className="mt-0.5"
-            />
-            <span>
-              <span className="font-medium">{levelWords(level).label}</span>
-              <span className="text-muted-foreground block">{levelWords(level).hint}</span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
+      <FieldSet className="gap-2">
+        <FieldLegend variant="label" className="mb-1">
+          Who can read it
+        </FieldLegend>
+        <RadioGroup
+          className="gap-2"
+          aria-label="Who can read it"
+          value={draft.level}
+          onValueChange={(level) => setDraft({ ...draft, level: level as NoteLevel })}
+        >
+          {kind.levels.map((level: NoteLevel) => (
+            <Field key={level} orientation="horizontal" className="items-start">
+              <RadioGroupItem id={`${id}-level-${level}`} value={level} className="mt-0.5" />
+              <FieldLabel htmlFor={`${id}-level-${level}`} className="block font-normal">
+                <span className="font-medium">{levelWords(level).label}</span>
+                <span className="text-muted-foreground block">{levelWords(level).hint}</span>
+              </FieldLabel>
+            </Field>
+          ))}
+        </RadioGroup>
+      </FieldSet>
 
-      {error ? (
-        <p role="alert" className="text-destructive text-sm">
-          {error}
-        </p>
-      ) : null}
+      {error ? <FieldError>{error}</FieldError> : null}
       {said ? <p role="status">{said}</p> : null}
       <div>
         <Button type="submit" disabled={missing.length > 0 || write.isPending}>

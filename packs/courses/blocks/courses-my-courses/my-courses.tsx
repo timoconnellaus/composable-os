@@ -6,6 +6,7 @@ import type { CoursesHooks } from "@composable-os/pack-courses/client";
 import { MySubscription } from "../courses-subscription/my-subscription.tsx";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 
 const WHY = {
   bought: "Bought",
@@ -28,7 +29,7 @@ export function MyCourses({
 }) {
   const { data, isPending, error } = courses.useMyCourses();
   if (isPending) return <p aria-busy="true">Loading your courses…</p>;
-  if (error || !data) return <p role="alert">We could not load your courses.</p>;
+  if (error || !data) return <FieldError>We could not load your courses.</FieldError>;
   if (!data.courses.length) return <p>You have no courses yet.</p>;
   return (
     <ul className="grid gap-4" aria-label="My courses">

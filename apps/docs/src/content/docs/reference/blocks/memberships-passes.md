@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [memberships](/packs/memberships/screens/) |
 | Add it | `cos add memberships-passes` |
 | Files | `passes.tsx`, `LICENSE` |
-| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [ui-input](/reference/blocks/ui-input/), [ui-label](/reference/blocks/ui-label/), [web-agree](/reference/blocks/web-agree/) |
+| Depends on | [ui-button](/reference/blocks/ui-button/), [ui-card](/reference/blocks/ui-card/), [ui-input](/reference/blocks/ui-input/), [web-agree](/reference/blocks/web-agree/), [ui-hooks](/reference/blocks/ui-hooks/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/) |
 | Packages | `@composable-os/client`, `@composable-os/pack-memberships` |
 
 ## Operations it calls

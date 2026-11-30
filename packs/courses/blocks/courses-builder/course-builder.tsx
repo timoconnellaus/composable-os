@@ -8,8 +8,9 @@ import type { CoursesHooks, LessonKind, Outline } from "@composable-os/pack-cour
 import { asOutline, COURSE, outlineEdits } from "@composable-os/pack-courses/client";
 import { useEffect, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { Checkbox } from "../ui-checkbox/checkbox.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
-import { Label } from "../ui-label/label.tsx";
 import {
   Select,
   SelectContent,
@@ -53,7 +54,7 @@ export function CourseBuilder({
   }, [working.data, outline]);
 
   if (working.isPending || !outline) return <p aria-busy="true">Loading the course…</p>;
-  if (working.error) return <p role="alert">This course is not here.</p>;
+  if (working.error) return <FieldError>This course is not here.</FieldError>;
 
   /** Runs the step and says how it went: `done`, or the host's reason (`failed` without one). */
   const act = async (step: () => Promise<unknown>, done: string, failed: string) => {
@@ -150,25 +151,27 @@ export function CourseBuilder({
                     Remove
                   </Button>
                 </div>
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
+                <Field orientation="horizontal">
+                  <Checkbox
+                    id={`lesson-preview-${lesson.key}`}
                     checked={lesson.preview === true}
-                    onChange={(e) =>
+                    onCheckedChange={(on) =>
                       setOutline(
                         outlineEdits.updateLesson(outline, lesson.key, {
-                          preview: e.target.checked,
+                          preview: on === true,
                         }),
                       )
                     }
                   />
-                  Free preview
-                </label>
+                  <FieldLabel htmlFor={`lesson-preview-${lesson.key}`} className="font-normal">
+                    Free preview
+                  </FieldLabel>
+                </Field>
                 {lesson.kind === "video" || lesson.kind === "session" ? (
-                  <div className="grid gap-1 text-sm">
-                    <label htmlFor={`lesson-video-${lesson.key}`}>
+                  <Field className="gap-1 text-sm">
+                    <FieldLabel htmlFor={`lesson-video-${lesson.key}`}>
                       {lesson.kind === "video" ? "Video" : "Video to follow along to (optional)"}
-                    </label>
+                    </FieldLabel>
                     <Select
                       value={("video" in lesson && lesson.video?.media) || ""}
                       onValueChange={(value) =>
@@ -191,13 +194,13 @@ export function CourseBuilder({
                         ))}
                       </SelectContent>
                     </Select>
-                  </div>
+                  </Field>
                 ) : null}
                 {lesson.kind === "session" ? (
-                  <div className="grid gap-1 text-sm">
-                    <label htmlFor={`lesson-program-${lesson.key}`}>
+                  <Field className="gap-1 text-sm">
+                    <FieldLabel htmlFor={`lesson-program-${lesson.key}`}>
                       Program (week 1, first session)
-                    </label>
+                    </FieldLabel>
                     <Select
                       value={("program" in lesson && lesson.program) || ""}
                       onValueChange={(value) =>
@@ -221,7 +224,7 @@ export function CourseBuilder({
                         ))}
                       </SelectContent>
                     </Select>
-                  </div>
+                  </Field>
                 ) : null}
               </li>
             ))}
@@ -258,14 +261,14 @@ export function CourseBuilder({
           setNewSection("");
         }}
       >
-        <div className="grid gap-1">
-          <Label htmlFor="new-section">New section</Label>
+        <Field className="gap-1 w-auto">
+          <FieldLabel htmlFor="new-section">New section</FieldLabel>
           <Input
             id="new-section"
             value={newSection}
             onChange={(e) => setNewSection(e.target.value)}
           />
-        </div>
+        </Field>
         <Button type="submit" variant="outline">
           Add section
         </Button>

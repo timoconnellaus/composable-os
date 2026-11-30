@@ -4,7 +4,7 @@
   "skin": "web",
   "operations": ["me.get", "me.deleteAccount"],
   "files": ["delete.tsx", "LICENSE"],
-  "dependsOn": ["web-account-email", "ui-button", "ui-input", "ui-label"],
+  "dependsOn": ["web-account-email", "ui-button", "ui-input", "ui-field"],
   "packages": {
     "@composable-os/client": "*"
   }

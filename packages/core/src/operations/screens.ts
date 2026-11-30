@@ -124,53 +124,66 @@ export const screensMine = defineOperation({
         .orderBy("id")
         .execute(),
     ]);
-    const screens: MyScreen[] = [];
-    for (const [key, screen] of Object.entries(CORE_SCREENS)) {
-      const ops = screen.opens.map((name) => coreOperationNamed(name));
-      if (!ops.every((op) => op && personMayCall(op, ctx.user, rights))) continue;
-      screens.push({
-        pack: CORE_SCREEN_PACK,
-        key,
-        label: screen.label,
-        ...placed(screen.place),
-        route: screenRoute(CORE_SCREEN_PACK, key),
-        record: null,
-        writes: [],
-      });
-    }
-    for (const row of rows) {
-      const fingerprint = built.get(row.id);
-      if (!fingerprint) continue;
-      const theirs: MyScreen[] = [];
-      try {
-        const manifest = JSON.parse(row.manifest) as ExtensionManifest;
-        // Another manifest under this pack's id contributes nothing.
-        if (screenGateFingerprint(manifest) !== fingerprint) continue;
-        for (const [key, screen] of Object.entries(manifest.screens ?? {})) {
-          if (!mayOpenScreen(manifest, screen, ctx.user, rights)) continue;
-          theirs.push({
-            pack: row.id,
-            key,
-            label: screen.label,
-            ...placed(screen.place),
-            route: screenRoute(row.id, key),
-            record: screen.record ? { object: screen.record.object, as: screen.record.as } : null,
-            writes: [...(screen.writes ?? [])],
-          });
-        }
-      } catch {
-        // One unreadable row never takes the others' screens away: it lists nothing.
-        if (!unreadable.has(row.id)) {
-          unreadable.add(row.id);
-          console.warn(`screens.mine: the installed manifest of ${row.id} could not be read`);
-        }
-        continue;
-      }
-      screens.push(...theirs);
-    }
-    return { screens };
+    return { screens: myScreens(ctx.user, rights, rows) };
   },
 });
+
+/**
+ * The screens a person with these rights may open, of core and of the shipped packs whose rows
+ * are given (active, shipped): `screens.mine`'s answer, and `places.mine`'s screens.
+ */
+export function myScreens(
+  user: { id: string; role: Role },
+  rights: StaffRights,
+  rows: readonly { id: string; manifest: string }[],
+): MyScreen[] {
+  if (!built) return [];
+  const screens: MyScreen[] = [];
+  for (const [key, screen] of Object.entries(CORE_SCREENS)) {
+    const ops = screen.opens.map((name) => coreOperationNamed(name));
+    if (!ops.every((op) => op && personMayCall(op, user, rights))) continue;
+    screens.push({
+      pack: CORE_SCREEN_PACK,
+      key,
+      label: screen.label,
+      ...placed(screen.place),
+      route: screenRoute(CORE_SCREEN_PACK, key),
+      record: null,
+      writes: [],
+    });
+  }
+  for (const row of rows) {
+    const fingerprint = built.get(row.id);
+    if (!fingerprint) continue;
+    const theirs: MyScreen[] = [];
+    try {
+      const manifest = JSON.parse(row.manifest) as ExtensionManifest;
+      // Another manifest under this pack's id contributes nothing.
+      if (screenGateFingerprint(manifest) !== fingerprint) continue;
+      for (const [key, screen] of Object.entries(manifest.screens ?? {})) {
+        if (!mayOpenScreen(manifest, screen, user, rights)) continue;
+        theirs.push({
+          pack: row.id,
+          key,
+          label: screen.label,
+          ...placed(screen.place),
+          route: screenRoute(row.id, key),
+          record: screen.record ? { object: screen.record.object, as: screen.record.as } : null,
+          writes: [...(screen.writes ?? [])],
+        });
+      }
+    } catch {
+      // One unreadable row never takes the others' screens away: it lists nothing.
+      if (!unreadable.has(row.id)) {
+        unreadable.add(row.id);
+        console.warn(`screens.mine: the installed manifest of ${row.id} could not be read`);
+      }
+      continue;
+    }
+    screens.push(...theirs);
+  }
+  return screens;
+}
 
 // Whether a person could call an operation: the pipeline's own checks, kept with the rights
 // (pack-roles.ts) so the Trash's rule (ADR 0863) asks the same question.

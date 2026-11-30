@@ -359,6 +359,7 @@ export default defineExtension({
     personTickets: {
       label: "Tickets",
       on: "person",
+      tab: "bookings",
       view: {
         type: "table",
         object: "ticketing.ticket",

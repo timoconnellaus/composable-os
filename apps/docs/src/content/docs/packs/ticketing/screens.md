@@ -6,7 +6,7 @@ sidebar:
 editUrl: false
 ---
 
-Screens a shipped pack declares are built into the admin and shown to whoever could call every tool in `opens`. A screen suggests the place of the menu it goes in by a key packs share. Blocks are the pack's screens for client apps, copied with `cos add`.
+Screens a shipped pack declares are built into the admin and shown to whoever could call every tool in `opens`. A screen suggests the place of the menu it goes in by a key packs share, and a record screen names the tab of the record page it is a section of. Blocks are the pack's screens for client apps, copied with `cos add`.
 
 ## Staff screens
 
@@ -20,7 +20,7 @@ Each drawn with dummy data.
 
 Web. Choosing tickets and paying, for a site (stage 27): quantities per ticket type, pay in full or by deposit when every chosen type offers one, then the payment provider's page. [The block](/reference/blocks/ticketing-checkout/).
 
-<img class="cos-screen" src="/screens/ticketing-checkout.png" alt="ticketing-checkout, drawn with dummy data" width="560" height="508" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/ticketing-checkout.png" alt="ticketing-checkout, drawn with dummy data" width="560" height="561" loading="lazy" decoding="async" />
 
 ### ticketing-events
 

@@ -4,7 +4,7 @@
   "skin": "web",
   "operations": ["x.programs.progress", "x.programs.history"],
   "files": ["progress.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-card"],
+  "dependsOn": ["ui-button", "ui-card", "ui-table", "ui-field", "ui-empty-state"],
   "packages": {
     "@composable-os/pack-programs": "*"
   }

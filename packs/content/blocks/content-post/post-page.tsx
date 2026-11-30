@@ -5,6 +5,7 @@
 import type { ContentHooks, PublicPost } from "@composable-os/pack-content/client";
 import { mediaPath, postDate, postHead } from "@composable-os/pack-content/client";
 import { RichText } from "../content-rich-text/rich-text.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 
 /** A post's article: shared by the page and the preview. */
 export function PostArticle({
@@ -73,7 +74,8 @@ export function PostPage({
 }) {
   const { data, isPending, error } = content.usePost(slug);
   if (isPending) return <p aria-busy="true">Loading…</p>;
-  if (error || !data) return <p role="alert">This post is not here. It may have moved or ended.</p>;
+  if (error || !data)
+    return <FieldError>This post is not here. It may have moved or ended.</FieldError>;
   if (data.kind === "redirect") {
     onRedirect(data.slug);
     return <p>This post has moved.</p>;
@@ -104,7 +106,7 @@ export function PostPreview({
   const { data, isPending, error } = content.usePreview(slug, token);
   if (isPending) return <p aria-busy="true">Loading…</p>;
   if (error || !data)
-    return <p role="alert">This preview link has ended or is not for this post.</p>;
+    return <FieldError>This preview link has ended or is not for this post.</FieldError>;
   return (
     <PostArticle
       post={data}

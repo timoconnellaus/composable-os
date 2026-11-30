@@ -7,8 +7,10 @@ import type { BookForResult, BookingsHooks } from "@composable-os/pack-bookings/
 import { classTime, todayIn, viewerTimeZone } from "@composable-os/pack-bookings/client";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { Checkbox } from "../ui-checkbox/checkbox.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
-import { Label } from "../ui-label/label.tsx";
+import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import {
   Select,
   SelectContent,
@@ -28,8 +30,8 @@ export function FrontDesk({ bookings }: { bookings: Hooks }) {
   const [date, setDate] = useState(() => todayIn(timeZone));
   return (
     <div className="grid gap-4">
-      <div className="grid max-w-xs gap-1">
-        <Label htmlFor="desk-date">Day</Label>
+      <Field className="max-w-xs gap-1">
+        <FieldLabel htmlFor="desk-date">Day</FieldLabel>
         <Input
           id="desk-date"
           type="date"
@@ -38,7 +40,7 @@ export function FrontDesk({ bookings }: { bookings: Hooks }) {
             if (event.target.value) setDate(event.target.value);
           }}
         />
-      </div>
+      </Field>
       <Desk bookings={bookings} date={date} timeZone={timeZone} />
     </div>
   );
@@ -69,7 +71,7 @@ export function Desk({
   >([]);
   const found = bookings.useFindPeople({ query });
   if (day.isPending) return <p aria-busy="true">Loading the day…</p>;
-  if (day.error || !day.data) return <p role="alert">We could not load the day.</p>;
+  if (day.error || !day.data) return <FieldError>We could not load the day.</FieldError>;
   // Only a scheduled class can be booked; the host refuses the others anyway.
   const open = day.data.classes.filter((klass) => klass.state === "scheduled");
   const submit = async (confirmNew = false, chosen = personId) => {
@@ -124,56 +126,60 @@ export function Desk({
           await submit();
         }}
       >
-        <Label htmlFor="desk-class">Class</Label>
-        <Select value={classId} onValueChange={setClassId} required>
-          <SelectTrigger id="desk-class">
-            <SelectValue placeholder="Choose a class" />
-          </SelectTrigger>
-          <SelectContent>
-            {open.map((klass) => (
-              <SelectItem key={klass.id} value={klass.id}>
-                {klass.title ?? "Class"} · {classTime(klass)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Label htmlFor="desk-find">Find someone on file</Label>
-        <Input
-          id="desk-find"
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setPersonId(null);
-          }}
-        />
+        <Field className="gap-3">
+          <FieldLabel htmlFor="desk-class">Class</FieldLabel>
+          <Select value={classId} onValueChange={setClassId} required>
+            <SelectTrigger id="desk-class">
+              <SelectValue placeholder="Choose a class" />
+            </SelectTrigger>
+            <SelectContent>
+              {open.map((klass) => (
+                <SelectItem key={klass.id} value={klass.id}>
+                  {klass.title ?? "Class"} · {classTime(klass)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+        <Field className="gap-3">
+          <FieldLabel htmlFor="desk-find">Find someone on file</FieldLabel>
+          <Input
+            id="desk-find"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setPersonId(null);
+            }}
+          />
+        </Field>
         {found.data?.people.length ? (
-          <ul className="grid gap-1" aria-label="People on file">
+          <RadioGroup
+            className="gap-1"
+            aria-label="People on file"
+            value={personId ?? ""}
+            onValueChange={setPersonId}
+          >
             {found.data.people.map((person) => (
-              <li key={person.id}>
-                <label className="flex items-center gap-2">
-                  <input
-                    type="radio"
-                    name="desk-person"
-                    checked={personId === person.id}
-                    onChange={() => setPersonId(person.id)}
-                  />
+              <Field key={person.id} orientation="horizontal" className="min-h-11">
+                <RadioGroupItem id={`desk-person-${person.id}`} value={person.id} />
+                <FieldLabel htmlFor={`desk-person-${person.id}`} className="font-normal">
                   {person.name ?? "No name"}
                   {person.email ? ` · ${person.email}` : ""}
-                </label>
-              </li>
+                </FieldLabel>
+              </Field>
             ))}
-          </ul>
+          </RadioGroup>
         ) : null}
         {personId ? null : (
           <>
-            <Label htmlFor="desk-given">Given name (a walk-in)</Label>
+            <FieldLabel htmlFor="desk-given">Given name (a walk-in)</FieldLabel>
             <Input
               id="desk-given"
               value={givenName}
               onChange={(event) => setGivenName(event.target.value)}
               required
             />
-            <Label htmlFor="desk-family">Family name</Label>
+            <FieldLabel htmlFor="desk-family">Family name</FieldLabel>
             <Input
               id="desk-family"
               value={familyName}
@@ -181,14 +187,16 @@ export function Desk({
             />
           </>
         )}
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
+        <Field orientation="horizontal" className="min-h-11">
+          <Checkbox
+            id="desk-paid"
             checked={paidAtDesk}
-            onChange={(event) => setPaidAtDesk(event.target.checked)}
+            onCheckedChange={(on) => setPaidAtDesk(on === true)}
           />
-          Paid at the desk (spends no membership or pass)
-        </label>
+          <FieldLabel htmlFor="desk-paid" className="font-normal">
+            Paid at the desk (spends no membership or pass)
+          </FieldLabel>
+        </Field>
         <Button type="submit" disabled={bookFor.isPending || !classId}>
           {personId ? "Book them in" : "Book walk-in"}
         </Button>

@@ -19,29 +19,21 @@ import {
   refusalNext,
   rosterRefusal,
 } from "@composable-os/pack-rostering/client";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
+import { Button } from "../ui-button/button.tsx";
+import { FieldError } from "../ui-field/field.tsx";
+import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
+import { ItemButton } from "../ui-item/item.tsx";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../ui-table/table.tsx";
 
 export type MyHoursHooks = Pick<RosteringHooks, "useMyPayPeriods" | "useMyPay">;
-
-/** Hides what is shown when the page is left; shows it again only once read again. */
-function useForgetOnLeave(forget: () => void, cameBack: () => void): void {
-  const latest = useRef({ forget, cameBack });
-  latest.current = { forget, cameBack };
-  useEffect(() => {
-    const hide = () => latest.current.forget();
-    const show = (event: PageTransitionEvent) => {
-      if (!event.persisted) return;
-      latest.current.forget();
-      latest.current.cameBack();
-    };
-    window.addEventListener("pagehide", hide);
-    window.addEventListener("pageshow", show);
-    return () => {
-      window.removeEventListener("pagehide", hide);
-      window.removeEventListener("pageshow", show);
-    };
-  }, []);
-}
 
 export function MyHours({
   rostering,
@@ -84,9 +76,8 @@ export function MyHours({
         <ul className="grid gap-2 sm:grid-cols-2" aria-label="Pay periods">
           {periods.data.periods.map((p) => (
             <li key={p.start}>
-              <button
-                type="button"
-                className="block w-full rounded-md border p-2 text-left text-sm"
+              <ItemButton
+                className="block p-2"
                 aria-pressed={chosen === p.start}
                 data-start={p.start}
                 aria-label={`${dayLabel(p.start, locale)} to ${dayLabel(p.end, locale)}, ${payPeriodState(p)}`}
@@ -96,7 +87,7 @@ export function MyHours({
                   {dayLabel(p.start, locale)} – {dayLabel(p.end, locale)}
                 </span>
                 <span className="block text-xs">{payPeriodState(p)}</span>
-              </button>
+              </ItemButton>
             </li>
           ))}
         </ul>
@@ -111,7 +102,7 @@ export function MyHours({
 function PeriodsRefusal({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   const refusal = rosterRefusal(error);
   return (
-    <div role="alert" className="grid gap-1 text-sm" data-refusal={refusal.kind}>
+    <FieldError className="grid gap-1" data-refusal={refusal.kind}>
       <p>
         {refusal.kind === "human_only"
           ? "Your hours are shown to you only, at the screen."
@@ -119,12 +110,12 @@ function PeriodsRefusal({ error, onRetry }: { error: unknown; onRetry: () => voi
       </p>
       {refusal.kind === "network" || refusal.kind === "other" ? (
         <p>
-          <button type="button" className="underline" onClick={onRetry}>
+          <Button variant="link" size="inline" className="underline" onClick={onRetry}>
             Try again
-          </button>
+          </Button>
         </p>
       ) : null}
-    </div>
+    </FieldError>
   );
 }
 
@@ -152,17 +143,22 @@ function PeriodHours({
       </h4>
       {mine.isPending ? <p aria-busy="true">Loading your hours…</p> : null}
       {refusal ? (
-        <div role="alert" className="text-sm" data-refusal={refusal.kind}>
+        <FieldError data-refusal={refusal.kind}>
           <p>{refusal.message}</p>
           {refusalNext(refusal.kind, false) ? <p>{refusalNext(refusal.kind, false)}</p> : null}
           {refusal.kind === "network" || refusal.kind === "other" ? (
             <p>
-              <button type="button" className="underline" onClick={() => mine.refetch?.()}>
+              <Button
+                variant="link"
+                size="inline"
+                className="underline"
+                onClick={() => mine.refetch?.()}
+              >
                 Try again
-              </button>
+              </Button>
             </p>
           ) : null}
-        </div>
+        </FieldError>
       ) : null}
       {data && !data.counted ? (
         <p data-state="not-counted">
@@ -180,36 +176,36 @@ function PeriodHours({
           <p className="text-sm">Counted: {basisLabel(data.basis)}</p>
           {data.totals.length ? (
             <div className="max-w-full overflow-x-auto">
-              <table className="text-sm" aria-label="My hours and shifts">
-                <thead>
-                  <tr className="text-left">
-                    <th scope="col" className="p-1">
+              <Table className="text-sm" aria-label="My hours and shifts">
+                <TableHeader>
+                  <TableRow className="text-left">
+                    <TableHead scope="col" className="p-1">
                       Kind of work
-                    </th>
-                    <th scope="col" className="p-1">
+                    </TableHead>
+                    <TableHead scope="col" className="p-1">
                       Shifts
-                    </th>
-                    <th scope="col" className="p-1">
+                    </TableHead>
+                    <TableHead scope="col" className="p-1">
                       Hours
-                    </th>
-                    <th scope="col" className="p-1">
+                    </TableHead>
+                    <TableHead scope="col" className="p-1">
                       Not worked
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {data.totals.map((t) => (
-                    <tr key={`${t.basis}:${t.kind?.id ?? t.kindName}`} className="border-t">
-                      <th scope="row" className="p-1 text-left font-normal">
+                    <TableRow key={`${t.basis}:${t.kind?.id ?? t.kindName}`} className="border-t">
+                      <TableHead scope="row" className="p-1 text-left font-normal">
                         {t.kindName}
-                      </th>
-                      <td className="p-1">{t.shifts}</td>
-                      <td className="p-1">{t.hours}</td>
-                      <td className="p-1">{t.notWorked}</td>
-                    </tr>
+                      </TableHead>
+                      <TableCell className="p-1">{t.shifts}</TableCell>
+                      <TableCell className="p-1">{t.hours}</TableCell>
+                      <TableCell className="p-1">{t.notWorked}</TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           ) : (
             <p className="text-sm">You have no counted shifts in this period.</p>

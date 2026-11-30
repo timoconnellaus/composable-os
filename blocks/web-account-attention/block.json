@@ -4,7 +4,7 @@
   "skin": "web",
   "operations": ["me.attention", "subscription.list"],
   "files": ["attention.tsx", "LICENSE"],
-  "dependsOn": ["ui-button"],
+  "dependsOn": ["ui-button", "ui-field", "ui-empty-state"],
   "packages": {
     "@composable-os/client": "*"
   }

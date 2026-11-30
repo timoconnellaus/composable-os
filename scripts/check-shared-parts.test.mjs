@@ -67,6 +67,31 @@ test("each hand-written element is found, by what it is", () => {
   assert.equal(found[0].line, 5);
 });
 
+test("the patterns above one element are found by their mark", () => {
+  const found = handWritten(`
+    export function Screen({ on }) {
+      return (
+        <div>
+          <p role="alert">Not saved.</p>
+          <span className="text-sm text-destructive">Too long.</span>
+          <label htmlFor="a">Name</label>
+          <Label htmlFor="b">Email</Label>
+          <Button aria-pressed={on}>Monday</Button>
+          <button type="button" aria-pressed={on}>Tuesday</button>
+          <FieldError>Not saved.</FieldError>
+          <FieldLabel htmlFor="c">Phone</FieldLabel>
+          <ToggleGroupItem value="wed">Wednesday</ToggleGroupItem>
+          <svg className="text-destructive" />
+          <Badge className="text-destructive">Late</Badge>
+        </div>
+      );
+    }`);
+  assert.deepEqual(
+    found.map((f) => f.element),
+    ["error line", "error line", "label", "label", "pressed button", "button", "pressed button"],
+  );
+});
+
 test("a shared part, a control with no part and words in copy are not hand-written", () => {
   const found = handWritten(`
     export function Screen() {

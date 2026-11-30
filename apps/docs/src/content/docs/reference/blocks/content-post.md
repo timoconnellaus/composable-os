@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [content](/packs/content/screens/) |
 | Add it | `cos add content-post` |
 | Files | `post-page.tsx`, `LICENSE` |
-| Depends on | [content-rich-text](/reference/blocks/content-rich-text/) |
+| Depends on | [content-rich-text](/reference/blocks/content-rich-text/), [ui-field](/reference/blocks/ui-field/) |
 | Packages | `@composable-os/pack-content` |
 
 ## Operations it calls

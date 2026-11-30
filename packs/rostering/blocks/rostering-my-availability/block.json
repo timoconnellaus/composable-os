@@ -10,7 +10,14 @@
     "x.rostering.offer"
   ],
   "files": ["my-availability.tsx", "LICENSE"],
-  "dependsOn": ["ui-button"],
+  "dependsOn": [
+    "ui-button",
+    "ui-input",
+    "ui-radio-group",
+    "ui-field",
+    "ui-toggle-group",
+    "ui-hooks"
+  ],
   "packages": {
     "@composable-os/pack-rostering": "*"
   }

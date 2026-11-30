@@ -6,6 +6,16 @@ import type { ProgramsHooks } from "@composable-os/pack-programs/client";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui-card/card.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
+import { FieldError } from "../ui-field/field.tsx";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../ui-table/table.tsx";
 
 const best = (b: { load: number | null; reps: number | null; seconds: number | null }) =>
   [
@@ -26,7 +36,7 @@ export function Progress({
   const progress = programs.useProgress(personId ? { personId } : {});
   const [exercise, setExercise] = useState<string | null>(null);
   if (progress.isPending) return <p aria-busy="true">Loading progress…</p>;
-  if (progress.error || !progress.data) return <p role="alert">We could not load progress.</p>;
+  if (progress.error || !progress.data) return <FieldError>We could not load progress.</FieldError>;
   return (
     <div className="grid gap-4" data-testid="progress">
       <Card>
@@ -34,14 +44,18 @@ export function Progress({
           <CardTitle>Programs</CardTitle>
         </CardHeader>
         <CardContent>
-          <ul className="grid gap-1 text-sm">
-            {progress.data.assignments.map((a) => (
-              <li key={a.id}>
-                {a.title}: {a.done} done, {a.skipped} skipped, {a.planned} to come, of {a.sessions}
-              </li>
-            ))}
-            {!progress.data.assignments.length ? <li>No program yet.</li> : null}
-          </ul>
+          {progress.data.assignments.length ? (
+            <ul className="grid gap-1 text-sm">
+              {progress.data.assignments.map((a) => (
+                <li key={a.id}>
+                  {a.title}: {a.done} done, {a.skipped} skipped, {a.planned} to come, of{" "}
+                  {a.sessions}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <EmptyState title="No program yet." />
+          )}
         </CardContent>
       </Card>
       <Card>
@@ -49,24 +63,24 @@ export function Progress({
           <CardTitle>Exercises</CardTitle>
         </CardHeader>
         <CardContent>
-          <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted-foreground">
-              <tr>
-                <th>Exercise</th>
-                <th>Sets</th>
-                <th>Since</th>
-                <th>Best</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
+          <Table className="w-full text-sm">
+            <TableHeader className="text-left text-xs text-muted-foreground">
+              <TableRow>
+                <TableHead>Exercise</TableHead>
+                <TableHead>Sets</TableHead>
+                <TableHead>Since</TableHead>
+                <TableHead>Best</TableHead>
+                <TableHead />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {progress.data.exercises.map((e) => (
-                <tr key={e.id}>
-                  <td>{e.name}</td>
-                  <td>{e.sets}</td>
-                  <td>{e.first}</td>
-                  <td>{best(e.best)}</td>
-                  <td>
+                <TableRow key={e.id}>
+                  <TableCell>{e.name}</TableCell>
+                  <TableCell>{e.sets}</TableCell>
+                  <TableCell>{e.first}</TableCell>
+                  <TableCell>{best(e.best)}</TableCell>
+                  <TableCell>
                     <Button
                       size="xs"
                       variant="ghost"
@@ -74,11 +88,11 @@ export function Progress({
                     >
                       History
                     </Button>
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
           {progress.data.capped ? (
             <p className="text-xs">Worked out over the latest sets only.</p>
           ) : null}
@@ -102,7 +116,7 @@ export function History({
 }) {
   const history = programs.useHistory({ exerciseId, ...(personId ? { personId } : {}) });
   if (history.isPending) return <p aria-busy="true">Loading history…</p>;
-  if (!history.data) return <p role="alert">We could not load this exercise's history.</p>;
+  if (!history.data) return <FieldError>We could not load this exercise's history.</FieldError>;
   return (
     <Card data-testid="history">
       <CardHeader>
@@ -110,24 +124,24 @@ export function History({
       </CardHeader>
       <CardContent className="grid gap-2 text-sm">
         <p>Best: {best(history.data.best)}</p>
-        <table className="w-full">
-          <thead className="text-left text-xs text-muted-foreground">
-            <tr>
-              <th>Date</th>
-              <th>Set</th>
-              <th>Level</th>
-              <th>Target</th>
-              <th>Done</th>
-              <th>RPE</th>
-            </tr>
-          </thead>
-          <tbody>
+        <Table className="w-full">
+          <TableHeader className="text-left text-xs text-muted-foreground">
+            <TableRow>
+              <TableHead>Date</TableHead>
+              <TableHead>Set</TableHead>
+              <TableHead>Level</TableHead>
+              <TableHead>Target</TableHead>
+              <TableHead>Done</TableHead>
+              <TableHead>RPE</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {history.data.sets.map((s) => (
-              <tr key={s.id}>
-                <td>{s.date}</td>
-                <td>{s.setNumber}</td>
-                <td>{s.level ?? ""}</td>
-                <td>
+              <TableRow key={s.id}>
+                <TableCell>{s.date}</TableCell>
+                <TableCell>{s.setNumber}</TableCell>
+                <TableCell>{s.level ?? ""}</TableCell>
+                <TableCell>
                   {[
                     s.target.reps,
                     s.target.seconds !== null ? `${s.target.seconds}s` : null,
@@ -135,8 +149,8 @@ export function History({
                   ]
                     .filter((v) => v !== null)
                     .join(" ")}
-                </td>
-                <td>
+                </TableCell>
+                <TableCell>
                   {[
                     s.actual.reps,
                     s.actual.seconds !== null ? `${s.actual.seconds}s` : null,
@@ -144,12 +158,12 @@ export function History({
                   ]
                     .filter((v) => v !== null)
                     .join(" ")}
-                </td>
-                <td>{s.rpe ?? ""}</td>
-              </tr>
+                </TableCell>
+                <TableCell>{s.rpe ?? ""}</TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </CardContent>
     </Card>
   );

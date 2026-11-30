@@ -24,8 +24,11 @@ import {
   shiftTime,
   tickLabel,
 } from "@composable-os/pack-rostering/client";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
+import { Input } from "../ui-input/input.tsx";
 
 export type ChecklistHooks = Pick<RosteringHooks, "useChecklist" | "useTick" | "useChecklistDone">;
 
@@ -36,26 +39,6 @@ interface Draft {
   notDone: boolean;
 }
 const EMPTY_DRAFT: Draft = { note: "", why: "", notDone: false };
-
-/** Forgets what was typed when the page is left, or brought back from the back-forward cache. */
-function useForgetOnLeave(forget: () => void, cameBack: () => void): void {
-  const latest = useRef({ forget, cameBack });
-  latest.current = { forget, cameBack };
-  useEffect(() => {
-    const hide = () => latest.current.forget();
-    const show = (event: PageTransitionEvent) => {
-      if (!event.persisted) return;
-      latest.current.forget();
-      latest.current.cameBack();
-    };
-    window.addEventListener("pagehide", hide);
-    window.addEventListener("pageshow", show);
-    return () => {
-      window.removeEventListener("pagehide", hide);
-      window.removeEventListener("pageshow", show);
-    };
-  }, []);
-}
 
 export function ShiftChecklist({
   rostering,
@@ -191,9 +174,9 @@ export function ShiftChecklist({
         <div id={`${id}-body`} className="grid gap-2">
           {answer.isPending || hidden ? <p aria-busy="true">Loading the checklist…</p> : null}
           {answer.error ? (
-            <p role="alert" data-refusal={rosterRefusal(answer.error).kind}>
+            <FieldError data-refusal={rosterRefusal(answer.error).kind}>
               {rosterRefusal(answer.error).message}
-            </p>
+            </FieldError>
           ) : null}
           {data ? (
             <>
@@ -209,17 +192,16 @@ export function ShiftChecklist({
               {editable && onBehalf ? (
                 <div className="grid gap-1 rounded-md border p-2">
                   <p>You are ticking this for {data.forName ?? "the person on the shift"}.</p>
-                  <label className="grid gap-1" htmlFor={`${id}-for`}>
-                    <span>Why you are ticking it for them</span>
-                    <input
+                  <Field className="gap-1">
+                    <FieldLabel htmlFor={`${id}-for`}>Why you are ticking it for them</FieldLabel>
+                    <Input
                       id={`${id}-for`}
-                      className="rounded-md border px-2 py-1"
                       value={forWhy}
                       maxLength={500}
                       autoComplete="off"
                       onChange={(e) => setForWhy(e.target.value)}
                     />
-                  </label>
+                  </Field>
                 </div>
               ) : null}
               <ol className="grid gap-2" aria-label={`Steps of ${shift.checklist.name}`}>
@@ -272,33 +254,37 @@ export function ShiftChecklist({
                       {step.missed ? <p className="text-xs font-semibold">Missed</p> : null}
                       {editable && mayChange(step) ? (
                         <div className="grid gap-1">
-                          <label className="grid gap-1" htmlFor={`${id}-note-${step.position}`}>
+                          <FieldLabel
+                            className="grid gap-1"
+                            htmlFor={`${id}-note-${step.position}`}
+                          >
                             <span className="text-xs">
                               {step.asksNote ? "Note (needed to tick it done)" : "Note (optional)"}
                             </span>
-                            <input
+                            <Input
                               id={`${id}-note-${step.position}`}
-                              className="rounded-md border px-2 py-1"
                               value={d.note}
                               maxLength={1000}
                               autoComplete="off"
                               aria-label={`Note on ${step.text}`}
                               onChange={(e) => setDraft(step.position, { note: e.target.value })}
                             />
-                          </label>
+                          </FieldLabel>
                           {d.notDone ? (
-                            <label className="grid gap-1" htmlFor={`${id}-why-${step.position}`}>
+                            <FieldLabel
+                              className="grid gap-1"
+                              htmlFor={`${id}-why-${step.position}`}
+                            >
                               <span className="text-xs">Why it was not done</span>
-                              <input
+                              <Input
                                 id={`${id}-why-${step.position}`}
-                                className="rounded-md border px-2 py-1"
                                 value={d.why}
                                 maxLength={500}
                                 autoComplete="off"
                                 aria-label={`Why ${step.text} was not done`}
                                 onChange={(e) => setDraft(step.position, { why: e.target.value })}
                               />
-                            </label>
+                            </FieldLabel>
                           ) : null}
                           <div className="flex flex-wrap gap-2">
                             <Button
@@ -408,9 +394,9 @@ export function ShiftChecklist({
 function Refusal({ refusal }: { refusal: RosterRefusal }) {
   const next = refusalNext(refusal.kind, false);
   return (
-    <div role="alert" className="text-xs" data-refusal={refusal.kind}>
+    <FieldError className="text-xs" data-refusal={refusal.kind}>
       <p>{refusal.message}</p>
       {next ? <p>{next}</p> : null}
-    </div>
+    </FieldError>
   );
 }

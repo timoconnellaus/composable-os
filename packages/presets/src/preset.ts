@@ -91,8 +91,9 @@ export interface Preset {
    */
   leaves?: string[];
   /**
-   * The order and labels of a record page's tabs, by object (`person`, `<pack>.<object>`), for
-   * step 9's named tabs. Empty until packs name tab keys.
+   * The order and labels of a record page's tabs, by object (`person`, `<pack>.<object>`): each a
+   * tab key core or packs name (step 9). A page the preset orders lists every key core and its
+   * covered packs add to it; a key an uncovered pack brings follows, labelled by its words.
    */
   recordTabs?: Record<string, PresetRecordTab[]>;
 }

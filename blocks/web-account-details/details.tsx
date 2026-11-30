@@ -20,8 +20,8 @@ import {
 } from "@composable-os/client";
 import { type FormEvent, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
-import { Label } from "../ui-label/label.tsx";
 import {
   Select,
   SelectContent,
@@ -61,7 +61,7 @@ export function YourDetails({
   const [said, setSaid] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   if (me.isPending) return <p aria-busy="true">Loading your details…</p>;
-  if (me.error || !me.data) return <p role="alert">We could not load your details.</p>;
+  if (me.error || !me.data) return <FieldError>We could not load your details.</FieldError>;
   const person = me.data;
   const shown = form ?? detailsForm(person);
 
@@ -110,8 +110,8 @@ export function YourDetails({
     <div className="grid gap-8">
       <form className="grid gap-4" onSubmit={submit} noValidate aria-label="Your details">
         {FIELDS.map((field) => (
-          <div key={field.key} className="grid gap-1">
-            <Label htmlFor={`account-${field.key}`}>{field.label}</Label>
+          <Field key={field.key} className="gap-1">
+            <FieldLabel htmlFor={`account-${field.key}`}>{field.label}</FieldLabel>
             <Input
               id={`account-${field.key}`}
               autoComplete={field.autoComplete}
@@ -119,10 +119,8 @@ export function YourDetails({
               aria-invalid={problems[field.key] ? true : undefined}
               onChange={(e) => setForm({ ...shown, [field.key]: e.target.value })}
             />
-            {problems[field.key] ? (
-              <span className="text-destructive text-sm">{problems[field.key]}</span>
-            ) : null}
-          </div>
+            {problems[field.key] ? <FieldError>{problems[field.key]}</FieldError> : null}
+          </Field>
         ))}
         <div className="grid gap-1">
           <span className="text-sm font-medium">You sign in with</span>
@@ -133,7 +131,7 @@ export function YourDetails({
             Save
           </Button>
           {said ? <span role="status">{said}</span> : null}
-          {error ? <span role="alert">{error}</span> : null}
+          {error ? <FieldError>{error}</FieldError> : null}
         </div>
       </form>
       {changeEmail}
@@ -154,7 +152,8 @@ function YourBirthday({
   const [problem, setProblem] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   if (current.isPending) return <p aria-busy="true">Loading your birthday…</p>;
-  if (current.error || !current.data) return <p role="alert">We could not load your birthday.</p>;
+  if (current.error || !current.data)
+    return <FieldError>We could not load your birthday.</FieldError>;
   const saved = current.data.birthday;
   const shown = form ?? birthdayForm(saved);
 
@@ -220,7 +219,7 @@ function YourBirthday({
         <span className="text-muted-foreground text-sm">
           Day and month only. The business may send you a message on the day.
         </span>
-        {problem ? <span className="text-destructive text-sm">{problem}</span> : null}
+        {problem ? <FieldError>{problem}</FieldError> : null}
       </fieldset>
       <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={set.isPending}>

@@ -4,6 +4,7 @@
 import type { TicketingHooks } from "@composable-os/pack-ticketing/client";
 import { formatMoney, orderStatus } from "@composable-os/pack-ticketing/client";
 import type { ReactNode } from "react";
+import { FieldError } from "../ui-field/field.tsx";
 
 export function OrderConfirmation({
   ticketing,
@@ -18,7 +19,7 @@ export function OrderConfirmation({
 }) {
   const { data, isPending, error } = ticketing.useOrder(order);
   if (isPending) return <p aria-busy="true">Checking your order…</p>;
-  if (error || !data) return <p role="alert">We could not find this order.</p>;
+  if (error || !data) return <FieldError>We could not find this order.</FieldError>;
   const status = orderStatus(data);
   const tax = data.taxAmount ?? 0;
   return (

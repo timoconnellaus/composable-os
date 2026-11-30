@@ -4,7 +4,7 @@
   "skin": "web",
   "operations": ["x.rostering.me", "x.rostering.offers", "x.rostering.take"],
   "files": ["offers.tsx", "LICENSE"],
-  "dependsOn": ["ui-button"],
+  "dependsOn": ["ui-button", "ui-field", "ui-empty-state", "ui-alert"],
   "packages": {
     "@composable-os/pack-rostering": "*"
   }

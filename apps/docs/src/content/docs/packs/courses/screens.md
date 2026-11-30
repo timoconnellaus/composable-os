@@ -6,13 +6,13 @@ sidebar:
 editUrl: false
 ---
 
-Screens a shipped pack declares are built into the admin and shown to whoever could call every tool in `opens`. A screen suggests the place of the menu it goes in by a key packs share. Blocks are the pack's screens for client apps, copied with `cos add`.
+Screens a shipped pack declares are built into the admin and shown to whoever could call every tool in `opens`. A screen suggests the place of the menu it goes in by a key packs share, and a record screen names the tab of the record page it is a section of. Blocks are the pack's screens for client apps, copied with `cos add`.
 
 ## Staff screens
 
 | Screen | Label | Block | Suggested place | Opens | On a record |
 | --- | --- | --- | --- | --- | --- |
-| `builder` | Builder | [courses-builder](/reference/blocks/courses-builder/) (`CourseBuilder`) |   |  writes `courses.course` | `courses.course` |
+| `builder` | Builder | [courses-builder](/reference/blocks/courses-builder/) (`CourseBuilder`) |   |  writes `courses.course` | `courses.course`, tab `content` |
 
 ## Blocks
 
@@ -22,7 +22,7 @@ Each drawn with dummy data.
 
 Web. The course builder (stage 42), a staff block in the company's web app: sections and lessons in order (moved by buttons, so by keyboard too), each lesson's kind, video from the media library, session from a published Programs program, text, preview flag and minutes; save, then publish. [The block](/reference/blocks/courses-builder/).
 
-<img class="cos-screen" src="/screens/courses-builder.png" alt="courses-builder, drawn with dummy data" width="880" height="1580" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/courses-builder.png" alt="courses-builder, drawn with dummy data" width="880" height="1577" loading="lazy" decoding="async" />
 
 ### courses-catalogue
 
@@ -34,7 +34,7 @@ Web. The course catalogue for a studio's site (stage 42): courses by theme and l
 
 Web. A course's page on a studio's site (stage 42): its description, trailer and outline with lesson titles and minutes, the free previews, and either "buy" or "open". [The block](/reference/blocks/courses-course/).
 
-<img class="cos-screen" src="/screens/courses-course.png" alt="courses-course, drawn with dummy data" width="800" height="714" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/courses-course.png" alt="courses-course, drawn with dummy data" width="800" height="719" loading="lazy" decoding="async" />
 
 ### courses-my-courses
 

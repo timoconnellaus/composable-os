@@ -18,8 +18,11 @@ import {
   rosterRefusal,
   weekOf,
 } from "@composable-os/pack-rostering/client";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
+import { Input } from "../ui-input/input.tsx";
 import {
   Select,
   SelectContent,
@@ -29,26 +32,6 @@ import {
 } from "../ui-select/select.tsx";
 
 type Hooks = Pick<RosteringHooks, "useMe" | "useAwayList" | "useAwayFor" | "useBack" | "usePeople">;
-
-/** Hides what is shown when the page is left; reads it again when it comes back. */
-function useForgetOnLeave(forget: () => void, cameBack: () => void): void {
-  const latest = useRef({ forget, cameBack });
-  latest.current = { forget, cameBack };
-  useEffect(() => {
-    const hide = () => latest.current.forget();
-    const show = (event: PageTransitionEvent) => {
-      if (!event.persisted) return;
-      latest.current.forget();
-      latest.current.cameBack();
-    };
-    window.addEventListener("pagehide", hide);
-    window.addEventListener("pageshow", show);
-    return () => {
-      window.removeEventListener("pagehide", hide);
-      window.removeEventListener("pageshow", show);
-    };
-  }, []);
-}
 
 export function TimeOff({
   rostering,
@@ -86,7 +69,7 @@ export function TimeOff({
     () => void Promise.resolve(list.refetch?.()).then(() => setHidden(false)),
   );
   if (me.isPending) return <p aria-busy="true">Loading…</p>;
-  if (me.error || !me.data) return <p role="alert">{rosterRefusal(me.error).message}</p>;
+  if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   if (!rosters) {
     return (
       <p role="status" data-refusal="rostering">
@@ -167,13 +150,9 @@ export function TimeOff({
           {said}
         </p>
       ) : null}
-      {refusal ? (
-        <p role="alert" className="text-sm" data-refusal={refusal.kind}>
-          {refusal.message}
-        </p>
-      ) : null}
+      {refusal ? <FieldError data-refusal={refusal.kind}>{refusal.message}</FieldError> : null}
       {list.isPending || hidden ? <p aria-busy="true">Loading time off…</p> : null}
-      {list.error ? <p role="alert">{rosterRefusal(list.error).message}</p> : null}
+      {list.error ? <FieldError>{rosterRefusal(list.error).message}</FieldError> : null}
       {list.data && !hidden && !items.length ? <p>Nobody said they are away this week.</p> : null}
       <ul className="grid gap-3">
         {names.map((name) => (
@@ -212,54 +191,51 @@ export function TimeOff({
         aria-label="Add leave for someone"
       >
         <h3 className="text-sm font-medium">Add leave for someone</h3>
-        <label htmlFor={`${id}-who`} className="text-sm">
-          Who
-        </label>
-        <Select value={account} onValueChange={setAccount} required>
-          <SelectTrigger id={`${id}-who`}>
-            <SelectValue placeholder="Choose…" />
-          </SelectTrigger>
-          <SelectContent>
-            {(people.data?.people ?? []).map((p) => (
-              <SelectItem key={p.account} value={p.account}>
-                {p.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <label htmlFor={`${id}-from`} className="text-sm">
-          From
-        </label>
-        <input
-          id={`${id}-from`}
-          type="datetime-local"
-          className="rounded-md border border-input px-2 py-1 text-sm"
-          value={startsAt}
-          onChange={(e) => setStartsAt(e.target.value)}
-          required
-        />
-        <label htmlFor={`${id}-until`} className="text-sm">
-          Until
-        </label>
-        <input
-          id={`${id}-until`}
-          type="datetime-local"
-          className="rounded-md border border-input px-2 py-1 text-sm"
-          value={endsAt}
-          onChange={(e) => setEndsAt(e.target.value)}
-          required
-        />
-        <label htmlFor={`${id}-note`} className="text-sm">
-          Note (optional)
-        </label>
-        <input
-          id={`${id}-note`}
-          className="rounded-md border border-input px-2 py-1 text-sm"
-          value={note}
-          maxLength={500}
-          autoComplete="off"
-          onChange={(e) => setNote(e.target.value)}
-        />
+        <Field className="gap-2">
+          <FieldLabel htmlFor={`${id}-who`}>Who</FieldLabel>
+          <Select value={account} onValueChange={setAccount} required>
+            <SelectTrigger id={`${id}-who`}>
+              <SelectValue placeholder="Choose…" />
+            </SelectTrigger>
+            <SelectContent>
+              {(people.data?.people ?? []).map((p) => (
+                <SelectItem key={p.account} value={p.account}>
+                  {p.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+        <Field className="gap-2">
+          <FieldLabel htmlFor={`${id}-from`}>From</FieldLabel>
+          <Input
+            id={`${id}-from`}
+            type="datetime-local"
+            value={startsAt}
+            onChange={(e) => setStartsAt(e.target.value)}
+            required
+          />
+        </Field>
+        <Field className="gap-2">
+          <FieldLabel htmlFor={`${id}-until`}>Until</FieldLabel>
+          <Input
+            id={`${id}-until`}
+            type="datetime-local"
+            value={endsAt}
+            onChange={(e) => setEndsAt(e.target.value)}
+            required
+          />
+        </Field>
+        <Field className="gap-2">
+          <FieldLabel htmlFor={`${id}-note`}>Note (optional)</FieldLabel>
+          <Input
+            id={`${id}-note`}
+            value={note}
+            maxLength={500}
+            autoComplete="off"
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </Field>
         <Button type="submit" disabled={awayFor.isPending || !account}>
           Add leave
         </Button>

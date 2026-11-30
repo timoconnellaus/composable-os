@@ -493,8 +493,8 @@ One set someone did: the exercise, the target and what was done, how hard it fel
 
 ## On other records' pages
 
-| Kind | Key | On | Label |
-| --- | --- | --- | --- |
-| tab | `personTraining` | `` | Training |
-| panel | `personAssignments` | `` | Programs |
-| panel | `personSessions` | `` | Sessions |
+| Kind | Key | On | In the tab | Label |
+| --- | --- | --- | --- | --- |
+| tab | `personTraining` | `person` | `training` | Logged sets |
+| panel | `personAssignments` | `person` | `training` | Assigned programs |
+| panel | `personSessions` | `person` | `training` | Sessions |

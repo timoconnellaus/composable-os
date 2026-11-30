@@ -30,8 +30,8 @@ import {
 } from "@composable-os/client";
 import { type FormEvent, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
-import { Label } from "../ui-label/label.tsx";
 import { SignInAgain } from "../web-account-email/email.tsx";
 
 type Hooks = Pick<AccountHooks, "useMe" | "useDeleteAccount">;
@@ -139,7 +139,7 @@ export function DeleteAccount({
             See what deleting my account does
           </Button>
         </div>
-        {problem ? <p role="alert">{problem}</p> : null}
+        {problem ? <FieldError>{problem}</FieldError> : null}
       </div>
     );
   }
@@ -157,7 +157,9 @@ export function DeleteAccount({
       }}
     >
       {step.changed ? (
-        <p role="alert">Something changed since you looked: read it again before you confirm.</p>
+        <FieldError>
+          Something changed since you looked: read it again before you confirm.
+        </FieldError>
       ) : null}
       <section className="grid gap-2" aria-label="What deleting your account does">
         <h3 className="font-medium">What deleting your account does</h3>
@@ -191,15 +193,15 @@ export function DeleteAccount({
         ) : null}
         <p className="text-sm">{words.erase}</p>
       </section>
-      <div className="grid gap-1">
-        <Label htmlFor="account-delete-word">{`To confirm, type ${DELETE_WORD}`}</Label>
+      <Field className="gap-1">
+        <FieldLabel htmlFor="account-delete-word">{`To confirm, type ${DELETE_WORD}`}</FieldLabel>
         <Input
           id="account-delete-word"
           autoComplete="off"
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
         />
-      </div>
+      </Field>
       <div className="flex flex-wrap items-center gap-3">
         <Button
           type="submit"
@@ -220,7 +222,7 @@ export function DeleteAccount({
           Keep my account
         </Button>
       </div>
-      {problem ? <p role="alert">{problem}</p> : null}
+      {problem ? <FieldError>{problem}</FieldError> : null}
     </form>
   );
 }

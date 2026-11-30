@@ -314,6 +314,7 @@ export default defineExtension({
     discountCodes: {
       label: "Single-use codes",
       on: "offers.discount",
+      tab: "singleUseCodes",
       view: {
         type: "table",
         object: "offers.code",

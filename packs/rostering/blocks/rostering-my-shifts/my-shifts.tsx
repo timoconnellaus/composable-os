@@ -22,6 +22,7 @@ import {
 } from "@composable-os/pack-rostering/client";
 import { type ReactNode, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 import { MyHours, type MyHoursHooks } from "./my-hours.tsx";
 
 type Hooks = Pick<RosteringHooks, "useMe" | "useMine" | "useOffers" | "useOffer" | "useWithdraw"> &
@@ -59,7 +60,7 @@ export function MyShifts({
   const [said, setSaid] = useState<string | null>(null);
   const headingId = useId();
   if (me.isPending) return <p aria-busy="true">Loading your shifts…</p>;
-  if (me.error || !me.data) return <p role="alert">{rosterRefusal(me.error).message}</p>;
+  if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   const zone = mine.data?.zone ?? me.data.zone;
   const busy = offer.isPending || withdraw.isPending;
 
@@ -96,7 +97,7 @@ export function MyShifts({
         </p>
       ) : null}
       {mine.isPending ? <p aria-busy="true">Loading your shifts…</p> : null}
-      {mine.error ? <p role="alert">{rosterRefusal(mine.error).message}</p> : null}
+      {mine.error ? <FieldError>{rosterRefusal(mine.error).message}</FieldError> : null}
       {mine.data?.truncated ? (
         <p role="status" className="text-sm">
           You have more shifts than one screen shows: the first ones are shown.
@@ -161,12 +162,12 @@ export function MyShifts({
                     )}
                   </div>
                   {refusal?.id === shift.id ? (
-                    <div role="alert" className="text-sm" data-refusal={refusal.refusal.kind}>
+                    <FieldError data-refusal={refusal.refusal.kind}>
                       <p>{refusal.refusal.message}</p>
                       {refusalNext(refusal.refusal.kind, me.data?.rosters ?? false) ? (
                         <p>{refusalNext(refusal.refusal.kind, me.data?.rosters ?? false)}</p>
                       ) : null}
-                    </div>
+                    </FieldError>
                   ) : null}
                   {shiftExtra?.(shift)}
                 </li>

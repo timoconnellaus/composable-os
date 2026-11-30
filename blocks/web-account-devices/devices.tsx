@@ -11,6 +11,7 @@ import {
 } from "@composable-os/client";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 
 type Hooks = Pick<AccountHooks, "useSessions" | "useRevokeSession">;
 
@@ -27,7 +28,7 @@ export function SignInAndDevices({
   const [error, setError] = useState<string | null>(null);
   if (sessions.isPending) return <p aria-busy="true">Loading where you are signed in…</p>;
   if (sessions.error || !sessions.data) {
-    return <p role="alert">We could not load where you are signed in.</p>;
+    return <FieldError>We could not load where you are signed in.</FieldError>;
   }
 
   async function signOutOne(id: string) {
@@ -73,7 +74,7 @@ export function SignInAndDevices({
           );
         })}
       </ul>
-      {error ? <p role="alert">{error}</p> : null}
+      {error ? <FieldError>{error}</FieldError> : null}
     </div>
   );
 }

@@ -23,8 +23,12 @@ import {
   refusalNext,
   rosterRefusal,
 } from "@composable-os/pack-rostering/client";
-import { type FormEvent, useEffect, useId, useRef, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
+import { Input } from "../ui-input/input.tsx";
+import { ItemButton } from "../ui-item/item.tsx";
 import {
   Select,
   SelectContent,
@@ -32,6 +36,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui-select/select.tsx";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../ui-table/table.tsx";
 
 type Hooks = Pick<
   RosteringHooks,
@@ -44,26 +56,6 @@ type Hooks = Pick<
   | "usePayBases"
   | "usePayBasis"
 >;
-
-/** Hides what is shown when the page is left; shows it again only once read again. */
-function useForgetOnLeave(forget: () => void, cameBack: () => void): void {
-  const latest = useRef({ forget, cameBack });
-  latest.current = { forget, cameBack };
-  useEffect(() => {
-    const hide = () => latest.current.forget();
-    const show = (event: PageTransitionEvent) => {
-      if (!event.persisted) return;
-      latest.current.forget();
-      latest.current.cameBack();
-    };
-    window.addEventListener("pagehide", hide);
-    window.addEventListener("pageshow", show);
-    return () => {
-      window.removeEventListener("pagehide", hide);
-      window.removeEventListener("pageshow", show);
-    };
-  }, []);
-}
 
 /** Hands a CSV to the person as a file to save; nothing of it is kept here. */
 function saveFile(filename: string, csv: string): void {
@@ -93,7 +85,7 @@ export function Pay({ rostering, locale = "en-AU" }: { rostering: Hooks; locale?
     () => setHidden(false),
   );
   if (me.isPending) return <p aria-busy="true">Loading…</p>;
-  if (me.error || !me.data) return <p role="alert">{rosterRefusal(me.error).message}</p>;
+  if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   if (!pays) {
     return (
       <p role="status" data-refusal="forbidden">
@@ -112,7 +104,7 @@ export function Pay({ rostering, locale = "en-AU" }: { rostering: Hooks; locale?
         Hours and shifts for payroll. No rates or money are kept here: payroll applies them.
       </p>
       {periods.isPending ? <p aria-busy="true">Loading the periods…</p> : null}
-      {periods.error ? <p role="alert">{rosterRefusal(periods.error).message}</p> : null}
+      {periods.error ? <FieldError>{rosterRefusal(periods.error).message}</FieldError> : null}
       {periods.data && !periods.data.set ? (
         <p role="status" data-refusal="pay_period_unset">
           The date a pay period starts is not set yet, so nothing is totalled. Set it in Settings,
@@ -123,9 +115,8 @@ export function Pay({ rostering, locale = "en-AU" }: { rostering: Hooks; locale?
         <ul className="grid gap-2 sm:grid-cols-2" aria-label="Periods">
           {periods.data.periods.map((p) => (
             <li key={p.start}>
-              <button
-                type="button"
-                className="block w-full rounded-md border p-2 text-left text-sm"
+              <ItemButton
+                className="block p-2"
                 aria-pressed={chosen === p.start}
                 data-start={p.start}
                 aria-label={`${dayLabel(p.start, locale)} to ${dayLabel(p.end, locale)}, ${p.state === "locked" ? "locked" : p.ended ? "ended, open" : "open"}`}
@@ -141,7 +132,7 @@ export function Pay({ rostering, locale = "en-AU" }: { rostering: Hooks; locale?
                       ? "Ended, not locked"
                       : "Open"}
                 </span>
-              </button>
+              </ItemButton>
             </li>
           ))}
         </ul>
@@ -236,10 +227,10 @@ function PeriodView({
         </p>
       ) : null}
       {refusal ? (
-        <div role="alert" className="text-sm" data-refusal={refusal.kind}>
+        <FieldError data-refusal={refusal.kind}>
           <p>{refusal.message}</p>
           {refusalNext(refusal.kind, false) ? <p>{refusalNext(refusal.kind, false)}</p> : null}
-        </div>
+        </FieldError>
       ) : null}
       {said ? (
         <p role="status" className="text-sm">
@@ -247,113 +238,113 @@ function PeriodView({
         </p>
       ) : null}
       {totals.isPending ? <p aria-busy="true">Loading…</p> : null}
-      {totals.error ? <p role="alert">{rosterRefusal(totals.error).message}</p> : null}
+      {totals.error ? <FieldError>{rosterRefusal(totals.error).message}</FieldError> : null}
       {data ? (
         <>
           <div className="max-w-full overflow-x-auto">
-            <table className="text-sm" aria-label="Hours and shifts per person">
-              <thead>
-                <tr className="text-left">
-                  <th scope="col" className="p-1">
+            <Table className="text-sm" aria-label="Hours and shifts per person">
+              <TableHeader>
+                <TableRow className="text-left">
+                  <TableHead scope="col" className="p-1">
                     Person
-                  </th>
-                  <th scope="col" className="p-1">
+                  </TableHead>
+                  <TableHead scope="col" className="p-1">
                     Counted
-                  </th>
-                  <th scope="col" className="p-1">
+                  </TableHead>
+                  <TableHead scope="col" className="p-1">
                     Kind of work
-                  </th>
-                  <th scope="col" className="p-1">
+                  </TableHead>
+                  <TableHead scope="col" className="p-1">
                     Shifts
-                  </th>
-                  <th scope="col" className="p-1">
+                  </TableHead>
+                  <TableHead scope="col" className="p-1">
                     Hours
-                  </th>
-                  <th scope="col" className="p-1">
+                  </TableHead>
+                  <TableHead scope="col" className="p-1">
                     Not worked
-                  </th>
-                  <th scope="col" className="p-1">
+                  </TableHead>
+                  <TableHead scope="col" className="p-1">
                     To check
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {data.totals.map((t) => (
-                  <tr key={`${t.account}:${t.kind?.id ?? ""}`} className="border-t">
-                    <th scope="row" className="p-1 text-left font-normal">
+                  <TableRow key={`${t.account}:${t.kind?.id ?? ""}`} className="border-t">
+                    <TableHead scope="row" className="p-1 text-left font-normal">
                       {t.name}
-                    </th>
-                    <td className="p-1">{basisLabel(t.basis)}</td>
-                    <td className="p-1">{t.kindName}</td>
-                    <td className="p-1">{t.shifts}</td>
-                    <td className="p-1">{t.hours}</td>
-                    <td className="p-1">{t.notWorked}</td>
-                    <td className="p-1">{t.flagged ? `${t.flagged} flagged` : ""}</td>
-                  </tr>
+                    </TableHead>
+                    <TableCell className="p-1">{basisLabel(t.basis)}</TableCell>
+                    <TableCell className="p-1">{t.kindName}</TableCell>
+                    <TableCell className="p-1">{t.shifts}</TableCell>
+                    <TableCell className="p-1">{t.hours}</TableCell>
+                    <TableCell className="p-1">{t.notWorked}</TableCell>
+                    <TableCell className="p-1">{t.flagged ? `${t.flagged} flagged` : ""}</TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
           <p className="text-sm">All counted hours: {data.hours}</p>
           <details>
             <summary className="cursor-pointer text-sm">Each shift, with its evidence</summary>
             <div className="max-w-full overflow-x-auto">
-              <table className="text-sm" aria-label="Each shift">
-                <thead>
-                  <tr className="text-left">
-                    <th scope="col" className="p-1">
+              <Table className="text-sm" aria-label="Each shift">
+                <TableHeader>
+                  <TableRow className="text-left">
+                    <TableHead scope="col" className="p-1">
                       Date
-                    </th>
-                    <th scope="col" className="p-1">
+                    </TableHead>
+                    <TableHead scope="col" className="p-1">
                       Time
-                    </th>
-                    <th scope="col" className="p-1">
+                    </TableHead>
+                    <TableHead scope="col" className="p-1">
                       Person
-                    </th>
-                    <th scope="col" className="p-1">
+                    </TableHead>
+                    <TableHead scope="col" className="p-1">
                       Shift
-                    </th>
-                    <th scope="col" className="p-1">
+                    </TableHead>
+                    <TableHead scope="col" className="p-1">
                       Minutes counted
-                    </th>
-                    <th scope="col" className="p-1">
+                    </TableHead>
+                    <TableHead scope="col" className="p-1">
                       Evidence
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {data.lines.map((l) => (
-                    <tr
+                    <TableRow
                       key={`${l.object}:${l.id}`}
                       className="border-t"
                       data-flagged={l.flagged ? "true" : undefined}
                     >
-                      <td className="p-1">{dayLabel(l.localDate, locale)}</td>
-                      <td className="p-1">
+                      <TableCell className="p-1">{dayLabel(l.localDate, locale)}</TableCell>
+                      <TableCell className="p-1">
                         {formatClockValue(l.localStart.slice(11, 16))}–
                         {formatClockValue(l.localEnd.slice(11, 16))}
-                      </td>
-                      <td className="p-1">{l.name}</td>
-                      <td className="p-1">
+                      </TableCell>
+                      <TableCell className="p-1">{l.name}</TableCell>
+                      <TableCell className="p-1">
                         {l.title}
                         {l.place ? ` · ${l.place}` : ""}
-                      </td>
-                      <td className="p-1">
+                      </TableCell>
+                      <TableCell className="p-1">
                         {l.counted ? l.countedMinutes : "Not worked"}
                         {l.notWorkedReason ? ` (${l.notWorkedReason})` : ""}
-                      </td>
-                      <td className="p-1">
+                      </TableCell>
+                      <TableCell className="p-1">
                         {l.listTaken === null
                           ? ""
                           : l.listTaken
                             ? `List taken${l.markedBy ? ` by ${l.markedBy}` : ""}`
                             : "List not taken"}
                         {l.flagged ? " · check who ran it" : ""}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </details>
           <div className="flex flex-wrap gap-2">
@@ -404,17 +395,16 @@ function PeriodView({
           ) : null}
           {locked ? (
             <form className="grid gap-1" onSubmit={doReopen} aria-label="Reopen this period">
-              <label htmlFor={`${id}-why`} className="text-sm">
-                Reopen to correct it: why?
-              </label>
-              <input
-                id={`${id}-why`}
-                className="rounded-md border border-input px-2 py-1 text-sm"
-                value={reason}
-                maxLength={500}
-                autoComplete="off"
-                onChange={(e) => setReason(e.target.value)}
-              />
+              <Field className="gap-1">
+                <FieldLabel htmlFor={`${id}-why`}>Reopen to correct it: why?</FieldLabel>
+                <Input
+                  id={`${id}-why`}
+                  value={reason}
+                  maxLength={500}
+                  autoComplete="off"
+                  onChange={(e) => setReason(e.target.value)}
+                />
+              </Field>
               <Button type="submit" variant="outline" disabled={reopen.isPending}>
                 Reopen
               </Button>
@@ -460,12 +450,8 @@ function Counted({
         Who is counted
       </h3>
       {bases.isPending ? <p aria-busy="true">Loading…</p> : null}
-      {bases.error ? <p role="alert">{rosterRefusal(bases.error).message}</p> : null}
-      {refusal ? (
-        <p role="alert" className="text-sm" data-refusal={refusal.kind}>
-          {refusal.message}
-        </p>
-      ) : null}
+      {bases.error ? <FieldError>{rosterRefusal(bases.error).message}</FieldError> : null}
+      {refusal ? <FieldError data-refusal={refusal.kind}>{refusal.message}</FieldError> : null}
       <ul className="grid gap-1 text-sm">
         {(bases.data?.items ?? []).map((item) => (
           <li key={item.account} className="grid gap-1 rounded border p-2">
@@ -493,8 +479,8 @@ function Counted({
                 onSubmit={save}
                 aria-label={`How ${item.name} is counted`}
               >
-                <div className="grid gap-1">
-                  <label htmlFor={`${id}-basis`}>Counted</label>
+                <Field className="gap-1 w-auto">
+                  <FieldLabel htmlFor={`${id}-basis`}>Counted</FieldLabel>
                   <Select
                     value={basis}
                     onValueChange={(value) => setBasisValue(value as PayBasisValue)}
@@ -508,16 +494,16 @@ function Counted({
                       <SelectItem value="by_class">{basisLabel("by_class")}</SelectItem>
                     </SelectContent>
                   </Select>
-                </div>
-                <label className="grid gap-1">
-                  <span>From</span>
-                  <input
+                </Field>
+                <Field className="gap-1 w-auto">
+                  <FieldLabel htmlFor={`${id}-from`}>From</FieldLabel>
+                  <Input
+                    id={`${id}-from`}
                     type="date"
-                    className="rounded-md border border-input px-2 py-1"
                     value={from}
                     onChange={(e) => setFrom(e.target.value)}
                   />
-                </label>
+                </Field>
                 <Button type="submit" size="sm" disabled={setBasis.isPending}>
                   Save
                 </Button>

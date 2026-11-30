@@ -524,7 +524,7 @@ One student's progress on one lesson: started or done, and where a video was lef
 
 ## On other records' pages
 
-| Kind | Key | On | Label |
-| --- | --- | --- | --- |
-| tab | `personCourses` | `` | Courses |
-| tab | `personProgress` | `` | Lessons |
+| Kind | Key | On | In the tab | Label |
+| --- | --- | --- | --- | --- |
+| tab | `personCourses` | `person` | `training` | Courses |
+| tab | `personProgress` | `person` | `training` | Lessons |

@@ -4,6 +4,8 @@ import type { ProgramsHooks } from "@composable-os/pack-programs/client";
 import { useState } from "react";
 import { SessionView } from "../programs-session/session-view.tsx";
 import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 
 export function Today({
@@ -31,8 +33,10 @@ export function Today({
         />
       </div>
       {today.isPending ? <p aria-busy="true">Loading your day…</p> : null}
-      {today.error ? <p role="alert">We could not load your sessions.</p> : null}
-      {today.data && !today.data.sessions.length ? <p>Nothing planned for this day.</p> : null}
+      {today.error ? <FieldError>We could not load your sessions.</FieldError> : null}
+      {today.data && !today.data.sessions.length ? (
+        <EmptyState title="Nothing planned for this day." />
+      ) : null}
       <ul className="grid gap-2">
         {(today.data?.sessions ?? []).map((s) => (
           <li key={s.id} className="grid gap-2">

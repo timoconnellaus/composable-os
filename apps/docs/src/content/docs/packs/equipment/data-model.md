@@ -255,6 +255,6 @@ A report that something is wrong with an item: what is wrong and how bad. Report
 
 ## On other records' pages
 
-| Kind | Key | On | Label |
-| --- | --- | --- | --- |
-| tab | `itemFaults` | `` | Faults |
+| Kind | Key | On | In the tab | Label |
+| --- | --- | --- | --- | --- |
+| tab | `itemFaults` | `equipment.item` | `faults` | Faults |

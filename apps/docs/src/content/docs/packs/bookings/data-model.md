@@ -1310,10 +1310,10 @@ One booked one-to-one session: a client, a coach, a service, a start and an end,
 
 ## On other records' pages
 
-| Kind | Key | On | Label |
-| --- | --- | --- | --- |
-| tab | `classBookings` | `` | Bookings |
-| tab | `seriesClasses` | `` | Classes |
-| tab | `personBookings` | `` | Bookings |
-| tab | `personAppointments` | `` | Appointments |
-| tab | `serviceAppointments` | `` | Appointments |
+| Kind | Key | On | In the tab | Label |
+| --- | --- | --- | --- | --- |
+| tab | `classBookings` | `bookings.class` | `bookings` | Bookings |
+| tab | `seriesClasses` | `bookings.series` | `classes` | Classes |
+| tab | `personBookings` | `person` | `bookings` | Bookings |
+| tab | `personAppointments` | `person` | `bookings` | Appointments |
+| tab | `serviceAppointments` | `bookings.service` | `appointments` | Appointments |

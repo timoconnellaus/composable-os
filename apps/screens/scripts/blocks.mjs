@@ -16,7 +16,7 @@ const previewsOf = (root) => join(root, "apps/screens/previews");
 const outOf = (root) => join(root, "apps/docs/public/screens");
 
 /** Blocks that draw nothing on their own: helpers other blocks import. */
-export const NOT_SCREENS = new Set(["ui-utils"]);
+export const NOT_SCREENS = new Set(["ui-utils", "ui-hooks"]);
 
 /** Every block (a folder with a block.json) in blocks/ and packs/<id>/blocks/, by name. */
 export function allBlocks(root = ROOT) {

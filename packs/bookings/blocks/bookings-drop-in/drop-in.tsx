@@ -29,9 +29,10 @@ import {
 } from "@composable-os/pack-bookings/client";
 import { type FormEvent, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
-import { Label } from "../ui-label/label.tsx";
-import { useForgetOnLeave } from "../web-agree/agree.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 
 /** The agreements hooks the inline step uses: a member's (due, accept) and a visitor's (words). */
@@ -74,7 +75,7 @@ export function DropIn({
   const [chosen, setChosen] = useState<TimetableClass | null>(null);
   if (timetable.isPending) return <p aria-busy="true">Loading the timetable…</p>;
   if (timetable.error || !timetable.data) {
-    return <p role="alert">We could not load the timetable. Try again soon.</p>;
+    return <FieldError>We could not load the timetable. Try again soon.</FieldError>;
   }
   if (chosen) {
     return (
@@ -91,7 +92,9 @@ export function DropIn({
   }
   return (
     <section className="grid gap-4" aria-label="Pay for a class">
-      {timetable.data.classes.length === 0 ? <p>No classes in these days.</p> : null}
+      {timetable.data.classes.length === 0 ? (
+        <EmptyState title="No classes in these days." />
+      ) : null}
       <ul className="grid gap-2">
         {timetable.data.classes.map((klass) => (
           <li
@@ -212,7 +215,7 @@ function PayForm({
   if (minor) {
     return (
       <section className="grid gap-3" aria-label={`Pay for ${name}`}>
-        <p role="alert">{minor}</p>
+        <FieldError>{minor}</FieldError>
         <Button type="button" variant="outline" onClick={onBack}>
           Back
         </Button>
@@ -254,8 +257,8 @@ function PayForm({
         <span>{classTime(klass)}</span>
       </div>
       {signedIn ? null : (
-        <div className="grid gap-1">
-          <Label htmlFor="drop-in-email">Your email</Label>
+        <Field className="gap-1">
+          <FieldLabel htmlFor="drop-in-email">Your email</FieldLabel>
           <Input
             id="drop-in-email"
             type="email"
@@ -264,7 +267,7 @@ function PayForm({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
-        </div>
+        </Field>
       )}
       {said ? <p role="status">{said}</p> : null}
       {agreed ? (
@@ -273,7 +276,7 @@ function PayForm({
         </p>
       ) : null}
       {message ? <p role="status">{message}</p> : null}
-      {problem ? <p role="alert">{problem}</p> : null}
+      {problem ? <FieldError>{problem}</FieldError> : null}
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={busy}>
           {busy ? "Opening the payment page…" : "Pay"}
