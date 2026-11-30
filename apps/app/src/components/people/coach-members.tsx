@@ -1,7 +1,7 @@
 // Members for a coach (stage 79 step 12, the owner's decisions of 2026-11-30): anyone by name, and
-// one person's basics. The host decides what is here (`person.find`, `person.basics`): a name and
-// an email, what they hold without a price, their bookings, and notes only for the people the
-// coach looks after. Nothing on these pages asks the host for anything a coach is refused.
+// one person's basics. The host decides what is here (`person.find`, `person.basics`): a name, an
+// email and their primary phone, what they hold without a price, their bookings, and notes only
+// for the people the coach looks after. Nothing on these pages asks the host for anything a coach is refused.
 //
 // The finder is a library (L1 search; L2 a row says name and email; L3 each opens on its own page;
 // L6 an empty search says what it is for; L4, L5 and L7 do not apply: a coach keeps no people).
@@ -130,6 +130,11 @@ export function CoachPersonBasics({ id }: { id: string }) {
           {person.name ?? person.email ?? "No name"}
         </h1>
         {person.email ? <p className="text-sm text-muted-foreground">{person.email}</p> : null}
+        {person.phone ? (
+          <p className="text-sm text-muted-foreground" data-testid="basics-phone">
+            {person.phone}
+          </p>
+        ) : null}
         <div className="mt-2 flex flex-wrap gap-2">
           {person.looksAfter && training ? (
             <Button asChild variant="outline">

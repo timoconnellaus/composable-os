@@ -96,7 +96,7 @@ export interface HeldPackRole {
 /**
  * The core reads a pack role reaches when one of its parts declares `people: "basics"` (stage 79,
  * ADR 1000 note): finding anyone on file by name or email, and one person's basics (name, email,
- * what they hold without prices, their bookings; their notes only for the People its holder looks
+ * primary phone, what they hold without prices, their bookings; their notes only for the People its holder looks
  * after). Nothing else of a Person: no list, record, history, payments or agreements.
  */
 export const PACK_ROLE_PEOPLE: readonly string[] = ["person.find", "person.basics"];
@@ -837,7 +837,7 @@ export function packRoleAllows(role: HeldPackRole, op: AnyOperation, input: unkn
   // An object it makes or changes itself (ADR 1001): what `holdRoleWrites` then holds.
   const write = role.writes?.[object];
   if (write) {
-    const changes = Boolean(write.change?.made || write.change?.through);
+    const changes = Boolean(write.change?.any || write.change?.made || write.change?.through);
     if (op.name === "record.create") return write.create === true;
     // A change, a publish or a restore: only a role that changes some of its records.
     if (["record.update", "record.publish", "record.restoreVersion"].includes(op.name)) {

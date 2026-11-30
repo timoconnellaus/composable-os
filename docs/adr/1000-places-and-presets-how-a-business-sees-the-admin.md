@@ -136,3 +136,12 @@ go to Settings → Platform. Home becomes Today (ADR 0874's operations, which no
   and the builder, where they make client programs and change, publish and assign those they made
   or that a client they look after has. The coach's menu is the preset's whole: Today, Classes,
   Members, Programs, My shifts, To read.
+
+## Amendments, 2026-12-01 (the owner's decisions)
+- **Decision 3 is narrowed: words are the preset's, not the client's.** The owner withdrew a
+  client's own words for places and tabs (stage 79 step 13, superseded): wording belongs to the
+  preset, per kind of business, not per client, so nothing of the menu's words is stored in a
+  client's database. A business that needs other words needs a preset of its kind. ADR 0980
+  decision 5 (wording is configuration) stands for what it covers outside the menu.
+- **The coach's two readings are decided**: the basics include the primary phone, and a coach
+  reads and changes any client program as a shared template (ADRs 0436 and 1001 as amended).

@@ -1364,8 +1364,8 @@ list
 The menu of one kind of business, in code (ADR 1000; `packages/presets`, stage 79 step 3): its places in
 order, what each holds, which role sees which, and the order and labels of a record page's tabs.
 Named for a kind of business (`gym`, `crm`), never for a client, checked at build against every
-pack the release carries, and picked per client by the client setting `COS_PRESET`. Its structure
-is not stored per client; a client's own words for a place or a tab are.
+pack the release carries, and picked per client by the client setting `COS_PRESET`. Nothing of it
+is stored per client, its words included (the owner, 2026-12-01).
 _Avoid_: template, theme, layout, menu configuration
 
 **Tab key**
@@ -1931,9 +1931,10 @@ each held to its own limits (stage 79 step 12, the owner's decisions of 2026-11-
 part: the whole timetable and every class's list, ticking names on today's classes only, booking
 someone in, and anyone by name with the **basics**; no cancelling, moving or money. Programs' part
 (ADRs 0889, 1001): a coach's own clients, the People an active assignment names them coach of:
-their sessions, logging and marking for them, their history and progress; making client programs,
-changing, publishing and assigning those they made or that a client they look after has, and
-adding to the exercise bank; never a class program, another coach's or changing the bank.
+their sessions, logging and marking for them, their history and progress; making, changing and
+publishing any client program (shared templates, the owner's decision of 2026-12-01), assigning
+one to a client they look after, and adding to the exercise bank; never a class or course program,
+or changing the bank.
 Rostering's part: their own shifts. Their menu is the preset's coach menu (the gym's Today,
 Classes, Members, Programs, My shifts, To read). With one pack installed, its part alone. A coach
 who also works the desk is granted the **Desk permission** on top (ADR 0600): cancelling, moving,
@@ -1941,9 +1942,10 @@ giving a use back. Who a client's coach is, is the assignment's `coach`, the obj
 
 **Basics** (of a Person)
 What a role that finds people by name reads of anyone (`people: "basics"`, stage 79 step 12):
-their name and email, what they hold (each pass or membership with its state and uses left, never
-a price) and their bookings (`person.find`, `person.basics`); their notes only for the People its
-holder looks after. Never their phone, address, payments, orders, agreements or history.
+their name, email and primary phone (the owner, 2026-12-01), what they hold (each pass or
+membership with its state and uses left, never a price) and their bookings (`person.find`,
+`person.basics`); their notes only for the People its holder looks after. Never their other phones,
+address, birthday, payments, orders, agreements or history.
 _Avoid_: profile, summary (the person page's own)
 _Avoid_: two coach roles; "Bookings coach" or "Programs coach" as separate roles
 

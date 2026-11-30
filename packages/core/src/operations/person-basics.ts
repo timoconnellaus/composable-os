@@ -1,12 +1,14 @@
 // Anyone's basics (stage 79 step 12, the owner's decisions of 2026-11-30): what a coach sees under
 // Members. `person.find` looks anyone on file up by name or email; `person.basics` answers one
-// person's name and email, what they hold (each pass or membership: its state and the uses left,
-// never a price) and their bookings, and their notes only when the caller looks after them.
+// person's name, email and primary phone (the owner, 2026-12-01), what they hold (each pass or
+// membership: its state and the uses left, never a price) and their bookings, and their notes only
+// when the caller looks after them.
 //
 // Every staff account may call both (they read every record anyway). A pack role reaches them
 // only when one of its parts declares `people: "basics"` (Bookings' coach part, `PACK_ROLE_PEOPLE`
 // in pack-roles.ts): this is the whole of what it reads of a Person. No phone, address, birthday,
-// custom field, payment, order, agreement or history is ever in the answer.
+// custom field, payment, order, agreement or history is ever in the answer; of their phones, the
+// primary one only.
 //
 // What a person holds and their bookings are read generically, from the allowance behaviour
 // (ADR 0493): every installed object that holds uses (a pass, a membership) and every object that
@@ -106,6 +108,8 @@ const basicsOut = z.object({
   id: z.string(),
   name: z.string().nullable(),
   email: z.string().nullable(),
+  /** Their primary phone (the owner, 2026-12-01): to call a member about a class. */
+  phone: z.string().nullable(),
   holds: z.array(holding),
   bookings: z.array(booking),
   /** The caller looks after them (a pack role's team, ADR 0889); always true for other staff. */
@@ -245,10 +249,11 @@ async function notesOf(ctx: HandlerContext, id: string): Promise<z.infer<typeof 
 export const personBasics = defineOperation({
   name: "person.basics",
   description:
-    "One person's basics, as a coach sees them under Members: their name and email, what they " +
+    "One person's basics, as a coach sees them under Members: their name, email and primary " +
+    "phone, what they " +
     "hold (each pass or membership with its state and the uses left, never a price), and their " +
     "bookings coming up and in the last month. Notes about them come only for the people the " +
-    "caller looks after (null otherwise), never a sensitive one. Never their phone, address, " +
+    "caller looks after (null otherwise), never a sensitive one. Never their other phones, address, " +
     "payments, orders, agreements or history. Read-only.",
   input: z.object({ id: z.string().min(1).max(64) }),
   output: basicsOut,
@@ -259,7 +264,7 @@ export const personBasics = defineOperation({
   async handler(input, ctx) {
     const person = await ctx.db
       .selectFrom(visibleSource(ctx, "person"))
-      .select(["id", "display_name", "primary_email"])
+      .select(["id", "display_name", "primary_email", "primary_phone"])
       .where("id", "=", input.id)
       .executeTakeFirst();
     if (!person) throw new NotFoundError("person", input.id);
@@ -280,6 +285,7 @@ export const personBasics = defineOperation({
       id: person.id,
       name: person.display_name ?? null,
       email: person.primary_email ?? null,
+      phone: person.primary_phone ?? null,
       holds,
       bookings,
       looksAfter,

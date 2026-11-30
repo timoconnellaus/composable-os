@@ -609,6 +609,7 @@ export const roleManifestSchema = z.object({
           create: z.boolean().optional(),
           change: z
             .object({
+              any: z.boolean().optional(),
               made: z.boolean().optional(),
               through: z
                 .object({ object: z.string().max(80), field: z.string().max(40) })
@@ -3101,10 +3102,10 @@ export function validateManifest(
         contract(wp, `"${object}" is not an object of this extension`);
         continue;
       }
-      if (!write.create && !write.change?.made && !write.change?.through) {
+      if (!write.create && !write.change?.any && !write.change?.made && !write.change?.through) {
         contract(
           wp,
-          "It neither creates nor changes anything: name create, change.made or change.through",
+          "It neither creates nor changes anything: name create, change.any, change.made or change.through",
         );
       }
       for (const [field, values] of Object.entries(write.where ?? {})) {

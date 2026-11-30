@@ -9,8 +9,8 @@
 //   - record.create: refused unless `create`, and the new record's `where` fields hold one of
 //     their values (forbidden, `rule: "role_writes"`);
 //   - record.update, record.publish, record.restoreVersion: the stored record must be one it may
-//     change (`where` holds, and it made it or a live record of `through` about a Person it looks
-//     after points at it), else not found; an update setting a `where` field to another value is
+//     change (`where` holds, and `any`, or it made it, or a live record of `through` about a Person
+//     it looks after points at it), else not found; an update setting a `where` field to another value is
 //     refused;
 //   - record.get, record.versions, record.version: when the role does not otherwise read the
 //     object, the stored
@@ -31,6 +31,8 @@ export interface WriteReach {
   readonly where?: Readonly<Record<string, readonly string[]>>;
   readonly create?: boolean;
   readonly change?: {
+    /** Every record holding `where` (ADR 1001 as amended 2026-12-01: shared templates). */
+    readonly any?: boolean;
     readonly made?: boolean;
     readonly through?: { readonly object: string; readonly field: string };
   };
@@ -84,6 +86,8 @@ export function changeableWhere(
     );
   }
   const ways: RawBuilder<unknown>[] = [];
+  // Any record within `where`: the condition is `where` alone.
+  if (reach.change?.any) ways.push(sql`1 = 1`);
   if (reach.change?.made) ways.push(sql`${sql.ref(`${alias}.created_by`)} = ${limit.userId}`);
   const through = reach.change?.through;
   if (through && limit.looksAfter) {

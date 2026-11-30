@@ -19,7 +19,7 @@ A tool with no permission of its own is held by admins and members as any tool i
 
 ### Coach (`programs.coach`)
 
-Clients: sees the clients they coach (an active program naming them their coach), their sessions, sets, history and progress, and logs sets and marks sessions for them; builds client programs for them and assigns them, and adds to the exercise bank; no other clients, class programs or other coaches' programs.
+Clients: sees the clients they coach (an active program naming them their coach), their sessions, sets, history and progress, and logs sets and marks sessions for them; builds and changes client programs (shared templates) and assigns them to their clients, and adds to the exercise bank; no other clients, and no class programs.
 
 |  |  |
 | --- | --- |

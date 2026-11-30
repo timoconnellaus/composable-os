@@ -312,6 +312,7 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
   expect(made.result).toBe("booked");
   const member = await op<{ id: string }>(page.request, "person.create", {
     givenName: unique("Member"),
+    phones: [{ number: "0400 111 222", primary: true }],
   });
   const memberName = (
     await op<{ displayName: string }>(page.request, "person.get", { id: member.id })
@@ -409,6 +410,8 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
     await coach.page.getByTestId("members-found").getByRole("link", { name: memberName }).click();
     await expect(coach.page.getByRole("heading", { level: 1, name: memberName })).toBeVisible();
     await expect(coach.page.getByTestId("basics-bookings")).toContainText(later.name);
+    // Their primary phone, to call them about a class (the owner, 2026-12-01).
+    await expect(coach.page.getByTestId("basics-phone")).toHaveText("0400 111 222");
     await expect(coach.page.getByRole("heading", { name: "Notes" })).toHaveCount(0);
 
     // Every page its places do not hold is "not found" for it.

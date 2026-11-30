@@ -90,3 +90,15 @@ reads (`person.get`, inside the tool run only) must be one too. The builder's pe
 - The looked-after limit now checks `record.createMany` item by item and passes `record.publish`,
   `record.restoreVersion`, `record.versions` and `record.version` on objects it is not about (ADR
   0889's fail-closed list grew, each named).
+
+## Amendment, 2026-12-01 (the owner's decision on a coach's programs)
+- **The owner overruled the strict reading**: a coach may read and change *any* client program,
+  the client programs being shared templates ("any client program, treat them as shared
+  templates"). Class and course programs stay invisible and refused; assigning only to the People
+  a coach looks after, and adding to the bank without changing it, are unchanged.
+- **The contract says so with `change: { any: true }`**: every record holding `where` may be
+  changed, published and restored, and is read as such where the role does not read the object
+  whole. Programs' coach part declares `programs.program` with `where: { kind: ["client"] }`,
+  `create` and `change: { any: true }`; `made` and `through` remain for a role that needs them.
+- Tested in `apps/runner/test/programs-coach.test.ts`: another coach's client program is now read
+  and changed; a class program is still not found.

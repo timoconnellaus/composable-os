@@ -138,8 +138,8 @@ Decided the same day, in the interview on this spec:
     own shifts; what they must read. The new reaches (Person by name, the timetable beyond today,
     the builder and the bank for a coach) each get a dated ADR note and a test that the host
     refuses what is outside them.
-13. **Step 13, a client's own words.** A client's label for a place or a tab replaces the preset's
-    in its menu, palette and Settings, and not another client's.
+13. **Step 13, a client's own words.** Withdrawn by the owner on 2026-12-01: wording belongs to
+    the preset, per kind of business, not per client.
 14. **Step 14, docs, pictures and the site.** `docs/architecture.md`, `CONTEXT.md` and the pack
     overviews are true; the screens' pictures are re-shot; `SITE.md` is checked; the docs check
     passes.
@@ -154,7 +154,8 @@ Decided the same day, in the interview on this spec:
 ## Migrations and numbers
 
 Block CI (`docs/parallel-work.md`): migrations 1570 to 1589, ADRs 1000 to 1009. ADR 1000 is
-written. Step 13 is the only step expected to need a migration (stored labels).
+written. Step 13 was the only step expected to need a migration (stored labels); it was withdrawn,
+so the stage needs none.
 
 ## Suggested build order
 
@@ -183,24 +184,24 @@ step 3. Steps 6, 7 and 11 run in parallel after step 5.
 
 - **Staff who are neither admin nor a pack role** see the admin's menu, cut down to what they may
   open.
-- **The preset's words are in code** ("Members", "Classes" for `gym`); a client's own replace them
-  from step 13.
+- **The preset's words are in code** ("Members", "Classes" for `gym`), and they stay the preset's:
+  the owner withdrew a client's own words on 2026-12-01 (step 13, superseded).
 - **Record tabs are named by a shared key** that packs join; a pack may bring a new key when it
   brings a new question (U26), and the preset must then place it or the check fails.
 - **A coach can book someone into a class and see their own shifts** by default, because the first
   client has no front desk.
 - **An unset `COS_PRESET` means no preset**: a menu from the packs' suggestions.
-- **A coach's "basics" under Members** (step 12, the coordinator's reading for the owner to
-  confirm): a person's name and email, what they hold (each pass or membership with its state and
-  the uses left, never a price) and their bookings (coming up and the last month). No phone,
-  address, birthday or custom fields; training and notes only for the people the coach looks
-  after; never payments, orders, agreements or the history.
-- **What a coach may change in Programs** (step 12, the coordinator's reading for the owner to
-  confirm): a coach creates client programs (never a class or course program), and changes a
-  client program only when they made it or it is assigned to someone they look after; another
-  coach's client program is read-only to them if they see it at all. They assign a program only
-  to people they look after, and add to the exercise bank without changing or removing what is
-  there.
+- **A coach's "basics" under Members** (step 12; decided by the owner on 2026-12-01, who added the
+  phone to the coordinator's reading): a person's name, email and primary phone, what they hold
+  (each pass or membership with its state and the uses left, never a price) and their bookings
+  (coming up and the last month). No other phones, address, birthday or custom fields; training
+  and notes only for the people the coach looks after; never payments, orders, agreements or the
+  history. Finding someone by name gives the name and email only.
+- **What a coach may change in Programs** (step 12; decided by the owner on 2026-12-01, overruling
+  the coordinator's narrower reading: "any client program, treat them as shared templates"): a
+  coach reads, makes, changes and publishes any client program, never a class or course program
+  (those stay invisible and refused). They assign a program only to people they look after, and
+  add to the exercise bank without changing or removing what is there.
 
 ## Risks
 
@@ -275,9 +276,12 @@ Spec agreed (owner, 2026-11-30). Each build step changes its own line here (CONT
   the basics; Rostering gives the coach their own shifts; a coach makes client programs and
   changes, publishes and assigns those they made or that a client they look after has, and adds to
   the exercise bank (`RoleSpec.writes`, `access.mine`, ADR 1001). Dated notes on ADRs 0436, 0553,
-  0600, 0660, 0889, 0990 and 1000. No migration
+  0600, 0660, 0889, 0990 and 1000. No migration. The owner's decisions of 2026-12-01 (PR naming
+  them): any client program is a coach's to change (`change: { any: true }`), and the basics
+  include the primary phone
 
-- **Step 13** — not built — needs: step 5, an owner decision — A client's own words for places and tabs
+- **Step 13** — superseded — withdrawn by the owner on 2026-12-01: wording belongs to the preset,
+  per kind of business, not per client (ADR 1000 as amended) — A client's own words for places and tabs
 
 - **Step 14** — built — PR #597 — Docs, pictures and the site: `docs/architecture.md`,
   `CONTEXT.md` (Screen, Coach, Pack role, Basics, Settings sections), every pack's overview (where

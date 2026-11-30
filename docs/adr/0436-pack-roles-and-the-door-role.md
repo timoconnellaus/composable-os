@@ -245,3 +245,10 @@ installed, active, shipped pack declares holds nothing. An admin is offered one 
 - **A role may make or change some records itself**, under a limit the host holds
   ([ADR 1001](1001-a-pack-role-that-makes-or-changes-records-itself.md)): until then a pack role's
   every write was a tool's.
+
+## Amendment, 2026-12-01 (the owner's decisions)
+- **A person's basics include their primary phone** (decided by the owner): `person.basics` returns
+  the primary phone beside the name and email; still no other phone, address, birthday, custom
+  field, payment, order, agreement or history. `person.find` stays name and email.
+- **A coach changes any client program** (decided by the owner; ADR 1001 as amended): the write
+  reach's `change: { any: true }`.

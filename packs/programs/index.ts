@@ -727,10 +727,10 @@ export default defineExtension({
   },
   // The coach role (ADR 0889; stage 79 step 12, ADR 1001): a coach's own clients, in the app:
   // their sessions and sets, logging and marking for them, their history and progress. And
-  // building programs for them: a coach makes client programs (never a class or course one) and
-  // changes, publishes and assigns only those they made or that are assigned to a client they look
-  // after, and adds exercises to the bank without changing what is there. Only the People an
-  // active assignment names them coach of; no class sessions, no other coach's programs, no
+  // building programs for them: a coach makes and changes any client program, the client
+  // programs being shared templates (the owner, 2026-12-01), never a class or course one; assigns
+  // only to a client they look after; and adds exercises to the bank without changing what is
+  // there. Only the People an active assignment names them coach of; no class sessions, no
   // settings. One role with Bookings' and Rostering's coach (ADR 0990: the same key).
   roles: {
     coach: {
@@ -738,8 +738,8 @@ export default defineExtension({
       description:
         "Clients: sees the clients they coach (an active program naming them their coach), " +
         "their sessions, sets, history and progress, and logs sets and marks sessions for " +
-        "them; builds client programs for them and assigns them, and adds to the exercise bank; " +
-        "no other clients, class programs or other coaches' programs.",
+        "them; builds and changes client programs (shared templates) and assigns them to their " +
+        "clients, and adds to the exercise bank; no other clients, and no class programs.",
       permissions: ["programs:coach", "programs:assign"],
       read: ["programs.assignment", "programs.session", "programs.exercise"],
       looksAfter: {
@@ -751,7 +751,8 @@ export default defineExtension({
         "programs.program": {
           where: { kind: ["client"] },
           create: true,
-          change: { made: true, through: { object: "programs.assignment", field: "program" } },
+          // Every client program, as shared templates (the owner, 2026-12-01; ADR 1001 as amended).
+          change: { any: true },
         },
         "programs.exercise": { create: true },
       },
