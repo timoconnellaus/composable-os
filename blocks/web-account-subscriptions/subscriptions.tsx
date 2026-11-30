@@ -23,6 +23,7 @@ import {
 import { type ReactNode, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 
 /** The words a section may give its buttons (a membership's, a course subscription's). */
 export interface SubscriptionsPartWords {
@@ -68,7 +69,7 @@ export function MySubscriptions<S extends AccountSubscription>({
   const [problem, setProblem] = useState<string | null>(null);
   if (subscriptions.isPending) return <p aria-busy="true">Loading your subscriptions…</p>;
   if (subscriptions.error || !subscriptions.data) {
-    return <p role="alert">We could not load your subscriptions.</p>;
+    return <FieldError>We could not load your subscriptions.</FieldError>;
   }
   const live = subscriptions.data.items.filter((sub) => isLive(sub) && (!only || only(sub)));
   if (!live.length) {
@@ -147,7 +148,7 @@ export function MySubscriptions<S extends AccountSubscription>({
         </Card>
       ))}
       {said ? <p role="status">{said}</p> : null}
-      {problem ? <p role="alert">{problem}</p> : null}
+      {problem ? <FieldError>{problem}</FieldError> : null}
     </section>
   );
 }

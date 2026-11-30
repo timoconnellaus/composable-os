@@ -17,6 +17,9 @@ import {
 } from "@composable-os/pack-rostering/client";
 import { type FormEvent, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Input } from "../ui-input/input.tsx";
+import { ItemButton } from "../ui-item/item.tsx";
 import {
   Select,
   SelectContent,
@@ -35,7 +38,7 @@ export function Patterns({ rostering, locale = "en-AU" }: { rostering: Hooks; lo
   const [editing, setEditing] = useState<Pattern | null>(null);
   const headingId = useId();
   if (me.isPending) return <p aria-busy="true">Loading…</p>;
-  if (me.error || !me.data) return <p role="alert">{rosterRefusal(me.error).message}</p>;
+  if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   if (!rosters) {
     return (
       <p role="status" data-refusal="rostering">
@@ -50,7 +53,7 @@ export function Patterns({ rostering, locale = "en-AU" }: { rostering: Hooks; lo
         Regular week
       </h2>
       {patterns.isPending ? <p aria-busy="true">Loading the regular week…</p> : null}
-      {patterns.error ? <p role="alert">{rosterRefusal(patterns.error).message}</p> : null}
+      {patterns.error ? <FieldError>{rosterRefusal(patterns.error).message}</FieldError> : null}
       {patterns.data?.truncated ? (
         <p role="status" className="text-sm">
           There are more patterns than one screen shows.
@@ -66,9 +69,8 @@ export function Patterns({ rostering, locale = "en-AU" }: { rostering: Hooks; lo
                 <ul className="mt-2 grid gap-2">
                   {on.map((p) => (
                     <li key={`${p.object}:${p.id}`}>
-                      <button
-                        type="button"
-                        className="block w-full rounded-md border p-2 text-left text-sm"
+                      <ItemButton
+                        className="block p-2"
                         aria-label={`${p.title}, ${label} ${p.time ?? ""}, ${p.name ?? "nobody"}. Change who works it`}
                         aria-pressed={editing?.id === p.id}
                         onClick={() => setEditing(p)}
@@ -78,7 +80,7 @@ export function Patterns({ rostering, locale = "en-AU" }: { rostering: Hooks; lo
                         <span className="block text-xs">
                           {p.name ?? (p.noAccount ? "A coach with no account" : "Nobody")}
                         </span>
-                      </button>
+                      </ItemButton>
                     </li>
                   ))}
                 </ul>
@@ -165,10 +167,8 @@ function ChangePattern({
           Close
         </Button>
       </div>
-      <div className="grid gap-1">
-        <label htmlFor={`${id}-who`} className="text-sm">
-          Regular person
-        </label>
+      <Field className="gap-1">
+        <FieldLabel htmlFor={`${id}-who`}>Regular person</FieldLabel>
         <Select value={account} onValueChange={setAccount} none="Nobody">
           <SelectTrigger id={`${id}-who`}>
             <SelectValue />
@@ -181,27 +181,24 @@ function ChangePattern({
             ))}
           </SelectContent>
         </Select>
-      </div>
-      <div className="grid gap-1">
-        <label htmlFor={`${id}-from`} className="text-sm">
-          From
-        </label>
-        <input
+      </Field>
+      <Field className="gap-1">
+        <FieldLabel htmlFor={`${id}-from`}>From</FieldLabel>
+        <Input
           id={`${id}-from`}
           type="date"
-          className="rounded-md border border-input px-2 py-1 text-sm"
           value={from}
           onChange={(e) => setFrom(e.target.value)}
         />
-      </div>
+      </Field>
       {refusal ? (
-        <div role="alert" className="text-sm" data-refusal={refusal.kind}>
+        <FieldError data-refusal={refusal.kind}>
           <p>{refusal.message}</p>
           {refusal.dates?.length ? (
             <p>On: {refusal.dates.map((d) => dayLabel(d, locale)).join(", ")}</p>
           ) : null}
           {refusalNext(refusal.kind, true) ? <p>{refusalNext(refusal.kind, true)}</p> : null}
-        </div>
+        </FieldError>
       ) : null}
       {said ? (
         <p role="status" className="text-sm">

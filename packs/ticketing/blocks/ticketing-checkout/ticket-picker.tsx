@@ -30,9 +30,10 @@ import {
 } from "@composable-os/pack-ticketing/client";
 import { type FormEvent, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "../ui-field/field.tsx";
+import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
-import { Label } from "../ui-label/label.tsx";
-import { useForgetOnLeave } from "../web-agree/agree.tsx";
+import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 
 /** The agreements hooks the inline step uses: a member's (due, accept) and a visitor's (words). */
@@ -180,20 +181,22 @@ export function TicketPicker({
     <form onSubmit={submit} className="grid gap-4">
       {event.ticketTypes.map((type) => (
         <div key={type.id} className="grid gap-1">
-          <Label htmlFor={`qty-${type.id}`}>
-            {type.name} · {formatPrice(type.price, currency)}
-            {type.deposit !== null ? ` (deposit ${formatPrice(type.deposit, currency)})` : ""}
-          </Label>
-          <Input
-            id={`qty-${type.id}`}
-            type="number"
-            inputMode="numeric"
-            min={0}
-            max={picker.max(type)}
-            disabled={picker.max(type) === 0}
-            value={picker.quantities[type.id] ?? 0}
-            onChange={(e) => picker.set(type.id, Number(e.target.value))}
-          />
+          <Field className="gap-1">
+            <FieldLabel htmlFor={`qty-${type.id}`}>
+              {type.name} · {formatPrice(type.price, currency)}
+              {type.deposit !== null ? ` (deposit ${formatPrice(type.deposit, currency)})` : ""}
+            </FieldLabel>
+            <Input
+              id={`qty-${type.id}`}
+              type="number"
+              inputMode="numeric"
+              min={0}
+              max={picker.max(type)}
+              disabled={picker.max(type) === 0}
+              value={picker.quantities[type.id] ?? 0}
+              onChange={(e) => picker.set(type.id, Number(e.target.value))}
+            />
+          </Field>
           {availabilityLabel(type.availability) ? (
             <span className="text-sm text-muted-foreground">
               {availabilityLabel(type.availability)}
@@ -202,34 +205,37 @@ export function TicketPicker({
         </div>
       ))}
       {byDeposit ? (
-        <fieldset className="grid gap-2">
-          <legend>How would you like to pay?</legend>
-          <label>
-            <input
-              type="radio"
-              name="pay"
-              checked={pay === "full"}
-              onChange={() => setPay("full")}
-            />{" "}
-            In full: {formatMoney(picker.estimate.full, currency)}
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="pay"
-              checked={pay === "deposit"}
-              onChange={() => setPay("deposit")}
-            />{" "}
-            A deposit now: {formatMoney(picker.estimate.deposit ?? 0, currency)}, the rest by the
-            date on your ticket type
-          </label>
-        </fieldset>
+        <FieldSet className="gap-2">
+          <FieldLegend variant="label" className="mb-0">
+            How would you like to pay?
+          </FieldLegend>
+          <RadioGroup
+            className="gap-1"
+            aria-label="How would you like to pay?"
+            value={pay}
+            onValueChange={(value) => setPay(value as typeof pay)}
+          >
+            <Field orientation="horizontal" className="min-h-11">
+              <RadioGroupItem id="pay-full" value="full" />
+              <FieldLabel htmlFor="pay-full" className="font-normal">
+                In full: {formatMoney(picker.estimate.full, currency)}
+              </FieldLabel>
+            </Field>
+            <Field orientation="horizontal" className="min-h-11">
+              <RadioGroupItem id="pay-deposit" value="deposit" />
+              <FieldLabel htmlFor="pay-deposit" className="font-normal">
+                A deposit now: {formatMoney(picker.estimate.deposit ?? 0, currency)}, the rest by
+                the date on your ticket type
+              </FieldLabel>
+            </Field>
+          </RadioGroup>
+        </FieldSet>
       ) : (
         <p>{picker.empty ? "Choose your tickets." : formatMoney(picker.estimate.full, currency)}</p>
       )}
       {signedIn ? null : (
-        <div className="grid gap-1">
-          <Label htmlFor="buyer-email">Email (your tickets are sent here)</Label>
+        <Field className="gap-1">
+          <FieldLabel htmlFor="buyer-email">Email (your tickets are sent here)</FieldLabel>
           <Input
             id="buyer-email"
             type="email"
@@ -238,7 +244,7 @@ export function TicketPicker({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
-        </div>
+        </Field>
       )}
       {said ? <p role="status">{said}</p> : null}
       {agreed ? (
@@ -246,7 +252,7 @@ export function TicketPicker({
           What you agreed to is kept for this order: press Pay to try again.
         </p>
       ) : null}
-      {problem ? <p role="alert">{problem}</p> : null}
+      {problem ? <FieldError>{problem}</FieldError> : null}
       <Button type="submit" disabled={picker.empty || busy}>
         {busy ? "Opening the payment page…" : "Pay"}
       </Button>
@@ -295,13 +301,15 @@ export function BalancePayment({
         Pay it all
       </Button>
       <div className="grid gap-1">
-        <Label htmlFor="part">Or pay part of it</Label>
-        <Input
-          id="part"
-          inputMode="decimal"
-          value={part}
-          onChange={(e) => setPart(e.target.value)}
-        />
+        <Field className="gap-1">
+          <FieldLabel htmlFor="part">Or pay part of it</FieldLabel>
+          <Input
+            id="part"
+            inputMode="decimal"
+            value={part}
+            onChange={(e) => setPart(e.target.value)}
+          />
+        </Field>
         <Button
           onClick={() => open(partAmount)}
           disabled={checkout.isPending || partAmount === null}
@@ -310,9 +318,9 @@ export function BalancePayment({
         </Button>
       </div>
       {checkout.error ? (
-        <p role="alert">
+        <FieldError>
           That amount cannot be paid. It must be at least the minimum, and no more than you owe.
-        </p>
+        </FieldError>
       ) : null}
     </div>
   );

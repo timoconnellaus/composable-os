@@ -18,6 +18,7 @@ import {
 } from "@composable-os/pack-rostering/client";
 import { useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 
 type Hooks = Pick<RosteringHooks, "useMe" | "useOffers" | "useTake">;
 
@@ -30,7 +31,7 @@ export function OffersToMe({ rostering, locale = "en-AU" }: { rostering: Hooks; 
   const [taken, setTaken] = useState<string | null>(null);
   const headingId = useId();
   if (me.isPending || offers.isPending) return <p aria-busy="true">Loading offers…</p>;
-  if (me.error || !me.data) return <p role="alert">{rosterRefusal(me.error).message}</p>;
+  if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   const zone = me.data.zone;
 
   async function takeIt(o: OpenOffer, confirmUnavailable: boolean) {
@@ -69,18 +70,14 @@ export function OffersToMe({ rostering, locale = "en-AU" }: { rostering: Hooks; 
         </p>
       ) : null}
       {refusal && !open.some((o) => o.id === refusal.id) ? (
-        <div
-          role="alert"
-          className="rounded-md border p-2 text-sm"
-          data-refusal={refusal.refusal.kind}
-        >
+        <FieldError className="rounded-md border p-2" data-refusal={refusal.refusal.kind}>
           <p>{refusal.refusal.message}</p>
           {refusalNext(refusal.refusal.kind, me.data.rosters) ? (
             <p>{refusalNext(refusal.refusal.kind, me.data.rosters)}</p>
           ) : null}
-        </div>
+        </FieldError>
       ) : null}
-      {offers.error ? <p role="alert">{rosterRefusal(offers.error).message}</p> : null}
+      {offers.error ? <FieldError>{rosterRefusal(offers.error).message}</FieldError> : null}
       {offers.data && !open.length ? <p>No shifts are offered to you right now.</p> : null}
       <ul className="grid gap-2">
         {open.map((o) => (
@@ -131,12 +128,12 @@ export function OffersToMe({ rostering, locale = "en-AU" }: { rostering: Hooks; 
               </div>
             ) : null}
             {refusal?.id === o.id ? (
-              <div role="alert" className="text-sm" data-refusal={refusal.refusal.kind}>
+              <FieldError data-refusal={refusal.refusal.kind}>
                 <p>{refusal.refusal.message}</p>
                 {refusalNext(refusal.refusal.kind, me.data?.rosters ?? false) ? (
                   <p>{refusalNext(refusal.refusal.kind, me.data?.rosters ?? false)}</p>
                 ) : null}
-              </div>
+              </FieldError>
             ) : null}
           </li>
         ))}

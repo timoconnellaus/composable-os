@@ -4,7 +4,7 @@
   "skin": "web",
   "operations": ["content.list"],
   "files": ["post-list.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-card"],
+  "dependsOn": ["ui-button", "ui-card", "ui-field"],
   "packages": {
     "@composable-os/pack-content": "*"
   }

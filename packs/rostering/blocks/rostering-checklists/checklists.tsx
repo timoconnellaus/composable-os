@@ -21,6 +21,8 @@ import {
 } from "@composable-os/pack-rostering/client";
 import { type FormEvent, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Input } from "../ui-input/input.tsx";
 import {
   Select,
   SelectContent,
@@ -62,7 +64,7 @@ export function ChecklistRuns({
   const [said, setSaid] = useState<string | null>(null);
   const id = useId();
   if (me.isPending) return <p aria-busy="true">Loading…</p>;
-  if (me.error || !me.data) return <p role="alert">{rosterRefusal(me.error).message}</p>;
+  if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   if (!rosters) {
     return <p>How checklists went is shown to whoever rosters.</p>;
   }
@@ -108,28 +110,16 @@ export function ChecklistRuns({
           if (f && t) setRange({ from: f, to: t });
         }}
       >
-        <label className="grid gap-1" htmlFor={`${id}-from`}>
-          <span>From</span>
-          <input
-            id={`${id}-from`}
-            name="from"
-            type="date"
-            className="rounded-md border px-2 py-1"
-            defaultValue={current?.from}
-          />
-        </label>
-        <label className="grid gap-1" htmlFor={`${id}-to`}>
-          <span>To</span>
-          <input
-            id={`${id}-to`}
-            name="to"
-            type="date"
-            className="rounded-md border px-2 py-1"
-            defaultValue={current?.to}
-          />
-        </label>
-        <label className="grid gap-1" htmlFor={`${id}-tpl`}>
-          <span>Checklist</span>
+        <Field className="gap-1">
+          <FieldLabel htmlFor={`${id}-from`}>From</FieldLabel>
+          <Input id={`${id}-from`} name="from" type="date" defaultValue={current?.from} />
+        </Field>
+        <Field className="gap-1">
+          <FieldLabel htmlFor={`${id}-to`}>To</FieldLabel>
+          <Input id={`${id}-to`} name="to" type="date" defaultValue={current?.to} />
+        </Field>
+        <Field className="gap-1">
+          <FieldLabel htmlFor={`${id}-tpl`}>Checklist</FieldLabel>
           <Select value={template} onValueChange={setTemplate} none="Every checklist">
             <SelectTrigger id={`${id}-tpl`}>
               <SelectValue />
@@ -142,7 +132,7 @@ export function ChecklistRuns({
               ))}
             </SelectContent>
           </Select>
-        </label>
+        </Field>
         <Button type="submit" variant="outline">
           Show
         </Button>
@@ -150,9 +140,9 @@ export function ChecklistRuns({
       <p className="text-sm text-muted-foreground">Times are in {zone}.</p>
       {runs.isPending ? <p aria-busy="true">Loading the checklists…</p> : null}
       {runs.error ? (
-        <p role="alert" data-refusal={rosterRefusal(runs.error).kind}>
+        <FieldError data-refusal={rosterRefusal(runs.error).kind}>
           {rosterRefusal(runs.error).message}
-        </p>
+        </FieldError>
       ) : null}
       {runs.data?.truncated ? (
         <p role="status">More runs than one screen shows: the first ones are shown.</p>
@@ -162,11 +152,7 @@ export function ChecklistRuns({
           {said}
         </p>
       ) : null}
-      {refusal ? (
-        <p role="alert" className="text-sm" data-refusal={refusal.kind}>
-          {refusal.message}
-        </p>
-      ) : null}
+      {refusal ? <FieldError data-refusal={refusal.kind}>{refusal.message}</FieldError> : null}
       {runs.data && !list.length ? <p>No checklists in these dates.</p> : null}
       {[...byTemplate].map(([tid, dates]) => (
         <section key={tid} className="grid gap-2" aria-label={templates.get(tid)}>
@@ -200,17 +186,16 @@ export function ChecklistRuns({
                     {r.state !== "open" ? (
                       writing === r.id ? (
                         <form className="grid gap-1" onSubmit={(e) => submit(e, r.id)}>
-                          <label className="grid gap-1" htmlFor={`${id}-c-${r.id}`}>
+                          <FieldLabel className="grid gap-1" htmlFor={`${id}-c-${r.id}`}>
                             <span className="text-xs">Correction</span>
-                            <input
+                            <Input
                               id={`${id}-c-${r.id}`}
-                              className="rounded-md border px-2 py-1"
                               value={text}
                               maxLength={1000}
                               autoComplete="off"
                               onChange={(e) => setText(e.target.value)}
                             />
-                          </label>
+                          </FieldLabel>
                           <div className="flex gap-2">
                             <Button
                               type="submit"

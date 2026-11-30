@@ -11,7 +11,7 @@
     "agreement.guestVersions"
   ],
   "files": ["subscribe.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-card", "ui-input", "ui-label", "web-agree"],
+  "dependsOn": ["ui-button", "ui-card", "ui-input", "web-agree", "ui-hooks", "ui-field"],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-courses": "*"

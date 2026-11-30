@@ -23,9 +23,9 @@ import { allowsWords, formatPrice, refusalWords } from "@composable-os/pack-memb
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
+import { FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
-import { Label } from "../ui-label/label.tsx";
-import { useForgetOnLeave } from "../web-agree/agree.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 
 /** The agreements hooks the inline step uses: a member's (due, accept) and a visitor's (words). */
@@ -62,7 +62,7 @@ export function Passes({
   const [busy, setBusy] = useState(false);
   useForgetOnLeave(() => setAgreed(null));
   if (isPending) return <p aria-busy="true">Loading the passes…</p>;
-  if (error || !data) return <p role="alert">We could not load the passes.</p>;
+  if (error || !data) return <FieldError>We could not load the passes.</FieldError>;
   if (!data.passTypes.length) return <p>No passes are on sale yet.</p>;
 
   async function onBuy(
@@ -180,7 +180,7 @@ export function Passes({
             >
               {signedIn ? null : (
                 <>
-                  <Label htmlFor={`pass-email-${type.id}`}>Your email</Label>
+                  <FieldLabel htmlFor={`pass-email-${type.id}`}>Your email</FieldLabel>
                   <Input
                     id={`pass-email-${type.id}`}
                     type="email"
@@ -199,7 +199,7 @@ export function Passes({
                   What you agreed to is kept for this purchase: press Buy to try again.
                 </p>
               ) : null}
-              {problem?.id === type.id ? <p role="alert">{problem.words}</p> : null}
+              {problem?.id === type.id ? <FieldError>{problem.words}</FieldError> : null}
             </form>
           </CardContent>
         </Card>

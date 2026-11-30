@@ -13,7 +13,15 @@
     "x.rostering.payBasis"
   ],
   "files": ["pay.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-select"],
+  "dependsOn": [
+    "ui-button",
+    "ui-select",
+    "ui-input",
+    "ui-table",
+    "ui-item",
+    "ui-hooks",
+    "ui-field"
+  ],
   "packages": {
     "@composable-os/pack-rostering": "*"
   }

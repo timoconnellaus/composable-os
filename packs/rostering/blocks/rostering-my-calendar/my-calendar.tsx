@@ -15,28 +15,13 @@ import {
   type RosterRefusal,
   rosterRefusal,
 } from "@composable-os/pack-rostering/client";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
+import { Input } from "../ui-input/input.tsx";
 
 type Hooks = Pick<RosteringHooks, "useFeed" | "useFeedRotate" | "useFeedRevoke">;
-
-/** Clears what is shown when the page is left, and when it comes back from the back-forward cache. */
-function useForgetOnLeave(forget: () => void): void {
-  const latest = useRef(forget);
-  latest.current = forget;
-  useEffect(() => {
-    const hide = () => latest.current();
-    const show = (event: PageTransitionEvent) => {
-      if (event.persisted) latest.current();
-    };
-    window.addEventListener("pagehide", hide);
-    window.addEventListener("pageshow", show);
-    return () => {
-      window.removeEventListener("pagehide", hide);
-      window.removeEventListener("pageshow", show);
-    };
-  }, []);
-}
 
 export function MyCalendar({ rostering }: { rostering: Hooks }) {
   const feed = rostering.useFeed();
@@ -105,12 +90,8 @@ export function MyCalendar({ rostering }: { rostering: Hooks }) {
         their own schedule, often hours apart: this app is always the latest.
       </p>
       {feed.isPending ? <p aria-busy="true">Loading…</p> : null}
-      {feed.error ? <p role="alert">{rosterRefusal(feed.error).message}</p> : null}
-      {refusal ? (
-        <p role="alert" className="text-sm" data-refusal={refusal.kind}>
-          {refusal.message}
-        </p>
-      ) : null}
+      {feed.error ? <FieldError>{rosterRefusal(feed.error).message}</FieldError> : null}
+      {refusal ? <FieldError data-refusal={refusal.kind}>{refusal.message}</FieldError> : null}
       {said ? (
         <p role="status" className="text-sm">
           {said}
@@ -118,17 +99,19 @@ export function MyCalendar({ rostering }: { rostering: Hooks }) {
       ) : null}
       {address ? (
         <div className="grid gap-2 rounded-md border p-3" data-testid="feed-address">
-          <label htmlFor={`${id}-a`} className="text-sm font-medium">
-            Your calendar address (shown this once)
-          </label>
-          <input
-            id={`${id}-a`}
-            readOnly
-            value={address.https}
-            className="w-full rounded-md border border-input px-2 py-1 font-mono text-xs"
-            autoComplete="off"
-            onFocus={(e) => e.currentTarget.select()}
-          />
+          <Field className="gap-2">
+            <FieldLabel htmlFor={`${id}-a`} className="font-medium">
+              Your calendar address (shown this once)
+            </FieldLabel>
+            <Input
+              id={`${id}-a`}
+              readOnly
+              value={address.https}
+              className="w-full font-mono text-xs"
+              autoComplete="off"
+              onFocus={(e) => e.currentTarget.select()}
+            />
+          </Field>
           <div className="flex flex-wrap gap-2">
             <Button type="button" onClick={copy}>
               Copy the address

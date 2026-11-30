@@ -36,7 +36,9 @@ import {
 import { useEffect, useId, useState } from "react";
 import { RichText } from "../content-rich-text/rich-text.tsx";
 import { Button } from "../ui-button/button.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
+import { ItemButton } from "../ui-item/item.tsx";
 
 export type ReaderHooks = Pick<KnowledgeHooks, "useProcedure" | "useToRead" | "useConfirm">;
 export type ProceduresHooks = ReaderHooks &
@@ -161,9 +163,9 @@ function ConfirmPanel({
   if (mine.isPending) return <p aria-busy="true">Checking whether this is yours to confirm…</p>;
   if (mine.error) {
     return (
-      <p role="alert" data-refusal={knowledgeRefusal(mine.error).kind}>
+      <FieldError data-refusal={knowledgeRefusal(mine.error).kind}>
         {knowledgeRefusal(mine.error).message}
-      </p>
+      </FieldError>
     );
   }
   const standing = myStanding(mine.data, procedure.id, procedure.version);
@@ -210,7 +212,7 @@ function ConfirmPanel({
         <p className="text-muted-foreground">You are not asked to confirm this procedure.</p>
       ) : null}
       {refusal ? (
-        <div role="alert" data-refusal={refusal.kind} className="grid gap-2">
+        <FieldError data-refusal={refusal.kind} className="grid gap-2">
           <p>{refusal.message}</p>
           {refusal.kind === "not_current" ? (
             <div>
@@ -219,7 +221,7 @@ function ConfirmPanel({
               </Button>
             </div>
           ) : null}
-        </div>
+        </FieldError>
       ) : null}
     </section>
   );
@@ -268,11 +270,11 @@ export function ProcedureReader({
     return (
       <div className="grid gap-3">
         {back}
-        <p role="alert" data-refusal={refusal.kind}>
+        <FieldError data-refusal={refusal.kind}>
           {refusal.kind === "not_found" || !answer.error
             ? "This procedure is not published, or it has been unpublished."
             : refusal.message}
-        </p>
+        </FieldError>
       </div>
     );
   }
@@ -353,16 +355,16 @@ function SearchResults({
   const found = knowledge.useSearchProcedures(q);
   if (found.isPending) return <p aria-busy="true">Searching…</p>;
   if (found.error) {
-    return <p role="alert">{knowledgeRefusal(found.error).message}</p>;
+    return <FieldError>{knowledgeRefusal(found.error).message}</FieldError>;
   }
   if (!found.data?.items.length) return <p>No published procedure matches "{q}".</p>;
   return (
     <ul className="grid gap-2" aria-label="Search results">
       {found.data.items.map((hit) => (
         <li key={`${hit.id}:${hit.section.anchor ?? ""}`} className="rounded-md border p-3">
-          <button
-            type="button"
-            className="grid gap-1 text-left"
+          <ItemButton
+            variant="default"
+            className="grid gap-1 p-0"
             onClick={() => onOpen(hit)}
             aria-label={`Open ${hit.title ?? "the procedure"}${hit.section.heading ? ` at ${hit.section.heading}` : ""}`}
           >
@@ -385,7 +387,7 @@ function SearchResults({
                 <Highlight segments={hit.snippet} />
               </span>
             ) : null}
-          </button>
+          </ItemButton>
         </li>
       ))}
     </ul>
@@ -404,7 +406,7 @@ function ProcedureList({
   const list = knowledge.useProcedures({ sort: { field: "title", direction: "asc" }, limit: 100 });
   const mine = knowledge.useToRead();
   if (list.isPending) return <p aria-busy="true">Loading the procedures…</p>;
-  if (list.error) return <p role="alert">{knowledgeRefusal(list.error).message}</p>;
+  if (list.error) return <FieldError>{knowledgeRefusal(list.error).message}</FieldError>;
   const items = list.data?.items ?? [];
   if (!items.length) return <p>No procedure has been published yet.</p>;
   // Sections only once they are known; an account refused them sees one list.
@@ -422,9 +424,9 @@ function ProcedureList({
           <ul className="grid gap-2">
             {group.items.map((p) => (
               <li key={p.id} className="rounded-md border p-3" data-procedure-item={p.id}>
-                <button
-                  type="button"
-                  className="grid gap-1 text-left"
+                <ItemButton
+                  variant="default"
+                  className="grid gap-1 p-0"
                   onClick={() => onOpen(p.id)}
                   aria-label={`Open ${titleOf(p)}`}
                 >
@@ -444,7 +446,7 @@ function ProcedureList({
                       {versionLine(p.version, p.publishedAt, locale)}
                     </span>
                   ) : null}
-                </button>
+                </ItemButton>
               </li>
             ))}
           </ul>
@@ -497,10 +499,10 @@ export function Procedures({
   }
   return (
     <div className="grid max-w-3xl gap-4">
-      <div className="grid gap-1">
-        <label htmlFor={searchId} className="text-sm font-medium">
+      <Field className="gap-1">
+        <FieldLabel htmlFor={searchId} className="font-medium">
           Search procedures
-        </label>
+        </FieldLabel>
         <Input
           id={searchId}
           type="search"
@@ -510,7 +512,7 @@ export function Procedures({
           placeholder="Words in a procedure"
           onChange={(e) => setQ(e.target.value)}
         />
-      </div>
+      </Field>
       {settled ? (
         <SearchResults
           knowledge={knowledge}

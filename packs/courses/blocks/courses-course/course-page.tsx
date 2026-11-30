@@ -20,9 +20,9 @@ import type { CoursesHooks } from "@composable-os/pack-courses/client";
 import { COURSE, formatPrice, minutes } from "@composable-os/pack-courses/client";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
-import { Label } from "../ui-label/label.tsx";
-import { useForgetOnLeave } from "../web-agree/agree.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 
 /** The agreements hooks the inline step uses: a member's (due, accept) and a visitor's (words). */
@@ -69,7 +69,7 @@ export function CoursePage({
   const [said, setSaid] = useState<string | null>(null);
   useForgetOnLeave(() => setAgreed(null));
   if (isPending) return <p aria-busy="true">Loading the course…</p>;
-  if (error || !course) return <p role="alert">This course is not here.</p>;
+  if (error || !course) return <FieldError>This course is not here.</FieldError>;
 
   async function onBuy(given: AgreeInput[] | null = agreed) {
     if (!course) return;
@@ -189,7 +189,7 @@ export function CoursePage({
         >
           {signedIn ? null : (
             <>
-              <Label htmlFor="buyer-email">Your email</Label>
+              <FieldLabel htmlFor="buyer-email">Your email</FieldLabel>
               <Input
                 id="buyer-email"
                 type="email"
@@ -208,7 +208,7 @@ export function CoursePage({
               What you agreed to is kept for this order: press Buy to try again.
             </p>
           ) : null}
-          {problem ? <p role="alert">{problem}</p> : null}
+          {problem ? <FieldError>{problem}</FieldError> : null}
         </form>
       )}
       <ol className="grid gap-4" aria-label="Outline">

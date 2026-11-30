@@ -12,6 +12,17 @@ import {
   rosterRefusal,
 } from "@composable-os/pack-rostering/client";
 import { useId, useState } from "react";
+import { Checkbox } from "../ui-checkbox/checkbox.tsx";
+import { FieldError } from "../ui-field/field.tsx";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../ui-table/table.tsx";
 
 type Hooks = Pick<RosteringHooks, "useMe" | "usePeople" | "useQualifications" | "useQualify">;
 
@@ -27,7 +38,7 @@ export function Qualifications({ rostering }: { rostering: Hooks }) {
   const [pending, setPending] = useState<string | null>(null);
   const headingId = useId();
   if (me.isPending) return <p aria-busy="true">Loading…</p>;
-  if (me.error || !me.data) return <p role="alert">{rosterRefusal(me.error).message}</p>;
+  if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   if (!rosters) {
     return (
       <p role="status" data-refusal="rostering">
@@ -61,13 +72,9 @@ export function Qualifications({ rostering }: { rostering: Hooks }) {
       <p className="text-sm text-muted-foreground">
         A ticked person can take an offered shift of that kind without anyone approving it.
       </p>
-      {refusal ? (
-        <p role="alert" className="text-sm" data-refusal={refusal.kind}>
-          {refusal.message}
-        </p>
-      ) : null}
+      {refusal ? <FieldError data-refusal={refusal.kind}>{refusal.message}</FieldError> : null}
       {people.isPending || ticks.isPending ? <p aria-busy="true">Loading…</p> : null}
-      {people.error ? <p role="alert">{rosterRefusal(people.error).message}</p> : null}
+      {people.error ? <FieldError>{rosterRefusal(people.error).message}</FieldError> : null}
       {people.data && !kinds.length ? (
         <p>There are no class types or duties yet. Add them first.</p>
       ) : null}
@@ -76,51 +83,57 @@ export function Qualifications({ rostering }: { rostering: Hooks }) {
           className="max-w-full overflow-x-auto rounded-md border"
           data-testid="qualifications-grid"
         >
-          <table className="text-sm">
-            <caption className="sr-only">People down, kinds of work across</caption>
-            <thead>
-              <tr>
-                <th scope="col" className="sticky left-0 bg-background p-2 text-left">
+          <Table className="text-sm">
+            <TableCaption className="sr-only">People down, kinds of work across</TableCaption>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col" className="sticky left-0 bg-background p-2 text-left">
                   Person
-                </th>
+                </TableHead>
                 {kinds.map((k) => (
-                  <th key={`${k.object}:${k.id}`} scope="col" className="p-2 text-left font-medium">
+                  <TableHead
+                    key={`${k.object}:${k.id}`}
+                    scope="col"
+                    className="p-2 text-left font-medium"
+                  >
                     {k.name}
                     <span className="block text-xs font-normal text-muted-foreground">
                       {k.objectLabel}
                     </span>
-                  </th>
+                  </TableHead>
                 ))}
-              </tr>
-            </thead>
-            <tbody>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {people.data.people.map((p) => (
-                <tr key={p.account} className="border-t">
-                  <th scope="row" className="sticky left-0 bg-background p-2 text-left font-normal">
+                <TableRow key={p.account} className="border-t">
+                  <TableHead
+                    scope="row"
+                    className="sticky left-0 bg-background p-2 text-left font-normal"
+                  >
                     {p.name}
-                  </th>
+                  </TableHead>
                   {kinds.map((k) => {
                     const ck = key(p.account, k.object, k.id);
                     const on = held.has(ck);
                     return (
-                      <td key={ck} className="p-2 text-center">
-                        <input
-                          type="checkbox"
+                      <TableCell key={ck} className="p-2 text-center">
+                        <Checkbox
                           className="size-5"
                           aria-label={`${p.name} may do ${k.name}`}
                           checked={on}
                           disabled={pending === ck}
-                          onChange={(e) =>
-                            toggle(p.account, { object: k.object, id: k.id }, e.target.checked)
+                          onCheckedChange={(next) =>
+                            toggle(p.account, { object: k.object, id: k.id }, next === true)
                           }
                         />
-                      </td>
+                      </TableCell>
                     );
                   })}
-                </tr>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       ) : null}
       {people.data?.truncated ? (

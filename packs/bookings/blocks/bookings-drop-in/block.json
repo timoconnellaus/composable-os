@@ -11,7 +11,7 @@
     "agreement.guestVersions"
   ],
   "files": ["drop-in.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-input", "ui-label", "web-agree"],
+  "dependsOn": ["ui-button", "ui-input", "web-agree", "ui-hooks", "ui-field"],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*"

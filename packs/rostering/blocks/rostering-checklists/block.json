@@ -4,7 +4,7 @@
   "skin": "web",
   "operations": ["x.rostering.me", "x.rostering.checklistRuns", "x.rostering.checklistCorrect"],
   "files": ["checklists.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-select"],
+  "dependsOn": ["ui-button", "ui-select", "ui-input", "ui-field"],
   "packages": {
     "@composable-os/pack-rostering": "*"
   }

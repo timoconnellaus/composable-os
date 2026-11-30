@@ -27,11 +27,12 @@ import {
   type RecordOut,
   type SetTarget,
 } from "@composable-os/pack-programs/client";
-import { type KeyboardEvent, type ReactNode, useState } from "react";
+import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui-card/card.tsx";
+import { Checkbox } from "../ui-checkbox/checkbox.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
-import { Label } from "../ui-label/label.tsx";
 import {
   Select,
   SelectContent,
@@ -39,6 +40,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui-select/select.tsx";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../ui-table/table.tsx";
+import { Textarea } from "../ui-textarea/textarea.tsx";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -110,7 +120,7 @@ export function ProgramBuilder({
   const ownQuery = programs.useExercises(copy.layout ? exercisesIn(copy.layout) : []);
   const [week, setWeek] = useState(0);
   if (copy.isPending || bankQuery.isPending) return <p aria-busy="true">Loading the program…</p>;
-  if (copy.error || !copy.layout) return <p role="alert">We could not load this program.</p>;
+  if (copy.error || !copy.layout) return <FieldError>We could not load this program.</FieldError>;
   const list = bankQuery.data?.items ?? [];
   const byId = new Map([...list, ...(ownQuery.data?.items ?? [])].map((e) => [e.id, e]));
   const bank: Bank = { list, byId, programs };
@@ -122,13 +132,15 @@ export function ProgramBuilder({
   return (
     <div className="grid gap-6" data-testid="program-builder">
       <header className="grid gap-2">
-        <Label htmlFor="program-title">Title</Label>
-        <Input
-          id="program-title"
-          value={copy.title}
-          onChange={(e) => copy.rename(e.target.value)}
-          className="text-lg font-semibold"
-        />
+        <Field className="gap-2">
+          <FieldLabel htmlFor="program-title">Title</FieldLabel>
+          <Input
+            id="program-title"
+            value={copy.title}
+            onChange={(e) => copy.rename(e.target.value)}
+            className="text-lg font-semibold"
+          />
+        </Field>
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           <span>
             {summary.weeks} weeks · {summary.sessions} sessions · {summary.items} items
@@ -139,9 +151,7 @@ export function ProgramBuilder({
           </Button>
         </div>
         {copy.state === "refused" && copy.message ? (
-          <p role="alert" className="text-sm text-destructive" data-testid="save-refused">
-            Not saved: {copy.message}
-          </p>
+          <FieldError data-testid="save-refused">Not saved: {copy.message}</FieldError>
         ) : null}
         {missing.length ? (
           <p className="text-sm text-destructive">
@@ -198,11 +208,11 @@ function Faults({ faults, path }: { faults: ReadonlyMap<string, string>; path: s
   const here = faultsUnder(faults, path);
   if (!here.length) return null;
   return (
-    <ul role="alert" className="grid gap-1 text-sm text-destructive" data-testid="fault">
+    <FieldError className="grid gap-1" data-testid="fault">
       {here.map((m) => (
         <li key={m}>{m}</li>
       ))}
-    </ul>
+    </FieldError>
   );
 }
 
@@ -362,16 +372,16 @@ function SessionCard({
     <Card data-testid="session" aria-label={`Session ${title}`}>
       <CardHeader className="grid gap-2">
         <div className="flex flex-wrap items-end gap-2">
-          <div className="grid gap-1">
-            <Label>Session name</Label>
+          <Field className="gap-1 w-auto">
+            <FieldLabel>Session name</FieldLabel>
             <Input
               aria-label="Session name"
               value={session.name}
               onChange={(e) => change(layoutEdits.setSession(layout, at, { name: e.target.value }))}
             />
-          </div>
-          <div className="grid gap-1">
-            <Label>Day</Label>
+          </Field>
+          <Field className="gap-1 w-auto">
+            <FieldLabel>Day</FieldLabel>
             <Select
               value={String(session.day)}
               onValueChange={(value) =>
@@ -389,9 +399,9 @@ function SessionCard({
                 ))}
               </SelectContent>
             </Select>
-          </div>
-          <div className="grid flex-1 gap-1">
-            <Label>Focus</Label>
+          </Field>
+          <Field className="flex-1 gap-1">
+            <FieldLabel>Focus</FieldLabel>
             <Input
               aria-label="Focus"
               value={session.focus ?? ""}
@@ -399,7 +409,7 @@ function SessionCard({
                 change(layoutEdits.setSession(layout, at, { focus: e.target.value }))
               }
             />
-          </div>
+          </Field>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
@@ -462,15 +472,15 @@ function SessionCard({
         />
       </CardHeader>
       <CardContent className="grid gap-4">
-        <div className="grid gap-1">
-          <Label>Warm-up</Label>
-          <textarea
+        <Field className="gap-1">
+          <FieldLabel>Warm-up</FieldLabel>
+          <Textarea
             aria-label="Warm-up"
-            className="min-h-16 rounded-md border p-2 text-sm"
+            className="min-h-16"
             value={session.warmup?.text ?? ""}
             onChange={(e) => change(layoutEdits.setWarmup(layout, at, e.target.value))}
           />
-        </div>
+        </Field>
         {session.blocks.map((block, b) => {
           const blockAt = { ...at, block: b };
           return (
@@ -495,7 +505,7 @@ function SessionCard({
             >
               <div className="flex flex-wrap items-end gap-2">
                 <div className="grid gap-1">
-                  <Label>Block</Label>
+                  <FieldLabel>Block</FieldLabel>
                   <Input
                     aria-label="Block label"
                     className="w-20"
@@ -506,7 +516,7 @@ function SessionCard({
                   />
                 </div>
                 <div className="grid gap-1">
-                  <Label>Rounds</Label>
+                  <FieldLabel>Rounds</FieldLabel>
                   <Input
                     aria-label="Rounds"
                     className="w-24"
@@ -654,14 +664,15 @@ function ItemEditor({
       data-label={item.label}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="icon-xs"
           onKeyDown={onKey}
-          className="cursor-grab select-none rounded px-1 text-muted-foreground focus-visible:ring-2"
+          className="cursor-grab select-none text-muted-foreground"
           aria-label={`Move item ${item.label}: drag it, or Alt and the arrow keys`}
         >
           ⠿
-        </button>
+        </Button>
         <Input
           aria-label="Item label"
           className="h-8 w-20"
@@ -952,24 +963,24 @@ function SetsEditor({
       } as Partial<SetTarget>),
     );
   return (
-    <table className="text-sm" data-testid="sets">
-      <thead className="text-xs text-muted-foreground">
-        <tr>
-          <th className="text-left font-normal">Set</th>
-          <th className="text-left font-normal">Kind</th>
-          <th className="text-left font-normal">Reps / seconds</th>
-          <th className="text-left font-normal">Load (kg)</th>
-          <th className="text-left font-normal">Tempo</th>
-          <th className="text-left font-normal">Rest (s)</th>
-          <th />
-        </tr>
-      </thead>
-      <tbody>
+    <Table className="text-sm" data-testid="sets">
+      <TableHeader className="text-xs text-muted-foreground">
+        <TableRow>
+          <TableHead className="text-left font-normal">Set</TableHead>
+          <TableHead className="text-left font-normal">Kind</TableHead>
+          <TableHead className="text-left font-normal">Reps / seconds</TableHead>
+          <TableHead className="text-left font-normal">Load (kg)</TableHead>
+          <TableHead className="text-left font-normal">Tempo</TableHead>
+          <TableHead className="text-left font-normal">Rest (s)</TableHead>
+          <TableHead />
+        </TableRow>
+      </TableHeader>
+      <TableBody>
         {sets.map((set, s) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: sets are positions.
-          <tr key={s}>
-            <td className="pr-2">{s + 1}</td>
-            <td className="pr-2">
+          <TableRow key={s}>
+            <TableCell className="pr-2">{s + 1}</TableCell>
+            <TableCell className="pr-2">
               <Select
                 value={set.kind}
                 onValueChange={(value) =>
@@ -991,8 +1002,8 @@ function SetsEditor({
                   <SelectItem value="hold">Hold</SelectItem>
                 </SelectContent>
               </Select>
-            </td>
-            <td className="pr-2">
+            </TableCell>
+            <TableCell className="pr-2">
               {set.kind === "reps" ? (
                 <span className="flex items-center gap-1">
                   <Input
@@ -1034,8 +1045,8 @@ function SetsEditor({
                   ) : null}
                 </span>
               )}
-            </td>
-            <td className="pr-2">
+            </TableCell>
+            <TableCell className="pr-2">
               <Input
                 aria-label={`Set ${s + 1} load`}
                 className="h-8 w-16"
@@ -1043,8 +1054,8 @@ function SetsEditor({
                 value={set.load ?? ""}
                 onChange={(e) => field(s, "load", e.target.value)}
               />
-            </td>
-            <td className="pr-2">
+            </TableCell>
+            <TableCell className="pr-2">
               {set.kind === "reps" ? (
                 <Input
                   aria-label={`Set ${s + 1} tempo`}
@@ -1054,8 +1065,8 @@ function SetsEditor({
                   onChange={(e) => field(s, "tempo", e.target.value)}
                 />
               ) : null}
-            </td>
-            <td className="pr-2">
+            </TableCell>
+            <TableCell className="pr-2">
               <Input
                 aria-label={`Set ${s + 1} rest`}
                 className="h-8 w-16"
@@ -1063,8 +1074,8 @@ function SetsEditor({
                 value={set.rest ?? ""}
                 onChange={(e) => field(s, "rest", e.target.value)}
               />
-            </td>
-            <td>
+            </TableCell>
+            <TableCell>
               <Button
                 size="xs"
                 variant="ghost"
@@ -1073,11 +1084,11 @@ function SetsEditor({
               >
                 ×
               </Button>
-            </td>
-          </tr>
+            </TableCell>
+          </TableRow>
         ))}
-        <tr>
-          <td colSpan={7}>
+        <TableRow>
+          <TableCell colSpan={7}>
             <Button
               size="xs"
               variant="outline"
@@ -1085,10 +1096,10 @@ function SetsEditor({
             >
               Add set
             </Button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+          </TableCell>
+        </TableRow>
+      </TableBody>
+    </Table>
   );
 }
 
@@ -1170,6 +1181,7 @@ function NotesEditor({
 }) {
   const [text, setText] = useState("");
   const [members, setMembers] = useState(false);
+  const id = useId();
   return (
     <div className="grid gap-1 text-sm">
       {notes.map((note, i) => (
@@ -1181,14 +1193,16 @@ function NotesEditor({
             value={note.text}
             onChange={(e) => onChange(i, { ...note, text: e.target.value })}
           />
-          <label className="flex items-center gap-1 text-xs">
-            <input
-              type="checkbox"
+          <Field orientation="horizontal" className="w-auto gap-1">
+            <Checkbox
+              id={`${id}-members-${i}`}
               checked={Boolean(note.members)}
-              onChange={(e) => onChange(i, { ...note, members: e.target.checked })}
+              onCheckedChange={(on) => onChange(i, { ...note, members: on === true })}
             />
-            Shown to members
-          </label>
+            <FieldLabel htmlFor={`${id}-members-${i}`} className="font-normal text-xs">
+              Shown to members
+            </FieldLabel>
+          </Field>
           <Button size="xs" variant="ghost" onClick={() => onChange(i, null)}>
             ×
           </Button>
@@ -1208,10 +1222,16 @@ function NotesEditor({
             }
           }}
         />
-        <label className="flex items-center gap-1 text-xs">
-          <input type="checkbox" checked={members} onChange={(e) => setMembers(e.target.checked)} />
-          Shown to members
-        </label>
+        <Field orientation="horizontal" className="w-auto gap-1">
+          <Checkbox
+            id={`${id}-members`}
+            checked={members}
+            onCheckedChange={(on) => setMembers(on === true)}
+          />
+          <FieldLabel htmlFor={`${id}-members`} className="font-normal text-xs">
+            Shown to members
+          </FieldLabel>
+        </Field>
         <Button
           size="xs"
           variant="outline"
@@ -1344,8 +1364,8 @@ function Assign({ programs, programId }: { programs: BuilderHooks; programId: st
         <CardTitle>Assign</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-3 text-sm">
-        <div className="grid gap-1">
-          <Label htmlFor="assign-person">A client</Label>
+        <Field className="gap-1">
+          <FieldLabel htmlFor="assign-person">A client</FieldLabel>
           <Input
             id="assign-person"
             placeholder="Search people"
@@ -1373,9 +1393,9 @@ function Assign({ programs, programId }: { programs: BuilderHooks; programId: st
               ))}
             </ul>
           ) : null}
-        </div>
-        <div className="grid gap-1">
-          <Label htmlFor="assign-class">Or a class type</Label>
+        </Field>
+        <Field className="gap-1">
+          <FieldLabel htmlFor="assign-class">Or a class type</FieldLabel>
           <Select
             value={classType}
             onValueChange={(value) => {
@@ -1395,16 +1415,16 @@ function Assign({ programs, programId }: { programs: BuilderHooks; programId: st
               ))}
             </SelectContent>
           </Select>
-        </div>
-        <div className="grid gap-1">
-          <Label htmlFor="assign-start">Starts</Label>
+        </Field>
+        <Field className="gap-1">
+          <FieldLabel htmlFor="assign-start">Starts</FieldLabel>
           <Input
             id="assign-start"
             type="date"
             value={startDate}
             onChange={(e) => setStartDate(e.target.value)}
           />
-        </div>
+        </Field>
         <Button
           disabled={assign.isPending || !startDate || (!person && !classType)}
           onClick={async () => {
@@ -1507,13 +1527,15 @@ export function ProgramList({
         </Button>
       </div>
       <div className="grid gap-2">
-        <Label htmlFor="import-text">Paste a program</Label>
-        <textarea
-          id="import-text"
-          className="min-h-32 rounded-md border p-2 font-mono text-xs"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-        />
+        <Field className="gap-2">
+          <FieldLabel htmlFor="import-text">Paste a program</FieldLabel>
+          <Textarea
+            id="import-text"
+            className="min-h-32 font-mono text-xs"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+        </Field>
         <div>
           <Button
             variant="outline"

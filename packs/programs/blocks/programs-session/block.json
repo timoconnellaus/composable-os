@@ -9,7 +9,15 @@
     "x.programs.sessionComplete"
   ],
   "files": ["session-view.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-card", "ui-input"],
+  "dependsOn": [
+    "ui-button",
+    "ui-card",
+    "ui-input",
+    "ui-item",
+    "ui-toggle",
+    "ui-field",
+    "ui-toggle-group"
+  ],
   "packages": {
     "@composable-os/pack-programs": "*"
   }

@@ -14,7 +14,7 @@
     "subscription.coolOff"
   ],
   "files": ["mine.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-card", "web-account-subscriptions", "ui-select"],
+  "dependsOn": ["ui-button", "ui-card", "web-account-subscriptions", "ui-select", "ui-field"],
   "packages": {
     "@composable-os/client": "*",
     "@composable-os/pack-memberships": "*"

@@ -34,6 +34,7 @@ export const COMPONENTS = [
   "input",
   "item",
   "label",
+  "picker",
   "radio-group",
   "select",
   "separator",
@@ -45,6 +46,9 @@ export const COMPONENTS = [
   "toggle",
   "toggle-group",
 ];
+
+/** The hooks of packages/ui a block may use (no part of a screen): one block, `ui-hooks`. */
+export const HOOKS = ["use-forget-on-leave"];
 
 /** What the app has that a block never imports: a client app has its own. */
 const PROVIDED = new Set(["react", "react-dom"]);
@@ -112,6 +116,20 @@ export function webBase() {
   const utils = asBlock(readFileSync(join(ui, "lib", "utils.ts"), "utf8"), {});
   out.set("ui-utils/utils.ts", utils.text);
   out.set("ui-utils/block.json", block("ui-utils", ["utils.ts"], utils.packages, utils.dependsOn));
+  const hooks = HOOKS.map((name) => {
+    const made = asBlock(readFileSync(join(ui, "hooks", `${name}.ts`), "utf8"), {});
+    out.set(`ui-hooks/${name}.ts`, made.text);
+    return made;
+  });
+  out.set(
+    "ui-hooks/block.json",
+    block(
+      "ui-hooks",
+      HOOKS.map((name) => `${name}.ts`),
+      [...new Set(hooks.flatMap((h) => h.packages))].sort(),
+      [...new Set(hooks.flatMap((h) => h.dependsOn))].sort(),
+    ),
+  );
   for (const name of COMPONENTS) {
     let made;
     try {

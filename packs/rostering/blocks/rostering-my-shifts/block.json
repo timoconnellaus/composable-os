@@ -12,7 +12,7 @@
     "x.rostering.myPay"
   ],
   "files": ["my-shifts.tsx", "my-hours.tsx", "LICENSE"],
-  "dependsOn": ["ui-button"],
+  "dependsOn": ["ui-button", "ui-table", "ui-item", "ui-hooks", "ui-field"],
   "packages": {
     "@composable-os/pack-rostering": "*"
   }

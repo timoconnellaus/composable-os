@@ -7,6 +7,7 @@ import type { BookingsHooks, MarkResult } from "@composable-os/pack-bookings/cli
 import { classTime, todayIn } from "@composable-os/pack-bookings/client";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 
 type Hooks = Pick<BookingsHooks, "useRoster" | "useMarkAttended" | "useUndoAttended">;
 
@@ -47,7 +48,7 @@ function TodayClasses({
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const day = bookings.useDay({ date: todayIn(timeZone), timeZone });
   if (day.isPending) return <p aria-busy="true">Loading today's classes…</p>;
-  if (day.error || !day.data) return <p role="alert">We could not load today's classes.</p>;
+  if (day.error || !day.data) return <FieldError>We could not load today's classes.</FieldError>;
   if (!day.data.classes.length) return <p role="status">No classes today.</p>;
   return (
     <ul className="grid gap-2" aria-label="Today's classes">
@@ -83,7 +84,7 @@ export function ClassList({ bookings, classId }: { bookings: Hooks; classId: str
   const untick = bookings.useUndoAttended();
   const [message, setMessage] = useState<string | null>(null);
   if (list.isPending) return <p aria-busy="true">Loading the list…</p>;
-  if (list.error || !list.data) return <p role="alert">We could not load the list.</p>;
+  if (list.error || !list.data) return <FieldError>We could not load the list.</FieldError>;
   const { class: klass } = list.data;
   // Cancelled and moved bookings are not on the list a coach ticks.
   const shown = list.data.bookings.filter((b) => b.state && b.state in STATE_LABEL);

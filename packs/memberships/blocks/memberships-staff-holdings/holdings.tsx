@@ -15,8 +15,8 @@ import {
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
-import { Label } from "../ui-label/label.tsx";
 import {
   Select,
   SelectContent,
@@ -77,7 +77,8 @@ export function PersonHoldings({
   const [said, setSaid] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   if (held.isPending) return <p aria-busy="true">Loading…</p>;
-  if (held.error || !held.data) return <p role="alert">We could not load their memberships.</p>;
+  if (held.error || !held.data)
+    return <FieldError>We could not load their memberships.</FieldError>;
 
   async function act(run: () => Promise<unknown>, done: string) {
     setProblem(null);
@@ -154,8 +155,8 @@ export function PersonHoldings({
                     );
                   }}
                 >
-                  <div className="grid gap-1">
-                    <Label htmlFor={`pause-until-${s.id}`}>Pause until</Label>
+                  <Field className="gap-1 w-auto">
+                    <FieldLabel htmlFor={`pause-until-${s.id}`}>Pause until</FieldLabel>
                     <Input
                       id={`pause-until-${s.id}`}
                       type="date"
@@ -163,7 +164,7 @@ export function PersonHoldings({
                       value={until}
                       onChange={(e) => setUntil(e.target.value)}
                     />
-                  </div>
+                  </Field>
                   <Button
                     type="submit"
                     variant="outline"
@@ -186,33 +187,37 @@ export function PersonHoldings({
           );
         }}
       >
-        <Label htmlFor="give-pass-type">Pass to give</Label>
-        <Select value={type} onValueChange={setType}>
-          <SelectTrigger id="give-pass-type">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {passTypes.map((t) => (
-              <SelectItem key={t.id} value={t.id}>
-                {t.title}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Label htmlFor="give-pass-reason">Why (kept on the pass, or the pause)</Label>
-        <Input
-          id="give-pass-reason"
-          required
-          minLength={3}
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-        />
+        <Field className="gap-2">
+          <FieldLabel htmlFor="give-pass-type">Pass to give</FieldLabel>
+          <Select value={type} onValueChange={setType}>
+            <SelectTrigger id="give-pass-type">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {passTypes.map((t) => (
+                <SelectItem key={t.id} value={t.id}>
+                  {t.title}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
+        <Field className="gap-2">
+          <FieldLabel htmlFor="give-pass-reason">Why (kept on the pass, or the pause)</FieldLabel>
+          <Input
+            id="give-pass-reason"
+            required
+            minLength={3}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+          />
+        </Field>
         <Button type="submit" disabled={give.isPending || !type}>
           Give pass
         </Button>
       </form>
       {said ? <p role="status">{said}</p> : null}
-      {problem ? <p role="alert">{problem}</p> : null}
+      {problem ? <FieldError>{problem}</FieldError> : null}
     </section>
   );
 }

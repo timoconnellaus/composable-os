@@ -1,0 +1,19 @@
+{
+  "name": "ui-picker",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "picker.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-button",
+    "ui-input",
+    "ui-toggle-group",
+    "ui-utils"
+  ],
+  "packages": {
+    "lucide-react": "1.67.0"
+  }
+}

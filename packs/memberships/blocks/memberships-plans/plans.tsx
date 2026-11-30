@@ -31,9 +31,9 @@ import { allowsWords, formatPrice, PLAN } from "@composable-os/pack-memberships/
 import { type FormEvent, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
+import { FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
-import { Label } from "../ui-label/label.tsx";
-import { useForgetOnLeave } from "../web-agree/agree.tsx";
 import { GuestAgreementStep, MemberAgreementStep } from "../web-agree/agreement-step.tsx";
 
 /** The agreements hooks the inline step uses: a member's (due, accept) and a visitor's (words). */
@@ -106,7 +106,7 @@ export function Plans({
   useForgetOnLeave(() => setAgreed(null));
   const asCustomer = signedIn || confirmed;
   if (isPending) return <p aria-busy="true">Loading the memberships…</p>;
-  if (error || !data) return <p role="alert">We could not load the memberships.</p>;
+  if (error || !data) return <FieldError>We could not load the memberships.</FieldError>;
   if (!data.plans.length) return <p>No memberships are on sale yet.</p>;
 
   async function onSubscribe(
@@ -230,7 +230,7 @@ export function Plans({
             {codeSent ? (
               <>
                 <p className="text-sm">{`If ${email} can sign in here, we have emailed it a code.`}</p>
-                <Label htmlFor="member-code">The code we emailed you</Label>
+                <FieldLabel htmlFor="member-code">The code we emailed you</FieldLabel>
                 <Input
                   id="member-code"
                   inputMode="numeric"
@@ -244,7 +244,7 @@ export function Plans({
             <Button type="submit" disabled={busy || subscribe.isPending}>
               {codeSent ? "Confirm and start my free trial" : "Email me a code for the free trial"}
             </Button>
-            {problem ? <p role="alert">{problem}</p> : null}
+            {problem ? <FieldError>{problem}</FieldError> : null}
           </form>
         ) : null}
         <Button variant="outline" onClick={() => window.location.assign(started.url)}>
@@ -280,7 +280,7 @@ export function Plans({
                     {trial ? (
                       <p>{`Sign in for your ${trial}-day free trial, or join now and pay from today.`}</p>
                     ) : null}
-                    <Label htmlFor={`member-email-${plan.id}`}>Your email</Label>
+                    <FieldLabel htmlFor={`member-email-${plan.id}`}>Your email</FieldLabel>
                     <Input
                       id={`member-email-${plan.id}`}
                       type="email"
@@ -310,7 +310,7 @@ export function Plans({
           What you agreed to is kept for this membership: press Join to try again.
         </p>
       ) : null}
-      {problem ? <p role="alert">{problem}</p> : null}
+      {problem ? <FieldError>{problem}</FieldError> : null}
     </section>
   );
 }

@@ -21,6 +21,7 @@ import {
 } from "@composable-os/client";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 import { Agree, AgreementText } from "../web-agree/agree.tsx";
 
 type Hooks = Pick<AgreementsHooks, "useDue" | "useMine" | "useAcceptance" | "useAccept">;
@@ -41,7 +42,7 @@ export function MyAgreements({
   const [said, setSaid] = useState<string | null>(null);
   if (due.isPending || mine.isPending) return <p aria-busy="true">Loading your agreements…</p>;
   if (due.error || mine.error || !due.data || !mine.data) {
-    return <p role="alert">We could not load your agreements. Try again soon.</p>;
+    return <FieldError>We could not load your agreements. Try again soon.</FieldError>;
   }
   const me = due.data.people.find((p) => p.self)?.personId ?? null;
   const people = due.data.people.filter((p) => !personId || p.personId === personId);
@@ -249,7 +250,8 @@ function AcceptanceDetail({
   const accept = agreements.useAccept();
   const [updating, setUpdating] = useState(false);
   if (detail.isPending) return <p aria-busy="true">Loading…</p>;
-  if (detail.error || !detail.data) return <p role="alert">We could not load this agreement.</p>;
+  if (detail.error || !detail.data)
+    return <FieldError>We could not load this agreement.</FieldError>;
   const a = detail.data;
   const questions = a.version.questions ?? [];
   return (

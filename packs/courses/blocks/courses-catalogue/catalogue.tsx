@@ -6,6 +6,7 @@ import { formatPrice, levelName, mediaPath } from "@composable-os/pack-courses/c
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
+import { FieldError } from "../ui-field/field.tsx";
 
 export function CourseCatalogue({
   courses,
@@ -19,7 +20,8 @@ export function CourseCatalogue({
   const [theme, setTheme] = useState<string | undefined>(undefined);
   const { data, isPending, error } = courses.useCatalogue(theme ? { theme } : {});
   if (isPending) return <p aria-busy="true">Loading courses…</p>;
-  if (error || !data) return <p role="alert">We could not load the courses. Try again soon.</p>;
+  if (error || !data)
+    return <FieldError>We could not load the courses. Try again soon.</FieldError>;
   return (
     <section className="grid gap-6" aria-label="Courses">
       {data.themes.length ? (

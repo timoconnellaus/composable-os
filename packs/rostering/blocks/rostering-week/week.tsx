@@ -27,6 +27,8 @@ import {
 } from "@composable-os/pack-rostering/client";
 import { type ReactNode, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { FieldError } from "../ui-field/field.tsx";
+import { ItemButton } from "../ui-item/item.tsx";
 import { Assign, type AssignHooks } from "./assign.tsx";
 
 type Hooks = Pick<RosteringHooks, "useMe" | "useWeek"> & Partial<AssignHooks>;
@@ -81,7 +83,7 @@ export function RosterWeek({
   const headingId = useId();
   if (me.isPending) return <p aria-busy="true">Loading the roster…</p>;
   if (me.error || !me.data) {
-    return <p role="alert">{rosterRefusal(me.error).message}</p>;
+    return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   }
   const today = me.data.today;
   const assigning = me.data.rosters ? assignHooks(rostering) : null;
@@ -123,7 +125,7 @@ export function RosterWeek({
         Times are in {zone}.{rosters ? " Choose a shift to put someone on it." : ""}
       </p>
       {week.isPending ? <p aria-busy="true">Loading the week…</p> : null}
-      {week.error ? <p role="alert">{rosterRefusal(week.error).message}</p> : null}
+      {week.error ? <FieldError>{rosterRefusal(week.error).message}</FieldError> : null}
       {week.data?.truncated ? (
         <p role="status" className="rounded-md border p-2 text-sm">
           This week has more shifts than one screen shows: the first ones are shown.
@@ -251,8 +253,8 @@ function ShiftCard({
   const name = shiftName(shift, zone, locale);
   if (onOpen) {
     return (
-      <button
-        type="button"
+      <ItemButton
+        variant="default"
         className={look}
         aria-label={name}
         aria-pressed={selected}
@@ -262,7 +264,7 @@ function ShiftCard({
         onClick={onOpen}
       >
         {body}
-      </button>
+      </ItemButton>
     );
   }
   return (

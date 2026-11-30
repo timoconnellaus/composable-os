@@ -18,6 +18,16 @@ import {
 } from "@composable-os/pack-dailychecks/client";
 import { useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { Input } from "../ui-input/input.tsx";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "../ui-table/table.tsx";
 
 export type HistoryHooks = Pick<DailyChecksHooks, "useHistory" | "useDay">;
 
@@ -49,48 +59,47 @@ export function ChecklistHistory({
         Checklist history
       </h2>
       <div className="flex flex-wrap items-end gap-2">
-        <label className="grid gap-1 text-sm" htmlFor={`${id}-to`}>
-          <span>Up to</span>
-          <input
+        <Field className="gap-1 text-sm">
+          <FieldLabel htmlFor={`${id}-to`}>Up to</FieldLabel>
+          <Input
             id={`${id}-to`}
             type="date"
-            className="rounded-md border px-2 py-1"
             value={to}
             onChange={(e) => e.target.value && setTo(e.target.value)}
           />
-        </label>
+        </Field>
         <Button type="button" variant="outline" onClick={() => setTo(addDays(to, -span))}>
           Earlier
         </Button>
       </div>
       {answer.isPending ? <p aria-busy="true">Loading how each day went…</p> : null}
       {answer.error ? (
-        <p role="alert" data-refusal={dayRefusal(answer.error).kind}>
+        <FieldError data-refusal={dayRefusal(answer.error).kind}>
           {dayRefusal(answer.error).message}
-        </p>
+        </FieldError>
       ) : null}
       {data && !data.days.length ? (
         <p data-empty="history">No checklist was due in these days.</p>
       ) : null}
       {data?.days.length ? (
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left">
-              <th scope="col">Day</th>
-              <th scope="col">Checklist</th>
-              <th scope="col">How it went</th>
-              <th scope="col">Steps</th>
-              <th scope="col">
+        <Table className="w-full text-sm">
+          <TableHeader>
+            <TableRow className="text-left">
+              <TableHead scope="col">Day</TableHead>
+              <TableHead scope="col">Checklist</TableHead>
+              <TableHead scope="col">How it went</TableHead>
+              <TableHead scope="col">Steps</TableHead>
+              <TableHead scope="col">
                 <span className="sr-only">Open</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {data.days.map((d) => (
-              <tr key={d.run} data-history-run={d.run} data-state={d.state}>
-                <td>{dateLabel(d.date, locale)}</td>
-                <td>{d.template.name}</td>
-                <td>
+              <TableRow key={d.run} data-history-run={d.run} data-state={d.state}>
+                <TableCell>{dateLabel(d.date, locale)}</TableCell>
+                <TableCell>{d.template.name}</TableCell>
+                <TableCell>
                   {dayStateLabel(d.state)}
                   {d.state === "done" && d.finishedBy
                     ? ` by ${d.finishedBy}${d.finishedFor ? ` for ${d.finishedFor}` : ""}${
@@ -103,11 +112,11 @@ export function ChecklistHistory({
                     ? ` · ${d.notDone} ${d.notDone === 1 ? "step" : "steps"} ticked not done`
                     : ""}
                   {d.onBehalf ? ` · ${d.onBehalf} ticked for someone` : ""}
-                </td>
-                <td>
+                </TableCell>
+                <TableCell>
                   {d.ticked} of {d.steps}
-                </td>
-                <td>
+                </TableCell>
+                <TableCell>
                   <Button
                     type="button"
                     variant="outline"
@@ -116,11 +125,11 @@ export function ChecklistHistory({
                   >
                     {open?.run === d.run ? "Close" : "Open"}
                   </Button>
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       ) : null}
       {data?.truncated ? (
         <p className="text-xs">Only the latest 500 are shown: choose fewer days.</p>
@@ -155,7 +164,7 @@ function DayDetail({
         {day.template.name}, {dateLabel(day.date, locale)}
       </h3>
       {answer.isPending ? <p aria-busy="true">Loading…</p> : null}
-      {answer.error ? <p role="alert">{dayRefusal(answer.error).message}</p> : null}
+      {answer.error ? <FieldError>{dayRefusal(answer.error).message}</FieldError> : null}
       {item ? (
         <ol className="grid gap-1">
           {stepsOf(item).map((s) => (

@@ -26,6 +26,8 @@ const buttonVariants = cva(
         "icon-xs": "size-6 rounded-md [&_svg:not([class*='size-'])]:size-3",
         "icon-sm": "size-8",
         "icon-lg": "size-10",
+        // Not shadcn's: a link in a sentence ("Try again"), the size of the words around it.
+        inline: "h-auto p-0 font-[inherit] text-[length:inherit]",
       },
     },
     defaultVariants: {
