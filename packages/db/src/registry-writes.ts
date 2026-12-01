@@ -318,6 +318,45 @@ export async function setClientSetting(
 }
 
 /**
+ * Gives a client its product (stage 81 step 5, ADR 1002), in one registry write: `COS_PRODUCT` and
+ * `COS_ADDITIONS` (none: its row removed) set, and its old `COS_PACKS` and `COS_PRESET` rows
+ * removed, so no request reads half of it. Each value is checked as `setClientSetting` checks it.
+ * `cos client product set` calls it once it has shown that nothing the client sees changes.
+ */
+export async function setClientProduct(
+  registry: D1Database,
+  id: ClientId,
+  product: string,
+  additions: readonly string[],
+): Promise<void> {
+  const client = validateClientId(id);
+  const added = additions.join(",");
+  for (const [name, value] of [
+    ["COS_PRODUCT", product],
+    ["COS_ADDITIONS", added],
+  ] as const) {
+    const problem = operatorSettingProblem(name, value);
+    if (problem) throw new RangeError(problem);
+  }
+  const put = (name: string, value: string) =>
+    registry
+      .prepare(
+        "INSERT INTO registry_settings (client, name, value) VALUES (?, ?, ?) ON CONFLICT (client, name) DO UPDATE SET value = excluded.value, updated_at = CURRENT_TIMESTAMP",
+      )
+      .bind(client, name, value);
+  const drop = (name: string) =>
+    registry
+      .prepare("DELETE FROM registry_settings WHERE client = ? AND name = ?")
+      .bind(client, name);
+  await registry.batch([
+    put("COS_PRODUCT", product),
+    added ? put("COS_ADDITIONS", added) : drop("COS_ADDITIONS"),
+    drop("COS_PACKS"),
+    drop("COS_PRESET"),
+  ]);
+}
+
+/**
  * Names a client's first admin (`COS_FIRST_ADMIN`, `firstAdminValue`): the one write of it, by
  * `cos client add --admin` and `cos client first-admin`. A value that does not read is refused.
  */
