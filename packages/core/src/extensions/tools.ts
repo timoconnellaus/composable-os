@@ -118,6 +118,8 @@ export function toolOperation(
     // A secret its answer carries once (a calendar feed's address, ADR 0628): never kept.
     // A shipped pack's only (a runtime extension's is refused by check and install, and ignored
     // here if one is in the database anyway), and never the audit summary's own keys.
+    // A live read (ADR 1030): what it watches comes back with the tool's answer, checked here.
+    ...(tool.live && tool.risk === "read" ? { live: true as const } : {}),
     ...(source === "shipped" && tool.redactResult?.length
       ? {
           redactResult: tool.redactResult.filter((k) => !AUDIT_SUMMARY_KEYS.includes(k)),
@@ -207,6 +209,8 @@ export function toolOperation(
                   ...(ctx.clientAddress ? { clientAddress: ctx.clientAddress } : {}),
                 },
       });
+      // What the run committed in cos-runner is announced with this call's own commit (ADR 1030).
+      if (result.live?.changed?.length) ctx.live?.relay(result.live.changed);
       if (!result.ok) {
         // A read tool in a dry run reached what the dry run does not touch: not run (dry-run.ts).
         if (result.error.code === "runs_on_approval") {
@@ -223,6 +227,18 @@ export function toolOperation(
           quarantined: result.quarantined,
           ...(result.error.details === undefined ? {} : { details: result.error.details }),
         });
+      }
+      // What a live read watched, held to the objects' declared live fields (ADR 1030).
+      for (const [object, field, value] of result.live?.watched ?? []) {
+        try {
+          ctx.live?.watch(object, field, value);
+        } catch (error) {
+          throw new OperationError("extension_error", (error as Error).message, {
+            extension: manifest.id,
+            tool: name,
+            code: "live_watch",
+          });
+        }
       }
       return result.value as never;
     },

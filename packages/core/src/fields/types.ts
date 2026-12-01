@@ -249,6 +249,11 @@ export interface ObjectDefinition {
    * organisations, the declared `owner` of an extension object. Assignment rules set it.
    */
   ownerField?: string;
+  /**
+   * Extension objects: fields whose values are live topics (stage 83, ADR 1030): after each
+   * commit the host announces `<object>.<field>=<value>` for the records it changed.
+   */
+  live?: readonly string[];
   /** Extension objects: groups of fields of which a record must have at least one. */
   requireOneOf?: readonly (readonly string[])[];
   /** Extension objects: how a record created without a title is named (ADR 0246). */

@@ -3,6 +3,7 @@
 // existing error codes and the `details` operations already return, and a status chosen from
 // the code. A queued staff write is `pending_approval` with status 202.
 import { type OperationError, type OperationErrorCode, toOperationError } from "../errors.ts";
+import type { LiveAnswer } from "../live/ticket.ts";
 import { errorForLog } from "../log.ts";
 
 /** What one call sends back: a status and a JSON body, as stored for an idempotency key. */
@@ -38,8 +39,15 @@ export function statusOf(error: OperationError): number {
   return typeof override === "number" ? override : STATUS[error.code];
 }
 
-export function dataReply(data: unknown): HttpReply {
-  return { status: 200, body: JSON.stringify({ data: data ?? null }) };
+/**
+ * A success: `{ "data": … }`, and for a live read `"live": { ticket, expiresAt }` beside it
+ * (stage 83, ADR 1030), the ticket the app sends to its live socket. Additive (ADR 0417).
+ */
+export function dataReply(data: unknown, live?: LiveAnswer): HttpReply {
+  return {
+    status: 200,
+    body: JSON.stringify(live ? { data: data ?? null, live } : { data: data ?? null }),
+  };
 }
 
 /**

@@ -726,6 +726,7 @@ export function planFromState(
       ...(object.place ? { place: object.place } : {}),
       ...(object.indexes?.length ? { indexes: object.indexes } : {}),
       ...(object.timelineLinks?.length ? { timelineLinks: object.timelineLinks } : {}),
+      ...(object.live?.length ? { live: object.live } : {}),
       ...(object.stages ? { stages: object.stages } : {}),
       ...(object.capacity ? { capacity: object.capacity } : {}),
       ...(object.sellable ? { sellable: object.sellable } : {}),

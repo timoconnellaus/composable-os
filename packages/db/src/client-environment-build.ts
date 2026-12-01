@@ -152,6 +152,7 @@ export const BINDING_WRAPPERS: ReadonlyArray<{
       applies: named(
         "ASSISTANT",
         "AGENT_JOB",
+        "LIVE_ROOM",
         "EXTENSION_WORKSPACE",
         "CODE_MODE_GATE",
         "INTEGRATION_HOST",
