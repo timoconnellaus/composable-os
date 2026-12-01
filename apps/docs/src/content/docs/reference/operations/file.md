@@ -12,7 +12,7 @@ Whether an upload of a file of this size may go ahead: onto this note (its autho
 
 |  |  |
 | --- | --- |
-| Permission | `records:write` |
+| Permission | `records:read` |
 | Risk | `read` |
 | Audiences | `staff` |
 | Actors | `human` |
@@ -85,11 +85,11 @@ Whether the caller may be served one record file now, and how: only a person who
 
 ## file.storage.get
 
-How much storage the files attached to notes take, how many there are, and the limit past which uploads are refused. People allowed to manage notes. Read-only.
+How much storage the files attached to notes take, how many there are, and the limit past which uploads are refused. A human admin. Read-only.
 
 |  |  |
 | --- | --- |
-| Permission | `notes:manage` |
+| Permission | `settings:manage` |
 | Risk | `read` |
 | Audiences | `staff` |
 | Actors | `human` |

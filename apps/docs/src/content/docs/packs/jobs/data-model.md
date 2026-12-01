@@ -16,7 +16,9 @@ A kind of job: an ordered set of stages its jobs move through.
 | --- | --- |
 | Plural | Pipelines |
 | Title field | `name` |
-| Listed in | settings |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `jobs` |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand) |
 | Indexes | `position` |
 
 ### Fields
@@ -27,6 +29,24 @@ A kind of job: an ordered set of stages its jobs move through.
 | `position` | `number` | Order |   |   |   |
 | `description` | `longText` | Description |   |   |   |
 
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New pipeline",
+    "fields": [
+      "name"
+    ]
+  }
+}
+```
+
+</details>
+
 ## Job stage (`jobs.stage`)
 
 One step of a pipeline: its order, whether jobs in it are open, won or lost, and what a job needs to enter it. Stages that wait on a fact only the host sets (Accepted, Signed off, Invoiced) are changed by an admin in person.
@@ -35,7 +55,9 @@ One step of a pipeline: its order, whether jobs in it are open, won or lost, and
 | --- | --- |
 | Plural | Job stages |
 | Title field | `name` |
-| Listed in | settings |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `jobs` |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand) |
 | Indexes | `pipeline, position` |
 
 ### Fields
@@ -52,6 +74,27 @@ One step of a pipeline: its order, whether jobs in it are open, won or lost, and
 
 - `pipeline` → `jobs.pipeline`
 
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New stage",
+    "fields": [
+      "name",
+      "pipeline",
+      "type",
+      "position"
+    ]
+  }
+}
+```
+
+</details>
+
 ## Job (`jobs.job`)
 
 A piece of work for a customer, or an internal project, moving through the stages of its pipeline. Charged at a fixed price (the accepted estimate and approved variations) or by the time and materials used.
@@ -60,7 +103,8 @@ A piece of work for a customer, or an internal project, moving through the stage
 | --- | --- |
 | Plural | Jobs |
 | Title field | `title` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `jobs`, position 30 |
 | Behaviours | [`stages`](/reference/behaviours/#stages), [`unique`](/reference/behaviours/#unique) |
 | Indexes | `stage`; `pipeline, status`; `status, updatedAt`; `customer`; `site`; `organisation`; `owner, status` |
 | Owner field | `owner` |
@@ -144,7 +188,9 @@ Where work is done: a customer's home, a shop, a block of flats. Its address and
 | --- | --- |
 | Plural | Sites |
 | Title field | `name` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `jobs`, position 31 |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand) |
 | Indexes | `customer`; `postcode` |
 
 ### Fields
@@ -165,6 +211,29 @@ Where work is done: a customer's home, a shop, a block of flats. Its address and
 
 - `customer` → `person`
 
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New site",
+    "fields": [
+      "name",
+      "customer",
+      "line1",
+      "suburb",
+      "region",
+      "postcode"
+    ]
+  }
+}
+```
+
+</details>
+
 ## Visit type (`jobs.visittype`)
 
 A kind of visit (a site visit, electrical work, a clean): how long it usually takes, the checklist the crew ticks, and what a person must be qualified for to be on it.
@@ -173,7 +242,9 @@ A kind of visit (a site visit, electrical work, a clean): how long it usually ta
 | --- | --- |
 | Plural | Visit types |
 | Title field | `name` |
-| Listed in | settings |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `jobs` |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand) |
 
 ### Fields
 
@@ -183,6 +254,25 @@ A kind of visit (a site visit, electrical work, a clean): how long it usually ta
 | `defaultMinutes` | `number` | Usual length (minutes) |   | default `60`; min 15; max 1440 |   |
 | `checklist` | `checklist` | Checklist |   | a person's to change | Ticked off by each person on a visit of this type (a safety check). |
 
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New visit type",
+    "fields": [
+      "name",
+      "defaultMinutes"
+    ]
+  }
+}
+```
+
+</details>
+
 ## Visit (`jobs.visit`)
 
 One booked time at a job's site, with its crew. Moving it moves everyone on it; it is marked on the way, on site and done by the crew, or cancelled by the office.
@@ -191,7 +281,8 @@ One booked time at a job's site, with its crew. Moving it moves everyone on it; 
 | --- | --- |
 | Plural | Visits |
 | Title field | `title` |
-| Listed in | main |
+| Listed in | the menu, in its suggested place |
+| Suggested place | `jobs`, position 32 |
 | Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
 | Indexes | `job, starts`; `state, starts`; `starts` |
 
@@ -326,7 +417,7 @@ One person's place on a visit: a shift at the visit's time, on the roster and in
 | --- | --- |
 | Plural | Crew places |
 | Title field | `title` |
-| Listed in | none |
+| Listed in | no menu: reached by links and search |
 | Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states), [`staffed`](/reference/behaviours/#staffed), [`checklists`](/reference/behaviours/#checklists) |
 | Indexes | `visit`; `staff, starts`; `state, starts` |
 
@@ -429,7 +520,7 @@ Something quoted, added, used or owed on a job: an estimate line, a variation's 
 | --- | --- |
 | Plural | Job lines |
 | Title field | `description` |
-| Listed in | none |
+| Listed in | no menu: reached by links and search |
 | Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
 | Indexes | `job, kind, state`; `variation`; `state, kind` |
 
@@ -552,7 +643,7 @@ A change to agreed work: why, who asked, and its lines. Approved before the work
 | --- | --- |
 | Plural | Variations |
 | Title field | `title` |
-| Listed in | none |
+| Listed in | no menu: reached by links and search |
 | Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
 | Indexes | `job, state` |
 
@@ -656,7 +747,9 @@ A charge-out rate for labour (standard, after hours, an apprentice's).
 | --- | --- |
 | Plural | Rates |
 | Title field | `name` |
-| Listed in | settings |
+| Listed in | Settings (a set-up list) |
+| Suggested place | `jobs` |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand) |
 
 ### Fields
 
@@ -665,6 +758,25 @@ A charge-out rate for labour (standard, after hours, an apprentice's).
 | `name` | `text` | Name | yes |   |   |
 | `perHour` | `currency` | Per hour |   | min 0; max 100000 | In the base currency, before tax. |
 | `active` | `boolean` | In use |   | default `true` |   |
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New rate",
+    "fields": [
+      "name",
+      "perHour"
+    ]
+  }
+}
+```
+
+</details>
 
 ## Views
 
@@ -679,12 +791,12 @@ A charge-out rate for labour (standard, after hours, an apprentice's).
 
 ## On other records' pages
 
-| Kind | Key | On | Label |
-| --- | --- | --- | --- |
-| tab | `jobVisits` | `` | Visits |
-| tab | `jobLines` | `` | Lines |
-| tab | `jobVariations` | `` | Variations |
-| tab | `visitCrew` | `` | Crew |
-| tab | `siteJobs` | `` | Jobs |
-| tab | `personJobs` | `` | Jobs |
-| tab | `organisationJobs` | `` | Jobs |
+| Kind | Key | On | In the tab | Label |
+| --- | --- | --- | --- | --- |
+| tab | `jobVisits` | `jobs.job` | `visits` | Visits |
+| tab | `jobLines` | `jobs.job` | `lines` | Lines |
+| tab | `jobVariations` | `jobs.job` | `variations` | Variations |
+| tab | `visitCrew` | `jobs.visit` | `crew` | Crew |
+| tab | `siteJobs` | `jobs.site` | `jobs` | Jobs |
+| tab | `personJobs` | `person` | `jobs` | Jobs |
+| tab | `organisationJobs` | `organisation` | `jobs` | Jobs |

@@ -70,7 +70,7 @@ meetings, and on the timeline of anything else it is linked to (a class, a deal)
   it at the kind's level (`coaches`) and audits each later read of its text with the note's id.
 - **A sensitive note.** Any staff writer picks Sensitive and writes it; it can never be lowered
   below sensitive. Others who may read it see a locked row and open it one at a time.
-- **Keeping the kinds.** In Settings → Notes a person holding `notes:manage` adds a kind, sets its
+- **Keeping the kinds.** In Settings → Your business → Notes a person holding `notes:manage` adds a kind, sets its
   template and its levels, or retires one. An assistant may draft a kind's name and template; its
   change waits for a person who holds `notes:manage`, and it never sets a level.
 - **Who looks after whom.** On a person's page someone with `people:link` adds or ends a staff
@@ -83,7 +83,7 @@ meetings, and on the timeline of anything else it is linked to (a class, a deal)
 
 ## What is built
 
-Levels, the note scope, looks after, the three permissions, kinds and templates, Settings → Notes
+Levels, the note scope, looks after, the three permissions, kinds and templates, Settings → Your business → Notes
 (with a kind's files and the storage total and limit), the admin's composer and timeline, the
 composer blocks, and record files with their upload and serve routes. A file picker in the
 composer, sharing a note with the client, the client's own uploads, the coach's class list, and
