@@ -32,7 +32,7 @@ pnpm --filter @composable-os/docs test       # the generator's tests (node --tes
 | Screen pictures | `public/screens/`, drawn with dummy data by [`apps/screens`](../screens/README.md) |
 | Gatekeepers | each `packages/gatekeeper-*` package and its `src/types.d.ts` |
 | The cos command | `HELP` in `packages/create-composable-os/src/main.ts` |
-| Solutions | `hosts/*/product.ts` and the client template |
+| Solutions | the hosts in `hosts/index.ts` (each `hosts/<id>/host.ts`) |
 | Glossary | `CONTEXT.md` |
 | Planned | `docs/roadmap.md`: stages with a spec and no pages here |
 

@@ -38,8 +38,9 @@ Read these before writing. They are the source of truth; this skill only gives t
 3. **Create the package.** Copy `package.json`, `tsconfig.json` and `vitest.config.ts` from
    `packs/lifecycle/`, rename the package `@composable-os/pack-<id>`, then run `pnpm install`.
    Add the id to `packs` in the host's definition (`hosts/<host>/host.ts`): only the
-   packs a product lists are bundled into its release, and each is installed in every deployment
-   of that product at boot. Keep `composableOs.optional: true` in `package.json` unless the
+   packs a host lists are bundled into its release, and each is installed in every deployment
+   of that host at boot. A product (`products/<id>/product.ts`) that should run it lists it in
+   its own `packs` too, and must list it if its menu names it (step 8). Keep `composableOs.optional: true` in `package.json` unless the
    request says everyone gets it: an optional extension does nothing until an admin installs it,
    so say that when you report the work.
 4. **Declare the objects** in `index.ts` with `defineExtension`. For each: `label`, `plural`,
@@ -91,13 +92,14 @@ Read these before writing. They are the source of truth; this skill only gives t
    that are only ever seen on another record's page (Deals' participants). Set-up records are
    `navigation: "settings"`, with the `place` their list sits under in Settings. `settingsPlace`
    names the place your `settings` are about. `nav`, `navigation: "main"` and `navigationOrder`
-   are refused. Where a place sits is a client's **preset**'s (`docs/guides/presets.md`): for a
-   shipped pack a preset covers, add each new screen and list to that preset (or its `leaves`) in
-   the same change, or the products' check (`products/`) fails. Then `owner`; `views` for saved lists and boards; `recordTabs` and `recordPanels` to show your
+   are refused. Where a place sits is the product's **menu** (`menu` in `products/<id>/product.ts`,
+   `docs/guides/presets.md`): for a pack a product lists, add each new screen and list to that
+   menu (or its `menu.leaves`) in the same change, or the products' check (`checkProduct`,
+   `products/src/check.ts`) fails. Then `owner`; `views` for saved lists and boards; `recordTabs` and `recordPanels` to show your
    records on another record's page: each record tab (and a record screen's `record`) names the
    `tab` it is a section of, a key packs share (U26, ADR 1000). On a person, join `overview`,
-   `bookings`, `training`, `payments`, `messages` or `paperwork` (`RECORD_TAB_KEYS`); bring a new
-   key only for a new question about the record, and a preset must then place it. `label` is the
+   `sales`, `bookings`, `training`, `payments`, `messages` or `paperwork` (`RECORD_TAB_KEYS`); bring
+   a new key only for a new question about the record, and a product's menu must then place it. `label` is the
    section's heading inside the tab. A table tab may say `link: true` to offer "Link a <record>",
    setting one of your object's existing records' single `relation` to the page's record (a
    variant's usual supplier); never on a relation that owns its records (a deal's participants).

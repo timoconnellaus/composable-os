@@ -117,7 +117,7 @@ order, so a lower-numbered remake would be dropped by 0851's).
 Migrations 0390–0399 and ADRs 0353–0399 are unclaimed. Add more blocks of ten as needed. `CORE_SCHEMA_VERSION` is generated from the migration files
 (`packages/db/scripts/schema-version.mjs`): adding a migration is only adding its file.
 
-**Extensions** (`extensions/<name>/`, like Deals) need no core migrations: their tables come from the
+**Packs** (`packs/<id>/`, like Deals) need no core migrations: their tables come from the
 schema reconciler. They are the easiest work to run in parallel.
 
 ## Reserved areas
@@ -127,12 +127,7 @@ Avoid these unless your build is the one named, because another build is changin
 | --- | --- |
 | `packages/core/src/ai/roles.ts`, `ai/client.ts`, hosted provisioning in `packages/release`, `hosts/crm/apps/control` AI metering | Hosted platform AI |
 | `person.erase`, `organisation.erase`, `records/erase.ts`, `assistant/erase.ts`, sync ingest's suppression check | Erase completeness. Held by stage 65 step 10 (`feat/stage-65-erase-merge`, erase, merge and removal of the booking system's copy) until it merges |
-| `packages/core/src/visibility/`, `audiences` on operations, `invoke()`'s audience check, customer and public principals | Stage 22 |
 | Visibility and permissions anywhere | Stage 14, once it starts |
-| `packages/core/src/http/`, `packages/client*`, `apps/app/src/server/http/`, `/api/v<n>/*`, `core_idempotency_*`, `core_device_session` | Stage 23 |
-| `packages/core/src/capacity/`, `core_capacity*` tables | Stage 26 |
-| `packs/`, the `ClientApp` entrypoint (`apps/app/src/server/http/bound.ts`), `packages/create-composable-os` (`cos`), the client template | Stage 24 |
-| `packages/agent-*`, `apps/app/src/server/assistant/`, the assistant UI (sidebar, `/assistant`, settings pages for memory, routines, agents, plugins and voice) | Stage 17 |
 
 Remove a row when its build merges.
 
@@ -149,8 +144,8 @@ folder), and the per-step progress in `docs/roadmap.md` and this file (it is in 
 Status section).
 
 ## Local limits
-- One shared Mac. Run only the Playwright specs you touched, against your own `vite dev` on your own
-  port. CI runs the full suite.
+- One shared Mac. Run only the Playwright specs you touched (CONTRIBUTING.md, End-to-end tests);
+  CI runs the full suite.
 - Never stop or kill a process you didn't start. The user's dev server is on :5173.
 - Use `pnpm test --concurrency=2`.
 

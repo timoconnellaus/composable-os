@@ -345,14 +345,18 @@ what U11 covers.
 ### U21. The same action looks and sits the same everywhere
 
 **Rule:** save, add, filter, back and the record's main action are in the same place with the same
-words on every screen.
+words on every screen; the button that makes a record reads its object's words.
 
 **Why:** people learn where things are once and then stop looking.
 
 **Check:** against two other screens of the same kind (list, record, form), the screen's common
 actions are in the same places with the same words.
 
-**Example:** "Add" is top right on every list, never "New" on one and "Create" on another.
+**Example:** the button that makes a record is top right on every list, and reads the object's
+own words (its `byHand.label`, ADR 1050): "Give a ticket", "New class type".
+
+**Amended 2026-12-02 (the owner):** the example said "Add" on every list, never "New" or "Create".
+The place stays; the words are the object's, since the job differs from list to list.
 
 **Source:** Nielsen, consistency and standards.
 
