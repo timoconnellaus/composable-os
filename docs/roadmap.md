@@ -291,3 +291,13 @@ the shop first
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
 | 84 | What you sell | The shop's public half and web blocks first, server-rendered on the client's own website through the typed client; the sell editor as a shared part a pack declares (sections, typed rows in place, drafts saved as typed); the real customer block as a live preview; readiness as a host rule behind "Put on sale"; the shop item editor, then an event's place and the editors for events, plans, passes, courses and drop-ins; a client's brand (logo, one or two colours, font, corners) made safe by the host and reaching blocks, the client's site, mail and the staff app's accent; a staging copy of the first gym's website kept out of search; later, for a site we cannot build in, hosted buying pages and an embed ([spec](stages/84-what-you-sell.md)) | spec agreed (owner, 2026-12-01) |
+
+## Stage 86: slices, object roles and words in files
+
+An object declares its role and the role decides its screens; the admin is split into slices
+reached by links across the top; items are acted on where you are; every word lives in message
+files with a product glossary ([ADR 1080](adr/1080-slices-object-roles-and-words-in-files.md)).
+
+| # | Stage | Scope | Status |
+| --- | --- | --- | --- |
+| 86 | Slices, object roles and words in files | A `role` on every object and the check; slices in a product's definition, links across the top, one Today and one search across slices, set-up lists in each slice's settings; in place, sheet and expanded sheet as shared parts; message files per pack and product, the glossary and the inline-text lint; the Shop rebuilt first as the worked example, then the other slices ([ADR 1080](adr/1080-slices-object-roles-and-words-in-files.md)) | decisions agreed (owner, 2026-12-02); spec to write |
