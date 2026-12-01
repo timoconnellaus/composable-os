@@ -12,6 +12,7 @@
 // Exported as `@composable-os/db/client-entries`, never from `@composable-os/db`.
 import type { StampedMessage, StampedParams } from "./client-bindings.ts";
 import { clientObjectName, WORKFLOW_ID_SEPARATOR } from "./client-bindings.ts";
+import { draftMessageOf, draftParamsOf, previewCopyOf } from "./client-draft.ts";
 import {
   type ClientAdmission,
   clientOf,
@@ -122,11 +123,41 @@ export async function decideRequest<E extends HostBindings>(
   surfaces: readonly string[],
 ): Promise<RequestDecision<E>> {
   const directory = hostDirectory(env);
-  if (!directory) return { env, client: null, surface: null };
+  if (!directory) {
+    // A single-client deployment's preview (stage 87 step 2): its own origin, `COS_PREVIEW_ORIGIN`,
+    // runs in the draft scope over `DRAFT_DB`; every other request is the one client's.
+    if (surfaces.includes("preview") && isSingleClientPreview(env, request)) {
+      const draft = previewCopyOf(env)?.environment<E>();
+      return draft
+        ? { env: draft, client: null, surface: "preview" }
+        : { response: unknownHostResponse() };
+    }
+    return { env, client: null, surface: null };
+  }
   const admission = await directory.clientForHostname(new URL(request.url).hostname);
   if (!admission.served) return { response: refusalAnswer(admission.refused, request) };
   if (!surfaces.includes(admission.surface)) return { response: unknownHostResponse() };
+  // The client's preview hostname runs in its draft scope: the copy as its database (ADR 1091).
+  if (admission.surface === "preview") {
+    const draft = previewCopyOf(admission.env)?.environment<E>();
+    if (!draft) return { response: unknownHostResponse() };
+    return { env: draft, client: admission.client, surface: "preview" };
+  }
   return { env: admission.env, client: admission.client, surface: admission.surface };
+}
+
+/**
+ * Whether a single-client deployment's request is for its preview origin (`COS_PREVIEW_ORIGIN`,
+ * stage 87 step 2): the host and port it names, exactly. None set, none is.
+ */
+export function isSingleClientPreview(env: object, request: Request): boolean {
+  const origin = (env as { COS_PREVIEW_ORIGIN?: unknown }).COS_PREVIEW_ORIGIN;
+  if (typeof origin !== "string" || !origin) return false;
+  try {
+    return new URL(origin).host === new URL(request.url).host;
+  } catch {
+    return false;
+  }
 }
 
 // --- An entry that is told the client --------------------------------------------------------
@@ -875,13 +906,58 @@ export async function workflowRun<E extends HostBindings, Params>(
   env: E,
   event: { instanceId: string; payload: unknown },
 ): Promise<{ env: E; params: Params }> {
-  if (!servesManyClients(env)) return { env, params: event.payload as Params };
+  if (!servesManyClients(env)) return inDraftIfStamped(env, event.instanceId, event.payload);
   const found = workflowClientOf<Params>(event.instanceId, event.payload);
   if (!found) throw new NoClientError("This Workflow instance names no client: refused");
-  return {
-    env: await clientEnvironment(env, found.client),
-    params: found.params,
-  };
+  return inDraftIfStamped(
+    await clientEnvironment(env, found.client),
+    event.instanceId,
+    found.params,
+  );
+}
+
+/**
+ * A run a draft scope started (stage 87 step 2) runs in the draft scope again, on the copy; one
+ * whose draft has been thrown away since runs nowhere.
+ */
+function inDraftIfStamped<E extends object, Params>(
+  env: E,
+  instanceId: string,
+  params: unknown,
+): { env: E; params: Params } {
+  const draft = draftParamsOf<Params>(instanceId, params);
+  if (!draft) return { env, params: params as Params };
+  const scope = previewCopyOf(env)?.environment<E>();
+  if (!scope) throw new NoClientError("This run is a draft's, and the draft has no copy here");
+  return { env: scope, params: draft.params };
+}
+
+/**
+ * A queue consumer's share of a batch, live's and the draft's apart (stage 87 step 2): messages a
+ * draft scope sent (`draftMessageOf`) are handled in the draft scope of `env`'s client, the rest
+ * in `env`. A draft's messages with no copy to run on (it was thrown away) are acked: the draft
+ * they were for is gone.
+ */
+export async function consumeLiveAndDraft<E extends object, Body>(
+  env: E,
+  batch: MessageBatch<unknown>,
+  handle: (env: E, share: MessageBatch<Body>) => Promise<void>,
+): Promise<void> {
+  const live: { message: Message<unknown>; body: Body }[] = [];
+  const drafts: { message: Message<unknown>; body: Body }[] = [];
+  for (const message of batch.messages) {
+    const draft = draftMessageOf<Body>(message.body);
+    if (draft) drafts.push({ message, body: draft.body });
+    else live.push({ message, body: message.body as Body });
+  }
+  if (!drafts.length) return handle(env, batch as MessageBatch<Body>);
+  if (live.length) await handle(env, clientBatch(batch, live));
+  const scope = previewCopyOf(env)?.environment<E>();
+  if (!scope) {
+    for (const { message } of drafts) message.ack();
+    return;
+  }
+  await handle(scope, clientBatch(batch, drafts));
 }
 
 // --- Entrypoints a host mints with props -----------------------------------------------------
