@@ -71,6 +71,14 @@ of the contract, so every form, the API, the import and the assistant's tools ge
   either is free text. The United Kingdom has no list: a UK address names no region and tax does
   not ask for one. What is wrong is said in words ("A postcode in Australia is 4 digits, like
   2000"), and the screen shows the same line before saving, from the same rule.
+- **A name is read as its code, on write, in the host.** A caller (the API, an import, the
+  assistant) that writes a country by its English name or a common short form ("Australia", "au",
+  "USA", "UK") into a `country` field, or a region by its name or code in any case ("Otago", "New
+  South Wales", "nsw", "Manawatu Whanganui") for a country whose list the host keeps, has it stored
+  as the code (`countryCodeOf`, `regionCodeOf`); only what matches nothing is refused. A region typed
+  before the lists is read the same way when its country is next written. Country names are the
+  runtime's (`Intl.DisplayNames`), matched exactly after folding case, accents and punctuation, so
+  "Austral" names nothing; the regions' names are kept in the host (about 1.5 KiB) for this.
 - **A text field may become a `timezone` or a `country`** (`LOSSLESS_TYPE_CHANGES`): nothing is
   rewritten. A value written before stays and is shown; the screen asks for a proper one ("“New
   South Wales” was typed, not picked. Pick New South Wales from the list to keep it."), and it is
@@ -84,6 +92,7 @@ of the contract, so every form, the API, the import and the assistant's tools ge
 - Ticketing's event (ADR 0479) now has `taxCountry` as a `country`, `taxRegion` as a `region` and
   `taxPostcode` as a `postcode` of it. `sellable.tax.place.country` may name a `country` field.
 
-Only codes and patterns are in the host (about 4 KiB); the names of regions and the country of
-each time zone (for finding a zone by its country) are in the shared parts
-(`@composable-os/ui/lib/places`), which the host and the runner never import.
+Codes, patterns and the regions' names are in the host (`packages/core/src/fields/places.ts`, the
+one source the pickers read too); the country of each time zone (for finding a zone by its
+country) is only in the shared parts (`@composable-os/ui/lib/places`), which the host and the
+runner never import.

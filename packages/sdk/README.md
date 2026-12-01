@@ -162,7 +162,9 @@ when Settings → General has one), and a state or a postcode of it is a `text` 
 `format: "region"` or `format: "postcode"` and `countryField: "<the country field>"`. The host
 checks a region against the country's list (AU, CA, NZ, US: the ISO 3166-2 code without the
 country, `NSW`) and a postcode against the country's format, where it keeps them, when either or
-the country is written; the admin picks them from the same lists.
+the country is written; the admin picks them from the same lists. A country or a region written
+by its name ("Australia", "Otago", "nsw") is stored as its code; only what names nothing is
+refused.
 
 A `number`, `currency` or `percent` field may declare `min`, `max` and `step` (a multiple of
 `step` from `min`, or from 0): a value outside them is refused with `invalid_input`, the message
