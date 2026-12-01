@@ -14,10 +14,9 @@ code is FSL-1.1-ALv2 (ADR 0190; `LICENSE`, `NOTICE`), and the Composable OS site
 (composableos.dev) is `apps/marketing`.
 
 Terms are defined in [`CONTEXT.md`](../CONTEXT.md). Decisions and their reasons are in
-[`docs/adr/`](adr/). Build order is in [`docs/roadmap.md`](roadmap.md). The sections below describe
-what is built; what stages 21 to 28 add (customers, an HTTP surface and typed client, client apps,
-behaviours, packs and blocks, skills) is designed and not built, and is in
-[The platform: what stages 21 to 28 add](#the-platform-what-stages-21-to-28-add) at the end.
+[`docs/adr/`](adr/). Build order is in [`docs/roadmap.md`](roadmap.md). What stages 21 to 28 add
+(customers, an HTTP surface and typed client, client apps, behaviours, packs and blocks, skills) is
+in [The platform: what stages 21 to 28 add](#the-platform-what-stages-21-to-28-add) at the end.
 
 ## Shape at a glance
 
@@ -1324,9 +1323,9 @@ UPSTREAMS.md           vendored upstream code and the commit each copy tracks
 
 ## The platform: what stages 21 to 28 add
 
-Apart from what stage 20 built (noted under Products), nothing in this section is built yet. It
-is the design for stages 21 to 28 ([`docs/roadmap.md`](roadmap.md)), and each part names its stage
-and ADR. Each company's product
+This section was written as the design for stages 21 to 28 ([`docs/roadmap.md`](roadmap.md)).
+Stages 21 to 26 are built and most of 27 and 28 (`pnpm stage:status` says what is left); each part
+names its stage and ADR. Each company's product
 runs in its own Cloudflare account as one deployment. The host holds the data and the rules; packs
 add kinds of record and behaviour; the company's customer-facing screens are its own code, written
 by an agent with a person. Everything above stands, and the core objects become every product's

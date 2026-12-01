@@ -9,9 +9,15 @@ pointed here from `AGENTS.md`.
 | --- | --- |
 | [`write-extension`](write-extension/SKILL.md) | A new extension: objects, fields, relations, permissions, views, behaviours |
 | [`add-automations-tools-dashboards`](add-automations-tools-dashboards/SKILL.md) | Tools, automations and dashboards on an extension |
+| [`add-block`](add-block/SKILL.md) | A ready-made screen added to a client app with `cos add`, restyled and wired to a route |
+| [`start-client-app`](start-client-app/SKILL.md) | A company's own product: a client repo from the template or an existing one, its packs, the first deploy |
+| [`import-content`](import-content/SKILL.md) | A company's existing posts and pictures loaded with `cos content import` |
+| [`import-courses`](import-courses/SKILL.md) | Courses, videos and students moved from a course platform with `cos courses import` |
+| [`import-programs`](import-programs/SKILL.md) | A gym's exercise bank, programs and past training moved with `cos programs import` |
 
-Every skill has the same four parts: when to use it, the steps, the rules, and the check command.
-A skill points at code and at the Deals extension; it does not copy them.
+Every skill says when to use it, the steps and the rules, and ends with its check when the work
+has one (the import skills end with their dry run in the steps). A skill points at code and at
+the Deals extension; it does not copy them.
 
 `CONTRACT_VERSION` holds the extension contract version these skills describe, and each skill
 says it. `pnpm lint` fails when the SDK's `CONTRACT_VERSION` is a different number

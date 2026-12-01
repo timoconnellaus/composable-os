@@ -107,7 +107,7 @@ and nothing stronger than the repository shows:
   host behind Cloudflare Access), and the calendar address "not yet tried in phone calendars".
 - Knowledge (stage 38) is on row 5 and G4 since its screens were built (step 6, ADR 0708). Its
   cards drop a "Not built yet" item as its step merges: the roster's warning (step 4), the
-  assistant answering from procedures (step 7), training courses for staff (step 10); a
+  assistant answering from procedures (step 7), training courses for staff (steps 10a and 10b); a
   checklist's "how to" (step 8) is not claimed. "Not yet its pictures" goes once a pack-role
   account is served a procedure's pictures (ADR 0708 names the host change).
 - Row 9 names `cos rostering import` (built and tested against a fake host and, for its check, the

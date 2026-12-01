@@ -1,7 +1,8 @@
 # @composable-os/ui
 
 Shared [shadcn/ui](https://ui.shadcn.com) components (new-york style, neutral palette) and the
-Tailwind v4 theme for every app UI. Later it also holds the view-spec renderer (ADR 0010).
+Tailwind v4 theme for every app UI. The list views (table, board, calendar, gallery) are the app's,
+in `apps/app/src/components/views/` (ADR 1051).
 
 Add a component from this directory with `pnpm dlx shadcn@latest add <name>`; `components.json`
 points the generated imports at `@composable-os/ui/*`. Check the generated imports: the CLI can resolve the
@@ -25,6 +26,7 @@ What a screen is built from, and the hand-written element each replaces:
 | `alert` (`variant="destructive"`, or `"warning"`, ours) | a bordered `role="alert"` box: a refusal or a notice with actions |
 | `picker` (ours: several from a list of any length; a search beyond seven, U5) | a wall of toggling buttons |
 | `item` (`ItemButton`, ours, for a row that is pressed; `asChild` for a link) | a bordered `<li>` or a `<button>` row |
+| `empty` (`Empty`, `EmptyHeader`, `EmptyMedia`, `EmptyTitle`, `EmptyDescription`, `EmptyContent`) | a hand-built empty panel |
 | `empty-state` (ours, on `empty`: `title`, `description`, `icon`, `action`) | a "No … yet" line |
 | `button` `size="inline"` (ours) | a `<button>` styled as words in a sentence ("Try again") |
 | `badge`, `tabs`, `alert-dialog`, `skeleton`, `separator`, `card`, `label` | their hand-rolled versions |
@@ -35,6 +37,10 @@ A block needs a component that is not there yet: add it here (or take it from sh
 `COMPONENTS` in `blocks/web-base.mjs`, run the generator, and add its preview
 (`apps/screens/previews/ui-<name>.tsx`). Never write a component in `blocks/ui-*`, and never
 hand-write in a screen an element one of these holds.
+
+Money, dates and clock times are written with the display helpers (`formatMinor`, `formatDay`,
+`formatClock` and the rest, `packages/sdk/src/display.ts`, from `@composable-os/client`), never a
+formatter of the screen's own: `pnpm lint` refuses one (`scripts/check-display.mjs`).
 
 The hooks a block may use are `src/hooks` (`useForgetOnLeave`: forget what was typed or shown when
 the page is left), written to one block, `ui-hooks`, from `HOOKS` in `blocks/web-base.mjs`.
