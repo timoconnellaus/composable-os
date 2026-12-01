@@ -729,6 +729,11 @@
           "type": "plain_text"
         },
         {
+          "name": "COS_TEST_ENVIRONMENT",
+          "text": "",
+          "type": "plain_text"
+        },
+        {
           "name": "DESK_HOSTNAME",
           "text": "",
           "type": "plain_text"
@@ -982,7 +987,7 @@
           "source": "user"
         }
       ],
-      "sha256": "afbc910017d4e88200bc5863df8e1633b0ce2410f9325945c91e9aabd2cc6589"
+      "sha256": "b57a5e65ba3213869cd3f485618c9371892622cc965602b80184d96fe6b36ec7"
     },
     {
       "bindings": [
@@ -1250,6 +1255,11 @@
           "type": "plain_text"
         },
         {
+          "name": "COS_TEST_ENVIRONMENT",
+          "text": "",
+          "type": "plain_text"
+        },
+        {
           "name": "INTEGRATIONS_FAKE_PROVIDER",
           "text": "false",
           "type": "plain_text"
@@ -1332,7 +1342,7 @@
           "source": "user"
         }
       ],
-      "sha256": "6cb8c4c8ef6d7db728f0e1352a80613d2fd4d0de0bdf4ff0676d617c37d07d6e"
+      "sha256": "502a2d8303330672e8656bda3bcfc0d774d2d6c48e771c10bfe88b584d20fde7"
     },
     {
       "bindings": [],
