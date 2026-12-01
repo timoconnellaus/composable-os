@@ -18,7 +18,7 @@ A thing in the shop (a club hoodie, a protein bar), with its pictures and where 
 | Title field | `name` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `shop`, position 10 |
-| Behaviours | [`publishable`](/reference/behaviours/#publishable), [`public`](/reference/behaviours/#public) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`publishable`](/reference/behaviours/#publishable), [`public`](/reference/behaviours/#public) |
 | Indexes | `category`; `whereSold` |
 
 ### Fields
@@ -45,6 +45,14 @@ A thing in the shop (a club hoodie, a protein bar), with its pictures and where 
 
 ```json
 {
+  "byHand": {
+    "label": "New item",
+    "fields": [
+      "name",
+      "category",
+      "whereSold"
+    ]
+  },
   "publishable": {
     "content": [
       "name",
@@ -90,7 +98,7 @@ One version of an item that is bought and counted (large, black), with its price
 | Title field | `name` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `shop`, position 11 |
-| Behaviours | [`states`](/reference/behaviours/#states), [`sellable`](/reference/behaviours/#sellable), [`stock`](/reference/behaviours/#stock), [`agreements`](/reference/behaviours/#agreements), [`public`](/reference/behaviours/#public) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`sellable`](/reference/behaviours/#sellable), [`stock`](/reference/behaviours/#stock), [`agreements`](/reference/behaviours/#agreements), [`public`](/reference/behaviours/#public) |
 | Indexes | `item`; `sku`; `barcode`; `supplier`; `state` |
 
 ### Fields
@@ -125,6 +133,14 @@ One version of an item that is bought and counted (large, black), with its price
 
 ```json
 {
+  "byHand": {
+    "label": "New variant",
+    "fields": [
+      "item",
+      "name",
+      "price"
+    ]
+  },
   "states": {
     "field": "state",
     "initial": "active",
@@ -209,7 +225,7 @@ A way an order's goods reach the buyer: posted, collected, or taken now at the g
 | Title field | `name` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `shop` |
-| Behaviours | [`sellable`](/reference/behaviours/#sellable), [`public`](/reference/behaviours/#public) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`sellable`](/reference/behaviours/#sellable), [`public`](/reference/behaviours/#public) |
 
 ### Fields
 
@@ -230,6 +246,14 @@ A way an order's goods reach the buyer: posted, collected, or taken now at the g
 
 ```json
 {
+  "byHand": {
+    "label": "New delivery option",
+    "fields": [
+      "name",
+      "kind",
+      "price"
+    ]
+  },
   "sellable": {
     "price": "price",
     "delivery": {

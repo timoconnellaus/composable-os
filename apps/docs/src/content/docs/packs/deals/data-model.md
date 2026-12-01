@@ -18,6 +18,7 @@ A sales process: an ordered set of stages deals move through.
 | Title field | `name` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `sales` |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand) |
 | Indexes | `position` |
 
 ### Fields
@@ -27,6 +28,24 @@ A sales process: an ordered set of stages deals move through.
 | `name` | `text` | Name | yes |   |   |
 | `position` | `number` | Order |   |   |   |
 | `description` | `longText` | Description |   |   |   |
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New pipeline",
+    "fields": [
+      "name"
+    ]
+  }
+}
+```
+
+</details>
 
 ## Stage (`deals.stage`)
 
@@ -38,6 +57,7 @@ One step of a pipeline: its order, whether deals in it are open, won or lost, th
 | Title field | `name` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `sales` |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand) |
 | Indexes | `pipeline, position` |
 
 ### Fields
@@ -55,6 +75,27 @@ One step of a pipeline: its order, whether deals in it are open, won or lost, th
 
 - `pipeline` → `deals.pipeline`
 
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New stage",
+    "fields": [
+      "name",
+      "pipeline",
+      "type",
+      "position"
+    ]
+  }
+}
+```
+
+</details>
+
 ## Deal (`deals.deal`)
 
 A potential sale moving through a pipeline.
@@ -65,7 +106,7 @@ A potential sale moving through a pipeline.
 | Title field | `name` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `sales`, position 20 |
-| Behaviours | [`stages`](/reference/behaviours/#stages) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`stages`](/reference/behaviours/#stages) |
 | Indexes | `stage`; `pipeline, status`; `status, expectedClose`; `status, closedAt`; `organisation`; `owner, status`; `status, updatedAt` |
 | Owner field | `owner` |
 
@@ -103,6 +144,17 @@ A potential sale moving through a pipeline.
 
 ```json
 {
+  "byHand": {
+    "label": "New deal",
+    "fields": [
+      "name",
+      "organisation",
+      "value",
+      "pipeline",
+      "expectedClose",
+      "owner"
+    ]
+  },
   "stages": {
     "field": "stage",
     "stage": {

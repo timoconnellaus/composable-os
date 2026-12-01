@@ -18,7 +18,7 @@ A membership paid every month: unlimited classes, or a number a week or a month,
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `people`, position 30 |
-| Behaviours | [`public`](/reference/behaviours/#public), [`sellable`](/reference/behaviours/#sellable), [`agreements`](/reference/behaviours/#agreements) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`public`](/reference/behaviours/#public), [`sellable`](/reference/behaviours/#sellable), [`agreements`](/reference/behaviours/#agreements) |
 
 ### Fields
 
@@ -53,6 +53,15 @@ A membership paid every month: unlimited classes, or a number a week or a month,
 
 ```json
 {
+  "byHand": {
+    "label": "New membership plan",
+    "fields": [
+      "title",
+      "price",
+      "per",
+      "uses"
+    ]
+  },
   "public": {
     "read": [
       "title",
@@ -375,7 +384,7 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `people`, position 32 |
-| Behaviours | [`public`](/reference/behaviours/#public), [`sellable`](/reference/behaviours/#sellable), [`agreements`](/reference/behaviours/#agreements) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`public`](/reference/behaviours/#public), [`sellable`](/reference/behaviours/#sellable), [`agreements`](/reference/behaviours/#agreements) |
 
 ### Fields
 
@@ -408,6 +417,15 @@ A pass bought once: a class pack of N that expires, a drop-in (a pass of one), o
 
 ```json
 {
+  "byHand": {
+    "label": "New pass type",
+    "fields": [
+      "title",
+      "price",
+      "uses",
+      "validDays"
+    ]
+  },
   "public": {
     "read": [
       "title",

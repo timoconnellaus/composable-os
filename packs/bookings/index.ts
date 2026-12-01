@@ -272,6 +272,8 @@ export default defineExtension({
       plural: "Class types",
       icon: "users",
       titleField: "name",
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
+      byHand: { label: "New class type", fields: ["name", "colour"] },
       description:
         "A kind of class (Strength, Yoga, Kids): what a series and its classes are of, with its " +
         "booking rules when they differ from the organisation's.",
@@ -371,6 +373,8 @@ export default defineExtension({
       plural: "Rooms",
       icon: "door-open",
       titleField: "name",
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
+      byHand: { label: "New room", fields: ["name", "places", "exclusive"] },
       description: "Where classes are held.",
       navigation: "settings",
       place: { key: "bookings" },
@@ -402,6 +406,8 @@ export default defineExtension({
       plural: "Coaches",
       icon: "user-round",
       titleField: "name",
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
+      byHand: { label: "New coach", fields: ["name", "user"] },
       description: "Who teaches classes. Name, photo and bio are shown on the timetable.",
       navigation: "settings",
       place: { key: "bookings" },
@@ -426,6 +432,12 @@ export default defineExtension({
       plural: "Series",
       icon: "calendar-sync",
       titleField: "title",
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
+      byHand: {
+        label: "New weekly class",
+        help: "Makes the class on these days every week, eight weeks ahead.",
+        fields: ["classType", "weekdays", "time", "length", "firstDate", "room", "coach", "places"],
+      },
       titleDefault: { from: ["classType"] },
       description:
         "One line of the timetable: a class type on chosen weekdays at a local time, from a " +
@@ -512,6 +524,12 @@ export default defineExtension({
       plural: "Classes",
       icon: "calendar-clock",
       titleField: "title",
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
+      byHand: {
+        label: "Add a one-off class",
+        help: "A class outside the weekly timetable. Classes every week come from a weekly class.",
+        fields: ["classType", "startsAt", "endsAt", "room", "coach", "places"],
+      },
       titleDefault: { from: ["classType"] },
       description:
         "One dated class: made by a series, or a one-off. Members book its places; its record " +
@@ -653,6 +671,12 @@ export default defineExtension({
       plural: "Closures",
       icon: "calendar-x",
       titleField: "name",
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
+      byHand: {
+        label: "New closure",
+        help: "Days the gym is shut: no class is held or booked on them.",
+        fields: ["name", "fromDate", "untilDate"],
+      },
       description:
         "Dates the gym is closed (holidays): no classes are made on them, and classes already " +
         "made are cancelled (a person confirms when any have bookings).",
@@ -1031,6 +1055,8 @@ export default defineExtension({
       plural: "Services",
       icon: "user-check",
       titleField: "title",
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
+      byHand: { label: "New service", fields: ["title", "length", "price"] },
       description:
         "A kind of one-to-one session the business offers (personal training, 60 minutes): its " +
         "length, buffers, the rooms it may use and its booking rules. Who gives it is a " +
