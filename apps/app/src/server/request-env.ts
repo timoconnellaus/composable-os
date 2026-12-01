@@ -13,6 +13,7 @@
 
 import { env as workerEnv } from "cloudflare:workers";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { provideRequestScope } from "@composable-os/auth";
 import {
   type ClientScope,
   currentClientLabel,
@@ -26,6 +27,17 @@ import { provideObjectScope } from "@composable-os/db/client-objects";
 import { clientNameOf, setClientLabelSource } from "@composable-os/product";
 
 const current = new AsyncLocalStorage<Env>();
+
+// One object per request in flight, for what must never outlive its request: a Worker may only
+// settle a promise in the request that made it, so Better Auth's instance (which keeps the promise
+// of its context) is kept for one request, never for the isolate (`provideRequestScope`).
+const inFlight = new AsyncLocalStorage<object>();
+provideRequestScope(() => inFlight.getStore());
+
+/** Runs `run` as one request: what it starts shares one request scope, and no other request's. */
+export function runAsRequest<T>(run: () => T): T {
+  return inFlight.run({}, run);
+}
 
 // On a host that serves many clients (stage 66 step 5, ADR 0617), what core keeps at module level
 // is kept per client: each entry runs its client's code in that client's scope (`runInClientEnv`),
