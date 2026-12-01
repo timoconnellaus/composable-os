@@ -130,6 +130,8 @@ export const MODULE_STATE = {
   ],
   "packages/auth/src/index.ts#staffCodes": ["client", BY_ENV],
   "packages/auth/src/index.ts#customerIdentityCache": ["client", BY_ENV],
+  "packages/auth/src/index.ts#customerGiven": ["client", BY_ENV],
+  "packages/auth/src/index.ts#practitionerGiven": ["client", BY_ENV],
   "packages/auth/src/index.ts#practitionerIdentityCache": ["client", BY_ENV],
 
   // --- packages/core -------------------------------------------------------------------------

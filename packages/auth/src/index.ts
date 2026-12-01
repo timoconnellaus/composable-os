@@ -268,6 +268,10 @@ export interface CustomerIdentityEnv {
 
 // Kept for one request only, as Better Auth's own instance is (`betterAuthCache`).
 const customerIdentityCache = new WeakMap<object, { scope: object; identity: CustomerIdentity }>();
+const customerGiven = new WeakMap<
+  object,
+  { sendCode: SendCustomerCode; ready: (() => Promise<string | null>) | undefined }
+>();
 
 /**
  * Customer sign-in for this env, built once per isolate. Fails closed without its own secret, and
@@ -282,6 +286,14 @@ export function getCustomerIdentity(
   const scope = requestScope();
   const kept = customerIdentityCache.get(env);
   let identity = kept && scope !== NO_REQUEST && kept.scope === scope ? kept.identity : undefined;
+  // How codes go out is the first caller's for the isolate, as it was when the identity itself
+  // was kept: plain functions, no promise of any request.
+  let given = customerGiven.get(env);
+  if (!given) {
+    given = { sendCode, ready };
+    customerGiven.set(env, given);
+  }
+  const how = given;
   if (!identity) {
     const secret = env.CUSTOMER_AUTH_SECRET;
     if (!secret) {
@@ -296,13 +308,13 @@ export function getCustomerIdentity(
       db: env.DB,
       secret,
       baseURL: env.CUSTOMER_AUTH_URL || undefined,
-      sendCode,
+      sendCode: how.sendCode,
       codeRateLimit: env.CUSTOMER_CODE_RATE_LIMIT,
       codeAddressRateLimit: env.CUSTOMER_CODE_ADDRESS_RATE_LIMIT,
       addressSecret: clientAddressSecret(env),
       hostOnlyCookies: Boolean(env.COS_CLIENT_ID),
       codeNewRateLimit: env.CUSTOMER_CODE_NEW_RATE_LIMIT,
-      ready,
+      ready: how.ready,
     });
     identity = customerIdentity(auth, env.DB);
     customerIdentityCache.set(env, { scope, identity });
@@ -314,6 +326,10 @@ export function getCustomerIdentity(
 const practitionerIdentityCache = new WeakMap<
   object,
   { scope: object; identity: PractitionerIdentity }
+>();
+const practitionerGiven = new WeakMap<
+  object,
+  { sendCode: SendPractitionerCode; ready: (() => Promise<string | null>) | undefined }
 >();
 
 /**
@@ -331,6 +347,13 @@ export function getPractitionerIdentity(
   const scope = requestScope();
   const kept = practitionerIdentityCache.get(env);
   let identity = kept && scope !== NO_REQUEST && kept.scope === scope ? kept.identity : undefined;
+  // The first caller's way of sending codes, for the isolate (as `customerGiven`).
+  let given = practitionerGiven.get(env);
+  if (!given) {
+    given = { sendCode, ready };
+    practitionerGiven.set(env, given);
+  }
+  const how = given;
   if (!identity) {
     const secret = env.CUSTOMER_AUTH_SECRET;
     if (!secret) {
@@ -346,12 +369,12 @@ export function getPractitionerIdentity(
         db: env.DB,
         secret: key,
         baseURL: env.CUSTOMER_AUTH_URL || undefined,
-        sendCode,
+        sendCode: how.sendCode,
         codeRateLimit: env.CUSTOMER_CODE_RATE_LIMIT,
         codeAddressRateLimit: env.CUSTOMER_CODE_ADDRESS_RATE_LIMIT,
         addressSecret: clientAddressSecret(env),
         hostOnlyCookies: Boolean(env.COS_CLIENT_ID),
-        ready,
+        ready: how.ready,
       }),
     );
     identity = practitionerIdentity(auth, env.DB);
