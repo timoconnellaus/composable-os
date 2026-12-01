@@ -272,7 +272,7 @@ describe("the demo gym", () => {
   });
 });
 
-// ADR 1050's limits that live in the runner: a tool's code cannot set or forward a carried clock,
+// ADR 1060's limits that live in the runner: a tool's code cannot set or forward a carried clock,
 // whatever its input or its calls carry; only the host's own caller marks give a run one.
 describe("a carried clock from extension code", () => {
   it("is never set by a tool's input or its calls", async () => {

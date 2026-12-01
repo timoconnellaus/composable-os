@@ -21,7 +21,7 @@ export type Actor = (typeof ACTORS)[number];
 /** Where a call came from, recorded in the audit log. */
 export const originSchema = z.object({
   /**
-   * Set by the pipeline only, never from a request (ADR 1050): the call ran at a carried clock,
+   * Set by the pipeline only, never from a request (ADR 1060): the call ran at a carried clock,
    * `at`, while the real time was `realAt`. The audit row keeps both, so a back-dated row is
    * never passed off as written then.
    */

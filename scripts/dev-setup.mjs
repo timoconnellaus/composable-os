@@ -156,13 +156,13 @@ if (existsSync(appVars) && !/^STREAM_FAKE=/m.test(readFileSync(appVars, "utf8"))
   );
 }
 
-// Local dev is a test environment (ADR 1050): demo data loads here, with its carried clock, in
+// Local dev is a test environment (ADR 1060): demo data loads here, with its carried clock, in
 // both Workers that run a demo's calls. Never in a deployment of a real client.
 for (const file of [appVars, runnerVars]) {
   if (!existsSync(file) || /^COS_TEST_ENVIRONMENT=/m.test(readFileSync(file, "utf8"))) continue;
   writeFileSync(
     file,
-    `${readFileSync(file, "utf8").trimEnd()}\n\n# Local only: a test environment, where demo data may be loaded (ADR 1050).\nCOS_TEST_ENVIRONMENT=true\n`,
+    `${readFileSync(file, "utf8").trimEnd()}\n\n# Local only: a test environment, where demo data may be loaded (ADR 1060).\nCOS_TEST_ENVIRONMENT=true\n`,
   );
 }
 

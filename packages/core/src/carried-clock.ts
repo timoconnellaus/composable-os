@@ -1,4 +1,4 @@
-// A carried clock (ADR 1050): a fixed past instant an invocation runs at, carried into every call
+// A carried clock (ADR 1060): a fixed past instant an invocation runs at, carried into every call
 // it makes and into the tool runs those start, so a demo's history happens on its day with the
 // host's windows, allowances and the packs' own tools as they were then.
 //

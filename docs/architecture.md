@@ -97,7 +97,7 @@ gatekeepers.
   them through the pipeline as the admin who pressed Load (Settings → Your business → General),
   keeping what each made in `core_demo_records` (migration 1670), so a re-run makes nothing twice
   and `demo.clear` removes exactly those (people first: erasing a person takes their bookings and
-  passes with them). History runs at a **carried clock** ([ADR 1050](adr/1050-a-clock-an-invocation-carries-into-a-tool-run.md),
+  passes with them). History runs at a **carried clock** ([ADR 1060](adr/1060-a-clock-an-invocation-carries-into-a-tool-run.md),
   `carried-clock.ts`): a past instant carried into every nested call and tool run, honoured only on
   a host known not to be live (a `staging:` client, or `COS_TEST_ENVIRONMENT` in local
   development), set by the demo job only, and recorded beside the real time on every audit row.

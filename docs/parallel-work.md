@@ -100,7 +100,7 @@ here is what made parallel PRs conflict.
 | CH | 1550–1569 | 0990–0999 | One coach role (`fix/combined-pack-roles`): a pack role named by its key, packs adding parts to it; migration 1550, ADR 0990. The host's built-in mail on a host of many clients (`feat/fleet-builtin-host-mail`): ADR 0991, no migration | in flight |
 | CI | 1570–1589 | 1000–1009 | Stage 79, Places and presets (spec `docs/stages/79-places-and-presets.md`, `timoconnellaus/ghetto-app-ux-sidebar`): how a business sees the admin, the gym preset, named record tabs, Settings in three sections; ADR 1000 written; each step's numbers are in its Status | specced |
 | CJ | 1590–1609 | 1010–1019 | Stage 81, Products (spec `docs/stages/81-products.md`, proposed, `docs/stage-products-proposed`): a product (packs, menu, words) and a host (what is deployed), a client as a product plus additions, a bespoke product in its own repository; its ADR is 1002 (block CI's, next free after 1001) | specced |
-| CN | 1670–1689 | 1050–1059 | A demo gym for staging and local dev (`feat/gym-demo-data`): migration 1670 (`core_demo_job`, `core_demo_records`), ADR 1050 (a carried clock) | in flight |
+| CO | 1670–1689 | 1060–1069 | A demo gym for staging and local dev (`feat/gym-demo-data`): migration 1670 (`core_demo_job`, `core_demo_records`), ADR 1060 (a carried clock) | in flight |
 
 **`core_write_guard` remakes come in order.** Each kind added drops and recreates the table and its
 trigger, carrying every earlier kind. Stage 44 step 2's remake (migration 0851, kind `agreements`)

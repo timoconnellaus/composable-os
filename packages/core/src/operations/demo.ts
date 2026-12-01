@@ -10,7 +10,7 @@
 // - Idempotent: every record a step made is kept in core_demo_records by the step's key, so a
 //   re-run (Load pressed again, a step retried) makes nothing twice; a dataset's records keep
 //   their import keys too (`record.import`).
-// - History happens on its day: a step may run at a carried clock (ADR 1050, carried-clock.ts),
+// - History happens on its day: a step may run at a carried clock (ADR 1060, carried-clock.ts),
 //   so a booking eight weeks ago is made the day before its class and ticked during it, by the
 //   packs' own tools; every audit row keeps the real time beside it.
 //

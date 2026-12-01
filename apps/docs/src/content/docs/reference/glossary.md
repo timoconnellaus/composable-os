@@ -1275,7 +1275,7 @@ _Avoid_: sample data (the setup wizard's six CRM records), seed data (the databa
 
 ### Carried clock
 
-A past instant an invocation runs at, and every call and tool run under it (ADR 1050): how demo
+A past instant an invocation runs at, and every call and tool run under it (ADR 1060): how demo
 data's history happens on its days through the packs' own tools. Set by the demo job only, on a
 host known not to be live; every audit row under it keeps the real time beside it.
 

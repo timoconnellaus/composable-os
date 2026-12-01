@@ -1,4 +1,4 @@
-// ADR 1050: a carried clock. A call may run at a past instant only on a host known not to be
+// ADR 1060: a carried clock. A call may run at a past instant only on a host known not to be
 // live, only in the past, only when the demo job set it (and every call under it keeps it), and
 // every audit row written under it keeps the real time beside it. A request cannot smuggle a
 // carried mark in.
@@ -80,7 +80,7 @@ beforeAll(async () => {
 
 afterEach(() => setDeployedTestEnvironment(null));
 
-describe("a carried clock (ADR 1050)", () => {
+describe("a carried clock (ADR 1060)", () => {
   it("runs a call at the past instant on a test environment, and its nested calls keep it", async () => {
     setDeployedTestEnvironment({ COS_TEST_ENVIRONMENT: "true" });
     const out = await invokeOperation(keeper, {}, ctx({ carriedAt: PAST }));

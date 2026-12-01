@@ -197,7 +197,7 @@ export interface InvocationContext {
   /** Clock override for tests. */
   clock?: () => Date;
   /**
-   * A carried clock (ADR 1050): set by the host only, from a `demo.step`'s nested call or a tool
+   * A carried clock (ADR 1060): set by the host only, from a `demo.step`'s nested call or a tool
    * run's caller marks; never from a request. Checked on every call (carried-clock.ts).
    */
   carriedAt?: string | undefined;
@@ -654,7 +654,7 @@ function activityStatements(
   now: string,
   id: string,
   activity: SystemActivityInput,
-  /** At a carried clock (ADR 1050): the real time, which the row is created at. */
+  /** At a carried clock (ADR 1060): the real time, which the row is created at. */
   realNow?: string,
 ): Compilable[] {
   const statements: Compilable[] = [
@@ -1245,7 +1245,7 @@ async function invokeOnce<O extends AnyOperation>(
   ): Promise<unknown> {
     const target = ctx.resolveOperation?.(name);
     if (!target) throw new UnknownOperationError(name);
-    // A carried clock (ADR 1050) is set by the demo job only, and kept by every call under it.
+    // A carried clock (ADR 1060) is set by the demo job only, and kept by every call under it.
     if (
       nested.carriedAt !== undefined &&
       nested.carriedAt !== ctx.carriedAt &&

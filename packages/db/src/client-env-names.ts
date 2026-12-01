@@ -201,7 +201,7 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   STREAM_CUSTOMER_CODE: SHARED("the playback hostname's code, public in every video URL"),
   STREAM_FAKE: SHARED("a test flag"),
   COS_TEST_ENVIRONMENT: SHARED(
-    "a test flag (local development; ADR 1050): read only where no client scope is held, a client's comes from its stamp",
+    "a test flag (local development; ADR 1060): read only where no client scope is held, a client's comes from its stamp",
   ),
   COS_RELEASE_VERSION: SHARED("the release every client runs (no client is held back)"),
   COS_RELEASE_REPO: SHARED("where releases come from"),

@@ -1,4 +1,4 @@
-# ADR 1050: A clock an invocation carries into a tool run
+# ADR 1060: A clock an invocation carries into a tool run
 
 Status: accepted, 2026-12-01 (the coordinator's decision on the demo gym, option H1, with its
 limits). Builds on ADR [0553](0553-attendance-the-coach-role-moves-and-cancelling-a-class.md) (a
