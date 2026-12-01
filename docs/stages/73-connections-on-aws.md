@@ -4,7 +4,7 @@ Read first: [`AGENTS.md`](../../AGENTS.md), [`docs/architecture.md`](../architec
 (Integrations), [`CONTEXT.md`](../../CONTEXT.md) (Gatekeeper, Connection, Integration host,
 Outbound action, Connection binding), [`UPSTREAMS.md`](../../UPSTREAMS.md) (Vendored from
 cloudflare-os; Our own gatekeepers), ADRs
-[1090](../adr/1090-two-targets-cloudflare-and-aws.md),
+[1100](../adr/1100-two-targets-cloudflare-and-aws.md),
 [0007](../adr/0007-integrations-are-gatekeepers.md),
 [0050](../adr/0050-integration-host-and-connections.md),
 [0110](../adr/0110-integration-host-per-connection.md),

@@ -2,7 +2,7 @@
 
 Read first: [`AGENTS.md`](../../AGENTS.md), [`docs/architecture.md`](../architecture.md)
 (MCP, AI), [`CONTEXT.md`](../../CONTEXT.md) (Assistant, Thread, Agent), ADRs
-[1090](../adr/1090-two-targets-cloudflare-and-aws.md),
+[1100](../adr/1100-two-targets-cloudflare-and-aws.md),
 [0021](../adr/0021-mcp-surface.md), [0032](../adr/0032-mcp-sessions-and-approval-mechanics.md),
 [0200](../adr/0200-in-app-assistant-build.md), [0320](../adr/0320-erase-reaches-every-store.md),
 [0340](../adr/0340-one-assistant-thread-per-user.md),

@@ -1,7 +1,7 @@
 # Stage 68: The host on Node
 
 Read first: [`AGENTS.md`](../../AGENTS.md), [`docs/architecture.md`](../architecture.md),
-[`CONTEXT.md`](../../CONTEXT.md), ADRs [1090](../adr/1090-two-targets-cloudflare-and-aws.md),
+[`CONTEXT.md`](../../CONTEXT.md), ADRs [1100](../adr/1100-two-targets-cloudflare-and-aws.md),
 [0004](../adr/0004-worker-topology.md), [0006](../adr/0006-dynamic-runtime-cloudflare-computer.md),
 [0021](../adr/0021-mcp-surface.md), [0043](../adr/0043-extension-executor-and-stable-loader-ids.md),
 [0091](../adr/0091-rate-limiting-binding.md), [0130](../adr/0130-automation-runtime.md) and
