@@ -21,12 +21,3 @@ onlyBuiltDependencies:
 # package with a caret; this holds it to the version reviewed.
 overrides:
   "@hpke/common": "1.13.0"
-
-# zod's ESM entry exports every locale as `z.locales` (and `z.core.locales`), and a namespace
-# re-export cannot be tree-shaken, so each bundle of `z` carried all of them: about 300 KiB of
-# cos-runner's main module and cos-sdk's bundle. The patch drops the namespace (JS and types);
-# the English messages zod sets by default are unaffected, and one locale is still importable from
-# "zod/locales". Pinned to the version: a zod upgrade fails install until the patch is redone.
-# Noted in UPSTREAMS.md.
-patchedDependencies:
-  zod@4.6.7: patches/zod@4.6.7.patch

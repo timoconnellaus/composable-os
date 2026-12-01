@@ -53,9 +53,9 @@ import { buildRunner } from "./build.mjs";
 // it, and the compiler check below is unchanged. packages/core has doubled since 2026-11-22
 // (2,461 to 4,956 KiB unminified on main, operations/ 2,237 of it): issue #475 tracks the growth,
 // to measure (esbuild's metafile) before the next raise.
-// Not raised (2026-12-01): main at baf90411 measured 7,645 KiB. zod's locales left (a patch,
-// UPSTREAMS.md: 7,340 KiB) and sucrase became a module of its own, loaded on first use
-// (src/sucrase.ts: 6,981 KiB), so about 700 KiB is free again (ADR 0043, amended 2026-12-01).
+// Not raised (2026-12-01): main at baf90411 measured 7,645 KiB. sucrase became a module of its
+// own, loaded on first use (src/sucrase.ts): 7,286 KiB, 394 KiB free (ADR 0043, amended
+// 2026-12-01).
 const MAIN_BUDGET_KIB = 7_680;
 // Everything the runner uploads (the main module and its Text modules, not the source map), against
 // the platform's limit on a Worker's size. Checked 2026-11-23 at
