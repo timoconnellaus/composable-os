@@ -1512,10 +1512,11 @@ export function clientDatabase(
 export function clientDatabaseService(
   service: ClientDbQueryService,
   client: string,
-  options?: { locationHint?: DurableObjectLocationHint; proof?: string },
+  options?: { locationHint?: DurableObjectLocationHint; proof?: string; copy?: true },
 ): D1Database {
   const target: ClientDbTarget = Object.freeze({
     client,
+    ...(options?.copy ? { copy: true as const } : {}),
     ...(options?.locationHint ? { locationHint: options.locationHint } : {}),
     ...(options?.proof ? { proof: options.proof } : {}),
   });

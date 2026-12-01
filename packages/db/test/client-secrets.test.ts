@@ -623,6 +623,7 @@ describe("addresses", () => {
       staff: "admin.gym-a.com",
       web: "gym-a.com",
       desk: null,
+      preview: null,
       hostnames: ["admin.gym-a.com", "gym-a-admin.fleet.example", "gym-a.com"],
     });
     expect(snapshot.addresses.get(B)).toMatchObject({ staff: null, web: null, desk: null });

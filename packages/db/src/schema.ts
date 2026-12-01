@@ -4193,6 +4193,16 @@ export interface CoreBuildVersionTable {
   changes: number;
   product: Generated<string>;
   went_back_to: number | null;
+/**
+ * A gatekeeper call refused in a draft scope (migration 1735, stage 87 step 2): written only in the
+ * preview copy's own database, never on live.
+ */
+export interface CoreBuildWouldSendTable {
+  id: string;
+  at: Timestamp;
+  target: string;
+  method: string;
+  words: string;
 }
 
 /** Why the gate routed a pending action to review (migration 0205, ADR 0204). */
@@ -4786,6 +4796,7 @@ export interface CoreDatabase {
   core_release_cache: CoreReleaseCacheTable;
   core_setup: CoreSetupTable;
   core_sample_records: CoreSampleRecordsTable;
+  core_build_would_send: CoreBuildWouldSendTable;
   core_demo_job: CoreDemoJobTable;
   core_demo_records: CoreDemoRecordsTable;
   core_build_draft: CoreBuildDraftTable;

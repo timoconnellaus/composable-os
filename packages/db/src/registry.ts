@@ -21,8 +21,13 @@ export type ClientTier = "standard" | "bespoke";
 /** Which of a client's environments a deployment holds (staging is a second deployment). */
 export type ClientEnvironmentName = "live" | "staging";
 export const CLIENT_ENVIRONMENTS: readonly ClientEnvironmentName[] = ["live", "staging"];
-/** What a hostname serves: the staff app, the client's web app, or its desk. */
-export type HostnameSurface = "staff" | "web" | "desk";
+/**
+ * What a hostname serves: the staff app, the client's web app, its desk, or its builder's preview
+ * (stage 87 step 2, registry migration 1736: the app on the draft's copy of its data).
+ */
+export type HostnameSurface = "staff" | "web" | "desk" | "preview";
+/** Every surface a hostname may serve. */
+export const HOSTNAME_SURFACES: readonly HostnameSurface[] = ["staff", "web", "desk", "preview"];
 
 /** A client's row in the registry. */
 export interface ClientRecord {
@@ -65,6 +70,8 @@ export interface ClientAddresses {
   staff: string | null;
   web: string | null;
   desk: string | null;
+  /** Its builder's preview hostname (stage 87 step 2), where the draft's copy is served. */
+  preview: string | null;
   /** Every verified hostname of the client, sorted. */
   hostnames: readonly string[];
 }
@@ -170,7 +177,14 @@ export const RESERVED_CLIENT_IDS: ReadonlySet<string> = new Set([
  * Endings no client id may have: the fleet's hostnames add them to an id (`gym-a-admin`), so a
  * client called `gym-a-admin` would claim another's staff hostname.
  */
-export const RESERVED_CLIENT_ID_SUFFIXES = ["-admin", "-desk", "-staff", "-staging", "-web"];
+export const RESERVED_CLIENT_ID_SUFFIXES = [
+  "-admin",
+  "-desk",
+  "-preview",
+  "-staff",
+  "-staging",
+  "-web",
+];
 
 /** Beginnings no client id may have: the platform's Workers and punycode labels. */
 export const RESERVED_CLIENT_ID_PREFIXES = ["cos-", "xn-"];
@@ -845,6 +859,7 @@ export async function readRegistry(registry: D1Database): Promise<RegistrySnapsh
       staff: pick("staff"),
       web: pick("web"),
       desk: pick("desk"),
+      preview: pick("preview"),
       hostnames: own.map((h) => h.hostname).sort(),
     });
   }

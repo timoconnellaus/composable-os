@@ -16,7 +16,8 @@ export default defineWorkersTestConfig({
       compatibilityFlags: ["nodejs_compat"],
       // DB2: a second D1 database, the target of an import (test/sql-export.test.ts). REGISTRY: a
       // many-client host's registry (test/registry.test.ts and test/client-environment.test.ts).
-      d1Databases: ["DB", "DB2", "REGISTRY"],
+      // DRAFT_DB: a single-client deployment's preview copy (test/client-draft.test.ts).
+      d1Databases: ["DB", "DB2", "REGISTRY", "DRAFT_DB"],
       // The shared bindings a many-client host keeps apart (test/client-bindings.test.ts).
       // EXPORTS: the operator's Worker's kept exports (test/operator.test.ts, stage 66 step 7).
       r2Buckets: ["BLOBS", "EXPORTS"],
@@ -31,6 +32,8 @@ export default defineWorkersTestConfig({
         // Every name the app and the runner declare or read (test/client-env-names.test.ts).
         WORKER_ENV_NAMES: workerEnvNames(),
         PRINT_CONFORMANCE: process.env.PRINT_CONFORMANCE ?? "",
+        // MEASURE_COPY=1: test/client-draft-measure.test.ts fills a 50 MB copy and prints the hold.
+        MEASURE_COPY: process.env.MEASURE_COPY ?? "",
         // The host's props key, for the many-client fixtures' own `env` (client-proofs.ts).
         TEST_PROPS_KEY,
       },
