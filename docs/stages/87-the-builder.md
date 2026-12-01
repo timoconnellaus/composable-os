@@ -466,6 +466,7 @@ the page talk by `postMessage` between the two known origins only.
   role's model's peak rates, as agent budgets are.
 - **Set** by the operator per client, a registry setting `COS_BUILD_MONTHLY_USD` (`cos client
   setting set`), over a default in the host definition. A business cannot raise it.
+- **Default** US$20 a month (owner, 2026-12-02): the host definition's `buildMonthlyUsd`.
 - **At 80%** the builder says so once. **At the limit** it takes no turn: "The builder has used this
   month's allowance. It starts again on 1 January." The draft, the preview, Undo, Publish and
   History keep working.
