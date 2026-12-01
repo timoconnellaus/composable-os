@@ -1,22 +1,24 @@
-// The preset check (stage 79, ADR 1000): a preset holds to what the release's packs really offer.
-// Run by this package's tests over every pack in the repository (CI runs them), so a pack that
-// renames or adds a screen fails the build until a preset says where it goes. It must not be
-// loosened to get a build through (the spec's Risks).
+// The product check (stage 81, ADR 1002; the menu's checks are stage 79's, ADR 1000): a product
+// holds to what the release's packs really offer. Run by this package's tests over every pack in
+// the repository (CI runs them), so a pack that renames or adds a screen fails the build until a
+// product says where it goes. It must not be loosened to get a build through.
 //
 // What it refuses:
 //   - a screen, list, saved view, core page, role key or record tab key that does not exist;
 //   - a record page whose tabs share a label (U26), or that leaves out a tab key core or a covered
 //     pack adds to it;
 //   - anything held twice: in two tabs, a tab and Settings, or held and also left to search (U2);
-//   - a menu naming a place the preset does not have, or out of the places' order;
-//   - for each pack the preset covers, a screen or list with a place, a set-up list or the pack's
-//     settings that the preset neither holds nor names as left to search.
+//   - a menu naming a place the product does not have, or out of the places' order;
+//   - a menu naming a pack the product does not list, and a listed pack whose requirements the
+//     product does not list;
+//   - for each pack the product lists, a screen or list with a place, a set-up list or the pack's
+//     settings that the menu neither holds nor names as left to search.
 import type { Catalog } from "./catalog.ts";
 import { coreRecordSections } from "./core-pages.ts";
-import { itemRef, type PlaceItem, type Preset, tabItems } from "./preset.ts";
+import { itemRef, type PlaceItem, type Product, tabItems } from "./product.ts";
 
-export interface PresetIssue {
-  /** Where in the preset: `places.classes.holds[2]`, `menus.coach`. */
+export interface ProductIssue {
+  /** Where in the product: `places.classes.holds[2]`, `menus.coach`, `packs.bookings`. */
   path: string;
   message: string;
 }
@@ -68,15 +70,30 @@ function missing(item: PlaceItem, catalog: Catalog): string | null {
   return catalog.corePages.includes(item.core) ? null : `core has no page "${item.core}"`;
 }
 
+/** The pack an item is of, or null for a core page (`core/desk` is core's, not a pack's). */
+function packOf(item: PlaceItem): string | null {
+  if ("screen" in item) return item.screen.split("/")[0] ?? null;
+  if ("list" in item) return item.list.split(".")[0] ?? null;
+  return null;
+}
+
 /** What a `leaves` entry names exists, or why not. */
 function missingLeft(ref: string, catalog: Catalog): string | null {
   if (ref.includes("/")) return missing({ screen: ref }, catalog);
   return missing({ list: ref }, catalog);
 }
 
-/** Every problem with `preset` against `catalog`; empty when it passes. */
-export function checkPreset(preset: Preset, catalog: Catalog): PresetIssue[] {
-  const issues: PresetIssue[] = [];
+/** Every problem with `product` against `catalog`; empty when it passes. */
+export function checkProduct(product: Product, catalog: Catalog): ProductIssue[] {
+  const issues: ProductIssue[] = [];
+  const menu = product.menu;
+  /** A menu names only packs the product lists. */
+  const unlisted = (pack: string | null, at: string) => {
+    if (pack && pack !== "core" && !listed.has(pack)) {
+      issue(at, `names pack ${pack}, which the product does not list`);
+    }
+  };
+  const listed = new Set(product.packs);
   const issue = (path: string, message: string) => issues.push({ path, message });
 
   // Places: keys, labels, icons, and what each holds.
@@ -91,8 +108,8 @@ export function checkPreset(preset: Preset, catalog: Catalog): PresetIssue[] {
   const heldKey = (item: PlaceItem): string =>
     "list" in item ? `list ${item.list}${item.view ? `@${item.view}` : ""}` : itemRef(item);
 
-  if (preset.places.length === 0) issue("places", "a preset has at least one place");
-  for (const [i, place] of preset.places.entries()) {
+  if (menu.places.length === 0) issue("places", "a product has at least one place");
+  for (const [i, place] of menu.places.entries()) {
     const at = `places.${place.key || i}`;
     if (!PLACE_KEY_RE.test(place.key)) issue(at, `"${place.key}" is not a place key (camelCase)`);
     if (placeKeys.has(place.key)) issue(at, `place "${place.key}" is declared twice`);
@@ -113,19 +130,20 @@ export function checkPreset(preset: Preset, catalog: Catalog): PresetIssue[] {
       for (const item of items) {
         const why = missing(item, catalog);
         if (why) issue(tabAt, why);
+        unlisted(packOf(item), tabAt);
         holdOnce(heldKey(item), itemRef(item), tabAt);
       }
     }
   }
 
   // Menus: known roles, known places, in the places' order, each once.
-  if (!preset.menus.admin) issue("menus", "a preset gives the admin role a menu");
+  if (!menu.menus.admin) issue("menus", "a product gives the admin role a menu");
   const roleKeys = new Set([
     ...catalog.coreRoles,
     ...Object.values(catalog.packs).flatMap((p) => p.roles),
   ]);
-  const order = preset.places.map((p) => p.key);
-  for (const [role, keys] of Object.entries(preset.menus)) {
+  const order = menu.places.map((p) => p.key);
+  for (const [role, keys] of Object.entries(menu.menus)) {
     const at = `menus.${role}`;
     if (!roleKeys.has(role)) issue(at, `no core or pack role has the key "${role}"`);
     if (keys.length === 0) issue(at, "a menu has at least one place");
@@ -133,7 +151,7 @@ export function checkPreset(preset: Preset, catalog: Catalog): PresetIssue[] {
     const seen = new Set<string>();
     for (const key of keys) {
       if (!placeKeys.has(key)) {
-        issue(at, `the menu names place "${key}", which the preset does not have`);
+        issue(at, `the menu names place "${key}", which the product does not have`);
         continue;
       }
       if (seen.has(key)) issue(at, `the menu names place "${key}" twice`);
@@ -144,19 +162,20 @@ export function checkPreset(preset: Preset, catalog: Catalog): PresetIssue[] {
     }
   }
 
-  // A pack's suggested place keys onto this preset's places.
-  for (const [suggested, key] of Object.entries(preset.absorbs ?? {})) {
+  // A pack's suggested place keys onto this product's places.
+  for (const [suggested, key] of Object.entries(menu.absorbs ?? {})) {
     const at = `absorbs.${suggested}`;
     if (!PLACE_KEY_RE.test(suggested)) issue(at, `"${suggested}" is not a place key`);
-    if (!placeKeys.has(key)) issue(at, `maps onto place "${key}", which the preset does not have`);
+    if (!placeKeys.has(key)) issue(at, `maps onto place "${key}", which the product does not have`);
   }
 
   // Settings → Your business, by place.
   const settingsPacks = new Set<string>();
-  for (const [key, held] of Object.entries(preset.settings ?? {})) {
+  for (const [key, held] of Object.entries(menu.settings ?? {})) {
     const at = `settings.${key}`;
-    if (!placeKeys.has(key)) issue(at, `place "${key}" is not one of the preset's places`);
+    if (!placeKeys.has(key)) issue(at, `place "${key}" is not one of the product's places`);
     for (const pack of held.packs ?? []) {
+      unlisted(pack, at);
       const facts = catalog.packs[pack];
       if (!facts) issue(at, `no pack "${pack}" is carried`);
       else if (!facts.hasSettings) issue(at, `pack ${pack} has no settings`);
@@ -164,6 +183,7 @@ export function checkPreset(preset: Preset, catalog: Catalog): PresetIssue[] {
       settingsPacks.add(pack);
     }
     for (const list of held.lists ?? []) {
+      unlisted(list.split(".")[0] ?? null, at);
       const why = missing({ list }, catalog);
       if (why) issue(at, why);
       holdOnce(`list ${list}`, `list ${list}`, at);
@@ -172,7 +192,7 @@ export function checkPreset(preset: Preset, catalog: Catalog): PresetIssue[] {
 
   // What is left to search.
   const left = new Set<string>();
-  for (const ref of preset.leaves ?? []) {
+  for (const ref of menu.leaves ?? []) {
     const at = `leaves`;
     const why = missingLeft(ref, catalog);
     if (why) issue(at, why);
@@ -181,17 +201,17 @@ export function checkPreset(preset: Preset, catalog: Catalog): PresetIssue[] {
   }
 
   // Covered packs: everything that suggests a place, every set-up list and the settings.
-  const covers = new Set(preset.covers);
+  const covers = listed;
   const heldList = (ref: string) =>
     [...heldAt.keys()].some((k) => k === `list ${ref}` || k.startsWith(`list ${ref}@`));
   for (const ref of left) {
     const pack = ref.split(/[./]/)[0] as string;
-    if (!covers.has(pack)) issue("leaves", `${ref} is not of a pack the preset covers`);
+    if (!covers.has(pack)) issue("leaves", `${ref} is not of a pack the product lists`);
     const isHeld = ref.includes("/") ? heldAt.has(`screen ${ref}`) : heldList(ref);
     if (isHeld) issue("leaves", `${ref} is both held and left to search`);
   }
-  for (const pack of preset.covers) {
-    const at = `covers.${pack}`;
+  for (const pack of product.packs) {
+    const at = `packs.${pack}`;
     const facts = catalog.packs[pack];
     if (!facts) {
       issue(at, `no pack "${pack}" is carried`);
@@ -200,25 +220,30 @@ export function checkPreset(preset: Preset, catalog: Catalog): PresetIssue[] {
     for (const [key, screen] of Object.entries(facts.screens)) {
       const ref = `${pack}/${key}`;
       if (screen.place && !heldAt.has(`screen ${ref}`) && !left.has(ref)) {
-        issue(at, `screen ${ref} suggests a place and the preset neither holds nor leaves it`);
+        issue(at, `screen ${ref} suggests a place and the product neither holds nor leaves it`);
       }
     }
     for (const [name, object] of Object.entries(facts.objects)) {
       const ref = `${pack}.${name}`;
       if ((object.place || object.settings) && !heldList(ref) && !left.has(ref)) {
         const what = object.settings ? "set-up list" : "list";
-        issue(at, `${what} ${ref} has a place and the preset neither holds nor leaves it`);
+        issue(at, `${what} ${ref} has a place and the product neither holds nor leaves it`);
       }
     }
     if (facts.hasSettings && !settingsPacks.has(pack)) {
       issue(at, `pack ${pack}'s settings sit under no place`);
     }
+    for (const required of facts.requires) {
+      if (!listed.has(required)) {
+        issue(at, `pack ${pack} requires ${required}, which the product does not list`);
+      }
+    }
   }
 
   // Record pages (step 9, U26): the keys that exist, each once, each label once; and every key a
-  // covered pack or core adds to a page the preset orders is ordered, so a pack that brings a new
-  // tab fails the check until the preset places it.
-  for (const [object, tabs] of Object.entries(preset.recordTabs ?? {})) {
+  // covered pack or core adds to a page the product orders is ordered, so a pack that brings a new
+  // tab fails the check until the product places it.
+  for (const [object, tabs] of Object.entries(menu.recordTabs ?? {})) {
     const at = `recordTabs.${object}`;
     const known = catalog.recordTabKeys[object] ?? [];
     if (!known.length) issue(at, `no tab is offered on ${object}'s page`);
@@ -236,12 +261,12 @@ export function checkPreset(preset: Preset, catalog: Catalog): PresetIssue[] {
       labels.add(tab.label);
     }
     const named = new Set<string>(coreRecordSections(object).map((section) => section.tab));
-    for (const pack of preset.covers) {
+    for (const pack of product.packs) {
       for (const key of catalog.packs[pack]?.recordTabs[object] ?? []) named.add(key);
     }
     for (const key of named) {
       if (!seen.has(key)) {
-        issue(at, `tab key "${key}" is offered on ${object} and the preset does not order it`);
+        issue(at, `tab key "${key}" is offered on ${object} and the product does not order it`);
       }
     }
   }

@@ -166,6 +166,14 @@ that picks one, and its step 13 stores a client's own words for places and tabs.
 that preset and setting and adds the other labels. The gym preset no longer reproduces the words of
 before exactly: ADR 1000 renames the menu (Members, Classes, Team).
 
+**Note, 2026-12-01 (the owner):** per-client labels are superseded. The owner decided that menu
+wording belongs to the product, never a client ([stage 81](81-products.md),
+[ADR 1002](../adr/1002-products-built-once-added-to-or-bespoke.md)): every client of a product has
+its words, and a client that needs other words is a bespoke product. So this step as written (label
+overrides stored per client, and question 3 on who may change them) is superseded and is not
+built: wording is the product's. The gym preset it names becomes the gym product (stage 81), and
+step 10's words given back are the gym product's words.
+
 **Step 10 (neutral strings).** General packs' display strings and the host's operation
 descriptions lose gym words; the gym preset gives them back. What the assistant reads follows
 question 4.

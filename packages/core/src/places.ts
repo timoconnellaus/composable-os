@@ -17,11 +17,11 @@
 import {
   CORE_PAGES,
   type CorePageId,
+  type Menu,
   type PlaceItem,
-  type Preset,
   placeForSuggestion,
   tabItems,
-} from "@composable-os/presets";
+} from "@composable-os/products";
 import { placeLabel } from "@composable-os/sdk";
 
 /** One thing a tab shows, as the app opens it. */
@@ -224,7 +224,8 @@ function neutralOrder(keys: string[], firstOrder: Map<string, number>): string[]
 }
 
 export interface BuildPlacesInput {
-  preset: Preset | null;
+  /** The product's menu, or null: the packs' suggestions alone. */
+  menu: Menu | null;
   /** The caller's role key: `admin`, `member`, `viewer`, or its pack role's key (`coach`). */
   role: string;
   /** The caller holds a pack role. */
@@ -238,7 +239,7 @@ export interface BuildPlacesInput {
  * a pack role the preset gives no menu (the gym's `team`, `door`, `stockroom`) gets every place
  * of the preset that holds something it passes: its screens, in the business's words.
  */
-export function buildPlaces({ preset, role, packRole, offers }: BuildPlacesInput): MyPlace[] {
+export function buildPlaces({ menu: preset, role, packRole, offers }: BuildPlacesInput): MyPlace[] {
   const passing = (ref: string) => {
     const offer = offers.get(ref);
     return offer?.passes ? offer : null;
@@ -330,7 +331,7 @@ export function buildPlaces({ preset, role, packRole, offers }: BuildPlacesInput
  * may change it. In the preset's order of places, then the rest in the neutral order.
  */
 export function buildSettings(
-  preset: Preset | null,
+  preset: Menu | null,
   offers: readonly SettingsOffer[],
 ): PlaceSettings[] {
   const filed = new Map<string, string>();

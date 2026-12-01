@@ -12,7 +12,7 @@
 // preset for is none too; the registry refuses one when it is written.
 
 import { host } from "@composable-os/hosts/active";
-import { type Preset, presetById } from "@composable-os/presets";
+import { type Product, productById } from "@composable-os/products";
 import { clientScopesHeld, currentClientScope } from "./client-scope.ts";
 
 /** The deploy-time variable and client setting that names the preset. */
@@ -32,8 +32,11 @@ export function setDeployedPreset(env: object | null): void {
   deployedPreset = env ? presetIdOf(env) : null;
 }
 
-/** The preset the code runs under, or null for none. */
-export function currentPreset(): Preset | null {
-  if (clientScopesHeld()) return presetById(currentClientScope()?.preset);
-  return presetById(deployedPreset ?? host.preset);
+/**
+ * The product the code runs under (stage 81 step 2, ADR 1002), or null for none: named by the
+ * client's `COS_PRESET` (its product setting from step 3), else the host's default.
+ */
+export function currentProduct(): Product | null {
+  if (clientScopesHeld()) return productById(currentClientScope()?.preset);
+  return productById(deployedPreset ?? host.preset);
 }

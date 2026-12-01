@@ -6,7 +6,7 @@ import { repositoryPackIds } from "@composable-os/product/packs";
 import { type Extension, toManifest } from "@composable-os/sdk";
 import { type Catalog, catalogOf } from "../src/index.ts";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "../../..");
+const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
 export async function carriedCatalog(): Promise<Catalog> {
   const ids = repositoryPackIds(root);

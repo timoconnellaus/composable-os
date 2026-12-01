@@ -170,7 +170,7 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
   Worker's secrets, kept by every upgrade); `--label` sets
   the client's `COS_PRODUCT_LABEL`, which `productName` reads from the client scope the code runs
   in, so the client's screens and mail name its product. A client's `COS_PRESET` (stage 79 step
-  4) is carried on its scope the same way and read by `currentPreset` (packages/core/src/preset.ts):
+  4) is carried on its scope the same way and read by `currentProduct` (packages/core/src/preset.ts):
   each client's menu follows its own preset; a single-client deployment's follows its
   `COS_PRESET` var, else its product's `preset`.
   A fleet is installed as the **hosted product** (`hosts/composable/host.ts`, the owner's
@@ -453,17 +453,20 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   (`navigation: "settings"`, e.g. pipelines) under Settings → Your business, an object's list in the menu only when it suggests a place
   (`place`, ADR 1000), and Settings → Your business → General (the
   base currency, [ADR 0101](adr/0101-base-currency.md)).
-- **Presets** (stage 79, ADR 1000; `packages/presets`): the menu of one kind of business as a
-  typed value (`definePreset`): its places in order, each with a label, a lucide icon and its tabs
-  (a pack screen `<pack>/<key>`, a list `<pack>.<object>` with an optional saved view, or a core
-  page from `CORE_PAGES`), each role's menu by role key, where each pack's settings and set-up
-  lists sit, how a pack's suggested place key maps onto its places (`absorbs`), and the order and
-  labels of record-page tab keys (`recordTabs`). `gym` (an owner's 14 places, a coach's 6) and
-  `crm` ship; [the presets guide](guides/presets.md) says how one is written and chosen. `checkPreset` holds a preset
-  to every pack the release carries; the package's tests run it, so a pack that adds a screen or
-  list fails CI until each preset that `covers` the pack holds it or names it as left to search.
-  A client picks its preset with the client setting `COS_PRESET` (step 4; `currentPreset` in core
-  reads it per request).
+- **Products** (stage 81, ADR 1002; the menu is stage 79's preset, ADR 1000): what one kind of
+  business runs, as a typed value in `products/<id>/product.ts` (`defineProduct`,
+  `@composable-os/products`): its `packs`, its `menu` and its `words`. The menu holds its places in
+  order, each with a label, a lucide icon and its tabs (a pack screen `<pack>/<key>`, a list
+  `<pack>.<object>` with an optional saved view, or a core page from `CORE_PAGES`), each role's
+  menu by role key, where each pack's settings and set-up lists sit, how a pack's suggested place
+  key maps onto its places (`absorbs`), and the order and labels of record-page tab keys
+  (`recordTabs`). `gym` (an owner's 14 places, a coach's 6) and `crm` ship; [the presets
+  guide](guides/presets.md) says how one is written and chosen. `checkProduct` holds a product to
+  every pack the release carries: its menu names only packs it lists, every listed pack's
+  requirements are listed, and every screen and list of a listed pack is held or left to search,
+  so a pack that adds a screen fails CI until each product listing it says where it goes. The
+  package's tests run it. A client picks its product with the client setting `COS_PRESET` (stage
+  79 step 4, until stage 81 step 3; `currentProduct` in core reads it per request).
 - **`places.mine`** (stage 79 step 5; `packages/core/src/operations/places.ts`, the arranging in
   `packages/core/src/places.ts`): the caller's menu, the one answer the sidebar, a place's tab
   strip, search, Settings → Your business and the fixed-role shell render. Places in the preset's
@@ -1188,9 +1191,9 @@ How stage 4a built it:
   extensions declare `recordTabs`, `recordPanels` and typed `settings`; `view.recordViews` and
   `extensionSettings.*` serve them to the UI. Each record tab and record screen names a **tab key**
   (stage 79 step 9, ADR 1000, U26): `view.recordViews`'s `pageTabs` is the page's tabs, each one
-  key holding core's own sections (`CORE_RECORD_SECTIONS` in `packages/presets`) and every
+  key holding core's own sections (`CORE_RECORD_SECTIONS` in `@composable-os/products`) and every
   installed pack's, the record screens the caller may open (`screens.mine`'s gate) among them,
-  ordered and labelled by the client's preset (`currentPreset`). The admin's person,
+  ordered and labelled by the client's product's menu (`currentProduct`). The admin's person,
   organisation and pack-record pages draw exactly those tabs (`useRecordTabs`,
   `apps/app/src/components/record/record-tabs.tsx`): the page gives core's sections by id, a
   pack's list or record screen is drawn there, a tab's URL value is its key, and a link from
