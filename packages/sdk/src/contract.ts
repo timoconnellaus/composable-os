@@ -891,6 +891,7 @@ export interface ToolSpec<In extends z.ZodType = z.ZodType, Out extends z.ZodTyp
    * then says "changed" when a commit touches one of those. Risk `read` only.
    */
   live?: true;
+  /**
    * Every successful call of this read tool writes an audit row, a person's included (ADR 0756):
    * a download of what customers owe. The row holds the input (less `redact`) and names no value
    * read. Reads are otherwise counted, not audited one by one (ADR 0017). Only on a `read` tool;

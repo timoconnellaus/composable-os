@@ -149,8 +149,11 @@ export default defineExtension({
       plural: "Pipelines",
       icon: "kanban",
       titleField: "name",
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
+      byHand: { label: "New pipeline", fields: ["name"] },
       description: "A kind of job: an ordered set of stages its jobs move through.",
       navigation: "settings",
+      place: { key: "jobs" },
       fields: {
         name: { type: "text", label: "Name", required: true },
         position: { type: "number", label: "Order" },
@@ -175,11 +178,14 @@ export default defineExtension({
       plural: "Job stages",
       icon: "list-ordered",
       titleField: "name",
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
+      byHand: { label: "New stage", fields: ["name", "pipeline", "type", "position"] },
       description:
         "One step of a pipeline: its order, whether jobs in it are open, won or lost, and what " +
         "a job needs to enter it. Stages that wait on a fact only the host sets (Accepted, " +
         "Signed off, Invoiced) are changed by an admin in person.",
       navigation: "settings",
+      place: { key: "jobs" },
       fields: {
         name: { type: "text", label: "Name", required: true },
         pipeline: { type: "relation", label: "Pipeline", to: "jobs.pipeline", required: true },
@@ -233,7 +239,7 @@ export default defineExtension({
         "A piece of work for a customer, or an internal project, moving through the stages of " +
         "its pipeline. Charged at a fixed price (the accepted estimate and approved variations) " +
         "or by the time and materials used.",
-      navigationOrder: 30,
+      place: { key: "jobs", order: 30 },
       fields: {
         title: { type: "text", label: "Title", required: true },
         customer: {
@@ -390,10 +396,15 @@ export default defineExtension({
       plural: "Sites",
       icon: "map-pin",
       titleField: "name",
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
+      byHand: {
+        label: "New site",
+        fields: ["name", "customer", "line1", "suburb", "region", "postcode"],
+      },
       description:
         "Where work is done: a customer's home, a shop, a block of flats. Its address and any " +
         "hazards the crew should know of.",
-      navigationOrder: 31,
+      place: { key: "jobs", order: 31 },
       fields: {
         name: {
           type: "text",
@@ -423,10 +434,13 @@ export default defineExtension({
       plural: "Visit types",
       icon: "clipboard-list",
       titleField: "name",
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
+      byHand: { label: "New visit type", fields: ["name", "defaultMinutes"] },
       description:
         "A kind of visit (a site visit, electrical work, a clean): how long it usually takes, " +
         "the checklist the crew ticks, and what a person must be qualified for to be on it.",
       navigation: "settings",
+      place: { key: "jobs" },
       fields: {
         name: { type: "text", label: "Name", required: true },
         defaultMinutes: {
@@ -456,11 +470,13 @@ export default defineExtension({
       plural: "Visits",
       icon: "calendar-clock",
       titleField: "title",
+      // What its records are about in time: its list's calendar (ADR 1051).
+      calendar: { date: "starts", end: "ends" },
       titleDefault: { from: ["job"], suffix: "visit" },
       description:
         "One booked time at a job's site, with its crew. Moving it moves everyone on it; it is " +
         "marked on the way, on site and done by the crew, or cancelled by the office.",
-      navigationOrder: 32,
+      place: { key: "jobs", order: 32 },
       fields: {
         title: { type: "text", label: "Title" },
         // What decides a crew account's reach (ADR 0755): the job a visit is for and its times
@@ -842,8 +858,11 @@ export default defineExtension({
       plural: "Rates",
       icon: "badge-dollar-sign",
       titleField: "name",
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
+      byHand: { label: "New rate", fields: ["name", "perHour"] },
       description: "A charge-out rate for labour (standard, after hours, an apprentice's).",
       navigation: "settings",
+      place: { key: "jobs" },
       fields: {
         name: { type: "text", label: "Name", required: true },
         perHour: {
@@ -922,6 +941,7 @@ export default defineExtension({
     jobVisits: {
       label: "Visits",
       on: JOB,
+      tab: "visits",
       view: {
         type: "table",
         object: VISIT,
@@ -934,6 +954,7 @@ export default defineExtension({
     jobLines: {
       label: "Lines",
       on: JOB,
+      tab: "lines",
       view: {
         type: "table",
         object: LINE,
@@ -946,6 +967,7 @@ export default defineExtension({
     jobVariations: {
       label: "Variations",
       on: JOB,
+      tab: "variations",
       view: {
         type: "table",
         object: VARIATION,
@@ -958,6 +980,7 @@ export default defineExtension({
     visitCrew: {
       label: "Crew",
       on: VISIT,
+      tab: "crew",
       view: {
         type: "table",
         object: PLACE,
@@ -970,6 +993,7 @@ export default defineExtension({
     siteJobs: {
       label: "Jobs",
       on: SITE,
+      tab: "jobs",
       view: {
         type: "table",
         object: JOB,
@@ -982,6 +1006,7 @@ export default defineExtension({
     personJobs: {
       label: "Jobs",
       on: "person",
+      tab: "jobs",
       view: {
         type: "table",
         object: JOB,
@@ -994,6 +1019,7 @@ export default defineExtension({
     organisationJobs: {
       label: "Jobs",
       on: "organisation",
+      tab: "jobs",
       view: {
         type: "table",
         object: JOB,
@@ -1004,6 +1030,7 @@ export default defineExtension({
       order: 40,
     },
   },
+  settingsPlace: "jobs",
   settings: {
     defaultPipeline: {
       type: "text",
