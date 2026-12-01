@@ -18,7 +18,7 @@ A blog post. Its working copy is what staff edit; the public reads the version l
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `website`, position 10 |
-| Behaviours | [`publishable`](/reference/behaviours/#publishable), [`public`](/reference/behaviours/#public) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`publishable`](/reference/behaviours/#publishable), [`public`](/reference/behaviours/#public) |
 | Indexes | `category`; `date` |
 
 ### Fields
@@ -50,6 +50,13 @@ A blog post. Its working copy is what staff edit; the public reads the version l
 
 ```json
 {
+  "byHand": {
+    "label": "New post",
+    "fields": [
+      "title",
+      "category"
+    ]
+  },
   "publishable": {
     "content": [
       "title",
@@ -98,7 +105,7 @@ A blog post. Its working copy is what staff edit; the public reads the version l
 | Title field | `name` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `website` |
-| Behaviours | [`public`](/reference/behaviours/#public) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`public`](/reference/behaviours/#public) |
 
 ### Fields
 
@@ -114,6 +121,12 @@ A blog post. Its working copy is what staff edit; the public reads the version l
 
 ```json
 {
+  "byHand": {
+    "label": "New category",
+    "fields": [
+      "name"
+    ]
+  },
   "public": {
     "read": [
       "name",

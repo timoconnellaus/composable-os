@@ -203,10 +203,13 @@ function ObjectList({ info }: { info: ObjectInfo }) {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button onClick={() => setCreating(true)}>
-            <PlusIcon />
-            <span className="max-sm:sr-only">New {info.label.toLowerCase()}</span>
-          </Button>
+          {/* Only an object that declares how one is made by hand has a New button (ADR 1050). */}
+          {info.byHand && (
+            <Button onClick={() => setCreating(true)}>
+              <PlusIcon />
+              <span className="max-sm:sr-only">{info.byHand.label}</span>
+            </Button>
+          )}
         </>
       }
       toolbar={
@@ -261,12 +264,14 @@ function ObjectList({ info }: { info: ObjectInfo }) {
             <EmptyState
               icon={BoxIcon}
               title={`No ${plural.toLowerCase()} yet`}
-              description={info.description ?? undefined}
+              description={info.byHand?.help ?? undefined}
               action={
-                <Button onClick={() => setCreating(true)}>
-                  <PlusIcon />
-                  New {info.label.toLowerCase()}
-                </Button>
+                info.byHand ? (
+                  <Button onClick={() => setCreating(true)}>
+                    <PlusIcon />
+                    {info.byHand.label}
+                  </Button>
+                ) : undefined
               }
             />
           }
