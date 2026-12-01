@@ -1,6 +1,6 @@
 # SaaS go-live runbook
 
-How to switch the hosted control plane (`products/crm/apps/control`, ADRs 0210–0215) from fakes to production
+How to switch the hosted control plane (`hosts/crm/apps/control`, ADRs 0210–0215) from fakes to production
 for the first real sign-up. Nothing here has been run yet: everything was built and tested against
 a fake Cloudflare API, Workers for Platforms namespace, Stripe and email (`PLATFORM_MODE=fake`).
 
@@ -8,14 +8,14 @@ Work through it in order. **Section 2 has blockers**: don't take a paying custom
 is answered.
 
 `<hosted-domain>` below is the hosted CRM's domain (`SAAS_DOMAIN` in
-`products/crm/apps/control/wrangler.jsonc`). Where the hosted CRM will finally be served from is
+`hosts/crm/apps/control/wrangler.jsonc`). Where the hosted CRM will finally be served from is
 still an open question (ADR 0400).
 
 ## 0. What goes live
 | Worker | Where | Config |
 | --- | --- | --- |
-| `crm-control` | `app.<hosted-domain>` (Custom Domain) | `products/crm/apps/control/wrangler.jsonc` |
-| `crm-dispatch` | route `*/*` on the `<hosted-domain>` zone | `products/crm/apps/control/dispatch.wrangler.jsonc` |
+| `crm-control` | `app.<hosted-domain>` (Custom Domain) | `hosts/crm/apps/control/wrangler.jsonc` |
+| `crm-dispatch` | route `*/*` on the `<hosted-domain>` zone | `hosts/crm/apps/control/dispatch.wrangler.jsonc` |
 | customer deployments | user Workers in the dispatch namespace `crm-customers` | provisioned by `crm-control` |
 
 The landing page (`cos-site`, on `composableos.dev`) is unchanged; its pricing links should point
@@ -135,7 +135,7 @@ Generate the support-session signing key pair (ADR 0212):
 ```sh
 command node -e 'crypto.subtle.generateKey({name:"Ed25519"},true,["sign","verify"]).then(async k=>{const b=x=>Buffer.from(x).toString("base64url");console.log("SUPPORT_SIGNING_KEY="+b(await crypto.subtle.exportKey("pkcs8",k.privateKey)));console.log("SUPPORT_PUBLIC_KEY="+b(await crypto.subtle.exportKey("raw",k.publicKey)))})'
 ```
-In `products/crm/apps/control`:
+In `hosts/crm/apps/control`:
 ```sh
 npx wrangler secret put CLOUDFLARE_API_TOKEN      # section 1.3
 npx wrangler secret put CLOUDFLARE_ACCOUNT_ID
@@ -161,7 +161,7 @@ allowing only staff (in addition to `STAFF_EMAILS`).
 
 ## 6. Deploy and the first (staging) tenant
 ```sh
-cd products/crm/apps/control
+cd hosts/crm/apps/control
 npx wrangler d1 migrations apply DB --remote
 npx wrangler deploy                                  # crm-control
 npx wrangler deploy -c dispatch.wrangler.jsonc       # crm-dispatch

@@ -8,8 +8,8 @@
 // never reachable over MCP. Runs execute in cos-runner, reached through `ctx.automationHost`.
 
 import type { CoreDatabase } from "@composable-os/db";
+import { host as activeHost } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
-import { product } from "@composable-os/products/active";
 import type { AutomationManifest, ExtensionManifest } from "@composable-os/sdk";
 import { type Kysely, sql } from "kysely";
 import type { z } from "zod";
@@ -351,7 +351,7 @@ export const automationGet = defineOperation({
       version: row.version ?? null,
       commit: row.commit_oid,
       provenance: {
-        author: row.source === "shipped" ? `Shipped with ${productName(product)}` : null,
+        author: row.source === "shipped" ? `Shipped with ${productName(activeHost)}` : null,
         approvedBy: approver?.name ?? null,
         approvedAt: row.installed_by ? (row.installed_at ?? null) : null,
         shipped: row.source === "shipped",

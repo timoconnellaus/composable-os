@@ -16,6 +16,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
+import { hosts as products } from "../hosts/index.ts";
 import { modelRolesVar, ROLE_PRESETS } from "../packages/core/src/ai/roles.ts";
 import {
   clientIdProblem,
@@ -28,7 +29,6 @@ import { isGivenSecretName } from "../packages/db/src/registry-sealing.ts";
 import { CloudflareClient } from "../packages/release/src/cloudflare.ts";
 import { FakeCloudflare } from "../packages/release/src/testing/fake-cloudflare.ts";
 import { nodeSqliteEngine } from "../packages/release/src/testing/node-sqlite.ts";
-import { products } from "../products/index.ts";
 import {
   ALWAYS,
   adminEmailSecret,
@@ -546,8 +546,8 @@ test("cos gets a fixed command line and a clean environment: no test switch, no 
     };
     const { argv } = plan(i);
     for (const banned of [
-      "--product-file",
-      "--product",
+      "--host-file",
+      "--host",
       "--bundle-dir",
       "--unverified",
       "--out",
@@ -794,30 +794,35 @@ test("the keys and a secret value leave the environment before any import, and n
   }
 });
 
-test("the product is chosen in one place: the hosted one, passed as --product, never the CRM", () => {
+test("the product is chosen in one place: the hosted one, passed as --host, never the CRM", () => {
   const source = readFileSync(new URL("./fleet-operate.mjs", import.meta.url), "utf8");
   assert.equal(source.match(/THE PRODUCT IS CHOSEN HERE/g)?.length, 1);
   const withHosted = {
-    HOSTED_PRODUCT: "composable",
-    products: { composable: HOSTED, crm: products.crm },
+    FLEET_HOST: "composable",
+    hosts: { composable: HOSTED, crm: products.crm },
   };
   const ready = chooseProduct({
     productsModule: withHosted,
-    cosHelp: "  --product <id>  the product",
+    cosHelp: "  --host <id>  the product",
   });
   assert.equal(ready.ready, true);
   assert.equal(ready.product.id, "composable");
-  assert.deepEqual(ready.extraArgs, ["--product", "composable"]);
+  assert.deepEqual(ready.extraArgs, ["--host", "composable"]);
   // This checkout without it (PR #553 not merged): no product, never the CRM.
   const before = chooseProduct({
-    productsModule: { DEFAULT_PRODUCT: "crm", products },
-    cosHelp: "--product <id>",
+    productsModule: { DEFAULT_HOST: "crm", hosts: products },
+    cosHelp: "--host <id>",
   });
   assert.equal(before.ready, false);
   assert.equal(before.product, null);
-  assert.match(before.why, /HOSTED_PRODUCT/);
-  // A cos that takes no --product: not ready either.
+  assert.match(before.why, /FLEET_HOST/);
+  // A cos that takes no --host (a --host-file alone is not it): not ready either.
   assert.equal(chooseProduct({ productsModule: withHosted, cosHelp: "cos install" }).ready, false);
+  assert.equal(
+    chooseProduct({ productsModule: withHosted, cosHelp: "--host-file <f> --staff-hostname h" })
+      .ready,
+    false,
+  );
 });
 
 test("without the hosted product a dry run is planned only and a real run refused, nothing reaching cos", async () => {
@@ -826,7 +831,7 @@ test("without the hosted product a dry run is planned only and a real run refuse
     product: null,
     productReady: false,
     productWhy:
-      "the hosted product (HOSTED_PRODUCT in products/index.ts, PR #553) is not in this checkout yet",
+      "the hosted product (FLEET_HOST in hosts/index.ts, PR #553) is not in this checkout yet",
   });
   for (const [inputs, code] of [
     [{ ENV: "staging", COMMAND: "client-add", CLIENT: "ghetto", SETTINGS: "COS_PACKS=" }, 0],
@@ -846,7 +851,7 @@ test("without the hosted product a dry run is planned only and a real run refuse
     h.deps = notReady(h);
     assert.equal(await h.run(inputs), code, JSON.stringify(inputs));
     assert.equal(h.calls.length, 0, JSON.stringify(inputs));
-    assert.match(h.written.summary, /HOSTED_PRODUCT/);
+    assert.match(h.written.summary, /FLEET_HOST/);
   }
 });
 

@@ -631,7 +631,7 @@ export function cosRunner({ cli, productFile, bundleDir, env, secrets, log }) {
       const argv = [
         cli,
         ...args,
-        "--product-file",
+        "--host-file",
         productFile,
         "--bundle-dir",
         bundleDir,
@@ -2491,7 +2491,7 @@ async function prepare(opts) {
         "scripts/release/build-release.ts",
         "--version",
         version,
-        "--product",
+        "--host",
         join(dir, "product.ts"),
         "--out",
         out,

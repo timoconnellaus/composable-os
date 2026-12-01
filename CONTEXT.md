@@ -12,15 +12,24 @@ _Avoid_: framework, engine
 
 **Product**
 A named composition: which packs are on, the org's own extensions, names and branding, and (from
-stage 24) client apps. It is defined in a **product definition**, today `products/<id>/product.ts`
-in this repository and, from stage 24, in the product's client repo. The CRM is a product sold to
-many orgs; Ghetto Movement (stage 27) is a product for one org. A product's id names its
-deployment's Workers and resources (`crm-app`, `ghetto-app`). Nothing in the data model knows about
-products.
+stage 24) client apps. Stage 81 (ADR 1002) makes a product what a business runs (its packs, its
+menu and its words) and calls what is deployed the **host**; until its step 2 the packs and names
+are in the host definition, `hosts/<id>/host.ts`, and in a client repo's `product.ts`. The CRM
+is sold to many orgs; Ghetto Movement (stage 27) is a product for one org. Nothing in the data
+model knows about products.
+
+**Host definition**
+What a **host** is deployed as (stage 81, ADR 1002): `hosts/<id>/host.ts` (`defineHost`,
+`HostDefinition`) names its Workers and resources (`crm-app`), the repository its releases come
+from, its billing page and the name people read. `crm` and `composable` (the host a
+host of many clients is installed as) are hosts. A build picks one with `COS_HOST`, the
+installer with `--host`. Called the product's definition before stage 81; the id written into
+published releases and deployment state is still called `product` there.
+_Avoid_: product, for what is deployed
 
 **CRM**
 The first product on Composable OS: an AI-native CRM that runs in your own Cloudflare account,
-defined in `products/crm/product.ts`. Its name is "CRM", and "the CRM" is fine as the product's name
+defined in `hosts/crm/host.ts`. Its name is "CRM", and "the CRM" is fine as the product's name
 in prose; the platform's screens and mail name a product only through its label
 (`productName`). A deployment of it is named for it (`crm-app`, `crm-runner`, database `crm`).
 The operations API inside extension code is the platform's, not the CRM's: `codemode:ops`,
@@ -28,7 +37,7 @@ The operations API inside extension code is the platform's, not the CRM's: `code
 
 **Hosted product** (stage 66; the owner's decision of 2026-11-27)
 The neutral product a host of many clients is installed as, defined in
-`products/composable/product.ts`: id `composable`, label "Composable OS", so its deployment is
+`hosts/composable/host.ts`: id `composable`, label "Composable OS", so its deployment is
 `composable-app`, `composable-runner`, `composable-client-db` and so on. It offers every built pack;
 each client has exactly the ones its `COS_PACKS` setting lists, which `cos client add` requires
 (none without one, never the whole catalogue). Every client sees the label "Composable OS" today:
@@ -1117,7 +1126,7 @@ A deployment of the host for many clients: its state says so (`fleet`: its envir
 hostname, domain, its zone and how its hostnames are attached, and public sealing key), and the deploy engine adds the bindings, keys, queues and
 Workers a host of many clients needs (ADR 0615's list), never to the committed configuration. Live
 and staging are two fleet deployments. It is installed as the **hosted product**
-(`cos fleet install --product composable`), from a published, attested release. Its keys live in the operator's keys file, never in the
+(`cos fleet install --host composable`), from a published, attested release. Its keys live in the operator's keys file, never in the
 state. Its gatekeepers are a list fixed by the platform, not chosen by the operator: email sending
 alone, today.
 _Avoid_: tenant (stage 10's hosted CRM), cluster
@@ -1237,7 +1246,7 @@ and capped per client by a ledger, and is handled when the client is served agai
 reported as a dead letter.
 
 **Control plane**
-`crm-control` on the hosted CRM's `app.` host (`products/crm/apps/control`): sign-up, plans,
+`crm-control` on the hosted CRM's `app.` host (`hosts/crm/apps/control`): sign-up, plans,
 billing, provisioning, rollouts, support grants, export and delete. It never holds customer data.
 The **dispatch Worker** (`crm-dispatch`) routes each verified hostname to its deployment and runs tenants' crons.
 

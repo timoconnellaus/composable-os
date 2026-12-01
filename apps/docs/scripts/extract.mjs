@@ -21,7 +21,7 @@ function entrySource(root, packs) {
   return `
 import { toJSONSchema } from "zod";
 import { coreRegistry } from ${abs("packages/core/src/index.ts")};
-import { products } from ${abs("products/index.ts")};
+import { hosts as products } from ${abs("hosts/index.ts")};
 import { HELP } from ${abs("packages/create-composable-os/src/main.ts")};
 import { GATEKEEPER_MODULES } from ${abs("packages/sdk/src/contract.ts")};
 ${packs.map((id, i) => `import pack${i} from ${abs(`packs/${id}/index.ts`)};`).join("\n")}

@@ -36,7 +36,7 @@
     "@composable-os/pack-rostering": "workspace:*",
     "@composable-os/pack-ticketing": "workspace:*",
     "@composable-os/product": "workspace:*",
-    "@composable-os/products": "workspace:*",
+    "@composable-os/hosts": "workspace:*",
     "@composable-os/release": "workspace:*",
     "@composable-os/sdk": "workspace:*",
     "@composable-os/ui": "workspace:*",

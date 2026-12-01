@@ -9,8 +9,8 @@
 // the record's title and a link.
 
 import type { CoreDatabase } from "@composable-os/db";
+import { host } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
-import { product } from "@composable-os/products/active";
 import { type Kysely, sql } from "kysely";
 import { valueMatches } from "../automations/sources.ts";
 import type { RecordEventMessage } from "../automations/types.ts";
@@ -114,8 +114,7 @@ export function routeText(match: RouteMatch, title: string | null, url: string |
   const object = getObject(match.record.object);
   const what = `${object?.label ?? match.record.object}${title ? ` "${title}"` : ""}`;
   const verb = match.action === "deleted" ? " (deleted)" : "";
-  const link =
-    url && match.action !== "deleted" ? `\n<${url}|Open in ${productName(product)}>` : "";
+  const link = url && match.action !== "deleted" ? `\n<${url}|Open in ${productName(host)}>` : "";
   return `*${slackEscape(match.route.label)}*: ${slackEscape(what)}${verb}${link}`;
 }
 

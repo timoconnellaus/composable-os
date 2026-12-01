@@ -1,12 +1,12 @@
 // A product's release carries the packs it lists, and only their extensions (stage 24).
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { product as crm } from "../../../products/crm/product.ts";
-import { defineProduct } from "../src/index.ts";
+import { host as crm } from "../../../hosts/crm/host.ts";
+import { defineHost } from "../src/index.ts";
 import { productPacks, releasePacks, repositoryPackIds } from "../src/packs.ts";
 
 const root = join(import.meta.dirname, "..", "..", "..");
-const withPacks = (packs: string[]) => defineProduct({ ...crm, id: "fixture", packs });
+const withPacks = (packs: string[]) => defineHost({ ...crm, id: "fixture", packs });
 
 describe("productPacks", () => {
   it("reads the CRM's three packs, the extension only", () => {

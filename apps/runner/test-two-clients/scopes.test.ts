@@ -38,8 +38,8 @@ import {
   TWO_CLIENT_PRESETS,
   TWO_CLIENTS,
 } from "@composable-os/db/testing/two-clients";
+import { host as activeHost } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
-import { product } from "@composable-os/products/active";
 import { beforeAll, describe, expect, it } from "vitest";
 import { automationHost } from "../src/automations/host.ts";
 import { clientKeyOf, inClientScope } from "../src/client-scope.ts";
@@ -347,12 +347,12 @@ describe("each client's product label (stage 66 step 9)", () => {
     const aEnv = await clientEnv(a.id);
     const bEnv = await clientEnv(b.id);
     // The notifications' and pages' words read `productName` in the scope they run in.
-    expect(inClientScope(aEnv, () => productName(product))).toBe(TWO_CLIENT_LABELS.a);
-    expect(inClientScope(bEnv, () => productName(product))).toBe(TWO_CLIENT_LABELS.b);
+    expect(inClientScope(aEnv, () => productName(activeHost))).toBe(TWO_CLIENT_LABELS.a);
+    expect(inClientScope(bEnv, () => productName(activeHost))).toBe(TWO_CLIENT_LABELS.b);
     expect(
       await inClientScope(aEnv, async () => {
         await new Promise((resolve) => setTimeout(resolve, 5));
-        return productName(product);
+        return productName(activeHost);
       }),
     ).toBe(TWO_CLIENT_LABELS.a);
   });

@@ -14,7 +14,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { DEFAULT_PRODUCT } from "@composable-os/products";
+import { DEFAULT_HOST } from "@composable-os/hosts";
 
 function arg(name: string, fallback?: string): string {
   const args = process.argv.slice(2);
@@ -27,7 +27,7 @@ function arg(name: string, fallback?: string): string {
 const npmDir = resolve(arg("npm"));
 const bundleDir = resolve(arg("bundle-dir"));
 const version = arg("version");
-const release = arg("release", DEFAULT_PRODUCT);
+const release = arg("release", DEFAULT_HOST);
 const keep = process.argv.includes("--keep");
 
 const tarballs = JSON.parse(readFileSync(join(npmDir, "tarballs.json"), "utf8")) as string[];

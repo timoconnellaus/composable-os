@@ -64,17 +64,17 @@ jobs:
       - name: Release tooling tests (golden manifest, verification, CLI)
         run: pnpm --filter @composable-os/release --filter @composable-os/release-scripts --filter create-composable-os test
 
-      # Every product in products/index.ts, each its own bundle and manifest
+      # Every product in hosts/index.ts, each its own bundle and manifest
       # (composable-os-<product>-<version>.*), one SHA256SUMS listing them all: the CRM, and the
       # hosted product a host of many clients is installed as (stage 66).
       - name: Build the release
-        run: node scripts/release/build-release.ts --version "${{ steps.version.outputs.version }}" --products all --out release-out
+        run: node scripts/release/build-release.ts --version "${{ steps.version.outputs.version }}" --hosts all --out release-out
 
       - name: Reproducibility (a second, uncached build must hash identically)
         env:
           TURBO_FORCE: "true"
         run: |
-          node scripts/release/build-release.ts --version "${{ steps.version.outputs.version }}" --products all --out release-check
+          node scripts/release/build-release.ts --version "${{ steps.version.outputs.version }}" --hosts all --out release-check
           diff release-out/SHA256SUMS release-check/SHA256SUMS
           echo "Reproducible:"; cat release-out/SHA256SUMS
 

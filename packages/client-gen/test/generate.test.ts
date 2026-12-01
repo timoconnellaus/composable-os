@@ -184,15 +184,7 @@ describe("per product (criterion 6)", () => {
     const out = scratch();
     const lines: string[] = [];
     const code = await runClient(
-      [
-        "generate",
-        "--out",
-        out,
-        "--product",
-        "crm",
-        "--extension",
-        join(here, "fixtures", "greeter"),
-      ],
+      ["generate", "--out", out, "--host", "crm", "--extension", join(here, "fixtures", "greeter")],
       { out: (l) => lines.push(l), err: (l) => lines.push(l) },
     );
     expect(code, lines.join("\n")).toBe(0);

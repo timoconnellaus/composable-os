@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 // The lint for stray names (stage 20, ADR 0400).
 //
-// A name that depends on a product is written once, in that product's definition under
-// products/. This check, run by `pnpm lint`, fails when a tracked file anywhere else contains a
+// A name that depends on a host is written once, in that host's definition under hosts/. This check, run by `pnpm lint`, fails when a tracked file anywhere else contains a
 // name from RULES: a retired brand, a retired prefix, or a part of the extension contract that was
 // renamed. ALLOW lists the files that keep such names on purpose.
 //
@@ -11,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const PRODUCT = "a product's name comes from its definition (products/<id>/product.ts)";
+const PRODUCT = "a host's name comes from its definition (hosts/<id>/host.ts)";
 
 /** This check and its tests: the only files that may name what the rules forbid everywhere. */
 const SELF = /^scripts\/check-stray-names(?:\.test)?\.mjs$/;
@@ -20,6 +19,30 @@ const SELF = /^scripts\/check-stray-names(?:\.test)?\.mjs$/;
 const SUPPLIER =
   "the repository does not name a client's suppliers (the owner's decision of 2026-11-22, kept " +
   "on 2026-11-24 with no named connector, ADR 0921)";
+
+/**
+ * Where the names stage 81 step 1 retired may stay (ADR 1002: what is deployed is the host): the
+ * records of what was decided (ADRs, stage specs, the roadmap and the handoff), the generated docs
+ * that copy them, and the few places that still read an old flag or variable for one release.
+ */
+export const HOST_RENAME_ALLOW = [
+  /^docs\/adr\//,
+  /^docs\/stages\//,
+  /^docs\/roadmap\.md$/,
+  /^docs\/handoff\.md$/,
+  /^apps\/docs\/src\/content\//,
+  /^apps\/docs\/public\/llms\.txt$/,
+  // The old flag and variable, read for one release with a warning, and their tests.
+  /^packages\/create-composable-os\/src\/main\.ts$/,
+  /^packages\/create-composable-os\/test\/cli\.test\.ts$/,
+  /^packages\/client-gen\/src\/node\/cli\.ts$/,
+  /^packages\/product\/src\/node\.ts$/,
+  /^packages\/product\/test\/product\.test\.ts$/,
+  /^scripts\/release\/build-release\.ts$/,
+  /^scripts\/release\/test\/hosted-product\.test\.ts$/,
+];
+
+const HOST = "what is deployed is the host (stage 81 step 1, ADR 1002)";
 
 /**
  * A rule with its own `allow` uses it in place of ALLOW: a client's suppliers are kept out of
@@ -69,6 +92,48 @@ export const RULES = [
     instead: "the views are rec_<object> (packages/sdk/src/renamed.ts has the mapping)",
   },
   {
+    name: "the host definition's old type",
+    pattern: /(?<!Client)ProductDefinition\b/,
+    instead: `${HOST}: it is HostDefinition (a client repository's is still ClientProductDefinition)`,
+    allow: [...HOST_RENAME_ALLOW, SELF],
+  },
+  {
+    name: "the host definition's old function",
+    pattern: /(?<![A-Za-z])defineProduct\b/,
+    instead: `${HOST}: it is defineHost (a client repository's is still defineClientProduct)`,
+    allow: [...HOST_RENAME_ALLOW, SELF],
+  },
+  {
+    name: "the hosts' old package",
+    pattern: /@composable-os\/products\b/,
+    instead: `${HOST}: it is @composable-os/hosts (and hosts/active)`,
+    allow: [...HOST_RENAME_ALLOW, SELF],
+  },
+  {
+    name: "the hosts' old folder",
+    pattern: /(?<![\w-])products\/(?:(?:active|index\.ts|crm|composable)\b|<id>|<product>)/,
+    instead: `${HOST}: hosts/<id>/host.ts, hosts/index.ts, hosts/active.ts`,
+    allow: [...HOST_RENAME_ALLOW, SELF],
+  },
+  {
+    name: "the hosts' old constants",
+    pattern: /\b(?:DEFAULT|HOSTED)_PRODUCT\b/,
+    instead: `${HOST}: DEFAULT_HOST and FLEET_HOST`,
+    allow: [...HOST_RENAME_ALLOW, SELF],
+  },
+  {
+    name: "the build's old variable",
+    pattern: /\bCOS_PRODUCT(?![_A-Z])/,
+    instead: `${HOST}: a build picks its host with COS_HOST`,
+    allow: [...HOST_RENAME_ALLOW, SELF],
+  },
+  {
+    name: "the installer's old flag",
+    pattern: /(?<![\w-])--products?(?:-file)?(?![\w-])/,
+    instead: `${HOST}: --host, --host-file and build-release.ts --hosts`,
+    allow: [...HOST_RENAME_ALLOW, SELF],
+  },
+  {
     name: "a client's booking system",
     pattern: /mind\s?body/i,
     instead: `${SUPPLIER}: say "its current booking system"`,
@@ -110,8 +175,8 @@ export const ALLOW = [
   SELF,
 ];
 
-/** Never read: a product's own definition and apps, and files that are not ours to rename. */
-const SKIP = [/^products\//, /^pnpm-lock\.yaml$/, /(^|\/)worker-configuration\.d\.ts$/];
+/** Never read: a host's own definition and apps, and files that are not ours to rename. */
+const SKIP = [/^hosts\//, /^pnpm-lock\.yaml$/, /(^|\/)worker-configuration\.d\.ts$/];
 
 const BINARY =
   /\.(png|jpe?g|gif|webp|avif|ico|icns|woff2?|ttf|otf|pdf|zip|gz|tgz|wasm|bin|mp3|mp4|wav|webm)$/i;
@@ -161,7 +226,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (problems.length) {
     console.error(problems.join("\n"));
     console.error(
-      `\n${problems.length} stray name(s). Product names come from products/<id>/product.ts; ` +
+      `\n${problems.length} stray name(s). Host names come from hosts/<id>/host.ts; ` +
         "see scripts/check-stray-names.mjs for the rules and the files allowed to keep old names.",
     );
     process.exitCode = 1;

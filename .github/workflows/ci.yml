@@ -279,8 +279,8 @@ jobs:
         with:
           name: playwright-report-control
           path: |
-            products/crm/apps/control/playwright-report
-            products/crm/apps/control/test-results
+            hosts/crm/apps/control/playwright-report
+            hosts/crm/apps/control/test-results
           retention-days: 7
 
   # The required check: passes only if every shard and the control plane passed (a failed,

@@ -7,7 +7,7 @@
 //    client code and never run in the host), so it goes through the same transpile → check →
 //    sandbox path as runtime extensions. There is no static fast path. A release carries them all
 //    so a client product can turn any of them on at deploy (COS_PACKS); the packs the build's
-//    product lists (COS_PRODUCT's, else the default product) are PRODUCT_PACKS, what COS_PACKS
+//    product lists (COS_HOST's, else the default product) are PRODUCT_PACKS, what COS_PACKS
 //    "*" installs, so the release product's own deployments install what they always did.
 // 3. The declarations for the in-Worker type check of extension source (sdk-types.ts).
 // 4. The TypeScript compiler as an ES module (typescript.js), and the type checker's Dynamic Worker
@@ -25,13 +25,13 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 import ts from "typescript";
+import { DEFAULT_HOST } from "../../../hosts/index.ts";
 import {
   buildSdkTypes,
   sdkBundleOptions,
 } from "../../../packages/extension-check/src/sdk-artifacts.ts";
-import { loadProduct } from "../../../packages/product/src/node.ts";
+import { chosenHost, loadHost } from "../../../packages/product/src/node.ts";
 import { releasePacks } from "../../../packages/product/src/packs.ts";
-import { DEFAULT_PRODUCT } from "../../../products/index.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..", "..", "..");
@@ -40,7 +40,7 @@ const out = join(here, "..", "src", "generated");
 const sdk = await build(sdkBundleOptions(join(root, "packages", "sdk", "src", "index.ts")));
 const sdkSource = sdk.outputFiles[0].text;
 
-const product = await loadProduct(process.env.COS_PRODUCT?.trim() || DEFAULT_PRODUCT);
+const product = await loadHost(chosenHost() || DEFAULT_HOST);
 const shipped = releasePacks(root);
 for (const id of product.packs) {
   if (!shipped.some((p) => p.id === id))

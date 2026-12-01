@@ -1,10 +1,10 @@
 // A product (ADR 0400): a named composition on the platform. Its definition holds names only, and
 // is the one place a name that depends on the product is written. Packages never write one: the
 // release build, the deploy engine, the installer, the self-updater and the UI read them from the
-// definition (products/<id>/product.ts).
+// definition (hosts/<id>/host.ts).
 
-export interface ProductDefinition {
-  /** Names the product in release manifests, release files and `--product`. Lowercase. */
+export interface HostDefinition {
+  /** Names the product in release manifests, release files and `--host`. Lowercase. */
   id: string;
   /** The product's name as people read it. */
   label: string;
@@ -70,7 +70,7 @@ export function isLocationHint(value: unknown): value is LocationHint {
 }
 
 /** Checks a definition and returns it. Throws on the first name a Cloudflare account would refuse. */
-export function defineProduct(definition: ProductDefinition): ProductDefinition {
+export function defineHost(definition: HostDefinition): HostDefinition {
   const fail = (what: string): never => {
     throw new Error(`product ${JSON.stringify(definition.id)}: ${what}`);
   };
@@ -195,7 +195,7 @@ export interface ClientProductDefinition {
    * The host's names, when they are not the ones derived from `id` (`clientNames`). With
    * environments, these are the live environment's (the one that keeps `<id>-app`).
    */
-  names?: Partial<ProductDefinition["names"]>;
+  names?: Partial<HostDefinition["names"]>;
   /**
    * The deployments of this product, by name (ADR 0450): at least one, usually `staging` and
    * `live`. Each is its own host (its own Workers, database, deployment state and secrets) with
@@ -247,7 +247,7 @@ export interface ClientEnvironment {
     app?: MobileAppOverride;
   };
   /** The host's names here, when they are not the derived ones. */
-  names?: Partial<ProductDefinition["names"]>;
+  names?: Partial<HostDefinition["names"]>;
   /** The location hint here, over the product's (ADR 0580); `"none"` for no hint. */
   location?: LocationHint | "none";
 }
@@ -525,7 +525,7 @@ export function environmentNames(product: ClientProductDefinition): string[] {
 export function clientNames(
   product: ClientProductDefinition,
   environment?: string,
-): ProductDefinition["names"] {
+): HostDefinition["names"] {
   if (environment === undefined || environment === LIVE_ENVIRONMENT) {
     return {
       app: `${product.id}-app`,
@@ -572,8 +572,8 @@ export function clientWeb(
  * state's `workerNames` and `resourceNames` hold (ADR 0193).
  */
 export function clientNameMaps(
-  release: ProductDefinition,
-  client: ProductDefinition["names"],
+  release: HostDefinition,
+  client: HostDefinition["names"],
   manifest: { workers: { name: string }[]; resources: { name: string; type?: string }[] },
 ): { workers: Record<string, string>; resources: Record<string, string> } {
   const rename = (name: string): string => {
@@ -635,7 +635,7 @@ export function setClientLabelSource(source: (() => string | null | undefined) |
  * client's label is read from the scope the code runs in, and outside every client's scope it is
  * the deployment's.
  */
-export function productName(product: Pick<ProductDefinition, "strings">): string {
+export function productName(product: Pick<HostDefinition, "strings">): string {
   const own = clientLabel?.();
   if (typeof own === "string" && own.trim()) return own.trim();
   return deployedLabel ?? product.strings.name;
@@ -766,7 +766,7 @@ export const LOCAL_PREFIX = "cos";
  * The name a Worker or resource has in a deployment of `product`, from the name a package gives
  * it. Names that do not start with the platform's prefix are left alone.
  */
-export function deployedName(product: ProductDefinition, localName: string): string {
+export function deployedName(product: HostDefinition, localName: string): string {
   if (localName === LOCAL_PREFIX) return product.names.database;
   if (!localName.startsWith(`${LOCAL_PREFIX}-`)) return localName;
   const rest = localName.slice(LOCAL_PREFIX.length + 1);
@@ -779,7 +779,7 @@ export function deployedName(product: ProductDefinition, localName: string): str
 }
 
 /** `deployedName` over a comma-separated list of names (a var that lists Workers). */
-export function deployedNameList(product: ProductDefinition, list: string): string {
+export function deployedNameList(product: HostDefinition, list: string): string {
   return list
     .split(",")
     .map((name) => deployedName(product, name.trim()))

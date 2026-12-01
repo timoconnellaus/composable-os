@@ -4,8 +4,8 @@ packages:
   - packs/*
   - templates/client/apps/*
   - blocks
-  - products
-  - products/*/apps/*
+  - hosts
+  - hosts/*/apps/*
   - evals/*
   - scripts/release
 
