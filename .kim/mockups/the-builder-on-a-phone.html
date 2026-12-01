@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The builder on a phone</title>
+<style>
+  :root { --ink:#16181d; --mute:#6b7280; --line:#e5e7eb; --bg:#f6f7f9; --card:#fff; --accent:#1f6f4a; --accent-soft:#eef5f1; --draft:#7c3aed; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--card); min-height:100vh; display:flex; flex-direction:column; }
+  .bar { display:flex; align-items:center; gap:8px; padding:12px 16px; border-bottom:1px solid var(--line); }
+  .bar b { flex:1; }
+  .pill { font-size:12px; padding:2px 8px; border-radius:999px; background:#f3e8ff; color:var(--draft); font-weight:600; }
+  .btn { font:inherit; font-size:14px; border:1px solid var(--line); background:var(--card); padding:6px 12px; border-radius:8px; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  .tabs { display:flex; margin:10px 16px 0; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .tabs span { flex:1; text-align:center; padding:8px; }
+  .tabs span.on { background:var(--accent-soft); color:var(--accent); font-weight:600; }
+  .msgs { flex:1; padding:16px; display:flex; flex-direction:column; gap:12px; }
+  .me { align-self:flex-end; background:var(--accent); color:#fff; padding:8px 12px; border-radius:12px 12px 2px 12px; max-width:85%; }
+  .steps { border:1px solid var(--line); border-radius:10px; overflow:hidden; font-size:14px; margin-bottom:6px; }
+  .steps div { padding:8px 10px; border-top:1px solid var(--line); }
+  .steps div:first-child { border-top:0; }
+  .ok { color:var(--accent); font-weight:700; }
+  .see { color:var(--accent); font-weight:600; }
+  .compose { padding:12px 16px 20px; border-top:1px solid var(--line); display:flex; gap:8px; }
+  .compose .box { flex:1; border:1px solid var(--line); border-radius:20px; padding:9px 14px; color:var(--mute); }
+</style>
+</head>
+<body>
+<div class="bar" data-name="top bar"><b>Build</b><span class="pill">4 changes</span><button class="btn primary" data-name="publish">Publish</button></div>
+<div class="tabs" data-name="chat or preview"><span class="on">Chat</span><span>Preview</span></div>
+<div class="msgs" data-name="chat">
+  <div class="me">Add an "On hold" status to projects</div>
+  <div>
+    <div class="steps">
+      <div><span class="ok">✓</span> Project status: added On hold</div>
+      <div><span class="ok">✓</span> Board: On hold column</div>
+      <div><span class="ok">✓</span> Checks passed</div>
+    </div>
+    Done. <span class="see" data-name="see it">See it in the preview →</span>
+  </div>
+</div>
+<div class="compose" data-name="message box"><div class="box">Describe what you want…</div><button class="btn">🎤</button></div>
+</body>
+</html>

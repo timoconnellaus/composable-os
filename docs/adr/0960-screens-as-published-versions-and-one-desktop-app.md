@@ -127,3 +127,10 @@ in a sandbox" in the note above: there is no build service.
   start, where the note above kept it out.
 - **A block that brings its own page,** if one is ever allowed, is code in the app, and the rule
   applies to it.
+
+## Amendment, 2026-12-02 (ADR 1090, the builder)
+- **The builder's preview runs on a copy of the business's data,** not on live data, and not in a
+  staging environment: a draft that adds a record, changes a price or adds an automation is tried
+  on a second database filled from live for the draft (stage 87, Part C), and thrown away at
+  Publish. "A preview runs on the client's live data" still holds for a screen version previewed
+  outside the builder.

@@ -80,3 +80,18 @@ The owner wants three cases (2026-12-01):
   packs), made with a dry run that proves nothing it sees changes.
 - A bespoke client on the shared host needs a delivery path through the fleet workflow, which is
   not built (stage 66 step 8 left it out).
+
+## Amendment, 2026-12-02 (ADR 1090, the builder)
+- **Decision 5 gains a self-serve form; decision 6 too.** A business on the shared host may make a
+  product of its own in the builder (stage 87): it starts from a product (or from `blank`), and its
+  first change to the menu or the words makes its own product, a copy of that product at that
+  moment, which follows nothing after. It is data in the `Product` shape, checked by
+  `checkProduct`, stored as published versions in the client's own database, and published by a
+  person. A bespoke product in a client's repository (decision 5 as written) stays the way for a
+  client with its own code and repository.
+- **The registry is not written.** The host reads a client's product and packs from the registry
+  and the client's published build together; a business's added packs are within what the host's
+  release offers. Additions still only add, and a pack its own product stops listing is retired
+  (decision 7).
+- **Starting a product** (CRM, Gym, Nothing) is offered only while a business has published
+  nothing; the operator makes invited businesses on `blank`, people and organisations only.
