@@ -23,9 +23,9 @@ made by hand may be backed by a tool, in the combined batch); stages
 `apps/app/src/routes/_app/settings/business.$place.tsx`, `scripts/check-shared-parts.mjs`,
 `packs/shop/`.
 
-Status: **proposed (from the owner's interview of 2026-12-02).** ADR 1080 holds his decisions and
-is not reopened here. This spec turns them into parts and steps. Nothing is built until he agrees
-it and his questions at the end are answered.
+Status: **spec agreed (owner, 2026-12-02).** ADR 1080 holds his decisions and is not reopened
+here. This spec turns them into parts and steps. He answered its three questions the same day,
+each as recommended, which agrees it. Build may start.
 
 ## Goal
 
@@ -919,13 +919,10 @@ Proposed (from the owner's interview of 2026-12-02). Each build step changes its
 
 ## Questions for the owner
 
-1. **Where does Equipment go?** ADR 1080 names no slice for it, and Gym and Team each have five
-   places already. Recommended: Gym. Faults go on Gym's home and on Today as a queue, and the
-   equipment list goes in Gym settings. The other choice is Team, where staff fix things.
-2. **One word for everyone who trains?** The gym's glossary needs one term for a person who
-   trains. Recommended: "member" for everyone, so a personal-training client is a member with a
-   program. The other choice is "client" for people on a coach's own program and "member" for the
-   rest, which makes two terms in every screen that shows both.
-3. **Should "Mark sent" email the buyer?** Today it changes the state, and the buyer sees it and
-   the tracking number in their account. Recommended: yes, a short email with the courier and
-   tracking number, from the Shop's message file. The other choice is to leave it as it is.
+Answered by the owner on 2026-12-02, each as recommended:
+
+1. **Equipment goes in Gym.** Faults go on Gym's home and on Today as a queue, and the equipment
+   list goes in Gym settings.
+2. **"Member" for everyone who trains.** A personal-training client is a member with a program.
+3. **"Mark sent" emails the buyer** a short email with the courier and tracking number, from the
+   Shop's message file.
