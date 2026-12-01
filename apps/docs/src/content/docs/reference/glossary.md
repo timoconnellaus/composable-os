@@ -1928,6 +1928,49 @@ registry by `cos client generate` into two entry points, `customer.ts` and `staf
 `@composable-os/client` runtime. Usable in TanStack Start, a Worker and React Native (stage 23,
 ADRs 0403, 0418).
 
+### Live update
+
+(stage 83 step 1: ADRs 1030, 1031)
+
+A screen kept current without polling: after a commit the client's **live room** tells every
+socket that read something the commit changed "changed", with a number and nothing else, and the
+app reads again through the same operation, which checks everything again. No data travels on the
+socket. A dropped socket reconnects with backoff and reads everything again; a screen marked live
+polls every 15 seconds while its socket has been down 30.
+_Avoid_: push (a notification to a closed app, stage 30), realtime sync, subscription
+
+### Topic
+
+(stage 83 step 1: ADR 1030)
+
+What a socket listens to: an object's declared live field and a value,
+`programs.session.person=<id>`. The object declares its live fields (`live: ["person"]`, a
+relation to one record or a user field; a shipped pack only); the host announces a commit's topics
+from the records it changed, the value before and after both. A read grants one only by naming it
+(`ctx.live.watch` in an operation or tool declaring `live: true`).
+_Avoid_: channel, subscription key
+
+### Live ticket
+
+(stage 83 step 1: ADR 1030)
+
+What a live read answers beside its data (`live: { ticket, expiresAt }`): the client, the caller
+(and their session where known), the topics the read named and an expiry 10 minutes away, signed
+with a key derived per client. A socket's first message must be one; a re-read renews it. Lapsed,
+or its caller signed out, deactivated or revoked, the socket closes at its next message.
+_Avoid_: token (a sign-in's), subscription
+
+### Live room
+
+(stage 83 step 1: ADR 1030)
+
+The one Durable Object per client (`LiveRoom`, named `live` in the client's namer) holding the
+hibernatable sockets of everyone watching that client's records, at `/api/v1/live` and the desk
+origin's `/live`. It keeps each socket's topics, numbered in the order its tickets named them, and
+sends `{"changed":[n,…]}`, coalesced over 250 ms. A commit in cos-app tells it directly; one in
+cos-runner comes back with a tool's answer or on cos-routine-delivery (ADR 1031).
+_Avoid_: channel, hub (the client package's side, which keeps one socket per host)
+
 ### API contract
 
 What a client may call over the HTTP surface, per audience: each operation's kind, risk, JSON
