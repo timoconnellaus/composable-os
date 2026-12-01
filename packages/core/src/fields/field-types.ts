@@ -11,6 +11,7 @@ import {
   validateDocument,
 } from "@composable-os/sdk";
 import { z } from "zod";
+import { isCountryCode } from "./places.ts";
 import type { FieldType } from "./types.ts";
 
 export type WidgetKind =
@@ -34,7 +35,9 @@ export type WidgetKind =
   | "richText"
   | "image"
   | "video"
-  | "checklist";
+  | "checklist"
+  | "timezone"
+  | "country";
 
 /** The storage value of a field: what goes into its column. */
 export type StoredValue = string | number | null;
@@ -243,12 +246,21 @@ const documentType: FieldTypeSpec = {
 };
 
 export const FIELD_TYPE_REGISTRY: Record<FieldTypeName, FieldTypeSpec> = {
-  // A time zone (ADR 0460): text, but only a name from the runtime's list of zones.
+  // A time zone (ADR 0460): text, but only a name from the runtime's list of zones, picked from
+  // that list in the admin (ADR 0460, amended 2026-12-01).
   timezone: textType(
     64,
     "text",
-    "text",
+    "timezone",
     z.string().refine(isTimeZoneName, "Not a time zone: use an IANA name such as Asia/Bangkok"),
+  ),
+  // A country (ADR 0023, amended 2026-12-01): its ISO 3166-1 alpha-2 code in capitals, picked by
+  // its name in the admin.
+  country: textType(
+    2,
+    "country",
+    "country",
+    z.string().refine(isCountryCode, "Not a country: use its two-letter ISO code, such as AU"),
   ),
   text: textType(1000, "text", "text"),
   longText: textType(100_000, "textarea", "textarea"),

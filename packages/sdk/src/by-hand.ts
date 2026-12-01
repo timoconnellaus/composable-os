@@ -59,7 +59,11 @@ export function checkObjectByHand(
   const form = object.byHand;
   if (!form) return;
   const at = `objects.${name}.byHand`;
-  const never = fieldsNeverAsked(object);
+  const all = fieldsNeverAsked(object);
+  // A tool fills what the host keeps or a move fills (ADR 1052): a form it backs may ask them.
+  const never = form.tool
+    ? new Map([...all].filter(([, why]) => !/^(it is read-only|the move to)/.test(why)))
+    : all;
   const asked = new Set<string>();
   form.fields.forEach((field, i) => {
     if (!object.fields[field]) {
@@ -86,7 +90,12 @@ export function checkObjectByHand(
       contract(path, `"${String(value)}" is not one of ${field}'s options`);
     }
   }
+  if (form.tool) {
+    checkByHandTool(m, at, form, asked, contract);
+    if (Object.keys(set).length) contract(`${at}.set`, "A form a tool backs sets nothing itself");
+  }
   for (const [field, spec] of Object.entries(object.fields)) {
+    if (form.tool) break;
     if (
       spec.required &&
       !asked.has(field) &&
@@ -100,11 +109,26 @@ export function checkObjectByHand(
       );
     }
   }
-  for (const field of object.states?.create?.requires ?? []) {
+  // A region or postcode is of the country beside it (ADR 0023, note of 2026-12-01): a form that
+  // asks one asks its country too, so the person picks the state from the right list and the
+  // postcode is checked against the right format before they save.
+  for (const field of asked) {
+    const spec = object.fields[field];
+    const country = spec?.countryField;
+    if ((spec?.format === "region" || spec?.format === "postcode") && country) {
+      if (!asked.has(country)) {
+        contract(
+          `${at}.fields`,
+          `"${field}" is a ${spec.format} of "${country}": ask "${country}" too`,
+        );
+      }
+    }
+  }
+  for (const field of form.tool ? [] : (object.states?.create?.requires ?? [])) {
     if (!asked.has(field))
       contract(`${at}.fields`, `"${field}" must be given on every create: ask it`);
   }
-  (object.requireOneOf ?? []).forEach((group, i) => {
+  (form.tool ? [] : (object.requireOneOf ?? [])).forEach((group, i) => {
     if (!group.some((field) => asked.has(field))) {
       contract(`${at}.fields`, `ask one of ${group.join(", ")} (requireOneOf ${i})`);
     }
@@ -130,5 +154,43 @@ export function checkObjectByHand(
       if (!target.fields[theirs]) contract(path, `"${theirs}" is not a field of ${relation.to}`);
       if (!asked.has(ours)) contract(path, `"${ours}" is not a field the form asks`);
     }
+  }
+}
+
+/** A form backed by a tool (ADR 1052): the tool is this extension's, and each field asked maps to its input. */
+function checkByHandTool(
+  m: ExtensionManifest,
+  at: string,
+  form: NonNullable<ObjectManifest["byHand"]>,
+  asked: ReadonlySet<string>,
+  contract: (path: string, message: string) => void,
+): void {
+  const tool = form.tool;
+  if (!tool) return;
+  const declared = m.tools[tool.name];
+  if (!declared) {
+    contract(`${at}.tool.name`, `"${tool.name}" is not one of this extension's tools`);
+    return;
+  }
+  const schema = declared.inputSchema as {
+    properties?: Record<string, unknown>;
+    required?: string[];
+  };
+  const inputs = new Set(Object.keys(schema.properties ?? {}));
+  for (const field of asked) {
+    if (!(field in tool.input))
+      contract(`${at}.tool.input`, `"${field}" is asked: map it to an input of ${tool.name}`);
+  }
+  const mapped = new Set<string>();
+  for (const [field, input] of Object.entries(tool.input)) {
+    if (!asked.has(field))
+      contract(`${at}.tool.input.${field}`, `"${field}" is not a field the form asks`);
+    if (!inputs.has(input))
+      contract(`${at}.tool.input.${field}`, `"${input}" is not an input of ${tool.name}`);
+    mapped.add(input);
+  }
+  for (const input of schema.required ?? []) {
+    if (!mapped.has(input))
+      contract(`${at}.tool.input`, `${tool.name} needs "${input}": ask a field for it`);
   }
 }

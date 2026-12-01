@@ -10,6 +10,8 @@
 //                            tools (`x.<pack>.<tool>`), called as the enrolled device; the
 //                            pipeline resolves it from its credential and refuses anything its
 //                            device role does not hold
+//   GET  /live               a screen's live socket (stage 83, ADR 1030): its first message is a
+//                            ticket a device's live read answered with
 //
 // and the build's static files (answered before the Worker runs). Everything else is not found
 // here: no admin page, server function, HTTP surface, MCP or sign-in. The staff origin serves none
@@ -41,6 +43,7 @@ import {
   ForbiddenError,
   type HttpReply,
   invokeByName,
+  liveRead,
   OperationError,
   type PublicPrincipal,
   RateLimitedError,
@@ -50,6 +53,7 @@ import {
 } from "@composable-os/core";
 import { createCrmDb } from "@composable-os/db";
 import { type DeskEnv, deskOrigin } from "../desk.ts";
+import { DESK_LIVE_PATH, type LiveEnv, liveSignerFor, liveSocket } from "../live/index.ts";
 import { type SupportEnv, supportPrincipal } from "../support.ts";
 import { type ApiEnv, connectionAddress, outsideContext } from "./api.ts";
 
@@ -103,7 +107,7 @@ export const DESK_HEADERS: Readonly<Record<string, string>> = Object.freeze({
   "permissions-policy": "camera=(), microphone=(), geolocation=()",
 });
 
-export type DeskHandlerEnv = ApiEnv & DeskEnv & IdentityEnv & SupportEnv;
+export type DeskHandlerEnv = ApiEnv & DeskEnv & IdentityEnv & SupportEnv & LiveEnv;
 
 function cookies(request: Request): Map<string, string> {
   const out = new Map<string, string>();
@@ -171,6 +175,9 @@ export async function handleDesk(
     }
     return withDeskHeaders(await page(request));
   }
+  // A screen's live socket (stage 83, ADR 1030): its first message is a ticket a device's read
+  // gave it, checked by the client's live room; no cookie is read here.
+  if (url.pathname === DESK_LIVE_PATH) return liveSocket(request, env, "desk");
   const call = /^\/api\/desk\/([a-z][a-zA-Z0-9.]*)$/.exec(url.pathname)?.[1];
   const deviceCall = Boolean(call && DEVICE_CALL_RE.test(call));
   if (!call || (!DESK_CALLS.has(call) && !deviceCall)) {
@@ -235,11 +242,16 @@ export async function handleDesk(
     };
     // A device's call is made as the enrolled device: the pipeline reads which from the
     // credential and holds it to its device role (ADR 0781).
+    // A device's live read answers a ticket for its socket (ADR 1030).
+    const live = deviceCall ? liveRead() : undefined;
     const data = await invokeByName(
       call,
       input,
-      deviceCall ? { ...ctx, principal: DEVICE, desk } : { ...ctx, desk },
+      deviceCall ? { ...ctx, principal: DEVICE, desk, live } : { ...ctx, desk },
     );
+    const signer = live?.caller && live.topics.size ? liveSignerFor(env) : undefined;
+    const ticket =
+      signer && live?.caller ? await signer.sign(live.caller, [...live.topics]) : undefined;
     // The cookies go only with an answer that succeeded.
     const set: string[] = [];
     if (issued.credential !== undefined) {
@@ -247,7 +259,7 @@ export async function handleDesk(
     }
     if (issued.token !== undefined)
       set.push(setCookie(SESSION_COOKIE, issued.token, SESSION_MAX_AGE));
-    return reply(dataReply(data), set);
+    return reply(dataReply(data, ticket), set);
   } catch (error) {
     // A session the host ended (or a device it revoked) clears the token on the tablet too.
     const typed = error instanceof OperationError ? error : null;

@@ -215,6 +215,9 @@ const HANDLED_KEYS = new Set([
   "main",
   "build",
   "rules",
+  // Build-time, like `rules`: the modules it finds are in the dry-run output, which the release
+  // carries whole (build-release.ts reads it recursively). cos-runner's sucrase.js (ADR 0043).
+  "find_additional_modules",
   "compatibility_date",
   "compatibility_flags",
   "observability",

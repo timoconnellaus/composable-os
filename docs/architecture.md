@@ -90,6 +90,18 @@ gatekeepers.
   update that would break a runtime extension; history and bookmarks in `core_update_runs`.
 - **Setup wizard** ([ADR 0167](adr/0167-first-run-setup-wizard.md)): `/setup` on the first admin
   visit; `setup.*` and `sample.*` operations.
+- **Demo data** (`packages/demo-data`, `packages/core/src/operations/demo.ts`): a dataset (the demo
+  gym, key `gym`) is a list of steps, each an operation and its input, generated from a seed and
+  the day it is loaded, with references to what earlier steps made. `demo.step` runs a budget of
+  them through the pipeline as the admin who pressed Load (Settings → Your business → General),
+  keeping what each made in `core_demo_records` (migration 1670), so a re-run makes nothing twice
+  and `demo.clear` removes exactly those (people first: erasing a person takes their bookings and
+  passes with them). History runs at a **carried clock** ([ADR 1060](adr/1060-a-clock-an-invocation-carries-into-a-tool-run.md),
+  `carried-clock.ts`): a past instant carried into every nested call and tool run, honoured only on
+  a host known not to be live (a `staging:` client, or `COS_TEST_ENVIRONMENT` in local
+  development), set by the demo job only, and recorded beside the real time on every audit row.
+  Refused on a live client; asks for confirmation on a client holding more than 20 people. The
+  paid parts (memberships, orders, tickets, shipments) and the inbox are not made yet.
 - **No telemetry** ([ADR 0166](adr/0166-no-telemetry.md)). Real-account CI:
   [ADR 0168](adr/0168-real-account-install-test.md).
 
@@ -159,19 +171,23 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
   for a client leaving to its own account. Each records its progress in `registry_operations`.
   For a client's first day (stage 66 step 9, ADR 0618 "The first client's day one"): `cos client
   setting` changes a fixed list of a running client's settings over the registry alone (each value
-  checked; `COS_PACKS` only wider, the host installing a new pack at the next request); `cos
+  checked; `COS_ADDITIONS` only wider, the host installing a new pack at the next request); `cos
   client add --admin` and `cos client first-admin` name the client's first admin, whose setup link
   (`/sign-in#first-admin=<token>`, the token made offline by the owner, `cos client
   first-admin-token`, and only its SHA-256 given to the registry command and kept in
   `COS_FIRST_ADMIN`) is the only way its first account is made on a host
   of many clients (Better Auth's user-create hook); `cos fleet install --stream-…` keeps the
   operator's Stream account with the deployment (ids in its state, token and key the app
-  Worker's secrets, kept by every upgrade); `--label` sets
-  the client's `COS_PRODUCT_LABEL`, which `productName` reads from the client scope the code runs
-  in, so the client's screens and mail name its product. A client's `COS_PRESET` (stage 79 step
-  4) is carried on its scope the same way and read by `currentProduct` (packages/core/src/preset.ts):
-  each client's menu follows its own preset; a single-client deployment's follows its
-  `COS_PRESET` var, else its product's `preset`.
+  Worker's secrets, kept by every upgrade); `--name` sets
+  the client's `COS_CLIENT_NAME` (was `COS_PRODUCT_LABEL`, migration 1590), which `productName`
+  reads from the client scope the code runs in, so the client's screens and mail name it. A
+  client's product (`COS_PRODUCT`, stage 81 step 3; required at `cos client add --product`) is
+  carried on its scope the same way and read by `currentProduct` (packages/core/src/product.ts):
+  each client's menu follows its own product, and its environment derives `COS_PACKS` from the
+  product's packs and its `COS_ADDITIONS` (`clientPacks`, packages/db/src/registry.ts). A client
+  added before stage 81 keeps its `COS_PACKS` and `COS_PRESET` rows until step 5 moves it; a
+  single-client deployment's menu follows its `COS_PRODUCT` var (`COS_PRESET` still read), else
+  its product's `preset`.
   A fleet is installed as the **hosted product** (`hosts/composable/host.ts`, the owner's
   decision of 2026-11-27), not the CRM: `cos fleet install --host composable` takes that
   product's bundle (`composable-os-composable-<version>.tar.gz`) from a published, attested
@@ -444,7 +460,8 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   creates declared `indexes` (partial, live rows) and inserts `seed` records once.
 - **UI**: generic list and record pages at `/x/<ext>.<object>` (with CSV import and export),
   a New button only for an object that declares `byHand` (its words, the few fields asked, a
-  relation narrowed by another field; ADR 1050), an edit form whose state field offers only the
+  relation narrowed by another field, made by `record.create` or the pack's tool the form names;
+  ADRs 1050, 1052), an edit form whose state field offers only the
   moves staff make from where the record is, only the view types its object declares (a board
   by its state, stage or a `board` field, a calendar by its declared `calendar` date, a gallery by
   an image field; ADR 1051), field widgets for every type (a select or multi-select shows up to seven options whole and
@@ -465,9 +482,16 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   guide](guides/presets.md) says how one is written and chosen. `checkProduct` holds a product to
   every pack the release carries: its menu names only packs it lists, every listed pack's
   requirements are listed, and every screen and list of a listed pack is held or left to search,
-  so a pack that adds a screen fails CI until each product listing it says where it goes. The
-  package's tests run it. A client picks its product with the client setting `COS_PRESET` (stage
-  79 step 4, until stage 81 step 3; `currentProduct` in core reads it per request).
+  so a pack that adds a screen fails CI until each product listing it says where it goes. A
+  pack a product drops moves to its `retired` (stage 81 step 4): the client's environment carries
+  them as `COS_RETIRED_PACKS` (`clientRetiredPacks`, never a registry row), cos-runner's shipped
+  list marks each `retired`, and the boot's install updates one where the client has it and
+  installs it nowhere else (outcome `retired`; `extension.list` never offers it).
+  `checkHistory` holds each product to `products/released.json`, every pack it has listed, so
+  no pack leaves unmarked. A release's client kit carries `products.json` (each product's packs
+  and retired packs), and `cos fleet upgrade` refuses, before it pauses anyone, a release that
+  lacks a client's product or one of its additions. The package's tests run it. A client runs a product by the client setting `COS_PRODUCT` (stage 81
+  step 3; `currentProduct` in core reads it per request).
 - **`places.mine`** (stage 79 step 5; `packages/core/src/operations/places.ts`, the arranging in
   `packages/core/src/places.ts`): the caller's menu, the one answer the sidebar, a place's tab
   strip, search, Settings → Your business and the fixed-role shell render. Places in the preset's
@@ -1540,6 +1564,47 @@ As built (stage 23; ADRs [0415](adr/0415-the-http-surface-as-built.md),
   served by cos-app; codes go out through the email connection `customer.settings` names, sent by
   the host as the system user.
 
+#### Live updates (stage 83 step 1)
+
+[ADR 1030](adr/1030-live-updates-screens-and-the-live-session.md) decides them;
+[ADR 1031](adr/1031-live-updates-as-built.md) records how they were built. The socket says
+"changed" and nothing else; every screen reads again through the same operation.
+
+- **Topics.** An object declares its live fields (`live: ["person"]`, a relation to one record or
+  a user field; `cos ext check` and install refuse a runtime extension's). A topic is
+  `<object>.<field>=<value>` (`packages/core/src/live/topics.ts`). After every commit the
+  pipeline puts the changed records' topics, before and after values both, in the post-commit
+  event (`CommitEvent.topics`); restricted changes and test mode give none.
+- **Reads grant them.** An operation or a pack's read tool declaring `live: true` names what it
+  read with `ctx.live.watch(object, field, value)`, refused unless the object declares the field.
+  A tool's watches come back from its run in cos-runner with its answer and are checked by the
+  tool's operation. The HTTP surface and the desk origin's device calls answer a live read with
+  `live: { ticket, expiresAt }` beside `data` (additive, ADR 0417; the contract marks the
+  operation `live: true`): the client, the caller and their session where known, the topics and
+  an expiry 10 minutes away, HMAC-signed with a key derived by HKDF from the client's staff auth
+  secret (`live/ticket.ts`), so it is useless at another client's room.
+- **The room.** `LiveRoom` (`apps/app/src/server/live/room.ts`), one per client: `LIVE_ROOM`,
+  named `live` inside the client's namer (`keepObjectsApart`), its own migration tag (v4). It
+  takes hibernatable sockets at `GET /api/v1/live` (any origin the surface allows) and the desk
+  origin's `GET /live`, answers `ping` without waking, closes a socket with no ticket within 5
+  seconds, numbers each socket's topics in its own SQLite in the order its tickets name them, and
+  after a commit sends `{"changed":[n,…]}` to the sockets holding one, coalesced over 250 ms. Before
+  each message it reads whether the caller still stands (`liveCallerStands`: the device not
+  revoked, the account active, a native or customer session not signed out) and that the
+  topic's ticket has not lapsed, and closes the socket if not.
+- **How a commit reaches it.** In cos-app, the post-commit hook (`liveCommitHook`, beside the
+  embedding drain) calls the room after the answer (`waitUntil`). cos-runner cannot bind to it (a
+  binding cycle): a tool's run returns what its calls committed with its answer, and the operation
+  that ran it announces them with its own commit; an automation's step or a Code Mode script sends
+  one `{ kind: "live", topics }` message on cos-routine-delivery, which cos-app's consumer passes
+  to the room (ADR 1031).
+- **The client.** `@composable-os/client`'s `createLive` keeps one socket per host, sends each
+  watched query's ticket, numbers topics as the room does, reads again what changed, reconnects
+  with jittered backoff (1, 2, 4 … 30 seconds) and reads everything again, and polls a screen
+  marked live every 15 seconds while the socket has been down 30. `createClient(specs, { live })`
+  hands a live read's ticket to it; `createUseLiveQuery` is the React Query helper for the web and
+  React Native.
+
 ### Behaviours
 
 Stages 25 to 28; [ADR 0404](adr/0404-behaviours-are-the-vocabulary.md).
@@ -1593,6 +1658,29 @@ included) and an approval's dry run records nothing. One statement a batch, its 
 parameter. The rows are in no `rec_*` view; erase and the Trash's purge delete a Person's, and
 merge keeps the later of each; a signal no longer declared, or a dropped object, loses its rows. A
 runtime extension may not declare them.
+
+**Measures** (stage 82 step 1, [ADR 1020](adr/1020-rules-automations-a-business-edits-and-pipelines.md),
+`packages/sdk/src/measures.ts`, `packages/core/src/journeys/measures.ts`, migration 1610). A
+shipped pack offers the figures about a Person a business's rules are built from (`measures`),
+each one of six shapes the host owns the query for, never SQL: `daysSince` (signals, with a
+baseline signal for never), `countIn` and `usualRate` (a counted signal of its own), `state` (the
+Person's latest record of an object, or with `yes` whether any record is in those states, `within`
+a date's next N days), `figure` (one of the host's numbers: `failedInRow`, `trialDaysLeft`,
+`daysInState`, `usesLeft`) and `answer`. The check refuses a measure naming a signal, object, state
+or comparison the pack does not have, and a runtime extension's. What they read is kept in the
+write's batch: a signal declared `counted` also upserts the Person's tally for the business's day
+it is about (its declared `day`, a date of the record or one relation on: Bookings' `attended` is
+its class's start, so a late tick or an import counts on the class's day; else the invocation's
+clock, which a carried clock sets)
+(`core_person_tally`, beside the signal row, one statement however many records, its bulk share
+marked), and its `leaves` states take one off that same day (with no declared day, the latest
+day with a count); a failed payment's event
+adds one to `core_subscription.failed_in_row` and a paid invoice sets it to 0, only while the
+event is unapplied; a choice question a form marks a `fact` writes the submitter's latest answer
+(`core_person_answer`) in the submission's batch, only filling a missing one from an unconfirmed
+address. Merge adds tallies and keeps the later answer; erase and the Trash's purge delete both; a
+signal no longer counted, or a dropped object, loses its tallies. Bookings, Memberships, Forms and
+Ticketing declare measures; `cos ext check` lists them. Rules (step 2) read them.
 
 **Windows, staff-only rules and requested moves**
 ([ADR 0503](adr/0503-time-windows-and-staff-only-on-the-transition-engine.md),
@@ -2135,6 +2223,11 @@ may be granted (`FIXED_ROLE_CORE_GRANTS`, ADR 0600 amended).
 **Time zones** ([ADR 0460](adr/0460-time-zones-on-records.md)). A `timezone` field type (an IANA
 name the runtime knows; the deployment's zone when left empty on create), and date-relative
 triggers that count days in a record's own zone (`zoneField`), scanned hourly by cos-runner's cron.
+A `country` field type and the checked `region` and `postcode` formats of a text field
+([ADR 0023, note of 2026-12-01](adr/0023-extension-contract.md)): codes and formats are checked in
+the host (`packages/core/src/fields/places.ts`), the business's country fills an empty country on
+create, and the admin picks zones, countries and states with the shared place pickers
+(`packages/ui/src/components/place-inputs.tsx`).
 
 **The document field** ([ADR 0445](adr/0445-the-document-field.md),
 `packages/sdk/src/document.ts`). A field type whose value is one JSON document checked against a
@@ -3565,7 +3658,7 @@ As built so far (stage 24; ADRs [0420](adr/0420-packs-as-packages-as-built.md),
   extensions in BLOBS pinned by `COS_ORG_EXTENSIONS` (installed by the runner as shipped, with
   no approval); then the built web app with its one binding. A first install names the host
   for the client's product through the deployment state's name maps and sets its label
-  (`COS_PRODUCT_LABEL`), with the verified release unchanged (ADR 0422 amended, issue #155).
+  (`COS_CLIENT_NAME`, and `COS_PRODUCT_LABEL` for older releases), with the verified release unchanged (ADR 0422 amended, issue #155).
   It checks the product's packs against the release's `packs.json` only, sets
   `CUSTOMER_AUTH_URL` to the web app's origin and makes `CUSTOMER_AUTH_SECRET` once, and installs
   the gatekeepers `product.ts` names with their settings
@@ -3697,8 +3790,8 @@ No row of this table can loosen identity or approval policy. Only a human admin 
 
 ### What is not decided
 
-- Realtime: live records shared between two people, and counts that update as a door is scanned.
-- Push notifications to client apps.
+- Push notifications to client apps. (Realtime is decided: live updates, ADR 1030, below "The
+  HTTP surface and the typed client".)
 - Whether the hosted control plane (stage 10, now `hosts/crm/apps/control`) serves products
   other than the CRM.
 - The licence for blocks.

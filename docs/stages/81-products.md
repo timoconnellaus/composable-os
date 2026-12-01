@@ -421,9 +421,17 @@ Spec proposed (2026-12-01). Each build step changes its own line here (CONTRIBUT
   `checkProduct` (a menu naming an unlisted pack, a missing requirement), `currentProduct`. No
   migration, no ADR. Runner main module 7,640 KiB of 7,680
 
-- **Step 3** — not built — needs: step 2 — A client is a product plus additions
+- **Step 3** — built — PR #613 — A client is a product plus additions: `COS_PRODUCT` (required at
+  `cos client add --product`), `COS_ADDITIONS` (only wider), `COS_CLIENT_NAME` (`--name`; migration
+  1590 renames `COS_PRODUCT_LABEL` rows), `COS_PACKS` derived (`clientPacks`), the scope's
+  `product`; export/import and the fleet workflow carry them. No ADR. Runner main module 7,641 KiB
+  of 7,680
 
-- **Step 4** — not built — needs: step 3 — A release changes a product
+- **Step 4** — built — PR #615 — A release changes a product: `retired` packs (`COS_RETIRED_PACKS`,
+  derived; updated where installed, installed nowhere else), `products/released.json` and
+  `checkHistory`, the client kit's `products.json` and `cos fleet upgrade`'s product check, a
+  two-client test counting each client's statements. No migration, no ADR. Runner main module
+  7,642 KiB of 7,680
 
 - **Step 5** — not built — needs: step 3, step 4, the first client — The first client moves
 

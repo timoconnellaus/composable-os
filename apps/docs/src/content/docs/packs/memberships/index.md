@@ -48,6 +48,12 @@ Bookings'. It needs no Programs.
   actor.
 - Buying asks the agreement point `membership` ([Agreements](/capabilities/agreements/)).
 
+- What a business's rules read (stage 82, ADR 1020): the pack's measures are the state of a
+  person's latest membership, whether they are on a trial, days since joining (their membership
+  started, or their trial became paid), days in their membership's state, payments failed in a row
+  (failed attempts since the last paid invoice, which the host counts from the provider's events),
+  days until a trial ends, and classes left on a pass.
+
 **In the admin's menu** the pack names no section of its own (ADR 1000): its lists (membership
 plans, memberships, pass types, passes) suggest the place `people`, which its settings are about
 too. Where they sit is the client's preset's (the gym's Members), each place a few tabs over the routes that exist; with no preset, the menu has one place per suggested key. Its settings and set-up lists are edited in Settings → Your business, under the same place.

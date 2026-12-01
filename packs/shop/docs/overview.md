@@ -3,7 +3,7 @@ title: Shop
 summary: One list of what a business sells, in its versions, sold online, in person or both, with stock the host keeps, ways to get an order to its buyer, and the shipments staff pack and send.
 stage: 37
 spec: docs/stages/37-shop.md
-adrs: [0435, 0438, 0480, 0680, 0681, 0682, 0683, 0685, 0689]
+adrs: [0435, 0438, 0480, 0680, 0681, 0682, 0683, 0685, 0689, 1042]
 ---
 
 ## What it is for
@@ -55,7 +55,15 @@ It requires no other pack.
 - **What outsiders read.** The public reads published items, the active variants of published
   items (never a draft's or a retired one), and the delivery options. Buyers are told "In stock" or
   "Sold out", never a count. Cost price, supplier, SKU, barcode and reorder numbers are for staff.
-  A buyer reads their own shipments.
+  A buyer reads their own shipments. A shop page reads them through two tools open to customers
+  and the public, both read only: `itemsOnSale` (the published items sold online, with their
+  options, active variants, prices and stock as a buyer is told it; or one item by its address)
+  and `deliveryOptions` (the active post and collect options). One function, `toItemOnSale`
+  (`shape.ts`, exported by the pack's client), lays an item out for both the tool and, later, the
+  item editor's preview.
+- **The basket is the buyer's.** It is kept on their device: which variants and how many, nothing
+  else. The host prices it with `order.quote` each time it is shown and refuses, at `order.start`,
+  anything no longer on sale or sold out.
 - **A shipment is made by the host** when a post or collect order is paid, with its order, buyer,
   option, kind and where to collect; take it now makes none. A full refund before it is sent voids
   it. Erasing the buyer clears the shipment's buyer and keeps the shipment.
@@ -78,8 +86,15 @@ about too. Where they sit is the client's preset's (the gym's Shop), each place 
    them on.
 2. **Add an item.** Staff create an item, mark where it is sold, add its variants with prices,
    enter opening stock with `stock.opening`, and publish the item.
-3. **Sell online.** A buyer's basket is priced with `order.quote`; `order.start` with a post or
-   collect delivery holds the stock; paying on the provider's page sells it and makes the shipment.
+3. **Sell online.** On the business's own website, rendered on the server through the typed
+   client, the shop page (`shop-items`) shows the items as tiles linked to their pages; the item
+   page (`shop-item`) has a choice for each option, how many, and "Add to basket", which keeps the
+   variant on the buyer's device; the basket (`shop-basket`) is priced with `order.quote`; checkout
+   (`shop-checkout`) asks how it gets to them (posted or collected), the address for post, their
+   email when they are not signed in and anything to agree to first, then `order.start` holds the
+   stock and `order.checkout` opens the provider's page. Paying there sells it and makes the
+   shipment; the page they come back to (`OrderPlaced`) shows the order's real state and empties
+   the basket once it is paid.
 4. **Sell at the gym.** A member, or a visitor as a guest, picks an in-person item on their phone
    and pays with take it now; the stock goes down and nothing is shipped.
 5. **Send and hand over.** Staff list what is left with `shipmentsToSend`, then `markPacked`,
@@ -94,8 +109,12 @@ Items, variants, delivery options with their seeds, shipments, the supplier fiel
 role and the two grantable permissions, the `country` setting, the views (sold online, sold in
 person, stock, to pack and send, ready to collect), the variants tab on an item, shipments in a Person's `payments` tab and supplies in an organisation's `supplies` tab, the
 Shop dashboard, and the tools `stockLevels`, `shipmentsToSend`, `markPacked`, `markSent`,
-`markReady` and `markCollected`.
+`markReady` and `markCollected`. For a business's own website: the public reads `itemsOnSale` and
+`deliveryOptions`, the shaping function `toItemOnSale`, the hooks (`createShopHooks` in
+`@composable-os/pack-shop/client`) and the web blocks `shop-items`, `shop-item`, `shop-basket` and
+`shop-checkout`.
 
 Not in the code yet: purchase orders, receipts, quick stock-in, counts and write-offs; returns
-recorded by staff and the buyer's emails; the customer blocks and staff screens; the import from
-a spreadsheet; postage by weight; a tax setting per item; carriers.
+recorded by staff and the buyer's emails; the native blocks, the "At the gym" page, my orders and
+the staff screens; the item editor; the import from a spreadsheet; postage by weight; a tax
+setting per item; carriers.

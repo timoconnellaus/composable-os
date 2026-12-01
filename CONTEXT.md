@@ -39,8 +39,8 @@ The operations API inside extension code is the platform's, not the CRM's: `code
 The neutral product a host of many clients is installed as, defined in
 `hosts/composable/host.ts`: id `composable`, label "Composable OS", so its deployment is
 `composable-app`, `composable-runner`, `composable-client-db` and so on. It offers every built pack;
-each client has exactly the ones its `COS_PACKS` setting lists, which `cos client add` requires
-(none without one, never the whole catalogue). Every client sees the label "Composable OS" today:
+each client has its product's packs and its additions (`COS_PRODUCT`, which `cos client add`
+requires, and `COS_ADDITIONS`; stage 81), never the whole catalogue. Every client sees the label "Composable OS" today:
 the label is one for the whole host until a client's own is held in the registry (PR #552). The
 app's screens, the host's mail, its errors and its dashboards' descriptions do not say "CRM"; the
 model-facing instructions still do (docs/deploying.md lists them). A release carries its bundle
@@ -1062,6 +1062,19 @@ The first-run steps an admin sees after install (`/setup`): account, organisatio
 connect or import, sample data. Skippable and resumable. **Sample data** is removed in one click. See
 ADR 0167.
 
+**Demo data**
+A business's worth of fictional records (the demo gym: members, a timetable with weeks of
+attendance, programs, a shop, a roster), loaded on a staging client or in local development from
+Settings → Your business → General, as the admin who pressed Load, through the host's own
+operations (`demo.step`, a part at a time), and removed by Clear (`demo.clear`), exactly what it
+made. The datasets are in `packages/demo-data`. Never on a live client.
+_Avoid_: sample data (the setup wizard's six CRM records), seed data (the database seed for tests)
+
+**Carried clock**
+A past instant an invocation runs at, and every call and tool run under it (ADR 1060): how demo
+data's history happens on its days through the packs' own tools. Set by the demo job only, on a
+host known not to be live; every audit row under it keeps the real time beside it.
+
 **Stage**
 One unit of the build roadmap. Each stage has an interview, an agreed spec in `docs/stages/`, and a
 separate build session.
@@ -1199,8 +1212,9 @@ _Avoid_: owner (a person on a record), first user (an installed pack's principal
 **Client setting** (stage 66; ADRs 0613, 0618)
 A deploy-time setting held in the registry for one client by its env name (`CLIENT_SETTINGS`): set
 at `cos client add`, and on a running client only the few `cos client setting` changes, each
-checked (packs only ever wider). The client's **label** (`COS_PRODUCT_LABEL`) is one: the name its
-screens and mail give the product.
+checked (additions only ever wider). The client's **name** (`COS_CLIENT_NAME`, which was
+`COS_PRODUCT_LABEL`) is one: the name its screens and mail give the product. Its packs are not one:
+the client's environment derives `COS_PACKS` from `COS_PRODUCT` and `COS_ADDITIONS`.
 
 **Client's environment** (stage 66; ADR 0613)
 What an entry of a host that serves many clients hands everything below it: an object shaped
@@ -1376,7 +1390,10 @@ The menu of one kind of business, in code (ADR 1000, stage 79 step 3): its place
 each holds, which role sees which, and the order and labels of a record page's tabs. Since stage 81
 step 2 (ADR 1002) it is a **product**'s `menu` (`products/<id>/product.ts`, `@composable-os/products`):
 named for a kind of business (`gym`, `crm`), never for a client, checked at build against every
-pack the release carries, and picked per client by the client setting `COS_PRESET` until step 3.
+pack the release carries, and picked per client by its product (`COS_PRODUCT`, step 3). A
+pack a product drops is **retired** (`retired`, step 4): kept installed and updated for every
+client that has it, given to none anew; `products/released.json` records every pack each product
+has listed, so none leaves unmarked.
 Nothing of it is stored per client, its words included (the owner, 2026-12-01).
 _Avoid_: template, theme, layout, menu configuration
 
@@ -1593,6 +1610,37 @@ registry by `cos client generate` into two entry points, `customer.ts` and `staf
 `@composable-os/client` runtime. Usable in TanStack Start, a Worker and React Native (stage 23,
 ADRs 0403, 0418).
 
+**Live update** (stage 83 step 1: ADRs 1030, 1031)
+A screen kept current without polling: after a commit the client's **live room** tells every
+socket that read something the commit changed "changed", with a number and nothing else, and the
+app reads again through the same operation, which checks everything again. No data travels on the
+socket. A dropped socket reconnects with backoff and reads everything again; a screen marked live
+polls every 15 seconds while its socket has been down 30.
+_Avoid_: push (a notification to a closed app, stage 30), realtime sync, subscription
+
+**Topic** (stage 83 step 1: ADR 1030)
+What a socket listens to: an object's declared live field and a value,
+`programs.session.person=<id>`. The object declares its live fields (`live: ["person"]`, a
+relation to one record or a user field; a shipped pack only); the host announces a commit's topics
+from the records it changed, the value before and after both. A read grants one only by naming it
+(`ctx.live.watch` in an operation or tool declaring `live: true`).
+_Avoid_: channel, subscription key
+
+**Live ticket** (stage 83 step 1: ADR 1030)
+What a live read answers beside its data (`live: { ticket, expiresAt }`): the client, the caller
+(and their session where known), the topics the read named and an expiry 10 minutes away, signed
+with a key derived per client. A socket's first message must be one; a re-read renews it. Lapsed,
+or its caller signed out, deactivated or revoked, the socket closes at its next message.
+_Avoid_: token (a sign-in's), subscription
+
+**Live room** (stage 83 step 1: ADR 1030)
+The one Durable Object per client (`LiveRoom`, named `live` in the client's namer) holding the
+hibernatable sockets of everyone watching that client's records, at `/api/v1/live` and the desk
+origin's `/live`. It keeps each socket's topics, numbered in the order its tickets named them, and
+sends `{"changed":[n,…]}`, coalesced over 250 ms. A commit in cos-app tells it directly; one in
+cos-runner comes back with a tool's answer or on cos-routine-delivery (ADR 1031).
+_Avoid_: channel, hub (the client package's side, which keeps one socket per host)
+
 **API contract**
 What a client may call over the HTTP surface, per audience: each operation's kind, risk, JSON
 Schema and what a mutation makes stale. Served as the manifest, committed as golden files, and the
@@ -1774,6 +1822,28 @@ it, the last time each Person had each signal (`core_person_signal`), with who s
 write and whether it was a bulk one; readable only as the Person is, in no view or export, gone
 with an erase (stage 53, ADR 0802).
 _Avoid_: event (Ticketing's), trigger (an automation's)
+
+**Measure**
+A figure about a Person that a shipped pack offers to a business's rules, in its manifest
+(`measures`): days since a signal, how many times a counted signal happened in the last N days or
+weeks, the Person's own usual rate a week, the state of their latest record of an object, a number
+the host keeps (payments failed in a row), or their answer to a form's question marked a fact. One
+of six fixed shapes, never SQL: the host owns each shape's query (stage 82, ADR 1020).
+_Avoid_: metric, KPI, score, field
+
+**Tally**
+How many times a Person had a counted signal on one of the business's days (`core_person_tally`):
+the day it is about (a visit on its class's day), whenever it was written,
+kept by the host in the batch of the write that made it; a move the signal declares it `leaves` (a
+tick taken back) takes one off. What `countIn` and `usualRate` measures read. In no view or export;
+merge adds a duplicate's, erase deletes them (stage 82, ADR 1020).
+_Avoid_: visit count, counter
+
+**Fact** (a question marked a fact)
+A choice question on a form marked "a fact about the person" (Experience, Goal): on submit the
+host keeps the Person's latest answer (`core_person_answer`) for rules; an answer from an address
+it could not confirm only fills one that is missing (stage 82, ADR 1020).
+_Avoid_: profile field, persona
 
 **Birthday**
 A Person's day and month of birth, never a year: optional, given by the member in My account or
@@ -2932,8 +3002,15 @@ _Avoid_: re-authentication, step-up (the staff approvals' second step)
 **Time zone** (field)
 A `timezone` field (ADR 0460): an IANA zone name the runtime knows, the deployment's zone when a
 new record leaves it empty. A record's datetimes are shown, and a date trigger with `zoneField`
-counts its days, in it.
+counts its days, in it. Picked from the list, never typed (ADR 0023, note of 2026-12-01).
 _Avoid_: offset (an offset changes with daylight saving), locale
+
+**Country** (field), **region** and **postcode** (formats)
+A `country` field holds an ISO 3166-1 alpha-2 code (`AU`), picked by its name; empty on a new
+record, the business's country (Settings → General) when one is set. A text field with `format:
+"region"` or `"postcode"` and `countryField` holds a state or a postcode of that country, checked
+against the country's list or format where the host keeps one (ADR 0023, note of 2026-12-01).
+_Avoid_: nation, locale; "state" for the field (it is a region of any country)
 
 **Signed-in scope** (`signedIn`)
 What an object declares every signed-in customer may read, whoever's record it is (ADR 0447):

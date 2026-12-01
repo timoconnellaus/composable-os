@@ -1269,7 +1269,7 @@ cos fleet install $P --env staging --keys-file ~/fleet-keys/staging.json \
 # A client: its registry rows, its database made and migrated, its staff (and desk) hostnames
 # attached. No upload. Its own domain is recorded unverified, and the DNS records it needs printed.
 cos client add gym-a $P --env staging --location oc --desk --web-hostname staging.gym-a.example \
-  --setting COS_PACKS=bookings,content,courses,programs,ticketing   # its packs, required
+  --product gym --name "Gym A"   # its product, required; --add <pack> for an addition
 # Once the client has added them: verified and served by cos-front (refused until Cloudflare says so).
 cos client hostname verify gym-a staging.gym-a.example $P --env staging
 cos client secret set gym-a GOOGLE_CLIENT_SECRET $P --env staging   # asked for, hidden; sealed
@@ -1285,17 +1285,20 @@ cos install --import ./gym-a-export          # in the client's own account (the 
 cos client remove gym-a $P                   # export kept 90 days, then erased; id never reused
 ```
 
-- **A client's packs.** The hosted product offers every built pack, and a client has exactly the
-  ones its `COS_PACKS` lists: `cos client add` requires it (`--setting
-  COS_PACKS=bookings,content,courses,programs,ticketing`, or `COS_PACKS=` for base records only)
-  and refuses `*`, the whole catalogue, which would install Deals, Leads and Ticketing at boot.
-  Every pack named must be one the installed release carries (a typo is refused, naming the
-  packs it does carry), and every pack a named one requires must be named too (`programs` needs
-  `bookings`; `courses` needs `programs`, `bookings` and `content`): `cos` says what is missing
-  and adds nothing itself. An export carries the client's `COS_PACKS` and an import gives the new
-  client the same, checked the same way; an export made before exports carried them needs
-  `--setting COS_PACKS=…` on the import. A client whose setting is missing gets none. A pack
-  taken off a client's list later stays installed with its data: nothing is deleted. The packs
+- **A client's product and packs.** A client runs one of the products the release carries
+  (`gym`, `crm`; stage 81, ADR 1002): `cos client add` requires `--product <id>` and refuses any
+  other id, naming the ones it does carry. Its packs are its product's and its additions
+  (`--add <pack>`, repeatable, or `--setting COS_ADDITIONS=offers`): packs the release carries
+  that the product does not list, each with every pack it requires (`courses` needs `programs`,
+  `bookings` and `content`) in the product or the additions; `cos` says what is missing and adds
+  nothing itself. The client's environment derives its packs from the two at every request, so a
+  pack a product gains reaches every client of it. An export carries the client's product and
+  additions and an import gives the new client the same, checked the same way; an export made
+  before exports carried them needs `--product <id>` on the import, and is refused when the
+  packs it carried are fewer than the product's plus additions could say. A client added before
+  stage 81 keeps the `COS_PACKS` and `COS_PRESET` rows it has until `cos client product set`
+  (step 5) moves it. A pack taken off a client later stays installed with its data: nothing is
+  deleted. The packs
   are installed on the client's first staff or customer request, not by `cos client add`: that
   request answers within a few seconds, and a call to a pack answers 503 ("still installing") until
   the install has finished, a few seconds to some tens of seconds for five packs.
@@ -1365,7 +1368,12 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
   them at the host's own health address (`https://<callback hostname>/api/health`, which answers
   while clients are paused) and resumes. A client whose migration fails is restored, and so
   is every client migrated before it; nothing is uploaded. A client's own extension on a contract
-  the new release does not run stops the update before anything changes.
+  the new release does not run stops the update before anything changes, and so does a client
+  whose product the new release does not carry, or one of whose additions (for a client not yet
+  given a product, its `COS_PACKS`) it does not carry (the release's `products.json` and
+  `packs.json`, stage 81 step 4): each such client is named. A pack a release's product gains is
+  installed for every client of it at that client's next request; a pack it drops is retired, kept
+  and updated where installed.
 - **Export and import** carry the database, files and secrets, not videos. **An import re-stamps
   no video:** each video the imported database names must already be the importing client's (its
   creator `<environment>:<client>`), or not be in this account's Stream at all (named; it does not
@@ -1468,11 +1476,12 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
      a hyphen cannot be named so (a secret's name has none), so the workflow refuses a first admin
      for one, as it refuses `client-secret-set`: give a client that will have one an id without.
   3. **The workflow adds the client with its packs, label and first admin**: `command=client-add`,
-     `client=gyma`, `location=oc`, `settings=COS_PACKS=<pack,pack…>` (required), `label=Gym A`,
+     `client=gyma`, `location=oc`, `settings=COS_PRODUCT=<gym|crm>` (required; with
+     `COS_ADDITIONS=<pack,pack…>` for additions), `label=Gym A` (its `--name`),
      `admin_token_sha256=<sha256>` (a hash given names the first admin; without the secret the run
      is refused before `cos`, naming it); for real, `dry_run=false` (no `confirm`). It runs
      ```sh
-     cos client add gyma --location oc --setting COS_PACKS=… --label "Gym A" \
+     cos client add gyma --location oc --setting COS_PRODUCT=gym --name "Gym A" \
        --admin <address> --admin-token-sha256 <sha256> --env staging
      ```
      and waits (up to 15 minutes) for the client's new staff hostname to answer. It prints
@@ -1492,8 +1501,8 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
      above: the operator's `command=sender-add` with `client` and `sender_domain`, then
      `command=sender-verify` with the same and, for real, `confirm=gyma`; then Settings →
      Integrations and Settings → People and access → Users and roles).
-  6. **Packs, origins and redirects** (`cos client setting`, below): `command=client-setting-set`
-     with `client`, `setting_name` and `setting_value`. `COS_PACKS` (only wider) is confirmed by
+  6. **Additions, origins and redirects** (`cos client setting`, below): `command=client-setting-set`
+     with `client`, `setting_name` and `setting_value`. `COS_ADDITIONS` (only wider) is confirmed by
      `confirm=gyma`; `API_ALLOWED_ORIGINS`, `NATIVE_REDIRECT_URIS` and `APPROVAL_EXPIRY_DAYS`,
      identity and approval settings, only by `confirm=gyma:<NAME>`, after a dry run that shows
      the exact value. `command=client-setting-list` shows them (never the admin's address).
@@ -1503,18 +1512,20 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
   the first admin as set, with its expiry, and its address only with `--show-email`. A
   single-client install is as before: its installer signs up at `/setup` right after the deploy.
 - **A running client's settings** (`cos client setting list|set|unset <id> [NAME] [value]`, and
-  `cos client add --setting NAME=VALUE`): only `COS_PACKS`, `API_ALLOWED_ORIGINS`,
-  `NATIVE_REDIRECT_URIS`, `APPROVAL_EXPIRY_DAYS`, `COS_PRODUCT_LABEL` and `COS_PRESET`, each value checked before
+  `cos client add --setting NAME=VALUE`): only `COS_PRODUCT` (at add; later by `cos client
+  product set`), `COS_ADDITIONS`, `COS_CLIENT_NAME`, `API_ALLOWED_ORIGINS`,
+  `NATIVE_REDIRECT_URIS` and `APPROVAL_EXPIRY_DAYS`, each value checked before
   it is written; replacing or removing one asks for the client's id (or `--yes`). Every other
   setting is refused, at `add` too, with the reason: the deployment's value applies
   (`APPROVAL_FLOOR`, `IDENTITY_PROVIDER`, the AI settings), its own command writes it
-  (`COS_FIRST_ADMIN`; `COS_ORG_EXTENSIONS`, the client repository's deploy), or it is never right
+  (`COS_FIRST_ADMIN`; `COS_ORG_EXTENSIONS`, the client repository's deploy), it is the product's
+  (`COS_PACKS`, `COS_PRESET`), or it is never right
   on a fleet (`AUTH_ALLOW_SIGNUP`). The registry's own write holds the same list. A change reaches
   a running host within 10 seconds (its registry refresh).
-  - **`COS_PACKS` is an explicit list and only widens**: never `*`, never unset (set a list,
-    empty for none); every pack must be one the installed release carries, with the
-    packs it requires named too (Courses: Programs and Content), and none of the client's own list
-    taken out (a pack taken out stays installed and is no longer updated by a release). The host
+  - **`COS_ADDITIONS` is an explicit list and only widens**: never unset, none of the client's
+    own additions taken out (a pack taken out stays installed and is no longer updated by a
+    release); every pack must be one the installed release carries and not one the product
+    lists, with the packs it requires in the product or the additions. The host
     installs a newly listed pack, its objects and migrations, at the client's next staff or API
     request, as it installs a new release's packs; its customer and public tools are open from
     then on, its routine email off until the client's admin turns it on.
@@ -1525,20 +1536,19 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
     product.ts names for the environment, `nativeRedirectUri`), cos's own
     `http://127.0.0.1/cos-sign-in`, or an https address on one of the client's own hostnames.
   ```sh
-  cos client setting set gym-a COS_PACKS ticketing,content --env staging --yes
+  cos client setting set gym-a COS_ADDITIONS offers --env staging --yes
   cos client setting set gym-a API_ALLOWED_ORIGINS https://www.gym-a.example --env staging
   cos client setting set gym-a NATIVE_REDIRECT_URIS gyma://staff-sign-in,http://127.0.0.1/cos-sign-in --env staging
   ```
-- **A client's own label** (`COS_PRODUCT_LABEL`, `--label` at add or the setting): its staff
-  screens, its sign-in page and every mail it sends name the product so, never the fleet's
-  product or another client's. Without one, the deployment's own label.
-- **A client's preset** (`COS_PRESET`, stage 79, ADR 1000): the menu of its kind of business,
-  one of the presets the release carries (`gym`, `crm`); any other value is refused. Set it at add
-  (`cos client add … --setting COS_PRESET=gym`) or later (`cos client setting set gym-a COS_PRESET
-  gym`). The host reads it per request from the client's scope, never another client's. Without
-  one, the client has no preset and its menu is built from its packs' suggested places. A
-  single-client deployment takes its `COS_PRESET` var, else its product's `preset` (`crm` for the
-  CRM).
+- **A client's own name** (`COS_CLIENT_NAME`, `--name` at add or the setting; `--label`, its
+  old flag, is accepted for one release, and migration 1590 renames the old `COS_PRODUCT_LABEL`
+  rows): its staff screens, its sign-in page and every mail it sends name it so, never the
+  fleet's product or another client's. Without one, the deployment's own label.
+- **A client's menu** is its product's (stage 79, ADR 1000; stage 81): the host reads the
+  product per request from the client's scope, never another client's. A client added before
+  stage 81 reads its `COS_PRESET` row until it is moved. A single-client deployment takes its
+  `COS_PRODUCT` var (`COS_PRESET`, its old name, still read), else its product's `preset` (`crm`
+  for the CRM).
 - **Routine mail's reply address** is the client's admin's (Settings → Your business → Routine email, "Replies"):
   routine email (a booking's confirmation, a reminder) carries it as its Reply-To and still goes on
   its own. A Reply-To from anywhere else makes an email an ordinary send that waits for a person;
@@ -1828,7 +1838,7 @@ no zone says first which steps are not proved.
    client's first scan is a full one); the scan's open pairs in `core_duplicate_pair` (added,
    refreshed or dropped; a dismissed or merged pair never) and its backfill's `name_key` on people
    and organisations (filled from NULL only); `core_meta`'s `shipped_install` stamp; and a shipped pack of
-   the client's `COS_PACKS` installed again on this host (`REINSTALL`: on an imported client's
+   the client's packs installed again on this host (`REINSTALL`: on an imported client's
    first operation its workspace is new, so the unchanged pack gets a new commit), with exactly
    what that install writes: its `core_extensions` row and its automations' rows changed in
    `commit_oid` and `updated_at` only, one `core_extension_versions` row for the new commit and
@@ -1840,7 +1850,8 @@ no zone says first which steps are not proved.
    count and key, operation or marker, never a value; anything else fails, named the same way
    (staging run 46034389470 added 2 settings, 2 markers and 3 audit rows after the app's 16:50
    tick fell between the import and the re-export: the next run names them). The file hashes must
-   be alike, the export must carry alpha's packs and the import charlie the same (`COS_PACKS`),
+   be alike, the export must carry alpha's product and packs and the import charlie the same (`COS_PRODUCT`,
+   `COS_PACKS` derived),
    the export must count rows, carry the picture of step 3 and, after a successful upgrade, the
    migration's row.
 7. `cos client add delta`, and `cos client export bravo` started while the add holds the
@@ -1941,7 +1952,7 @@ is no free-form command line:
 | `command` | runs | needs (with `dry_run` off) |
 | --- | --- | --- |
 | `client-list` | `cos client list` | |
-| `client-add` | `cos client add <client> [--location] --setting COS_PACKS=… [--setting NAME=VALUE]… [--label] [--admin <email> --admin-token-sha256 <sha256>]`; it waits up to 15 minutes for the new staff hostname to answer (never `--no-wait`) | `client`, `settings` with `COS_PACKS` (never `*`; never an identity or approval setting, below); optional `label` and `admin_token_sha256` (the first admin; the address is the environment secret `CLIENT_<ID>_ADMIN_EMAIL`, so the id has no hyphen) |
+| `client-add` | `cos client add <client> [--location] --setting COS_PRODUCT=… [--setting NAME=VALUE]… [--name] [--admin <email> --admin-token-sha256 <sha256>]`; it waits up to 15 minutes for the new staff hostname to answer (never `--no-wait`) | `client`, `settings` with `COS_PRODUCT` (and `COS_ADDITIONS` for additions; never an identity or approval setting, below); optional `label` (the client's name) and `admin_token_sha256` (the first admin; the address is the environment secret `CLIENT_<ID>_ADMIN_EMAIL`, so the id has no hyphen) |
 | `client-first-admin` | `cos client first-admin <client> --email <email> --token-sha256 <sha256>`: names the first admin again, a new hash replacing the last | `client` (no hyphen), `admin_token_sha256`, the secret `CLIENT_<ID>_ADMIN_EMAIL`, `confirm` |
 | `client-pause`, `client-resume` | `cos client pause/resume <client>` | `client`; on live, `confirm` = the client's id |
 | `client-export` | `cos client export <client>`: into the fleet's exports bucket, kept 90 days. The client is served nowhere while it runs. Never `--out`, which writes the client's secrets in plain text | `client`, `confirm` |
@@ -1950,7 +1961,7 @@ is no free-form command line:
 | `client-secret-remove` | `cos client secret remove <client> <NAME>` | `client`, `secret_name`, `confirm` |
 | `sender-add`, `sender-verify`, `sender-unverify`, `sender-remove` | `cos client sender <verb> <client> <domain>` | `client`, `sender_domain`; `confirm` for all but add |
 | `hostname-list`, `hostname-add`, `hostname-verify`, `hostname-remove` | `cos client hostname …`, never `--adopt` (a cos without the command is refused, saying so) | `client`, `hostname`; `confirm` for verify and remove |
-| `client-setting-list`, `client-setting-set`, `client-setting-unset` | `cos client setting list <client>` (never `--show-email`), `set <client> <NAME> <value>`, `unset <client> <NAME>`; `COS_PACKS` is never `*` and never unset | `client`, `setting_name`, `setting_value` for set; `confirm` = the client's id, or **`<client id>:<NAME>`** for an identity or approval setting |
+| `client-setting-list`, `client-setting-set`, `client-setting-unset` | `cos client setting list <client>` (never `--show-email`), `set <client> <NAME> <value>`, `unset <client> <NAME>`; `COS_ADDITIONS` is never unset and `COS_PRODUCT` never set here (`cos client product set`, step 5) | `client`, `setting_name`, `setting_value` for set; `confirm` = the client's id, or **`<client id>:<NAME>`** for an identity or approval setting |
 | `fleet-install` | `cos fleet install --keys-file … --callback-hostname --domain --version [--ai] [--model-roles] [--location] [--zone]`, and Stream's five flags when the environment has them (below) | `version`, `domain`, `callback_hostname`, `confirm` = the domain; `zone`; `ai` (`on` on a re-run turns AI on); `model_roles` |
 | `fleet-upgrade` | `cos fleet upgrade --keys-file … --version [--model-roles]` | `version`; on live, `confirm` = the version; `model_roles` |
 
@@ -1959,7 +1970,7 @@ operator's session from a command that was killed) needs it too, or the environm
 command with neither.
 
 - **First, the environment.** The first step of the job that reads a secret stops the run unless the environment secret `FLEET_ENVIRONMENT` names the fleet asked for: `staging` in `fleet`, `live` in `fleet-live`. Repository secrets have no such secret, and neither has an environment GitHub makes on the fly when a run names one that does not exist (unprotected), so neither is ever used. The job runs only from `main` (`github.ref`), as well as under the environments' own branch policy.
-- **Every input is checked**: first by a job of its own with no secret, then again by the script before anything runs. The client id is checked against the registry's rule; a version is `x.y.z[-beta.n]` and a domain a hostname. A setting must be one an operator writes (`COS_PACKS`, `API_ALLOWED_ORIGINS`, `NATIVE_REDIRECT_URIS`, `APPROVAL_EXPIRY_DAYS`, `COS_PRODUCT_LABEL`, `COS_PRESET`) with a plain value, and a secret name a given secret's. `client-add` needs `COS_PACKS` and refuses `*`; a label is the registry's (1 to 60 characters, spaces allowed); an address is an email address and a token's hash 64 lowercase hex characters. An input meant for another command is refused. Inputs reach the script only through the environment, never a shell line.
+- **Every input is checked**: first by a job of its own with no secret, then again by the script before anything runs. The client id is checked against the registry's rule; a version is `x.y.z[-beta.n]` and a domain a hostname. A setting must be one an operator writes (`COS_PRODUCT`, `COS_ADDITIONS`, `COS_CLIENT_NAME`, `API_ALLOWED_ORIGINS`, `NATIVE_REDIRECT_URIS`, `APPROVAL_EXPIRY_DAYS`) with a plain value, and a secret name a given secret's. `client-add` needs `COS_PRODUCT`; a label (the client's name, set as `COS_CLIENT_NAME` or `label`, not both) is the registry's (1 to 60 characters, spaces allowed); an address is an email address and a token's hash 64 lowercase hex characters. An input meant for another command is refused. Inputs reach the script only through the environment, never a shell line.
 - **A client's first admin** is the SHA-256 of a setup token the owner made on his own machine (`cos client first-admin-token`, which the workflow never offers), an input, and an address: nothing a run holds can make a client's first account. The address is a client's personal data and the repository is public, so it is never an input (a run keeps its inputs): it is the environment secret `CLIENT_<ID>_ADMIN_EMAIL` (`CLIENT_GYMA_ADMIN_EMAIL`), read only for `client-add` and `client-first-admin` with a hash. A hash without the secret is refused before `cos`, naming it; a client id with a hyphen cannot have one (as for `client-secret-set`). The runner masks it as a secret, the script never puts it in the command line it shows, and the summary has it redacted (`o***@g***`).
 - **A hostname that does not answer yet.** `cos` prints a fixed line for each hostname it waited for that still does not answer (`cos-status: hostname-not-answering <hostname>`) and still succeeds; the run then says so first, in the log and at the top of the summary, and for `client-add` with a first admin that the setup link must not be sent until a `client-list` or `hostname-verify` run shows it answering. `cos` runs with `CI=true`, so its own refusal of anything that prints a setup link holds here too; `--print-link`, `first-admin-token`, `--show-email` and `--adopt` are never mapped.
 - **AI and model roles** (ADR 1003). `ai` is `as-installed` (nothing passed), `off` (a first
@@ -2049,14 +2060,14 @@ gh workflow run fleet-operate.yml --ref main -f env=staging -f command=fleet-ins
   -f version=<x.y.z-beta.n> -f domain=staging.composableos.app \
   -f callback_hostname=callback.staging.composableos.app -f zone=composableos.app \
   -f location=oc -f ai=off -f dry_run=false -f confirm=staging.composableos.app
-# A client, with its packs, its label and its first admin (the hash from cos client
+# A client, with its product, its name and its first admin (the hash from cos client
 # first-admin-token, run on the owner's machine; the address is the fleet environment's secret
 # CLIENT_GHETTO_ADMIN_EMAIL): a dry run, then for real.
 gh workflow run fleet-operate.yml --ref main -f env=staging -f command=client-add \
-  -f client=ghetto -f location=oc -f settings=COS_PACKS=ticketing -f "label=<label>" \
+  -f client=ghetto -f location=oc -f settings=COS_PRODUCT=gym -f "label=<label>" \
   -f admin_token_sha256=<sha256>
 gh workflow run fleet-operate.yml --ref main -f env=staging -f command=client-add \
-  -f client=ghetto -f location=oc -f settings=COS_PACKS=ticketing -f "label=<label>" \
+  -f client=ghetto -f location=oc -f settings=COS_PRODUCT=gym -f "label=<label>" \
   -f admin_token_sha256=<sha256> -f dry_run=false
 gh workflow run fleet-operate.yml --ref main -f env=staging -f command=client-list
 # AI on for every client of an installed staging fleet, on DeepSeek V4.1 Flash on Workers AI (ADR

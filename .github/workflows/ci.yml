@@ -15,9 +15,13 @@ permissions:
   contents: read
 
 jobs:
-  # Documents get a fast lane: when everything a change touches is under docs/ or is a Markdown
-  # file at the root (scripts/ci-docs-only.mjs), the build, unit and Playwright jobs are skipped
-  # and only the document checks run. If the diff cannot be worked out, everything runs.
+  # Documents get a fast lane: when everything a change touches is under docs/, is the docs site
+  # (apps/docs/), or is a Markdown file at the root (scripts/ci-docs-only.mjs), the build, unit and
+  # Playwright jobs are skipped and only the document checks run, with lint and the docs site's own
+  # check, tests and build when apps/docs/ changed. If the diff cannot be worked out, everything
+  # runs. No branch protection or ruleset requires a check on main (checked 2026-12-01); were one
+  # to require "Lint, typecheck, unit tests" or "E2E smoke (Playwright)", GitHub counts a skipped
+  # job as passing.
   #
   # This job also picks the runners (ADR 0630; CONTRIBUTING.md, How CI is laid out). There are two
   # lanes:
@@ -33,6 +37,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       docs_only: ${{ steps.diff.outputs.docs_only }}
+      docs_site: ${{ steps.diff.outputs.docs_site }}
       unit_matrix: ${{ steps.unit.outputs.matrix }}
       fast: ${{ steps.runner.outputs.fast }}
       standard: ${{ steps.runner.outputs.standard }}
@@ -80,8 +85,10 @@ jobs:
             files=$(git diff --name-only "$BEFORE" "$AFTER") || files=""
           fi
           docs_only=$(printf '%s\n' "$files" | node scripts/ci-docs-only.mjs) || docs_only=false
+          docs_site=$(printf '%s\n' "$files" | node scripts/ci-docs-only.mjs --site) || docs_site=true
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
-          echo "Documents only: $docs_only"
+          echo "docs_site=$docs_site" >> "$GITHUB_OUTPUT"
+          echo "Documents only: $docs_only; the docs site: $docs_site"
       # The unit test shards, from the one list in scripts/ci-unit-shards.mjs (Node alone).
       - id: unit
         run: echo "matrix=$(node scripts/ci-unit-shards.mjs --matrix)" >> "$GITHUB_OUTPUT"
@@ -107,6 +114,18 @@ jobs:
       # The docs site's pages made from Markdown alone (guides, overviews, the glossary): current,
       # and their links whole (ADR 0930). Node alone, like the checks above.
       - run: node apps/docs/scripts/generate.mjs --check --markdown-only
+      # When the docs site itself changed (its pages, generator or build): what the lint and
+      # typecheck jobs would have run for it, on this runner.
+      - if: needs.changes.outputs.docs_site == 'true'
+        uses: ./.github/actions/setup
+      - if: needs.changes.outputs.docs_site == 'true'
+        run: pnpm lint
+      - if: needs.changes.outputs.docs_site == 'true'
+        run: pnpm --filter @composable-os/docs check
+      - if: needs.changes.outputs.docs_site == 'true'
+        run: pnpm --filter @composable-os/docs test
+      - if: needs.changes.outputs.docs_site == 'true'
+        run: pnpm --filter @composable-os/docs build
 
   # Lint, typecheck and unit tests run as parallel jobs (the unit tests as a matrix of shards). The
   # job named "Lint, typecheck, unit tests" (`check`, below) only gathers their results, so the
@@ -232,9 +251,14 @@ jobs:
   # dev server and local D1, so specs never share a database across shards. The job named
   # "E2E smoke (Playwright)" (`e2e`, below) gathers the shards and the control plane's suite, so
   # the required check keeps its name.
+  #
+  # The shards start once Lint has passed. Lint runs on GitHub's runners, starts at once and takes
+  # about a minute; the shards take four of the fast lane's eight runners for about ten minutes,
+  # and a change that fails lint would have held them for nothing while other pull requests
+  # queued. When lint fails the shards are skipped, which fails "E2E smoke (Playwright)" too.
   e2e-shard:
     name: E2E shard ${{ matrix.shard }}/4
-    needs: changes
+    needs: [changes, lint]
     if: needs.changes.outputs.docs_only != 'true'
     runs-on: ${{ needs.changes.outputs.fast }}
     strategy:

@@ -21,13 +21,7 @@ import {
 } from "@composable-os/ui/components/card";
 import { FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@composable-os/ui/components/select";
+import { TimeZonePicker } from "@composable-os/ui/components/place-inputs";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { cn } from "@composable-os/ui/lib/utils";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -35,6 +29,7 @@ import { OctagonXIcon, PowerIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { PageLayout, SaveBar } from "#/components/layout/page-layout";
+import { useBusinessPlace } from "#/lib/business-place";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 import { supportedTimeZones } from "#/lib/time-zones";
 
@@ -64,6 +59,7 @@ function AutomationSettingsPage() {
   const [timezone, setTimezone] = useState<string | null>(null);
   const [debounce, setDebounce] = useState<string | null>(null);
   const zones = useMemo(() => timezones(settings.data?.timezone), [settings.data?.timezone]);
+  const { zone: businessZone } = useBusinessPlace();
 
   const current = settings.data;
   const debounceValue = debounce === null ? null : Number(debounce);
@@ -139,23 +135,18 @@ function AutomationSettingsPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="grid gap-1.5">
-              <FieldLabel htmlFor="automation-timezone">Timezone</FieldLabel>
-              <Select
-                value={timezone ?? settings.data.timezone}
-                onValueChange={setTimezone}
-                disabled={!isAdmin}
-              >
-                <SelectTrigger id="automation-timezone" className="w-full sm:w-80">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="max-h-72">
-                  {zones.map((zone) => (
-                    <SelectItem key={zone} value={zone}>
-                      {zone.replaceAll("_", " ")}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <FieldLabel htmlFor="automation-timezone">Time zone</FieldLabel>
+              {/* A search over the zones, by place or country (U5): never a dropdown of 400. */}
+              <div className="w-full sm:w-80">
+                <TimeZonePicker
+                  id="automation-timezone"
+                  zones={zones}
+                  value={timezone ?? settings.data.timezone}
+                  onValueChange={(zone) => zone && setTimezone(zone)}
+                  businessZone={businessZone}
+                  disabled={!isAdmin}
+                />
+              </div>
             </CardContent>
           </Card>
           <Card>

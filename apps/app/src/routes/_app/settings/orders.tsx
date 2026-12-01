@@ -1,6 +1,7 @@
 // Settings → Orders (admins; stage 25): the currency every order is in, how long an unpaid order
 // lasts, the least part payment towards a balance, and the sites a buyer may come back to after
 // paying (order.settings.get / order.settings.update). Payments are taken on the provider's page.
+import { COMMON_CURRENCIES } from "@composable-os/core/client";
 import { Button } from "@composable-os/ui/components/button";
 import {
   Card,
@@ -11,6 +12,13 @@ import {
 } from "@composable-os/ui/components/card";
 import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@composable-os/ui/components/select";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Switch } from "@composable-os/ui/components/switch";
 import { Textarea } from "@composable-os/ui/components/textarea";
@@ -231,15 +239,24 @@ function OrderSettingsForm() {
         >
           <Field className="grid gap-2">
             <FieldLabel htmlFor="order-currency">Currency</FieldLabel>
-            <Input
-              id="order-currency"
-              name="currency"
-              defaultValue={current.currency ?? ""}
-              placeholder="AUD"
-              maxLength={3}
-              autoCapitalize="characters"
-              className="max-w-28 uppercase"
-            />
+            {/* Picked from the currencies, never typed (ADR 0023, amended 2026-12-01). */}
+            <Select name="currency" defaultValue={current.currency ?? undefined}>
+              <SelectTrigger id="order-currency" className="w-full sm:w-72">
+                <SelectValue placeholder="Pick a currency" />
+              </SelectTrigger>
+              <SelectContent>
+                {[
+                  ...new Set([
+                    ...(current.currency ? [current.currency] : []),
+                    ...COMMON_CURRENCIES,
+                  ]),
+                ].map((code) => (
+                  <SelectItem key={code} value={code}>
+                    {code} · {currencyName(code)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             <p className="text-xs text-muted-foreground">
               {current.currency
                 ? "Every new order is in this currency."
@@ -298,4 +315,12 @@ function OrderSettingsForm() {
       </CardContent>
     </Card>
   );
+}
+
+function currencyName(code: string): string {
+  try {
+    return new Intl.DisplayNames(["en"], { type: "currency" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
 }

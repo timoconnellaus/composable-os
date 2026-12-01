@@ -16,6 +16,8 @@
 //   Origin (a phone, a server) is not a browser's and is let through to authenticate.
 import { PendingApprovalError, UnknownOperationError, ValidationError } from "../errors.ts";
 import type { Invoker } from "../invoke.ts";
+import { liveRead } from "../live/read.ts";
+import type { LiveTicketSigner } from "../live/signer.ts";
 import type { AnyInvocationContext, BatchOutcome } from "../pipeline.ts";
 import { buildContract, contractFor, SERVED_API_VERSIONS } from "./contract.ts";
 import { dataReply, errorReply, type HttpReply, retryAfter } from "./envelope.ts";
@@ -47,6 +49,11 @@ export interface HttpSurfaceOptions {
    * when the route is not one of them.
    */
   routes?: (route: string, request: Request) => Promise<HttpReply | null>;
+  /**
+   * Signs a live read's ticket (stage 83, ADR 1030), with the client's key. Absent: no read
+   * answers one.
+   */
+  live?: LiveTicketSigner;
 }
 
 /** `/api/v<n>` and everything under it: served, or answered for a version not served. */
@@ -200,10 +207,14 @@ async function callOperation(
     const op = await options.invoker.resolveFor(name, ctx);
     const input = await readInput(request);
     if (op.risk === "read") {
-      return {
-        reply: dataReply(await options.invoker.invokeByName(name, input, ctx)),
-        replayed: false,
-      };
+      // A live read (ADR 1030) answers a ticket naming what it read, for who read it.
+      const live = op.live && options.live ? (ctx.live ?? liveRead()) : undefined;
+      const data = await options.invoker.invokeByName(name, input, live ? { ...ctx, live } : ctx);
+      const ticket =
+        live?.caller && live.topics.size && options.live
+          ? await options.live.sign(live.caller, [...live.topics])
+          : undefined;
+      return { reply: dataReply(data, ticket), replayed: false };
     }
     const key = parseIdempotencyKey(request.headers.get(IDEMPOTENCY_HEADER));
     const now = ctx.clock ?? (() => new Date());

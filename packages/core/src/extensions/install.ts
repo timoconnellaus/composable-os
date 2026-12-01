@@ -457,6 +457,16 @@ function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
       message: `A runtime extension cannot declare journey signals. ${why}`,
     });
   }
+  // A measure is read in every rule's query by the host (stage 82, ADR 1020): only a shipped
+  // pack's reviewed declaration says what one is. (A counted signal is a journey signal, above.)
+  for (const name of Object.keys(manifest.measures ?? {})) {
+    issues.push({
+      stage: "contract",
+      code: "outside_audience",
+      path: `measures.${name}`,
+      message: `A runtime extension cannot declare measures. ${why}`,
+    });
+  }
   manifest.permissions.modules.forEach((module, i) => {
     if (module === "routine-mail") {
       issues.push({
@@ -486,6 +496,16 @@ function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
     });
   }
   for (const [name, object] of Object.entries(manifest.objects)) {
+    // Live topics (ADR 1030) say who hears that a record changed: a reviewed declaration, as a
+    // device role is, never code written in the app.
+    if (object.live?.length) {
+      issues.push({
+        stage: "contract",
+        code: "outside_audience",
+        path: `objects.${name}.live`,
+        message: `A runtime extension cannot declare live fields. ${why}`,
+      });
+    }
     if (object.customer) {
       issues.push({
         stage: "contract",

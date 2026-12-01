@@ -16,6 +16,7 @@ import {
   type ClientId,
   type ClientStatus,
   canonicalHostname,
+  clientPacks as clientPacksOf,
   clientStamp,
   isUnder,
   registrableDomain,
@@ -60,6 +61,7 @@ import {
   wasRemoved,
 } from "@composable-os/db/registry-writes";
 import type { ExportPart } from "@composable-os/db/sql-export";
+import { PRODUCT_IDS, productById } from "@composable-os/products";
 import { type FleetState, fleetClientTarget, isSaasNotEnabled } from "@composable-os/release";
 import type { Io } from "../io.ts";
 import {
@@ -282,6 +284,67 @@ export function packCatalogue(kit: ReadonlyMap<string, Uint8Array>): PackCatalog
   };
 }
 
+/**
+ * What a release carries of products and packs (stage 81 step 4): its client kit's
+ * `products.json` (by id, each product's packs and retired packs) and `packs.json`.
+ */
+export interface ReleaseCarries {
+  /** Null for a release whose kit has no `products.json` (before stage 81 step 4). */
+  products: Readonly<
+    Record<string, { packs: readonly string[]; retired?: readonly string[] }>
+  > | null;
+  packs: readonly string[];
+}
+
+/** What a release's client kit says it carries, or null when it has no `packs.json`. */
+export function releaseCarries(kit: ReadonlyMap<string, Uint8Array>): ReleaseCarries | null {
+  const catalogue = packCatalogue(kit);
+  if (!catalogue) return null;
+  const listed = kit.get("products.json");
+  return {
+    products: listed
+      ? (JSON.parse(new TextDecoder().decode(listed)) as ReleaseCarries["products"])
+      : null,
+    packs: catalogue.carried,
+  };
+}
+
+/**
+ * Why a release cannot run a client with these registry settings (stage 81 step 4, ADR 1002): its
+ * product is not one the release carries, or one of its additions (or, for a client not yet given
+ * a product, one of its `COS_PACKS`) is not a pack it carries. Empty when it can, and when the
+ * release says nothing of what it carries (`carries` null: an old kit).
+ */
+export function releaseCarriesProblems(
+  settings: Readonly<Record<string, string>>,
+  carries: ReleaseCarries | null,
+  version: string,
+): string[] {
+  if (!carries) return [];
+  const problems: string[] = [];
+  const product = settings.COS_PRODUCT?.trim();
+  if (product) {
+    if (!carries.products) {
+      problems.push(`it runs the product ${product}, and ${version} carries no products`);
+    } else if (!Object.hasOwn(carries.products, product)) {
+      problems.push(
+        `it runs the product ${product}, which ${version} does not carry (it carries ${Object.keys(carries.products).sort().join(", ") || "none"})`,
+      );
+    }
+  }
+  const lacking = (value: string | undefined) =>
+    listedPackIds(value ?? "").filter((id) => id !== "*" && !carries.packs.includes(id));
+  const additions = lacking(settings.COS_ADDITIONS);
+  if (additions.length) {
+    problems.push(`it adds ${additions.join(", ")}, which ${version} does not carry`);
+  }
+  if (!product) {
+    const packs = lacking(settings.COS_PACKS);
+    if (packs.length) problems.push(`it has ${packs.join(", ")}, which ${version} does not carry`);
+  }
+  return problems;
+}
+
 /** The pack ids a `COS_PACKS` value lists. */
 export function listedPackIds(value: string): string[] {
   return [
@@ -295,38 +358,35 @@ export function listedPackIds(value: string): string[] {
 }
 
 /**
- * What is wrong with a new client's packs (review of #553): a client of a fleet has exactly the
- * packs it is given, so `COS_PACKS` is required, as a list of pack ids (empty for base records
- * only). `"*"`, the product's whole catalogue with its non-optional packs installed at boot, is
- * never a client's. With the release's catalogue, every id must be a pack it carries, and every
- * pack a listed one requires must be listed too: never added silently, since the client would
- * then have packs it was not given.
+ * What is wrong with a client's additions (stage 81 step 3, ADR 1002), given its product's packs:
+ * each a pack the release carries, none the product already has, and every pack one of them
+ * requires either the product's or listed too: never added silently, since the client would then
+ * have packs it was not given.
  */
-export function packsProblems(
-  client: Pick<NewClient, "settings">,
+export function additionsProblems(
+  additions: string,
+  productPacks: readonly string[],
   catalogue?: PackCatalogue | null,
 ): string[] {
-  const packs = client.settings?.COS_PACKS;
-  if (packs === undefined) {
+  const ids = listedPackIds(additions);
+  const already = ids.filter((id) => productPacks.includes(id));
+  if (already.length) {
     return [
-      "--setting COS_PACKS=<pack,pack…> is required: a client has exactly the packs it is given (COS_PACKS= for base records only)",
+      `COS_ADDITIONS names ${already.join(", ")}, which the product already has: an addition adds a pack it lacks`,
     ];
-  }
-  const ids = listedPackIds(packs);
-  if (ids.includes("*")) {
-    return ["COS_PACKS=* is the product's whole catalogue, never a client's: list its packs"];
   }
   if (!catalogue) return [];
   const unknown = ids.filter((id) => !catalogue.carried.includes(id));
   if (unknown.length) {
     return [
-      `COS_PACKS names ${unknown.join(", ")}, which this release does not carry (it carries ${[...catalogue.carried].sort().join(", ")})`,
+      `COS_ADDITIONS names ${unknown.join(", ")}, which this release does not carry (it carries ${[...catalogue.carried].sort().join(", ")})`,
     ];
   }
+  const has = (id: string) => productPacks.includes(id) || ids.includes(id);
   const missing: string[] = [];
   const visit = (id: string) => {
     for (const needed of catalogue.requires[id] ?? []) {
-      if (ids.includes(needed) || missing.includes(needed)) continue;
+      if (has(needed) || missing.includes(needed)) continue;
       missing.push(needed);
       visit(needed);
     }
@@ -335,8 +395,52 @@ export function packsProblems(
   if (!missing.length) return [];
   const one = missing.length === 1;
   return [
-    `COS_PACKS lacks ${missing.join(", ")}, which the packs it lists require: add ${one ? "it" : "them"} (COS_PACKS=${[...ids, ...missing].join(",")})`,
+    `COS_ADDITIONS lacks ${missing.join(", ")}, which the packs it adds require: add ${one ? "it" : "them"} (--add ${[...ids, ...missing].join(" --add ")})`,
   ];
+}
+
+/**
+ * What is wrong with a new client's product and additions (stage 81 step 3, ADR 1002; review of
+ * #553 for packs): a client of a fleet runs one of the release's products, named with `--product`
+ * (`COS_PRODUCT`), and adds packs only through `--add` (`COS_ADDITIONS`). Its packs are derived from
+ * the two, never given by hand.
+ */
+export function productProblems(
+  client: Pick<NewClient, "settings">,
+  catalogue?: PackCatalogue | null,
+): string[] {
+  const id = client.settings?.COS_PRODUCT;
+  if (id === undefined) {
+    return [
+      `--product <id> is required: a client runs one of the release's products (${PRODUCT_IDS.join(", ")})`,
+    ];
+  }
+  const product = productById(id);
+  if (!product) return [`no product ${id} (${PRODUCT_IDS.join(", ")})`];
+  const uncarried = catalogue ? product.packs.filter((p) => !catalogue.carried.includes(p)) : [];
+  if (uncarried.length) {
+    return [`the product ${id} needs ${uncarried.join(", ")}, which this release does not carry`];
+  }
+  return additionsProblems(client.settings?.COS_ADDITIONS ?? "", product.packs, catalogue);
+}
+
+/**
+ * A client's additions from the packs it has (an export made before stage 81, or a client moved by
+ * step 5), given the product it is to run: the packs beyond the product's, and the product's packs
+ * it lacks (which running the product would install: nothing it sees may change, so a caller
+ * refuses those).
+ */
+export function additionsFrom(
+  packs: string,
+  product: string,
+): { additions: string[]; lacking: string[] } | null {
+  const definition = productById(product);
+  if (!definition) return null;
+  const had = listedPackIds(packs);
+  return {
+    additions: had.filter((id) => !definition.packs.includes(id)),
+    lacking: definition.packs.filter((id) => !had.includes(id)),
+  };
 }
 
 /**
@@ -474,8 +578,9 @@ interface AddState {
 /**
  * `cos client add <id>`: the registry's rows (the client paused, with no schema version), its
  * database placed and migrated inside the object, its schema version recorded, then the client
- * served. No Worker is uploaded. Its packs are exactly its `COS_PACKS` setting, which is required
- * (`packsProblems`, review of #553); its own extensions come with its repository's `cos deploy` (step 8).
+ * served. No Worker is uploaded. Its packs are its product's and its additions (`COS_PRODUCT`,
+ * required, and `COS_ADDITIONS`; `productProblems`, stage 81); its own extensions come with its
+ * repository's `cos deploy` (step 8).
  *
  * Crash and re-run: after the operation's row and before the client's rows, a re-run writes the
  * rows; after the rows, the client is paused and has no schema version, so the host serves
@@ -490,7 +595,7 @@ export async function addClient(ctx: FleetContext, input: AddInput): Promise<num
   const problems = [
     ...newClientProblems(client, { callbackHostname: ctx.fleet.callbackHostname }),
     ...fleetHostnameProblems(ctx, client),
-    ...packsProblems(client, ctx.packs),
+    ...productProblems(client, ctx.packs),
   ];
   if (problems.length) throw new FleetError(`Cannot add ${id}: ${problems.join("; ")}`);
   await refuseDuringUpdate(ctx, `add ${id}`);
@@ -1055,8 +1160,15 @@ export interface ExportManifest {
    */
   senderDomains?: string[];
   /**
-   * The client's `COS_PACKS` (review of #553): an import gives the new client the same packs.
-   * Absent in an export made before: the import then needs `--setting COS_PACKS=…`.
+   * The client's product and additions (stage 81 step 3): an import gives the new client the
+   * same. Absent in an export made before: the import then names its product (`--product`), and
+   * its additions are the packs it had (`packs`) beyond the product's.
+   */
+  product?: string;
+  additions?: string;
+  /**
+   * The client's packs (review of #553), as its environment derives them: what an export made
+   * before stage 81 carries in place of a product.
    */
   packs?: string;
 }
@@ -1224,7 +1336,7 @@ export async function exportClient(ctx: FleetContext, input: ExportInput): Promi
     files: [...state.files].sort((a, b) => a.key.localeCompare(b.key)),
     videos: "not exported",
     senderDomains: (await listSenderDomains(ctx.registry, id)).map((d) => d.domain),
-    packs: await clientPacks(ctx.registry, id),
+    ...(await exportedPacks(ctx.registry, id)),
   };
   await ctx.operator.op("export-manifest", { client: id, exportKey: state.exportKey, manifest });
   if (input.out) await downloadExport(ctx, id, state.exportKey, manifest, input.out);
@@ -1292,13 +1404,35 @@ async function downloadExport(
   );
 }
 
-/** A client's `COS_PACKS` row, or "" with none (none is no pack: registry `CLIENT_SETTINGS`). */
-async function clientPacks(registry: FleetContext["registry"], id: ClientId): Promise<string> {
+/** A client's own setting row, or undefined with none. */
+async function clientSetting(
+  registry: FleetContext["registry"],
+  id: ClientId,
+  name: string,
+): Promise<string | undefined> {
   const row = await registry
     .prepare("SELECT value FROM registry_settings WHERE client = ? AND name = ?")
-    .bind(id, "COS_PACKS")
+    .bind(id, name)
     .first<{ value: string }>();
-  return row?.value ?? "";
+  return row?.value;
+}
+
+/**
+ * What an export says of a client's packs: its product and additions, or (a client not yet given a
+ * product) its `COS_PACKS` row, "" with none (none is no pack: registry `CLIENT_SETTINGS`).
+ */
+async function exportedPacks(
+  registry: FleetContext["registry"],
+  id: ClientId,
+): Promise<Pick<ExportManifest, "product" | "additions" | "packs">> {
+  const product = await clientSetting(registry, id, "COS_PRODUCT");
+  if (product !== undefined) {
+    const additions = (await clientSetting(registry, id, "COS_ADDITIONS")) ?? "";
+    // With the packs its environment derives from them, for a reader of the export (an import
+    // reads the product and additions).
+    return { product, additions, packs: (clientPacksOf(product, additions) ?? []).join(",") };
+  }
+  return { packs: (await clientSetting(registry, id, "COS_PACKS")) ?? "" };
 }
 
 // --- import ----------------------------------------------------------------------------------------
@@ -1313,8 +1447,10 @@ export function readExportFolder(dir: string): {
   const manifestPath = join(dir, "manifest.json");
   if (!existsSync(manifestPath)) throw new FleetError(`${dir} holds no manifest.json`);
   const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as ExportManifest;
-  if (manifest.packs !== undefined && typeof manifest.packs !== "string") {
-    throw new FleetError(`${dir}/manifest.json: packs is not a COS_PACKS value`);
+  for (const field of ["packs", "product", "additions"] as const) {
+    if (manifest[field] !== undefined && typeof manifest[field] !== "string") {
+      throw new FleetError(`${dir}/manifest.json: ${field} is not a setting's value`);
+    }
   }
   if (manifest.format !== EXPORT_FORMAT) {
     throw new FleetError(`${dir} is not a ${EXPORT_FORMAT} export`);
@@ -1412,21 +1548,36 @@ export async function importClient(ctx: FleetContext, input: ImportInput): Promi
   const id = idOf(input.id);
   if (!ctx.dryRun) await ctx.operator.claim?.();
   const folder = readExportFolder(input.from);
-  // Its packs: what the export carries, unless the operator names them (review of #553). An
-  // export made before it carried them needs `--setting COS_PACKS=…` (packsProblems refuses one
-  // without): with none the client would have no packs.
-  const carried = folder.manifest.packs;
-  const settings = {
-    ...(carried !== undefined ? { COS_PACKS: carried } : {}),
-    ...(input.settings ?? {}),
+  // Its product and additions: what the export carries, unless the operator names them (stage 81
+  // step 3). An export made before carries packs instead: the import names its product
+  // (`--product`), and the packs beyond the product's become its additions; one the product has
+  // and the client did not is refused, since importing would then install it.
+  const manifest = folder.manifest;
+  const named = input.settings ?? {};
+  const settings: Record<string, string> = {
+    ...(manifest.product !== undefined ? { COS_PRODUCT: manifest.product } : {}),
+    ...(manifest.additions ? { COS_ADDITIONS: manifest.additions } : {}),
+    ...named,
   };
+  const conversion: string[] = [];
+  if (manifest.product === undefined && manifest.packs !== undefined && settings.COS_PRODUCT) {
+    const from = additionsFrom(manifest.packs, settings.COS_PRODUCT);
+    if (from?.lacking.length) {
+      conversion.push(
+        `the product ${settings.COS_PRODUCT} has ${from.lacking.join(", ")}, which the exported client did not: importing it would add them`,
+      );
+    } else if (from && settings.COS_ADDITIONS === undefined && from.additions.length) {
+      settings.COS_ADDITIONS = from.additions.join(",");
+    }
+  }
   const client = plannedClient(ctx, { ...input, id, imported: true, settings });
   const problems = [
     ...newClientProblems(client, { callbackHostname: ctx.fleet.callbackHostname }),
     ...fleetHostnameProblems(ctx, client),
-    ...packsProblems(client, ctx.packs).map((p) =>
-      carried === undefined && client.settings?.COS_PACKS === undefined
-        ? `${p} (this export was made before an export carried its packs: name them)`
+    ...conversion,
+    ...productProblems(client, ctx.packs).map((p) =>
+      manifest.product === undefined && client.settings?.COS_PRODUCT === undefined
+        ? `${p} (this export was made before an export carried its product: name it)`
         : p,
     ),
   ];

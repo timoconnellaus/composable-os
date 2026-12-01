@@ -1,8 +1,10 @@
-// The Shop's staff tools (stage 37, step 5). They become operations x.shop.<tool>, run in the
+// The Shop's tools: the staff's (stage 37, step 5) and the two a shop page reads (stage 84 step
+// 1, at the end). They become operations x.shop.<tool>, run in the
 // sandbox, and reach the host only through ctx.ops. None of them holds a rule: prices, where a
 // thing is sold, stock, postage and which moves a shipment may make are all the host's. A tool
 // asks, and reports what the host answered.
 import { defineTool, type ExtensionContext, OpsCallError, z } from "@composable-os/sdk";
+import { type StockShown, toItemOnSale } from "./shape.ts";
 
 export const ITEM = "shop.item";
 export const VARIANT = "shop.variant";
@@ -352,4 +354,204 @@ export const markCollected = defineTool({
       { collectedAt: new Date().toISOString() },
       "Collected.",
     ),
+});
+
+// --- On sale: what a shop page, an item page and a checkout read (stage 84 step 1, ADR 1042) -----
+//
+// The two tools the public and customers may call. Which items and variants are public is the
+// visibility seam's (a published item, an active variant of one, ADR 0689); what a buyer is told
+// of stock is `stock.get`'s; the item is laid out by `toItemOnSale` (shape.ts), the one function
+// the editor's preview uses too. Prices and postage are shown as published: every order is priced
+// again by the host (`order.quote`, `order.start`). The basket and the checkout call the host's
+// own `order.quote`, `order.start` and `order.checkout`: the Shop opens no buying tool.
+
+export const DELIVERY = "shop.delivery";
+
+/** A page of records as public.list returns it, with the currency of a sellable object's. */
+interface PublicPage {
+  items: { id: string; values: Record<string, unknown> }[];
+  nextCursor?: string | null;
+  currency?: string | null;
+}
+
+/** Sold online: the online shop's items (an item sold only at the desk is "At the gym"'s). */
+const ONLINE = ["online", "both"];
+/** The ways an online order reaches its buyer: posted or collected (take it now is at the gym). */
+const ONLINE_DELIVERY = ["post", "collect"];
+/** The most variants of one item read. An item has a handful (three sizes in two colours). */
+const VARIANTS_PER_ITEM = 100;
+
+const stockShown = z.object({
+  status: z.enum(["in_stock", "low", "sold_out"]),
+  available: z
+    .number()
+    .optional()
+    .describe("How many can be bought now: only when the variant shows a count"),
+});
+
+const shopPicture = z.object({ media: z.string(), alt: z.string() });
+
+const itemOnSale = z.object({
+  id: z.string(),
+  name: z.string().nullable(),
+  slug: z.string().nullable().describe("Its address on the site: /shop/<slug>"),
+  description: z.unknown().describe("Rich text (the platform's document), or null"),
+  category: z.string().nullable(),
+  pictures: z.array(shopPicture).describe("Up to three, in order; the first is the tile's"),
+  options: z
+    .array(z.object({ name: z.string(), values: z.array(z.string()) }))
+    .describe("What a buyer chooses (Size, Colour) and the values offered"),
+  variants: z.array(
+    z.object({
+      id: z.string().describe("The variant: what order.quote and order.start take"),
+      name: z.string().nullable(),
+      values: z.array(z.string().nullable()).describe("Its value of each option, in order"),
+      price: z.number().nullable().describe("In the major unit of `currency`"),
+      maxPerOrder: z.number().nullable().describe("The most one order may hold; null: 10"),
+      stock: stockShown,
+    }),
+  ),
+  priceFrom: z.number().nullable().describe("The lowest variant price, for a tile's From"),
+  priceTo: z.number().nullable(),
+  currency: z
+    .string()
+    .nullable()
+    .describe("The currency the prices are in: the deployment's one, from the host"),
+  stock: stockShown.describe("Sold out when every variant is"),
+});
+
+export const itemsOnSale = defineTool({
+  description:
+    "The shop's items on sale online, by name: each published item sold online (or online and " +
+    "in person) with its pictures, description, category, the options a buyer picks from and " +
+    "its active variants, each with its price (major unit of `currency`), most per order and " +
+    "whether it is in stock, as the variant may tell. Pass `slug` (or `item`) for one item's " +
+    "page, `category` for one category. Only what the public may read: a draft or unpublished " +
+    "item, a retired variant and an item sold only in person are not here. Prices are shown as " +
+    "published; order.quote prices a basket. Read-only.",
+  input: z.object({
+    slug: z.string().min(1).max(200).optional().describe("Only the item at this address"),
+    item: z.string().min(1).max(64).optional().describe("Only this item (its record id)"),
+    category: z.string().min(1).max(80).optional().describe("Only items of this category"),
+    limit: z.number().int().min(1).max(50).default(24),
+    cursor: z.string().max(1000).optional().describe("nextCursor from the page before"),
+  }),
+  output: z.object({
+    items: z.array(itemOnSale),
+    categories: z
+      .array(z.string())
+      .describe("The categories of the items on this page, for a shop page's filter"),
+    nextCursor: z.string().nullable(),
+  }),
+  risk: "read",
+  audiences: ["customer", "public"],
+  async handler(input, ctx) {
+    // The seam decides which items and fields (a published item's published version); the tool
+    // asks only for the online shop's, and for one address, id or category when given.
+    const and: { field: string; op: string; value: unknown }[] = [
+      { field: "whereSold", op: "in", value: ONLINE },
+    ];
+    if (input.slug) and.push({ field: "slug", op: "eq", value: input.slug });
+    if (input.item) and.push({ field: "id", op: "eq", value: input.item });
+    if (input.category) and.push({ field: "category", op: "eq", value: input.category });
+    const page = await ctx.ops.call<PublicPage>("public.list", {
+      object: ITEM,
+      filter: { and },
+      sort: { field: "name", direction: "asc" },
+      limit: input.limit,
+      ...(input.cursor ? { cursor: input.cursor } : {}),
+    });
+    const items = await Promise.all(
+      page.items.map(async (item) => {
+        // An active variant of a published item, in the order staff made them (Small before
+        // Large: record ids sort by when they were made, ADR 0015), and what each may tell a
+        // buyer of its stock.
+        const variants = await ctx.ops.call<PublicPage>("public.list", {
+          object: VARIANT,
+          filter: { field: "item", op: "eq", value: item.id },
+          sort: { field: "id", direction: "asc" },
+          limit: VARIANTS_PER_ITEM,
+        });
+        const stock = Object.fromEntries(
+          await Promise.all(
+            variants.items.map(async (variant) => {
+              const shown = await ctx.ops.call<{
+                status: StockShown["status"];
+                available?: number;
+              }>("stock.get", { object: VARIANT, id: variant.id });
+              return [variant.id, shown] as const;
+            }),
+          ),
+        );
+        return toItemOnSale(item, variants.items, stock, variants.currency ?? null);
+      }),
+    );
+    // An item with no variant on sale has nothing to buy: it is not shown.
+    const onSale = items.filter((item) => item.variants.length > 0);
+    const categories = [
+      ...new Set(onSale.map((item) => item.category).filter((c): c is string => Boolean(c))),
+    ];
+    return { items: onSale, categories, nextCursor: page.nextCursor ?? null };
+  },
+});
+
+const deliveryOnSale = z.object({
+  id: z.string().describe("The option: order.quote and order.start take it as the delivery"),
+  object: z.literal(DELIVERY),
+  name: z.string().nullable(),
+  kind: z.enum(["post", "collect"]),
+  price: z.number().nullable().describe("Postage in the major unit of `currency`; 0 is free"),
+  freeOver: z.number().nullable().describe("No postage when the goods come to at least this"),
+  countries: z
+    .array(z.string())
+    .describe("Post only: the two-letter countries it posts to; empty with everywhereElse"),
+  everywhereElse: z.boolean().describe("Post only: it posts everywhere no other option names"),
+  collectAt: z.string().nullable().describe("Collect only: where the buyer picks it up"),
+});
+
+export const deliveryOptions = defineTool({
+  description:
+    "The ways an online order can reach its buyer, for a checkout's choice: each active post " +
+    "option (its price, free over an amount, the countries it posts to) and each collect option " +
+    "(where to collect). Take it now is for buying at the gym, not here. Prices are in the major " +
+    "unit of `currency`, shown as set: order.quote prices the order with the option chosen, and " +
+    "the host refuses an option that is off or does not post to the address. Read-only.",
+  input: z.object({}),
+  output: z.object({
+    options: z.array(deliveryOnSale),
+    currency: z.string().nullable(),
+  }),
+  risk: "read",
+  audiences: ["customer", "public"],
+  async handler(_input, ctx) {
+    const page = await ctx.ops.call<PublicPage>("public.list", {
+      object: DELIVERY,
+      filter: {
+        and: [
+          { field: "kind", op: "in", value: ONLINE_DELIVERY },
+          { field: "active", op: "eq", value: true },
+        ],
+      },
+      sort: { field: "price", direction: "asc" },
+      limit: 50,
+    });
+    return {
+      currency: page.currency ?? null,
+      options: page.items.map((option) => {
+        const v = option.values;
+        const listed = (text(v.countries) ?? "").split(/[\s,]+/).filter(Boolean);
+        return {
+          id: option.id,
+          object: DELIVERY as typeof DELIVERY,
+          name: text(v.name),
+          kind: v.kind === "post" ? ("post" as const) : ("collect" as const),
+          price: num(v.price),
+          freeOver: num(v.freeOver),
+          countries: listed.filter((c) => c !== "*").map((c) => c.toUpperCase()),
+          everywhereElse: listed.includes("*"),
+          collectAt: text(v.collectAt),
+        };
+      }),
+    };
+  },
 });

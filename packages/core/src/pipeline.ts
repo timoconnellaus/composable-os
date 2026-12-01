@@ -51,6 +51,7 @@ import {
 } from "./automations/outbox.ts";
 import { createTestSimulation, type TestSimulation } from "./automations/simulate.ts";
 import type { AutomationHost, EventSink } from "./automations/types.ts";
+import { checkCarriedClock } from "./carried-clock.ts";
 import { clientState, inDatabaseScope } from "./client-scope.ts";
 import { contentGenerationWrites } from "./content/cache.ts";
 import { loadCustomerSignIn } from "./customers/accounts.ts";
@@ -90,8 +91,11 @@ import { findProvisionalIds, newId } from "./ids.ts";
 import type { IntakeRuntime } from "./intake/runtime.ts";
 import type { BlobStore, IntegrationRuntime } from "./integrations/runtime.ts";
 import type { HostMail } from "./invites.ts";
+import { tallyStatements } from "./journeys/measures.ts";
 import { signalStatements } from "./journeys/signals.ts";
 import type { Judge } from "./judge/types.ts";
+import { type LiveRead, liveCallerOf, liveHandle } from "./live/read.ts";
+import { commitTopics, isLiveTopic } from "./live/topics.ts";
 import { errorForLog } from "./log.ts";
 import type { ModelRunner } from "./models.ts";
 import { notifyStatements } from "./notifications/send.ts";
@@ -195,6 +199,11 @@ export interface InvocationContext {
   floor?: GateFloor;
   /** Clock override for tests. */
   clock?: () => Date;
+  /**
+   * A carried clock (ADR 1060): set by the host only, from a `demo.step`'s nested call or a tool
+   * run's caller marks; never from a request. Checked on every call (carried-clock.ts).
+   */
+  carriedAt?: string | undefined;
   /**
    * Set by platform code only (the minute cron's timed moves, ADR 0841): the records state
    * cascades may still move, shared by every call made with it. Absent: each call has its own,
@@ -356,6 +365,12 @@ export interface InvocationContext {
    */
   onCommitted?: (event: CommitEvent) => void;
   /**
+   * A live read's collector (stage 83, ADR 1030), given by an adapter that answers with a ticket
+   * (the HTTP surface): the pipeline fills in what the read named and who made it. Not inherited
+   * when nested.
+   */
+  live?: LiveRead;
+  /**
    * Called after a gate `review` committed a pending action (ADR 0204), with this context. cos-app
    * runs the policy adjudicator on it in the background (`waitUntil`): never awaited, so the
    * caller gets `pending_approval` exactly as before. Not called in test mode.
@@ -391,6 +406,21 @@ export interface CommitEvent {
   changes: { object: string; id: string; action: string }[];
   /** The batch queued records in core_embedding_queue for (re-)embedding. */
   embeddingsQueued: boolean;
+  /**
+   * The live topics it changed (stage 83, ADR 1030): its records' declared live fields before
+   * and after, and those a tool's run committed in another Worker for it. Empty in test mode.
+   */
+  topics: string[];
+}
+
+/** A commit's live topics: its own changes' and the relayed ones, none in test mode. */
+function announcedTopics(
+  changes: readonly RecordChange[],
+  relayed: readonly string[],
+  simulated: boolean,
+): string[] {
+  if (simulated) return [];
+  return [...new Set([...commitTopics(changes), ...relayed.filter(isLiveTopic)])];
 }
 
 /** The installed extension whose principal is `userId`, with its declared permissions. */
@@ -648,6 +678,8 @@ function activityStatements(
   now: string,
   id: string,
   activity: SystemActivityInput,
+  /** At a carried clock (ADR 1060): the real time, which the row is created at. */
+  realNow?: string,
 ): Compilable[] {
   const statements: Compilable[] = [
     db.query.insertInto("core_activity").values({
@@ -669,8 +701,8 @@ function activityStatements(
         author.actor === "practitioner"
           ? "system"
           : author.actor,
-      created_at: now,
-      updated_at: now,
+      created_at: realNow ?? now,
+      updated_at: realNow ?? now,
     }),
   ];
   const links = [
@@ -825,7 +857,19 @@ async function invokeOnce<O extends AnyOperation>(
   ctx: InvocationContext,
   attempt: number,
 ): Promise<OperationOutput<O>> {
-  const now = (ctx.clock?.() ?? new Date()).toISOString();
+  if (ctx.carriedAt !== undefined) {
+    checkCarriedClock(ctx.carriedAt);
+    // The audit row and anything this call posts keep the real time beside the carried one.
+    ctx = {
+      ...ctx,
+      origin: { ...ctx.origin, carried: { at: ctx.carriedAt, realAt: new Date().toISOString() } },
+    };
+  } else if (ctx.origin.carried) {
+    // Only the pipeline marks a call carried: a mark that came with no carried clock is dropped.
+    const { carried: _dropped, ...origin } = ctx.origin;
+    ctx = { ...ctx, origin };
+  }
+  const now = ctx.carriedAt ?? (ctx.clock?.() ?? new Date()).toISOString();
   // Audience first (ADR 0402, ADR 0411): a caller the operation is not open to gets the answer
   // an unknown name gets, before the input is looked at, so nothing tells them it exists.
   // The audit log holds any text as its actor since migration 0400: it is checked here instead.
@@ -1073,6 +1117,10 @@ async function invokeOnce<O extends AnyOperation>(
   let preChecked = false;
   // A read that returned restricted text asks for its audit row (stage 56, ADR 0830).
   const readAudit: { summary: Record<string, unknown> | null } = { summary: null };
+  // Live topics (ADR 1030): what a live read names, and what a tool's run committed elsewhere.
+  const relayed: string[] = [];
+  if (op.live && ctx.live)
+    ctx.live.caller = liveCallerOf(staffPrincipal(ctx.user), ctx.live.session);
   const liveCtx: HandlerContext = {
     operation: op.name,
     actor: ctx.actor,
@@ -1081,6 +1129,7 @@ async function invokeOnce<O extends AnyOperation>(
     records: recordAccess({ db: ctx.db.query, principal: staffPrincipal(ctx.user) }),
     origin: ctx.origin,
     now,
+    ...(ctx.carriedAt ? { carriedAt: ctx.carriedAt } : {}),
     auditId,
     db: ctx.db.query,
     floor: ctx.floor ?? {},
@@ -1131,11 +1180,13 @@ async function invokeOnce<O extends AnyOperation>(
           now,
           id,
           activity,
+          ctx.origin.carried?.realAt,
         ),
       );
       return id;
     },
     afterCommit,
+    live: liveHandle({ operation: op.name, live: op.live === true, read: ctx.live, relayed }),
     ...(ctx.extensionHost ? { extensionHost: ctx.extensionHost } : {}),
     ...(ctx.integrations ? { integrations: ctx.integrations } : {}),
     ...(ctx.blobs ? { blobs: ctx.blobs } : {}),
@@ -1223,10 +1274,22 @@ async function invokeOnce<O extends AnyOperation>(
   ): Promise<unknown> {
     const target = ctx.resolveOperation?.(name);
     if (!target) throw new UnknownOperationError(name);
+    // A carried clock (ADR 1060) is set by the demo job only, and kept by every call under it.
+    if (
+      nested.carriedAt !== undefined &&
+      nested.carriedAt !== ctx.carriedAt &&
+      op.name !== "demo.step"
+    ) {
+      throw new ForbiddenError("Only the demo job carries a clock", {
+        rule: "carried_clock_setter",
+      });
+    }
+    const carriedAt = nested.carriedAt ?? ctx.carriedAt;
     return invokeOperation(target, nestedInput, {
       db: ctx.db,
       ...(ctx.floor ? { floor: ctx.floor } : {}),
       ...(ctx.clock ? { clock: ctx.clock } : {}),
+      ...(carriedAt ? { carriedAt } : {}),
       approvalExpiryDays: ctx.approvalExpiryDays,
       resolveOperation: ctx.resolveOperation,
       actor: nested.actor,
@@ -1522,6 +1585,8 @@ async function invokeOnce<O extends AnyOperation>(
   }
   // Who stands behind each value written (ADR 0590), in this batch: what routine mail reads.
   if (op.risk !== "read" && marked.length && !ctx.simulate) {
+    // A bulk-write operation is bulk whatever its size: an import's last chunk of one record.
+    const bulk = isBulkOperation(op.name, bulkSize) || op.risk === "bulk-write";
     statements.push(
       ...(await markStatements(
         ctx.db.query,
@@ -1534,10 +1599,11 @@ async function invokeOnce<O extends AnyOperation>(
       // And the journey signals the write made (stage 53, ADR 0802), standing as its marks do.
       ...signalStatements({ db: ctx.db.query }, changes, {
         standing: staffStanding(ctx),
-        // A bulk-write operation is bulk whatever its size: an import's last chunk of one record.
-        bulk: isBulkOperation(op.name, bulkSize) || op.risk === "bulk-write",
+        bulk,
         now,
       }),
+      // And the tallies of its counted signals (stage 82, ADR 1020).
+      ...(await tallyStatements(ctx.db.query, changes, { bulk, now })),
     );
   }
   statements.push(...activities);
@@ -1641,12 +1707,14 @@ async function invokeOnce<O extends AnyOperation>(
   // Committed: a call an approved action made reports what it made, for that action's bindings.
   ctx.applying?.report(applyingLog);
 
-  if (statements.length && ctx.onCommitted) {
+  const topics = announcedTopics(changes, relayed, Boolean(ctx.simulate));
+  if ((statements.length || topics.length) && ctx.onCommitted) {
     try {
       ctx.onCommitted({
         operation: op.name,
         changes: changes.map(({ object, id, action }) => ({ object, id, action })),
         embeddingsQueued: Boolean(embedding) || SELF_ENQUEUEING.has(op.name),
+        topics,
       });
     } catch (error) {
       console.error("post-commit hook failed", op.name, errorForLog(error));
@@ -2025,6 +2093,8 @@ export interface OutsideInvocationContext {
   events?: EventSink;
   embedViaEvents?: boolean;
   onCommitted?: (event: CommitEvent) => void;
+  /** A live read's collector, as on a staff call (stage 83, ADR 1030). */
+  live?: LiveRead;
   /**
    * Set by the runner, and only by it, when the call is made by a pack's tool that this
    * principal called (ADR 0414). The tool's operation calls are then the caller's own: the same
@@ -2707,9 +2777,14 @@ async function invokeOutside<O extends AnyOperation>(
   // `recordChange` is still checked in full. Never a tool's: a tool starter gets neither, and
   // what the tool's code then writes comes back through this path as the caller's.
   const madeByHost = new Set<RecordChange>();
+  // Live topics (ADR 1030): what a live read names, as on a staff call, and who it names.
+  const relayed: string[] = [];
+  if (op.live && ctx.live) ctx.live.caller = liveCallerOf(principal, origin.sessionId);
+  const live = liveHandle({ operation: op.name, live: op.live === true, read: ctx.live, relayed });
   const handlerCtx: HandlerContext = hostInternal
     ? {
         ...pick(host),
+        live,
         ...(op.hostInternal === true && !op.name.startsWith("x.")
           ? {
               recordHostChange: (change: RecordChange) => {
@@ -2793,6 +2868,7 @@ async function invokeOutside<O extends AnyOperation>(
         recordChange: () => closed("recordChange"),
         postActivity: () => closed("postActivity"),
         afterCommit,
+        live,
       };
 
   const fail = async (error: unknown): Promise<never> => {
@@ -2850,6 +2926,7 @@ async function invokeOutside<O extends AnyOperation>(
         bulk: false,
         now,
       }),
+      ...(await tallyStatements(ctx.db.query, changes, { bulk: false, now })),
     );
   }
   statements.push(...activities);
@@ -2907,12 +2984,14 @@ async function invokeOutside<O extends AnyOperation>(
   }
   if (isRead) await countOutsideRead(ctx.db, op, actor, subjectId, now);
 
-  if (statements.length && ctx.onCommitted) {
+  const topics = announcedTopics(changes, relayed, false);
+  if ((statements.length || topics.length) && ctx.onCommitted) {
     try {
       ctx.onCommitted({
         operation: op.name,
         changes: changes.map(({ object, id, action }) => ({ object, id, action })),
         embeddingsQueued: Boolean(embedding),
+        topics,
       });
     } catch (error) {
       console.error("post-commit hook failed", op.name, errorForLog(error));

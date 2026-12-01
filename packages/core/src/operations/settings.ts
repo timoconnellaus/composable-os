@@ -5,6 +5,7 @@
 // models run is not here: that is the model registry (ai.settings, Settings → AI). The main
 // location follows the organisation's zone and name (stage 64, ADR 0910).
 import { z } from "zod";
+import { isCountryCode } from "../fields/places.ts";
 import { defineOperation } from "../operation.ts";
 import { followOrganisation } from "./location.ts";
 
@@ -16,6 +17,7 @@ import {
   type GeneralSettings,
   isTimezone,
   loadGeneralSettings,
+  ORG_COUNTRY_SETTING,
   ORG_LOGO_SETTING,
   ORG_NAME_SETTING,
   ORG_TIMEZONE_SETTING,
@@ -41,6 +43,14 @@ const generalSettings = z.object({
     .max(64)
     .refine(isTimezone, "Unknown IANA timezone")
     .describe("IANA timezone the organisation works in, e.g. Europe/London"),
+  country: z
+    .string()
+    .refine(isCountryCode, "Not a country: use its two-letter ISO code, such as AU")
+    .nullable()
+    .describe(
+      "The country the business is in, as its ISO 3166-1 alpha-2 code (e.g. AU), or null. A new " +
+        "record's country fields (an event's country for tax) start with it.",
+    ),
   assistantName: z
     .string()
     .trim()
@@ -54,7 +64,7 @@ export const settingsGet = defineOperation({
   name: "settings.get",
   description:
     "Get the org's general settings: the base currency every currency field (deal values, " +
-    "budgets) is shown in, the organisation's name, logo and timezone, and the assistant's name. Read-only.",
+    "budgets) is shown in, the organisation's name, logo, timezone and country, and the assistant's name. Read-only.",
   input: z.object({}),
   output: generalSettings,
   permission: "records:read",
@@ -70,6 +80,7 @@ const SETTING_KEYS: Record<keyof GeneralSettings, string> = {
   orgName: ORG_NAME_SETTING,
   logo: ORG_LOGO_SETTING,
   timezone: ORG_TIMEZONE_SETTING,
+  country: ORG_COUNTRY_SETTING,
   assistantName: ASSISTANT_NAME_SETTING,
 };
 
@@ -78,7 +89,7 @@ export const settingsUpdate = defineOperation({
   description:
     "Change the org's general settings (admins). baseCurrency is the ISO 4217 code currency " +
     "fields display in; changing it relabels amounts and does not convert them. orgName, logo " +
-    "(a data: URL) and timezone describe the organisation; assistantName renames the in-app " +
+    "(a data: URL), timezone and country describe the organisation; assistantName renames the in-app " +
     "assistant. AI models are chosen in Settings → AI, not here.",
   // Unknown keys are stripped, not rejected: older clients that still send the removed aiMode
   // (ADR 0167's amendment) keep working, and it is ignored.

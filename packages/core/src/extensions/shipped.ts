@@ -15,8 +15,9 @@ export interface ShippedInstallResult {
   /**
    * `ejected`: an admin ejected it (it is a runtime extension now), so releases leave it alone.
    * `available`: an opt-in shipped extension no admin has installed (ADR 0246).
+   * `retired`: a pack the client's product dropped, which it does not have (stage 81 step 4).
    */
-  outcome: "installed" | "unchanged" | "ejected" | "available" | "failed";
+  outcome: "installed" | "unchanged" | "ejected" | "available" | "retired" | "failed";
   error?: string;
 }
 
@@ -65,6 +66,7 @@ async function installOne(
     if (installed?.source === "runtime") {
       return done({ id: shipped.id, outcome: "ejected" });
     }
+    if (!installed && shipped.retired) return done({ id: shipped.id, outcome: "retired" });
     if (!installed && shipped.optional) return done({ id: shipped.id, outcome: "available" });
     commit = (await options.host.commitShipped(shipped.id)).commit;
     const row = await options.db.query

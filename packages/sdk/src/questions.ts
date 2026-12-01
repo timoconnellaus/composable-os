@@ -16,7 +16,9 @@
 // deep: the item it names has no `showIf` of its own. A question may `map` to the submitter's Person
 // (name from a short text, email from an email, phone from a phone) or to a field of the form's
 // destination object; each target is filled from one question at most. A marketing consent line is
-// never required (consent is not a condition of being heard).
+// never required (consent is not a condition of being heard). A choice of one may be marked a
+// `fact` about the person (stage 82, ADR 1020): the host keeps their latest answer with them, for
+// rules ("Experience: new to it").
 //
 // Two checks. `checkQuestions` is the document check plus what a schema cannot say (keys, earlier
 // items, maps, options). `checkAnswers` checks what a person sent against one version's questions
@@ -146,6 +148,9 @@ const items: Record<QuestionKind, DocumentObjectNode> = {
       description: "What the person chooses from; an answer is one of these words",
     },
     multiple: flag("Several options may be chosen"),
+    fact: flag(
+      "A fact about the person: their latest answer is kept with them, for rules (one option)",
+    ),
   }),
   date: object(asked(true)),
   rating: object({
@@ -295,6 +300,8 @@ export interface ChoiceQuestion extends AskedBase {
   kind: "choice";
   options: string[];
   multiple?: boolean;
+  /** A fact about the person (stage 82): the host keeps their latest answer (`core_person_answer`). */
+  fact?: boolean;
 }
 export interface DateQuestion extends AskedBase {
   kind: "date";
@@ -410,6 +417,10 @@ export function checkQuestions(
       case "choice":
         if (new Set(item.options).size !== item.options.length) {
           fault([...at, "options"], "Each option is listed once");
+        }
+        if (item.fact && item.multiple) fault([...at, "fact"], "A fact is a choice of one");
+        if (item.fact && options.anonymous) {
+          fault([...at, "fact"], "An anonymous form keeps no Person, so no fact about one");
         }
         break;
       case "consent":

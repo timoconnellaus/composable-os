@@ -1,0 +1,11 @@
+{
+  "name": "shop-items",
+  "pack": "shop",
+  "skin": "web",
+  "operations": ["x.shop.itemsOnSale"],
+  "files": ["item-grid.tsx", "LICENSE"],
+  "dependsOn": ["ui-badge", "ui-card", "ui-empty-state", "ui-field", "ui-toggle-group"],
+  "packages": {
+    "@composable-os/pack-shop": "*"
+  }
+}

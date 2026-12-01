@@ -31,7 +31,10 @@ test("create a person and edit their details inline", { tag: "@phone" }, async (
   await form.getByRole("button", { name: "Add phone" }).click();
   await form.getByLabel("Phone 1", { exact: true }).fill("+61 400 000 001");
   await form.getByLabel("Location").fill("London, UK");
-  await form.getByLabel("Timezone").fill("Europe/London");
+  // A time zone is picked by its place, never typed (ADR 0023, amended 2026-12-01).
+  await form.getByRole("combobox", { name: /^Time zone:/ }).click();
+  await page.getByRole("combobox", { name: "Search time zone" }).fill("london");
+  await page.getByRole("option", { name: /London/ }).click();
   await form.getByLabel("Tags").fill("VIP");
   await form.getByLabel("Tags").press("Enter");
   await form

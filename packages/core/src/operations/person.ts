@@ -20,6 +20,7 @@ import { queueClosePairs } from "../duplicates/pairs.ts";
 import { possibleDuplicatesSchema } from "../duplicates/rules.ts";
 import { assertRecordCapacity } from "../entitlements.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
+import { isTimeZoneName } from "../fields/field-types.ts";
 import { getObject } from "../fields/index.ts";
 import { personObject } from "../fields/person.ts";
 import { newId } from "../ids.ts";
@@ -34,6 +35,7 @@ import {
   mergedBirthday,
   queueSetBirthday,
 } from "../journeys/birthday.ts";
+import { queueMergeMeasures } from "../journeys/measures.ts";
 import { queueMergeSignals } from "../journeys/signals.ts";
 import { listInputSchema, pageSchema, runListQuery, selectFields } from "../list.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
@@ -123,7 +125,13 @@ export const personWritableFields = {
   emails: z.array(emailInputSchema).max(20).optional(),
   phones: z.array(phoneInputSchema).max(20).optional(),
   location: shortText(200).nullish().describe("Free text, e.g. 'Sydney, Australia'"),
-  timezone: shortText(64).nullish().describe("IANA timezone, e.g. Australia/Sydney"),
+  timezone: shortText(64)
+    .nullish()
+    .refine(
+      (zone) => !zone || isTimeZoneName(zone),
+      "Not a time zone: use an IANA name such as Australia/Sydney",
+    )
+    .describe("IANA timezone, e.g. Australia/Sydney"),
   socialProfiles: z.array(socialProfileSchema).max(20).optional(),
   avatarKey: shortText(500).nullish().describe("R2 object key of an uploaded avatar"),
   ownerId: userId.nullish().describe("The user who owns this person"),
@@ -1206,6 +1214,8 @@ export const personMerge = defineOperation({
     queueMergeAllowances(ctx, survivor.id, merged.id);
     // Journey signals: the survivor keeps the later of each (stage 53, ADR 0802).
     queueMergeSignals(ctx, survivor.id, merged.id);
+    // Tallies add up and the later answer is kept (stage 82, ADR 1020).
+    queueMergeMeasures(ctx, survivor.id, merged.id);
     // Cards follow the Person; the survivor's PIN is kept (stage 51, ADR 0783).
     queueMergePersonCodes(ctx, survivor.id, merged.id);
     // Family links follow the Person; one between the two is deleted, a duplicate or one that

@@ -85,7 +85,7 @@ const guest: OutsideInvocationContext = {
 };
 /**
  * The public's view of an object, through the visibility seam (what public.list and public.get,
- * tool-only, answer with; the shop's public tools are step 8's).
+ * tool-only, answer with; the shop's public tools, stage 84 step 1's, are called below).
  */
 const publicReader = () => ({ principal: { kind: "public" as const }, db: db.query });
 const as = (principal: CustomerPrincipal): OutsideInvocationContext => ({
@@ -335,6 +335,98 @@ describe("what the public reads (ADR 0689)", () => {
     // Published, the draft's variant is shown and sold.
     await run("record.publish", { object: ITEM, id: draft.item }, staff(admin));
     await getVisible(publicReader(), VARIANT, draft.variant);
+  });
+});
+
+// Stage 84 step 1, criterion 1: a shop page's reads, called as the public (and as a customer), as a
+// client's own site calls them through the typed client.
+interface OnSale {
+  items: {
+    id: string;
+    name: string | null;
+    variants: { id: string; price: number | null; stock: Record<string, unknown> }[];
+    currency: string | null;
+    stock: { status: string };
+  }[];
+}
+
+describe("what a shop page reads as the public (stage 84 step 1)", () => {
+  const onSale = (input: Record<string, unknown>, ctx: OutsideInvocationContext = guest) =>
+    run<OnSale>("x.shop.itemsOnSale", input, ctx);
+
+  it("shows a published item sold online and its active variants, and nothing else", async () => {
+    const both = await itemWith("both", { price: 45 });
+    const online = await itemWith("online", { price: 30, stock: 0 });
+    const draft = await itemWith("online", { publish: false });
+    const unpublished = await itemWith("online");
+    await run("record.unpublish", { object: ITEM, id: unpublished.item }, staff(admin));
+    const desk = await itemWith("in_person");
+    // An item with a second variant, retired.
+    const retired = await itemWith("online");
+    const gone = await create(VARIANT, { item: retired.item, name: unique("Retired"), price: 9 });
+    await run(
+      "record.update",
+      { object: VARIANT, id: gone, values: { state: "retired" } },
+      staff(admin),
+    );
+
+    const shown = await onSale({ item: both.item });
+    expect(shown.items).toHaveLength(1);
+    expect(shown.items[0]?.variants.map((v) => [v.id, v.price])).toEqual([[both.variant, 45]]);
+    expect(shown.items[0]?.currency).toBe("AUD");
+    // Stock as an outsider is told it: in stock or sold out, never a count of what is on hand.
+    expect(shown.items[0]?.variants[0]?.stock).toEqual({ status: "in_stock" });
+    expect((await onSale({ item: online.item })).items[0]?.stock).toEqual({ status: "sold_out" });
+
+    // A draft, an unpublished item and an item sold only at the desk are never returned.
+    for (const hidden of [draft, unpublished, desk]) {
+      expect((await onSale({ item: hidden.item })).items, hidden.item).toEqual([]);
+    }
+    // A retired variant is not among its item's.
+    const withRetired = await onSale({ item: retired.item });
+    expect(withRetired.items[0]?.variants.map((v) => v.id)).toEqual([retired.variant]);
+
+    // The whole shop, as a customer too: the same items, and no hidden one among them.
+    const all = await onSale({ limit: 50 }, as(member.principal));
+    const ids = all.items.map((item) => item.id);
+    for (const hidden of [draft, unpublished, desk]) expect(ids).not.toContain(hidden.item);
+    // Nothing staff-only reaches a buyer.
+    const text = JSON.stringify(all);
+    for (const field of [
+      "costPrice",
+      "supplier",
+      "sku",
+      "barcode",
+      "reorderAt",
+      "onHand",
+      "held",
+    ]) {
+      expect(text, field).not.toContain(`"${field}"`);
+    }
+  });
+
+  it("finds one item by its address for its page", async () => {
+    const hoodie = await itemWith("both");
+    const slug = unique("hoodie")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-");
+    await run("record.update", { object: ITEM, id: hoodie.item, values: { slug } }, staff(admin));
+    await run("record.publish", { object: ITEM, id: hoodie.item }, staff(admin));
+    expect((await onSale({ slug })).items.map((i) => i.id)).toEqual([hoodie.item]);
+  });
+
+  it("offers an online order's active ways to post or collect, never take it now or one that is off", async () => {
+    const out = await run<{ options: { id: string; kind: string }[]; currency: string | null }>(
+      "x.shop.deliveryOptions",
+      {},
+      guest,
+    );
+    const ids = out.options.map((o) => o.id);
+    expect(ids).toContain(post);
+    expect(ids).toContain(collect);
+    expect(ids).not.toContain(here);
+    expect(ids).not.toContain(await seeded("International post"));
+    expect(out.currency).toBe("AUD");
   });
 });
 

@@ -292,6 +292,16 @@ the shop first
 | --- | --- | --- | --- |
 | 84 | What you sell | The shop's public half and web blocks first, server-rendered on the client's own website through the typed client; the sell editor as a shared part a pack declares (sections, typed rows in place, drafts saved as typed); the real customer block as a live preview; readiness as a host rule behind "Put on sale"; the shop item editor, then an event's place and the editors for events, plans, passes, courses and drop-ins; a client's brand (logo, one or two colours, font, corners) made safe by the host and reaching blocks, the client's site, mail and the staff app's accent; a staging copy of the first gym's website kept out of search; later, for a site we cannot build in, hosted buying pages and an embed ([spec](stages/84-what-you-sell.md)) | spec agreed (owner, 2026-12-01) |
 
+## Stage 85: chat between people
+
+A chat is between people: a customer has the business's chat, answered by whoever is on, and a
+private chat with each staff member they talk to, read by those two only; an admin opens one only
+for a stated reason both people see ([ADR 1070](adr/1070-a-chat-is-between-people.md), accepted).
+
+| # | Stage | Scope | Status |
+| --- | --- | --- | --- |
+| 85 | Chat between people | The business's chat (stage 36's inbox, by the business's name, coaches answering it by a grant) and private chats as conversations of kind `direct`, one per pair, never closed; staff start with any customer, customers only with those who look after them; kept out of every bulk path, the assistant included; an admin's opening of one chat for a reason both people see, for 24 hours; reports a reporter chooses to share; a switched-off staff member's chats; erase, merge, a child's guardian; the app's and the admin's screens; live updates ([spec](stages/85-chat-between-people.md)) | spec agreed (owner, 2026-12-01) |
+
 ## Stage 86: slices, object roles and words in files
 
 An object declares its role and the role decides its screens; the admin is split into slices

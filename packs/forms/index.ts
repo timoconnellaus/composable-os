@@ -426,5 +426,14 @@ export default defineExtension({
   },
   automations: formsAutomations,
   routineMail: formsRoutineMail,
+  // What a business's rules are built from (stage 82, ADR 1020): a person's latest answer to a
+  // choice question a form marks a fact ("Experience"), which the host keeps on submit.
+  measures: {
+    answer: {
+      label: "Answer on a form",
+      description: "Their latest answer to a question a form marks a fact about the person.",
+      shape: "answer",
+    },
+  },
   tools: { form, submit, linkedForm, submitLinked, enter, move, markSpam, notSpam },
 });
