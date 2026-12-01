@@ -1010,7 +1010,7 @@ One booked one-to-one session: a client, a coach, a service, a start and an end,
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 33 |
-| Behaviours | [`states`](/reference/behaviours/#states), [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`allowance`](/reference/behaviours/#allowance), [`agreements`](/reference/behaviours/#agreements) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`allowance`](/reference/behaviours/#allowance), [`agreements`](/reference/behaviours/#agreements) |
 | Indexes | `startsAt`; `coach, startsAt`; `person, startsAt`; `state, startsAt`; `service`; `endsAt` |
 
 ### Fields
@@ -1055,6 +1055,32 @@ One booked one-to-one session: a client, a coach, a service, a start and an end,
 
 ```json
 {
+  "byHand": {
+    "label": "Book an appointment",
+    "help": "One session with a coach for a client. It uses a session of a pass or membership they hold, unless they paid at the desk.",
+    "fields": [
+      "person",
+      "service",
+      "startsAt",
+      "coach",
+      "room",
+      "paidOtherwise",
+      "note"
+    ],
+    "tool": {
+      "name": "bookAppointment",
+      "input": {
+        "person": "personId",
+        "service": "serviceId",
+        "startsAt": "startsAt",
+        "coach": "coachId",
+        "room": "roomId",
+        "paidOtherwise": "paidAtDesk",
+        "note": "note"
+      },
+      "made": "appointmentId"
+    }
+  },
   "states": {
     "field": "state",
     "initial": "booked",

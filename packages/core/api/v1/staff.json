@@ -91101,6 +91101,39 @@
                               "boolean"
                             ]
                           }
+                        },
+                        "tool": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "operation": {
+                                  "type": "string"
+                                },
+                                "input": {
+                                  "type": "object",
+                                  "propertyNames": {
+                                    "type": "string"
+                                  },
+                                  "additionalProperties": {
+                                    "type": "string"
+                                  }
+                                },
+                                "made": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "operation",
+                                "input",
+                                "made"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
                         }
                       },
                       "required": [
@@ -91108,7 +91141,8 @@
                         "help",
                         "fields",
                         "narrow",
-                        "set"
+                        "set",
+                        "tool"
                       ],
                       "additionalProperties": false
                     },

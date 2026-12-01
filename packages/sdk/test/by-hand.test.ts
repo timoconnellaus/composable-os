@@ -2,13 +2,27 @@
 // check refuses a form that asks what a person cannot set (the state, a field the host keeps or a
 // move fills) or leaves out a required field nothing fills.
 import { describe, expect, it } from "vitest";
-import { defineExtension, toManifest, validateManifest } from "../src/index.ts";
+import { defineExtension, defineTool, toManifest, validateManifest, z } from "../src/index.ts";
+
+// A tool that makes a pass its own way (ADR 1052): a form it backs maps its fields to this input.
+const grant = defineTool({
+  description: "Fixture: grants a pass, spending what the holder has.",
+  input: z.object({
+    kindId: z.string(),
+    holderId: z.string().optional(),
+    code: z.string().optional(),
+  }),
+  output: z.object({ passId: z.string() }),
+  risk: "write",
+  handler: () => ({ passId: "p" }),
+});
 
 function pass(byHand: unknown, extra: Record<string, unknown> = {}) {
   return defineExtension({
     id: "door",
     version: "1.0.0",
     contractVersion: 1,
+    tools: { grant },
     objects: {
       event: {
         label: "Event",
@@ -110,6 +124,34 @@ describe("making a record by hand (ADR 1050)", () => {
     expect(issues({ ...give, set: { state: "lost" } })).toContain(
       'objects.pass.byHand.set.state: "lost" is not one of state\'s options',
     );
+  });
+
+  it("lets a tool make it, mapping each field asked to the tool's input", () => {
+    const byTool = {
+      label: "Grant a pass",
+      fields: ["kind", "holder", "code"],
+      tool: {
+        name: "grant",
+        input: { kind: "kindId", holder: "holderId", code: "code" },
+        made: "passId",
+      },
+    };
+    // The tool fills what the host keeps (the code is read-only), and the required event.
+    expect(issues(byTool)).toEqual([]);
+    expect(
+      issues({
+        ...byTool,
+        fields: ["holder", "state"],
+        tool: { ...byTool.tool, input: { holder: "holderId", state: "nope" } },
+      }),
+    ).toEqual([
+      'objects.pass.byHand.fields.1: "state" is never asked when making one: it holds the state: a new record starts in "valid"',
+      'objects.pass.byHand.tool.input.state: "nope" is not an input of grant',
+      'objects.pass.byHand.tool.input: grant needs "kindId": ask a field for it',
+    ]);
+    expect(issues({ ...byTool, tool: { ...byTool.tool, name: "sell" } })).toEqual([
+      'objects.pass.byHand.tool.name: "sell" is not one of this extension\'s tools',
+    ]);
   });
 
   it("refuses an unknown field and one asked twice", () => {

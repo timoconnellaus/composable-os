@@ -445,7 +445,8 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   creates declared `indexes` (partial, live rows) and inserts `seed` records once.
 - **UI**: generic list and record pages at `/x/<ext>.<object>` (with CSV import and export),
   a New button only for an object that declares `byHand` (its words, the few fields asked, a
-  relation narrowed by another field; ADR 1050), an edit form whose state field offers only the
+  relation narrowed by another field, made by `record.create` or the pack's tool the form names;
+  ADRs 1050, 1052), an edit form whose state field offers only the
   moves staff make from where the record is, only the view types its object declares (a board
   by its state, stage or a `board` field, a calendar by its declared `calendar` date, a gallery by
   an image field; ADR 1051), field widgets for every type (a select or multi-select shows up to seven options whole and

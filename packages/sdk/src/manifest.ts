@@ -526,6 +526,14 @@ const objectManifestSchema = z.object({
       set: z
         .record(z.string().max(40), z.union([z.string().max(200), z.number(), z.boolean()]))
         .optional(),
+      tool: z
+        .object({
+          name: z.string().max(60),
+          input: z.record(z.string().max(40), z.string().max(60)),
+          made: z.string().max(60),
+        })
+        .strict()
+        .optional(),
     })
     .strict()
     .optional(),

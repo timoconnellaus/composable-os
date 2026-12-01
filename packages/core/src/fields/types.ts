@@ -134,6 +134,8 @@ export interface ByHandDefinition {
   fields: readonly string[];
   narrow?: Readonly<Record<string, Readonly<Record<string, string>>>> | undefined;
   set?: Readonly<Record<string, string | number | boolean>> | undefined;
+  /** Made by this extension's tool, not record.create (ADR 1052). */
+  tool?: { name: string; input: Readonly<Record<string, string>>; made: string } | undefined;
 }
 
 export interface ObjectDefinition {

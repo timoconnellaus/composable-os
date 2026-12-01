@@ -54,6 +54,9 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
 - **Appointment** (`bookings.appointment`): one booked session: a client, a coach, a service, a
   start and an end, and the room it takes. Its state is booked, cancelled, cancelled late, moved,
   attended, no-show, excused (a late cancel or no-show given back) or cancelled by the business.
+  Staff book one from its list with "Book an appointment", which calls `bookAppointment`: the
+  coach and room must be free, and it spends a session of what the client holds unless they paid
+  at the desk.
 
 ## How the pieces fit
 
