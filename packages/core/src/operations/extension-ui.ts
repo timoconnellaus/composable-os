@@ -16,6 +16,7 @@ import {
   tabLabel,
 } from "@composable-os/sdk";
 import { z } from "zod";
+import { settingTool, valuesWords } from "../build/reverse.ts";
 import { ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { Filter } from "../filter.ts";
@@ -23,7 +24,6 @@ import { defineOperation } from "../operation.ts";
 import { currentProduct } from "../product.ts";
 import { objectViewSpecSchema, validateViewSpec, viewObjectName } from "../views/spec.ts";
 import { type MyScreen, screensMine } from "./screens.ts";
-import { settingTool, valuesWords } from "../build/reverse.ts";
 
 interface ActiveManifest {
   id: string;

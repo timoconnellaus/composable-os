@@ -5,6 +5,7 @@
 import type { CoreDatabase } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import { z } from "zod";
+import { changedTool, madeTool, removedTool } from "../build/reverse.ts";
 import { ForbiddenError, NotFoundError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { newId } from "../ids.ts";
@@ -16,7 +17,6 @@ import {
   validateViewSpec,
   viewObjectName,
 } from "../views/spec.ts";
-import { changedTool, madeTool, removedTool } from "../build/reverse.ts";
 
 export {
   type BoardViewSpec,

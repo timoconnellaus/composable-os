@@ -147,9 +147,7 @@ export function useUndo() {
         <AlertDialogFooter>
           <AlertDialogCancel>Keep them</AlertDialogCancel>
           <AlertDialogAction
-            onClick={() =>
-              asking && void undo({ id: asking.change } as BuildChange, true)
-            }
+            onClick={() => asking && void undo({ id: asking.change } as BuildChange, true)}
           >
             Undo {asking?.words.length ?? 0} changes
           </AlertDialogAction>

@@ -11,6 +11,7 @@ import { followOrganisation } from "./location.ts";
 
 export { COMMON_CURRENCIES } from "../currencies.ts";
 
+import { settingTool, valuesWords } from "../build/reverse.ts";
 import {
   ASSISTANT_NAME_SETTING,
   BASE_CURRENCY_SETTING,
@@ -22,7 +23,6 @@ import {
   ORG_NAME_SETTING,
   ORG_TIMEZONE_SETTING,
 } from "../settings.ts";
-import { settingTool, valuesWords } from "../build/reverse.ts";
 
 /** Logos are stored inline (a data: URL), so keep them small. */
 export const MAX_LOGO_LENGTH = 200_000;

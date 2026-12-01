@@ -43,6 +43,7 @@ import {
   MAX_CASCADE_DEPTH,
   type RunStatus,
 } from "../automations/types.ts";
+import { settingTool, valuesWords } from "../build/reverse.ts";
 import {
   ConfigError,
   ForbiddenError,
@@ -56,7 +57,6 @@ import { type BuildRead, defineOperation, type HandlerContext } from "../operati
 import { jsonList } from "../records/common.ts";
 import { loadRecordTitles } from "../records/links.ts";
 import { assertConnectionsBound, connectionViews } from "./automation-binding.ts";
-import { settingTool, valuesWords } from "../build/reverse.ts";
 
 const DAY_MS = 86_400_000;
 /** routine.* owns these rows (assistant/routines.ts imports this file, so it is not imported). */

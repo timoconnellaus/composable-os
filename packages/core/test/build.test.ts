@@ -126,7 +126,12 @@ describe("the builder's tools (criterion 4)", () => {
   });
 
   it("an operation that is not a builder tool is never recorded", async () => {
-    for (const name of [...NEVER_BUILDER_TOOLS, "user.setRole", "approvalPolicy.update"]) {
+    for (const name of [
+      ...NEVER_BUILDER_TOOLS,
+      "user.updateRole",
+      "policy.update",
+      "subscription.cancel",
+    ]) {
       const refused = await refusal(change(owner, name, {}));
       expect(refused.code, name).toBe("forbidden");
     }
@@ -146,7 +151,12 @@ describe("a change in the draft (criteria 3, 5)", () => {
   it("is checked by a dry run and applied only at Publish", async () => {
     const before = await orgName();
     const name = unique("Studio ");
-    const made = await change(owner, "settings.update", { orgName: name }, `Business name: ${name}`);
+    const made = await change(
+      owner,
+      "settings.update",
+      { orgName: name },
+      `Business name: ${name}`,
+    );
     expect(made.change.words).toBe(`Business name: ${name}`);
     expect(await orgName()).toBe(before);
     const seen = await draft();
@@ -207,7 +217,11 @@ describe("Undo (criterion 6)", () => {
       "Changed a project: Budget: 9500",
     ]);
     expect((await draft()).changes).toHaveLength(3);
-    const done = await invoke("build.undo", { change: made.change.id, confirm: true }, person(owner));
+    const done = await invoke(
+      "build.undo",
+      { change: made.change.id, confirm: true },
+      person(owner),
+    );
     expect(done.undone).toHaveLength(2);
     const left = await draft();
     expect(left.changes.map((c) => c.words)).toEqual(["Assistant's name: Grace"]);
@@ -257,7 +271,10 @@ describe("Publish and History (criteria 7, 8)", () => {
     ).first<{ user_id: string; actor: string; origin: string }>();
     expect(audit?.user_id).toBe(owner.id);
     expect(audit?.actor).toBe("human");
-    expect(JSON.parse(audit?.origin ?? "{}")).toMatchObject({ surface: "build", askedBy: partner.id });
+    expect(JSON.parse(audit?.origin ?? "{}")).toMatchObject({
+      surface: "build",
+      askedBy: partner.id,
+    });
     // The draft ended; History has the version with what undoes each change.
     expect((await draft()).draft).toBeNull();
     const history = await invoke("build.history", {}, person(owner));
@@ -277,11 +294,7 @@ describe("Publish and History (criteria 7, 8)", () => {
       person(owner),
     );
     expect(await orgName()).toBe(name);
-    const back = await invoke(
-      "build.goBack",
-      { version: (v.version ?? 1) - 1 },
-      person(owner),
-    );
+    const back = await invoke("build.goBack", { version: (v.version ?? 1) - 1 }, person(owner));
     expect(back.changes).toBe(2);
     const shown = await draft();
     expect(shown.draft?.goingBackTo).toBe((v.version ?? 1) - 1);
@@ -316,7 +329,12 @@ describe("Publish and History (criteria 7, 8)", () => {
     const before = await orgName();
     await change(owner, "settings.update", { assistantName: "Turing" }, "Assistant's name: Turing");
     await change(owner, "settings.update", { orgName: "Boom" }, "Business name: Boom");
-    await change(owner, "settings.update", { assistantName: "Babbage" }, "Assistant's name: Babbage");
+    await change(
+      owner,
+      "settings.update",
+      { assistantName: "Babbage" },
+      "Assistant's name: Babbage",
+    );
     // A settings.update that the dry run (the builder's) passes and live (a person's) refuses.
     const real = coreRegistry.get("settings.update") as AnyOperation;
     // Its first run is Publish's dry run over the list; its second, on live, fails.
@@ -363,10 +381,15 @@ describe("erase (criterion 1)", () => {
       { displayName: unique("Erin ") },
       person(owner),
     )) as { id: string };
-    await change(owner, "record.create", {
-      object: PROJECT,
-      values: { name: `For ${created.id}` },
-    }, `New project for ${created.id}`);
+    await change(
+      owner,
+      "record.create",
+      {
+        object: PROJECT,
+        values: { name: `For ${created.id}` },
+      },
+      `New project for ${created.id}`,
+    );
     await invoke("person.erase", { id: created.id }, person(owner));
     const row = await env.DB.prepare(
       "SELECT input, words, state, result FROM core_build_change WHERE words LIKE 'New project for %' ORDER BY made_at DESC LIMIT 1",

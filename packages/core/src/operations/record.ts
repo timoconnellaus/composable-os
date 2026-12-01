@@ -26,6 +26,7 @@ import {
   spenderWrite,
 } from "../allowance/records.ts";
 import { assignOwner, recordAssignment } from "../assignment/index.ts";
+import { recordTool } from "../build/reverse.ts";
 import { assertNoLiveClaim } from "../capacity/claimants.ts";
 import { assertNoConfirmedClaims, counterWrite } from "../capacity/records.ts";
 import { WAITLIST_FOR } from "../capacity/waitlist.ts";
@@ -132,7 +133,6 @@ import { assertStockLineRestorable } from "../stock/moves.ts";
 import { objectLayouts } from "../views/spec.ts";
 import { type Reader, visibleSource, visibleTable } from "../visibility/index.ts";
 import { setRecordWriter } from "../visibility/writes.ts";
-import { recordTool } from "../build/reverse.ts";
 
 const objectName = z
   .string()

@@ -10,6 +10,7 @@ import { host } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
 import type { Kysely } from "kysely";
 import { z } from "zod";
+import { changedTool, madeTool, removedTool } from "../build/reverse.ts";
 import { describePrompt, extractJson } from "../dashboards/describe.ts";
 import { OVERVIEW_DASHBOARD, OVERVIEW_DASHBOARD_ID } from "../dashboards/overview.ts";
 import { runWidget, validateDashboardSpec } from "../dashboards/run.ts";
@@ -32,7 +33,6 @@ import {
 } from "../judge/questions/widget-shape.ts";
 import type { ModelRunner } from "../models.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
-import { changedTool, madeTool, removedTool } from "../build/reverse.ts";
 
 const dashboardId = z.string().min(1).max(64).describe("Dashboard id (dsh_…)");
 

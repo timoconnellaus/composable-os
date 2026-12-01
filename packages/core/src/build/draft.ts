@@ -141,8 +141,8 @@ export function idsIn(value: unknown): string[] {
   const found = new Set<string>();
   const walk = (v: unknown) => {
     if (looksLikeId(v)) found.add(v);
-    else if (Array.isArray(v)) v.forEach(walk);
-    else if (v && typeof v === "object") Object.values(v).forEach(walk);
+    else if (Array.isArray(v)) for (const item of v) walk(item);
+    else if (v && typeof v === "object") for (const item of Object.values(v)) walk(item);
   };
   walk(value);
   return [...found];
@@ -158,7 +158,9 @@ export function idsMapped(before: unknown, after: unknown, map: Map<string, stri
     return;
   }
   if (Array.isArray(before) && Array.isArray(after)) {
-    before.forEach((v, i) => idsMapped(v, after[i], map));
+    before.forEach((v, i) => {
+      idsMapped(v, after[i], map);
+    });
     return;
   }
   if (before && after && typeof before === "object" && typeof after === "object") {
@@ -184,7 +186,9 @@ export function dependenciesOf(input: unknown, earlier: readonly BuildChangeRow[
   const named = new Set(idsIn(input));
   if (!named.size) return [];
   return earlier
-    .filter((row) => parseJson<ChangeResult | null>(row.result, null)?.made.some((id) => named.has(id)))
+    .filter((row) =>
+      parseJson<ChangeResult | null>(row.result, null)?.made.some((id) => named.has(id)),
+    )
     .map((row) => row.id);
 }
 
@@ -259,7 +263,8 @@ export async function dryRunDraft(
     // its answer is then the record it would make, under its provisional id.
     const created = writes.find((w) => w.action === "create");
     const output =
-      answered ?? (created ? { id: created.id, object: created.object, title: created.title } : null);
+      answered ??
+      (created ? { id: created.id, object: created.object, title: created.title } : null);
     const made = [
       ...new Set([
         ...writes.filter((w) => w.action === "create").map((w) => w.id),

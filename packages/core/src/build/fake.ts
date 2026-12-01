@@ -58,7 +58,11 @@ export function scriptedBuilder(body: ChatRequestBody): ScriptedReply {
     /\b(?:call|rename) (?:the|my|our) business(?: to)? (.+)$/i.exec(text)?.[1] ??
     /\bthe business is called (.+)$/i.exec(text)?.[1];
   if (name) {
-    const orgName = name.replace(/[.!?"]+$/, "").replace(/^"/, "").trim().slice(0, 120);
+    const orgName = name
+      .replace(/[.!?"]+$/, "")
+      .replace(/^"/, "")
+      .trim()
+      .slice(0, 120);
     return change("settings.update", { orgName }, `Business name: ${orgName}`);
   }
   const currency = /\buse ([A-Z]{3}) as (?:the|our) currency\b/i.exec(text)?.[1];
@@ -68,7 +72,10 @@ export function scriptedBuilder(body: ChatRequestBody): ScriptedReply {
   }
   const dashboard = /\b(?:make|add) a dashboard called (.+)$/i.exec(text)?.[1];
   if (dashboard) {
-    const title = dashboard.replace(/[.!?"]+$/, "").trim().slice(0, 120);
+    const title = dashboard
+      .replace(/[.!?"]+$/, "")
+      .trim()
+      .slice(0, 120);
     return change("dashboard.create", { title, shared: true }, `New dashboard: ${title}`);
   }
   // Something the builder may not do: it tries, and the refusal comes back as the result.

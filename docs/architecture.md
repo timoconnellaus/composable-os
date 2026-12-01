@@ -877,6 +877,39 @@ stateless Streamable HTTP handler with an MCP SDK v2 server per request
 `{ surface: "mcp", clientId, clientName, sessionId }`, rate-limited per connected app. See
 [`docs/mcp.md`](mcp.md).
 
+### The builder (stage 87)
+
+Build ([ADR 1090](adr/1090-the-builder.md), [spec](stages/87-the-builder.md)): a business's owner
+and admins change its setup by talking to the builder at `/build`, a full-screen page outside the
+app's frame, reached from a Build link the frame draws for `extensions:manage`.
+
+- **The agent.** `BuilderAgent` (`apps/app/src/server/build/agent.ts`), one per client: `BUILDER`,
+  named `build` in the client's namer (ADR 0615's table), on the Agents SDK. One chat the admins
+  share (each message says who wrote it), one turn at a time (a message sent meanwhile waits), model
+  role `build`, agent-core's store, assembly and tool loop. `/api/build/turn`, `/api/build/chat`,
+  `/chat/stream` and `/chat/stop` reach it; it checks `extensions:manage` itself.
+- **Its tools.** An in-process MCP client of `createCrmMcpServer` in the builder's mode
+  (`McpCaller.build`), actor `assistant`, origin surface `build`: every read, and the **builder
+  tools** (operations declaring `build`: a label, plain words and a reverse,
+  `packages/core/src/build/reverse.ts`). A builder tool's call is recorded through `build.change`
+  instead of being applied; anything else is refused (`builderCall`, `NEVER_BUILDER_TOOLS`).
+- **The draft** (`core_build_draft`, `core_build_change`, migration 1730): one per business, a list
+  of changes in order, each with its input, its dry-run answer, words, label, who asked, what it
+  uses (`depends_on`, from the ids earlier changes made) and its state. `build.change` dry-runs the
+  whole list and then the new call in one simulation (`packages/core/src/build/draft.ts`, test
+  mode's path, carrying each change's ids from its recorded run to this one) and records the
+  change only if it would apply. The gate never queues a call on the `build` surface made by a
+  person or a dry run (Publish is the review); the deploy floor and a deny still apply.
+- **Publish and History** (`build.publish`, `build.history`, `build.goBack`,
+  `core_build_version`): Publish takes the lock (`build.lock`), dry-runs the list again, replays it
+  on live as the publisher with `origin: { surface: "build", change, askedBy }`, rewriting draft
+  ids to live ones, reads each change's earlier value first and records its reverse. A change
+  failing on live stops there: what applied is a version, the rest stays in the draft with the
+  reason. Going back drafts the reverses of every later change, newest first. Erase redacts the
+  build tables (`build/erase.ts`).
+- **Not yet** (later steps): the preview copy and draft scope, extensions through the builder, the
+  checks sandbox, starting a product, pointing, the monthly limit.
+
 ### 7. Identity
 
 A deploy-time **identity adapter** ([ADR 0008](adr/0008-identity-adapters.md)): Better Auth (the

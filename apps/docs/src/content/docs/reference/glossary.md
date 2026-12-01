@@ -511,6 +511,28 @@ in the proposer's change set, with the diff from the installed version, the host
 (schema changes, permissions requested or widened, host modules, tools, triggers), the check
 result and an AI-written summary. Approving it installs that commit.
 
+### Build
+
+(stage 87 step 1: ADR 1090)
+
+The full-screen page (`/build`) where a business's owner and admins (`extensions:manage`) change
+how their app is set up by talking to the **builder**: one `BuilderAgent` Durable Object per
+business (named `build` in the client's namer), one chat its admins share, one turn at a time, on
+model role `build`. The frame draws the Build link, so no product's menu can remove it.
+_Avoid_: designer, studio, setup (Setup is the first-visit wizard)
+
+### Draft
+
+(of the builder)
+
+The business's one list of **changes** waiting to publish. A change is one call of a **builder
+tool** (an operation that declares how its change is undone once live: `build` on
+`defineOperation`), recorded with plain words, its kind, who asked for it and what it uses; checked
+by a dry run when it is made; applied to live data only at **Publish**, which replays the list as
+the person publishing and records a **version** with each change's **reverse**. History goes back
+by publishing a draft of reverses.
+_Avoid_: change set (the approval queue's), working copy (an extension's files), pending action
+
 ### Eject
 
 Taking over a shipped extension as a runtime one: `extension.eject` copies its source into its

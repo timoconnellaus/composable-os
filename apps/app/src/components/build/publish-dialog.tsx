@@ -82,7 +82,9 @@ export function PublishDialog({
         <DialogHeader>
           <DialogTitle>
             {goingBack !== null
-              ? `Going back undoes these ${count} ${count === 1 ? "change" : "changes"}`
+              ? count === 1
+                ? "Going back undoes this change"
+                : `Going back undoes these ${count} changes`
               : `Publish ${count} ${count === 1 ? "change" : "changes"}?`}
           </DialogTitle>
           <DialogDescription>

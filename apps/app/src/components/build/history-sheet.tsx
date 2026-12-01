@@ -130,8 +130,8 @@ export function HistorySheet({
             <AlertDialogHeader>
               <AlertDialogTitle>Discard the {draftChanges} changes in the draft?</AlertDialogTitle>
               <AlertDialogDescription>
-                Going back starts a new draft. The changes waiting now are thrown away; nothing
-                live changes until you publish.
+                Going back starts a new draft. The changes waiting now are thrown away; nothing live
+                changes until you publish.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

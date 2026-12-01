@@ -6,11 +6,11 @@
 // person's, from the Build page.
 import { z } from "zod";
 import {
+  type BuildChangeRow,
   type BuildChangeView,
   type BuildChecks,
-  type ChangeResult,
-  type BuildChangeRow,
   buildToolOf,
+  type ChangeResult,
   changeViews,
   checksOf,
   dependenciesOf,
@@ -74,7 +74,10 @@ const draftSchema = z.object({
   versions: z.number(),
 });
 
-const lockedBy = (draft: { publish_lock: string | null; publish_locked_at: string | null }, now: string) =>
+const lockedBy = (
+  draft: { publish_lock: string | null; publish_locked_at: string | null },
+  now: string,
+) =>
   draft.publish_lock &&
   draft.publish_locked_at &&
   Date.parse(now) - Date.parse(draft.publish_locked_at) < PUBLISH_LOCK_MS
@@ -157,7 +160,7 @@ export const buildChange = defineOperation({
     "Record one change in the builder's draft: a builder tool's call (an operation whose " +
     "definition says how it is undone), checked now by a dry run of the whole draft and applied " +
     "to live data only when a person publishes. `words` is the plain-words line people see " +
-    "(\"Business name: Acme Studio\"). Called by the builder's turns only.",
+    '("Business name: Acme Studio"). Called by the builder\'s turns only.',
   input: z.object({
     operation: z.string().min(3).max(100),
     input: z.record(z.string(), z.unknown()).default({}),
@@ -263,7 +266,7 @@ export const buildUndo = defineOperation({
   description:
     "Undo one change in the builder's draft, with every later change that uses what it made. " +
     "Without confirm, a change others depend on is not undone: the answer lists them so the " +
-    "page can ask first (\"Undo this and the 2 changes that use it?\"). Live data is not touched.",
+    'page can ask first ("Undo this and the 2 changes that use it?"). Live data is not touched.',
   input: z.object({ change: z.string().min(1).max(64), confirm: z.boolean().default(false) }),
   output: z.object({
     undone: z.array(z.object({ id: z.string(), words: z.string() })),

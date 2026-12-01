@@ -213,7 +213,11 @@ export interface McpCaller {
 
 /** How the builder's MCP server records a change (BuilderAgent, `build.change`). */
 export interface BuilderCalls {
-  change(operation: string, input: Record<string, unknown>, words: string | undefined): Promise<unknown>;
+  change(
+    operation: string,
+    input: Record<string, unknown>,
+    words: string | undefined,
+  ): Promise<unknown>;
 }
 
 /** The operation `name` as the builder may call it: a read or a builder tool, else refused. */
@@ -249,9 +253,7 @@ export async function callForMcp(
   args: Record<string, unknown>,
 ): Promise<ToolResult> {
   try {
-    const op = caller.build
-      ? builderOperation(name)
-      : await mcpOperation(name, caller.context.db);
+    const op = caller.build ? builderOperation(name) : await mcpOperation(name, caller.context.db);
     if (!op) throw new UnknownOperationError(name);
     const { reason, ...input } = args;
     if (caller.build && op.build) {

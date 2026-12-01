@@ -1,0 +1,302 @@
+---
+title: "build.* operations"
+description: "The core operations named build.*"
+sidebar:
+  label: "build"
+editUrl: false
+---
+
+## build.change
+
+Record one change in the builder's draft: a builder tool's call (an operation whose definition says how it is undone), checked now by a dry run of the whole draft and applied to live data only when a person publishes. `words` is the plain-words line people see ("Business name: Acme Studio"). Called by the builder's turns only.
+
+|  |  |
+| --- | --- |
+| Permission | `extensions:manage` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `assistant` |
+| Also | bookkeeping, never queued for review; not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `operation` | string | yes | min length 3, max length 100 |   |
+| `input` | map of any |   | default `{}` |   |
+| `words` | string |   | max length 300 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `change` | object | yes |   |   |
+| `change.id` | string | yes |   |   |
+| `change.seq` | number | yes |   |   |
+| `change.kind` | string | yes |   |   |
+| `change.operation` | string or null | yes |   |   |
+| `change.words` | string | yes |   |   |
+| `change.label` | string | yes |   |   |
+| `change.askedBy` | string | yes |   |   |
+| `change.askedByName` | string or null | yes |   |   |
+| `change.madeAt` | string | yes |   |   |
+| `change.dependsOn` | array of string | yes |   |   |
+| `change.state` | string | yes |   |   |
+| `change.error` | string or null | yes |   |   |
+| `change.touches` | number | yes |   |   |
+| `output` | any | yes |   |   |
+| `checks` | object | yes |   |   |
+| `checks.state` | `"passed"`, `"failed"` | yes |   |   |
+| `checks.seq` | number | yes |   |   |
+| `checks.issues` | array of object | yes |   |   |
+| `checks.issues[].change` | string or null | yes |   |   |
+| `checks.issues[].words` | string or null | yes |   |   |
+| `checks.issues[].message` | string | yes |   |   |
+| `checks.at` | string | yes |   |   |
+| `checks.testsRan` | `false` | yes |   |   |
+
+## build.check
+
+Run the builder draft's checks again (admins): the whole list is dry-run in order, a change that no longer applies is marked failed with the reason, and Publish is enabled only when every change passes. Changes nothing live.
+
+|  |  |
+| --- | --- |
+| Permission | `extensions:manage` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | bookkeeping, never queued for review; not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `checks` | object or null | yes |   |   |
+| `checks.state` | `"passed"`, `"failed"` | yes |   |   |
+| `checks.seq` | number | yes |   |   |
+| `checks.issues` | array of object | yes |   |   |
+| `checks.issues[].change` | string or null | yes |   |   |
+| `checks.issues[].words` | string or null | yes |   |   |
+| `checks.issues[].message` | string | yes |   |   |
+| `checks.at` | string | yes |   |   |
+| `checks.testsRan` | `false` | yes |   |   |
+
+## build.discard
+
+Discard the builder's draft: every change in it is thrown away and nothing reaches live data. The chat stays. Published versions are not touched.
+
+|  |  |
+| --- | --- |
+| Permission | `extensions:manage` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | bookkeeping, never queued for review; not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `discarded` | number | yes |   |   |
+
+## build.draft
+
+The business's one builder draft (admins): its changes in order, each in plain words with its kind, who asked for it, when, what it depends on and its state; the checks' state; and whether Publish is enabled. Null when nothing is waiting to publish. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `extensions:manage` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `draft` | object or null | yes |   |   |
+| `draft.id` | string | yes |   |   |
+| `draft.startedAt` | string | yes |   |   |
+| `draft.startedBy` | string | yes |   |   |
+| `draft.goingBackTo` | number or null | yes |   |   |
+| `draft.publishing` | boolean | yes |   |   |
+| `draft.checks` | object or null | yes |   |   |
+| `draft.checks.state` | `"passed"`, `"failed"` | yes |   |   |
+| `draft.checks.seq` | number | yes |   |   |
+| `draft.checks.issues` | array of object | yes |   |   |
+| `draft.checks.issues[].change` | string or null | yes |   |   |
+| `draft.checks.issues[].words` | string or null | yes |   |   |
+| `draft.checks.issues[].message` | string | yes |   |   |
+| `draft.checks.at` | string | yes |   |   |
+| `draft.checks.testsRan` | `false` | yes |   |   |
+| `changes` | array of object | yes |   |   |
+| `changes[].id` | string | yes |   |   |
+| `changes[].seq` | number | yes |   |   |
+| `changes[].kind` | string | yes |   |   |
+| `changes[].operation` | string or null | yes |   |   |
+| `changes[].words` | string | yes |   |   |
+| `changes[].label` | string | yes |   |   |
+| `changes[].askedBy` | string | yes |   |   |
+| `changes[].askedByName` | string or null | yes |   |   |
+| `changes[].madeAt` | string | yes |   |   |
+| `changes[].dependsOn` | array of string | yes |   |   |
+| `changes[].state` | string | yes |   |   |
+| `changes[].error` | string or null | yes |   |   |
+| `changes[].touches` | number | yes |   |   |
+| `canPublish` | boolean | yes |   |   |
+| `versions` | number | yes |   |   |
+
+## build.goBack
+
+Go back to an earlier published version (a person with extensions:manage): makes a draft of the reverses of every change published after it, newest first, for the person to see in the publish dialog and publish. Needs an empty draft: discard: true throws the current one away first. Data people wrote since stays; nothing is dropped.
+
+|  |  |
+| --- | --- |
+| Permission | `extensions:manage` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | bookkeeping, never queued for review; not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `version` | integer | yes | ≥ 0, ≤ 9007199254740991 |   |
+| `discard` | boolean |   | default `false` |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `changes` | number | yes |   |   |
+
+## build.history
+
+The business's published builder versions, newest first (admins): number, who published it, when, and its changes in plain words, each saying whether it can be undone. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `extensions:manage` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `limit` | integer |   | ≥ 1, ≤ 100, default `50` |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `versions` | array of object | yes |   |   |
+| `versions[].number` | number | yes |   |   |
+| `versions[].publishedBy` | string | yes |   |   |
+| `versions[].publishedByName` | string or null | yes |   |   |
+| `versions[].publishedAt` | string | yes |   |   |
+| `versions[].wentBackTo` | number or null | yes |   |   |
+| `versions[].changes` | array of object | yes |   |   |
+| `versions[].changes[].id` | string | yes |   |   |
+| `versions[].changes[].words` | string | yes |   |   |
+| `versions[].changes[].label` | string | yes |   |   |
+| `versions[].changes[].undoable` | boolean | yes |   |   |
+
+## build.lock
+
+Take or let go of the builder draft's publish lock (used by build.publish, so two people never publish the same draft at once, and the builder records nothing while it runs).
+
+|  |  |
+| --- | --- |
+| Permission | `extensions:manage` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | bookkeeping, never queued for review; not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `token` | string | yes | min length 1, max length 64 |   |
+| `take` | boolean | yes |   |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `held` | boolean | yes |   |   |
+
+## build.publish
+
+Publish the builder's draft (a person with extensions:manage only): runs the checks over the list again, then replays each change on live data in order as the person publishing, records the version with what undoes each change, and ends the draft. `through` is the last change the person saw in the dialog: a change made since waits in the draft. A change that fails on live stops the publish there: what applied is a version, and the rest stays in the draft with the reason.
+
+|  |  |
+| --- | --- |
+| Permission | `extensions:manage` |
+| Risk | `extension` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `through` | integer | yes | ≥ 1, ≤ 9007199254740991 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `version` | number or null | yes |   |   |
+| `published` | number | yes |   |   |
+| `failed` | object or null | yes |   |   |
+| `failed.change` | string | yes |   |   |
+| `failed.words` | string | yes |   |   |
+| `failed.message` | string | yes |   |   |
+| `left` | number | yes |   |   |
+
+## build.undo
+
+Undo one change in the builder's draft, with every later change that uses what it made. Without confirm, a change others depend on is not undone: the answer lists them so the page can ask first ("Undo this and the 2 changes that use it?"). Live data is not touched.
+
+|  |  |
+| --- | --- |
+| Permission | `extensions:manage` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | bookkeeping, never queued for review; not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `change` | string | yes | min length 1, max length 64 |   |
+| `confirm` | boolean |   | default `false` |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `undone` | array of object | yes |   |   |
+| `undone[].id` | string | yes |   |   |
+| `undone[].words` | string | yes |   |   |
+| `needsConfirm` | array of object | yes |   |   |
+| `needsConfirm[].id` | string | yes |   |   |
+| `needsConfirm[].words` | string | yes |   |   |

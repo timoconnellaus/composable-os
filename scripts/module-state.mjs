@@ -58,6 +58,10 @@ export const MODULE_STATE = {
     "independent",
     "the Agents SDK's options for the class, set in code",
   ],
+  "apps/app/src/server/build/agent.ts#BuilderAgent.options": [
+    "independent",
+    "the Agents SDK's options for the class, set in code",
+  ],
   "apps/app/src/server/assistant/voice.ts#fakes": [
     "independent",
     "the speech stand-ins of local development and e2e (AI_FAKE_VOICE), never on a deployment",

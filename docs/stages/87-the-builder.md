@@ -701,7 +701,7 @@ Step 8 when stage 77 is ready. Step 9 last.
 Spec agreed (owner, 2026-12-02). Each build step changes its own line here (CONTRIBUTING.md, Working
 in parallel).
 
-- **Step 1** — not built — The draft, Publish and History, and the Build page
+- **Step 1** — in progress — branch `feat/stage-87-builder-draft` — The draft, Publish and History, and the Build page
 
 - **Step 2** — not built — needs: step 1 — The preview copy
 

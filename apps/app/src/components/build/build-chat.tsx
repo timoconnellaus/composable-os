@@ -33,7 +33,11 @@ function Checklist({ lines, stateOf }: { lines: ChecklistLine[]; stateOf: Change
               {line.words}
             </span>
             <Badge variant="outline" className="shrink-0">
-              {state === "gone" ? "Not in the draft" : state === "failed" ? "Needs fixing" : line.label}
+              {state === "gone"
+                ? "Not in the draft"
+                : state === "failed"
+                  ? "Needs fixing"
+                  : line.label}
             </Badge>
           </li>
         );
@@ -122,16 +126,23 @@ export function BuildChat({
 
   return (
     <section className="flex min-h-0 flex-1 flex-col" aria-label="Chat with the builder">
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4" data-testid="build-chat">
+      <div
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4"
+        data-testid="build-chat"
+      >
         {items.length === 0 && !live ? (
           <p className="text-sm text-muted-foreground">
             Say what you want to change, in your own words: "Call the business Harbour Physio", or
-            "Add a dashboard of this month's sales". Every change goes in the draft, and nothing
-            is live until someone presses Publish.
+            "Add a dashboard of this month's sales". Every change goes in the draft, and nothing is
+            live until someone presses Publish.
           </p>
         ) : null}
         {items.map((item, i) => (
-          <ChatItem key={`${item.turn}-${item.kind}-${item.seq ?? i}`} item={item} stateOf={stateOf} />
+          <ChatItem
+            key={`${item.turn}-${item.kind}-${item.seq ?? i}`}
+            item={item}
+            stateOf={stateOf}
+          />
         ))}
         {live ? (
           <>

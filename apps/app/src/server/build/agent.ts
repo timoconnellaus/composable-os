@@ -506,9 +506,10 @@ export class BuilderAgent extends ClientDurableObject(Agent<Cloudflare.Env>) {
         const tail: TailBlock[] = [
           {
             kind: "page",
-            text: [`Written by: ${running.by.name}`, ...(request.context ? [request.context] : [])].join(
-              "\n",
-            ),
+            text: [
+              `Written by: ${running.by.name}`,
+              ...(request.context ? [request.context] : []),
+            ].join("\n"),
           },
           { kind: "time", text: `The time is ${new Date().toISOString()}.` },
         ];
