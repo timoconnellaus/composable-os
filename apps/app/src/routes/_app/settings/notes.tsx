@@ -197,8 +197,8 @@ function FileStorage({ isAdmin }: { isAdmin: boolean }) {
         </p>
         {isAdmin ? (
           <form className="flex flex-wrap items-end gap-2" onSubmit={submit}>
-            <div className="grid gap-2">
-              <Label htmlFor="file-storage-cap">Limit, in GB</Label>
+            <Field className="grid gap-2">
+              <FieldLabel htmlFor="file-storage-cap">Limit, in GB</FieldLabel>
               <Input
                 id="file-storage-cap"
                 type="number"
@@ -209,7 +209,7 @@ function FileStorage({ isAdmin }: { isAdmin: boolean }) {
                 value={cap}
                 onChange={(e) => setCapText(e.target.value)}
               />
-            </div>
+            </Field>
             <Button type="submit" disabled={setCap.isPending || !cap}>
               Save limit
             </Button>
@@ -352,14 +352,14 @@ function KindEditor({ kind, onDone }: { kind: Kind | null; onDone: () => void })
               ? "Note is the kind of every note written without one, so everyone on the staff reads it and none of its sections is required. Add a kind of your own for notes kept tighter."
               : `${levelWords(defaultLevel).hint} A change applies to notes written from now on.`}
           </p>
-          <Label className="font-normal">
+          <FieldLabel className="font-normal">
             <Checkbox
               checked={filesAllowed}
               onCheckedChange={(checked) => setFilesAllowed(checked === true)}
               data-testid="note-kind-files"
             />
             Photos and PDFs may be attached to a note of this kind
-          </Label>
+          </FieldLabel>
 
           <fieldset className="grid gap-3">
             <legend className="mb-1 text-sm font-medium">Template</legend>
