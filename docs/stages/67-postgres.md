@@ -476,7 +476,7 @@ is needed: every step runs locally and in CI.
 
 ## Migrations and numbers
 
-Block CD in [`docs/parallel-work.md`](../parallel-work.md) is claimed for stages 67 to 74. Each
+Block CQ in [`docs/parallel-work.md`](../parallel-work.md) is claimed for stages 67 to 74. Each
 build step takes its ADR and migration numbers from that block when it starts and records them
 there. This stage should need no new SQLite migration. The Postgres baseline takes the number of
 the schema version it equals.

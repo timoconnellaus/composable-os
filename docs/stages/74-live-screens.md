@@ -232,7 +232,13 @@ No database migration is expected. The Durable Object class needs a Worker migra
 Spec proposed (2026-11-26). No build step is built yet. Each build step changes its own line
 here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — Publishing: the `live` port and the pipeline's post-commit publish, measured
+Note, 2026-12-02: since this spec was written, stage 83 step 1 (PR #622, ADR 1031) built live
+updates on Cloudflare: `live` fields and `live: true` reads, a `LiveRoom` per client at
+`GET /api/v1/live`, topics announced after every commit, and the client hub (`useLiveQuery`).
+"What exists today" above predates it. Steps 1 to 3 overlap it; the interview reconciles this
+spec with stage 83 before any step here is built.
+
+- **Step 1** — not built — needs: the owner's agreement on the spec — Publishing: the `live` port and the pipeline's post-commit publish, measured
 
 - **Step 2** — not built — needs: step 1 — The Cloudflare transport: `LiveTopics`, `/api/live`, the subscribe check
 
