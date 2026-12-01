@@ -43460,7 +43460,7 @@
     },
     {
       "name": "file.storage.get",
-      "description": "How much storage the files attached to notes take, how many there are, and the limit past which uploads are refused. People allowed to manage notes. Read-only.",
+      "description": "How much storage the files attached to notes take, how many there are, and the limit past which uploads are refused. A human admin. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
