@@ -90,3 +90,15 @@ alone, and `commitShipped` refuses it.
 > asks Jev whether the manifest does exactly what was asked, one question per property, and the
 > findings are `warning` issues and are stored on the proposal for the approval screen. They never
 > fail the check.
+
+> Amended 2026-12-02 ([ADR 1090](1090-the-builder.md), stage 87, the builder): **Publish is the
+> review.** In the builder, a person with `extensions:manage` presses Publish after seeing every
+> change in plain words and the checks passed; that person is the review `alwaysReview` asks for.
+> So `build.publish` (human only, never open to the assistant, MCP or an extension) calls
+> `extension.apply` through the pipeline as reviewed, and it is not queued. Every other path is
+> unchanged: `extension.apply` reached by `extension.propose`, by the assistant or by MCP still
+> always waits for a person, and a `deny` still applies. The builder writes the working copy with
+> `extension.write` and checks it with `extension.check` as here, but records the commit as a change
+> in the business's draft (`build.extension`) instead of proposing it, and the business is shown
+> the change's plain words, not the diff (the operator can read the files). The builder never
+> ejects a shipped extension.
