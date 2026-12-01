@@ -174,3 +174,27 @@ source goes straight into the worker (no more `/code/<uuid>` directories). Its l
 >   (updated 2026-10-23): 15 MiB gzipped, 60 MiB uncompressed. The upload and map budgets are half
 >   of those. Startup time is reported only by a real upload (`startup_time_ms`), so no check here
 >   measures it; whitespace minification can only shorten the parse.
+
+> Amended 2026-12-01: **sucrase is a module of its own, loaded on first use, and zod no longer
+> carries its locales.** `origin/main` at baf90411 measured 7,645 KiB of the 7,680 KiB budget.
+> What filled it (wrangler's metafile, unminified, 10,223 KiB in all): packages/core 5,307 KiB
+> (operations/ 2,339 of it), `@cloudflare/computer` 838, zod 833, kysely 578, sucrase 493,
+> packages/sdk 466, the AI SDK about 680. Two parts were removable without a change in behaviour:
+>
+> - **zod's locales**, 401 KiB unminified: zod's ESM entry re-exports every locale as a namespace
+>   (`z.locales`, and `z.core.locales`), which esbuild cannot tree-shake, so any bundle of `z`
+>   carried all of them. A pnpm patch drops the namespace (UPSTREAMS.md). The main module fell to
+>   7,340 KiB; cos-sdk's bundle (the sandbox's `z`) from 707 to 452 KiB.
+> - **sucrase**, which only transpiles extension source, Code Mode scripts and producers.
+>   `scripts/bundle.mjs` prebuilds its `transform` into `src/generated/sucrase.js` (minified, 205
+>   KiB), `src/sucrase.ts` imports it with `import()`, and `wrangler.jsonc` keeps it a module of
+>   its own (`find_additional_modules` with one ESModule rule), so the main module neither carries
+>   it nor parses it at startup. `buildExtension` (packages/extension-check) now takes the
+>   `transform` it uses; `cos ext check` passes the package's. With `find_additional_modules` on,
+>   wrangler names the Text modules by path (`generated/checker.txt`) rather than by hash; the
+>   release reads the output directory recursively and `scripts/deploy.mjs` already uploaded with
+>   it on. The budget script now also fails on sucrase in the main module or a missing
+>   `sucrase.js`.
+>
+> Together: 6,981 KiB shipped, 699 KiB under the unchanged 7,680 KiB budget. The upload (main
+> module and the others) went from 13,441 to 12,696 KiB of the 32 MiB budget.

@@ -1,0 +1,117 @@
+diff --git a/v4/classic/external.d.cts b/v4/classic/external.d.cts
+index 7e9ce5e74a26696ebda836a0ac8c0fa0f5815936..086b25a7b197a564e423c65c9ccae900dbd26e16 100644
+--- a/v4/classic/external.d.cts
++++ b/v4/classic/external.d.cts
+@@ -12,7 +12,7 @@ export { toJSONSchema } from "../core/json-schema-processors.cjs";
+ export { fromJSONSchema } from "./from-json-schema.cjs";
+ export { deepPartial } from "./deep-partial.cjs";
+ export { input, output } from "./in-out.cjs";
+-export * as locales from "../locales/index.cjs";
++// Composable OS patch: no `locales` namespace (every locale was bundled with `z`). Import one from "zod/locales".
+ export { ZodISODateTime, ZodISODate, ZodISOTime, ZodISODuration } from "./iso.cjs";
+ export * as iso from "./iso.cjs";
+ export type { ZodCoercedString, ZodCoercedNumber, ZodCoercedBigInt, ZodCoercedBoolean, ZodCoercedDate, } from "./coerce.cjs";
+diff --git a/v4/classic/external.d.ts b/v4/classic/external.d.ts
+index 8b5af4497534fc5b876333725ace4dedeb485622..403a18cd67a7440e70f0e7742a8570ea3d64fb30 100644
+--- a/v4/classic/external.d.ts
++++ b/v4/classic/external.d.ts
+@@ -12,7 +12,7 @@ export { toJSONSchema } from "../core/json-schema-processors.js";
+ export { fromJSONSchema } from "./from-json-schema.js";
+ export { deepPartial } from "./deep-partial.js";
+ export { input, output } from "./in-out.js";
+-export * as locales from "../locales/index.js";
++// Composable OS patch: no `locales` namespace (every locale was bundled with `z`). Import one from "zod/locales".
+ export { ZodISODateTime, ZodISODate, ZodISOTime, ZodISODuration } from "./iso.js";
+ export * as iso from "./iso.js";
+ export type { ZodCoercedString, ZodCoercedNumber, ZodCoercedBigInt, ZodCoercedBoolean, ZodCoercedDate, } from "./coerce.js";
+diff --git a/v4/classic/external.js b/v4/classic/external.js
+index 435be167fc6c2c2276f9c0236526b22b2eed3f05..c89702466535f88e68ee5a66d4c457ffef18e2b4 100644
+--- a/v4/classic/external.js
++++ b/v4/classic/external.js
+@@ -10,7 +10,7 @@ export { fromJSONSchema } from "./from-json-schema.js";
+ export { deepPartial } from "./deep-partial.js";
+ // Types and values both, from one module — re-exporting the types from core would collide.
+ export { input, output } from "./in-out.js";
+-export * as locales from "../locales/index.js";
++// Composable OS patch: no `locales` namespace (every locale was bundled with `z`). Import one from "zod/locales".
+ // iso must be exported from top-level https://github.com/colinhacks/zod/issues/4491
+ export { ZodISODateTime, ZodISODate, ZodISOTime, ZodISODuration } from "./iso.js";
+ export * as iso from "./iso.js";
+diff --git a/v4/core/index.d.cts b/v4/core/index.d.cts
+index 890121b016a9e529c2f4be6a81382dcbc639e0bd..9b4de55e94e99586a3673b5b73ab72a460bf0d4e 100644
+--- a/v4/core/index.d.cts
++++ b/v4/core/index.d.cts
+@@ -8,7 +8,7 @@ export * from "./versions.cjs";
+ export * as util from "./util.cjs";
+ export { toZod } from "./util.cjs";
+ export * as regexes from "./regexes.cjs";
+-export * as locales from "../locales/index.cjs";
++// Composable OS patch: no `locales` namespace (every locale was bundled with `z`). Import one from "zod/locales".
+ export * from "./registries.cjs";
+ export * from "./doc.cjs";
+ export * from "./compile.cjs";
+diff --git a/v4/core/index.d.ts b/v4/core/index.d.ts
+index f5bc49efd057a69b43ee57658cf1ad2a53d457ac..a40b51e1bdf08ecdfcdb66631216fd404c56259b 100644
+--- a/v4/core/index.d.ts
++++ b/v4/core/index.d.ts
+@@ -8,7 +8,7 @@ export * from "./versions.js";
+ export * as util from "./util.js";
+ export { toZod } from "./util.js";
+ export * as regexes from "./regexes.js";
+-export * as locales from "../locales/index.js";
++// Composable OS patch: no `locales` namespace (every locale was bundled with `z`). Import one from "zod/locales".
+ export * from "./registries.js";
+ export * from "./doc.js";
+ export * from "./compile.js";
+diff --git a/v4/core/index.js b/v4/core/index.js
+index f5bc49efd057a69b43ee57658cf1ad2a53d457ac..a40b51e1bdf08ecdfcdb66631216fd404c56259b 100644
+--- a/v4/core/index.js
++++ b/v4/core/index.js
+@@ -8,7 +8,7 @@ export * from "./versions.js";
+ export * as util from "./util.js";
+ export { toZod } from "./util.js";
+ export * as regexes from "./regexes.js";
+-export * as locales from "../locales/index.js";
++// Composable OS patch: no `locales` namespace (every locale was bundled with `z`). Import one from "zod/locales".
+ export * from "./registries.js";
+ export * from "./doc.js";
+ export * from "./compile.js";
+diff --git a/v4/mini/external.d.cts b/v4/mini/external.d.cts
+index ccae014365aa3d6c99fdf42b8c791273485ec734..e51dec0835d21efef5487c8f9513759ec6b48cbb 100644
+--- a/v4/mini/external.d.cts
++++ b/v4/mini/external.d.cts
+@@ -9,7 +9,7 @@ export type { JSONType } from "../core/util.cjs";
+ export type { CompileOptions } from "../core/index.cjs";
+ export { globalRegistry, registry, config, memoizer, $output, $input, $brand, clone, regexes, treeifyError, prettifyError, formatError, flattenError, TimePrecision, util, NEVER, INVALID, toZod, compile, withParser, ZodCompileAsyncError, ZodCompileUnsupportedError, getDiscriminatedOption, } from "../core/index.cjs";
+ export { toJSONSchema } from "../core/json-schema-processors.cjs";
+-export * as locales from "../locales/index.cjs";
++// Composable OS patch: no `locales` namespace (every locale was bundled with `z`). Import one from "zod/locales".
+ /** A special constant with type `never` */
+ export * as iso from "./iso.cjs";
+ export { ZodMiniISODateTime, ZodMiniISODate, ZodMiniISOTime, ZodMiniISODuration, } from "./iso.cjs";
+diff --git a/v4/mini/external.d.ts b/v4/mini/external.d.ts
+index 4ee77179806a5fd9784c57f1448f45546d101bc9..9e4c6f800fb6c8f00a12614ff8af3a0b239befcb 100644
+--- a/v4/mini/external.d.ts
++++ b/v4/mini/external.d.ts
+@@ -9,7 +9,7 @@ export type { JSONType } from "../core/util.js";
+ export type { CompileOptions } from "../core/index.js";
+ export { globalRegistry, registry, config, memoizer, $output, $input, $brand, clone, regexes, treeifyError, prettifyError, formatError, flattenError, TimePrecision, util, NEVER, INVALID, toZod, compile, withParser, ZodCompileAsyncError, ZodCompileUnsupportedError, getDiscriminatedOption, } from "../core/index.js";
+ export { toJSONSchema } from "../core/json-schema-processors.js";
+-export * as locales from "../locales/index.js";
++// Composable OS patch: no `locales` namespace (every locale was bundled with `z`). Import one from "zod/locales".
+ /** A special constant with type `never` */
+ export * as iso from "./iso.js";
+ export { ZodMiniISODateTime, ZodMiniISODate, ZodMiniISOTime, ZodMiniISODuration, } from "./iso.js";
+diff --git a/v4/mini/external.js b/v4/mini/external.js
+index 9a3f8ea998f2aeb539a3aabbe0bc90352f939641..3776685bfc3179d020eff47ee3b23e3f18c70f14 100644
+--- a/v4/mini/external.js
++++ b/v4/mini/external.js
+@@ -6,7 +6,7 @@ export { deepPartial } from "./deep-partial.js";
+ export { input, output } from "./in-out.js";
+ export { globalRegistry, registry, config, memoizer, $output, $input, $brand, clone, regexes, treeifyError, prettifyError, formatError, flattenError, TimePrecision, util, NEVER, INVALID, toZod, compile, withParser, ZodCompileAsyncError, ZodCompileUnsupportedError, getDiscriminatedOption, } from "../core/index.js";
+ export { toJSONSchema } from "../core/json-schema-processors.js";
+-export * as locales from "../locales/index.js";
++// Composable OS patch: no `locales` namespace (every locale was bundled with `z`). Import one from "zod/locales".
+ /** A special constant with type `never` */
+ // export const NEVER = {} as never;
+ // iso

@@ -68,10 +68,12 @@ pnpm --filter @composable-os/app exec playwright test deals --project=desktop
 
 ## How CI is laid out
 
-`.github/workflows/ci.yml` runs on every pull request and every push to `main`. A change that
-touches only documents (`docs/` or a Markdown file at the root) skips everything but the document
-checks. Otherwise these jobs run in parallel, each on its own runner (some on Namespace, see
-below):
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`; a new push to a
+branch cancels the run still going for it. A change that touches only documents (`docs/`, the
+docs site `apps/docs/`, or a Markdown file at the root) skips everything but the document checks,
+plus lint and the docs site's check, tests and build when it touches `apps/docs/`. Otherwise these
+jobs run in parallel, each on its own runner (some on Namespace, see below); the e2e shards wait
+for Lint, so a change that fails it does not hold four fast-lane runners:
 
 - **Lint** and **Typecheck** (the typecheck job also builds the landing page).
 - **Unit tests**, in eight shards: core in three (vitest `--shard`), the runner, the app in two,

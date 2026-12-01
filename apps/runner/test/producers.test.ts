@@ -124,15 +124,15 @@ describe("a producer's worker", () => {
       `export default async () => (await import("./x.js")).y;`,
       `const x = require("x"); export default () => x;`,
     ]) {
-      expect(buildProducer(source).ok, source).toBe(false);
+      expect((await buildProducer(source)).ok, source).toBe(false);
       const out = await extensionHost(env).runProducer(run(source));
       expect(out.ok, source).toBe(false);
       expect(out.error?.code, source).toBe("build");
     }
   });
 
-  it("may mention the word import in its strings", () => {
-    expect(buildProducer("export default () => `import done`;").ok).toBe(true);
+  it("may mention the word import in its strings", async () => {
+    expect((await buildProducer("export default () => `import done`;")).ok).toBe(true);
   });
 
   it("reports a script that throws, or never finishes", async () => {

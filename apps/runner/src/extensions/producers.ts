@@ -45,8 +45,8 @@ export default class extends WorkerEntrypoint {
 `;
 
 /** Transpiles a producer's script (TypeScript allowed). It may import nothing. */
-export function buildProducer(source: string): ScriptBuild {
-  const built = transpile(source);
+export async function buildProducer(source: string): Promise<ScriptBuild> {
+  const built = await transpile(source);
   if (!built.ok) return built;
   if (/\bimport\b\s*[("'{*\w]|\brequire\s*\(/.test(built.script.replace(/`[\s\S]*?`/g, "``"))) {
     return { ok: false, message: "A producer imports nothing; use the ops it is given" };

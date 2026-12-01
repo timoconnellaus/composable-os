@@ -672,7 +672,7 @@ export class Executor {
   async runCode(input: { code: string; caller: CodeCaller }): Promise<CodeResult> {
     const started = Date.now();
     const empty = { logs: [], operations: [], pending: [] };
-    const built = buildScript(input.code);
+    const built = await buildScript(input.code);
     if (!built.ok) {
       return {
         ok: false,
@@ -776,8 +776,8 @@ export class Executor {
     const started = Date.now();
     const workerId = this.#clientWorkerId(await producerWorkerId(input.ref, input.source));
     let buildError: string | null = null;
-    const worker = this.#loader.get(workerId, () => {
-      const built = buildProducer(input.source);
+    const worker = this.#loader.get(workerId, async () => {
+      const built = await buildProducer(input.source);
       if (!built.ok) {
         buildError = built.message;
         throw new Error(built.message);

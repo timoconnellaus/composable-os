@@ -7,7 +7,7 @@
 // Worker's loader refuses anything unconfigured as a second line.
 import type { SourceIssue } from "@composable-os/core";
 import { OLD_OPS_SPECIFIER, OPS_MODULE, OPS_SPECIFIER } from "@composable-os/sdk";
-import { transform } from "sucrase";
+import type { transform as sucraseTransform } from "sucrase";
 import { resolveOwnImport } from "./resolve.ts";
 
 export const SDK_SPECIFIER = "cos-sdk";
@@ -31,7 +31,14 @@ function stripComments(code: string): string {
 const jsName = (path: string) => path.replace(/\.ts$/, ".js");
 
 /** Transpiles and checks every source file. Module paths in the result end in `.js`. */
-export function buildExtension(files: Record<string, string>): BuildResult {
+/**
+ * sucrase's `transform`, passed in rather than imported: cos-runner ships sucrase as a module of
+ * its own, loaded on first use (apps/runner/src/sucrase.ts), so its main module neither carries nor
+ * parses it; `cos ext check` passes the package's.
+ */
+export type Transform = typeof sucraseTransform;
+
+export function buildExtension(files: Record<string, string>, transform: Transform): BuildResult {
   const issues: SourceIssue[] = [];
   const paths = Object.keys(files).filter((p) => SOURCE_RE.test(p));
   if (Object.keys(files).length > MAX_FILES) {

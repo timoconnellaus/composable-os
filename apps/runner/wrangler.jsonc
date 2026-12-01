@@ -5,6 +5,11 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "cos-runner",
   "main": "src/index.ts",
+  // sucrase is a module of its own, loaded on first use (src/sucrase.ts). Its import is kept as
+  // written, so it must be made from a file at src/'s top. Wrangler then names the Text modules
+  // by path (generated/checker.txt) rather than by hash.
+  "find_additional_modules": true,
+  "rules": [{ "type": "ESModule", "globs": ["*generated/sucrase.js"] }],
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat", "allow_irrevocable_stub_storage"],
   // Internal only: cos-app reaches it through a service binding, never a public URL.
