@@ -469,3 +469,88 @@ currency picked as "AUD · Australian Dollar" rather than three letters typed (A
 2026-12-01). Agreed with the owner on 2026-12-01.
 
 **Source:** Nielsen, error prevention; recognition rather than recall.
+
+### U28. Every object says what it is, and that decides its screens
+
+**Rule:** every object a pack declares has a role: sold, work, library, set-up or log. The role
+decides the screens the object gets, and it never falls back to the generic table, record page and
+form unless it is a set-up item.
+
+**Why:** a generic default needs no decision, so nobody makes one. In December 2026, 23 of the first
+gym's 47 admin tabs were generic lists, and the parts that earn money had no designed staff screen
+at all (ADR 1080).
+
+**Check:** the object has a `role`, and `cos ext check` fails it without one. A sold object has an
+editor with a live preview. A work object has a queue. A library has search and filters. A log has
+no tab and no create form.
+
+**Example:** an event is `sold`, so it is made in the sell editor with its page previewed beside it.
+A "New event" form of every field breaks it.
+
+**Source:** ADR 1080.
+
+### U29. An area of work is a slice
+
+**Rule:** the admin is split into slices, each an area with its own work, its own home, a short
+menu and its own settings. Links across the top move between them. People, Payments, Reports and
+Settings sit across every slice.
+
+**Why:** one sidebar holding every place grew to 14 items and still hid most of the work in tabs.
+A slice keeps each menu short and keeps related work together.
+
+**Check:** a slice's menu has five items or fewer. Its home answers "how is it going, and what needs
+doing". A product with one slice shows no links. A pack's screen names its slice.
+
+**Example:** the Shop slice with Home, Orders, Catalogue, Stock and Shop settings, and "6 orders to
+send" on its home. A Shop place holding Items, Variants, Shipments and Suppliers as tables breaks it.
+
+**Source:** ADR 1080; task-based information architecture.
+
+### U30. Act on an item where you are
+
+**Rule:** an item in a list or on Today is handled at the depth its design chooses: in place on its
+row, on a sheet, on an expanded sheet, or on its own page. Linking straight to the page is the rare
+case.
+
+**Why:** leaving Today to mark an order sent, then finding the way back, turns a two-second job into
+a minute.
+
+**Check:** each object's design names its depths. The common action on a work item is in place. A
+sheet holds what that action needs and nothing more.
+
+**Example:** an order to send with "Mark sent" on its row and a sheet for the courier and tracking
+number. A row that only opens the order's page breaks it.
+
+**Source:** ADR 1080; Material and Apple bottom sheets.
+
+### U31. A tab exists because someone goes there to do something
+
+**Rule:** a place's tab is a job someone comes to do. Records reached from somewhere else show on
+their parent and on the person, never as a tab of their own.
+
+**Why:** tabs such as Bookings, Tickets and Passes existed only because the table did. Nobody goes to
+"all tickets"; they ask who is coming to an event, or what Jess has bought.
+
+**Check:** no tab lists a log object. Each tab names something a person does there.
+
+**Example:** an event's page with Who's coming, check-in and "Add a guest". A Tickets tab listing
+every ticket for every event, with a New ticket form, breaks it.
+
+**Source:** ADR 1080; U26 (the same rule for a record page's tabs).
+
+### U32. Words live in files, and a product's terms are set once
+
+**Rule:** every word a person reads comes from a message file, never from text written in a screen.
+Each product has a glossary of its terms, and messages refer to it.
+
+**Why:** with text spread through the code, nobody can see or change how the product speaks, and a
+term the product changes ("member" or "client") has to be found in every screen. Translation needs
+it too.
+
+**Check:** no inline text in a screen, block, email or error (a lint fails it). A term the glossary
+holds is never written out in a message.
+
+**Example:** "Book {class}" in the bookings pack's messages, with "class" from the gym's glossary.
+A button labelled "Book class" in a component breaks it.
+
+**Source:** ADR 1080.
