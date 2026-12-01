@@ -259,6 +259,47 @@ export async function openProviderCheckout(
 }
 
 /**
+ * A pretend payment (the demo's, issue #610): pays one of the fake provider's checkouts as its
+ * page's Pay does, so the provider's verified events arrive as for a real payment. The host's own
+ * call; the gatekeeper refuses it unless the provider is the fake one and the fake provider is on.
+ */
+export async function payPretendCheckout(
+  integrations: IntegrationRuntime | undefined,
+  target: PaymentsTarget,
+  ref: string,
+): Promise<boolean> {
+  if (target.provider !== "fake") return false;
+  const call = requireHostCalls(integrations);
+  const result = await call({
+    connectionId: target.connectionId,
+    resource: target.resource,
+    method: "payPretendCheckout",
+    args: [ref],
+    purpose: "orders",
+  });
+  return (result.value as { paid?: unknown } | null)?.paid === true;
+}
+
+/** Moves one of the fake provider's subscriptions on by a step (a failed charge): the demo's. */
+export async function stepPretendSubscription(
+  integrations: IntegrationRuntime | undefined,
+  target: PaymentsTarget,
+  ref: string,
+  step: "renew" | "fail" | "retry_fail" | "recover" | "give_up",
+): Promise<boolean> {
+  if (target.provider !== "fake") return false;
+  const call = requireHostCalls(integrations);
+  const result = await call({
+    connectionId: target.connectionId,
+    resource: target.resource,
+    method: "stepPretendSubscription",
+    args: [ref, step],
+    purpose: "orders",
+  });
+  return (result.value as { ok?: unknown } | null)?.ok === true;
+}
+
+/**
  * Asks the gatekeeper for a refund, as `caller`. The gatekeeper submits it as a
  * `payments.refund` outbound action: the result's `pending` holds the action waiting for approval.
  */

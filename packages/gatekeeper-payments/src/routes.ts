@@ -318,12 +318,30 @@ async function submitFakePage(request: Request, env: Env, ref: string): Promise<
   if (country !== null && country !== "" && !/^[A-Z]{2}$/.test(country)) {
     return new Response("country must be two upper-case letters", { status: 400 });
   }
-  const paid = await ledger.pay(ref, null, country || null);
-  if (!paid.found) return new Response("Not found", { status: 404 });
+  const paid = await payFakeCheckout(env, ref, country || null);
+  if (paid === "not_found") return new Response("Not found", { status: 404 });
   // Stripe requires the billing address when it calculates tax; so does the fake.
-  if (paid.needsAddress) {
+  if (paid === "needs_address") {
     return new Response("A billing address is required: choose a country", { status: 400 });
   }
+  return redirect(paid.returnUrl);
+}
+
+/**
+ * Pays a fake checkout as its page's Pay does, and delivers what the provider sends: a payment's
+ * event, or a subscription's in the provider's order. Shared by the page and by the host's own
+ * pretend checkout (`payPretendCheckout`, the demo's, ADR 1060's follow-up), on the fake provider
+ * only.
+ */
+export async function payFakeCheckout(
+  env: Env,
+  ref: string,
+  country: string | null,
+): Promise<"not_found" | "needs_address" | { returnUrl: string }> {
+  const ledger = fakeLedger(env);
+  const paid = await ledger.pay(ref, null, country);
+  if (!paid.found) return "not_found";
+  if (paid.needsAddress) return "needs_address";
   const { checkout } = paid;
   if (paid.newlyPaid && paid.deliveries) {
     // A subscription checkout (ADR 0485): the subscription's events, in the provider's order.
@@ -344,7 +362,23 @@ async function submitFakePage(request: Request, env: Env, ref: string): Promise<
       },
     });
   }
-  return redirect(checkout.returnUrl);
+  return { returnUrl: checkout.returnUrl };
+}
+
+/**
+ * Moves a fake subscription's schedule on by one step and delivers what the provider sends (a
+ * renewal, a failed charge): the host's pretend subscription (`stepPretendSubscription`), on the
+ * fake provider only.
+ */
+export async function stepFakeSubscription(
+  env: Env,
+  ref: string,
+  step: FakeSubscriptionStep,
+): Promise<boolean> {
+  const stepped = await fakeLedger(env).stepSubscription(ref, step);
+  if (!stepped.ok) return false;
+  for (const body of stepped.deliveries) await deliverFakeEvent(env, body);
+  return true;
 }
 
 function redirect(location: string): Response {
