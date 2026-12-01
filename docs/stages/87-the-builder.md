@@ -760,7 +760,7 @@ in parallel).
 
 - **Step 6** — not built — needs: step 2 — Point at something
 
-- **Step 7** — not built — needs: step 1 — The monthly limit
+- **Step 7** — in progress — branch `feat/stage-87-monthly-limit` — The monthly limit
 
 - **Step 8** — not built — needs: step 4, stage 77 step 9, stage 77 step 10 — A business's own
   screens

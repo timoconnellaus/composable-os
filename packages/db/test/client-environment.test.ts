@@ -222,6 +222,21 @@ describe("buildClientEnvironment", () => {
     expect(clientOf(built)).toBe("gym-a");
   });
 
+  it("gives a client the builder's allowance the operator set for it, never the deployment's own (stage 87 step 7)", () => {
+    const host = { ...manyClientEnv(), COS_BUILD_MONTHLY_USD: "9999" };
+    const own = buildClientEnvironment(host, {
+      client: gymA,
+      settings: { COS_BUILD_MONTHLY_USD: "12.50" },
+    }) as unknown as Record<string, unknown>;
+    expect(own.COS_BUILD_MONTHLY_USD).toBe("12.50");
+    // None set: the host definition's default applies (core's buildMonthlyLimit), so nothing here.
+    const none = buildClientEnvironment(host, {
+      client: gymA,
+      settings: {},
+    }) as unknown as Record<string, unknown>;
+    expect("COS_BUILD_MONTHLY_USD" in none).toBe(false);
+  });
+
   it("never lets an origin under the fleet's registrable domain into a client's allowed origins (stage 66 step 8)", () => {
     const host = { ...manyClientEnv(), COS_CALLBACK_HOSTNAME: "callback.fleet.example" };
     const built = buildClientEnvironment(host, {
