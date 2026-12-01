@@ -7,7 +7,7 @@ Read first: [`AGENTS.md`](../../AGENTS.md), [`docs/architecture.md`](../architec
 [0550](../adr/0550-timed-moves-and-a-cancel-that-races-a-booking.md),
 [0611](../adr/0611-one-host-a-database-per-client.md),
 [0623](../adr/0623-offers-and-takes-the-race-and-the-cut-off.md) and
-[1090](../adr/1090-two-targets-cloudflare-and-aws.md); stage
+[1100](../adr/1100-two-targets-cloudflare-and-aws.md); stage
 [66](66-one-host-many-clients.md); `packages/db/src/handle.ts`, `dialect.ts` and `migrate.ts`,
 `packages/db/migrations/0006_search.sql` and `0560_recurring.sql`, `packages/core/src/errors.ts`,
 `operation.ts`, `operations/query.ts` and `operations/search.ts`, `extensions/reconciler.ts` and

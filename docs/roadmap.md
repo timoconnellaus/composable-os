@@ -230,7 +230,7 @@ requires a domain pack; a gym is general packs, plus Programs, plus gym wording
 
 The host on AWS (Node, Postgres, S3, a Lambda sandbox) beside Cloudflare, for products that cannot
 be put on Cloudflare: the first is a health product that must keep its data in Australia
-([ADR 1090](adr/1090-two-targets-cloudflare-and-aws.md)). The specs are proposals: each stage is
+([ADR 1100](adr/1100-two-targets-cloudflare-and-aws.md)). The specs are proposals: each stage is
 built only after its own interview. The build starts after stage 66 lands.
 
 | # | Stage | Scope | Status |
