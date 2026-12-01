@@ -1,6 +1,6 @@
 // The menu is places (stage 79 step 6, ADR 1000): the sidebar renders the caller's places from
 // `places.mine`, in its order, each once, a place of several tabs shows them as a strip over the
-// routes that exist, and the machinery is in no entry. This server runs products/crm, so its
+// routes that exist, and the machinery is in no entry. This server runs hosts/crm, so its
 // preset is `crm`; the gym's menu (an owner's 14 places, a coach's 6) is proven at the host
 // (packages/core/test/places.test.ts) and seen on staging once COS_PRESET=gym is set there.
 import { expect, type Page, test } from "@playwright/test";

@@ -158,7 +158,7 @@ cos client: the clients of a host of many clients (each takes --env <live|stagin
                  nothing printed of it or of the address; --print-link makes one and prints the
                  link, at a terminal only (refused in CI); add takes --admin <email>
                  --admin-token-sha256 <sha256> and --label <name> too
-Every command takes --product <id>: a fleet is installed as the hosted product, --product composable.
+Every command takes --host <id>: a fleet is installed as the hosted product, --host composable.
 Every command that removes or overwrites asks for the client's id (or --yes); --dry-run changes nothing.
 One command at a time uses the operator's Worker; --take-over takes it from one that was killed.`;
 

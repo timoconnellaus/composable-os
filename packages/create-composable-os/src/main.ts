@@ -17,8 +17,8 @@ import {
   ROLE_PRESETS,
   RoleLayerError,
 } from "@composable-os/core/ai-roles";
-import { defineProduct, PRODUCT_LABEL_VAR, type ProductDefinition } from "@composable-os/product";
-import { DEFAULT_PRODUCT, products } from "@composable-os/products";
+import { DEFAULT_HOST, hosts } from "@composable-os/hosts";
+import { defineHost, type HostDefinition, PRODUCT_LABEL_VAR } from "@composable-os/product";
 import {
   apiKillSwitchStore,
   appliedMigrationsViaApi,
@@ -267,8 +267,8 @@ Options
   --secret NAME=VALUE    a secret to set (repeatable); WORKER:NAME=VALUE for a gatekeeper's
   --update-token <t>     store a scoped token so Settings → Updates can update in place
   --store-update-token   store --token itself for one-click updates
-  --product <id>         the product to install (default ${DEFAULT_PRODUCT}; one of ${Object.keys(products).join(", ")})
-  --product-file <f>     instead, the staging check's throwaway product, defined in a JSON file
+  --host <id>         the product to install (default ${DEFAULT_HOST}; one of ${Object.keys(hosts).join(", ")})
+  --host-file <f>     instead, the staging check's throwaway product, defined in a JSON file
                          (id cosstg-…, every name starting with it), for a release built for it
   --repo <owner/repo>    where releases come from (default: the product's own repository)
   --no-gh                skip \`gh attestation verify\` even if gh is installed
@@ -290,6 +290,30 @@ export interface Flags {
   secret?: string[];
 }
 
+/**
+ * Flags renamed by stage 81 step 1 (ADR 1002: what is deployed is the host), still read for one
+ * release under their old names, with a warning (`warnRenamedFlags`).
+ */
+export const RENAMED_FLAGS: Readonly<Record<string, string>> = Object.freeze({
+  product: "host",
+  "product-file": "host-file",
+});
+
+/** The old flag names a parse met, by its flags, for `warnRenamedFlags`. */
+const renamedSeen = new WeakMap<Flags, string[]>();
+
+/** Says once, on stderr, which old flag names were used and what they are now. */
+export function warnRenamedFlags(flags: Flags, io: Io): void {
+  const seen = renamedSeen.get(flags);
+  if (!seen?.length) return;
+  for (const old of seen) {
+    io.err(
+      `--${old} is now --${RENAMED_FLAGS[old]}: --${old} is still read for this release only.`,
+    );
+  }
+  renamedSeen.delete(flags);
+}
+
 export function parseArgs(argv: string[]): { command: string; flags: Flags } {
   const flags: Flags = {};
   let command = "";
@@ -304,7 +328,10 @@ export function parseArgs(argv: string[]): { command: string; flags: Flags } {
       else throw new Error(`unexpected argument ${arg}`);
       continue;
     }
-    const [key, inline] = arg.slice(2).split(/=(.*)/s, 2) as [string, string | undefined];
+    const [given, inline] = arg.slice(2).split(/=(.*)/s, 2) as [string, string | undefined];
+    const renamed = Object.hasOwn(RENAMED_FLAGS, given) ? RENAMED_FLAGS[given] : undefined;
+    if (renamed) renamedSeen.set(flags, [...(renamedSeen.get(flags) ?? []), given]);
+    const key = renamed ?? given;
     const takesValue = ![
       "yes",
       "help",
@@ -377,8 +404,8 @@ export interface Env {
 }
 
 export interface Deps {
-  /** The products `--product` may name, and the default one. Tests pass a fixture product. */
-  products?: { all: Record<string, ProductDefinition>; default: string };
+  /** The hosts `--host` may name, and the default one. Tests pass a fixture product. */
+  products?: { all: Record<string, HostDefinition>; default: string };
   io: Io;
   redactor: Redactor;
   env: Env;
@@ -404,8 +431,8 @@ export function str(flags: Flags, key: string): string | undefined {
 
 /** Where a product's releases come from, and how they are verified: no Cloudflare needed. */
 export interface ReleaseSource {
-  /** The product being installed or operated on (`--product`): its names and its repository. */
-  product: ProductDefinition;
+  /** The product being installed or operated on (`--host`): its names and its repository. */
+  product: HostDefinition;
   github: GitHubOptions;
   repository: string;
   extra: ExtraVerifier | undefined;
@@ -427,7 +454,7 @@ export const THROWAWAY_PRODUCT_PREFIX = "cosstg-";
  * Why a product is not one of the staging check's throwaway ones, or null when it is: its id
  * starts with `cosstg-`, and every name is its id or starts with its id and a hyphen.
  */
-export function throwawayProblem(product: ProductDefinition): string | null {
+export function throwawayProblem(product: HostDefinition): string | null {
   const id = product.id;
   if (!id.startsWith(THROWAWAY_PRODUCT_PREFIX)) {
     return `only a throwaway product is taken from a file: its id starts with ${THROWAWAY_PRODUCT_PREFIX}`;
@@ -439,27 +466,28 @@ export function throwawayProblem(product: ProductDefinition): string | null {
     : null;
 }
 
-/** `--product`, or the default product. */
-export function productOf(flags: Flags, deps: Deps): ProductDefinition {
-  // A product this cos does not carry, by its names in a file: the staging check's throwaway one
+/** `--host`, or the default product. */
+export function productOf(flags: Flags, deps: Deps): HostDefinition {
+  warnRenamedFlags(flags, deps.io);
+  // A host this cos does not carry, by its names in a file: the staging check's throwaway one
   // (.github/workflows/fleet-staging-check.yml), whose release is built for it. Names only.
-  const file = str(flags, "product-file");
+  const file = str(flags, "host-file");
   if (file) {
-    if (str(flags, "product")) throw new CliError("--product and --product-file: give one");
-    let definition: ProductDefinition;
+    if (str(flags, "host")) throw new CliError("--host and --host-file: give one");
+    let definition: HostDefinition;
     try {
-      definition = defineProduct(JSON.parse(readFileSync(file, "utf8")) as ProductDefinition);
+      definition = defineHost(JSON.parse(readFileSync(file, "utf8")) as HostDefinition);
     } catch (error) {
-      throw new CliError(`--product-file ${file}: ${(error as Error).message}`);
+      throw new CliError(`--host-file ${file}: ${(error as Error).message}`);
     }
     // Only a throwaway product, every name its own: a file can never name a real deployment's
     // Workers or database and so take it over under another label (review of #541, F4).
     const problem = throwawayProblem(definition);
-    if (problem) throw new CliError(`--product-file ${file}: ${problem}`);
+    if (problem) throw new CliError(`--host-file ${file}: ${problem}`);
     return definition;
   }
-  const known = deps.products ?? { all: products, default: DEFAULT_PRODUCT };
-  const id = str(flags, "product") ?? known.default;
+  const known = deps.products ?? { all: hosts, default: DEFAULT_HOST };
+  const id = str(flags, "host") ?? known.default;
   const product = known.all[id];
   if (!product) {
     throw new CliError(`Unknown product ${id}. Known: ${Object.keys(known.all).join(", ")}.`);
@@ -515,7 +543,7 @@ function githubToken(deps: Deps): string | undefined {
 }
 
 /** Where `product`'s releases come from (`--repo`, `--bundle-dir`, gh), without Cloudflare. */
-export function releaseSource(flags: Flags, deps: Deps, product: ProductDefinition): ReleaseSource {
+export function releaseSource(flags: Flags, deps: Deps, product: HostDefinition): ReleaseSource {
   const { env } = deps;
   const repository = str(flags, "repo") ?? product.updateRepository;
   const github: GitHubOptions = {
@@ -787,11 +815,11 @@ function refuseFleet(
  */
 export function productOfDatabase(
   database: string,
-  asked: ProductDefinition,
+  asked: HostDefinition,
   deps: Pick<Deps, "products">,
 ): string {
-  const known = deps.products ?? { all: products, default: DEFAULT_PRODUCT };
-  const named = (p: ProductDefinition) =>
+  const known = deps.products ?? { all: hosts, default: DEFAULT_HOST };
+  const named = (p: HostDefinition) =>
     database === p.names.database || database === `${p.names.database}-staging`;
   if (named(asked)) return asked.id;
   return Object.values(known.all).find(named)?.id ?? known.default;
@@ -807,7 +835,7 @@ export function productOfDatabase(
  */
 export function refuseOtherProduct(
   state: DeploymentState | null | undefined,
-  product: ProductDefinition,
+  product: HostDefinition,
   deps: Pick<Deps, "products">,
   database: string,
 ): void {
@@ -815,7 +843,7 @@ export function refuseOtherProduct(
   const recorded = state.product ?? productOfDatabase(database, product, deps);
   if (recorded === product.id) return;
   throw new CliError(
-    `This deployment runs ${recorded}, not ${product.id}: nothing was changed. Run the command with --product ${recorded}.`,
+    `This deployment runs ${recorded}, not ${product.id}: nothing was changed. Run the command with --host ${recorded}.`,
   );
 }
 

@@ -7,8 +7,8 @@
 // here, never an error.
 
 import type { CoreDatabase } from "@composable-os/db";
+import { host } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
-import { product } from "@composable-os/products/active";
 import type { Kysely } from "kysely";
 import type {
   DeliveryOutcome,
@@ -98,7 +98,7 @@ export function notificationText(
 ): string {
   const parts = [notification.title];
   if (notification.body) parts.push(notification.body);
-  if (url) parts.push(`Open in ${productName(product)}: ${url}`);
+  if (url) parts.push(`Open in ${productName(host)}: ${url}`);
   return clip(parts.join("\n\n"), TEXT_MAX);
 }
 
@@ -110,7 +110,7 @@ export function slackEscape(text: string): string {
 function slackText(notification: Pick<NotificationRecord, "title" | "body">, url: string | null) {
   const parts = [`*${slackEscape(oneLine(notification.title, SUBJECT_MAX))}*`];
   if (notification.body) parts.push(slackEscape(notification.body));
-  if (url) parts.push(`<${url}|Open in ${productName(product)}>`);
+  if (url) parts.push(`<${url}|Open in ${productName(host)}>`);
   return clip(parts.join("\n"), TEXT_MAX);
 }
 
@@ -164,7 +164,7 @@ export function emailChannel(target: ChannelTarget): NotificationChannel {
       if (!context.recipient.email) return { status: "skipped", detail: "No email address" };
       return sendEmail(context.callIntegration, target, {
         to: context.recipient.email,
-        subject: `[${productName(product)}] ${notification.title}`,
+        subject: `[${productName(host)}] ${notification.title}`,
         text: notificationText(notification, context.url),
       });
     },

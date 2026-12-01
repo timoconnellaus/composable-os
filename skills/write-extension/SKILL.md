@@ -37,7 +37,7 @@ Read these before writing. They are the source of truth; this skill only gives t
    and its name must equal the id. An object may not take a core name (`person`, `task`, ...).
 3. **Create the package.** Copy `package.json`, `tsconfig.json` and `vitest.config.ts` from
    `packs/lifecycle/`, rename the package `@composable-os/pack-<id>`, then run `pnpm install`.
-   Add the id to `packs` in the product's definition (`products/<product>/product.ts`): only the
+   Add the id to `packs` in the host's definition (`hosts/<host>/host.ts`): only the
    packs a product lists are bundled into its release, and each is installed in every deployment
    of that product at boot. Keep `composableOs.optional: true` in `package.json` unless the
    request says everyone gets it: an optional extension does nothing until an admin installs it,

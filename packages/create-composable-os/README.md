@@ -1,7 +1,7 @@
 # create-composable-os
 
 Install a Composable OS product (github.com/timoconnellaus/composable-os) into your own Cloudflare
-account, then upgrade and roll it back. `--product` chooses it; the default, `crm`, is the CRM.
+account, then upgrade and roll it back. `--host` chooses it; the default, `crm`, is the CRM.
 It downloads a release from GitHub Releases, verifies its sha256 and its GitHub build attestation, and talks to the Cloudflare API with your token. No wrangler, no service
 of ours, no telemetry.
 

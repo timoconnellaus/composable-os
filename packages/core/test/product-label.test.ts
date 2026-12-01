@@ -1,8 +1,9 @@
 // Issue #155: a client product's label (COS_PRODUCT_LABEL, set by `cos deploy`) is what the
 // host's own messages call the product. With it set, none of them says "CRM"; with it unset,
 // they read as they always have.
+
+import { host } from "@composable-os/hosts/active";
 import { productName, setProductLabel } from "@composable-os/product";
-import { product } from "@composable-os/products/active";
 import { afterEach, describe, expect, it } from "vitest";
 import { customerCodeEmail } from "../src/customers/code-email.ts";
 import { plainDigest } from "../src/notifications/digest.ts";
@@ -22,7 +23,7 @@ afterEach(() => setProductLabel(undefined));
 describe("the product's label", () => {
   it("names the product in the host's emails, and nothing says CRM", async () => {
     setProductLabel("Ghetto Movement");
-    expect(productName(product)).toBe("Ghetto Movement");
+    expect(productName(host)).toBe("Ghetto Movement");
     const code = customerCodeEmail("482913");
     const daily = await digest();
     for (const text of [code.subject, code.text, daily.subject, daily.text]) {
@@ -34,8 +35,8 @@ describe("the product's label", () => {
 
   it("unset, or blank, leaves the build's own name", () => {
     setProductLabel(undefined);
-    expect(productName(product)).toBe(product.strings.name);
+    expect(productName(host)).toBe(host.strings.name);
     setProductLabel("   ");
-    expect(productName(product)).toBe(product.strings.name);
+    expect(productName(host)).toBe(host.strings.name);
   });
 });

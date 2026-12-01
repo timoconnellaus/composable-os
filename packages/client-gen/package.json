@@ -16,7 +16,7 @@
   "dependencies": {
     "@composable-os/client": "workspace:*",
     "@composable-os/core": "workspace:*",
-    "@composable-os/products": "workspace:*",
+    "@composable-os/hosts": "workspace:*",
     "@composable-os/sdk": "workspace:*",
     "esbuild": "0.28.2",
     "typescript": "6.0.3"

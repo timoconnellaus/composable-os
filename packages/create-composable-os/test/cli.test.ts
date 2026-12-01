@@ -73,13 +73,13 @@ describe("create-composable-os install", () => {
     expect(output).not.toContain(app?.secrets.get("BETTER_AUTH_SECRET"));
   });
 
-  it("--product names the product to install, and an unknown one is refused before anything is read", async () => {
+  it("--host names the product to install, and an unknown one is refused before anything is read", async () => {
     await world.github.publish(await buildFixtureRelease({ version: "1.0.0" }));
-    const unknown = await cli("install", "--yes", "--product", "nope");
+    const unknown = await cli("install", "--yes", "--host", "nope");
     expect(unknown.code).toBe(1);
     expect(unknown.output).toContain("Unknown product nope");
     expect(world.cf.scripts.size).toBe(0);
-    const named = await cli("install", "--yes", "--product", DEMO.id);
+    const named = await cli("install", "--yes", "--host", DEMO.id);
     expect(named.code, named.output).toBe(0);
   });
 
@@ -552,6 +552,31 @@ describe("cos upgrade, rollback and status", () => {
     ]);
     expect(runs[0]?.bookmark).toBeTruthy();
     expect(await sql("SELECT name, note FROM core_person")).toEqual([{ name: "Ada", note: null }]);
+  });
+
+  it("installs and upgrades from a release built before the host rename (stage 81 step 1)", async () => {
+    // What a release published before the rename carries, and what a deployment recorded: the
+    // host's id under the name `product`, in the manifest, the files' names and the state. The
+    // rename keeps every one of them, so published releases verify and installs still update.
+    const before = await buildFixtureRelease({ version: "1.0.0" });
+    expect(JSON.parse(before.manifestText)).toMatchObject({
+      product: DEMO.id,
+      productLabel: "Demo",
+    });
+    expect(before.sums).toContain(`composable-os-${DEMO.id}-1.0.0`);
+    await world.github.publish(before);
+    // The old flag is still read for one release, and says what it is now.
+    const install = await cli("install", "--yes", "--product", DEMO.id);
+    expect(install.code, install.output).toBe(0);
+    expect(install.output).toContain("--product is now --host");
+    const state = JSON.parse(String((await sql("SELECT value FROM core_install"))[0]?.value));
+    expect(state.product).toBe(DEMO.id);
+    await world.github.publish(await buildFixtureRelease({ version: "1.1.0" }));
+    const upgrade = await cli("upgrade", "--yes", "--host", DEMO.id);
+    expect(upgrade.code, upgrade.output).toBe(0);
+    expect(upgrade.output).toContain("Updated to Demo 1.1.0");
+    expect(upgrade.output).not.toContain("--product is now");
+    expect(world.cf.liveBinding("demo-app", "COS_RELEASE_VERSION")?.text).toBe("1.1.0");
   });
 
   it("an upgrade from a release without AI Gateway creates the gateway", async () => {

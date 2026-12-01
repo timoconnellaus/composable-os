@@ -9,7 +9,7 @@
 //
 // Everything that leaves the Worker goes through ctx.updater (src/server/updater.ts in cos-app).
 // No telemetry: the only outbound reads are public GitHub release pages (ADR 0166).
-import { product } from "@composable-os/products/active";
+import { host } from "@composable-os/hosts/active";
 import {
   CHANNELS,
   type Channel,
@@ -147,7 +147,7 @@ export const updateStatus = defineOperation({
     return {
       currentVersion: ctx.updater?.currentVersion ?? state?.version ?? null,
       channel: await loadChannel(ctx, state),
-      repository: ctx.updater?.repository ?? product.updateRepository,
+      repository: ctx.updater?.repository ?? host.updateRepository,
       canUpdateInApp: Boolean(ctx.updater?.canUpdate && state),
       installedFromRelease: Boolean(state),
       hostname: state?.hostname ?? null,

@@ -17,7 +17,7 @@ on:
       - packages/sdk/src/**
       - packages/gatekeeper-*/**
       - packages/create-composable-os/src/main.ts
-      - products/**
+      - hosts/**
       - templates/client/**
       - docs/**
       - CONTEXT.md

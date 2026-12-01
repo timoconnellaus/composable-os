@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deployedName, deployedNameList } from "../packages/product/src/index.ts";
-import { loadProduct } from "../packages/product/src/node.ts";
+import { chosenHost, loadHost } from "../packages/product/src/node.ts";
 // Deploys a whole deployment to the Cloudflare account wrangler is logged in to (or that
 // CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID point at):
 //
@@ -49,8 +49,8 @@ import { loadProduct } from "../packages/product/src/node.ts";
 // and SHARED_SECRETS on both Workers, because cos-runner makes model calls too.
 //
 // The committed wrangler.jsonc files name Workers and resources with the platform's local prefix
-// (`cos-app`, the database `cos`). A deployment is named for its product (products/<id>/product.ts,
-// chosen with COS_PRODUCT; the default product otherwise): `crm-app`, `crm-runner`, the database
+// (`cos-app`, the database `cos`). A deployment is named for its product (hosts/<id>/host.ts,
+// chosen with COS_HOST; the default product otherwise): `crm-app`, `crm-runner`, the database
 // `crm`. The Workers are built for the same product.
 //
 // Usage: pnpm run deploy [-- --dry-run]
@@ -63,9 +63,9 @@ const hostname = process.env.COS_HOSTNAME?.trim()
   .replace(/^https?:\/\//, "")
   .replace(/\/.*$/, "");
 if (hostname) process.env.BETTER_AUTH_URL ||= `https://${hostname}`;
-// The product this deployment is of: COS_PRODUCT (an id or a product.ts), else the default product.
-const { DEFAULT_PRODUCT } = await import("../products/index.ts");
-const product = await loadProduct(process.env.COS_PRODUCT?.trim() || DEFAULT_PRODUCT);
+// The product this deployment is of: COS_HOST (an id or a product.ts), else the default product.
+const { DEFAULT_HOST } = await import("../hosts/index.ts");
+const product = await loadHost(chosenHost() || DEFAULT_HOST);
 const LOCAL_INDEX = "cos-records";
 const indexName = process.env.COS_VECTORIZE_INDEX?.trim() || deployedName(product, LOCAL_INDEX);
 

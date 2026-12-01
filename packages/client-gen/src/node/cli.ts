@@ -1,6 +1,6 @@
 // `cos client generate` (stage 23, ADR 0418): writes a product's typed client.
 //
-//   cos client generate --out <dir> [--product <id>] [--extension <dir>]... [--runtime <module>]
+//   cos client generate --out <dir> [--host <id>] [--extension <dir>]... [--runtime <module>]
 //
 // The contract is read from the product's own registry: the platform's operations, the tools of
 // the extensions the product names (its packs, from `packs/<id>` in this checkout), and any
@@ -21,10 +21,10 @@ export interface ClientIo {
 
 export const CLIENT_HELP = `cos client generate: write a product's typed client.
 
-  cos client generate --out <dir> [--product <id>] [--extension <dir>]... [--runtime <module>]
+  cos client generate --out <dir> [--host <id>] [--extension <dir>]... [--runtime <module>]
 
   --out <dir>          where customer.ts and staff.ts are written (commit them)
-  --product <id>       the product whose registry is read (default: the active product)
+  --host <id>       the product whose registry is read (default: the active product)
   --extension <dir>    an extension of the org's own, besides the product's packs (repeatable)
   --runtime <module>   the runtime import (default @composable-os/client)
 `;
@@ -73,8 +73,12 @@ function parse(argv: string[]): Parsed {
     const value = argv[i + 1];
     if (!value || value.startsWith("--")) throw new Error(`${flag} needs a value`);
     if (flag === "--out") parsed.out = value;
-    else if (flag === "--product") parsed.product = value;
-    else if (flag === "--extension") parsed.extensions.push(value);
+    else if (flag === "--host") parsed.product = value;
+    // Its name before stage 81 step 1 (ADR 1002), still read for one release.
+    else if (flag === "--product") {
+      console.warn("--product is now --host: --product is still read for this release only.");
+      parsed.product = value;
+    } else if (flag === "--extension") parsed.extensions.push(value);
     else if (flag === "--runtime") parsed.runtime = value;
     else throw new Error(`Unknown option ${flag}`);
     i += 1;
@@ -98,11 +102,11 @@ export async function runClient(argv: string[], io: ClientIo): Promise<number> {
     io.err("--out <dir> is required");
     return 2;
   }
-  const { products, DEFAULT_PRODUCT } = await import("@composable-os/products");
-  const id = parsed.product ?? DEFAULT_PRODUCT;
-  const product = products[id];
+  const { hosts, DEFAULT_HOST } = await import("@composable-os/hosts");
+  const id = parsed.product ?? DEFAULT_HOST;
+  const product = hosts[id];
   if (!product) {
-    io.err(`No product named ${id}. Known: ${Object.keys(products).join(", ")}`);
+    io.err(`No product named ${id}. Known: ${Object.keys(hosts).join(", ")}`);
     return 2;
   }
   const root = repoRoot(process.cwd());

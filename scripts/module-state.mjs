@@ -255,6 +255,10 @@ export const MODULE_STATE = {
   ],
 
   // --- packages/product and packages/sdk -----------------------------------------------------
+  "packages/product/src/node.ts#warned": [
+    "independent",
+    "Node build scripts only (never a Worker): says once that the old variable name is now COS_HOST (stage 81 step 1)",
+  ],
   "packages/product/src/index.ts#deployedLabel": [
     "independent",
     "the deployment's own product label (its COS_PRODUCT_LABEL var), what a client with no label of its own and code outside every client's scope read; a client's own label comes from its scope (clientLabel)",

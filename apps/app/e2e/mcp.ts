@@ -3,7 +3,7 @@
 // TypeScript client on /mcp. Specs use it to queue real change sets for the Approvals inbox.
 
 import { createHash, randomBytes } from "node:crypto";
-import { product } from "@composable-os/products/active";
+import { host } from "@composable-os/hosts/active";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { expect, type Page } from "@playwright/test";
 import { unique } from "./helpers.ts";
@@ -57,7 +57,7 @@ export async function connectApp(
 
   await page.goto(consent.toString());
   await expect(
-    page.getByRole("heading", { name: `Connect ${name} to ${product.strings.name}?` }),
+    page.getByRole("heading", { name: `Connect ${name} to ${host.strings.name}?` }),
   ).toBeVisible();
   await expect(page.getByRole("checkbox", { name: /Read/ })).toBeChecked();
   await expect(page.getByRole("checkbox", { name: /Write/ })).toBeChecked();
