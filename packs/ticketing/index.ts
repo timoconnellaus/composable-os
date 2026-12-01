@@ -61,6 +61,8 @@ export default defineExtension({
       plural: "Events",
       icon: "calendar",
       titleField: "name",
+      // What its records are about in time: its list's calendar (ADR 1051).
+      calendar: { date: "startsAt", end: "endsAt" },
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New event", fields: ["name", "startsAt", "endsAt", "venue"] },
       description: "Something tickets are sold for: a camp, a workshop, a night.",

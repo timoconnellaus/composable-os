@@ -39,6 +39,7 @@ export const MODULE_STATE = {
     BROWSER,
   ],
   "apps/app/src/components/screens/screens.tsx#lastRefusalAsk": ["call", BROWSER],
+  "apps/app/src/components/views/object-views.tsx#askedFor": ["call", BROWSER],
   "apps/app/src/lib/scroll-memory.ts#offsets": ["call", BROWSER],
   "apps/app/src/routes/_app/settings/checklists.tsx#nextKey": ["call", BROWSER],
   "apps/app/src/routes/_app/settings/notes.tsx#nextRow": ["call", BROWSER],

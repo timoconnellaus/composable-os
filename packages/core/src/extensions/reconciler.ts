@@ -758,6 +758,7 @@ export function planFromState(
       ...(object.requireOneOf?.length ? { requireOneOf: object.requireOneOf } : {}),
       ...(object.titleDefault ? { titleDefault: object.titleDefault } : {}),
       ...(object.byHand ? { byHand: object.byHand } : {}),
+      ...(object.calendar ? { calendar: object.calendar } : {}),
     };
     let existing = next.objects.find((o) => o.name === name);
     if (!existing && object.renamedFrom) {

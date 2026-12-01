@@ -180,6 +180,7 @@ export interface ObjectDefinitionJson {
   requireOneOf?: string[][];
   titleDefault?: { from: string[]; suffix?: string | undefined };
   byHand?: ByHandDefinition;
+  calendar?: { date: string; end?: string | undefined };
 }
 
 export type FieldDefinitionJson = FieldManifest & {
@@ -1349,6 +1350,7 @@ function registryField(field: FieldState, object: string): FieldDefinition {
     ...(def.defaultSetting ? { defaultSetting: def.defaultSetting } : {}),
     ...(def.personApproves ? { personApproves: true } : {}),
     ...(def.lockedIn?.length ? { lockedIn: [...def.lockedIn] } : {}),
+    ...(def.board ? { board: true } : {}),
     ...(def.to ? { to: def.to } : {}),
     ...(def.many !== undefined ? { many: def.many } : {}),
     // No currency of its own: the deployment's base currency applies (ADR 0101).
@@ -1585,6 +1587,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
         : {}),
       ...(object.definition.titleDefault ? { titleDefault: object.definition.titleDefault } : {}),
       ...(object.definition.byHand ? { byHand: object.definition.byHand } : {}),
+      ...(object.definition.calendar ? { calendar: object.definition.calendar } : {}),
       ...(object.definition.requireOneOf?.length
         ? { requireOneOf: object.definition.requireOneOf }
         : {}),

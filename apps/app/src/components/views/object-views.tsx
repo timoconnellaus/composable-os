@@ -1,6 +1,9 @@
 // The view-type switcher (Table, Board, Calendar, Gallery) for any object's list page, its
-// settings (group by, sum, date field, card fields, image), and the body that renders the
-// chosen non-table view. The table itself stays the page's own DataTable.
+// settings (group by, sum, card fields, image), and the body that renders the chosen non-table
+// view. The table itself stays the page's own DataTable. It offers only the types the object's
+// declarations support (ADR 1051, `info.layouts`): a board by its state, stage or a field
+// declaring `board`; a calendar by the date it declares; a gallery by an image field. A view of
+// another type (a saved one, a link) shows as a table, and says so.
 import type { ObjectViewType } from "@composable-os/core/client";
 import { Button } from "@composable-os/ui/components/button";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
@@ -23,36 +26,21 @@ import {
   Settings2Icon,
   TableIcon,
 } from "lucide-react";
+import { useEffect, useState } from "react";
 import type { FieldInfo, ObjectInfo } from "#/lib/schema";
 import { BoardView } from "./board-view.tsx";
 import { type CalendarMode, CalendarView } from "./calendar-view.tsx";
 import { GalleryView } from "./gallery-view.tsx";
 import type { LayoutConfig, ViewStateApi } from "./view-state.ts";
 
-/** Single-selects, and single relations to extension objects (a deal's stage), ADR 0103. */
-export const groupableFields = (info: ObjectInfo) =>
-  info.fields.filter(
-    (f) =>
-      !f.multi &&
-      f.filterable &&
-      (f.type === "enum" ||
-        (f.fieldType === "relation" &&
-          f.options?.many !== true &&
-          String(f.options?.to ?? "").includes("."))),
-  );
+const byName = (info: ObjectInfo, names: readonly string[]) =>
+  names.flatMap((name) => info.fields.filter((f) => f.name === name));
+/** The fields a board groups by: the state, the stage, or a field declaring `board` (ADR 1051). */
+export const groupableFields = (info: ObjectInfo) => byName(info, info.layouts.board);
 export const summableFields = (info: ObjectInfo) =>
   info.fields.filter((f) => f.type === "number" && !f.multi && f.sortable);
-export const dateFields = (info: ObjectInfo) =>
-  info.fields.filter(
-    (f) => (f.type === "date" || f.type === "datetime") && !f.multi && f.filterable,
-  );
-const SYSTEM_DATES = new Set(["createdAt", "updatedAt", "completedAt", "deletedAt"]);
-const imageFields = (info: ObjectInfo) =>
-  info.fields.filter(
-    (f) =>
-      f.fieldType === "url" ||
-      (f.type === "text" && /image|logo|photo|avatar/i.test(f.name) && f.filterable),
-  );
+/** The image fields a gallery shows (ADR 1051). */
+const imageFields = (info: ObjectInfo) => byName(info, info.layouts.gallery);
 const cardCandidates = (info: ObjectInfo) =>
   info.fields.filter(
     (f) => f.name !== "id" && f.name !== info.titleField && !f.multi && f.type !== "json",
@@ -85,67 +73,116 @@ export function defaultLayout(
       };
     }
     case "calendar": {
-      const dates = dateFields(info);
-      const date =
-        dates.find((f) => f.name === current.dateField) ??
-        dates.find((f) => !SYSTEM_DATES.has(f.name)) ??
-        dates[0];
+      // The date the object says its records are about, never another.
+      const date = info.layouts.calendar?.date;
       if (!date) return null;
-      return { dateField: date.name, mode: current.mode ?? "month", cardFields: cards.slice(0, 2) };
+      return { dateField: date, mode: current.mode ?? "month", cardFields: cards.slice(0, 2) };
     }
-    case "gallery":
-      return {
-        ...(current.imageField ? { imageField: current.imageField } : {}),
-        cardFields: cards,
-      };
+    case "gallery": {
+      const images = imageFields(info);
+      const image = images.find((f) => f.name === current.imageField) ?? images[0];
+      if (!image) return null;
+      return { imageField: image.name, cardFields: cards };
+    }
     default:
       return {};
   }
 }
 
+/** Whether the view state can be shown as it is: its type, and its group, date or image. */
+export function viewFits(info: ObjectInfo, type: ObjectViewType, layout: LayoutConfig): boolean {
+  switch (type) {
+    case "board":
+      return Boolean(layout.groupBy && info.layouts.board.includes(layout.groupBy));
+    case "calendar":
+      return Boolean(info.layouts.calendar && layout.dateField === info.layouts.calendar.date);
+    case "gallery":
+      return (
+        info.layouts.gallery.length > 0 &&
+        (!layout.imageField || info.layouts.gallery.includes(layout.imageField))
+      );
+    default:
+      return true;
+  }
+}
+
+const TYPE_WORDS: Record<ObjectViewType, string> = {
+  table: "a table",
+  board: "a board",
+  calendar: "a calendar",
+  gallery: "a gallery",
+};
+
+/**
+ * The type a list asked for and could not be, by object, kept outside the switcher: changing the
+ * URL to a table may draw the page's toolbar anew, and the line must stay until a type is picked.
+ */
+const askedFor = new Map<string, ObjectViewType>();
+
 export function ViewTypeSwitcher({ info, view }: { info: ObjectInfo; view: ViewStateApi }) {
   const current = view.state.type;
+  const [, redraw] = useState(0);
+  const shownAsTable = askedFor.get(info.name) ?? null;
+  // A view this object cannot be (a saved one from before ADR 1051, a link): its own settings
+  // when the type fits with another group or date, else a table, and a line saying so.
+  useEffect(() => {
+    if (viewFits(info, current, view.state.layout)) return;
+    const layout = defaultLayout(info, current, view.state.layout, view.state.columns);
+    if (layout) {
+      view.setLayout(layout);
+    } else {
+      askedFor.set(info.name, current);
+      redraw((n) => n + 1);
+      view.setType("table", {});
+    }
+  }, [info, current, view]);
+  const offered = TYPES.filter(
+    ({ type }) =>
+      type === "table" || defaultLayout(info, type, view.state.layout, view.state.columns) !== null,
+  );
   return (
     <div className="flex items-center gap-1">
-      <div
-        className="flex items-center rounded-md border p-0.5"
-        role="radiogroup"
-        aria-label="View type"
-      >
-        {TYPES.map(({ type, label, icon: Icon }) => {
-          const layout = defaultLayout(info, type, view.state.layout, view.state.columns);
-          const disabled = layout === null;
-          return (
-            <Tooltip key={type}>
-              <TooltipTrigger asChild>
-                <span>
-                  <Button
-                    variant={current === type ? "secondary" : "ghost"}
-                    size="sm"
-                    className="h-7 px-2"
-                    role="radio"
-                    aria-checked={current === type}
-                    aria-label={label}
-                    data-testid={`view-type-${type}`}
-                    disabled={disabled}
-                    onClick={() => layout && view.setType(type, type === "table" ? {} : layout)}
-                  >
-                    <Icon />
-                    <span className="max-lg:sr-only">{label}</span>
-                  </Button>
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>
-                {disabled
-                  ? type === "board"
-                    ? `${info.label} has no single-select field to group by`
-                    : `${info.label} has no date field`
-                  : label}
-              </TooltipContent>
-            </Tooltip>
-          );
-        })}
-      </div>
+      {shownAsTable && current === "table" && (
+        <p role="status" className="text-xs text-muted-foreground" data-testid="view-type-fallback">
+          Shown as a table: this list cannot be {TYPE_WORDS[shownAsTable]}.
+        </p>
+      )}
+      {offered.length > 1 && (
+        <div
+          className="flex items-center rounded-md border p-0.5"
+          role="radiogroup"
+          aria-label="View type"
+        >
+          {offered.map(({ type, label, icon: Icon }) => {
+            const layout = defaultLayout(info, type, view.state.layout, view.state.columns);
+            return (
+              <Tooltip key={type}>
+                <TooltipTrigger asChild>
+                  <span>
+                    <Button
+                      variant={current === type ? "secondary" : "ghost"}
+                      size="sm"
+                      className="h-7 px-2"
+                      role="radio"
+                      aria-checked={current === type}
+                      aria-label={label}
+                      data-testid={`view-type-${type}`}
+                      onClick={() => {
+                        askedFor.delete(info.name);
+                        if (layout) view.setType(type, type === "table" ? {} : layout);
+                      }}
+                    >
+                      <Icon />
+                      <span className="max-lg:sr-only">{label}</span>
+                    </Button>
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent>{label}</TooltipContent>
+              </Tooltip>
+            );
+          })}
+        </div>
+      )}
       {current !== "table" && <LayoutSettings info={info} view={view} />}
     </div>
   );
@@ -225,21 +262,12 @@ function LayoutSettings({ info, view }: { info: ObjectInfo; view: ViewStateApi }
             />
           </>
         )}
-        {type === "calendar" && (
-          <FieldSelect
-            label="Date field"
-            fields={dateFields(info)}
-            value={layout.dateField}
-            onChange={(dateField) => set({ dateField })}
-          />
-        )}
         {type === "gallery" && (
           <FieldSelect
             label="Image"
             fields={imageFields(info)}
             value={layout.imageField}
             onChange={(imageField) => set({ imageField })}
-            allowNone
           />
         )}
         <fieldset className="grid gap-1.5">
@@ -292,7 +320,7 @@ export function ObjectViewBody({ info, view }: { info: ObjectInfo; view: ViewSta
       <CalendarView
         info={info}
         spec={{
-          dateField: layout.dateField ?? dateFields(info)[0]?.name ?? "",
+          dateField: info.layouts.calendar?.date ?? layout.dateField ?? "",
           mode: layout.mode ?? "month",
           cardFields,
           filter,

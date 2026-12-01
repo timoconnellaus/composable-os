@@ -68,6 +68,8 @@ export default defineExtension({
   fields: {
     person: {
       lifecycleStage: {
+        // A person moves through the stages: a board of people by stage (ADR 1051).
+        board: true,
         type: "select",
         label: "Lifecycle stage",
         track: "timeline",

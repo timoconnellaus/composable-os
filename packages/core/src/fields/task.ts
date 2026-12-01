@@ -6,6 +6,8 @@ export const taskObject = defineObject({
   label: "Task",
   source: "rec_task",
   defaultSort: { field: "dueAt", direction: "asc" },
+  // A task is laid out by when it is due (ADR 1051).
+  calendar: { date: "dueAt" },
   // Made by hand from Tasks and a record page (ADR 1050); the app's own dialog asks these.
   byHand: { label: "New task", fields: ["title", "dueAt", "assigneeId", "notes"] },
   fields: [
@@ -39,6 +41,8 @@ export const taskObject = defineObject({
       label: "Status",
       type: "enum",
       enumValues: ["open", "done"],
+      // A task moves from open to done: a board groups by it (ADR 1051).
+      options: { board: true },
       column: "status",
       filterable: true,
       sortable: true,

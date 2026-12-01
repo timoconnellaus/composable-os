@@ -121,6 +121,7 @@ import {
 } from "../staffing/index.ts";
 import { stockCounterInsert } from "../stock/index.ts";
 import { assertStockLineRestorable } from "../stock/moves.ts";
+import { objectLayouts } from "../views/spec.ts";
 import { type Reader, visibleSource, visibleTable } from "../visibility/index.ts";
 import { setRecordWriter } from "../visibility/writes.ts";
 
@@ -2235,6 +2236,15 @@ export const objectInfoSchema = z.object({
    * the person, the fields asked and the relations another field of the form narrows. Null: no
    * New button; its records are made by the host, a tool or a pack's screen.
    */
+  /**
+   * The ways its list may show its records (ADR 1051): fields a board groups by, the date a
+   * calendar lays them out by, image fields a gallery shows. Empty: a table only.
+   */
+  layouts: z.object({
+    board: z.array(z.string()),
+    calendar: z.object({ date: z.string(), end: z.string().nullable() }).nullable(),
+    gallery: z.array(z.string()),
+  }),
   byHand: z
     .object({
       label: z.string(),
@@ -2285,6 +2295,7 @@ export function objectInfo(object: ObjectDefinition): ObjectInfo {
     ownerField: object.ownerField ?? null,
     navigationOrder: object.place?.order ?? 100,
     titleDefaultFrom: [...(object.titleDefault?.from ?? [])],
+    layouts: objectLayouts(object),
     byHand: object.byHand
       ? {
           label: object.byHand.label,

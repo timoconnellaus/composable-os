@@ -37,6 +37,7 @@ beforeAll(async () => {
             status: {
               type: "select",
               label: "Status",
+              board: true,
               options: [
                 { value: "planned", label: "Planned" },
                 { value: "active", label: "Active" },
@@ -46,7 +47,7 @@ beforeAll(async () => {
             budget: { type: "currency", label: "Budget" },
             spent: { type: "currency", label: "Spent" },
             dueDate: { type: "date", label: "Due date" },
-            logo: { type: "url", label: "Logo" },
+            logo: { type: "image", label: "Logo" },
             organisation: { type: "relation", label: "Organisation", to: "organisation" },
           },
         },
@@ -89,13 +90,6 @@ describe("view specs", () => {
     expect(projects.spec).toMatchObject({ sumField: "budget", columnOrder: ["active", "planned"] });
     const calendar = await create(alice, { type: "calendar", object: "task", dateField: "dueAt" });
     expect(calendar.spec).toMatchObject({ type: "calendar", mode: "month", cardFields: [] });
-    const gallery = await create(alice, {
-      type: "gallery",
-      object: "person",
-      cardFields: ["jobTitle", "organisationName"],
-      sort: { field: "displayName", direction: "asc" },
-    });
-    expect(gallery.spec).toMatchObject({ type: "gallery", imageField: null });
     const logos = await create(alice, { type: "gallery", object: project, imageField: "logo" });
     expect(logos.spec).toMatchObject({ imageField: "logo" });
 
@@ -110,12 +104,17 @@ describe("view specs", () => {
   });
 
   it.each([
-    [{ type: "board", object: "task", groupBy: "title" }, /not a single-select/],
-    [{ type: "board", object: "task", groupBy: "nope" }, /no field "nope"/],
+    // Only the types an object declares (ADR 1051): a board by its state, stage or `board`
+    // field, a calendar by its declared date, a gallery by an image field.
+    [{ type: "board", object: "task", groupBy: "title" }, /groups by status/],
+    [{ type: "board", object: "task", groupBy: "nope" }, /groups by status/],
+    [{ type: "board", object: project, groupBy: "organisation" }, /groups by status/],
     [{ type: "board", object: "task", groupBy: "status", sumField: "title" }, /not a number/],
-    [{ type: "calendar", object: "task", dateField: "status" }, /not a date/],
-    [{ type: "gallery", object: "person", imageField: "tags" }, /not a text or URL/],
-    [{ type: "gallery", object: "person", cardFields: ["jobTitle", "jobTitle"] }, /twice/],
+    [{ type: "calendar", object: "task", dateField: "createdAt" }, /laid out by dueAt/],
+    [{ type: "calendar", object: project, dateField: "dueDate" }, /not about a date/],
+    [{ type: "gallery", object: "person", cardFields: ["jobTitle"] }, /no picture/],
+    [{ type: "gallery", object: project, imageField: "name" }, /shows logo/],
+    [{ type: "gallery", object: project, cardFields: ["name", "name"] }, /twice/],
     [{ type: "dashboard", object: "task", widgets: [] }, /./],
   ])("refuses %j", async (spec, message) => {
     const error = await create(alice, spec).catch((e: unknown) => e);
