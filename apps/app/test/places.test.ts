@@ -1,7 +1,7 @@
 // Stage 79 step 6 (ADR 1000): which place and tab a page is in, and that every icon a preset or a
 // neutral place names is one the sidebar draws (not the default).
 import { NEUTRAL_PLACE_ICONS } from "@composable-os/core";
-import { PRESETS } from "@composable-os/presets";
+import { PRODUCTS } from "@composable-os/products";
 import { describe, expect, it } from "vitest";
 import { PLACE_ICONS, type Place, placeCommands, whereIs } from "../src/lib/places.ts";
 
@@ -73,7 +73,8 @@ describe("whereIs", () => {
 describe("place icons", () => {
   it("draw every icon a preset or a neutral place names", () => {
     const named = new Set<string>(Object.values(NEUTRAL_PLACE_ICONS));
-    for (const preset of Object.values(PRESETS)) for (const p of preset.places) named.add(p.icon);
+    for (const product of Object.values(PRODUCTS))
+      for (const p of product.menu.places) named.add(p.icon);
     for (const icon of named) expect(PLACE_ICONS, icon).toHaveProperty(icon);
   });
 });

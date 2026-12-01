@@ -319,7 +319,7 @@ describe("a client's preset, COS_PRESET (stage 79 step 4)", () => {
     expect((await own("gym-b")).COS_PRESET).toBe("gym");
     // An unknown preset, at add and by the registry's own write.
     expect(addSettingsProblems({ COS_PRESET: "salon" }, release)[0]).toMatch(
-      /COS_PRESET: one of the release's presets \(crm, gym\)/,
+      /COS_PRESET: one of the release's products \(crm, gym\)/,
     );
     await expect(
       addClient(ctx(), { id: "gym-c", settings: { COS_PACKS: "ticketing", COS_PRESET: "salon" } }),

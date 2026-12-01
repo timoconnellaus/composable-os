@@ -1,5 +1,5 @@
-// What a preset may name (stage 79, ADR 1000): the facts of every pack a release carries, and core's
-// own pages, screens and roles. The check (check.ts) holds a preset to a catalog; the test builds
+// What a product may name (stage 79, ADR 1000): the facts of every pack a release carries, and core's
+// own pages, screens and roles. The check (check.ts) holds a product to a catalog; the test builds
 // the catalog from every pack in the repository, which is what a release carries
 // (`releasePacks`, packages/product).
 import type { ExtensionManifest } from "@composable-os/sdk";
@@ -11,7 +11,7 @@ import {
   coreRecordSections,
 } from "./core-pages.ts";
 
-/** What one pack offers that a preset may name. */
+/** What one pack offers that a product may name. */
 export interface PackFacts {
   /** Its staff screens by key, with the place each suggests (none: a record screen only). */
   screens: Record<string, { place?: string }>;
@@ -26,6 +26,8 @@ export interface PackFacts {
   roles: string[];
   /** It has typed settings, edited under the place its `settingsPlace` names. */
   hasSettings: boolean;
+  /** The packs it requires (`requires` in its manifest): a product listing it lists them too. */
+  requires: string[];
   /**
    * The record-page tab keys it adds sections to, by the object whose page it is (`person`,
    * `<pack>.<object>`): its record tabs, its panels that name a tab, and its record screens.
@@ -35,7 +37,7 @@ export interface PackFacts {
 
 export interface Catalog {
   packs: Record<string, PackFacts>;
-  /** Core's own pages a preset may hold (`CORE_PAGES`). */
+  /** Core's own pages a menu may hold (`CORE_PAGES`). */
   corePages: readonly string[];
   /** Core's own staff screens, by key: held as `core/<key>`. */
   coreScreens: readonly string[];
@@ -43,7 +45,7 @@ export interface Catalog {
   coreRoles: readonly string[];
   /**
    * The record-page tab keys there are, by object (step 9): those core's own sections name (a
-   * person's, an organisation's) and those packs name. A preset orders and labels only these.
+   * person's, an organisation's) and those packs name. A menu orders and labels only these.
    */
   recordTabKeys: Record<string, readonly string[]>;
 }
@@ -81,6 +83,7 @@ export function packFacts(manifest: ExtensionManifest): PackFacts {
     views,
     roles: Object.keys(manifest.roles),
     hasSettings: Object.keys(manifest.settings).length > 0,
+    requires: [...(manifest.requires ?? [])],
     recordTabs,
   };
 }

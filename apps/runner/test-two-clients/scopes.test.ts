@@ -18,7 +18,7 @@ import {
   type ActingUser,
   type AutomationQueueMessage,
   currentClientId,
-  currentPreset,
+  currentProduct,
   type InvocationContext,
   invokeByName,
   memoryEventSink,
@@ -363,15 +363,15 @@ describe("each client's preset (stage 79 step 4)", () => {
     const aEnv = await clientEnv(a.id);
     const bEnv = await clientEnv(b.id);
     expect(TWO_CLIENT_PRESETS.a).not.toBe(TWO_CLIENT_PRESETS.b);
-    expect(inClientScope(aEnv, () => currentPreset()?.id)).toBe(TWO_CLIENT_PRESETS.a);
-    expect(inClientScope(bEnv, () => currentPreset()?.id)).toBe(TWO_CLIENT_PRESETS.b);
+    expect(inClientScope(aEnv, () => currentProduct()?.id)).toBe(TWO_CLIENT_PRESETS.a);
+    expect(inClientScope(bEnv, () => currentProduct()?.id)).toBe(TWO_CLIENT_PRESETS.b);
     // Across an await, side by side.
     const [inA, inB] = await Promise.all([
       inClientScope(aEnv, async () => {
         await new Promise((resolve) => setTimeout(resolve, 5));
-        return currentPreset()?.id;
+        return currentProduct()?.id;
       }),
-      inClientScope(bEnv, async () => currentPreset()?.id),
+      inClientScope(bEnv, async () => currentProduct()?.id),
     ]);
     expect([inA, inB]).toEqual([TWO_CLIENT_PRESETS.a, TWO_CLIENT_PRESETS.b]);
   });

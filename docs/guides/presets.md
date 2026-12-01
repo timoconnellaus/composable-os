@@ -5,7 +5,9 @@ order: 7
 ---
 
 A **preset** is the admin as one kind of business sees it, written in code
-([ADR 1000](../adr/1000-places-and-presets-how-a-business-sees-the-admin.md); `packages/presets`).
+([ADR 1000](../adr/1000-places-and-presets-how-a-business-sees-the-admin.md)). Since stage 81 step 2
+([ADR 1002](../adr/1002-products-built-once-added-to-or-bespoke.md)) it is a product's `menu`, in
+`products/<id>/product.ts`.
 It says:
 - which **places** the menu has, in order;
 - which tabs each place holds;
@@ -29,7 +31,7 @@ account's small shell all render that one answer. Some things drop out:
 - a place left with no tab is dropped;
 - a pack role is given no record list.
 
-Anything offered that the preset does not mention (an uncovered pack's screen, an organisation's
+Anything offered that the preset does not mention (a screen of a pack the product does not list, an organisation's
 own extension's list) goes where it suggests: the preset's place of that key, the place it
 `absorbs` the key into, or a place of that key added after the preset's.
 
@@ -40,33 +42,38 @@ With no preset the menu is one place per suggested key, core's pages included:
 
 ## Writing one
 
-A preset is a file in `packages/presets/src`, made with `definePreset` and listed in `PRESETS`
-(`index.ts`). It is named for a kind of business, never for a client.
+A preset is a product's `menu`: a file `products/<id>/product.ts`, made with `defineProduct` and
+listed in `PRODUCTS` (`products/src/index.ts`). It is named for a kind of business, never for a
+client.
 
 ```ts
-export const studio = definePreset({
+export const studio = defineProduct({
   id: "studio",
   label: "Studio",
-  places: [
-    { key: "today", label: "Today", icon: "sun", holds: [{ core: "today" }, { core: "tasks" }] },
-    {
-      key: "classes",
-      label: "Classes",
-      icon: "calendar-days",
-      holds: [
-        { screen: "bookings/classList" },
-        { screen: "bookings/desk", label: "Book someone in" },
-        { list: "bookings.class", label: "Timetable" },
-      ],
+  packs: ["bookings"],
+  menu: {
+    places: [
+      { key: "today", label: "Today", icon: "sun", holds: [{ core: "today" }, { core: "tasks" }] },
+      {
+        key: "classes",
+        label: "Classes",
+        icon: "calendar-days",
+        holds: [
+          { screen: "bookings/classList" },
+          { screen: "bookings/desk", label: "Book someone in" },
+          { list: "bookings.class", label: "Timetable" },
+        ],
+      },
+      { key: "settings", label: "Settings", icon: "settings", holds: [{ core: "settings" }] },
+    ],
+    menus: { admin: ["today", "classes", "settings"], coach: ["today", "classes"] },
+    absorbs: { bookings: "classes" },
+    settings: { classes: { packs: ["bookings"], lists: ["bookings.classtype"] } },
+    leaves: [],
+    recordTabs: {
+      person: [{ key: "overview", label: "Overview" }, { key: "bookings", label: "Classes" }],
     },
-    { key: "settings", label: "Settings", icon: "settings", holds: [{ core: "settings" }] },
-  ],
-  menus: { admin: ["today", "classes", "settings"], coach: ["today", "classes"] },
-  absorbs: { bookings: "classes" },
-  settings: { classes: { packs: ["bookings"], lists: ["bookings.classtype"] } },
-  covers: ["bookings"],
-  leaves: [],
-  recordTabs: { person: [{ key: "overview", label: "Overview" }, { key: "bookings", label: "Classes" }] },
+  },
 });
 ```
 
@@ -84,32 +91,35 @@ export const studio = definePreset({
   A pack role with no menu gets every place holding something it may open.
 - **`settings`** files each pack's typed settings (`packs`) and set-up lists (`lists`) under a place
   of Settings → Your business.
-- **`covers`** names the packs the preset answers for. **`leaves`** names what they offer that is
-  reached only by links and search.
+- **`packs`** (the product's) names the packs it runs; the menu answers for each. **`leaves`**
+  names what they offer that is reached only by links and search.
 - **`recordTabs`** orders and labels the tab keys core and packs name on a record page (U26).
 
-**The check** (`checkPreset`, run by the package's tests over every pack the release carries)
+**The check** (`checkProduct`, run by the package's tests over every pack the release carries)
 fails when:
 - something named does not exist;
+- the menu names a pack the product does not list, or a listed pack's requirements are not listed;
 - something is held twice (U2);
 - a role is unknown;
 - a record page's tabs share a label;
-- a covered pack's screen, list with a place, set-up list or settings are neither held nor left.
+- a listed pack's screen, list with a place, set-up list or settings are neither held nor left.
 
-So a pack that adds a screen fails CI until each preset covering it says where it goes. Never
+So a pack that adds a screen fails CI until each product listing it says where it goes. Never
 loosen the check to get a build through: place the screen.
 
 ## Choosing one for a client
 
-The setting `COS_PRESET` names a preset by its id; an id the release does not have is refused.
+The setting `COS_PRESET` names a product by its id (`gym`, `crm`; its own setting from stage 81
+step 3); an id the release does not have is refused.
 - **A client on a host of many clients:**
   - `cos client add <client> --setting COS_PRESET=gym` when it is added;
   - `cos client setting set <client> COS_PRESET gym` later.
 
   Each client's menu follows its own setting, never another client's.
-- **A single-client deployment:** its `COS_PRESET` var, else its product's `preset` in
-  `product.ts` (`crm` for the CRM).
+- **A single-client deployment:** its `COS_PRESET` var, else its host's default, `preset` in
+  `hosts/<id>/host.ts` (`crm` for the CRM).
 - **None set:** the menu is built from the packs' suggestions alone.
 
 Nothing of a preset is stored per client, its words included: changing a menu or its words is a
-change to the preset and a release. A business whose words differ needs a preset of its own kind.
+change to the product and a release. A business whose words differ needs a product of its own
+(bespoke, ADR 1002).

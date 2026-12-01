@@ -6,7 +6,7 @@
 // It is exported as `@composable-os/db/registry` and never from `@composable-os/db`, and nothing
 // in packages/core imports it (packages/core/test/registry-unreachable.test.ts): no operation,
 // extension, tool or assistant reaches the registry.
-import { PRESET_IDS } from "@composable-os/presets";
+import { PRODUCT_IDS } from "@composable-os/products";
 import { CORE_SCHEMA_VERSION } from "./migrate.ts";
 
 /** The registry's own bookkeeping table for its migrations (`applyMigrations(..., { table })`). */
@@ -512,7 +512,9 @@ export const OPERATOR_SETTINGS: Readonly<
   COS_PRESET: {
     what: "the preset its menu follows: the kind of business it is",
     check: (value) =>
-      PRESET_IDS.includes(value) ? null : `one of the release's presets (${PRESET_IDS.join(", ")})`,
+      PRODUCT_IDS.includes(value)
+        ? null
+        : `one of the release's products (${PRODUCT_IDS.join(", ")})`,
   },
 };
 
