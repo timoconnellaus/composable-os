@@ -161,3 +161,47 @@ describe("making a record by hand (ADR 1050)", () => {
     ]);
   });
 });
+
+describe("a region or postcode asked by hand (ADR 0023, note of 2026-12-01)", () => {
+  const place = (fields: string[]) =>
+    validateManifest(
+      toManifest(
+        defineExtension({
+          id: "camp",
+          version: "1.0.0",
+          contractVersion: 1,
+          objects: {
+            event: {
+              label: "Event",
+              plural: "Events",
+              titleField: "name",
+              fields: {
+                name: { type: "text", label: "Name", required: true },
+                country: { type: "country", label: "Country" },
+                region: { type: "text", label: "State", format: "region", countryField: "country" },
+                postcode: {
+                  type: "text",
+                  label: "Postcode",
+                  format: "postcode",
+                  countryField: "country",
+                },
+              },
+              byHand: { label: "New event", fields },
+            } as never,
+          },
+        }),
+      ),
+    )
+      .issues.filter((i) => i.path.includes("byHand"))
+      .map((i) => `${i.path}: ${i.message}`);
+
+  it("asks its country too", () => {
+    expect(place(["name", "country", "region", "postcode"])).toEqual([]);
+    expect(place(["name", "region", "postcode"])).toEqual([
+      'objects.event.byHand.fields: "region" is a region of "country": ask "country" too',
+      'objects.event.byHand.fields: "postcode" is a postcode of "country": ask "country" too',
+    ]);
+    // Not asking where it is at all is fine: the country is the business's.
+    expect(place(["name"])).toEqual([]);
+  });
+});

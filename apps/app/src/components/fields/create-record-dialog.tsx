@@ -145,6 +145,7 @@ export function CreateRecordDialog({
                 object={object.name}
                 field={field}
                 value={values[field.name] ?? null}
+                values={values}
                 onChange={(value) =>
                   setValues((v) => {
                     // A choice another field narrowed is cleared when that field changes.

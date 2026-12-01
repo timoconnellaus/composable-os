@@ -3,6 +3,7 @@ import type { CoreDatabase } from "@composable-os/db";
 import type { Kysely } from "kysely";
 import type { AiAdminSettings } from "./ai/client.ts";
 import { PROVIDERS, type ProviderId, parseRoleLayer } from "./ai/roles.ts";
+import { isCountryCode } from "./fields/places.ts";
 import {
   APPROVAL_POLICY_SETTING,
   type ApprovalPolicy,
@@ -38,6 +39,11 @@ export const BASE_CURRENCY_SETTING = "base_currency";
 export const ORG_NAME_SETTING = "org_name";
 export const ORG_LOGO_SETTING = "org_logo";
 export const ORG_TIMEZONE_SETTING = "org_timezone";
+/**
+ * The country the business is in (ADR 0023, amended 2026-12-01): ISO 3166-1 alpha-2, JSON string.
+ * A new record's country fields start with it, and the pickers list it first.
+ */
+export const ORG_COUNTRY_SETTING = "org_country";
 /** Stage 7b (ADR 0200): the in-app assistant's display name. Never "Claude"; default "Assistant". */
 export const ASSISTANT_NAME_SETTING = "assistant_name";
 export const DEFAULT_ASSISTANT_NAME = "Assistant";
@@ -49,6 +55,8 @@ export interface GeneralSettings {
   logo: string | null;
   /** IANA timezone, e.g. Europe/London. */
   timezone: string;
+  /** ISO 3166-1 alpha-2, e.g. AU; null until someone sets it. */
+  country: string | null;
   /** The in-app assistant's display name (ADR 0200). */
   assistantName: string;
 }
@@ -85,6 +93,7 @@ export async function loadGeneralSettings(db: Kysely<CoreDatabase>): Promise<Gen
       ORG_NAME_SETTING,
       ORG_LOGO_SETTING,
       ORG_TIMEZONE_SETTING,
+      ORG_COUNTRY_SETTING,
       ASSISTANT_NAME_SETTING,
     ])
     .execute();
@@ -93,12 +102,14 @@ export async function loadGeneralSettings(db: Kysely<CoreDatabase>): Promise<Gen
   const name = get(ORG_NAME_SETTING);
   const logo = get(ORG_LOGO_SETTING);
   const timezone = get(ORG_TIMEZONE_SETTING);
+  const country = get(ORG_COUNTRY_SETTING);
   const assistantName = get(ASSISTANT_NAME_SETTING);
   return {
     baseCurrency: typeof currency === "string" && /^[A-Z]{3}$/.test(currency) ? currency : "USD",
     orgName: typeof name === "string" && name.trim() ? name : null,
     logo: typeof logo === "string" && logo.startsWith("data:image/") ? logo : null,
     timezone: typeof timezone === "string" && isTimezone(timezone) ? timezone : "UTC",
+    country: typeof country === "string" && isCountryCode(country) ? country : null,
     assistantName:
       typeof assistantName === "string" && assistantName.trim()
         ? assistantName.trim()

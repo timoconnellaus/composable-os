@@ -2,6 +2,12 @@
 // primary), website, industry, addresses, parent organisation, owner, tags and the Markdown
 // description. Saves the changed fields with organisation.update.
 import type { Organisation } from "@composable-os/core";
+import {
+  COUNTRY_CODES,
+  postcodeProblem,
+  postcodeRuleOf,
+  regionNamesOf,
+} from "@composable-os/core/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -13,11 +19,17 @@ import {
 } from "@composable-os/ui/components/card";
 import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
+import {
+  CountryPicker,
+  PostcodeInput,
+  RegionInput,
+} from "@composable-os/ui/components/place-inputs";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { PencilIcon } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useBusinessPlace } from "#/lib/business-place";
 import { useHotkey } from "#/lib/hotkeys";
 import { patchRecord, plainPatch } from "#/lib/optimistic";
 import { errorMessage, useOpMutation } from "#/lib/query";
@@ -206,6 +218,7 @@ function DetailsForm({
   const [error, setError] = useState<string | null>(retry?.error ?? null);
   const client = useQueryClient();
   const update = useOpMutation("organisation.update");
+  const { likelyCountry } = useBusinessPlace();
   const formRef = useRef<HTMLFormElement>(null);
   const set = <K extends keyof OrganisationDraft>(key: K, value: OrganisationDraft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
@@ -315,7 +328,12 @@ function DetailsForm({
         label="Addresses"
         rows={draft.addresses}
         onChange={(rows) => set("addresses", rows)}
-        blank={() => ({ ...BLANK_ADDRESS, primary: draft.addresses.length === 0 })}
+        // A new address starts in the business's country (U22); a person changes it, not types it.
+        blank={() => ({
+          ...BLANK_ADDRESS,
+          country: likelyCountry ?? "",
+          primary: draft.addresses.length === 0,
+        })}
         addLabel="Add address"
         renderRow={(row, patch, i) => (
           <div className="grid w-full gap-2 rounded-md border p-2 sm:grid-cols-2">
@@ -343,24 +361,31 @@ function DetailsForm({
               value={row.city}
               onChange={(e) => patch({ city: e.target.value })}
             />
-            <Input
-              aria-label={`Address ${i + 1} region`}
-              placeholder="State or region"
-              value={row.region}
-              onChange={(e) => patch({ region: e.target.value })}
+            {/* Picked, never typed (ADR 0023, amended 2026-12-01): the country by its name, the
+                state from its list where the host has one, the postcode checked as the host
+                checks it. */}
+            <RegionInput
+              label={`Address ${i + 1} region`}
+              country={row.country || null}
+              regions={regionNamesOf(row.country)}
+              value={row.region || null}
+              onValueChange={(region) => patch({ region: region ?? "" })}
             />
-            <Input
-              aria-label={`Address ${i + 1} postcode`}
-              placeholder="Postcode"
-              value={row.postalCode}
-              onChange={(e) => patch({ postalCode: e.target.value })}
+            <PostcodeInput
+              label={`Address ${i + 1} postcode`}
+              value={row.postalCode || null}
+              onValueChange={(postcode) => patch({ postalCode: postcode ?? "" })}
+              digits={postcodeRuleOf(row.country)?.digits ?? false}
+              example={postcodeRuleOf(row.country)?.example ?? "Postcode"}
+              problem={row.postalCode ? postcodeProblem(row.country, row.postalCode) : null}
             />
-            <Input
-              aria-label={`Address ${i + 1} country`}
-              placeholder="Country (AU)"
-              maxLength={2}
-              value={row.country}
-              onChange={(e) => patch({ country: e.target.value })}
+            <CountryPicker
+              label={`Address ${i + 1} country`}
+              countries={COUNTRY_CODES}
+              value={row.country || null}
+              onValueChange={(country) => patch({ country: country ?? "" })}
+              businessCountry={likelyCountry}
+              allowEmpty
             />
             <PrimaryToggle
               checked={row.primary}

@@ -20,6 +20,7 @@ import { queueClosePairs } from "../duplicates/pairs.ts";
 import { possibleDuplicatesSchema } from "../duplicates/rules.ts";
 import { assertRecordCapacity } from "../entitlements.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
+import { isTimeZoneName } from "../fields/field-types.ts";
 import { getObject } from "../fields/index.ts";
 import { personObject } from "../fields/person.ts";
 import { newId } from "../ids.ts";
@@ -123,7 +124,13 @@ export const personWritableFields = {
   emails: z.array(emailInputSchema).max(20).optional(),
   phones: z.array(phoneInputSchema).max(20).optional(),
   location: shortText(200).nullish().describe("Free text, e.g. 'Sydney, Australia'"),
-  timezone: shortText(64).nullish().describe("IANA timezone, e.g. Australia/Sydney"),
+  timezone: shortText(64)
+    .nullish()
+    .refine(
+      (zone) => !zone || isTimeZoneName(zone),
+      "Not a time zone: use an IANA name such as Australia/Sydney",
+    )
+    .describe("IANA timezone, e.g. Australia/Sydney"),
   socialProfiles: z.array(socialProfileSchema).max(20).optional(),
   avatarKey: shortText(500).nullish().describe("R2 object key of an uploaded avatar"),
   ownerId: userId.nullish().describe("The user who owns this person"),

@@ -2137,6 +2137,11 @@ may be granted (`FIXED_ROLE_CORE_GRANTS`, ADR 0600 amended).
 **Time zones** ([ADR 0460](adr/0460-time-zones-on-records.md)). A `timezone` field type (an IANA
 name the runtime knows; the deployment's zone when left empty on create), and date-relative
 triggers that count days in a record's own zone (`zoneField`), scanned hourly by cos-runner's cron.
+A `country` field type and the checked `region` and `postcode` formats of a text field
+([ADR 0023, note of 2026-12-01](adr/0023-extension-contract.md)): codes and formats are checked in
+the host (`packages/core/src/fields/places.ts`), the business's country fills an empty country on
+create, and the admin picks zones, countries and states with the shared place pickers
+(`packages/ui/src/components/place-inputs.tsx`).
 
 **The document field** ([ADR 0445](adr/0445-the-document-field.md),
 `packages/sdk/src/document.ts`). A field type whose value is one JSON document checked against a

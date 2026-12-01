@@ -35,7 +35,10 @@ test("create an organisation with domains and edit it inline", async ({ page }) 
   await form.getByRole("button", { name: "Add address" }).click();
   await form.getByLabel("Address 1 line 1").fill("1 Launch Pad");
   await form.getByLabel("Address 1 city").fill("Sydney");
-  await form.getByLabel("Address 1 country").fill("au");
+  // The country is picked by its name, never typed (ADR 0023, note of 2026-12-01).
+  await form.getByRole("combobox", { name: /^Address 1 country:/ }).click();
+  await page.getByRole("combobox", { name: "Search address 1 country" }).fill("australia");
+  await page.getByRole("option", { name: /^Australia/ }).click();
   await form.getByLabel("Tags").fill("Customer");
   await form.getByLabel("Tags").press("Enter");
   await form.getByRole("textbox", { name: "Description" }).fill("Makes **rockets**");

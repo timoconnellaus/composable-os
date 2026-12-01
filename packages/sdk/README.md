@@ -145,6 +145,8 @@ are reserved. Rename with `renamedFrom: "<old name>"`; without it a missing fiel
 | `text` | TEXT | string ≤ 1000 | text ops (eq, contains, starts_with, …) | as is |
 | `longText` | TEXT | string (Markdown) | text ops | as is |
 | `email`, `phone`, `url` | TEXT | validated string | text ops | as is |
+| `timezone` | TEXT | an IANA zone the runtime knows (`Asia/Bangkok`) | text ops | as is |
+| `country` | TEXT | an ISO 3166-1 alpha-2 code in capitals (`AU`) | text ops | as is |
 | `number`, `currency`, `percent` | REAL | number | eq … between, in | `1,200.50`, `$5`, `12%` parse |
 | `date` | TEXT | `YYYY-MM-DD` | comparisons | `YYYY-MM-DD` |
 | `datetime` | TEXT | ISO-8601 with zone | comparisons | any parseable timestamp |
@@ -155,6 +157,16 @@ are reserved. Rename with `renamedFrom: "<old name>"`; without it a missing fiel
 | `user` | TEXT | a user id | eq, neq, in | the id |
 | `formula` | none (computed in the view) | its result type | its result type's ops | the value |
 | `document` | TEXT (JSON) | one JSON value checked against the field's `schema` | none: declare `paths` | the JSON |
+
+Where something is, a value with a known set, is never a plain `text` field (ADR 0023, note of
+2026-12-01): a country is a `country` field (left empty on a new record, the business's country
+when Settings → General has one), and a state or a postcode of it is a `text` field with
+`format: "region"` or `format: "postcode"` and `countryField: "<the country field>"`. The host
+checks a region against the country's list (AU, CA, NZ, US: the ISO 3166-2 code without the
+country, `NSW`) and a postcode against the country's format, where it keeps them, when either or
+the country is written; the admin picks them from the same lists. A country or a region written
+by its name ("Australia", "Otago", "nsw") is stored as its code; only what names nothing is
+refused.
 
 A `number`, `currency` or `percent` field may declare `min`, `max` and `step` (a multiple of
 `step` from `min`, or from 0): a value outside them is refused with `invalid_input`, the message

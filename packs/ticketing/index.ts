@@ -84,15 +84,28 @@ export default defineExtension({
         venue: { type: "text", label: "Venue" },
         // Where the event is, for tax at checkout (ADR 0479): admission is taxed where the event
         // is held, so the payment provider is given this address, not the buyer's. Staff only.
+        // Picked, never typed (ADR 0023, amended 2026-12-01): the country by its name (stored as
+        // its ISO code, the business's country when left empty), the state from the country's
+        // list where it is known, and the postcode checked against the country's format.
         taxCountry: {
-          type: "text",
+          type: "country",
           label: "Country (for tax)",
           description:
-            "Two letters, e.g. AU. Needed to sell tickets while tax at checkout is on: tickets " +
-            "are taxed where the event is held.",
+            "Where the event is held. Needed to sell tickets while tax at checkout is on: " +
+            "tickets are taxed where the event is held. Empty: the business's country.",
         },
-        taxRegion: { type: "text", label: "State or region (for tax)" },
-        taxPostcode: { type: "text", label: "Postcode (for tax)" },
+        taxRegion: {
+          type: "text",
+          label: "State or region (for tax)",
+          format: "region",
+          countryField: "taxCountry",
+        },
+        taxPostcode: {
+          type: "text",
+          label: "Postcode (for tax)",
+          format: "postcode",
+          countryField: "taxCountry",
+        },
         taxCity: { type: "text", label: "City (for tax)" },
         taxAddress: { type: "text", label: "Street address (for tax)" },
         description: { type: "longText", label: "Description" },

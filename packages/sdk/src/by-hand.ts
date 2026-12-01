@@ -109,6 +109,21 @@ export function checkObjectByHand(
       );
     }
   }
+  // A region or postcode is of the country beside it (ADR 0023, note of 2026-12-01): a form that
+  // asks one asks its country too, so the person picks the state from the right list and the
+  // postcode is checked against the right format before they save.
+  for (const field of asked) {
+    const spec = object.fields[field];
+    const country = spec?.countryField;
+    if ((spec?.format === "region" || spec?.format === "postcode") && country) {
+      if (!asked.has(country)) {
+        contract(
+          `${at}.fields`,
+          `"${field}" is a ${spec.format} of "${country}": ask "${country}" too`,
+        );
+      }
+    }
+  }
   for (const field of form.tool ? [] : (object.states?.create?.requires ?? [])) {
     if (!asked.has(field))
       contract(`${at}.fields`, `"${field}" must be given on every create: ask it`);

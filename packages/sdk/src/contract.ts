@@ -150,7 +150,8 @@ export type FieldSpec =
         | "email"
         | "phone"
         | "url"
-        | "timezone";
+        | "timezone"
+        | "country";
     })
   | (FieldBase &
       NumberBounds & {

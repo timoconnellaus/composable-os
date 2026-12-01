@@ -3,7 +3,12 @@
 // resumed; each real change goes through its own operation (settings.update, policy.update,
 // sample.install / sample.remove).
 
-import { COMMON_CURRENCIES, POLICY_PRESETS, type PolicyPreset } from "@composable-os/core/client";
+import {
+  COMMON_CURRENCIES,
+  COUNTRY_CODES,
+  POLICY_PRESETS,
+  type PolicyPreset,
+} from "@composable-os/core/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -15,6 +20,7 @@ import {
 } from "@composable-os/ui/components/card";
 import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
+import { CountryPicker, TimeZonePicker } from "@composable-os/ui/components/place-inputs";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
 import {
   Select,
@@ -24,6 +30,7 @@ import {
   SelectValue,
 } from "@composable-os/ui/components/select";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { countryOfZone } from "@composable-os/ui/lib/places";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { CheckCircle2Icon, FileUpIcon, PlugZapIcon, SparklesIcon } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
@@ -32,7 +39,7 @@ import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { AiSetupSummaryView } from "#/components/setup/ai-summary";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
-import { browserTimeZone, supportedTimeZones } from "#/lib/time-zones";
+import { browserTimeZone } from "#/lib/time-zones";
 import { useProductName } from "../../components/product-name.ts";
 
 export const Route = createFileRoute("/_app/setup")({ component: SetupPage });
@@ -248,10 +255,12 @@ function OrganisationStep({
   const [logo, setLogo] = useState<string | null | undefined>(undefined);
   const [currency, setCurrency] = useState<string | null>(null);
   const [timezone, setTimezone] = useState<string | null>(null);
+  const [country, setCountry] = useState<string | null | undefined>(undefined);
   if (!settings.data) return <Skeleton className="h-64 w-full" />;
   const current = settings.data;
   const tz = timezone ?? (current.timezone === "UTC" ? browserTimeZone() : current.timezone);
-  const zones = [...new Set([tz, ...supportedTimeZones(["UTC"])])];
+  // The country starts as the one the zone is in (U22): a gym in Australia/Sydney is in Australia.
+  const place = country === undefined ? (current.country ?? countryOfZone(tz)) : country;
   const shownLogo = logo === undefined ? current.logo : logo;
 
   async function onFile(file: File | undefined) {
@@ -276,6 +285,7 @@ function OrganisationStep({
         orgName,
         baseCurrency: currency ?? current.baseCurrency,
         timezone: tz,
+        country: place,
         ...(logo !== undefined ? { logo } : {}),
       });
       onNext({ organisation: true });
@@ -287,7 +297,7 @@ function OrganisationStep({
   return (
     <StepCard
       title="Your organisation"
-      description="Its name and logo appear in the app. Amounts are shown in the base currency; dates in the timezone."
+      description="Its name and logo appear in the app. Amounts are shown in the base currency; dates in its time zone. New events and addresses start in its country."
       onBack={onBack}
       onNext={save}
       busy={update.isPending}
@@ -342,19 +352,23 @@ function OrganisationStep({
           </Select>
         </Field>
         <Field className="grid gap-1.5">
-          <FieldLabel htmlFor="org-timezone">Timezone</FieldLabel>
-          <Select value={tz} onValueChange={setTimezone}>
-            <SelectTrigger id="org-timezone" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="max-h-72">
-              {zones.map((zone) => (
-                <SelectItem key={zone} value={zone}>
-                  {zone}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <FieldLabel htmlFor="org-timezone">Time zone</FieldLabel>
+          <TimeZonePicker
+            id="org-timezone"
+            value={tz}
+            onValueChange={(zone) => zone && setTimezone(zone)}
+          />
+        </Field>
+        <Field className="grid gap-1.5">
+          <FieldLabel htmlFor="org-country">Country</FieldLabel>
+          <CountryPicker
+            id="org-country"
+            countries={COUNTRY_CODES}
+            value={place}
+            onValueChange={setCountry}
+            businessCountry={countryOfZone(tz)}
+            allowEmpty
+          />
         </Field>
       </div>
     </StepCard>
