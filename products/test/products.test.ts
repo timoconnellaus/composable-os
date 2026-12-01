@@ -1,9 +1,11 @@
 // Stage 79 step 3 (ADR 1000) and stage 81 step 2 (ADR 1002): the gym and crm products hold to
 // every pack the release carries, and the check refuses each way a product can drift from them.
+import { readFileSync } from "node:fs";
 import { iconNames } from "lucide-react/dynamic";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type Catalog,
+  checkHistory,
   checkProduct,
   crm,
   gym,
@@ -11,6 +13,8 @@ import {
   type Product,
   placeForSuggestion,
   productById,
+  type ReleasedPacks,
+  releasedProducts,
 } from "../src/index.ts";
 import { carriedCatalog } from "./carried.ts";
 
@@ -289,5 +293,61 @@ describe("the product check (stage 81 step 2)", () => {
     expect(got).toContain(
       "places.website.holds[0]: names pack content, which the product does not list",
     );
+  });
+});
+
+describe("a release changing a product (stage 81 step 4)", () => {
+  const released = JSON.parse(
+    readFileSync(new URL("../released.json", import.meta.url), "utf8"),
+  ) as ReleasedPacks;
+  const history = (product: Product, record = released) =>
+    checkHistory(product, record).map((i) => `${i.path}: ${i.message}`);
+
+  it("holds every shipped product to the packs it has listed (products/released.json)", () => {
+    expect(Object.keys(released).sort()).toEqual([...PRODUCT_IDS]);
+    expect(history(gym)).toEqual([]);
+    expect(history(crm)).toEqual([]);
+  });
+
+  it("refuses a pack that leaves a product without being retired", () => {
+    const p = copy(crm);
+    p.packs = ["deals", "lifecycle"];
+    p.menu.places = p.menu.places.filter((place) => !JSON.stringify(place).includes("leads."));
+    expect(history(p)).toEqual([
+      "packs.leads: pack leads left the product without being retired: list it under retired, so every client that has it keeps it updated",
+    ]);
+    p.retired = ["leads"];
+    expect(history(p)).toEqual([]);
+  });
+
+  it("refuses a pack a product gains until the record has it", () => {
+    const p = copy(crm);
+    p.packs = [...p.packs, "ticketing"];
+    expect(history(p)).toEqual([
+      "packs.ticketing: pack ticketing is not in products/released.json under crm: add it there (the record is only ever added to)",
+    ]);
+    expect(history(p, { ...released, crm: [...(released.crm ?? []), "ticketing"] })).toEqual([]);
+  });
+
+  it("refuses a retired pack that is not carried, still listed, or missing what it requires", () => {
+    const p = copy(gym);
+    p.retired = ["salon", "bookings"];
+    expect(messages(p)).toEqual([
+      'retired.salon: no pack "salon" is carried',
+      "retired.bookings: pack bookings is both listed and retired",
+    ]);
+    const q = copy(crm);
+    q.retired = ["courses"];
+    expect(messages(q)).toEqual([
+      "retired.courses: retired pack courses requires programs, which the product neither lists nor retires",
+      "retired.courses: retired pack courses requires content, which the product neither lists nor retires",
+    ]);
+  });
+
+  it("says what a release carries of each product, for the operator's checks", () => {
+    expect(releasedProducts()).toEqual({
+      crm: { packs: ["deals", "leads", "lifecycle"], retired: [] },
+      gym: { packs: [...gym.packs], retired: [] },
+    });
   });
 });

@@ -6,7 +6,7 @@
 // It is exported as `@composable-os/db/registry` and never from `@composable-os/db`, and nothing
 // in packages/core imports it (packages/core/test/registry-unreachable.test.ts): no operation,
 // extension, tool or assistant reaches the registry.
-import { PRODUCT_IDS, productById } from "@composable-os/products";
+import { PRODUCT_IDS, type Product, productById } from "@composable-os/products";
 import { CORE_SCHEMA_VERSION } from "./migrate.ts";
 
 /** The registry's own bookkeeping table for its migrations (`applyMigrations(..., { table })`). */
@@ -330,6 +330,12 @@ export const CLIENT_SETTINGS: Readonly<Record<string, { absent: SettingAbsent; w
   // What the client adds to its product (stage 81 step 3, ADR 1002): packs, comma-separated. They
   // only add: no setting takes anything of the product away.
   COS_ADDITIONS: { absent: "empty", what: "the packs the client adds to its product" },
+  // Derived from the client's product, never a row (stage 81 step 4): set by the environment's
+  // builder from `clientRetiredPacks`, whatever the registry holds.
+  COS_RETIRED_PACKS: {
+    absent: "empty",
+    what: "the packs its product dropped, kept updated where installed",
+  },
   // The client's preset (stage 79 step 4): read for a client not yet given a product (step 5
   // moves it to COS_PRODUCT); the operator no longer writes it.
   COS_PRESET: { absent: "inherit", what: "the preset its menu follows (before its product)" },
@@ -542,6 +548,7 @@ export const NOT_OPERATOR_SETTINGS: Readonly<Record<string, string>> = {
   COS_PACKS:
     "a client's packs are its product's and its additions (COS_PRODUCT, COS_ADDITIONS; stage 81)",
   COS_PRESET: "a client's menu is its product's (COS_PRODUCT; stage 81)",
+  COS_RETIRED_PACKS: "derived from the client's product (the packs it dropped; stage 81 step 4)",
 };
 
 /**
@@ -553,14 +560,36 @@ export const NOT_OPERATOR_SETTINGS: Readonly<Record<string, string>> = {
 export function clientPacks(
   product: string | undefined,
   additions: string | undefined,
+  products: ProductLookup = productById,
 ): string[] | null {
-  const definition = productById(product);
+  const definition = products(product);
   if (!definition) return null;
-  const added = (additions ?? "")
+  return [...new Set([...definition.packs, ...listOf(additions)])];
+}
+
+/** The products a client may name, by id (the release's; a test gives its own). */
+export type ProductLookup = (id: string | undefined) => Pick<Product, "packs" | "retired"> | null;
+
+const listOf = (value: string | undefined) =>
+  (value ?? "")
     .split(",")
     .map((v) => v.trim())
     .filter(Boolean);
-  return [...new Set([...definition.packs, ...added])];
+
+/**
+ * A client's retired packs (stage 81 step 4, ADR 1002): those its product dropped and it does not
+ * add, which the host keeps installed and updated where the client has them and never installs
+ * anew (`COS_RETIRED_PACKS`). Empty for a client not yet given a product.
+ */
+export function clientRetiredPacks(
+  product: string | undefined,
+  additions: string | undefined,
+  products: ProductLookup = productById,
+): string[] {
+  const definition = products(product);
+  if (!definition) return [];
+  const added = new Set(listOf(additions));
+  return (definition.retired ?? []).filter((pack) => !added.has(pack));
 }
 
 /** What is wrong with the operator setting `name` to `value` for a client, or null. */

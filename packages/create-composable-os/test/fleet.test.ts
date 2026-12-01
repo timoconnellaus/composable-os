@@ -470,6 +470,55 @@ describe("cos fleet upgrade with three clients (criterion 12)", () => {
     expect(await statusOf("gym-a")).toBe("active");
   });
 
+  it("stops before changing anything when the release lacks a client's product or one of its additions (stage 81 step 4)", async () => {
+    await three();
+    // gym-c adds Offers (and Memberships, which it requires); gym-b was added before products.
+    await registry.batch([
+      registry.prepare(
+        "INSERT INTO registry_settings (client, name, value) VALUES ('gym-c', 'COS_ADDITIONS', 'memberships,offers')",
+      ),
+      registry.prepare(
+        "DELETE FROM registry_settings WHERE client = 'gym-b' AND name = 'COS_PRODUCT'",
+      ),
+      registry.prepare(
+        "INSERT INTO registry_settings (client, name, value) VALUES ('gym-b', 'COS_PACKS', 'ticketing')",
+      ),
+    ]);
+    const carried = ["deals", "leads", "lifecycle", "memberships", "offers", "ticketing"];
+    const crm = { packs: ["deals", "leads", "lifecycle"] };
+    // A release that carries all of it: the update runs.
+    const fine = update({ carries: { products: { crm }, packs: carried } });
+    expect(await fleetUpdate(ctx({ yes: true }), fine.input)).toBe("succeeded");
+
+    // One without the crm product, Offers or Ticketing: every client that would stop is named,
+    // and nothing is paused, migrated or uploaded.
+    operator.calls = [];
+    out.lines.length = 0;
+    const { input, log } = update({
+      from: "1.1.0",
+      to: "1.2.0",
+      carries: {
+        products: { gym: { packs: ["bookings"] } },
+        packs: ["deals", "leads", "lifecycle"],
+      },
+    });
+    expect(await fleetUpdate(ctx({ yes: true }), input)).toBe("blocked");
+    expect(log).toEqual([]);
+    // Only the extension check's reads: no pause, bookmark, migration or upload.
+    expect(operator.calls.every((c) => c.startsWith("query "))).toBe(true);
+    expect(out.lines.filter((l) => l.includes("blocked:"))).toEqual([
+      "  blocked: gym-a: it runs the product crm, which 1.2.0 does not carry (it carries gym)",
+      "  blocked: gym-b: it has ticketing, which 1.2.0 does not carry",
+      "  blocked: gym-c: it runs the product crm, which 1.2.0 does not carry (it carries gym)",
+      "  blocked: gym-c: it adds memberships, offers, which 1.2.0 does not carry",
+    ]);
+    for (const c of ["gym-a", "gym-b", "gym-c"]) expect(await statusOf(c)).toBe("active");
+
+    // A release from before products says nothing of them: a client with a product is refused.
+    const old = update({ from: "1.1.0", to: "1.2.0", carries: { products: null, packs: carried } });
+    expect(await fleetUpdate(ctx({ yes: true }), old.input)).toBe("blocked");
+  });
+
   it("after a failed smoke check, uploads the previous Workers and restores every client", async () => {
     await three();
     const { input, log } = update({

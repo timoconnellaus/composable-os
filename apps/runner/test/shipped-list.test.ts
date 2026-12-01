@@ -8,6 +8,7 @@ import {
   listedPacks,
   orgExtensionsKey,
   packsProblem,
+  retiredPacks,
   shippedExtensions,
   UnknownPackError,
 } from "../src/extensions/shipped-list.ts";
@@ -61,6 +62,20 @@ describe("the packs a deployment installs", () => {
     expect(optional("lifecycle", "lifecycle")).toBeUndefined();
     expect(optional("content,programs", "content")).toBeUndefined();
     expect(optional("content,programs", "programs")).toBeUndefined();
+  });
+
+  it("a pack the client's product dropped is in the list as retired, after its packs (stage 81 step 4)", async () => {
+    const env = { COS_PACKS: "deals", COS_RETIRED_PACKS: "leads, deals, salon" };
+    // Leads only: Deals is listed (installed as usual), and a pack the release lacks is left out.
+    expect(retiredPacks(env).map((p) => [p.id, p.retired, p.optional])).toEqual([
+      ["leads", true, undefined],
+    ]);
+    const list = await shippedExtensions(env);
+    expect(list.map((p) => [p.id, p.retired === true])).toEqual([
+      ["deals", false],
+      ["leads", true],
+    ]);
+    expect(retiredPacks({ COS_PACKS: "deals" })).toEqual([]);
   });
 
   it("a pack the release does not carry is a loud failure, never dropped", async () => {

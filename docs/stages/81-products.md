@@ -427,7 +427,11 @@ Spec proposed (2026-12-01). Each build step changes its own line here (CONTRIBUT
   `product`; export/import and the fleet workflow carry them. No ADR. Runner main module 7,641 KiB
   of 7,680
 
-- **Step 4** — not built — needs: step 3 — A release changes a product
+- **Step 4** — built — PR #615 — A release changes a product: `retired` packs (`COS_RETIRED_PACKS`,
+  derived; updated where installed, installed nowhere else), `products/released.json` and
+  `checkHistory`, the client kit's `products.json` and `cos fleet upgrade`'s product check, a
+  two-client test counting each client's statements. No migration, no ADR. Runner main module
+  7,642 KiB of 7,680
 
 - **Step 5** — not built — needs: step 3, step 4, the first client — The first client moves
 

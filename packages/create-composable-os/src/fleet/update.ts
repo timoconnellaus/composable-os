@@ -1,8 +1,9 @@
 // An update of a host of many clients (stage 66 step 7, ADR 0618): the deploy engine's update with
 // the database steps done for every client. `cos fleet upgrade`.
 //
-//   check    every client's own extensions against the new release's contracts; one that would
-//            stop working stops the update here, with nothing changed (decision 7)
+//   check    every client's own extensions against the new release's contracts, and its product
+//            and additions against the release's products and packs (stage 81 step 4); one that
+//            would stop working stops the update here, with nothing changed (decision 7)
 //   pause    every active client (the host answers "being updated", messages are parked)
 //   migrate  for each client: a bookmark, then its migrations inside its database, its schema
 //            version recorded. One that fails is restored to its bookmark, and so is every client
@@ -25,12 +26,19 @@ import {
   beginOperation,
   finishOperation,
   listClients,
+  readClientSettings,
   recordSchemaVersion,
   saveOperation,
   setClientStatus,
   unfinishedOperation,
 } from "@composable-os/db/registry-writes";
-import { type FleetContext, FleetError, schemaVersionOf } from "./clients.ts";
+import {
+  type FleetContext,
+  FleetError,
+  type ReleaseCarries,
+  releaseCarriesProblems,
+  schemaVersionOf,
+} from "./clients.ts";
 
 export interface FleetUpdateInput {
   from: string;
@@ -39,6 +47,12 @@ export interface FleetUpdateInput {
   migrations: Migration[];
   /** The extension contracts the new release runs. */
   supportedContracts: number[];
+  /**
+   * What the new release carries of products and packs (its client kit's `products.json` and
+   * `packs.json`; stage 81 step 4), or null for a release older than products: every client's
+   * product and additions must be in it.
+   */
+  carries?: ReleaseCarries | null;
   /** Uploads the new release's Workers (the deploy engine, with the fleet's keys). */
   upload(): Promise<void>;
   /** Uploads the installed release's Workers again. */
@@ -167,6 +181,13 @@ export async function fleetUpdate(
   );
   // The new release's checks on every client's own extensions (decision 7).
   const blockers: string[] = [];
+  // And on what each client runs (stage 81 step 4): its product and additions, from the registry.
+  for (const client of clients) {
+    const settings = await readClientSettings(ctx.registry, client.id);
+    for (const problem of releaseCarriesProblems(settings, input.carries ?? null, input.to)) {
+      blockers.push(`${client.id}: ${problem}`);
+    }
+  }
   for (const client of clients) {
     if (client.schemaVersion === null) continue;
     const { results } = await ctx.operator.op<{

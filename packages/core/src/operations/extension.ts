@@ -176,8 +176,9 @@ export const extensionList = defineOperation({
       items: rows.map(summary),
       workspace: workspace.map((w) => ({ ...w, installed: installed.has(w.id) })),
       shipped: shipped.map((s) => s.id),
+      // A retired pack (stage 81 step 4) is never offered: its product dropped it.
       available: shipped
-        .filter((s) => !installed.has(s.id))
+        .filter((s) => !installed.has(s.id) && !s.retired)
         .map((s) => ({
           id: s.id,
           version: s.version,
@@ -389,9 +390,17 @@ export const extensionInstall = defineOperation({
   async handler(input, ctx) {
     const host = requireHost(ctx);
     if ("shipped" in input) {
-      const shipped = await host.shipped();
-      if (!shipped.some((s) => s.id === input.id)) {
-        throw new NotFoundError("shipped extension", input.id);
+      const shipped = (await host.shipped()).find((s) => s.id === input.id);
+      if (!shipped) throw new NotFoundError("shipped extension", input.id);
+      // A pack the client's product dropped is updated where installed, never installed anew
+      // (stage 81 step 4): an admin cannot widen the product by installing it.
+      if (shipped.retired) {
+        const installed = await ctx.db
+          .selectFrom("core_extensions")
+          .select("id")
+          .where("id", "=", input.id)
+          .executeTakeFirst();
+        if (!installed) throw new NotFoundError("shipped extension", input.id);
       }
       const { commit } = await host.commitShipped(input.id);
       return installExtension(ctx, {

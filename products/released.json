@@ -1,0 +1,17 @@
+{
+  "crm": ["deals", "leads", "lifecycle"],
+  "gym": [
+    "bookings",
+    "content",
+    "courses",
+    "dailychecks",
+    "equipment",
+    "forms",
+    "knowledge",
+    "memberships",
+    "programs",
+    "rostering",
+    "shop",
+    "ticketing"
+  ]
+}

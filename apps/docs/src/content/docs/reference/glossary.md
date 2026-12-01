@@ -1662,7 +1662,10 @@ The menu of one kind of business, in code (ADR 1000, stage 79 step 3): its place
 each holds, which role sees which, and the order and labels of a record page's tabs. Since stage 81
 step 2 (ADR 1002) it is a **product**'s `menu` (`products/<id>/product.ts`, `@composable-os/products`):
 named for a kind of business (`gym`, `crm`), never for a client, checked at build against every
-pack the release carries, and picked per client by its product (`COS_PRODUCT`, step 3).
+pack the release carries, and picked per client by its product (`COS_PRODUCT`, step 3). A
+pack a product drops is **retired** (`retired`, step 4): kept installed and updated for every
+client that has it, given to none anew; `products/released.json` records every pack each product
+has listed, so none leaves unmarked.
 Nothing of it is stored per client, its words included (the owner, 2026-12-01).
 _Avoid_: template, theme, layout, menu configuration
 

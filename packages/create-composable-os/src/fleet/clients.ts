@@ -284,6 +284,67 @@ export function packCatalogue(kit: ReadonlyMap<string, Uint8Array>): PackCatalog
   };
 }
 
+/**
+ * What a release carries of products and packs (stage 81 step 4): its client kit's
+ * `products.json` (by id, each product's packs and retired packs) and `packs.json`.
+ */
+export interface ReleaseCarries {
+  /** Null for a release whose kit has no `products.json` (before stage 81 step 4). */
+  products: Readonly<
+    Record<string, { packs: readonly string[]; retired?: readonly string[] }>
+  > | null;
+  packs: readonly string[];
+}
+
+/** What a release's client kit says it carries, or null when it has no `packs.json`. */
+export function releaseCarries(kit: ReadonlyMap<string, Uint8Array>): ReleaseCarries | null {
+  const catalogue = packCatalogue(kit);
+  if (!catalogue) return null;
+  const listed = kit.get("products.json");
+  return {
+    products: listed
+      ? (JSON.parse(new TextDecoder().decode(listed)) as ReleaseCarries["products"])
+      : null,
+    packs: catalogue.carried,
+  };
+}
+
+/**
+ * Why a release cannot run a client with these registry settings (stage 81 step 4, ADR 1002): its
+ * product is not one the release carries, or one of its additions (or, for a client not yet given
+ * a product, one of its `COS_PACKS`) is not a pack it carries. Empty when it can, and when the
+ * release says nothing of what it carries (`carries` null: an old kit).
+ */
+export function releaseCarriesProblems(
+  settings: Readonly<Record<string, string>>,
+  carries: ReleaseCarries | null,
+  version: string,
+): string[] {
+  if (!carries) return [];
+  const problems: string[] = [];
+  const product = settings.COS_PRODUCT?.trim();
+  if (product) {
+    if (!carries.products) {
+      problems.push(`it runs the product ${product}, and ${version} carries no products`);
+    } else if (!Object.hasOwn(carries.products, product)) {
+      problems.push(
+        `it runs the product ${product}, which ${version} does not carry (it carries ${Object.keys(carries.products).sort().join(", ") || "none"})`,
+      );
+    }
+  }
+  const lacking = (value: string | undefined) =>
+    listedPackIds(value ?? "").filter((id) => id !== "*" && !carries.packs.includes(id));
+  const additions = lacking(settings.COS_ADDITIONS);
+  if (additions.length) {
+    problems.push(`it adds ${additions.join(", ")}, which ${version} does not carry`);
+  }
+  if (!product) {
+    const packs = lacking(settings.COS_PACKS);
+    if (packs.length) problems.push(`it has ${packs.join(", ")}, which ${version} does not carry`);
+  }
+  return problems;
+}
+
 /** The pack ids a `COS_PACKS` value lists. */
 export function listedPackIds(value: string): string[] {
   return [

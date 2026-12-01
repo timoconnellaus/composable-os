@@ -32,6 +32,7 @@ import {
   type ClientRecord,
   canonicalHostname,
   clientPacks,
+  clientRetiredPacks,
   clientStamp,
   isClientId,
   isUnder,
@@ -396,11 +397,15 @@ export function buildClientEnvironment<E extends HostBindings>(env: E, part: Cli
   }
   // A client's packs are its product's and its additions (stage 81 step 3, ADR 1002); a client not
   // yet given a product keeps its own `COS_PACKS` row (above) until it is moved.
-  const packs = clientPacks(
-    typeof out.COS_PRODUCT === "string" ? out.COS_PRODUCT : undefined,
-    typeof out.COS_ADDITIONS === "string" ? out.COS_ADDITIONS : undefined,
-  );
+  const product = typeof out.COS_PRODUCT === "string" ? out.COS_PRODUCT : undefined;
+  const additions = typeof out.COS_ADDITIONS === "string" ? out.COS_ADDITIONS : undefined;
+  const packs = clientPacks(product, additions);
   if (packs) out.COS_PACKS = packs.join(",");
+  // The packs its product dropped (stage 81 step 4): updated where installed, never installed
+  // anew. Only ever derived, so no registry row can widen what a client is given.
+  const retired = clientRetiredPacks(product, additions);
+  if (retired.length) out.COS_RETIRED_PACKS = retired.join(",");
+  else delete out.COS_RETIRED_PACKS;
   // No origin under the fleet's registrable domain is ever a client's allowed origin (stage 66
   // step 8, ADR 0619): a sibling hostname there is another client's or ours, never the client's own
   // site, so the HTTP surface's CORS check, the media routes and the video host never let one in.
