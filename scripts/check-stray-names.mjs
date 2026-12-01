@@ -98,20 +98,9 @@ export const RULES = [
     allow: [...HOST_RENAME_ALLOW, SELF],
   },
   {
-    name: "the host definition's old function",
-    pattern: /(?<![A-Za-z])defineProduct\b/,
-    instead: `${HOST}: it is defineHost (a client repository's is still defineClientProduct)`,
-    allow: [...HOST_RENAME_ALLOW, SELF],
-  },
-  {
-    name: "the hosts' old package",
-    pattern: /@composable-os\/products\b/,
-    instead: `${HOST}: it is @composable-os/hosts (and hosts/active)`,
-    allow: [...HOST_RENAME_ALLOW, SELF],
-  },
-  {
     name: "the hosts' old folder",
-    pattern: /(?<![\w-])products\/(?:(?:active|index\.ts|crm|composable)\b|<id>|<product>)/,
+    // products/<id>/product.ts is a product since stage 81 step 2: only the host's old paths.
+    pattern: /(?<![\w-])products\/(?:active\b|index\.ts|composable\b|crm\/apps\b)/,
     instead: `${HOST}: hosts/<id>/host.ts, hosts/index.ts, hosts/active.ts`,
     allow: [...HOST_RENAME_ALLOW, SELF],
   },

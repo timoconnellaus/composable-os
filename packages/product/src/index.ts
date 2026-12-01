@@ -38,7 +38,7 @@ export interface HostDefinition {
   /**
    * The preset a single-client deployment of this product takes when its `COS_PRESET` var is
    * unset (stage 79 step 4, ADR 1000): the id of one of the release's presets (`gym`, `crm`;
-   * `packages/presets`, checked by core's tests). Left out, no preset: the menu is built from the
+   * `@composable-os/products`, checked by core's tests). Left out, no preset: the menu is built from the
    * packs' suggestions. A host of many clients never reads it: each client has its own setting.
    */
   preset?: string;
