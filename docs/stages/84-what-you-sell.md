@@ -873,7 +873,7 @@ The rest of the design:
 
 Spec agreed (owner, 2026-12-01). Each build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — The shop's public half: public reads, shaping, basket and checkout hand-off, web blocks
+- **Step 1** — in progress — branch `feat/stage-84-step-1-shop-public` — The shop's public half: public reads, shaping, basket and checkout hand-off, web blocks
 
 - **Step 2** — not built — The sell editor
 

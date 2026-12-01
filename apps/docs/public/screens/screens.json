@@ -533,6 +533,30 @@
     "height": 1004,
     "fingerprint": "502c7ae47f10c6c1"
   },
+  "shop-basket": {
+    "skin": "web",
+    "width": 640,
+    "height": 409,
+    "fingerprint": "01062541a7e35dd2"
+  },
+  "shop-checkout": {
+    "skin": "web",
+    "width": 640,
+    "height": 1099,
+    "fingerprint": "ba1148b0f85006a3"
+  },
+  "shop-item": {
+    "skin": "web",
+    "width": 900,
+    "height": 534,
+    "fingerprint": "c412bea6fb3d32e7"
+  },
+  "shop-items": {
+    "skin": "web",
+    "width": 900,
+    "height": 467,
+    "fingerprint": "a34ed650767014c9"
+  },
   "ticketing-checkout": {
     "skin": "web",
     "width": 560,

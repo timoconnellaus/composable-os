@@ -272,9 +272,10 @@ execFileSync("pnpm", ["exec", "wrangler", "d1", "migrations", "apply", "DB", "--
       readFileSync(join(root, "packs/forms", file), "utf8"),
     ]),
   );
-  // And Shop (stage 37), which requires nothing, the same way, for its supplier e2e spec.
+  // And Shop (stage 37), which requires nothing, the same way, for its supplier and shop e2e specs
+  // (shape.ts lays out what a shop page reads, stage 84 step 1).
   const shop = Object.fromEntries(
-    ["index.ts", "tools.ts", "dashboards.ts"].map((file) => [
+    ["index.ts", "tools.ts", "dashboards.ts", "shape.ts"].map((file) => [
       file,
       readFileSync(join(root, "packs/shop", file), "utf8"),
     ]),

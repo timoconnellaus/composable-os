@@ -879,6 +879,24 @@
       "pack": "programs"
     },
     {
+      "name": "x.shop.deliveryOptions",
+      "audiences": ["customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
+      "pack": "shop"
+    },
+    {
+      "name": "x.shop.itemsOnSale",
+      "audiences": ["customer", "public"],
+      "risk": "read",
+      "perAddress": {
+        "tier": "read"
+      },
+      "pack": "shop"
+    },
+    {
       "name": "x.ticketing.eventsOnSale",
       "audiences": ["customer", "public"],
       "risk": "read",
