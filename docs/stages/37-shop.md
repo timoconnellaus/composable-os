@@ -540,6 +540,11 @@ stock in, count, write off, adjust), `shop:purchase` (suppliers and purchase ord
   person, reached from the code on the fridge), item page (variant picker, availability, "Sold
   out"), basket (on the device), checkout (delivery choice, address for post, agreements step if
   any, the provider's page), my orders with shipment state.
+  **Note, 2026-12-01 ([stage 84](84-what-you-sell.md), agreed):** stage 84's step 1 builds the
+  web shop, item, basket and checkout blocks (with their hooks, shaping and previews), first, for
+  a client's own website rendered on the server. Build step 8 here does not build them again; it
+  keeps the native blocks, the web "At the gym" page, my orders, the staff screens and its e2e
+  test.
 - **Native**: shop, At the gym, item, basket, my orders. Checkout opens the provider's hosted page
   as the website does; whether the app may take payment for goods this way is for the business to
   confirm against the app stores' rules (issue #237 asks the same of drop-ins).

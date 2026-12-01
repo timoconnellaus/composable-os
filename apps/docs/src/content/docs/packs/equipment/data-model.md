@@ -18,7 +18,7 @@ One thing the business owns and looks after: a machine, a rack, a tool, a van. I
 | Title field | `name` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `equipment`, position 70 |
-| Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
 | Indexes | `state, category`; `category`; `keeper`; `warrantyUntil` |
 | Owner field | `keeper` |
 
@@ -60,6 +60,15 @@ One thing the business owns and looks after: a machine, a rack, a tool, a van. I
 
 ```json
 {
+  "byHand": {
+    "label": "Add equipment",
+    "fields": [
+      "name",
+      "category",
+      "place",
+      "tag"
+    ]
+  },
   "unique": [
     {
       "fields": [

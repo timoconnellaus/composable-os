@@ -76,3 +76,9 @@ List every object in the field registry (core objects and extension objects) wit
 | `objects[].ownerField` | string or null | yes |   |   |
 | `objects[].navigationOrder` | number | yes |   |   |
 | `objects[].titleDefaultFrom` | array of string | yes |   |   |
+| `objects[].byHand` | object or null | yes |   |   |
+| `objects[].byHand.label` | string | yes |   |   |
+| `objects[].byHand.help` | string or null | yes |   |   |
+| `objects[].byHand.fields` | array of string | yes |   |   |
+| `objects[].byHand.narrow` | map of map of string | yes |   |   |
+| `objects[].byHand.set` | map of string or number or boolean | yes |   |   |

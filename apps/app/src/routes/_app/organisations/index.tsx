@@ -93,6 +93,9 @@ function OrganisationsPage() {
   const userLabel = useUserLabel();
   const count = useRecordCount("organisation", view.state.filter);
   const { object: info } = useObjectInfo("organisation");
+  // Made by hand as its declaration says (ADR 1050): no declaration, no New button.
+  const mayCreate = !info || Boolean(info.byHand);
+  const newLabel = info?.byHand?.label ?? "New organisation";
   const type = view.state.type;
   // Its tab's label in the preset: the gym's Shop calls this list "Suppliers".
   const title = useTabTitle("Organisations");
@@ -120,13 +123,15 @@ function OrganisationsPage() {
             definition={organisationObject}
             view={view.state}
           />
-          <Button onClick={() => create("organisation")} aria-keyshortcuts="c">
-            <PlusIcon />
-            <span className="max-sm:sr-only">New organisation</span>
-            <Kbd className="ml-1 hidden bg-primary-foreground/20 text-primary-foreground sm:inline-flex">
-              C
-            </Kbd>
-          </Button>
+          {mayCreate && (
+            <Button onClick={() => create("organisation")} aria-keyshortcuts="c">
+              <PlusIcon />
+              <span className="max-sm:sr-only">{newLabel}</span>
+              <Kbd className="ml-1 hidden bg-primary-foreground/20 text-primary-foreground sm:inline-flex">
+                C
+              </Kbd>
+            </Button>
+          )}
         </>
       }
       toolbar={
@@ -212,10 +217,12 @@ function OrganisationsPage() {
               title="No organisations yet"
               description="Add an organisation, or import a CSV of companies."
               action={
-                <Button onClick={() => create("organisation")}>
-                  <PlusIcon />
-                  New organisation
-                </Button>
+                mayCreate && (
+                  <Button onClick={() => create("organisation")}>
+                    <PlusIcon />
+                    {newLabel}
+                  </Button>
+                )
               }
             />
           }

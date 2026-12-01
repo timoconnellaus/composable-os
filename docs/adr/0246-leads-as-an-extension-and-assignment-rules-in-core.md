@@ -103,3 +103,14 @@ assistant's summaries, the digest, a notification), a record still without a tit
 name of what it is about (its `titleDefault` relations, then its other single relations), else
 its object's label, never "(untitled)" (`records/display-name.ts`; the admin's pages do the same).
 The API's `title` stays the record's own.
+
+## Note, 2026-12-01: Lifecycle becomes a pipeline (decided, not built)
+
+The owner decided that Lifecycle is a pipeline, not a pack of its own ([stage
+82](../stages/82-rules-automations-pipelines.md), [ADR
+1020](1020-rules-automations-a-business-edits-and-pipelines.md)). Decision 2 above is superseded
+once stage 82 step 12 is built: the CRM product ships a Lifecycle pipeline everyone is on, each
+person's stage and its date are carried over, and the `lifecycle` pack is retired. Converting a
+lead then moves the person's card on that pipeline to Opportunity, under the same rule (stages past
+it left alone); the stamping automation is not needed, since a card keeps when it reached its
+stage.
