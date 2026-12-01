@@ -169,6 +169,10 @@ export const MODULE_STATE = {
   ],
   "packages/core/src/customers/portal.ts#unreadable": ["independent", LOG],
   "packages/core/src/devices/secret.ts#keys": ["client", "keyed by the secret it is imported from"],
+  "packages/core/src/live/ticket.ts#keys": [
+    "client",
+    "keyed by the client's staff auth secret the ticket key is derived from",
+  ],
   "packages/core/src/errors.ts#hasStock": [
     "independent",
     "a lookup function set at load; what it reads is the client's schema",

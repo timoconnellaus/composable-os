@@ -162,8 +162,6 @@ export * from "./gate.ts";
 export * from "./guesses.ts";
 export * from "./http/index.ts";
 export * from "./ids.ts";
-// Live updates (stage 83, ADR 1030): topics, tickets and who still stands.
-export * from "./live/index.ts";
 // The shared inbox's writers (stage 36, ADR 0740): the host's own code writes conversations and
 // their messages (the inbound hook, chat, the fake provider's development route).
 export { messageStatements, newConversationStatement } from "./inbox/index.ts";
@@ -209,6 +207,8 @@ export * from "./judge/questions/widget-shape.ts";
 export * from "./judge/sentences.ts";
 export * from "./judge/usage.ts";
 export * from "./list.ts";
+// Live updates (stage 83, ADR 1030): topics, tickets and who still stands.
+export * from "./live/index.ts";
 export * from "./log.ts";
 export * from "./models.ts";
 export * from "./notifications/channels.ts";
