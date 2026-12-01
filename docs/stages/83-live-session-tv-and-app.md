@@ -23,8 +23,10 @@ writes) and [0448](../adr/0448-programs-the-layout-assignments-and-the-log.md) (
 Status: **spec agreed (owner, 2026-12-01)**. He agreed the plan in that day's interview, then the
 spec itself ("are the three specs agreed so building can start?": "Yes"), answering four of its
 five questions; the fifth was decided by the coordinator. His answers widened a coach's reach to
-every client's sessions, made chat two kinds of conversation (its own short spec before step 10)
-and move the first gym's TV all at once, when coaching has moved (step 14).
+every client's sessions, made chat two kinds of conversation and move the first gym's TV all at
+once, when coaching has moved (step 14). Later the same day he let any coach assign a program to
+any client (decision 12) and said a chat is between people (decision 10, as amended); chat's design
+is [stage 85](85-chat-between-people.md), agreed the same day.
 
 ## Goal
 
@@ -152,21 +154,32 @@ His answers when he agreed the spec (2026-12-01), to its questions:
    It matches his ruling that any coach may change any client program (ADR 1001 as amended
    2026-12-01, `change: { any: true }`).
 9. **Names on the TV:** first name and last initial, as a setting per gym.
-10. **Chat: two kinds of conversation.** His words: "I think chat should be private when it's
+10. **Chat: a chat is between people.** His words: "I think chat should be private when it's
     between two people. The coach is the person's coach at the time - if they switch coaches
     that's a new chat", and "I think there would be a generic [business-named] chat too - where any
-    coach / admin could see". So a client has, in the app:
+    coach / admin could see". On an admin reading a private chat: "Not routinely. An admin can open
+    one chat for a stated reason; it is recorded, and both people can see that it was opened."
+    *Amended 2026-12-01:* asked which coach a client with two coaches chats with, he answered:
+    "one chat each. I don't think we inherently 'have a chat with a coach'. It's chats with people
+    - some of or one whom happens to be the coach". So a client has, in the app:
     - **the business's chat,** named after the business: stage 36's shared inbox chat. Any coach or
-      admin with the inbox reads and answers it, and each reply shows who wrote it;
-    - **a private chat with their coach,** by the coach's name, between the two of them only. When
-      the client's coach changes, the new coach starts a new chat and does not see the old one.
+      admin who works it reads and answers it, and each reply shows who wrote it;
+    - **private chats with people,** each between the client and one staff member, by that person's
+      name, read by the two of them only. That the staff member is the client's coach is a fact
+      about the two people, not a kind of chat. A new coach is simply a different person, so a
+      different chat; nothing needs to close. (The coordinator's earlier assumption here, that an
+      old coach chat closes to new messages, is void.)
 
-    A member with no coach sees only the business's chat. On an admin reading a private chat, his
-    answer: "Not routinely. An admin can open one chat for a stated reason; it is recorded, and
-    both people can see that it was opened."
+    The design is [stage 85](85-chat-between-people.md) and
+    [ADR 1070](../adr/1070-a-chat-is-between-people.md), agreed the same day.
 11. **When the first gym's TV moves:** "All at once, when coaching has moved." Not in two parts.
     Until then the TV is built and tried on staging and on the owner's own TV over ADB; the gym's
     live TV stays on its current system.
+12. **Any coach may assign a program to any client** (2026-12-01). Asked "should any coach be able
+    to assign a program to any client, not only those they look after?", he answered "yes". So, in
+    the gym product, the coach role may assign a client program to any client. "My clients" stays
+    the list of the people a coach looks after: a convenience list, not a limit. Nothing he was not
+    asked about is widened (ADR 1001's note of this date).
 
 ## The design in one page
 
@@ -218,8 +231,8 @@ His answers when he agreed the spec (2026-12-01), to its questions:
 - **Presence** (who else is looking), typing indicators, and data on the socket.
 - **A TV app for tvOS or Fire TV.** The shell is for Android TV and Google TV.
 - **Over-the-air updates** of the app (stage 63 decision 5).
-- **Chat's design.** The owner decided its shape (decision 10); its details are a short spec of
-  their own, written and agreed before step 10 ("Chat: what its short spec must decide", below).
+- **Chat's design.** The owner decided its shape (decision 10); its details are
+  [stage 85](85-chat-between-people.md), agreed before step 10.
 - **Releasing the app to the public stores.** TestFlight and the owner's devices only.
 
 ## Acceptance criteria
@@ -267,9 +280,18 @@ His answers when he agreed the spec (2026-12-01), to its questions:
    - **Any coach reaches any client's sessions** (decision 8): the coach role (`programs.coach`)
      reads `programs.session` and `programs.log` whole, not only for the people it looks after
      (ADR 0889's limit no longer applies to these two objects), and may call `sessionChange` and
-     log sets for any client. Class and course programs, assigning only to the people a coach looks
-     after, and the bank stay as ADR 1001 has them; ADR 1001 carries a dated note. "My clients"
-     (step 7) is still the people a coach looks after; any other client is found by search.
+     log sets for any client. Class and course programs and the bank stay as ADR 1001 has them;
+     ADR 1001 carries a dated note. "My clients" (step 7) is still the people a coach looks after,
+     a convenience list and not a limit; any other client is found by search.
+   - **Any coach assigns to any client** (decision 12): `x.programs.assign` with a `personId` is
+     allowed to the coach role for any client. The role's looks-after limit no longer holds on what
+     `assign` writes and reads in that call: the new assignment, its sessions, the part-made
+     assignment it finishes, and the client's name (`person.get` inside the tool run).
+   - **A coach reads the assignments they made:** the role reads (`record.get`, `record.list`) a
+     `programs.assignment` whose `assignedBy` is its holder, as well as those about the people it
+     looks after. Other assignments stay out of its sight.
+   - **Assigning does not make a coach look after the client:** who a client's coach is
+     (`assignment.coach`) stays a person's choice (`personApproves`), and `assign` never sets it.
    - `programs.session` and `programs.log` declare `live: ["person"]`; `today`, `sessionGet`,
      `history` and `classToday` declare `live: true`.
    - The native session block (`programs-native-session`) shows a coach's change on the client's
@@ -278,7 +300,10 @@ His answers when he agreed the spec (2026-12-01), to its questions:
    - Tests: two coaches saving the same session, the second refused and shown the first's change;
      coach changes while the client logs, both kept; a coach who does not look after the person
      reads and changes their session; a member, and a staff account without `programs:coach` or
-     `programs:assign`, refused; a coach still cannot assign to someone they do not look after.
+     `programs:assign`, refused; a coach assigns a client program to a client they do not look
+     after, then reads and lists that assignment, and the client does not join their "My clients";
+     another coach's assignment for a client neither looks after is not found; a coach still cannot
+     assign a class program.
 3. **Step 3, the semi-private class.**
    - Programs adds a field to `bookings.classtype`: `programs.plans` with `class` (one class
      program, levels; the default, as today) or `personal` (each member follows their own). The
@@ -354,7 +379,8 @@ His answers when he agreed the spec (2026-12-01), to its questions:
      after turning on network debugging on the TV.
 7. **Step 7, the coach's screens in the app.**
    - Native blocks: `programs-native-my-clients` (the people the coach looks after, today's session
-     for each, search), the client page (`programs-native-coach-client`, gaining sessions ahead),
+     for each, and search over every client, since any coach works with any client: decisions 8
+     and 12), the client page (`programs-native-coach-client`, gaining sessions ahead),
      `programs-native-live-session` (the session logger for a coach with changing the plan in
      place, live), `programs-native-class-session` (a semi-private class: the people across the top,
      swipe between programs, each live; from the coach's class list). Each names its screen kind
@@ -377,10 +403,12 @@ His answers when he agreed the spec (2026-12-01), to its questions:
    below), used by: my clients beside the client, the semi-private class (people beside the
    program), the coach's classes beside the roster. Member screens stay one column, centred, at a
    readable width. Pictures redrawn at a tablet size.
-10. **Step 10, chat in the app.** After the chat spec is agreed (below): the business's chat
-    (stage 36 step 4's chat blocks, named after the business, each reply showing who wrote it) and
-    the private chat with the client's coach, as that spec decides, wired into both sides of the
-    app. A member with no coach sees only the business's chat. In the first gym's repository, chat
+10. **Step 10, chat in the app.** The blocks of [stage 85](85-chat-between-people.md) (its step 5)
+    wired into both sides of the app: the customer's Chats (the business's chat first, by its
+    name, each reply showing who wrote it; then private chats with people, each by that person's
+    name) and the staff member's Chats (their private chats, and the business's chat if they answer
+    it), with "Message" on a client's page. A member nobody looks after sees the business's chat
+    and any private chat a staff member started with them. In the first gym's repository, chat
     switched on in the platform build.
 11. **Step 11, control of the TV in the app.** A native block, `screens-native-control`: the
     screens, what each shows, and the same buttons as the web; from the semi-private class, "Show on
@@ -404,7 +432,7 @@ His answers when he agreed the spec (2026-12-01), to its questions:
 - Stage 51 steps 1 and 2 (built): the enrolled device and the device audience. Stage 51 step 6 (the
   tablet's screen on the desk) serves a device's page; whichever of it and step 4 here is built
   first builds the desk origin's route for a device's page, the other uses it.
-- Stage 36 step 4 (chat for customers) and the chat spec (below) for step 10.
+- Stage 36 step 4 (chat for customers) and stage 85 step 5 (chat's blocks) for step 10.
 - Stage 63 steps 1 to 3 (built) for step 12; steps 4 to 9 are not needed for TestFlight.
 - Stage 66 (built to step 8): the desk hostname per client, `keepObjectsApart`.
 - The first gym's coaching on the platform (its programs imported with stage 41's import, its
@@ -444,7 +472,7 @@ TV from the staff admin on the web and through MCP.
 
 Step 1 first; step 6 can run beside anything once step 4 has fixed the desk origin's `/screen`.
 Steps 2, 3 and 4 can run beside each other after step 1 (2 and 3 touch Programs: one session after
-the other). The chat spec can be written at any time; step 10 waits for it.
+the other). Step 10 waits for stage 85's blocks (its step 5).
 
 ## The answers in detail
 
@@ -575,34 +603,16 @@ shell, because a screen holds a device's credential and no person's.
 (clients, a client's sessions, the live session, the semi-private swipe view: step 7), chat
 (step 10, on stage 36's chat), control of the TV (step 11). Tablet layouts are step 9.
 
-### Chat: what its short spec must decide
+### Chat
 
-The owner decided the shape (decision 10). It changes stage 36, whose chat is the shared inbox
-only, so it gets a short spec of its own (and an ADR), agreed before step 10. That spec must
-decide:
-
-- **The private chat as a record:** a conversation kind with exactly two people (the client and
-  one staff account), kept out of the shared inbox, and how it relates to stage 36's existing
-  private mark (`conversation.setPrivate`), which today only hides a shared conversation.
-- **Who "their coach" is:** the coach of the client's active personal assignment (the looked-after
-  rule, ADR 0889). What a client with two coaches at once gets (one private chat per coach, or
-  one chosen coach). Whether a coach may start the chat or only answer.
-- **A change of coach:** the new coach starts a new chat and never sees the old one. The old chat
-  stays readable to the client and the previous coach and closes to new messages. **That last part
-  is the coordinator's assumption, not the owner's words:** the spec confirms it with him.
-- **An admin opening a private chat:** "Not routinely. An admin can open one chat for a stated
-  reason; it is recorded, and both people can see that it was opened." The operation (human only,
-  admins only, never an AI), the reason kept with the record, what opening lets the admin do (read
-  only), how long it lasts, and where both people see it.
-- **AI and private chats:** the assistant, search, embeddings and summaries never read one (stage
-  36 already skips private conversations for embeddings and summaries); whether a coach's own
-  assistant may read their own chats.
-- **The business's chat:** named after the business (`org_name`), each reply showing the staff
-  member who wrote it; any coach or admin with the inbox reads it (stage 36's `inbox:read`).
-- **A child:** what a guardian sees of a child's private chat with a coach.
-- **Erase, export and keeping:** a private chat in a Person's erase and export, and how long a
-  closed one is kept.
-- **Notices:** how a coach learns of a new message before push exists (stage 30).
+Chat's design is its own stage, [stage 85](85-chat-between-people.md), with
+[ADR 1070](../adr/1070-a-chat-is-between-people.md) (both agreed, 2026-12-01). In short, from the
+owner's words (decision 10): a chat is between people. A customer has the business's chat (stage
+36's shared inbox) and a private chat with each staff member they talk to, read by those two only.
+A new coach is a different person, so a different chat; nothing closes. An admin opens one chat
+only for a stated reason that both people see. What this section first asked a chat spec to
+decide (2026-12-01) is answered there; its "coach chat" wording, and the assumption that an old
+coach chat closes to new messages, are replaced.
 
 ### Testing and release
 
@@ -650,6 +660,12 @@ decide:
 - **Slides stay HTML, in a sandbox with no scripts.**
 - **Phones stay portrait; tablets turn.**
 - **No `eas.json`:** the template's prebuild and xcodebuild path.
+- **A coach who assigns a program to a client can then read that assignment** (by its
+  `assignedBy`), and no other assignment outside the people they look after. Decided by the
+  coordinator on decision 12 and shown to the owner, who did not object (2026-12-01).
+- **Assigning does not make the coach look after the client.** "My clients" changes only when a
+  person names the coach on an assignment. Decided by the coordinator, shown to the owner without
+  objection (2026-12-01).
 - **TestFlight uses a separate test app on the owner's Apple account** (the real bundle id plus
   `.beta`). The real app is created once, on the gym's own account, when it publishes; staff
   reinstall once. Decided by the coordinator (the spec's question 4), so that no app is ever moved
@@ -662,9 +678,9 @@ decide:
 - **A release drops every socket at once** (cos-app restarts its objects). Backoff with jitter
   spreads the reconnects; if it proves heavy, the room moves to the rarely deployed cos-client-db
   Worker.
-- **Any coach reaches every client's sessions** (decision 8): a wider reach than ADR 1001 gave for
-  sessions. It is the owner's choice; every change keeps `changedBy`, and assigning stays limited
-  to the people a coach looks after.
+- **Any coach reaches every client's sessions** (decision 8) and assigns to any client (decision
+  12): a wider reach than ADR 1001 gave. It is the owner's choice; every change keeps `changedBy`,
+  and every assignment its `assignedBy`.
 - **The two systems overlap** at the first gym: its own TV and app keep running until each part
   moves. The TV moves only once coaching has, all at once (step 14).
 - **Apple's transfer rules** are not checked here; the separate test app avoids depending on them.
@@ -692,7 +708,7 @@ Spec agreed (owner, 2026-12-01). Each build step changes its own line here (CONT
 
 - **Step 9** — not built — needs: step 7 — Tablet layouts
 
-- **Step 10** — not built — needs: step 7, stage 36 step 4, the chat spec agreed — Chat in the app
+- **Step 10** — not built — needs: step 7, stage 36 step 4, stage 85 step 5 — Chat in the app
 
 - **Step 11** — not built — needs: step 5, step 7 — Control of the TV in the app
 
@@ -704,6 +720,6 @@ Spec agreed (owner, 2026-12-01). Each build step changes its own line here (CONT
 
 ## Questions for the owner
 
-None open. His answers are decisions 8 to 11 under "Decided by the owner"; question 4 (the test
-app) is under "Decided by this spec". The chat spec puts its own questions to him, starting with
-the coordinator's assumption that an old coach chat closes to new messages.
+None open. His answers are decisions 8 to 12 under "Decided by the owner"; question 4 (the test
+app) is under "Decided by this spec". Chat's questions are [stage 85](85-chat-between-people.md)'s.
+The coordinator's assumption that an old coach chat closes to new messages is void (decision 10).

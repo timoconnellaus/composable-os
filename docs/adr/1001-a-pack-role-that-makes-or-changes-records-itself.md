@@ -112,3 +112,19 @@ reads (`person.get`, inside the tool run only) must be one too. The builder's pe
   reading as `change: { any: true }` on client programs above.
 - Unchanged: class and course programs stay invisible and refused; `assign` still writes only for
   the people a coach looks after; the bank is added to, never changed.
+
+## Note, 2026-12-01: any coach assigns a program to any client (decided, not built)
+- The owner, asked "should any coach be able to assign a program to any client, not only those
+  they look after?", answered "yes". So, in the gym product, the coach role may assign a client
+  program to any client. This replaces "`assign` still writes only for the people a coach looks
+  after" in the note above and "must be about a client the coach looks after" under Decision.
+- "My clients" stays the list of the people a coach looks after (an active assignment naming them
+  `coach`): a convenience list, not a limit. Assigning does not make a coach look after a client;
+  who a client's coach is stays a person's choice (`personApproves`, ADR 0889).
+- Built with [stage 83](../stages/83-live-session-tv-and-app.md) step 2 (decision 12): the role's
+  looks-after limit no longer holds on what `x.programs.assign` writes and reads in one call (the
+  new assignment, its sessions, the part-made assignment it finishes, the client's name through
+  `person.get`). A coach then reads the assignments they made (`assignedBy`), as well as those
+  about the people they look after (decided by the coordinator, shown to the owner without
+  objection, 2026-12-01). Nothing else is widened: other assignments stay out of a coach's sight;
+  class and course programs stay invisible and refused; the bank is added to, never changed.
