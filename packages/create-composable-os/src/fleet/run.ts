@@ -67,6 +67,7 @@ import {
   packCatalogue,
   pauseClient,
   REACHABLE_WAIT_MS,
+  releaseCarries,
   removeClient,
   removeSecret,
   resumeClient,
@@ -540,6 +541,7 @@ async function fleetUpgrade(flags: Flags, deps: Deps): Promise<number> {
       to,
       migrations: bundleMigrations(target.bundle),
       supportedContracts: target.bundle.manifest.extensionContract.supported,
+      carries: releaseCarries(target.bundle.clientFiles),
       upload: async () => {
         await deployWorkers({
           api: s.api,

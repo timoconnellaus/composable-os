@@ -96,11 +96,31 @@ export const studio = defineProduct({
 - **`packs`** (the product's) names the packs it runs; the menu answers for each. **`leaves`**
   names what they offer that is reached only by links and search.
 - **`recordTabs`** orders and labels the tab keys core and packs name on a record page (U26).
+- **`retired`** names the packs the product once listed and has dropped (stage 81 step 4). Every
+  client that has one installed keeps it, updated by each release, until an operator uninstalls
+  it; no client is given it anew, and its admin is not offered it.
+
+## Changing a product's packs
+
+A change to a product is one change in code, and the next release carries it to every client of
+it: each client's host derives its packs from the product at every request and installs a pack the
+product gains at that client's next request, as it installs a new release's packs.
+
+- **Adding a pack:** list it in `packs`, place what it offers in the menu, and add it to the
+  product's line in `products/released.json`, the record of every pack each product has listed.
+- **Dropping a pack:** move it from `packs` to `retired`. A pack that is in `released.json` and in
+  neither list fails the check: dropped silently, it would stay installed and no longer be updated
+  in every client that has it. `released.json` is only ever added to.
+- `cos fleet upgrade` refuses, before anything changes, a release that does not carry a client's
+  product or one of its additions.
 
 **The check** (`checkProduct`, run by the package's tests over every pack the release carries)
 fails when:
 - something named does not exist;
 - the menu names a pack the product does not list, or a listed pack's requirements are not listed;
+- a retired pack is not carried, is still listed, or requires a pack neither listed nor retired;
+- a pack in `products/released.json` is neither listed nor retired, or a listed or retired pack is
+  not in it (`checkHistory`);
 - something is held twice (U2);
 - a role is unknown;
 - a record page's tabs share a label;

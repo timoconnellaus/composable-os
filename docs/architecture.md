@@ -466,8 +466,15 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   guide](guides/presets.md) says how one is written and chosen. `checkProduct` holds a product to
   every pack the release carries: its menu names only packs it lists, every listed pack's
   requirements are listed, and every screen and list of a listed pack is held or left to search,
-  so a pack that adds a screen fails CI until each product listing it says where it goes. The
-  package's tests run it. A client runs a product by the client setting `COS_PRODUCT` (stage 81
+  so a pack that adds a screen fails CI until each product listing it says where it goes. A
+  pack a product drops moves to its `retired` (stage 81 step 4): the client's environment carries
+  them as `COS_RETIRED_PACKS` (`clientRetiredPacks`, never a registry row), cos-runner's shipped
+  list marks each `retired`, and the boot's install updates one where the client has it and
+  installs it nowhere else (outcome `retired`; `extension.list` never offers it).
+  `checkHistory` holds each product to `products/released.json`, every pack it has listed, so
+  no pack leaves unmarked. A release's client kit carries `products.json` (each product's packs
+  and retired packs), and `cos fleet upgrade` refuses, before it pauses anyone, a release that
+  lacks a client's product or one of its additions. The package's tests run it. A client runs a product by the client setting `COS_PRODUCT` (stage 81
   step 3; `currentProduct` in core reads it per request).
 - **`places.mine`** (stage 79 step 5; `packages/core/src/operations/places.ts`, the arranging in
   `packages/core/src/places.ts`): the caller's menu, the one answer the sidebar, a place's tab

@@ -23,7 +23,14 @@ import {
 import { buildClientEnvironment, withoutFleetOrigins } from "../src/client-environment-build.ts";
 import { bindingProof, PROOF } from "../src/client-proofs.ts";
 import { CORE_SCHEMA_VERSION } from "../src/migrate.ts";
-import { type ClientId, type ClientRecord, readRegistry } from "../src/registry.ts";
+import {
+  type ClientId,
+  type ClientRecord,
+  clientPacks,
+  clientRetiredPacks,
+  type ProductLookup,
+  readRegistry,
+} from "../src/registry.ts";
 import {
   emptyRegistry,
   insertClient,
@@ -264,6 +271,38 @@ describe("buildClientEnvironment", () => {
     expect(built(gymA, { COS_PACKS: "ticketing" }).COS_PACKS).toBe("ticketing");
     // A product the release does not have gives no packs from it.
     expect(built(gymA, { COS_PRODUCT: "salon" }).COS_PACKS).toBe("");
+  });
+
+  it("follows a product that gains a pack and one that drops one (stage 81 step 4)", () => {
+    // Two releases of one product, as code: the second gains Offers and drops Leads (retired).
+    const first: ProductLookup = (id) => (id === "crm" ? { packs: ["deals", "leads"] } : null);
+    const next: ProductLookup = (id) =>
+      id === "crm" ? { packs: ["deals", "memberships", "offers"], retired: ["leads"] } : null;
+    // Every client of it, whatever it adds, has the pack it gains at the next release.
+    for (const additions of [undefined, "ticketing"]) {
+      expect(clientPacks("crm", additions, first)).toEqual(
+        ["deals", "leads", additions].filter(Boolean),
+      );
+      expect(clientPacks("crm", additions, next)).toEqual(
+        ["deals", "memberships", "offers", additions].filter(Boolean),
+      );
+      // The dropped pack is retired for it: kept updated where installed.
+      expect(clientRetiredPacks("crm", additions, next)).toEqual(["leads"]);
+    }
+    // A client that adds the dropped pack keeps it as an addition, not retired.
+    expect(clientPacks("crm", "leads", next)).toEqual(["deals", "memberships", "offers", "leads"]);
+    expect(clientRetiredPacks("crm", "leads", next)).toEqual([]);
+    // A client not yet given a product has none retired.
+    expect(clientRetiredPacks(undefined, undefined, next)).toEqual([]);
+  });
+
+  it("never takes a client's retired packs from a registry row (stage 81 step 4)", () => {
+    const built = buildClientEnvironment(manyClientEnv(), {
+      client: gymA,
+      settings: { COS_PRODUCT: "gym", COS_RETIRED_PACKS: "deals" },
+    }) as unknown as Record<string, unknown>;
+    // The gym retires nothing, so the row is dropped rather than read.
+    expect("COS_RETIRED_PACKS" in built).toBe(false);
   });
 
   it("never carries another client's own setting, even one the deployment has", () => {

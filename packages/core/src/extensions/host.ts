@@ -127,6 +127,11 @@ export interface ShippedExtension {
    * (`extension.install { shipped: true }`), and from then on releases upgrade it like any other.
    */
   optional?: boolean;
+  /**
+   * A pack the client's product dropped (stage 81 step 4, ADR 1002): updated by each release where
+   * the client has it installed, never installed anew, by the boot or by an admin.
+   */
+  retired?: boolean;
   /** For the Available list before it is installed (package.json `composableOs`). */
   label?: string;
   description?: string;
