@@ -37,7 +37,9 @@ test("an admin builds, publishes and goes back", async ({ page }) => {
   await expect(page.getByText(`${name} · `)).toBeVisible();
 
   // History goes back: a draft of the reverse, shown in the dialog, then published.
-  await open(page, "/build");
+  // Build renders in the browser only (`ssr: false`): wait for the page, not for hydration.
+  await page.goto("/build");
+  await expect(page.getByTestId("build-page")).toBeVisible();
   await page.getByRole("button", { name: "History" }).click();
   await page
     .getByTestId("build-history")
