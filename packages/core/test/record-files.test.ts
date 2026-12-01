@@ -8,7 +8,6 @@
 import { env } from "cloudflare:workers";
 import { RECORD_FILES_PER_NOTE } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
-import { packRoleReaches } from "../src/pack-roles.ts";
 import {
   type ActingUser,
   type Actor,
@@ -21,6 +20,7 @@ import {
   type MediaStore,
   purgeRecordFiles,
 } from "../src/index.ts";
+import { packRoleReaches } from "../src/pack-roles.ts";
 import { outside, PUBLIC } from "./customer-fixtures.ts";
 import { GPS_JPEG, GPS_PNG, GPS_WEBP } from "./fixtures/record-files/photos.ts";
 import { context, createUser, db, refusal, unique } from "./helpers.ts";
@@ -157,7 +157,20 @@ describe("what a file may be (criterion 9)", () => {
 
   it("refuses SVG, HTML named .jpg, HEIC, GIF, an empty file and a broken picture", async () => {
     const heic = new Uint8Array([
-      0, 0, 0, 0x18, ...text("ftypheic"), 0, 0, 0, 0, ...text("mif1heic"), 0, 0, 0, 0,
+      0,
+      0,
+      0,
+      0x18,
+      ...text("ftypheic"),
+      0,
+      0,
+      0,
+      0,
+      ...text("mif1heic"),
+      0,
+      0,
+      0,
+      0,
     ]);
     for (const [what, bytes, reason] of [
       [
@@ -169,7 +182,11 @@ describe("what a file may be (criterion 9)", () => {
       ["a HEIC photo", heic, "type"],
       ["a GIF", text("GIF89a\x01\x00\x01\x00\x00\x00\x00;"), "type"],
       ["an empty file", new Uint8Array(), "empty"],
-      ["a JPEG header and nothing of a picture", new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1]), "type"],
+      [
+        "a JPEG header and nothing of a picture",
+        new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1]),
+        "type",
+      ],
       ["a PDF header with no end", text("%PDF-1.4\n<script>"), "type"],
     ] as const) {
       const refused = await refusal(upload(author, bytes, { name: "photo.jpg" }));
@@ -290,7 +307,12 @@ describe("an upload waits for its note", () => {
       await refusal(
         invoke(
           "activity.log",
-          { type: "note", body: "x", links: [{ object: "person", id: person }], files: [staged.id] },
+          {
+            type: "note",
+            body: "x",
+            links: [{ object: "person", id: person }],
+            files: [staged.id],
+          },
           as(author),
         ),
       ),
@@ -330,7 +352,9 @@ describe("an upload waits for its note", () => {
     const key = `${FILES_PREFIX}${staged.id}`;
     expect(await bucket.head(key)).not.toBeNull();
     await purgeRecordFiles(db.query, new Date());
-    expect(await env.DB.prepare("SELECT id FROM core_record_file WHERE id = ?").bind(staged.id).first()).not.toBeNull();
+    expect(
+      await env.DB.prepare("SELECT id FROM core_record_file WHERE id = ?").bind(staged.id).first(),
+    ).not.toBeNull();
     await purgeRecordFiles(db.query, new Date(Date.now() + 25 * 3_600_000));
     expect(
       await env.DB.prepare("SELECT id FROM core_record_file WHERE id = ?").bind(staged.id).first(),
@@ -352,7 +376,14 @@ describe("an upload waits for its note", () => {
       await env.DB.prepare(
         "INSERT INTO core_record_file (id, key, name, type, bytes, sha256, uploaded_by, created_at) VALUES (?, ?, 'x', 'application/pdf', ?, ?, ?, ?)",
       )
-        .bind(filler, `files/${filler}`, 1024 * 1024 * 1024 - 100, "0".repeat(64), admin.id, new Date().toISOString())
+        .bind(
+          filler,
+          `files/${filler}`,
+          1024 * 1024 * 1024 - 100,
+          "0".repeat(64),
+          admin.id,
+          new Date().toISOString(),
+        )
         .run();
       expect(await refusal(upload(author, jpeg()))).toMatchObject({
         details: { reason: "storage_full" },
@@ -394,7 +425,9 @@ describe("limits", () => {
 
   it("the storage cap refuses an upload past it, and tells admins as it fills", async () => {
     await invoke("file.storage.setCap", { capBytes: 1024 * 1024 * 1024 }, as(admin));
-    expect((await refusal(invoke("file.storage.setCap", { capBytes: 2 ** 31 }, as(member)))).code).toBe("forbidden");
+    expect(
+      (await refusal(invoke("file.storage.setCap", { capBytes: 2 ** 31 }, as(member)))).code,
+    ).toBe("forbidden");
     const usage = await invoke("file.storage.get", {}, as(admin));
     expect(usage.capBytes).toBe(1024 * 1024 * 1024);
     const filler = `fil_${unique("filler")}`;
@@ -415,9 +448,9 @@ describe("limits", () => {
         .first<{ title: string; body: string }>();
       expect(notice?.title).toBe("File storage is nearly full");
       // Past it: refused before the bytes are read and after.
-      expect(
-        await refusal(invoke("file.checkUpload", { bytes: 5000 }, as(author))),
-      ).toMatchObject({ details: { reason: "storage_full" } });
+      expect(await refusal(invoke("file.checkUpload", { bytes: 5000 }, as(author)))).toMatchObject({
+        details: { reason: "storage_full" },
+      });
       expect(await refusal(upload(author, jpeg()))).toMatchObject({
         details: { reason: "storage_full" },
       });
@@ -468,7 +501,8 @@ describe("who is served a file (criterion 10)", () => {
     const { note, files } = await noteWith(author, "sensitive", [pdf()]);
     const id = files[0] as string;
     for (const user of [author, admin, keeper]) expect(await serve(user, id)).toMatchObject({ id });
-    for (const user of [carer, member]) expect((await refusal(serve(user, id))).code).toBe("not_found");
+    for (const user of [carer, member])
+      expect((await refusal(serve(user, id))).code).toBe("not_found");
     const listed = await invoke(
       "activity.listForRecord",
       { object: "person", recordId: person, limit: 100 },
@@ -553,7 +587,9 @@ describe("the file route", () => {
     expect(picture.headers.get("content-disposition")).toMatch(/^inline; filename="photo\.jpg"/);
     const doc = await route(author, `/api/v1/files/${files[1]}`);
     expect(doc.headers.get("content-type")).toBe("application/pdf");
-    expect(doc.headers.get("content-disposition")).toMatch(/^attachment; filename="photo\.jpg\.pdf"/);
+    expect(doc.headers.get("content-disposition")).toMatch(
+      /^attachment; filename="photo\.jpg\.pdf"/,
+    );
     await doc.arrayBuffer();
     await picture.arrayBuffer();
   });
@@ -569,7 +605,11 @@ describe("the file route", () => {
       route(author, "/api/v1/files", { method: "POST", body: jpeg() }),
     ]);
     const seen = await Promise.all(
-      answers.map(async (r) => ({ status: r.status, body: await r.text(), csp: r.headers.get("cache-control") })),
+      answers.map(async (r) => ({
+        status: r.status,
+        body: await r.text(),
+        csp: r.headers.get("cache-control"),
+      })),
     );
     for (const answer of seen) expect(answer).toEqual(seen[0]);
     expect(seen[0]?.status).toBe(404);
@@ -597,7 +637,9 @@ describe("the file route", () => {
         duplex: "half",
       } as RequestInit);
     expect((await post("name=a.jpg", { origin: "https://evil.test" })).status).toBe(403);
-    expect((await post("name=a.jpg", { "content-length": String(21 * 1024 * 1024) })).status).toBe(413);
+    expect((await post("name=a.jpg", { "content-length": String(21 * 1024 * 1024) })).status).toBe(
+      413,
+    );
     const { note } = await noteWith(admin, "staff");
     expect((await post(`name=a.jpg&note=${note}`, { "content-length": "100" })).status).toBe(403);
     expect(read).toBe(false);
@@ -627,7 +669,12 @@ describe("the audit log (criterion 17)", () => {
     const stored = await upload(author, pdf(), { name });
     await invoke(
       "activity.log",
-      { type: "note", kindId: photoKind, links: [{ object: "person", id: person }], files: [stored.id] },
+      {
+        type: "note",
+        kindId: photoKind,
+        links: [{ object: "person", id: person }],
+        files: [stored.id],
+      },
       as(author),
     );
     await serve(author, stored.id);
@@ -679,7 +726,9 @@ describe("deleting, the Trash, erase and merge", () => {
       } as never),
     );
     for (const id of files) {
-      expect(await env.DB.prepare("SELECT id FROM core_record_file WHERE id = ?").bind(id).first()).toBeNull();
+      expect(
+        await env.DB.prepare("SELECT id FROM core_record_file WHERE id = ?").bind(id).first(),
+      ).toBeNull();
     }
     await drainAllBlobDeletions(db.query, blobs);
     for (const id of files) expect(await bucket.head(`${FILES_PREFIX}${id}`)).toBeNull();
@@ -710,7 +759,9 @@ describe("deleting, the Trash, erase and merge", () => {
     await invoke("person.erase", { id: p }, as(admin));
     for (const id of [...own.files, sharedUpload.id]) {
       expect((await refusal(serve(admin, id))).code).toBe("not_found");
-      expect(await env.DB.prepare("SELECT id FROM core_record_file WHERE id = ?").bind(id).first()).toBeNull();
+      expect(
+        await env.DB.prepare("SELECT id FROM core_record_file WHERE id = ?").bind(id).first(),
+      ).toBeNull();
     }
     expect((await invoke("activity.get", { id: shared.id }, as(admin))).files).toBeUndefined();
     await drainAllBlobDeletions(db.query, blobs);
@@ -794,7 +845,8 @@ describe("bounded reads and purges (criterion 20)", () => {
           ).bind(id, `files/${id}`, "0".repeat(64), admin.id, old),
         );
       }
-      for (let i = 0; i < statements.length; i += 100) await env.DB.batch(statements.slice(i, i + 100));
+      for (let i = 0; i < statements.length; i += 100)
+        await env.DB.batch(statements.slice(i, i + 100));
     };
     await purgeRecordFiles(db.query);
     await stage(3);
