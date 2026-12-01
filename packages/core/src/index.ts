@@ -334,8 +334,14 @@ export {
 } from "./pipeline.ts";
 export { NEUTRAL_PLACE_ICONS } from "./places.ts";
 export * from "./practitioners/accounts.ts";
-export { currentProduct, PRESET_VAR, presetIdOf, setDeployedPreset } from "./preset.ts";
 export * from "./principals.ts";
+export {
+  currentProduct,
+  PRESET_VAR,
+  PRODUCT_VAR,
+  productIdOf,
+  setDeployedProduct,
+} from "./product.ts";
 export * from "./public-limits.ts";
 export { runTrashPurge, type TrashPurgeOptions } from "./purge.ts";
 export * from "./rate-limit.ts";

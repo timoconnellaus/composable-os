@@ -1106,6 +1106,9 @@ importers:
       '@composable-os/product':
         specifier: workspace:*
         version: link:../product
+      '@composable-os/products':
+        specifier: workspace:*
+        version: link:../../products
       '@composable-os/release':
         specifier: workspace:*
         version: link:../release

@@ -3,6 +3,7 @@
 // database and settings, is frozen, and has no data property or getter that leads to the
 // registry, to every client's databases or to the real `env`.
 import { env } from "cloudflare:workers";
+import { productById } from "@composable-os/products";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { ClientDb } from "../src/client-db.ts";
 import type { ClientDbQueryService } from "../src/client-db-service.ts";
@@ -104,6 +105,8 @@ const gymA: ClientRecord = {
   secretGeneration: "0123456789abcdef0123456789abcdef",
   imported: false,
 };
+
+const gymB: ClientRecord = { ...gymA, id: "gym-b" as ClientId };
 
 /** The environment of a served admission, or a failure naming why it was refused. */
 function served<E>(admission: { served: true; env: E } | { served: false; refused: string }): E {
@@ -240,6 +243,27 @@ describe("buildClientEnvironment", () => {
     expect(packs({})).toBe("");
     expect(packs({ COS_PACKS: "" })).toBe("");
     expect(packs({ COS_PACKS: "ticketing" })).toBe("ticketing");
+  });
+
+  it("derives a client's packs from its product and additions (stage 81 step 3): gym, and gym with Offers", () => {
+    const env = manyClientEnv();
+    const built = (client: ClientRecord, settings: Record<string, string>) =>
+      buildClientEnvironment(env, { client, settings }) as unknown as Record<string, unknown>;
+    const gym = built(gymA, { COS_PRODUCT: "gym" });
+    const gymWithOffers = built(gymB, { COS_PRODUCT: "gym", COS_ADDITIONS: "offers" });
+    const gymPacks = productById("gym")?.packs ?? [];
+    expect(gymPacks.length).toBe(12);
+    // The same product, the same packs; the addition only adds.
+    expect(String(gym.COS_PACKS).split(",")).toEqual(gymPacks);
+    expect(String(gymWithOffers.COS_PACKS).split(",")).toEqual([...gymPacks, "offers"]);
+    expect(gym.COS_PRODUCT).toBe("gym");
+    expect(gymWithOffers.COS_PRODUCT).toBe("gym");
+    // A packs row by hand never widens a client with a product: its packs are derived.
+    expect(built(gymA, { COS_PRODUCT: "gym", COS_PACKS: "deals" }).COS_PACKS).toBe(gym.COS_PACKS);
+    // A client not yet given a product keeps its old row until it is moved (step 5).
+    expect(built(gymA, { COS_PACKS: "ticketing" }).COS_PACKS).toBe("ticketing");
+    // A product the release does not have gives no packs from it.
+    expect(built(gymA, { COS_PRODUCT: "salon" }).COS_PACKS).toBe("");
   });
 
   it("never carries another client's own setting, even one the deployment has", () => {

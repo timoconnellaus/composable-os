@@ -1603,7 +1603,7 @@ test("a fetch that threw is described by its name, message, cause and time, neve
 });
 
 /** An export folder as cos writes one, with one file. */
-function exportDir(counts, file = new Uint8Array([9, 9]), packs = "deals,leads") {
+function exportDir(counts, file = new Uint8Array([9, 9]), product = "crm") {
   const dir = mkdtempSync(join(tmpdir(), "s66s7-exp-"));
   mkdirSync(join(dir, "database"));
   mkdirSync(join(dir, "files", "media"), { recursive: true });
@@ -1616,7 +1616,7 @@ function exportDir(counts, file = new Uint8Array([9, 9]), packs = "deals,leads")
     JSON.stringify({
       database: { parts: [{ path: "database/000000.json", sha256: sha(part) }], counts },
       files: [{ key: "media/probe.png", sha256: sha(new Uint8Array([9, 9])) }],
-      ...(packs === null ? {} : { packs }),
+      ...(product === null ? {} : { product, packs: "deals,leads,lifecycle" }),
     }),
   );
   return dir;
@@ -1635,11 +1635,11 @@ test("an export's hashes are recomputed from its bytes, and an empty one is no p
   });
   await assert.rejects(step("export").run(ctx(exportDir({}), exportDir({}))), /counts no rows/);
   await assert.rejects(step("export").run(ctx(good, damaged)), /differs/);
-  // The packs: the ones the client was given, and the same after the import (re-review of #553).
-  const none = exportDir({ core_settings: 3 }, undefined, "");
-  await assert.rejects(step("export").run(ctx(good, none)), /packs: COS_PACKS=deals,leads, then/);
+  // The product: the one the client runs, and the same after the import (stage 81 step 3).
+  const other = exportDir({ core_settings: 3 }, undefined, "gym");
+  await assert.rejects(step("export").run(ctx(good, other)), /product: crm, then gym/);
   const older = exportDir({ core_settings: 3 }, undefined, null);
-  await assert.rejects(step("export").run(ctx(older, older)), /carries COS_PACKS=undefined/);
+  await assert.rejects(step("export").run(ctx(older, older)), /carries the product undefined/);
   const partial = await step("export").run(ctx(good, exportDir({ core_settings: 3 })));
   assert.equal(partial.status, "partial");
 });
@@ -1716,12 +1716,10 @@ test("what a failure needed, said plainly; secrets cut out; cos's list and expor
     "core_settings: 3 rows, then 2",
     "file media/x not imported as it was",
   ]);
-  // The packs go with an export and must come in with the import (re-review of #553).
-  const given = { ...a, packs: "deals,leads" };
+  // The product goes with an export and must come in with the import (stage 81 step 3).
+  const given = { ...a, product: "crm" };
   assert.deepEqual(compareExports(given, given), []);
-  assert.deepEqual(compareExports(given, { ...a, packs: "" }), [
-    "packs: COS_PACKS=deals,leads, then ",
-  ]);
+  assert.deepEqual(compareExports(given, { ...a, product: "gym" }), ["product: crm, then gym"]);
 });
 
 test("each client's first admin is named at add with only its token's hash: no line the run logs holds the token (stage 66 step 9, S1)", async () => {
@@ -1822,7 +1820,7 @@ test("each client's first admin is named at add with only its token's hash: no l
 // --- staging run 46034389470: steps 6 and 8 ----------------------------------------------------
 
 /** An export folder whose one part holds these statements (counts by table, as cos writes them). */
-function exportWithRows(statements, packs = "deals,leads") {
+function exportWithRows(statements, packs = "deals,leads,lifecycle", product = "crm") {
   const dir = mkdtempSync(join(tmpdir(), "s66-rows-"));
   mkdirSync(join(dir, "database"));
   const part = JSON.stringify({ statements });
@@ -1839,6 +1837,7 @@ function exportWithRows(statements, packs = "deals,leads") {
       database: { parts: [{ path: "database/000000.json", sha256: sha(part) }], counts },
       files: [],
       packs,
+      product,
     }),
   );
   return dir;

@@ -160,19 +160,23 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
   for a client leaving to its own account. Each records its progress in `registry_operations`.
   For a client's first day (stage 66 step 9, ADR 0618 "The first client's day one"): `cos client
   setting` changes a fixed list of a running client's settings over the registry alone (each value
-  checked; `COS_PACKS` only wider, the host installing a new pack at the next request); `cos
+  checked; `COS_ADDITIONS` only wider, the host installing a new pack at the next request); `cos
   client add --admin` and `cos client first-admin` name the client's first admin, whose setup link
   (`/sign-in#first-admin=<token>`, the token made offline by the owner, `cos client
   first-admin-token`, and only its SHA-256 given to the registry command and kept in
   `COS_FIRST_ADMIN`) is the only way its first account is made on a host
   of many clients (Better Auth's user-create hook); `cos fleet install --stream-…` keeps the
   operator's Stream account with the deployment (ids in its state, token and key the app
-  Worker's secrets, kept by every upgrade); `--label` sets
-  the client's `COS_PRODUCT_LABEL`, which `productName` reads from the client scope the code runs
-  in, so the client's screens and mail name its product. A client's `COS_PRESET` (stage 79 step
-  4) is carried on its scope the same way and read by `currentProduct` (packages/core/src/preset.ts):
-  each client's menu follows its own preset; a single-client deployment's follows its
-  `COS_PRESET` var, else its product's `preset`.
+  Worker's secrets, kept by every upgrade); `--name` sets
+  the client's `COS_CLIENT_NAME` (was `COS_PRODUCT_LABEL`, migration 1590), which `productName`
+  reads from the client scope the code runs in, so the client's screens and mail name it. A
+  client's product (`COS_PRODUCT`, stage 81 step 3; required at `cos client add --product`) is
+  carried on its scope the same way and read by `currentProduct` (packages/core/src/product.ts):
+  each client's menu follows its own product, and its environment derives `COS_PACKS` from the
+  product's packs and its `COS_ADDITIONS` (`clientPacks`, packages/db/src/registry.ts). A client
+  added before stage 81 keeps its `COS_PACKS` and `COS_PRESET` rows until step 5 moves it; a
+  single-client deployment's menu follows its `COS_PRODUCT` var (`COS_PRESET` still read), else
+  its product's `preset`.
   A fleet is installed as the **hosted product** (`hosts/composable/host.ts`, the owner's
   decision of 2026-11-27), not the CRM: `cos fleet install --host composable` takes that
   product's bundle (`composable-os-composable-<version>.tar.gz`) from a published, attested
@@ -463,8 +467,8 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   every pack the release carries: its menu names only packs it lists, every listed pack's
   requirements are listed, and every screen and list of a listed pack is held or left to search,
   so a pack that adds a screen fails CI until each product listing it says where it goes. The
-  package's tests run it. A client picks its product with the client setting `COS_PRESET` (stage
-  79 step 4, until stage 81 step 3; `currentProduct` in core reads it per request).
+  package's tests run it. A client runs a product by the client setting `COS_PRODUCT` (stage 81
+  step 3; `currentProduct` in core reads it per request).
 - **`places.mine`** (stage 79 step 5; `packages/core/src/operations/places.ts`, the arranging in
   `packages/core/src/places.ts`): the caller's menu, the one answer the sidebar, a place's tab
   strip, search, Settings → Your business and the fixed-role shell render. Places in the preset's
@@ -3562,7 +3566,7 @@ As built so far (stage 24; ADRs [0420](adr/0420-packs-as-packages-as-built.md),
   extensions in BLOBS pinned by `COS_ORG_EXTENSIONS` (installed by the runner as shipped, with
   no approval); then the built web app with its one binding. A first install names the host
   for the client's product through the deployment state's name maps and sets its label
-  (`COS_PRODUCT_LABEL`), with the verified release unchanged (ADR 0422 amended, issue #155).
+  (`COS_CLIENT_NAME`, and `COS_PRODUCT_LABEL` for older releases), with the verified release unchanged (ADR 0422 amended, issue #155).
   It checks the product's packs against the release's `packs.json` only, sets
   `CUSTOMER_AUTH_URL` to the web app's origin and makes `CUSTOMER_AUTH_SECRET` once, and installs
   the gatekeepers `product.ts` names with their settings

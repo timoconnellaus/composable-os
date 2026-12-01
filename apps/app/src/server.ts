@@ -9,9 +9,9 @@
 // adjudicator.
 
 import { provideStaffCodes } from "@composable-os/auth";
-import { setDeployedPreset, setVideoHost, setVideoHostResolver } from "@composable-os/core";
+import { setDeployedProduct, setVideoHost, setVideoHostResolver } from "@composable-os/core";
 import { servesManyClients } from "@composable-os/db/client-entries";
-import { PRODUCT_LABEL_VAR, setProductLabel } from "@composable-os/product";
+import { clientNameOf, setProductLabel } from "@composable-os/product";
 import handler from "@tanstack/react-start/server-entry";
 import { type AppParts, hostFetch, hostQueue, hostScheduled } from "./server/entry.ts";
 import { staffCodesFor } from "./server/host-mail.ts";
@@ -22,13 +22,11 @@ import { deploymentEnv } from "./server/request-env.ts";
 
 // A client product's label (issue #155): a deploy-time var, read once per isolate, which every
 // surface that shows the product's name uses. Unset: the build's own name.
-setProductLabel(
-  (deploymentEnv as unknown as Record<string, string | undefined>)[PRODUCT_LABEL_VAR],
-);
+setProductLabel(clientNameOf(deploymentEnv));
 
 // The deployment's preset (stage 79 step 4): a single client's menu; a many-client host reads each
 // client's from its scope instead.
-setDeployedPreset(deploymentEnv);
+setDeployedProduct(deploymentEnv);
 
 // Videos in Cloudflare Stream (stage 42, ADR 0475): the account, its token and signing key are
 // this Worker's own vars and secrets, read once per isolate.

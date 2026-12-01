@@ -54,8 +54,8 @@ The operations API inside extension code is the platform's, not the CRM's: `code
 The neutral product a host of many clients is installed as, defined in
 `hosts/composable/host.ts`: id `composable`, label "Composable OS", so its deployment is
 `composable-app`, `composable-runner`, `composable-client-db` and so on. It offers every built pack;
-each client has exactly the ones its `COS_PACKS` setting lists, which `cos client add` requires
-(none without one, never the whole catalogue). Every client sees the label "Composable OS" today:
+each client has its product's packs and its additions (`COS_PRODUCT`, which `cos client add`
+requires, and `COS_ADDITIONS`; stage 81), never the whole catalogue. Every client sees the label "Composable OS" today:
 the label is one for the whole host until a client's own is held in the registry (PR #552). The
 app's screens, the host's mail, its errors and its dashboards' descriptions do not say "CRM"; the
 model-facing instructions still do (docs/deploying.md lists them). A release carries its bundle
@@ -1451,8 +1451,9 @@ _Avoid_: owner (a person on a record), first user (an installed pack's principal
 
 A deploy-time setting held in the registry for one client by its env name (`CLIENT_SETTINGS`): set
 at `cos client add`, and on a running client only the few `cos client setting` changes, each
-checked (packs only ever wider). The client's **label** (`COS_PRODUCT_LABEL`) is one: the name its
-screens and mail give the product.
+checked (additions only ever wider). The client's **name** (`COS_CLIENT_NAME`, which was
+`COS_PRODUCT_LABEL`) is one: the name its screens and mail give the product. Its packs are not one:
+the client's environment derives `COS_PACKS` from `COS_PRODUCT` and `COS_ADDITIONS`.
 
 ### Client's environment
 
@@ -1661,7 +1662,7 @@ The menu of one kind of business, in code (ADR 1000, stage 79 step 3): its place
 each holds, which role sees which, and the order and labels of a record page's tabs. Since stage 81
 step 2 (ADR 1002) it is a **product**'s `menu` (`products/<id>/product.ts`, `@composable-os/products`):
 named for a kind of business (`gym`, `crm`), never for a client, checked at build against every
-pack the release carries, and picked per client by the client setting `COS_PRESET` until step 3.
+pack the release carries, and picked per client by its product (`COS_PRODUCT`, step 3).
 Nothing of it is stored per client, its words included (the owner, 2026-12-01).
 _Avoid_: template, theme, layout, menu configuration
 

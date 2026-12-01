@@ -6,7 +6,7 @@
 // It is exported as `@composable-os/db/registry` and never from `@composable-os/db`, and nothing
 // in packages/core imports it (packages/core/test/registry-unreachable.test.ts): no operation,
 // extension, tool or assistant reaches the registry.
-import { PRODUCT_IDS } from "@composable-os/products";
+import { PRODUCT_IDS, productById } from "@composable-os/products";
 import { CORE_SCHEMA_VERSION } from "./migrate.ts";
 
 /** The registry's own bookkeeping table for its migrations (`applyMigrations(..., { table })`). */
@@ -308,8 +308,10 @@ export const CLIENT_SETTINGS: Readonly<Record<string, { absent: SettingAbsent; w
   APPROVAL_EXPIRY_DAYS: { absent: "inherit", what: "days before a pending action expires" },
   IDENTITY_PROVIDER: { absent: "inherit", what: "the identity provider" },
   AUTH_ALLOW_SIGNUP: { absent: "inherit", what: "whether staff may sign up" },
-  // A client has exactly the packs it is given (review of #553): with none, none, never the
-  // deployment's `"*"` (every pack its product offers, some installed at boot).
+  // A client's packs (review of #553): derived since stage 81 step 3 (ADR 1002) from its product
+  // and its additions (`clientPacks`), so a client's environment names exactly its product's
+  // packs and what it adds. A row is still read for a client not yet given a product (step 5
+  // moves it), and with neither: none, never the deployment's `"*"`.
   COS_PACKS: { absent: "blank", what: "the packs the client has, of those its release carries" },
   COS_ORG_EXTENSIONS: { absent: "empty", what: "the hash of the client's own extensions" },
   AI_MODEL_ROLES: { absent: "inherit", what: "the model roles" },
@@ -318,16 +320,19 @@ export const CLIENT_SETTINGS: Readonly<Record<string, { absent: SettingAbsent; w
   // An address that is not a hostname (stage 66 step 6, ADR 0616): the client's own native app's
   // sign-in redirects (`<scheme>://staff-sign-in`), never another client's.
   NATIVE_REDIRECT_URIS: { absent: "empty", what: "the client's native app's sign-in redirects" },
-  // The client's own name for the product (stage 66 step 9, ADR 0618 "The first client's day
-  // one"): its staff screens and its mail say it; none, the deployment's label.
-  COS_PRODUCT_LABEL: {
-    absent: "inherit",
-    what: "the product's name as the client's people read it",
-  },
-  // The client's preset (stage 79 step 4, ADR 1000): the menu of its kind of business (`gym`).
-  // None, the deployment's; a host of many clients sets none, so a client without one has no
-  // preset and a menu built from the packs' suggestions.
-  COS_PRESET: { absent: "inherit", what: "the preset its menu follows" },
+  // The client's own name (stage 66 step 9, ADR 0618 "The first client's day one"; renamed from
+  // COS_PRODUCT_LABEL by stage 81 step 3): its staff screens and its mail say it; none, the
+  // deployment's.
+  COS_CLIENT_NAME: { absent: "inherit", what: "the client's own name, as its people read it" },
+  // The client's product (stage 81 step 3, ADR 1002): what its kind of business runs (`gym`), its
+  // packs and its menu. None on a host of many clients means none: the deployment sets none.
+  COS_PRODUCT: { absent: "inherit", what: "the product the client runs" },
+  // What the client adds to its product (stage 81 step 3, ADR 1002): packs, comma-separated. They
+  // only add: no setting takes anything of the product away.
+  COS_ADDITIONS: { absent: "empty", what: "the packs the client adds to its product" },
+  // The client's preset (stage 79 step 4): read for a client not yet given a product (step 5
+  // moves it to COS_PRODUCT); the operator no longer writes it.
+  COS_PRESET: { absent: "inherit", what: "the preset its menu follows (before its product)" },
   // Who may make the client's first account, and the hash of the one setup link that lets them
   // (`firstAdminValue`): written only by `cos client add --admin` and `cos client first-admin`.
   COS_FIRST_ADMIN: { absent: "empty", what: "the first admin's address and setup link's hash" },
@@ -425,17 +430,13 @@ export const OPERATOR_SETTINGS: Readonly<
     }
   >
 > = {
-  COS_PACKS: {
-    what: "the packs the client has, an explicit comma-separated list of pack ids, only ever wider",
+  COS_ADDITIONS: {
+    what: "the packs the client adds to its product, a comma-separated list of pack ids, only ever wider",
     check: (value) => {
-      // Always an explicit list: "*" (the release product's packs) is never a client's, and ""
-      // is none (stage 66: every fleet client's packs are named).
-      if (value.trim() === "*")
-        return "* is the product's whole catalogue, never a client's: list its packs";
       if (value.trim() === "") return null;
       const ids = value.split(",").map((v) => v.trim());
       if (ids.some((id) => !PACK_ID.test(id))) {
-        return "an explicit comma-separated list of pack ids (ticketing,content), or empty for none";
+        return "a comma-separated list of pack ids (offers,leads), or empty for none";
       }
       if (new Set(ids).size !== ids.length) return "a pack is named twice";
       return null;
@@ -505,12 +506,12 @@ export const OPERATOR_SETTINGS: Readonly<
     check: (value) =>
       /^\d{1,2}$/.test(value) && Number(value) >= 1 && Number(value) <= 90 ? null : "1 to 90",
   },
-  COS_PRODUCT_LABEL: {
-    what: "the product's name as the client's people read it (its mail and staff screens)",
+  COS_CLIENT_NAME: {
+    what: "the client's own name as its people read it (its mail and staff screens)",
     check: labelProblem,
   },
-  COS_PRESET: {
-    what: "the preset its menu follows: the kind of business it is",
+  COS_PRODUCT: {
+    what: "the product the client runs: its kind of business, its packs and its menu",
     check: (value) =>
       PRODUCT_IDS.includes(value)
         ? null
@@ -538,7 +539,29 @@ export const NOT_OPERATOR_SETTINGS: Readonly<Record<string, string>> = {
   AI_PROVIDERS:
     "AI on a fleet is the fleet's, for every client (cos fleet install --ai on, --model-roles; ADR 1003): per-client AI waits for usage",
   COS_FIRST_ADMIN: "written by cos client add --admin and cos client first-admin",
+  COS_PACKS:
+    "a client's packs are its product's and its additions (COS_PRODUCT, COS_ADDITIONS; stage 81)",
+  COS_PRESET: "a client's menu is its product's (COS_PRODUCT; stage 81)",
 };
+
+/**
+ * A client's packs (stage 81 step 3, ADR 1002): its product's, then what it adds, each once, in
+ * that order; null when its product is not one of the release's (a client not yet given one reads
+ * its old `COS_PACKS` row instead). The host derives `COS_PACKS` from this, so what installs a
+ * pack (cos-runner's shipped list and its install record) reads it unchanged.
+ */
+export function clientPacks(
+  product: string | undefined,
+  additions: string | undefined,
+): string[] | null {
+  const definition = productById(product);
+  if (!definition) return null;
+  const added = (additions ?? "")
+    .split(",")
+    .map((v) => v.trim())
+    .filter(Boolean);
+  return [...new Set([...definition.packs, ...added])];
+}
 
 /** What is wrong with the operator setting `name` to `value` for a client, or null. */
 export function operatorSettingProblem(

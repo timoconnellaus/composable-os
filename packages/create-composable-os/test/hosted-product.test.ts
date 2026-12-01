@@ -37,10 +37,10 @@ async function publish(world: World, demo: FixtureRelease, alone = false) {
           fleet: true,
           clientGatekeepers: true,
           product: HOSTED,
-          // Its kit's catalogue: what a new client's COS_PACKS is checked against.
+          // Its kit's catalogue: what a new client's product and additions are checked against.
           client: {
-            "packs.json": JSON.stringify(["bookings", "programs", "ticketing"]),
-            "contract/roles.json": JSON.stringify({ requires: { programs: ["bookings"] } }),
+            "packs.json": JSON.stringify(["deals", "leads", "lifecycle", "memberships", "offers"]),
+            "contract/roles.json": JSON.stringify({ requires: { offers: ["memberships"] } }),
           },
         }),
         demo,
@@ -112,8 +112,8 @@ describe("cos fleet install --host composable", () => {
       expect(list.output).toContain("No live host of many clients of Demo");
       const listed = await runIn(world, "client", "list", "--env", "live", "--host", HOSTED.id);
       expect(listed.code, listed.output).toBe(0);
-      // A client has exactly the packs it is given (review of #553): COS_PACKS is required, and
-      // "*" (the product's catalogue, Deals, Leads and Ticketing installed at boot) is refused.
+      // A client runs a product, and its packs are derived from it and what it adds (stage 81
+      // step 3; re-review of #553): --product is required, and a pack list by hand is refused.
       const add = (...more: string[]) =>
         runIn(
           world,
@@ -129,20 +129,24 @@ describe("cos fleet install --host composable", () => {
         );
       const none = await add();
       expect(none.code).not.toBe(0);
-      expect(none.output).toContain("--setting COS_PACKS=<pack,pack…> is required");
-      const all = await add("--setting", "COS_PACKS=*");
-      expect(all.code).not.toBe(0);
-      expect(all.output).toContain("never a client's");
-      const given = await add("--setting", "COS_PACKS=ticketing");
+      expect(none.output).toContain("--product <id> is required");
+      const byHand = await add("--product", "crm", "--setting", "COS_PACKS=ticketing");
+      expect(byHand.code).not.toBe(0);
+      expect(byHand.output).toContain("COS_PACKS is not set this way");
+      const given = await add("--product", "crm");
       expect(given.code, given.output).toBe(0);
       expect(given.output).toContain("Would add gym-a");
-      // Checked against the installed release's packs (re-review of #553).
-      const typo = await add("--setting", "COS_PACKS=ticketting");
+      // Additions are checked against the installed release's packs.
+      const typo = await add("--product", "crm", "--add", "ofers");
       expect(typo.code).not.toBe(0);
-      expect(typo.output).toContain("does not carry (it carries bookings, programs, ticketing)");
-      const lacking = await add("--setting", "COS_PACKS=programs");
+      expect(typo.output).toContain(
+        "does not carry (it carries deals, leads, lifecycle, memberships, offers)",
+      );
+      const lacking = await add("--product", "crm", "--add", "offers");
       expect(lacking.code).not.toBe(0);
-      expect(lacking.output).toContain("COS_PACKS lacks bookings");
+      expect(lacking.output).toContain("COS_ADDITIONS lacks memberships");
+      const added = await add("--product", "crm", "--add", "offers", "--add", "memberships");
+      expect(added.code, added.output).toBe(0);
     } finally {
       world.server.close();
     }
@@ -357,17 +361,7 @@ describe("a command for another product than the deployment runs (review of #553
           "--skip-staging",
         ],
         ["client", "list", "--host", HOSTED.id, "--env", "live"],
-        [
-          "client",
-          "add",
-          "gym-a",
-          "--host",
-          HOSTED.id,
-          "--env",
-          "live",
-          "--setting",
-          "COS_PACKS=ticketing",
-        ],
+        ["client", "add", "gym-a", "--host", HOSTED.id, "--env", "live", "--product", "crm"],
       ]) {
         const refused = await runIn(world, ...argv);
         expect(refused.code, argv.join(" ")).not.toBe(0);

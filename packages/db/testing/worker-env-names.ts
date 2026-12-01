@@ -77,7 +77,7 @@ function codeFiles(dir: string): string[] {
 
 function codeNames(text: string): string[] {
   // `env.NAME` and `this.env.NAME`, not `import.meta.env.NAME` (Vite's, not a Worker's), and a
-  // name held in a `*_VAR` constant (`PRODUCT_LABEL_VAR = "COS_PRODUCT_LABEL"`).
+  // name held in a `*_VAR` constant (`CLIENT_NAME_VAR = "COS_CLIENT_NAME"`).
   return [
     ...[...text.matchAll(/(?<!import\.meta\.)\benv\??\.([A-Z][A-Z0-9_]+)\b/g)],
     ...[...text.matchAll(/\b[A-Z][A-Z0-9_]*_VAR\s*=\s*"([A-Z][A-Z0-9_]+)"/g)],

@@ -173,7 +173,7 @@ test("every input is checked before anything runs; a refusal never reaches cos",
     { ENV: "staging", COMMAND: "fleet-upgrade", VERSION: "1.2.3 --skip-staging" },
     { ENV: "staging", COMMAND: "fleet-install", VERSION: "1.0.0", DOMAIN: "a.example" },
     { ENV: "staging", COMMAND: "client-add", CLIENT: "ghetto", SETTINGS: "SECRET_THING=1" },
-    { ENV: "staging", COMMAND: "client-add", CLIENT: "ghetto", SETTINGS: "COS_PACKS=$(id)" },
+    { ENV: "staging", COMMAND: "client-add", CLIENT: "ghetto", SETTINGS: "COS_PRODUCT=$(id)" },
     { ENV: "staging", COMMAND: "client-add", CLIENT: "ghetto", HOSTNAME: "www.ghetto.example" },
     { ENV: "staging", COMMAND: "sender-add", CLIENT: "ghetto", SENDER_DOMAIN: "x.example;id" },
     {
@@ -204,7 +204,7 @@ test("every input is checked before anything runs; a refusal never reaches cos",
     // client-add's packs given, so each is refused for its own reason.
     const inputs =
       given.COMMAND === "client-add" && !given.SETTINGS
-        ? { ...given, SETTINGS: "COS_PACKS=" }
+        ? { ...given, SETTINGS: "COS_PRODUCT=gym" }
         : given;
     const h = harness();
     const code = await h.run(inputs);
@@ -219,11 +219,11 @@ test("every input is checked before anything runs; a refusal never reaches cos",
         OP_ENV: "staging",
         OP_COMMAND: "client-add",
         OP_CLIENT: "ghetto",
-        OP_SETTINGS: "COS_PACKS=ticketing",
+        OP_SETTINGS: "COS_PRODUCT=gym COS_ADDITIONS=offers",
       },
       rules,
     ).settings[0],
-    "COS_PACKS=ticketing",
+    "COS_PRODUCT=gym",
   );
 });
 
@@ -534,7 +534,7 @@ test("cos gets a fixed command line and a clean environment: no test switch, no 
       hostname: "www.ghetto.example",
       senderDomain: "ghetto.example",
       secretName: "STRIPE_SECRET_KEY",
-      settingName: "COS_PACKS",
+      settingName: "COS_ADDITIONS",
       settingValue: "ticketing",
       adminEmail: "owner@gym.example",
       tokenSha256: "a".repeat(64),
@@ -689,7 +689,7 @@ test("a live resume, and take_over on any command, need confirm too (S3)", async
       ENV: "staging",
       COMMAND: "client-add",
       CLIENT: "ghetto",
-      SETTINGS: "COS_PACKS=ticketing",
+      SETTINGS: "COS_PRODUCT=gym",
       DRY_RUN: "false",
       TAKE_OVER: "true",
     }),
@@ -700,7 +700,7 @@ test("a live resume, and take_over on any command, need confirm too (S3)", async
       ENV: "staging",
       COMMAND: "client-add",
       CLIENT: "ghetto",
-      SETTINGS: "COS_PACKS=ticketing",
+      SETTINGS: "COS_PRODUCT=gym",
       DRY_RUN: "false",
       TAKE_OVER: "true",
       CONFIRM: "ghetto",
@@ -748,7 +748,7 @@ test("identity and approval settings are never set at client-add (S4)", async ()
       ENV: "staging",
       COMMAND: "client-add",
       CLIENT: "ghetto",
-      SETTINGS: "COS_PACKS=ticketing",
+      SETTINGS: "COS_PRODUCT=gym",
     }),
     0,
   );
@@ -834,13 +834,13 @@ test("without the hosted product a dry run is planned only and a real run refuse
       "the hosted product (FLEET_HOST in hosts/index.ts, PR #553) is not in this checkout yet",
   });
   for (const [inputs, code] of [
-    [{ ENV: "staging", COMMAND: "client-add", CLIENT: "ghetto", SETTINGS: "COS_PACKS=" }, 0],
+    [{ ENV: "staging", COMMAND: "client-add", CLIENT: "ghetto", SETTINGS: "COS_PRODUCT=gym" }, 0],
     [
       {
         ENV: "staging",
         COMMAND: "client-add",
         CLIENT: "ghetto",
-        SETTINGS: "COS_PACKS=",
+        SETTINGS: "COS_PRODUCT=gym",
         DRY_RUN: "false",
       },
       2,
@@ -916,7 +916,7 @@ test("client-setting: an identity or approval setting runs only with confirm <cl
     ENV: "staging",
     COMMAND: "client-setting-set",
     CLIENT: "ghetto",
-    SETTING_NAME: "COS_PACKS",
+    SETTING_NAME: "COS_ADDITIONS",
     SETTING_VALUE: "ticketing,courses",
     DRY_RUN: "false",
   };
@@ -926,9 +926,9 @@ test("client-setting: an identity or approval setting runs only with confirm <cl
 
 test("client-setting: a value is one argument and never a flag; the name is a client setting's; cos must have the command", async () => {
   for (const extra of [
-    { SETTING_NAME: "COS_PACKS", SETTING_VALUE: "--take-over" },
-    { SETTING_NAME: "COS_PACKS", SETTING_VALUE: "" },
-    { SETTING_NAME: "COS_PACKS", SETTING_VALUE: "a\nb" },
+    { SETTING_NAME: "COS_ADDITIONS", SETTING_VALUE: "--take-over" },
+    { SETTING_NAME: "COS_ADDITIONS", SETTING_VALUE: "" },
+    { SETTING_NAME: "COS_ADDITIONS", SETTING_VALUE: "a\nb" },
     { SETTING_NAME: "SOMETHING_ELSE", SETTING_VALUE: "x" },
   ]) {
     const h = harness();
@@ -1001,7 +1001,7 @@ const firstAdd = {
   COMMAND: "client-add",
   CLIENT: "gyma",
   LOCATION: "oc",
-  SETTINGS: "COS_PACKS=bookings,content,courses,programs,ticketing",
+  SETTINGS: "COS_PRODUCT=gym COS_ADDITIONS=offers",
   LABEL: "Gym A",
   ADMIN_TOKEN_SHA256: HASH,
 };
@@ -1020,8 +1020,10 @@ test("client-add: its packs, its label and its first admin reach cos; the addres
     "--location",
     "oc",
     "--setting",
-    "COS_PACKS=bookings,content,courses,programs,ticketing",
-    "--label",
+    "COS_PRODUCT=gym",
+    "--setting",
+    "COS_ADDITIONS=offers",
+    "--name",
     "Gym A",
     "--admin",
     EMAIL_IN,
@@ -1087,12 +1089,13 @@ test("the first admin's address is the secret CLIENT_<ID>_ADMIN_EMAIL: refused b
 const prefixed = (inputs) =>
   Object.fromEntries(Object.entries(inputs).map(([k, v]) => [`OP_${k}`, v]));
 
-test("client-add: refused before cos without its packs, with *, or a bad hash or label", async () => {
+test("client-add: refused before cos without its product, with packs by hand, or a bad hash or label", async () => {
   const refusals = [
-    [{ SETTINGS: "" }, /client-add needs the client's packs/],
-    [{ SETTINGS: "COS_PRODUCT_LABEL=GymA" }, /client-add needs the client's packs/],
-    [{ SETTINGS: "COS_PACKS=*" }, /COS_PACKS is never \*/],
-    [{ SETTINGS: "COS_PACKS=ticketing,*" }, /COS_PACKS is never \*/],
+    [{ SETTINGS: "" }, /client-add needs the client's product/],
+    [{ SETTINGS: "COS_CLIENT_NAME=GymA" }, /client-add needs the client's product/],
+    // A client's packs are its product's and its additions (stage 81): never named by hand.
+    [{ SETTINGS: "COS_PACKS=ticketing" }, /setting COS_PACKS is not/],
+    [{ SETTINGS: "COS_PRESET=gym" }, /setting COS_PRESET is not/],
     [{ ADMIN_TOKEN_SHA256: HASH.toUpperCase() }, /admin_token_sha256 .* is not valid/],
     [{ ADMIN_TOKEN_SHA256: HASH.slice(1) }, /admin_token_sha256 .* is not valid/],
     [{ LABEL: " Gym A" }, /label .* is not valid/],
@@ -1100,11 +1103,11 @@ test("client-add: refused before cos without its packs, with *, or a bad hash or
     [{ LABEL: "<b>Gym</b>" }, /label .* is not valid/],
     [{ LABEL: "--take-over" }, /label .* is not valid/],
     [
-      { SETTINGS: "COS_PACKS=ticketing COS_PRODUCT_LABEL=GymA" },
-      /label and a COS_PRODUCT_LABEL setting are the same/,
+      { SETTINGS: "COS_PRODUCT=gym COS_CLIENT_NAME=GymA" },
+      /label and a COS_CLIENT_NAME setting are the same/,
     ],
     // The first admin goes through its own flags, never a setting.
-    [{ SETTINGS: "COS_PACKS=ticketing COS_FIRST_ADMIN=x" }, /setting COS_FIRST_ADMIN is not/],
+    [{ SETTINGS: "COS_PRODUCT=gym COS_FIRST_ADMIN=x" }, /setting COS_FIRST_ADMIN is not/],
   ];
   for (const [change, why] of refusals) {
     const h = harness();
@@ -1207,20 +1210,20 @@ test("the identity or approval mark is the registry's: a setting marked so there
     "APPROVAL_EXPIRY_DAYS",
     "NATIVE_REDIRECT_URIS",
   ]);
-  // The script reads the mark through its rules: a setting marked there (here COS_PRODUCT_LABEL,
+  // The script reads the mark through its rules: a setting marked there (here COS_CLIENT_NAME,
   // as if the registry marked it) takes <id>:<NAME>; unmarked, the client's id.
   const inputs = {
     ENV: "staging",
     COMMAND: "client-setting-set",
     CLIENT: "gyma",
-    SETTING_NAME: "COS_PRODUCT_LABEL",
+    SETTING_NAME: "COS_CLIENT_NAME",
     SETTING_VALUE: "Gym A",
     DRY_RUN: "false",
   };
   const asMarked = harness();
-  asMarked.deps.rules = { ...rules, isPolicySetting: (n) => n === "COS_PRODUCT_LABEL" };
+  asMarked.deps.rules = { ...rules, isPolicySetting: (n) => n === "COS_CLIENT_NAME" };
   assert.equal(await asMarked.run({ ...inputs, CONFIRM: "gyma" }), 2);
-  assert.equal(await asMarked.run({ ...inputs, CONFIRM: "gyma:COS_PRODUCT_LABEL" }), 0);
+  assert.equal(await asMarked.run({ ...inputs, CONFIRM: "gyma:COS_CLIENT_NAME" }), 0);
   const plain = harness();
   assert.equal(await plain.run({ ...inputs, CONFIRM: "gyma" }), 0);
   // And each one the registry marks, through the real rules.
@@ -1231,16 +1234,11 @@ test("the identity or approval mark is the registry's: a setting marked so there
   }
 });
 
-test("client-setting: COS_PACKS is never unset nor *, refused before cos", async () => {
+test("client-setting: COS_ADDITIONS is never unset, refused before cos", async () => {
   for (const [extra, why] of [
-    [{ COMMAND: "client-setting-unset", SETTING_NAME: "COS_PACKS" }, /COS_PACKS is never unset/],
     [
-      { COMMAND: "client-setting-set", SETTING_NAME: "COS_PACKS", SETTING_VALUE: "*" },
-      /COS_PACKS is never \*/,
-    ],
-    [
-      { COMMAND: "client-setting-set", SETTING_NAME: "COS_PACKS", SETTING_VALUE: "ticketing, *" },
-      /COS_PACKS is never \*/,
+      { COMMAND: "client-setting-unset", SETTING_NAME: "COS_ADDITIONS" },
+      /COS_ADDITIONS is never unset/,
     ],
   ]) {
     const h = harness();
@@ -1256,8 +1254,8 @@ test("client-setting: COS_PACKS is never unset nor *, refused before cos", async
       ENV: "staging",
       COMMAND: "client-setting-set",
       CLIENT: "gym-a",
-      SETTING_NAME: "COS_PACKS",
-      SETTING_VALUE: "ticketing,content",
+      SETTING_NAME: "COS_ADDITIONS",
+      SETTING_VALUE: "offers,leads",
     }),
     0,
   );

@@ -111,15 +111,10 @@ export const RULES = [
     allow: [...HOST_RENAME_ALLOW, SELF],
   },
   {
-    name: "the build's old variable",
-    pattern: /\bCOS_PRODUCT(?![_A-Z])/,
-    instead: `${HOST}: a build picks its host with COS_HOST`,
-    allow: [...HOST_RENAME_ALLOW, SELF],
-  },
-  {
     name: "the installer's old flag",
-    pattern: /(?<![\w-])--products?(?:-file)?(?![\w-])/,
-    instead: `${HOST}: --host, --host-file and build-release.ts --hosts`,
+    // `--product` names a client's product on `cos client` since stage 81 step 3.
+    pattern: /(?<![\w-])--(?:products|product-file)(?![\w-])/,
+    instead: `${HOST}: --host-file and build-release.ts --hosts`,
     allow: [...HOST_RENAME_ALLOW, SELF],
   },
   {

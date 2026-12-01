@@ -7,7 +7,7 @@
 //   cos client first-admin <id> --email <addr> --token-sha256 <hex>
 //   cos client first-admin-token --staff-hostname <host>       offline, on the owner's machine
 //
-// A change is served within the registry's refresh (10 seconds). Widening `COS_PACKS` needs
+// A change is served within the registry's refresh (10 seconds). Widening `COS_ADDITIONS` needs
 // nothing more: the host installs a newly listed pack (its objects, its migrations, as
 // `extension.install` does) at the client's next staff or API request, as it installs a new
 // release's packs, and a pack only installs with the packs it requires, so those are named too.
@@ -39,13 +39,15 @@ import {
   setFirstAdmin,
   staffHostnameOf,
 } from "@composable-os/db/registry-writes";
+import { productById } from "@composable-os/products";
 import type { Io } from "../io.ts";
 import {
+  additionsProblems,
   confirmFor,
   type FleetContext,
   FleetError,
   type PackCatalogue,
-  packsProblems,
+  productProblems,
   registrableDomain,
 } from "./clients.ts";
 
@@ -72,24 +74,29 @@ export function fleetDomainOf(ctx: Pick<FleetContext, "fleet">): string {
 }
 
 /**
- * What is wrong with `COS_PACKS=<value>` for a client whose own row is `current` (null: it has
- * none, so no packs): `add`'s own check (`packsProblems`, the release's catalogue: `*` refused,
- * every pack carried, every pack they require listed), then never narrower than the client's
- * list. Taking a pack out leaves it installed in the client's database, no longer updated by a
- * release, so it is refused.
+ * What is wrong with `COS_ADDITIONS=<value>` for a client running `product` whose own row is
+ * `current` (null: none): `add`'s own check (`additionsProblems`: carried, not the product's,
+ * every requirement listed), then never narrower than the client's list. Taking a pack out leaves
+ * it installed in the client's database, no longer updated by a release, so it is refused (stage
+ * 81, Q2: additions only widen).
  */
-export function packsProblem(
+export function additionsProblem(
   value: string,
   current: string | null,
+  product: string | undefined,
   catalogue: PackCatalogue | null | undefined,
 ): string | null {
-  const packs = listOf(value);
-  const problems = packsProblems({ settings: { COS_PACKS: value } }, catalogue);
+  const definition = productById(product);
+  if (!definition) {
+    return "COS_ADDITIONS adds to a product: this client has none yet (cos client product set gives it one)";
+  }
+  const problems = additionsProblems(value, definition.packs, catalogue);
   if (problems.length) return problems.join("; ");
   if (current !== null) {
+    const packs = listOf(value);
     const dropped = listOf(current).filter((p) => !packs.includes(p));
     if (dropped.length) {
-      return `a client's packs only widen: ${dropped.join(", ")} would be taken out, which leaves ${dropped.length > 1 ? "them" : "it"} installed and no longer updated`;
+      return `a client's additions only widen: ${dropped.join(", ")} would be taken out, which leaves ${dropped.length > 1 ? "them" : "it"} installed and no longer updated`;
     }
   }
   return null;
@@ -113,11 +120,8 @@ export function addSettingsProblems(
     }
     const problem = operatorSettingProblem(name, value, context);
     if (problem) problems.push(problem);
-    else if (name === "COS_PACKS") {
-      const packs = packsProblem(value, null, catalogue);
-      if (packs) problems.push(packs);
-    }
   }
+  if (!problems.length) problems.push(...productProblems({ settings }, catalogue));
   return problems;
 }
 
@@ -170,14 +174,19 @@ export async function settingCommand(
   if (problem) throw new FleetError(problem);
   const own = await readClientSettings(ctx.registry, id);
   const current = Object.hasOwn(own, name) ? (own[name] as string) : null;
-  if (name === "COS_PACKS") {
+  if (name === "COS_PRODUCT") {
+    throw new FleetError(
+      "COS_PRODUCT is set when a client is added (--product); a client's product changes only with cos client product set, which shows first that nothing it sees changes",
+    );
+  }
+  if (name === "COS_ADDITIONS") {
     if (next === null) {
       throw new FleetError(
-        "COS_PACKS is never unset: a client's packs are always an explicit list (what a client with none gets is the deployment's choice, and a pack taken out stays installed and is no longer updated). Set the list instead.",
+        "COS_ADDITIONS is never unset: an addition taken out stays installed and is no longer updated. Additions only widen.",
       );
     }
-    const packs = packsProblem(next, current, catalogue);
-    if (packs) throw new FleetError(packs);
+    const added = additionsProblem(next, current, own.COS_PRODUCT, catalogue);
+    if (added) throw new FleetError(added);
   }
   if (next !== null && current === next) {
     ctx.io.out(`${id}'s ${name} is already ${next}. Nothing was changed.`);
@@ -195,18 +204,10 @@ export async function settingCommand(
     ctx.io.out(`Would ${what}. Nothing was changed (--dry-run).`);
     return 0;
   }
-  if (name === "COS_PACKS" && current === null) {
-    await confirmFor(
-      ctx,
-      id,
-      `${id} has no pack list of its own until now: any pack already installed in its database stays installed, and only the packs named are updated by a release from now on`,
-    );
-  } else if (current !== null) {
-    await confirmFor(ctx, id, `This will ${what}`);
-  }
+  if (current !== null) await confirmFor(ctx, id, `This will ${what}`);
   await setClientSetting(ctx.registry, id, name, next, { fleetDomain });
   ctx.io.out(`${next === null ? "Removed" : "Set"} ${id}'s ${name}. ${REFRESH_NOTE}`);
-  if (name === "COS_PACKS") {
+  if (name === "COS_ADDITIONS") {
     ctx.io.out(
       "  The host installs each newly listed pack (its objects and migrations) at the client's next staff or API request. Its routine email stays off until an admin turns it on.",
     );
@@ -370,9 +371,9 @@ export function firstAdminTokenCommand(
   return 0;
 }
 
-/** `--label` for `cos client add`: the client's own label, checked. */
-export function labelSetting(label: string): Record<string, string> {
-  const problem = labelProblem(label);
-  if (problem) throw new FleetError(`--label: ${problem}`);
-  return { COS_PRODUCT_LABEL: label };
+/** `--name` for `cos client add`: the client's own name, checked (`COS_CLIENT_NAME`). */
+export function nameSetting(name: string, flag = "--name"): Record<string, string> {
+  const problem = labelProblem(name);
+  if (problem) throw new FleetError(`${flag}: ${problem}`);
+  return { COS_CLIENT_NAME: name };
 }
