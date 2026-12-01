@@ -61,6 +61,8 @@ export { AgentJob } from "./server/assistant/job.ts";
 export { ClientApp } from "./server/http/bound.ts";
 // One live room per client (stage 83, ADR 1030), bound as LIVE_ROOM.
 export { LiveRoom } from "./server/live/room.ts";
+// The business's builder (stage 87, ADR 1090), bound as BUILDER.
+export { BuilderAgent } from "./server/build/agent.ts";
 
 const parts: AppParts = {
   app: createAppHandler({ fetch: (request) => handler.fetch(request) }),

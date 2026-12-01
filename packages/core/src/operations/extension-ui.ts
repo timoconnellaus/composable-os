@@ -23,6 +23,7 @@ import { defineOperation } from "../operation.ts";
 import { currentProduct } from "../product.ts";
 import { objectViewSpecSchema, validateViewSpec, viewObjectName } from "../views/spec.ts";
 import { type MyScreen, screensMine } from "./screens.ts";
+import { settingTool, valuesWords } from "../build/reverse.ts";
 
 interface ActiveManifest {
   id: string;
@@ -460,6 +461,20 @@ export const extensionSettingsUpdate = defineOperation({
   output: extensionSettingsSchema,
   permission: "extensions:manage",
   risk: "write",
+  // A builder tool (stage 87): undone by setting the extension's earlier values back.
+  build: settingTool({
+    operation: "extensionSettings.update",
+    read: {
+      operation: "extensionSettings.list",
+      input: (input: { extension: string; values: Record<string, unknown> }) => ({
+        extension: input.extension,
+      }),
+      pick: (read) => (read as { items?: { values?: unknown }[] }).items?.[0]?.values,
+    },
+    values: (input) => input.values,
+    input: (input, earlier) => ({ extension: input.extension, values: earlier }),
+    words: (input) => `${input.extension} settings: ${valuesWords(input.values)}`,
+  }),
   async handler(input, ctx) {
     const ext = (await activeManifests(ctx)).find((e) => e.id === input.extension);
     if (!ext)

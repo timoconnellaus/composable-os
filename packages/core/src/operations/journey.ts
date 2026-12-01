@@ -57,6 +57,7 @@ import { ALWAYS_REVIEWED_PUBLISHERS } from "../records/publish.ts";
 import { loadRoutineMailSettings } from "../routine-mail/index.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { GUARDIAN_LINK } from "../visibility/guardians.ts";
+import { changedTool, madeTool } from "../build/reverse.ts";
 
 /** Journeys a page of journey.list holds. */
 const LIST_PAGE = 100;
@@ -492,6 +493,11 @@ export const journeyCreate = defineOperation({
   output: z.object({ id: z.string(), draftRev: z.number() }),
   permission: "journeys:manage",
   risk: "write",
+  build: madeTool({
+    label: "Automation",
+    remove: "journey.archive",
+    words: (input: { name: string }) => `New journey: ${input.name}`,
+  }),
   async handler(input, ctx) {
     const definition = input.definition ?? definitionSchema.parse(DEFAULT_DEFINITION);
     await refuseReplyTo(ctx, definition);
@@ -537,6 +543,20 @@ export const journeyUpdate = defineOperation({
   output: z.object({ id: z.string(), draftRev: z.number(), draftHash: z.string() }),
   permission: "journeys:manage",
   risk: "write",
+  build: changedTool({
+    label: "Automation",
+    operation: "journey.update",
+    read: "journey.get",
+    input: (
+      earlier,
+      input: { id: string; name?: string | undefined; ownerId?: unknown; definition?: unknown },
+    ) => ({
+      ...(input.name !== undefined ? { name: earlier.name } : {}),
+      ...(input.ownerId !== undefined ? { ownerId: earlier.ownerId ?? null } : {}),
+      ...(input.definition !== undefined ? { definition: earlier.draft } : {}),
+    }),
+    words: (input) => (input.name ? `Changed a journey: ${input.name}` : "Changed a journey"),
+  }),
   async handler(input, ctx) {
     const row = await loadJourney(ctx, input.id);
     refuseArchived(row);

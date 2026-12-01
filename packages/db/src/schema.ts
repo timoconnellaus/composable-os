@@ -4145,6 +4145,56 @@ export interface CoreSampleRecordsTable {
   created_at: Timestamp;
 }
 
+/** The builder's one draft (migration 1730, stage 87, ADR 1090). */
+export interface CoreBuildDraftTable {
+  id: string;
+  started_at: Timestamp;
+  started_by: string;
+  copy_state: Generated<string>;
+  copy_filled_at: Timestamp | null;
+  copy_bookmark: string | null;
+  checks: string | null;
+  publish_lock: string | null;
+  publish_locked_at: Timestamp | null;
+  going_back_to: number | null;
+}
+
+export type BuildChangeKind = "start" | "operation" | "extension" | "product" | "screen";
+export type BuildChangeState = "draft" | "published" | "undone" | "failed";
+
+/** One change in the draft, or published in a version (migration 1730). */
+export interface CoreBuildChangeTable {
+  id: string;
+  draft_id: string | null;
+  seq: number;
+  kind: BuildChangeKind;
+  operation: string | null;
+  extension_id: string | null;
+  extension_commit: string | null;
+  product_version: number | null;
+  input: Generated<string>;
+  result: string | null;
+  words: string;
+  label: string;
+  asked_by: string;
+  made_at: Timestamp;
+  depends_on: Generated<string>;
+  state: Generated<BuildChangeState>;
+  error: string | null;
+  version_id: number | null;
+  reverse: string | null;
+}
+
+/** A published version of the business's setup (migration 1730). */
+export interface CoreBuildVersionTable {
+  number: number;
+  published_by: string;
+  published_at: Timestamp;
+  changes: number;
+  product: Generated<string>;
+  went_back_to: number | null;
+}
+
 /** Why the gate routed a pending action to review (migration 0205, ADR 0204). */
 export type ReviewSource = "policy" | "floor" | "always" | "dependency";
 
@@ -4738,6 +4788,9 @@ export interface CoreDatabase {
   core_sample_records: CoreSampleRecordsTable;
   core_demo_job: CoreDemoJobTable;
   core_demo_records: CoreDemoRecordsTable;
+  core_build_draft: CoreBuildDraftTable;
+  core_build_change: CoreBuildChangeTable;
+  core_build_version: CoreBuildVersionTable;
   core_ai_summary: CoreAiSummaryTable;
   core_written_policy: CoreWrittenPolicyTable;
   core_adjudication: CoreAdjudicationTable;

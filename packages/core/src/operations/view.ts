@@ -16,6 +16,7 @@ import {
   validateViewSpec,
   viewObjectName,
 } from "../views/spec.ts";
+import { changedTool, madeTool, removedTool } from "../build/reverse.ts";
 
 export {
   type BoardViewSpec,
@@ -205,6 +206,11 @@ export const viewCreate = defineOperation({
   output: savedViewSchema,
   permission: "records:write",
   risk: "write",
+  build: madeTool({
+    label: "Screen",
+    remove: "view.delete",
+    words: (input: { name: string }) => `New view: ${input.name}`,
+  }),
   async handler(input, ctx) {
     const spec = validateViewSpec(input.spec);
     const id = newId("view");
@@ -254,6 +260,19 @@ export const viewUpdate = defineOperation({
   output: savedViewSchema,
   permission: "records:write",
   risk: "write",
+  build: changedTool({
+    label: "Screen",
+    operation: "view.update",
+    read: "view.get",
+    input: (earlier) => ({
+      name: earlier.name,
+      spec: earlier.spec,
+      shared: earlier.shared,
+      position: earlier.position,
+    }),
+    words: (input: { id: string; name?: string | undefined }) =>
+      input.name ? `Changed a view: ${input.name}` : "Changed a view",
+  }),
   async handler(input, ctx) {
     const before = await requireEditableView(ctx, input.id);
     if (input.shared === false && before.ownerId !== ctx.user.id) {
@@ -302,6 +321,18 @@ export const viewDelete = defineOperation({
   output: z.object({ id: z.string(), deleted: z.literal(true) }),
   permission: "records:write",
   risk: "write",
+  build: removedTool({
+    label: "Screen",
+    create: "view.create",
+    read: "view.get",
+    input: (earlier) => ({
+      name: earlier.name,
+      spec: earlier.spec,
+      shared: earlier.shared,
+      position: earlier.position,
+    }),
+    words: (_input: { id: string }) => "Removed a view",
+  }),
   async handler(input, ctx) {
     const view = await requireEditableView(ctx, input.id);
     ctx.write(ctx.db.deleteFrom("core_views").where("id", "=", input.id));

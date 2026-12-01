@@ -132,6 +132,7 @@ import { assertStockLineRestorable } from "../stock/moves.ts";
 import { objectLayouts } from "../views/spec.ts";
 import { type Reader, visibleSource, visibleTable } from "../visibility/index.ts";
 import { setRecordWriter } from "../visibility/writes.ts";
+import { recordTool } from "../build/reverse.ts";
 
 const objectName = z
   .string()
@@ -758,6 +759,7 @@ export const recordCreate = defineOperation({
   output: recordWriteSchema,
   permission: "records:write",
   risk: "write",
+  build: recordTool("create"),
   async handler(input, ctx) {
     const object = requireExtensionObject(input.object);
     const id = await createRecord(ctx, object, input.values);
@@ -1975,6 +1977,7 @@ export const recordUpdate = defineOperation({
   output: recordWriteSchema,
   permission: "records:write",
   risk: "write",
+  build: recordTool("update"),
   async handler(input, ctx) {
     const object = requireObject(input.object);
     await updateRecord(ctx, object, input.id, input.values, {
@@ -2131,6 +2134,7 @@ export const recordDelete = defineOperation({
   output: z.object({ id: z.string(), restorableUntil: z.string() }),
   permission: "records:write",
   risk: "destructive",
+  build: recordTool("delete"),
   async handler(input, ctx) {
     const object = requireExtensionObject(input.object);
     await trashRecord(ctx, object, input.id);
@@ -2147,6 +2151,7 @@ export const recordRestore = defineOperation({
   output: recordSchema,
   permission: "records:write",
   risk: "write",
+  build: recordTool("restore"),
   async handler(input, ctx) {
     const object = requireExtensionObject(input.object);
     const table = objectTableOf(object.name) as string;

@@ -5,6 +5,7 @@
 
 import {
   type AnyOperation,
+  builderCall,
   coreRegistry,
   errorForLog,
   type FieldDefinition,
@@ -13,6 +14,7 @@ import {
   invokeByName,
   listObjects,
   listOperations,
+  notABuilderTool,
   PendingApprovalError,
   type Permission,
   packRoleReaches,
@@ -201,6 +203,31 @@ export interface McpCaller {
   packRole?: HeldPackRole | null;
   /** Counts one write against the per-token limit; throws RateLimitedError when over. */
   consumeWrite(): Promise<void>;
+  /**
+   * The builder's turn (stage 87, ADR 1090): only reads and builder tools are listed and callable,
+   * and a builder tool's call is recorded as a change in the business's draft (its `reason` the
+   * change's plain words) instead of being applied.
+   */
+  build?: BuilderCalls;
+}
+
+/** How the builder's MCP server records a change (BuilderAgent, `build.change`). */
+export interface BuilderCalls {
+  change(operation: string, input: Record<string, unknown>, words: string | undefined): Promise<unknown>;
+}
+
+/** The operation `name` as the builder may call it: a read or a builder tool, else refused. */
+function builderOperation(name: string): AnyOperation {
+  const op = coreRegistry.get(name);
+  if (!op || !builderCall(op)) throw notABuilderTool(name);
+  return op;
+}
+
+/** Every operation the builder may call: the reads MCP shows, and every builder tool. */
+async function builderOperations(db: CrmDb): Promise<AnyOperation[]> {
+  const reads = (await mcpOperations(db)).filter((op) => builderCall(op) === "read");
+  const tools = coreRegistry.list().filter((op) => builderCall(op) === "change");
+  return [...reads, ...tools];
 }
 
 type ToolResult = {
@@ -222,9 +249,17 @@ export async function callForMcp(
   args: Record<string, unknown>,
 ): Promise<ToolResult> {
   try {
-    const op = await mcpOperation(name, caller.context.db);
+    const op = caller.build
+      ? builderOperation(name)
+      : await mcpOperation(name, caller.context.db);
     if (!op) throw new UnknownOperationError(name);
     const { reason, ...input } = args;
+    if (caller.build && op.build) {
+      // A change in the draft, never live (ADR 1090): its reason is the line people see.
+      await caller.consumeWrite();
+      const words = typeof reason === "string" ? reason.trim().slice(0, 300) : undefined;
+      return text((await caller.build.change(op.name, input, words || undefined)) ?? null);
+    }
     if (requiresReason(op) && (typeof reason !== "string" || !reason.trim())) {
       throw new ValidationError(
         `${op.name} changes data, so it needs a "reason": one sentence for the person who may review it`,
@@ -340,6 +375,7 @@ export function createCrmMcpServer(caller: McpCaller, version: string): McpServe
   // An account with a pack role is shown only what the role could allow (ADR 0436).
   const listed = (o: AnyOperation) =>
     o.mcp?.curated &&
+    (!caller.build || builderCall(o) === "read") &&
     (!o.actors || o.actors.includes(caller.context.actor)) &&
     (!caller.packRole || packRoleReaches(caller.packRole, o));
   for (const op of coreMcpOperations().filter(listed)) {
@@ -379,7 +415,11 @@ export function createCrmMcpServer(caller: McpCaller, version: string): McpServe
     },
     async (args) => {
       const words = (args.query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
-      const ops = (await mcpOperations(caller.context.db)).filter((op) => {
+      const ops = (
+        caller.build
+          ? await builderOperations(caller.context.db)
+          : await mcpOperations(caller.context.db)
+      ).filter((op) => {
         if (caller.packRole && !packRoleReaches(caller.packRole, op)) return false;
         if (args.names && !args.names.includes(op.name)) return false;
         if (args.object && !op.name.startsWith(`${args.object}.`)) return false;

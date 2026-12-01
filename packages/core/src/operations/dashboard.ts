@@ -32,6 +32,7 @@ import {
 } from "../judge/questions/widget-shape.ts";
 import type { ModelRunner } from "../models.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
+import { changedTool, madeTool, removedTool } from "../build/reverse.ts";
 
 const dashboardId = z.string().min(1).max(64).describe("Dashboard id (dsh_…)");
 
@@ -338,6 +339,11 @@ export const dashboardCreate = defineOperation({
   output: dashboardSchema,
   permission: "records:write",
   risk: "write",
+  build: madeTool({
+    label: "Screen",
+    remove: "dashboard.delete",
+    words: (input: { title: string }) => `New dashboard: ${input.title}`,
+  }),
   async handler(input, ctx) {
     const source = input.copyFrom ? await requireVisible(ctx, input.copyFrom) : null;
     const spec = await checkedSpec(ctx, {
@@ -378,6 +384,20 @@ export const dashboardUpdate = defineOperation({
   output: dashboardSchema,
   permission: "records:write",
   risk: "write",
+  build: changedTool({
+    label: "Screen",
+    operation: "dashboard.update",
+    read: "dashboard.get",
+    input: (earlier) => ({
+      title: earlier.title,
+      description: earlier.description ?? null,
+      shared: earlier.shared,
+      filters: earlier.filters,
+      widgets: earlier.widgets,
+    }),
+    words: (input: { id: string; title?: string | undefined }) =>
+      input.title ? `Changed a dashboard: ${input.title}` : "Changed a dashboard",
+  }),
   async handler(input, ctx) {
     const before = await requireEditable(ctx, input.id);
     if (input.shared === false && before.ownerId !== ctx.user.id) {
@@ -428,6 +448,19 @@ export const dashboardDelete = defineOperation({
   output: z.object({ id: z.string(), deleted: z.literal(true) }),
   permission: "records:write",
   risk: "write",
+  build: removedTool({
+    label: "Screen",
+    create: "dashboard.create",
+    read: "dashboard.get",
+    input: (earlier) => ({
+      title: earlier.title,
+      description: earlier.description ?? null,
+      shared: earlier.shared,
+      filters: earlier.filters,
+      widgets: earlier.widgets,
+    }),
+    words: (_input: { id: string }) => "Removed a dashboard",
+  }),
   async handler(input, ctx) {
     const before = await requireEditable(ctx, input.id);
     ctx.write(

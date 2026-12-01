@@ -52,10 +52,11 @@ import {
 } from "../errors.ts";
 import { refreshSchemaRegistry } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
-import { defineOperation, type HandlerContext } from "../operation.ts";
+import { type BuildRead, defineOperation, type HandlerContext } from "../operation.ts";
 import { jsonList } from "../records/common.ts";
 import { loadRecordTitles } from "../records/links.ts";
 import { assertConnectionsBound, connectionViews } from "./automation-binding.ts";
+import { settingTool, valuesWords } from "../build/reverse.ts";
 
 const DAY_MS = 86_400_000;
 /** routine.* owns these rows (assistant/routines.ts imports this file, so it is not imported). */
@@ -481,6 +482,23 @@ function statusOperation(name: "automation.enable" | "automation.disable") {
     output: S[name].output,
     permission: "settings:manage",
     risk: "write",
+    // A builder tool (stage 87): undone by putting the automation back as it was.
+    build: {
+      label: "Automation" as const,
+      words: (input: { id: string }) =>
+        `${enable ? "Turned on" : "Turned off"} the automation ${input.id}`,
+      reverse: {
+        kind: "operation" as const,
+        operations: ["automation.enable", "automation.disable"],
+        earlier: (input: { id: string }, read: BuildRead) => read("automation.get", input),
+        undo(input: { id: string }, _output: unknown, earlier: unknown) {
+          const status = (earlier as { status?: string } | null)?.status;
+          const wasOn = status !== undefined && status !== "disabled";
+          if (wasOn === enable) return null;
+          return { operation: wasOn ? "automation.enable" : "automation.disable", input };
+        },
+      },
+    },
     async handler(input, ctx) {
       const { row, spec } = await loadAutomation(ctx.db, input.id);
       if (row.removed_at) {
@@ -870,6 +888,14 @@ export const automationUpdateSettings = defineOperation({
   output: S["automation.updateSettings"].output,
   permission: "settings:manage",
   risk: "write",
+  build: settingTool({
+    operation: "automation.updateSettings",
+    label: "Automation",
+    read: { operation: "automation.settings", input: () => ({}) },
+    values: (input: Record<string, unknown>) => input,
+    input: (_input, earlier) => earlier,
+    words: (input) => `Automation settings: ${valuesWords(input)}`,
+  }),
   mcp: { expose: false },
   async handler(input, ctx) {
     if (input.timezone !== undefined && !isTimeZone(input.timezone)) {
