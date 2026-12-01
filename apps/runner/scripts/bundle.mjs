@@ -96,6 +96,23 @@ await writeFile(
   `${banner}/** The packs this release carries (every packs/<id>/), the shipped extensions, as source. */\nimport SHIPPED_TEXT from "./shipped.txt";\nexport const PRODUCT_PACKS: readonly string[] = ${JSON.stringify([...product.packs].sort())};\nexport const SHIPPED_EXTENSIONS: readonly { id: string; version: string; optional?: boolean; label?: string; description?: string; files: Record<string, string> }[] = JSON.parse(SHIPPED_TEXT);\n`,
 );
 
+// sucrase's transform as an ES module of its own (src/sucrase.ts loads it on first use; the rule in
+// wrangler.jsonc keeps it out of the main module, which carried about 380 KiB of it shipped).
+// Third-party code, minified as the compiler above is.
+const sucrase = await build({
+  stdin: { contents: 'export { transform } from "sucrase";', resolveDir: here, loader: "js" },
+  bundle: true,
+  format: "esm",
+  platform: "neutral",
+  mainFields: ["module", "main"],
+  target: "es2022",
+  minify: true,
+  write: false,
+  legalComments: "none",
+});
+await writeFile(join(out, "sucrase.js"), sucrase.outputFiles[0].text);
+await writeFile(join(out, "sucrase.d.ts"), `${banner}export { transform } from "sucrase";\n`);
+
 // The checker's Dynamic Worker: one ES module with the compiler, the declarations and the entry.
 const checker = await build({
   entryPoints: [join(here, "..", "src", "checker", "entry.ts")],

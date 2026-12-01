@@ -53,6 +53,9 @@ import { buildRunner } from "./build.mjs";
 // it, and the compiler check below is unchanged. packages/core has doubled since 2026-11-22
 // (2,461 to 4,956 KiB unminified on main, operations/ 2,237 of it): issue #475 tracks the growth,
 // to measure (esbuild's metafile) before the next raise.
+// Not raised (2026-12-01): main at baf90411 measured 7,645 KiB. zod's locales left (a patch,
+// UPSTREAMS.md: 7,340 KiB) and sucrase became a module of its own, loaded on first use
+// (src/sucrase.ts: 6,981 KiB), so about 700 KiB is free again (ADR 0043, amended 2026-12-01).
 const MAIN_BUDGET_KIB = 7_680;
 // Everything the runner uploads (the main module and its Text modules, not the source map), against
 // the platform's limit on a Worker's size. Checked 2026-11-23 at
@@ -68,7 +71,8 @@ try {
   const { main } = await buildRunner(out, [], { quiet: true });
   const kib = (await stat(main)).size / 1024;
   const code = await readFile(main, "utf8");
-  const files = await readdir(out);
+  // Modules wrangler found (find_additional_modules) sit under generated/, by path.
+  const files = (await readdir(out, { recursive: true })).filter((f) => f.includes("."));
   let upload = 0;
   let uploadGzip = 0;
   for (const file of files) {
@@ -102,6 +106,9 @@ try {
   if (!files.some((f) => f.endsWith("checker.txt"))) failures.push("no checker.txt Text module");
   if (!files.some((f) => f.endsWith("sdk-bundle.txt")))
     failures.push("no sdk-bundle.txt Text module");
+  // sucrase is its own module, loaded on first use (src/sucrase.ts), not part of the main module.
+  if (!files.some((f) => f.endsWith("sucrase.js"))) failures.push("no sucrase.js module");
+  if (code.includes("isFlowEnabled")) failures.push("main module contains sucrase");
   // The source map scripts/deploy.mjs uploads: the platform takes up to 15 MiB gzipped and 60 MiB
   // uncompressed (https://developers.cloudflare.com/workers/observability/source-maps/, checked
   // 2026-11-23). Half of the gzipped limit.
