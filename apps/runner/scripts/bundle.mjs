@@ -97,7 +97,7 @@ await writeFile(
 );
 
 // sucrase's transform as an ES module of its own (src/sucrase.ts loads it on first use; the rule in
-// wrangler.jsonc keeps it out of the main module, which carried about 380 KiB of it shipped).
+// wrangler.jsonc keeps it out of the main module, which carried about 360 KiB of it shipped).
 // Third-party code, minified as the compiler above is.
 const sucrase = await build({
   stdin: { contents: 'export { transform } from "sucrase";', resolveDir: here, loader: "js" },
