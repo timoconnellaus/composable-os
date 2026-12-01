@@ -240,6 +240,36 @@
         ]
       },
       {
+        "label": "Jobs",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "packs/jobs"
+          },
+          {
+            "slug": "packs/jobs/data-model"
+          },
+          {
+            "slug": "packs/jobs/tools"
+          },
+          {
+            "slug": "packs/jobs/permissions"
+          },
+          {
+            "slug": "packs/jobs/screens"
+          },
+          {
+            "slug": "packs/jobs/messages"
+          },
+          {
+            "slug": "packs/jobs/settings"
+          },
+          {
+            "slug": "packs/jobs/decisions"
+          }
+        ]
+      },
+      {
         "label": "Knowledge",
         "collapsed": true,
         "items": [
@@ -662,6 +692,30 @@
         ]
       },
       {
+        "label": "Screen versions",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "capabilities/screen-versions"
+          },
+          {
+            "slug": "capabilities/screen-versions/operations"
+          },
+          {
+            "slug": "capabilities/screen-versions/permissions"
+          },
+          {
+            "slug": "capabilities/screen-versions/behaviours"
+          },
+          {
+            "slug": "capabilities/screen-versions/screens"
+          },
+          {
+            "slug": "capabilities/screen-versions/decisions"
+          }
+        ]
+      },
+      {
         "label": "Today",
         "collapsed": true,
         "items": [
@@ -835,6 +889,9 @@
           },
           {
             "slug": "reference/operations/fieldoptions"
+          },
+          {
+            "slug": "reference/operations/file"
           },
           {
             "slug": "reference/operations/finance"

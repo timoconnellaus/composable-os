@@ -1,6 +1,36 @@
 // @composable-os/core: the operations registry and everything an operation needs. See README.md.
 
 export {
+  type DepRef,
+  type MapRef,
+  postReference,
+  type QueuePostInput,
+  queuePost,
+  queuePostStatement,
+  SENDABLE_KINDS,
+} from "./accounting/outbox.ts";
+export {
+  APPLIED_LOOKUP_MINUTES,
+  accountingDue,
+  accountingRefusal,
+  CALL_DEADLINE_MS,
+  DAILY_HOUR,
+  DAYS_PER_RUN,
+  type DayBuilder,
+  LOOKUPS_PER_RUN,
+  MAX_UNKNOWNS,
+  PAUSE_TRIES,
+  RETRY_MINUTES,
+  RETRY_NOTICE_TRIES,
+  type RunnerDeps,
+  type RunResult,
+  runAccounting,
+  runAccountingDue,
+  SENDS_PER_RUN,
+  STALE_MS,
+  UNCERTAIN_LOOKUP_MINUTES,
+} from "./accounting/runner.ts";
+export {
   ACCOUNTING_MAP_KINDS,
   type AccountingSettings,
   accountingVendors,
@@ -247,6 +277,7 @@ export * from "./operations/extension.ts";
 export * from "./operations/extension-authoring.ts";
 export * from "./operations/extension-ui.ts";
 export * from "./operations/field-options.ts";
+export * from "./operations/file.ts";
 export { runPayoutsDue } from "./operations/finance.ts";
 export * from "./operations/import.ts";
 export { coreOperations } from "./operations/index.ts";
@@ -273,6 +304,7 @@ export * from "./operations/record-versions.ts";
 export { type RecurringDueOptions, runRecurringDue } from "./operations/recurring.ts";
 export * from "./operations/retention.ts";
 export * from "./operations/routine.ts";
+export * from "./operations/screen-versions.ts";
 export { personMayCall, setBuiltScreens } from "./operations/screens.ts";
 export * from "./operations/search.ts";
 export { COMMON_CURRENCIES, MAX_LOGO_LENGTH } from "./operations/settings.ts";
@@ -362,6 +394,19 @@ export {
   type EraseLogEntry,
 } from "./records/erase-log.ts";
 export {
+  contentDisposition,
+  DEFAULT_FILES_CAP_BYTES,
+  downloadName,
+  FILES_PREFIX,
+  prepareRecordFile,
+  purgeRecordFiles,
+  type RecordFile,
+  STAGED_FILE_HOURS,
+  stripJpeg,
+  stripPng,
+  stripWebp,
+} from "./records/files.ts";
+export {
   applyTransition,
   callerMover,
   type MoveHook,
@@ -423,6 +468,7 @@ export { mobileInCountries, TEXT_COUNTRY_CODES } from "./routine-mail/numbers.ts
 export * from "./routine-mail/quiet.ts";
 export * from "./routine-mail/reach.ts";
 export * from "./routine-mail/texts.ts";
+export * from "./screen-versions/store.ts";
 export {
   AI_SETTINGS,
   BASE_CURRENCY_SETTING,

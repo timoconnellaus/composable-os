@@ -2484,6 +2484,22 @@ may do. Why an item is out and a fault's severity and words are read-only but to
 (`correctOutReason`, `correctFault` for a manager), and the Trash is held to the moves (ADR 0863).
 The register is one `query.sql` statement whatever its size. It adds no rule.
 
+**The Jobs pack** (stage 39 step 5, [ADR 0756](adr/0756-the-jobs-pack.md), `packs/jobs`). A job
+(`jobs.job`) on `stages` (seeded Trades and Projects pipelines), whose Accepted, Signed off and
+Invoiced stages need host facts (`acceptedAt`, `signedOffAt`, `invoicedAt`, ADR 0750; the office
+records an acceptance with `recordAcceptance`, `humanOnly`); sites; visit types (with a checklist);
+visits (`states` whose every move is a tool's); crew places (`jobs.assignment`: `staffed` with
+`timesFrom: "visit"`, ADR 0751, `private`, following the visit's cancel, one live place a person a
+visit); lines (estimate, variation, material, labour) whose words and numbers are read-only and
+written only when a line is made (`editLine` replaces a draft), approved, voided and billed only by
+tools or the host, a variation's lines following it; variations decided by the office on the
+customer's word (`humanOnly`); rates. The `jobs.crew` role reaches jobs, visits and crew places
+through `mine` (ADR 0755) and reads sites only through `myVisits` and `myJob`. Booking and crewing
+are `jobs:schedule` and `personApproves`; prices are `jobs:prices`, restricted. `unbilled` and
+`exportUnbilled` read what is owed in one statement, in integer minor units; the CSV is audited on
+every call (`auditReads` on a read tool). It adds no rule. Time (stage 58 step 7), the customer's
+acceptance and link (steps 4 and 6), screens (step 7) and `billable` (step 8) are to come.
+
 **Media** ([ADR 0444](adr/0444-media-the-editor-and-the-content-pack.md),
 `packages/core/src/operations/media.ts`, `packages/core/src/http/media.ts`). A base record,
 `media` (`core_media`, migration 0461): one original in R2 (`BLOBS`, `media/<id>`), its type read
@@ -2496,6 +2512,22 @@ the current version of a record they may read shows in a field they may read
 `/api/media/<id>` over the binding (the client template's `mediaRoute`). Widths come from Cloudflare Images when
 `IMAGES` is bound. The `image` field type is `{ media, alt, focal? }`. The Trash purge deletes a
 picture's row, and a trigger queues its R2 key on the blob deletion path (ADR 0320).
+
+**Record files** ([ADR 0834](adr/0834-record-files.md), `packages/core/src/operations/file.ts`,
+`packages/core/src/records/files.ts`, `packages/core/src/http/files.ts`; stage 56 step 3). A note's
+photos and PDFs, never the media library: `core_record_file` (migration 1233), each object in the
+same bucket under `files/<id>`. Typed by `sniffRecordFile` (`packages/sdk/src/media.ts`: JPEG, PNG,
+WebP, PDF), read whole as what it starts as, and a picture's metadata removed by a byte-level
+rewrite before it is stored (a JPEG keeps only its orientation of its EXIF); PDFs stored as sent.
+`POST /api/files?name=&note=` (cos-app, staff, from the admin's own pages) asks `file.checkUpload`
+before reading the body, then hands the bytes to `file.upload` as `ctx.upload`; the bytes go to R2
+after the row commits. Without a note an upload waits for `activity.log`'s `files` and is purged
+by the daily maintenance a day later. `GET /api/files/<id>` (and `/api/v1/files/<id>` for a staff
+phone) streams what `file.serve` allows: a person who may read the note now, through the seam, or
+the one not-found; with `nosniff`, a sandboxing CSP, `private, no-store`, pictures inline and PDFs
+as downloads. The client-app binding mounts neither. Every file operation is staff only, a person's
+and not on MCP. A row's delete queues its R2 key (trigger); the Trash purge and erase delete a
+note's files in their own batch, as nothing in the migration names `core_activity`.
 
 **Locations** ([ADR 0910](adr/0910-locations-a-base-record-inside-the-one-organisation.md),
 `packages/core/src/fields/location.ts`, `packages/core/src/operations/location.ts`; stage 64). A
@@ -3402,8 +3434,22 @@ start date is fixed once an entry to those books may be in them), items (`core_a
 per money event) and contact questions (`core_accounting_match`). `accounting:manage` is a core
 permission, admins by default and grantable, never to a pack role; `accounting.settings.get`
 reads with it, `accounting.map.set` and `.clear` write with it, a person only, and
-`accounting.settings.update` is a human admin's (`settings:manage`). Sending, the host-only
-connection, summaries, documents and the screens are later steps.
+`accounting.settings.update` is a human admin's (`settings:manage`). Step 3 made the connection
+the host's alone (ADR 0881). Step 4 built the outbox's runner (ADR 0882, migration 1332): host code
+queues an entry once by its reference (`accounting/outbox.ts`, `queuePost`), with the mapping's keys
+and its dependency's books ref resolved only when it is sent; the minute cron's `runAccountingDue`
+(`accounting/runner.ts`) reads the books first (an outage touches nothing), claims each entry before
+it calls the books as the host (a 5-minute deadline) and records the outcome onto that claim only,
+never sends again a write it knows was applied (its books ref comes with the applied action), looks
+an uncertain one up for 36 minutes before it is sent again (at most three times, then held), holds
+a refusal with its reason and retries a transient one on a schedule (pausing everything for its
+first two tries only), tells the bookkeepers of holds, dates an entry past the books' lock date,
+never sends one from before the start date, and runs the daily pass from 02:00 in the
+organisation's zone after the sends; at most 25 sends and 25 look-ups a run. References are unique
+per set of books; a change of books skips the old books' unsent entries. A person's details travel
+only in an entry's `detail`, which an erase can clear on a sent entry. A person approves each day (`accounting.approveDay`) until
+fourteen are approved, and retries or skips an entry (`accounting.post.retry`, `.skip`). Summaries,
+documents and the screens are later steps.
 
 Two reasons this is the centre of the design. Extension tools cannot run several writes as one
 transaction, so anything that must be atomic (take the last place and create the order) has to be
@@ -3633,6 +3679,7 @@ client's copy of its block exports what the release declares, says which copy is
 | Forms | `publishable` with a slug and no public half, `intake` (form and submission), `states` (moves into and out of spam only by `personApproves` tools), a status, dates, cap and address a person approves, an old address that redirects, a setting a person approves, a low-rating automation, routine mail (the receipt) | stage 29: step 3 built (forms and submissions, the inbox's tools, views among them "Asked to hear from us", the hourly cap setting, the low-rating notice, the staff form kind, [ADR 0726](adr/0726-the-forms-pack-forms-submissions-and-who-reads-them.md)); step 5 built (personal links, answered with `link` or `linkId`, and the receipt, ADRs 0723 and 0724); step 4 built (the form page `/f/<slug>` and `/form` on the host and through the binding, the `forms-form` and `forms-native-form` blocks and the headless entry, ADR 0728); Leads as a destination, erase, and the screens and dashboard to come |
 | Shop | `sellable.goods` (sold where its item says) with `stock` and a reorder level told to `shop:stock`, `sellable.delivery` with seeded options and a shipment `grants`, `publishable` items, `public` with a list of conditions and `via` alone, a buyer's `customer` read of their shipments, prices a person approves, supplier fields on Organisation, a pack role (`shop.stockroom`), grantable permissions | stage 37: step 5 built (items, variants, delivery options, shipments, supplier fields, the stockroom role, the country setting, views, the Shop dashboard, the stock and shipment tools, [ADR 0689](adr/0689-the-shop-pack-and-public-reads-through-a-public-record.md)); purchase orders, receipts, counts and write-offs, recorded returns and routine mail, blocks and screens, and the import to come |
 | Equipment | `unique` (an item's tag), `states` whose moves only the pack's tools make (out of service by `takeOut` and `reportFault`, `personApproves`; back by `putBack`, `humanOnly`; retired by `retire`; a fault's triage), grantable and restricted permissions (`equipment:report`, `equipment:manage`) | stage 59: step 1 built (the interval rule in `recurring`, [ADR 0860](adr/0860-the-interval-rule-in-recurring.md)); step 3 built (items, faults, the tag, out of service and back, the staff tools, [ADR 0862](adr/0862-the-equipment-pack.md)); overseers, service plans, maintenance and inspections, the member's report, automations, the dashboard and the blocks to come |
+| Jobs | `stages` with host facts (ADR 0750), `staffed` with `timesFrom` (ADR 0751), `states` whose moves only the pack's tools or the host make (visits, crew places, lines, variations) with `follows`, `checklists`, `unique`, read-only fields only the tools write, a pack role with `mine` (`jobs.crew`, ADR 0755), restricted and grantable `jobs:prices`, a read tool audited on every call | stage 39: steps 1 to 3 built (host facts, times that follow, the mine reach); step 5 built (the pack's spine, [ADR 0756](adr/0756-the-jobs-pack.md)); time, the acceptance of a record, the customer's link, screens and `billable` to come |
 | Memberships | `allowance` (holders, paying for Bookings' classes and, when they say they pay for sessions, its appointments by service: stage 49, [ADR 0764](adr/0764-appointments-in-the-bookings-pack.md)), recurring billing with `recurring.grants` and `recurring.pause`, `sellable.onePerPerson`, `humanOnly` tools, `requires: ["bookings"]` | stage 32b: steps 5 to 7 built (the behaviour, the pack, plan changes and pauses, the dashboard, views and blocks); the import (step 8) to come |
 
 ### Client repos
@@ -3679,6 +3726,21 @@ As built so far (stage 24; ADRs [0420](adr/0420-packs-as-packages-as-built.md),
 - **Environments** ([ADR 0450](adr/0450-client-environments.md)): `product.ts` may declare
   several deployments (`staging`, `live`), each its own host in the same account (`<id>-staging-app`;
   `live` keeps `<id>-app`), deployed with `cos deploy --env <name>`.
+- **Screen versions** (stage 75 step 3, [ADR 0961](adr/0961-the-screen-version-store.md)): a
+  client's built screens are stored as versions in its own database (`core_screen_version`, of a
+  kind: `web` for now) and its own part of the files binding (`screens/<sha256>/<version>`, once
+  a file whatever number of versions name it). A version is begun (`screens.versionBegin`), sent
+  file by file to `PUT /api/v1/screens/versions/<id>/files/<sha256>` (a staff device token only;
+  each file hashed on arrival, `screens.versionPut`), and sealed with its manifest
+  (`screens.versionSeal`; the shape is `@composable-os/sdk/screen-version`'s: files, entry, the
+  API contract version, what built it). The seal checks every path, the limits (1000 files, 25 MB
+  a file, 50 MB a version), the entry and every file's hash and size; content types are the
+  host's. Sealed, a version never changes: triggers refuse any change whatever writes the
+  database. The daily maintenance sweeps uploads not sealed within 24 hours and sealed versions
+  beyond the ten newest of their kind that `core_screen_version_hold` does not keep (step 4's
+  seam for the published version and those published in the last 90 days). Who may:
+  `screens:upload`, people only, staff only. `screenVersionFile` is the one way a target finds a
+  sealed version's file; the store knows nothing of how a version is served.
 - **The template** (`templates/client`): `apps/web` (TanStack Start, `src/host.ts` framework-free)
   and `apps/mobile` (Expo, `--with-mobile`; its `src/host.ts` signs in and keeps a device session).
 - **The browser-only build** (stage 75 step 2, [ADR 0960](adr/0960-screens-as-published-versions-and-one-desktop-app.md)):

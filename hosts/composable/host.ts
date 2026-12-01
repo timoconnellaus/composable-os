@@ -35,6 +35,7 @@ export const host = defineHost({
     "deals",
     "equipment",
     "forms",
+    "jobs",
     "knowledge",
     "leads",
     "lifecycle",

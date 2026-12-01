@@ -52,6 +52,13 @@ One installed copy of a product (today, the CRM) in one organisation's Cloudflar
 one org's data and is the isolation boundary. There is no tenant id in the data model.
 _Avoid_: tenant, instance (except "Cloudflare OS instance" when quoting upstream)
 
+**Target**
+Where a deployment runs: **Cloudflare**, as built, or **AWS** (Node, Postgres, S3 and a Lambda
+sandbox; ADR 1090, stages 67 to 74, specced and not built). A product's definition names its target
+once. Operations, packs and extensions are the same code on both and never ask which they are on.
+_Avoid_: platform (that is Composable OS), cloud, backend, provider (a provider is a model's or a
+payment's)
+
 **Host**
 The trusted Workers of one deployment: the app Worker (staff UI, `/mcp`, the operations registry
 and approval pipeline and, from stage 23, the HTTP surface), the runner Worker and the gatekeeper
@@ -251,10 +258,20 @@ _Avoid_: private (a synced email's `private_to`, its owner's only), confidential
 The business's kinds of note (stage 56, ADR 0833): Note, Session note, Sensitive, From the client
 and its own, kept in Settings → Your business → Notes by `notes:manage`. Each has a template (labelled sections a
 person fills in, which make the note's body), the level a note of it starts at and the lowest it
-may ever have, and later its files, retention and whether it is evidence. A retired kind is no
-longer offered and keeps its notes. Every note has one; a note written without one is a Note,
-which stays `staff`.
+may ever have, whether **record files** may be attached to its notes (only From the client by
+default), and later its retention and whether it is evidence. A retired kind is no longer offered
+and keeps its notes. Every note has one; a note written without one is a Note, which stays `staff`.
 _Avoid_: type (an activity's type: note, email, call), category, template (a kind's part)
+
+**Record file**
+A photo (JPEG, PNG or WebP, at most 10 MB) or a PDF (at most 20 MB) attached to a note (stage 56,
+ADR 0834), typed from its bytes, kept privately in R2 under `files/` with a picture's location,
+camera and other metadata removed, and served only to its note's readers at that moment (the one
+not-found to anyone else; serves of a level 2 or 3 note's file audited). Never in the media
+library. An upload waits for its note for a day, then is purged; at most 20 a note; a storage cap
+a human admin sets. It goes when its note is purged from the Trash or its Person is erased.
+_Avoid_: attachment (an email's), media (the library's), document (a customer's Documents section
+lists shared notes and their files)
 
 **Looks after**
 A staff account that looks after a Person (stage 56, ADR 0831): it reads their `coaches` notes
@@ -690,6 +707,21 @@ the clearing account, the payout bank account, each recorded-payment kind, round
 the invoice default). Each entry waits in the host's **outbox** (`core_accounting_post`) with its
 fixed reference until it is sent once; a person approves each day until fourteen days are approved.
 _Avoid_: export, integration (it is core, not a pack or a generic integration)
+
+**Accounting outbox**
+The entries waiting to go to the books (`core_accounting_post`, ADR 0882), each queued once by its
+reference with the **mapping**'s keys where the books' refs go, and sent by the host's runner on
+the minute cron. An entry is **claimed** before it is sent and recorded after; an **uncertain
+outcome** (an answer lost, a run that stopped) is looked up by its reference before anything is
+sent again; a refusal **holds** it with its reason for a person (who may **retry** or **skip** it,
+with why), a transient one retries on a schedule. An entry that **depends on** another (a payment
+on its invoice) waits for it. Nothing is dated inside the books' **lock date** or sent from before
+the **start date**. While approval is on, a day's entries **await approval** until a person
+approves the day. An entry the host knows was **applied** is never sent again, only looked up; a
+person's details travel in its `detail` alone, so an erase clears them there. A reference is
+unique per set of books: after a **change of books** the old books' unsent entries are skipped
+and nothing already sent is posted again.
+_Avoid_: queue (the automation events' outbox is **Outbox**), job, sync log
 
 **Booking system contract**
 The typed session every booking-system gatekeeper serves (`BookingSystemSession`, in
@@ -1423,6 +1455,23 @@ mobile app, a TV app. It reaches the host only through the typed client (stage 2
 its service binding to the host's `ClientApp` entrypoint, as the signed-in customer or the public
 and never as staff (ADR 0421); a phone over HTTPS.
 _Avoid_: frontend, site (a site is one kind of client app)
+
+**Version** (of a client's screens)
+The built output of a client's screens, stored in the host (stage 75, ADR 0961): its files, each
+named by the SHA-256 of its bytes, and its manifest. Built outside the host, begun, sent file by
+file and sealed; once sealed it never changes. It has a kind (`web`: a client's web app, the only
+one so far). The last ten sealed of a kind are kept, and any held (the published one). Kept in the
+client's own database and part of the files binding, so another client never reaches it.
+_Avoid_: build (a build is what makes a version), release (a release is the platform's), deploy
+(a version is stored and published, never deployed), revision
+
+**Manifest** (of a screen version)
+What a version holds, as its build wrote it (`@composable-os/sdk/screen-version`): every file's
+path, SHA-256 and size, the entry (an `.html` file among them), the API contract version it was
+built against, and what built it from what (a tool, a repository and commit; never a person's
+name). The host checks it at seal and keeps its canonical text and that text's SHA-256. Content
+types are not in it: the host decides them from each path.
+_Avoid_: the manifest (alone: an extension's manifest is another thing), index, file list
 
 **Browser-only build**
 The client template's web screens built as static files (`pnpm build:browser`: an `index.html`,
@@ -2922,9 +2971,10 @@ _Avoid_: role (alone, it means admin, member or viewer), team, scope
 A pack role's limit to the records of its pack that name its holder (`mine`, ADR 0755): by object,
 the record naming the account (`through`, its user field `who`), the relations from it to the
 object (`path`), the states in which it counts (`live`) and a window around its datetimes
-(`within`); any other record is not found. Made for Jobs' crew (stage 39; the pack is not built
-yet): the jobs, visits and sites of its own crew places, from a week before the visit to a week
-after. The fields that decide it are a person's to change.
+(`within`); any other record is not found. Jobs' crew (stage 39, ADR 0756) reaches the jobs,
+visits and crew places of its own booked crew places, from a week before the visit to a week
+after, and sees a job's site through the pack's tools. The fields that decide it, and the times
+the host copies onto them (a visit's start and end), are a person's to change.
 _Avoid_: my jobs (a screen's words), assigned to (a task's), looks after (a team's, ADR 0889)
 
 **Owner's client** (stage 60, step 6 built: ADR 0872)
@@ -3112,6 +3162,30 @@ published wording, found by address, in its **help topic**, or by searching its 
 The **help centre** is the blocks a site or app shows them with: a search box, the topics with
 their pages, a page and its related pages (ADR 0708).
 _Avoid_: FAQ entry, article, knowledge base article, support doc
+
+**Job** (the Jobs pack; stage 39, ADR 0756)
+A piece of work for a customer, or an internal project (`jobs.job`), moving through the stages of
+its pipeline (seeded Trades and Projects). Charged at a **fixed price** (its accepted estimate and
+approved variations) or by **time and materials** (the labour and materials used). Its
+**accepted**, **signed off** and **invoiced** facts are the host's: the Accepted, Signed off and
+Invoiced stages need them, and only the act they record sets them (ADR 0750). A plain project is a
+job with no site or visits. Not an **agent**'s job (an `AgentJob` in code).
+_Avoid_: ticket, work order, project record (say job)
+
+**Visit** and **crew place** (the Jobs pack; stage 39, ADR 0756)
+A visit is one booked time at a job's site (`jobs.visit`): booked, on the way, on site, then done,
+missed or cancelled, each move a tool's. A crew place is one person's place on it
+(`jobs.assignment`): a **shift** at the visit's time, copied by the host (times that follow), so the
+crew moves with its visit and nobody is in two places at once; cancelled with its visit.
+_Avoid_: appointment (Bookings'), booking, job (the visit is part of one)
+
+**Line** and **variation** (the Jobs pack; stage 39, ADR 0756)
+A line is something quoted, added, used or owed on a job (`jobs.line`): an estimate, variation,
+material or labour line with a quantity and a unit price. Its words and numbers never change once
+written (a draft is corrected by a replacement); it is draft, approved, billed or void. A
+**variation** is a change to agreed work (`jobs.variation`), decided before the work is done; its
+lines are approved or voided with it.
+_Avoid_: invoice line (stage 35's), item (the Shop's or Equipment's)
 
 **Item** (the Equipment pack; stage 59, ADR 0862)
 One thing a business owns and looks after (`equipment.item`): a treadmill, a rack, the sauna, a

@@ -74,7 +74,7 @@ here is what made parallel PRs conflict.
 | BG | 1010–1029 | 0720–0729 | Stage 29, Forms (spec `docs/stages/29-forms.md`). Step 1, the question schema (`feat/stage-29-question-schema`): no migration, no ADR (the spec names none for it; 0720 to 0727 stay for the steps it names them for) | in flight |
 | BH | 1030–1049 | 0730–0739 | Stage 35, Invoices and quotes (spec `docs/stages/35-invoices-quotes.md`). Step 1, the PDF writer generalised (`feat/stage-35-pdf-writer`): ADR 0737, no migrations | in flight |
 | BI | 1050–1069 | 0740–0749 | Stage 36, Shared inbox (spec `docs/stages/36-inbox.md`) | specced |
-| BJ | 1070–1089 | 0750–0759 | Stage 39, Jobs and projects (spec `docs/stages/39-jobs.md`) | specced |
+| BJ | 1070–1089 | 0750–0759 | Stage 39, Jobs and projects (spec `docs/stages/39-jobs.md`; each step's numbers are in its Status: ADRs 0750, 0751, 0755 and 0756 used, no migrations yet) | in flight |
 | BK | 1090–1109 | 0760–0769 | Stage 49, Appointments (spec `docs/stages/49-appointments.md`). Step 3, open hours (`feat/stage-49-open-hours`): migration 1090, ADR 0762 (the spec's number for open hours and free times; step 4 amends it); the spec's 1091 for open hours was not used. Step 2, `occupies` and `core_thing_time` (`feat/stage-49-occupies`): migration 1095, ADR 0765 (the spec's "0761" for `occupies`). Later steps: the lowest free numbers | in flight |
 | BL | 1110–1129 | 0770–0779 | Stage 50, Till (spec `docs/stages/50-till.md`) | specced |
 | BM | 1130–1149 | 0780–0789 | Stage 51, Kiosk check-in (spec `docs/stages/51-kiosk-check-in.md`) | specced |
@@ -107,6 +107,7 @@ here is what made parallel PRs conflict.
 | CO | 1670–1689 | 1060–1069 | A demo gym for staging and local dev (`feat/gym-demo-data`): migration 1670 (`core_demo_job`, `core_demo_records`), ADR 1060 (a carried clock) | in flight |
 | CP | 1690–1709 | 1070–1079 | Stage 85, Chat between people (spec `docs/stages/85-chat-between-people.md`, agreed 2026-12-01, `docs/chat-between-people`): a private chat as a conversation of kind `direct`, an admin's opening for a stated reason, reports, coaches in the business's chat; ADR 1070 written; each step's numbers are in its Status. Block CO (migrations 1670–1689, ADRs 1060–1069) is the demo gym's (#609), so this takes the one after it | specced |
 | CQ | 1710–1729 | 1080–1089 | Stage 86, Slices, object roles and words in files (spec `docs/stages/86-slices-and-roles.md`, proposed 2026-12-02, `docs/stage-86-spec`): ADR 1080 written (`docs/slices-and-roles`); ADRs 1081 and 1082 named in the spec; no migration expected. Blocks CO and CP are claimed in the combined batch (#609, #616) | specced |
+| CR | 1730–1749 | 1090–1099 | A second target, AWS (specs `docs/stages/67-postgres.md` to `74-live-screens.md`, `docs/aws-target`): ADR 1090 written (written as 0950 before block CD went to stage 14, and CQ to stage 86); the stages' build steps take the block's other ADRs and its migrations | specced |
 
 **`core_write_guard` remakes come in order.** Each kind added drops and recreates the table and its
 trigger, carrying every earlier kind. Stage 44 step 2's remake (migration 0851, kind `agreements`)
