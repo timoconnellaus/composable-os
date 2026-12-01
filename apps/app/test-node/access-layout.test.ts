@@ -100,6 +100,9 @@ describe("every route of cos-app is accounted for behind Access", () => {
       // Stage 83 step 1 (ADR 1031): the live socket of staff and native callers, on the bypassed
       // surface; it accepts nothing but a live ticket a read signed, checked by the client's room.
       LIVE_SOCKET_PATH: "/api/v1/live",
+      // Stage 75 step 3 (ADR 0961): a screen version's files, sent by `cos` with a staff device
+      // token: inside the bypassed surface, as `cos content import`'s uploads are; no cookie is taken.
+      isScreenVersionsPath: `/api/v1/screens/versions/scv_${"0".repeat(26)}/files/${"a".repeat(64)}`,
     };
 
     expect([...dispatched].sort()).toEqual(Object.keys(known).sort());
@@ -118,6 +121,7 @@ describe("every route of cos-app is accounted for behind Access", () => {
       isFormPagePath: "bypass",
       HOST_HEALTH_PATH: "bypass",
       LIVE_SOCKET_PATH: "bypass",
+      isScreenVersionsPath: "bypass",
     });
     // A personal link's page is the other path of the form page; the staff app has neither.
     expect(bypassFor("/form")?.path).toBe("/form");
