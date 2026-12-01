@@ -130,7 +130,8 @@ test("a coach builds a program, publishes it and assigns it", async ({ page }) =
   await expect(details).not.toContainText("rec_");
   await expect(details).not.toContainText("{");
   await expect(details.locator('[data-field="key"]')).toHaveCount(0);
-  // Nor in the sessions' list: not a column, not a filter, not asked for in the form.
+  // Nor in the sessions' list: not a column, not a filter; and no form, since assigning a program
+  // makes the sessions (ADR 1050).
   await page.goto("/x/programs.session");
   await page.getByRole("button", { name: "Columns" }).click();
   await expect(page.getByRole("menuitemcheckbox", { name: "Day of the week" })).toBeVisible();
@@ -144,10 +145,7 @@ test("a coach builds a program, publishes it and assigns it", async ({ page }) =
   await expect(page.getByRole("option", { name: "Key", exact: true })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "New session" }).click();
-  const form = page.getByRole("dialog");
-  await expect(form.getByLabel("Name")).toBeVisible();
-  await expect(form.getByLabel("Key", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^New / })).toHaveCount(0);
 });
 
 // Stage 79 step 12 (ADR 1001): a coach (the coach role, nothing else) builds a program for a
