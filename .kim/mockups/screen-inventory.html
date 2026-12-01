@@ -1,0 +1,143 @@
+<title>Gym Screen Inventory</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+/* Layout: one reading column; tables scroll in their own box; tab chips encode generic vs designed. */
+:root{
+  --bg:#f7f6fb; --panel:#ffffff; --fg:#1d1b26; --muted:#5f5b70; --line:#e2dfec;
+  --accent:#5b3fd1; --generic:#c2410c; --generic-bg:#fff1e8; --designed:#15803d; --designed-bg:#e9f7ee; --core:#475569; --core-bg:#eef1f5;
+  --display:"Space Grotesk",system-ui,sans-serif; --body:Inter,system-ui,sans-serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#15131c; --panel:#1e1b28; --fg:#ece9f5; --muted:#a6a1b8; --line:#332f42;
+  --accent:#a593ff; --generic:#fb923c; --generic-bg:#3a2217; --designed:#4ade80; --designed-bg:#16301f; --core:#cbd5e1; --core-bg:#262b35; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#15131c; --panel:#1e1b28; --fg:#ece9f5; --muted:#a6a1b8; --line:#332f42;
+  --accent:#a593ff; --generic:#fb923c; --generic-bg:#3a2217; --designed:#4ade80; --designed-bg:#16301f; --core:#cbd5e1; --core-bg:#262b35; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--body);line-height:1.55;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px 64px}
+main{max-width:900px;margin:0 auto;display:grid;gap:40px}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.2}
+h1{font-size:2rem} h2{font-size:1.4rem;margin-bottom:12px} h3{font-size:1.05rem}
+p{margin:0;max-width:68ch} section{display:grid;gap:14px}
+.lede{color:var(--muted);font-size:1.05rem}
+.key{display:flex;flex-wrap:wrap;gap:10px;font-size:.85rem;color:var(--muted)}
+.chip{display:inline-block;font-size:.78rem;padding:2px 8px;border-radius:999px;white-space:nowrap;font-weight:500}
+.g{background:var(--generic-bg);color:var(--generic)} .d{background:var(--designed-bg);color:var(--designed)} .c{background:var(--core-bg);color:var(--core)}
+.tally{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.tally div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.tally b{display:block;font-family:var(--display);font-size:1.8rem;font-variant-numeric:tabular-nums}
+.tally span{color:var(--muted);font-size:.85rem}
+.scroll{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:.9rem;min-width:620px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--muted);font-size:.78rem;text-transform:uppercase;letter-spacing:.05em}
+tr:last-child td{border-bottom:0}
+td .chips{display:flex;flex-wrap:wrap;gap:5px}
+.place{font-weight:600;white-space:nowrap}
+.note{color:var(--muted);font-size:.85rem}
+ul{margin:0;padding-left:1.2em;display:grid;gap:6px;max-width:70ch}
+.compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.nav{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;display:grid;gap:4px;align-content:start}
+.nav h3{margin-bottom:6px}
+.nav .item{font-size:.9rem;padding:4px 8px;border-radius:6px}
+.nav .switch{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.nav .switch span{font-size:.8rem;padding:3px 9px;border-radius:999px;border:1px solid var(--line)}
+.nav .switch .on{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+.nav .sep{border-top:1px solid var(--line);margin:6px 0}
+.rule{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:grid;gap:6px}
+.rule h3 code{font-family:var(--mono);font-size:.85rem;color:var(--accent);margin-right:6px}
+.q{border-left:3px solid var(--accent);padding-left:12px}
+code{font-family:var(--mono);font-size:.85em}
+</style>
+
+<main>
+<header style="display:grid;gap:10px">
+  <h1>Gym screen inventory</h1>
+  <p class="lede">Every place in the gym admin's menu, tab by tab, sorted by where each screen came from: the generic default a pack gets for free, or a screen someone designed for the job. Read from <code>products/gym/product.ts</code> and the packs on main, 2 December 2026.</p>
+  <div class="key"><span class="chip g">generic list</span> a pack object shown through the default table, record page and form <span class="chip d">designed</span> a screen built for this job <span class="chip c">platform</span> a core screen shared by every product</div>
+</header>
+
+<section>
+  <h2>The count</h2>
+  <div class="tally">
+    <div><b>14</b><span>places in the owner's menu (plus 2 only coaches see)</span></div>
+    <div><b>47</b><span>tabs inside those places</span></div>
+    <div><b>23</b><span>tabs that are a generic list</span></div>
+    <div><b>14</b><span>tabs that are designed screens, 8 of them in Team</span></div>
+    <div><b>15</b><span>set-up lists in Settings, all generic</span></div>
+  </div>
+  <p>Every generic list also brings a generic record page and a generic create and edit form. Only three things in the whole admin have a designed editor: a program, a course and an exercise.</p>
+</section>
+
+<section>
+  <h2>Place by place</h2>
+  <div class="scroll"><table>
+    <thead><tr><th>Place</th><th>Tabs</th><th>What's wrong with it</th></tr></thead>
+    <tbody>
+      <tr><td class="place">Today</td><td><div class="chips"><span class="chip d">Today + checklists</span><span class="chip c">Tasks</span><span class="chip c">Waiting for you</span><span class="chip d">Desk</span></div></td><td>Mostly fine. Tasks is a plain list.</td></tr>
+      <tr><td class="place">Classes</td><td><div class="chips"><span class="chip g">Timetable</span><span class="chip d">Class list</span><span class="chip d">Book someone in</span><span class="chip g">Appointments</span><span class="chip g">Bookings</span><span class="chip g">Weekly classes</span></div></td><td>Six tabs. A timetable is a calendar view on a list, not a timetable. Bookings and appointments are rows nobody browses: you reach them from a class or a person.</td></tr>
+      <tr><td class="place">Members</td><td><div class="chips"><span class="chip c">Everyone</span><span class="chip g">Memberships</span><span class="chip g">Passes</span><span class="chip c">To review</span><span class="chip c">Recent activity</span></div></td><td>Memberships and passes are things you sell, listed beside the people who hold them.</td></tr>
+      <tr><td class="place">Programs</td><td><div class="chips"><span class="chip g">Programs</span><span class="chip d">Exercise bank</span><span class="chip g">Who has what</span><span class="chip d">Builder</span></div></td><td>The builder is a tab of its own, not the thing that opens when you open a program.</td></tr>
+      <tr><td class="place">Courses</td><td><div class="chips"><span class="chip g">Courses</span><span class="chip g">Bundles</span><span class="chip g">Students</span></div></td><td>All generic, even though a designed course builder exists. Online programs aren't here.</td></tr>
+      <tr><td class="place">Events</td><td><div class="chips"><span class="chip g">Events</span><span class="chip g">Tickets</span></div></td><td>Entirely generic: the "New ticket" form with a Name field and a Void state, free-text time zone, "20 places" as text. The customer's side, with its catalogue, checkout and my tickets, is designed.</td></tr>
+      <tr><td class="place">Shop</td><td><div class="chips"><span class="chip g">To send</span><span class="chip g">Items</span><span class="chip g">Stock</span><span class="chip c">Suppliers</span></div></td><td>Entirely generic, including the calendar of shop items. There's no picture-led catalogue and no editor with a preview.</td></tr>
+      <tr><td class="place">Inbox</td><td><div class="chips"><span class="chip d">Inbox</span></div></td><td></td></tr>
+      <tr><td class="place">Payments</td><td><div class="chips"><span class="chip c">Orders</span><span class="chip c">Recurring payments</span></div></td><td>Two tables. Nothing says what's owed, failed or due.</td></tr>
+      <tr><td class="place">Team</td><td><div class="chips"><span class="chip d">Roster</span><span class="chip d">Time off</span><span class="chip d">Pay</span><span class="chip g">Procedures</span><span class="chip d">Patterns</span><span class="chip d">Qualifications</span><span class="chip d">Checklists</span><span class="chip d">Read status</span><span class="chip d">Check history</span></div></td><td>Well designed, but nine tabs is too many for one place.</td></tr>
+      <tr><td class="place">Equipment</td><td><div class="chips"><span class="chip g">Equipment</span><span class="chip g">Faults</span></div></td><td>Faults are a day's-work queue shown as a table.</td></tr>
+      <tr><td class="place">Website</td><td><div class="chips"><span class="chip g">Posts</span><span class="chip g">Help pages</span><span class="chip g">Forms</span><span class="chip g">Answers</span></div></td><td>Content is written in generic forms with no preview of the page.</td></tr>
+      <tr><td class="place">Reports</td><td><div class="chips"><span class="chip c">Dashboards</span></div></td><td></td></tr>
+      <tr><td class="place">Settings</td><td><div class="chips"><span class="chip c">Settings</span></div></td><td>Fifteen generic set-up lists: class types, rooms, coaches, closures, services, plans, pass types, course plans, themes, progress, ticket types, delivery, duties, sections and help topics.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>What the inventory shows</h2>
+  <ul>
+    <li><b>The parts that earn money are the most generic.</b> Events, the shop and memberships have no designed staff screen at all. Team, which is internal, has eight.</li>
+    <li><b>The customer's side was designed and the staff side wasn't.</b> The catalogue, checkout, my tickets and the course player are all purpose-built. The screens staff use to make what customers buy are default forms.</li>
+    <li><b>The generic list is the cause, not the symptom.</b> A pack declares an object and gets a table, a record page and a form for nothing. Nothing makes it decide what the screen is for, so nobody does. The Void state on a new ticket and the Name field on a ticket both come straight from the object's declared fields.</li>
+    <li><b>Places are named after tables, not after work.</b> Tabs like Bookings, Passes and Bundles exist because the object exists, not because someone goes there to do something.</li>
+    <li><b>The standards already say most of this, but nothing enforces them.</b> E6 (preview of what customers see) and L2 (pictures) are in <code>screen-standards.md</code>. A generic list passes every check we run.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Slices: my reading of what you described</h2>
+  <p>One area per line of business. Each has its own home, a short menu of its own and its own settings, and you switch between them instead of scrolling a 14-item sidebar. This is a starting point to react to, not a decision.</p>
+  <div class="compare">
+    <div class="nav"><h3>Today: one sidebar</h3>
+      <div class="item">Today</div><div class="item">Classes</div><div class="item">Members</div><div class="item">Programs</div><div class="item">Courses</div><div class="item">Events</div><div class="item">Shop</div><div class="item">Inbox</div><div class="item">Payments</div><div class="item">Team</div><div class="item">Equipment</div><div class="item">Website</div><div class="item">Reports</div><div class="item">Settings</div>
+    </div>
+    <div class="nav"><h3>Slices: switch, then a short menu</h3>
+      <div class="switch"><span class="on">Gym</span><span>Events</span><span>Shop</span><span>Online</span><span>Memberships</span></div>
+      <div class="item"><b>Gym</b> (the day-to-day)</div>
+      <div class="item">Today</div><div class="item">Classes</div><div class="item">Members</div><div class="item">Programs</div><div class="item">Inbox</div>
+      <div class="sep"></div>
+      <div class="item note">Always there: Team · Website · Reports · Settings</div>
+      <div class="sep"></div>
+      <div class="item note"><b>Events</b>: home (what's on, sales) · events · check-in · settings<br><b>Shop</b>: home (orders to send) · catalogue · stock · settings<br><b>Online</b>: courses and online programs, students<br><b>Memberships</b>: plans and passes, who holds what, payments due</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Rules to discuss</h2>
+  <p>Drafts, worded so a check could enforce them. These are where the interview would start.</p>
+  <div class="rule"><h3><code>A</code>An object declares what it is</h3><p>Every object says whether it's something sold, a piece of work, a reference library, a set-up item or a log. That declaration decides which screens it gets. A pack can't ship an object without one, and <code>cos ext check</code> fails if it tries.</p></div>
+  <div class="rule"><h3><code>B</code>Anything sold is made in an editor with a live preview</h3><p>Events, shop items, membership plans, passes and courses are built the way a Stripe checkout is: the customer's view updates as you type, with draft and on sale as separate states. There's no generic form for something sold.</p></div>
+  <div class="rule"><h3><code>C</code>A list is chosen, never the default</h3><p>Each kind gets the shape its job needs: a calendar for things that happen, a catalogue with pictures for things sold, a queue for work, a register for people. A plain table is for set-up items and logs only.</p></div>
+  <div class="rule"><h3><code>D</code>A tab exists because someone goes there to do something</h3><p>Rows reached from somewhere else (bookings, tickets, enrolments) aren't tabs. They appear on the class, the event or the person.</p></div>
+  <div class="rule"><h3><code>E</code>A field is shown as what it means</h3><p>A count is a number, money is a price with its currency, a state moves only along its allowed steps (nothing starts Void), and a value with a known set is picked (U27). A field the person creating the record has no reason to fill isn't on the create form.</p></div>
+  <div class="rule"><h3><code>F</code>A slice per line of business, with at most five items in its menu</h3><p>Each slice has a home that answers "how is this going and what needs doing", its own menu and its own settings.</p></div>
+</section>
+
+<section>
+  <h2>Questions for you</h2>
+  <div class="q"><p>1. Is "slice" what I drew? Each line of business is its own area with a switcher, and Team, Website, Reports and Settings sit across all of them.</p></div>
+  <div class="q"><p>2. Which slices does the gym have? I've drawn Gym, Events, Shop, Online and Memberships. Do Courses and online programs belong together under Online?</p></div>
+  <div class="q"><p>3. Should rule A hold: no object without a declared role, so the generic screen can't happen by default?</p></div>
+  <div class="q"><p>4. Is the generic table still acceptable for set-up lists in Settings, or do those need designing too?</p></div>
+</section>
+</main>

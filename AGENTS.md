@@ -1,15 +1,16 @@
 # AGENTS.md
 
-Composable OS: a platform for composing products on a trusted host on Cloudflare. The first product
-is the CRM (its host is `hosts/crm`). Start with [`docs/architecture.md`](docs/architecture.md), use the
+Composable OS: a platform for composing products on a trusted host on Cloudflare. A product (its
+packs, menu and words) is in `products/<id>/product.ts` (`products/gym`, `products/crm`); what is
+deployed is a host, in `hosts/<id>/host.ts` (ADR 1002). Start with [`docs/architecture.md`](docs/architecture.md), use the
 vocabulary in [`CONTEXT.md`](CONTEXT.md), and respect the decisions in [`docs/adr/`](docs/adr/).
 
 ## Working in a stage
 
 - Each stage runs as: **interview** (agree how it works) → **spec** in `docs/stages/NN-name.md` → a
   **build session** in its own worktree → review → merge.
-- The specs of stages 21 to 28 are proposals. A stage is not built until its interview has settled
-  the questions listed at the end of its spec and its status in `docs/roadmap.md` says "spec agreed".
+- A stage is not built until its interview has settled the questions listed at the end of its spec
+  and the spec's status says "spec agreed".
 - You will be pointed at a stage spec in `docs/stages/`. Build what it says. Its acceptance criteria
   are the definition of done.
 - Record what a build step built in the spec's Status section, not in `docs/roadmap.md` or
@@ -34,6 +35,10 @@ Read the skill in full before starting the work it names.
   [`skills/write-extension/SKILL.md`](skills/write-extension/SKILL.md).
 - Adding tools, automations or dashboards to an extension:
   [`skills/add-automations-tools-dashboards/SKILL.md`](skills/add-automations-tools-dashboards/SKILL.md).
+- Starting a company's own product (a client repo, its packs, the first deploy):
+  [`skills/start-client-app/SKILL.md`](skills/start-client-app/SKILL.md).
+- Adding a ready-made screen (a block) to a client app:
+  [`skills/add-block/SKILL.md`](skills/add-block/SKILL.md).
 - Loading a company's existing posts into its host: [`skills/import-content/SKILL.md`](skills/import-content/SKILL.md).
 - Moving a studio's courses, videos and students from a course platform:
   [`skills/import-courses/SKILL.md`](skills/import-courses/SKILL.md).
@@ -85,6 +90,9 @@ extension code is never acceptable (ADR 0405).
   `<label>`, error line (`role="alert"`, or words in the destructive colour) or `aria-pressed` button
   (`scripts/check-shared-parts.mjs`; the parts are listed in `packages/ui/README.md`), and a
   block whose `dependsOn` does not match its imports.
+  It also refuses a money, date or clock formatter written in screen code (`style: "currency"`,
+  `Intl.DateTimeFormat`, `toLocaleDateString`, `toLocaleTimeString`): use the display helpers
+  (`packages/sdk/src/display.ts`, from `@composable-os/client`; `scripts/check-display.mjs`).
 - Vendored code (see `UPSTREAMS.md`) is edited deliberately. Note local changes in `UPSTREAMS.md`.
 
 ## The site

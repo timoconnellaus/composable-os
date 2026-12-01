@@ -4,7 +4,7 @@
 // person's to change; a submission is titled after its form. Cloudflare's Turnstile is a stand-in
 // fetch. apps/runner/test/forms.test.ts runs the pack's tools in the sandbox.
 import { env } from "cloudflare:workers";
-import { type Questions, toManifest } from "@composable-os/sdk";
+import { checkQuestions, type Questions, toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import forms from "../../../packs/forms/index.ts";
 import {
@@ -264,5 +264,86 @@ describe("a submission to the Forms pack's form", () => {
       ok: true,
       value: { received: true },
     });
+  });
+});
+
+describe("a question marked a fact (stage 82, ADR 1020)", () => {
+  const facts = (): Questions => ({
+    items: [
+      ...questions().items,
+      {
+        kind: "choice",
+        key: "experience",
+        label: "Experience",
+        options: ["New to it", "Some", "Lots"],
+        fact: true,
+      },
+      {
+        kind: "choice",
+        key: "heard",
+        label: "How did you hear of us?",
+        options: ["Friend", "Web"],
+      },
+    ],
+  });
+  const kept = async (personId: string) =>
+    (
+      await env.DB.prepare(
+        "SELECT question_key, value, form_object, form_id FROM core_person_answer WHERE person_id = ?",
+      )
+        .bind(personId)
+        .all<Record<string, string>>()
+    ).results;
+
+  it("is a choice of one, on a form that keeps a Person", () => {
+    const of = (item: Record<string, unknown>, anonymous = false) =>
+      checkQuestions(
+        { items: [{ kind: "choice", key: "a", label: "A", options: ["x", "y"], ...item }] },
+        { anonymous },
+      );
+    expect(of({ fact: true }).ok).toBe(true);
+    expect(of({ fact: true, multiple: true })).toMatchObject({
+      ok: false,
+      issues: [{ path: ["items", 0, "fact"] }],
+    });
+    expect(of({ fact: true }, true)).toMatchObject({
+      ok: false,
+      issues: [{ path: ["items", 0, "fact"] }],
+    });
+  });
+
+  it("keeps the Person's latest answer on submit; an unconfirmed address only fills a missing one", async () => {
+    const form = await makeForm({ questions: facts() });
+    const email = `${unique("fact")}@example.com`;
+    const sam = await invoke(
+      "person.create",
+      { givenName: "Sam", emails: [{ email }] },
+      context(admin),
+    );
+    const samAccount: CustomerPrincipal = {
+      kind: "customer",
+      customerId: `cus_${unique("s")}`,
+      personId: sam.id,
+    };
+    expect(
+      await send(samAccount, form.slug, { email, experience: "New to it", heard: "Web" }),
+    ).toEqual({ ok: true, value: { received: true } });
+    // Only the fact is kept, in the submission's batch.
+    expect(await kept(sam.id)).toEqual([
+      { question_key: "experience", value: "New to it", form_object: FORM, form_id: form.id },
+    ]);
+    // Signed in, a later answer replaces it.
+    await send(samAccount, form.slug, { email, experience: "Some" });
+    expect((await kept(sam.id)).map((a) => a.value)).toEqual(["Some"]);
+    // Someone typing Sam's address on the public form changes nothing Sam said.
+    await send(PUBLIC, form.slug, { email, experience: "Lots" });
+    expect((await kept(sam.id)).map((a) => a.value)).toEqual(["Some"]);
+    // A new address makes a Person, whose answer is kept.
+    const fresh = `${unique("new")}@example.com`;
+    await send(PUBLIC, form.slug, { email: fresh, experience: "Lots" });
+    const made = await env.DB.prepare("SELECT person_id FROM core_person_emails WHERE email = ?")
+      .bind(fresh)
+      .first<{ person_id: string }>();
+    expect((await kept(made?.person_id as string)).map((a) => a.value)).toEqual(["Lots"]);
   });
 });

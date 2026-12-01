@@ -75,8 +75,24 @@ and for how long, is for the business to confirm with its accountant or lawyer.
   retention settings (step 7, with the typed count), client uploads and storage totals (steps 3
   and 6); existing notes keep their level when a kind's lowest is raised.
 
-- **Step 3** — not built — needs: step 1 — Record files: table, R2 prefix, staff upload and serve
-  routes, metadata removal, limits, cap, Trash and purge
+- **Step 3** — built — PR #506 — Record files: table, R2 prefix, staff upload and serve routes,
+  metadata removal, limits, cap, Trash and purge: migration 1233, ADR 0834
+  (branch `feat/stage-56-record-files`): `core_record_file` under its own `files/` prefix in the
+  bucket the host binds (no view, search entry or embedding; never in `media.list` or
+  `media.findByHash`); types read from the bytes (`sniffRecordFile` in `packages/sdk/src/media.ts`:
+  JPEG, PNG, WebP, PDF, each read whole); JPEG, PNG and WebP metadata removed byte by byte (a
+  JPEG's orientation kept), PDFs stored as sent; 10 MB a picture, 20 MB a PDF, 20 files a note, 20
+  waiting uploads an account and the storage cap (10 GB, `file.storage.get` and `.setCap`, human
+  admins, in Settings → Your business → Notes, admins told past nine tenths), held at commit by
+  `core_record_file_guard`; `file.upload`, `.checkUpload`, `.delete`, `.serve` (staff, a person
+  only, not on MCP) and the routes `/api/files` and `/api/v1/files` (a file served only while its
+  note is readable now, through the seam; `no-store`, `sandbox`, `nosniff`, PDFs as downloads;
+  level 2 and 3 serves audited); `activity.log`'s `files` and a kind's `filesAllowed`; the Trash
+  purge and erase delete a note's files, R2 objects through the blob deletion path; waiting uploads
+  purged daily. Tests: `packages/core/test/record-files.test.ts` (criteria 9, 10, 11, 16's Trash
+  purge, 17, 20's `file.serve`). Not in step 3: the composer's file picker, the timeline's
+  thumbnails and the staff app's upload queue (screens of later steps), the customer upload (step
+  6), evidence, merge's counts and the erase preview (step 7)
 
 - **Step 4** — not built — needs: step 1 — Coaches: pack-role reach, Bookings' class list "Add
   note", Programs' session notes, the coach app

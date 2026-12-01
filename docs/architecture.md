@@ -14,10 +14,9 @@ code is FSL-1.1-ALv2 (ADR 0190; `LICENSE`, `NOTICE`), and the Composable OS site
 (composableos.dev) is `apps/marketing`.
 
 Terms are defined in [`CONTEXT.md`](../CONTEXT.md). Decisions and their reasons are in
-[`docs/adr/`](adr/). Build order is in [`docs/roadmap.md`](roadmap.md). The sections below describe
-what is built; what stages 21 to 28 add (customers, an HTTP surface and typed client, client apps,
-behaviours, packs and blocks, skills) is designed and not built, and is in
-[The platform: what stages 21 to 28 add](#the-platform-what-stages-21-to-28-add) at the end.
+[`docs/adr/`](adr/). Build order is in [`docs/roadmap.md`](roadmap.md). What stages 21 to 28 add
+(customers, an HTTP surface and typed client, client apps, behaviours, packs and blocks, skills) is
+in [The platform: what stages 21 to 28 add](#the-platform-what-stages-21-to-28-add) at the end.
 
 ## Shape at a glance
 
@@ -172,19 +171,23 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
   for a client leaving to its own account. Each records its progress in `registry_operations`.
   For a client's first day (stage 66 step 9, ADR 0618 "The first client's day one"): `cos client
   setting` changes a fixed list of a running client's settings over the registry alone (each value
-  checked; `COS_PACKS` only wider, the host installing a new pack at the next request); `cos
+  checked; `COS_ADDITIONS` only wider, the host installing a new pack at the next request); `cos
   client add --admin` and `cos client first-admin` name the client's first admin, whose setup link
   (`/sign-in#first-admin=<token>`, the token made offline by the owner, `cos client
   first-admin-token`, and only its SHA-256 given to the registry command and kept in
   `COS_FIRST_ADMIN`) is the only way its first account is made on a host
   of many clients (Better Auth's user-create hook); `cos fleet install --stream-…` keeps the
   operator's Stream account with the deployment (ids in its state, token and key the app
-  Worker's secrets, kept by every upgrade); `--label` sets
-  the client's `COS_PRODUCT_LABEL`, which `productName` reads from the client scope the code runs
-  in, so the client's screens and mail name its product. A client's `COS_PRESET` (stage 79 step
-  4) is carried on its scope the same way and read by `currentPreset` (packages/core/src/preset.ts):
-  each client's menu follows its own preset; a single-client deployment's follows its
-  `COS_PRESET` var, else its product's `preset`.
+  Worker's secrets, kept by every upgrade); `--name` sets
+  the client's `COS_CLIENT_NAME` (was `COS_PRODUCT_LABEL`, migration 1590), which `productName`
+  reads from the client scope the code runs in, so the client's screens and mail name it. A
+  client's product (`COS_PRODUCT`, stage 81 step 3; required at `cos client add --product`) is
+  carried on its scope the same way and read by `currentProduct` (packages/core/src/product.ts):
+  each client's menu follows its own product, and its environment derives `COS_PACKS` from the
+  product's packs and its `COS_ADDITIONS` (`clientPacks`, packages/db/src/registry.ts). A client
+  added before stage 81 keeps its `COS_PACKS` and `COS_PRESET` rows until step 5 moves it; a
+  single-client deployment's menu follows its `COS_PRODUCT` var (`COS_PRESET` still read), else
+  its product's `preset`.
   A fleet is installed as the **hosted product** (`hosts/composable/host.ts`, the owner's
   decision of 2026-11-27), not the CRM: `cos fleet install --host composable` takes that
   product's bundle (`composable-os-composable-<version>.tar.gz`) from a published, attested
@@ -457,25 +460,38 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   creates declared `indexes` (partial, live rows) and inserts `seed` records once.
 - **UI**: generic list and record pages at `/x/<ext>.<object>` (with CSV import and export),
   a New button only for an object that declares `byHand` (its words, the few fields asked, a
-  relation narrowed by another field; ADR 1050), an edit form whose state field offers only the
-  moves staff make from where the record is, field widgets for every type (a select or multi-select shows up to seven options whole and
+  relation narrowed by another field, made by `record.create` or the pack's tool the form names;
+  ADRs 1050, 1052), an edit form whose state field offers only the
+  moves staff make from where the record is, only the view types its object declares (a board
+  by its state, stage or a `board` field, a calendar by its declared `calendar` date, a gallery by
+  an image field; ADR 1051), field widgets for every type (a select or multi-select shows up to seven options whole and
   searches more, chosen ones as chips; on a record form an admin adds to a field with
   `editableOptions` from its picker with `fieldOptions.add`; `docs/ui-rules.md` U4, U5), extension
   fields on core record pages, Settings → Platform → Installed features, set-up objects
   (`navigation: "settings"`, e.g. pipelines) under Settings → Your business, an object's list in the menu only when it suggests a place
   (`place`, ADR 1000), and Settings → Your business → General (the
   base currency, [ADR 0101](adr/0101-base-currency.md)).
-- **Presets** (stage 79, ADR 1000; `packages/presets`): the menu of one kind of business as a
-  typed value (`definePreset`): its places in order, each with a label, a lucide icon and its tabs
-  (a pack screen `<pack>/<key>`, a list `<pack>.<object>` with an optional saved view, or a core
-  page from `CORE_PAGES`), each role's menu by role key, where each pack's settings and set-up
-  lists sit, how a pack's suggested place key maps onto its places (`absorbs`), and the order and
-  labels of record-page tab keys (`recordTabs`). `gym` (an owner's 14 places, a coach's 6) and
-  `crm` ship; [the presets guide](guides/presets.md) says how one is written and chosen. `checkPreset` holds a preset
-  to every pack the release carries; the package's tests run it, so a pack that adds a screen or
-  list fails CI until each preset that `covers` the pack holds it or names it as left to search.
-  A client picks its preset with the client setting `COS_PRESET` (step 4; `currentPreset` in core
-  reads it per request).
+- **Products** (stage 81, ADR 1002; the menu is stage 79's preset, ADR 1000): what one kind of
+  business runs, as a typed value in `products/<id>/product.ts` (`defineProduct`,
+  `@composable-os/products`): its `packs`, its `menu` and its `words`. The menu holds its places in
+  order, each with a label, a lucide icon and its tabs (a pack screen `<pack>/<key>`, a list
+  `<pack>.<object>` with an optional saved view, or a core page from `CORE_PAGES`), each role's
+  menu by role key, where each pack's settings and set-up lists sit, how a pack's suggested place
+  key maps onto its places (`absorbs`), and the order and labels of record-page tab keys
+  (`recordTabs`). `gym` (an owner's 14 places, a coach's 6) and `crm` ship; [the presets
+  guide](guides/presets.md) says how one is written and chosen. `checkProduct` holds a product to
+  every pack the release carries: its menu names only packs it lists, every listed pack's
+  requirements are listed, and every screen and list of a listed pack is held or left to search,
+  so a pack that adds a screen fails CI until each product listing it says where it goes. A
+  pack a product drops moves to its `retired` (stage 81 step 4): the client's environment carries
+  them as `COS_RETIRED_PACKS` (`clientRetiredPacks`, never a registry row), cos-runner's shipped
+  list marks each `retired`, and the boot's install updates one where the client has it and
+  installs it nowhere else (outcome `retired`; `extension.list` never offers it).
+  `checkHistory` holds each product to `products/released.json`, every pack it has listed, so
+  no pack leaves unmarked. A release's client kit carries `products.json` (each product's packs
+  and retired packs), and `cos fleet upgrade` refuses, before it pauses anyone, a release that
+  lacks a client's product or one of its additions. The package's tests run it. A client runs a product by the client setting `COS_PRODUCT` (stage 81
+  step 3; `currentProduct` in core reads it per request).
 - **`places.mine`** (stage 79 step 5; `packages/core/src/operations/places.ts`, the arranging in
   `packages/core/src/places.ts`): the caller's menu, the one answer the sidebar, a place's tab
   strip, search, Settings → Your business and the fixed-role shell render. Places in the preset's
@@ -1200,9 +1216,9 @@ How stage 4a built it:
   extensions declare `recordTabs`, `recordPanels` and typed `settings`; `view.recordViews` and
   `extensionSettings.*` serve them to the UI. Each record tab and record screen names a **tab key**
   (stage 79 step 9, ADR 1000, U26): `view.recordViews`'s `pageTabs` is the page's tabs, each one
-  key holding core's own sections (`CORE_RECORD_SECTIONS` in `packages/presets`) and every
+  key holding core's own sections (`CORE_RECORD_SECTIONS` in `@composable-os/products`) and every
   installed pack's, the record screens the caller may open (`screens.mine`'s gate) among them,
-  ordered and labelled by the client's preset (`currentPreset`). The admin's person,
+  ordered and labelled by the client's product's menu (`currentProduct`). The admin's person,
   organisation and pack-record pages draw exactly those tabs (`useRecordTabs`,
   `apps/app/src/components/record/record-tabs.tsx`): the page gives core's sections by id, a
   pack's list or record screen is drawn there, a tab's URL value is its key, and a link from
@@ -1331,9 +1347,9 @@ UPSTREAMS.md           vendored upstream code and the commit each copy tracks
 
 ## The platform: what stages 21 to 28 add
 
-Apart from what stage 20 built (noted under Products), nothing in this section is built yet. It
-is the design for stages 21 to 28 ([`docs/roadmap.md`](roadmap.md)), and each part names its stage
-and ADR. Each company's product
+This section was written as the design for stages 21 to 28 ([`docs/roadmap.md`](roadmap.md)).
+Stages 21 to 26 are built and most of 27 and 28 (`pnpm stage:status` says what is left); each part
+names its stage and ADR. Each company's product
 runs in its own Cloudflare account as one deployment. The host holds the data and the rules; packs
 add kinds of record and behaviour; the company's customer-facing screens are its own code, written
 by an agent with a person. Everything above stands, and the core objects become every product's
@@ -1548,6 +1564,47 @@ As built (stage 23; ADRs [0415](adr/0415-the-http-surface-as-built.md),
   served by cos-app; codes go out through the email connection `customer.settings` names, sent by
   the host as the system user.
 
+#### Live updates (stage 83 step 1)
+
+[ADR 1030](adr/1030-live-updates-screens-and-the-live-session.md) decides them;
+[ADR 1031](adr/1031-live-updates-as-built.md) records how they were built. The socket says
+"changed" and nothing else; every screen reads again through the same operation.
+
+- **Topics.** An object declares its live fields (`live: ["person"]`, a relation to one record or
+  a user field; `cos ext check` and install refuse a runtime extension's). A topic is
+  `<object>.<field>=<value>` (`packages/core/src/live/topics.ts`). After every commit the
+  pipeline puts the changed records' topics, before and after values both, in the post-commit
+  event (`CommitEvent.topics`); restricted changes and test mode give none.
+- **Reads grant them.** An operation or a pack's read tool declaring `live: true` names what it
+  read with `ctx.live.watch(object, field, value)`, refused unless the object declares the field.
+  A tool's watches come back from its run in cos-runner with its answer and are checked by the
+  tool's operation. The HTTP surface and the desk origin's device calls answer a live read with
+  `live: { ticket, expiresAt }` beside `data` (additive, ADR 0417; the contract marks the
+  operation `live: true`): the client, the caller and their session where known, the topics and
+  an expiry 10 minutes away, HMAC-signed with a key derived by HKDF from the client's staff auth
+  secret (`live/ticket.ts`), so it is useless at another client's room.
+- **The room.** `LiveRoom` (`apps/app/src/server/live/room.ts`), one per client: `LIVE_ROOM`,
+  named `live` inside the client's namer (`keepObjectsApart`), its own migration tag (v4). It
+  takes hibernatable sockets at `GET /api/v1/live` (any origin the surface allows) and the desk
+  origin's `GET /live`, answers `ping` without waking, closes a socket with no ticket within 5
+  seconds, numbers each socket's topics in its own SQLite in the order its tickets name them, and
+  after a commit sends `{"changed":[n,…]}` to the sockets holding one, coalesced over 250 ms. Before
+  each message it reads whether the caller still stands (`liveCallerStands`: the device not
+  revoked, the account active, a native or customer session not signed out) and that the
+  topic's ticket has not lapsed, and closes the socket if not.
+- **How a commit reaches it.** In cos-app, the post-commit hook (`liveCommitHook`, beside the
+  embedding drain) calls the room after the answer (`waitUntil`). cos-runner cannot bind to it (a
+  binding cycle): a tool's run returns what its calls committed with its answer, and the operation
+  that ran it announces them with its own commit; an automation's step or a Code Mode script sends
+  one `{ kind: "live", topics }` message on cos-routine-delivery, which cos-app's consumer passes
+  to the room (ADR 1031).
+- **The client.** `@composable-os/client`'s `createLive` keeps one socket per host, sends each
+  watched query's ticket, numbers topics as the room does, reads again what changed, reconnects
+  with jittered backoff (1, 2, 4 … 30 seconds) and reads everything again, and polls a screen
+  marked live every 15 seconds while the socket has been down 30. `createClient(specs, { live })`
+  hands a live read's ticket to it; `createUseLiveQuery` is the React Query helper for the web and
+  React Native.
+
 ### Behaviours
 
 Stages 25 to 28; [ADR 0404](adr/0404-behaviours-are-the-vocabulary.md).
@@ -1601,6 +1658,29 @@ included) and an approval's dry run records nothing. One statement a batch, its 
 parameter. The rows are in no `rec_*` view; erase and the Trash's purge delete a Person's, and
 merge keeps the later of each; a signal no longer declared, or a dropped object, loses its rows. A
 runtime extension may not declare them.
+
+**Measures** (stage 82 step 1, [ADR 1020](adr/1020-rules-automations-a-business-edits-and-pipelines.md),
+`packages/sdk/src/measures.ts`, `packages/core/src/journeys/measures.ts`, migration 1610). A
+shipped pack offers the figures about a Person a business's rules are built from (`measures`),
+each one of six shapes the host owns the query for, never SQL: `daysSince` (signals, with a
+baseline signal for never), `countIn` and `usualRate` (a counted signal of its own), `state` (the
+Person's latest record of an object, or with `yes` whether any record is in those states, `within`
+a date's next N days), `figure` (one of the host's numbers: `failedInRow`, `trialDaysLeft`,
+`daysInState`, `usesLeft`) and `answer`. The check refuses a measure naming a signal, object, state
+or comparison the pack does not have, and a runtime extension's. What they read is kept in the
+write's batch: a signal declared `counted` also upserts the Person's tally for the business's day
+it is about (its declared `day`, a date of the record or one relation on: Bookings' `attended` is
+its class's start, so a late tick or an import counts on the class's day; else the invocation's
+clock, which a carried clock sets)
+(`core_person_tally`, beside the signal row, one statement however many records, its bulk share
+marked), and its `leaves` states take one off that same day (with no declared day, the latest
+day with a count); a failed payment's event
+adds one to `core_subscription.failed_in_row` and a paid invoice sets it to 0, only while the
+event is unapplied; a choice question a form marks a `fact` writes the submitter's latest answer
+(`core_person_answer`) in the submission's batch, only filling a missing one from an unconfirmed
+address. Merge adds tallies and keeps the later answer; erase and the Trash's purge delete both; a
+signal no longer counted, or a dropped object, loses its tallies. Bookings, Memberships, Forms and
+Ticketing declare measures; `cos ext check` lists them. Rules (step 2) read them.
 
 **Windows, staff-only rules and requested moves**
 ([ADR 0503](adr/0503-time-windows-and-staff-only-on-the-transition-engine.md),
@@ -2143,6 +2223,11 @@ may be granted (`FIXED_ROLE_CORE_GRANTS`, ADR 0600 amended).
 **Time zones** ([ADR 0460](adr/0460-time-zones-on-records.md)). A `timezone` field type (an IANA
 name the runtime knows; the deployment's zone when left empty on create), and date-relative
 triggers that count days in a record's own zone (`zoneField`), scanned hourly by cos-runner's cron.
+A `country` field type and the checked `region` and `postcode` formats of a text field
+([ADR 0023, note of 2026-12-01](adr/0023-extension-contract.md)): codes and formats are checked in
+the host (`packages/core/src/fields/places.ts`), the business's country fills an empty country on
+create, and the admin picks zones, countries and states with the shared place pickers
+(`packages/ui/src/components/place-inputs.tsx`).
 
 **The document field** ([ADR 0445](adr/0445-the-document-field.md),
 `packages/sdk/src/document.ts`). A field type whose value is one JSON document checked against a
@@ -2399,6 +2484,22 @@ may do. Why an item is out and a fault's severity and words are read-only but to
 (`correctOutReason`, `correctFault` for a manager), and the Trash is held to the moves (ADR 0863).
 The register is one `query.sql` statement whatever its size. It adds no rule.
 
+**The Jobs pack** (stage 39 step 5, [ADR 0756](adr/0756-the-jobs-pack.md), `packs/jobs`). A job
+(`jobs.job`) on `stages` (seeded Trades and Projects pipelines), whose Accepted, Signed off and
+Invoiced stages need host facts (`acceptedAt`, `signedOffAt`, `invoicedAt`, ADR 0750; the office
+records an acceptance with `recordAcceptance`, `humanOnly`); sites; visit types (with a checklist);
+visits (`states` whose every move is a tool's); crew places (`jobs.assignment`: `staffed` with
+`timesFrom: "visit"`, ADR 0751, `private`, following the visit's cancel, one live place a person a
+visit); lines (estimate, variation, material, labour) whose words and numbers are read-only and
+written only when a line is made (`editLine` replaces a draft), approved, voided and billed only by
+tools or the host, a variation's lines following it; variations decided by the office on the
+customer's word (`humanOnly`); rates. The `jobs.crew` role reaches jobs, visits and crew places
+through `mine` (ADR 0755) and reads sites only through `myVisits` and `myJob`. Booking and crewing
+are `jobs:schedule` and `personApproves`; prices are `jobs:prices`, restricted. `unbilled` and
+`exportUnbilled` read what is owed in one statement, in integer minor units; the CSV is audited on
+every call (`auditReads` on a read tool). It adds no rule. Time (stage 58 step 7), the customer's
+acceptance and link (steps 4 and 6), screens (step 7) and `billable` (step 8) are to come.
+
 **Media** ([ADR 0444](adr/0444-media-the-editor-and-the-content-pack.md),
 `packages/core/src/operations/media.ts`, `packages/core/src/http/media.ts`). A base record,
 `media` (`core_media`, migration 0461): one original in R2 (`BLOBS`, `media/<id>`), its type read
@@ -2411,6 +2512,22 @@ the current version of a record they may read shows in a field they may read
 `/api/media/<id>` over the binding (the client template's `mediaRoute`). Widths come from Cloudflare Images when
 `IMAGES` is bound. The `image` field type is `{ media, alt, focal? }`. The Trash purge deletes a
 picture's row, and a trigger queues its R2 key on the blob deletion path (ADR 0320).
+
+**Record files** ([ADR 0834](adr/0834-record-files.md), `packages/core/src/operations/file.ts`,
+`packages/core/src/records/files.ts`, `packages/core/src/http/files.ts`; stage 56 step 3). A note's
+photos and PDFs, never the media library: `core_record_file` (migration 1233), each object in the
+same bucket under `files/<id>`. Typed by `sniffRecordFile` (`packages/sdk/src/media.ts`: JPEG, PNG,
+WebP, PDF), read whole as what it starts as, and a picture's metadata removed by a byte-level
+rewrite before it is stored (a JPEG keeps only its orientation of its EXIF); PDFs stored as sent.
+`POST /api/files?name=&note=` (cos-app, staff, from the admin's own pages) asks `file.checkUpload`
+before reading the body, then hands the bytes to `file.upload` as `ctx.upload`; the bytes go to R2
+after the row commits. Without a note an upload waits for `activity.log`'s `files` and is purged
+by the daily maintenance a day later. `GET /api/files/<id>` (and `/api/v1/files/<id>` for a staff
+phone) streams what `file.serve` allows: a person who may read the note now, through the seam, or
+the one not-found; with `nosniff`, a sandboxing CSP, `private, no-store`, pictures inline and PDFs
+as downloads. The client-app binding mounts neither. Every file operation is staff only, a person's
+and not on MCP. A row's delete queues its R2 key (trigger); the Trash purge and erase delete a
+note's files in their own batch, as nothing in the migration names `core_activity`.
 
 **Locations** ([ADR 0910](adr/0910-locations-a-base-record-inside-the-one-organisation.md),
 `packages/core/src/fields/location.ts`, `packages/core/src/operations/location.ts`; stage 64). A
@@ -3317,8 +3434,22 @@ start date is fixed once an entry to those books may be in them), items (`core_a
 per money event) and contact questions (`core_accounting_match`). `accounting:manage` is a core
 permission, admins by default and grantable, never to a pack role; `accounting.settings.get`
 reads with it, `accounting.map.set` and `.clear` write with it, a person only, and
-`accounting.settings.update` is a human admin's (`settings:manage`). Sending, the host-only
-connection, summaries, documents and the screens are later steps.
+`accounting.settings.update` is a human admin's (`settings:manage`). Step 3 made the connection
+the host's alone (ADR 0881). Step 4 built the outbox's runner (ADR 0882, migration 1332): host code
+queues an entry once by its reference (`accounting/outbox.ts`, `queuePost`), with the mapping's keys
+and its dependency's books ref resolved only when it is sent; the minute cron's `runAccountingDue`
+(`accounting/runner.ts`) reads the books first (an outage touches nothing), claims each entry before
+it calls the books as the host (a 5-minute deadline) and records the outcome onto that claim only,
+never sends again a write it knows was applied (its books ref comes with the applied action), looks
+an uncertain one up for 36 minutes before it is sent again (at most three times, then held), holds
+a refusal with its reason and retries a transient one on a schedule (pausing everything for its
+first two tries only), tells the bookkeepers of holds, dates an entry past the books' lock date,
+never sends one from before the start date, and runs the daily pass from 02:00 in the
+organisation's zone after the sends; at most 25 sends and 25 look-ups a run. References are unique
+per set of books; a change of books skips the old books' unsent entries. A person's details travel
+only in an entry's `detail`, which an erase can clear on a sent entry. A person approves each day (`accounting.approveDay`) until
+fourteen are approved, and retries or skips an entry (`accounting.post.retry`, `.skip`). Summaries,
+documents and the screens are later steps.
 
 Two reasons this is the centre of the design. Extension tools cannot run several writes as one
 transaction, so anything that must be atomic (take the last place and create the order) has to be
@@ -3548,6 +3679,7 @@ client's copy of its block exports what the release declares, says which copy is
 | Forms | `publishable` with a slug and no public half, `intake` (form and submission), `states` (moves into and out of spam only by `personApproves` tools), a status, dates, cap and address a person approves, an old address that redirects, a setting a person approves, a low-rating automation, routine mail (the receipt) | stage 29: step 3 built (forms and submissions, the inbox's tools, views among them "Asked to hear from us", the hourly cap setting, the low-rating notice, the staff form kind, [ADR 0726](adr/0726-the-forms-pack-forms-submissions-and-who-reads-them.md)); step 5 built (personal links, answered with `link` or `linkId`, and the receipt, ADRs 0723 and 0724); step 4 built (the form page `/f/<slug>` and `/form` on the host and through the binding, the `forms-form` and `forms-native-form` blocks and the headless entry, ADR 0728); Leads as a destination, erase, and the screens and dashboard to come |
 | Shop | `sellable.goods` (sold where its item says) with `stock` and a reorder level told to `shop:stock`, `sellable.delivery` with seeded options and a shipment `grants`, `publishable` items, `public` with a list of conditions and `via` alone, a buyer's `customer` read of their shipments, prices a person approves, supplier fields on Organisation, a pack role (`shop.stockroom`), grantable permissions | stage 37: step 5 built (items, variants, delivery options, shipments, supplier fields, the stockroom role, the country setting, views, the Shop dashboard, the stock and shipment tools, [ADR 0689](adr/0689-the-shop-pack-and-public-reads-through-a-public-record.md)); purchase orders, receipts, counts and write-offs, recorded returns and routine mail, blocks and screens, and the import to come |
 | Equipment | `unique` (an item's tag), `states` whose moves only the pack's tools make (out of service by `takeOut` and `reportFault`, `personApproves`; back by `putBack`, `humanOnly`; retired by `retire`; a fault's triage), grantable and restricted permissions (`equipment:report`, `equipment:manage`) | stage 59: step 1 built (the interval rule in `recurring`, [ADR 0860](adr/0860-the-interval-rule-in-recurring.md)); step 3 built (items, faults, the tag, out of service and back, the staff tools, [ADR 0862](adr/0862-the-equipment-pack.md)); overseers, service plans, maintenance and inspections, the member's report, automations, the dashboard and the blocks to come |
+| Jobs | `stages` with host facts (ADR 0750), `staffed` with `timesFrom` (ADR 0751), `states` whose moves only the pack's tools or the host make (visits, crew places, lines, variations) with `follows`, `checklists`, `unique`, read-only fields only the tools write, a pack role with `mine` (`jobs.crew`, ADR 0755), restricted and grantable `jobs:prices`, a read tool audited on every call | stage 39: steps 1 to 3 built (host facts, times that follow, the mine reach); step 5 built (the pack's spine, [ADR 0756](adr/0756-the-jobs-pack.md)); time, the acceptance of a record, the customer's link, screens and `billable` to come |
 | Memberships | `allowance` (holders, paying for Bookings' classes and, when they say they pay for sessions, its appointments by service: stage 49, [ADR 0764](adr/0764-appointments-in-the-bookings-pack.md)), recurring billing with `recurring.grants` and `recurring.pause`, `sellable.onePerPerson`, `humanOnly` tools, `requires: ["bookings"]` | stage 32b: steps 5 to 7 built (the behaviour, the pack, plan changes and pauses, the dashboard, views and blocks); the import (step 8) to come |
 
 ### Client repos
@@ -3573,7 +3705,7 @@ As built so far (stage 24; ADRs [0420](adr/0420-packs-as-packages-as-built.md),
   extensions in BLOBS pinned by `COS_ORG_EXTENSIONS` (installed by the runner as shipped, with
   no approval); then the built web app with its one binding. A first install names the host
   for the client's product through the deployment state's name maps and sets its label
-  (`COS_PRODUCT_LABEL`), with the verified release unchanged (ADR 0422 amended, issue #155).
+  (`COS_CLIENT_NAME`, and `COS_PRODUCT_LABEL` for older releases), with the verified release unchanged (ADR 0422 amended, issue #155).
   It checks the product's packs against the release's `packs.json` only, sets
   `CUSTOMER_AUTH_URL` to the web app's origin and makes `CUSTOMER_AUTH_SECRET` once, and installs
   the gatekeepers `product.ts` names with their settings
@@ -3594,6 +3726,21 @@ As built so far (stage 24; ADRs [0420](adr/0420-packs-as-packages-as-built.md),
 - **Environments** ([ADR 0450](adr/0450-client-environments.md)): `product.ts` may declare
   several deployments (`staging`, `live`), each its own host in the same account (`<id>-staging-app`;
   `live` keeps `<id>-app`), deployed with `cos deploy --env <name>`.
+- **Screen versions** (stage 75 step 3, [ADR 0961](adr/0961-the-screen-version-store.md)): a
+  client's built screens are stored as versions in its own database (`core_screen_version`, of a
+  kind: `web` for now) and its own part of the files binding (`screens/<sha256>/<version>`, once
+  a file whatever number of versions name it). A version is begun (`screens.versionBegin`), sent
+  file by file to `PUT /api/v1/screens/versions/<id>/files/<sha256>` (a staff device token only;
+  each file hashed on arrival, `screens.versionPut`), and sealed with its manifest
+  (`screens.versionSeal`; the shape is `@composable-os/sdk/screen-version`'s: files, entry, the
+  API contract version, what built it). The seal checks every path, the limits (1000 files, 25 MB
+  a file, 50 MB a version), the entry and every file's hash and size; content types are the
+  host's. Sealed, a version never changes: triggers refuse any change whatever writes the
+  database. The daily maintenance sweeps uploads not sealed within 24 hours and sealed versions
+  beyond the ten newest of their kind that `core_screen_version_hold` does not keep (step 4's
+  seam for the published version and those published in the last 90 days). Who may:
+  `screens:upload`, people only, staff only. `screenVersionFile` is the one way a target finds a
+  sealed version's file; the store knows nothing of how a version is served.
 - **The template** (`templates/client`): `apps/web` (TanStack Start, `src/host.ts` framework-free)
   and `apps/mobile` (Expo, `--with-mobile`; its `src/host.ts` signs in and keeps a device session).
 - **The browser-only build** (stage 75 step 2, [ADR 0960](adr/0960-screens-as-published-versions-and-one-desktop-app.md)):
@@ -3705,8 +3852,8 @@ No row of this table can loosen identity or approval policy. Only a human admin 
 
 ### What is not decided
 
-- Realtime: live records shared between two people, and counts that update as a door is scanned.
-- Push notifications to client apps.
+- Push notifications to client apps. (Realtime is decided: live updates, ADR 1030, below "The
+  HTTP surface and the typed client".)
 - Whether the hosted control plane (stage 10, now `hosts/crm/apps/control`) serves products
   other than the CRM.
 - The licence for blocks.

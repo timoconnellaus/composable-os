@@ -5,8 +5,8 @@
 // The entry captures console output and returns the script's default export. Patching console is
 // fine here: the worker runs once and is thrown away.
 import { GATEKEEPER_MODULES, renamedMessage } from "@composable-os/sdk";
-import { transform } from "sucrase";
 import { COMPATIBILITY_DATE } from "../executor/worker-code.ts";
+import { loadSucrase } from "../sucrase.ts";
 
 export const CODE_TIMEOUT_MS = 30_000;
 export const CODE_MAX_CALLS = 100;
@@ -23,7 +23,8 @@ function stripComments(code: string): string {
 }
 
 /** Transpiles a script's TypeScript to JavaScript (no other transforms); a syntax error fails. */
-export function transpile(source: string): ScriptBuild {
+export async function transpile(source: string): Promise<ScriptBuild> {
+  const { transform } = await loadSucrase();
   try {
     const { code } = transform(source, {
       transforms: ["typescript"],
@@ -37,8 +38,8 @@ export function transpile(source: string): ScriptBuild {
 }
 
 /** Transpiles the script (TypeScript allowed) and points `codemode:ops` at the wrapper. */
-export function buildScript(source: string): ScriptBuild {
-  const transpiled = transpile(source);
+export async function buildScript(source: string): Promise<ScriptBuild> {
+  const transpiled = await transpile(source);
   if (!transpiled.ok) return transpiled;
   const code = transpiled.script;
   const scan = stripComments(code);

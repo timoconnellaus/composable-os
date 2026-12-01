@@ -9,7 +9,7 @@ import {
   type InvocationContext,
   invokeByName,
   refreshSchemaRegistry,
-  setDeployedPreset,
+  setDeployedProduct,
   setDeployedTestEnvironment,
 } from "@composable-os/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -91,12 +91,12 @@ beforeAll(async () => {
   await run("settings.update", { timezone: "Australia/Sydney", baseCurrency: "AUD" }).catch(
     () => undefined,
   );
-  setDeployedPreset({ COS_PRESET: "gym" });
+  setDeployedProduct({ COS_PRODUCT: "gym" });
   setDeployedTestEnvironment({ COS_TEST_ENVIRONMENT: "true" });
 }, 300_000);
 
 afterAll(() => {
-  setDeployedPreset(null);
+  setDeployedProduct(null);
   setDeployedTestEnvironment(null);
 });
 

@@ -10,6 +10,10 @@
 //   (`UnknownPackError`), logged when the isolate starts, thrown by every read of the list (so
 //   nothing is installed from a list that is wrong) and by the runner's ping, so the host's
 //   /api/health says so and is degraded.
+// - COS_RETIRED_PACKS (stage 81 step 4, ADR 1002): the packs a client's product dropped, derived
+//   by the client's environment, never a registry row. Each is in the list as `retired`: updated
+//   where the client has it, never installed anew. A pack the release does not carry is left out
+//   (the release's own products name only packs it carries: products/src/check.ts).
 // - COS_ORG_EXTENSIONS: the sha256 of `org-extensions/<sha256>.json` in BLOBS, or "" for none.
 //   The object is read and checked against the hash, so only what the deploy set is installed;
 //   anything else fails closed. Its extensions are shipped extensions: they arrived by a deploy
@@ -18,10 +22,11 @@ import { sha256Hex } from "@composable-os/core";
 import { clientKeyOf } from "../client-scope.ts";
 import { PRODUCT_PACKS, SHIPPED_EXTENSIONS } from "../generated/shipped.ts";
 
-export type ShippedSource = (typeof SHIPPED_EXTENSIONS)[number];
+export type ShippedSource = (typeof SHIPPED_EXTENSIONS)[number] & { retired?: boolean };
 
 export interface ShippedListEnv {
   COS_PACKS?: string;
+  COS_RETIRED_PACKS?: string;
   COS_ORG_EXTENSIONS?: string;
   /**
    * Local development only ("1", apps/app/vite.config.ts): org extensions may hold unlisted packs'
@@ -69,6 +74,20 @@ export function listedPacks(value: string | undefined): readonly ShippedSource[]
   // every deployment of it: `optional` is only for the release product's own catalogue ("*"),
   // where an admin chooses (lifecycle in the CRM, ADR 0246). ADR 0420, amended 2026-11-22.
   return listed.map(({ optional: _optional, ...pack }) => pack);
+}
+
+/** The packs the client's product dropped and its list does not name, each marked `retired`. */
+export function retiredPacks(env: Pick<ShippedListEnv, "COS_PACKS" | "COS_RETIRED_PACKS">) {
+  const listed = new Set(wantedPacks(env.COS_PACKS));
+  const retired = new Set(
+    (env.COS_RETIRED_PACKS ?? "")
+      .split(",")
+      .map((id) => id.trim())
+      .filter((id) => id && !listed.has(id)),
+  );
+  return SHIPPED_EXTENSIONS.filter((pack) => retired.has(pack.id)).map(
+    ({ optional: _optional, ...pack }): ShippedSource => ({ ...pack, retired: true }),
+  );
 }
 
 /** What is wrong with this deployment's COS_PACKS, or null. Read at boot and by ping. */
@@ -145,7 +164,7 @@ export async function shippedExtensions(
   env: ShippedListEnv,
   dev = VITE_DEV,
 ): Promise<ShippedSource[]> {
-  const packs = listedPacks(env.COS_PACKS);
+  const packs = [...listedPacks(env.COS_PACKS), ...retiredPacks(env)];
   const own = await orgExtensions(env);
   // An org's extension never takes the id of a pack this release carries, listed or not: a
   // pack's id is what the admin's built-in screens and pack roles are keyed by (stage 47, ADR

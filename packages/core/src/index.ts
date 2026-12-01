@@ -1,6 +1,36 @@
 // @composable-os/core: the operations registry and everything an operation needs. See README.md.
 
 export {
+  type DepRef,
+  type MapRef,
+  postReference,
+  type QueuePostInput,
+  queuePost,
+  queuePostStatement,
+  SENDABLE_KINDS,
+} from "./accounting/outbox.ts";
+export {
+  APPLIED_LOOKUP_MINUTES,
+  accountingDue,
+  accountingRefusal,
+  CALL_DEADLINE_MS,
+  DAILY_HOUR,
+  DAYS_PER_RUN,
+  type DayBuilder,
+  LOOKUPS_PER_RUN,
+  MAX_UNKNOWNS,
+  PAUSE_TRIES,
+  RETRY_MINUTES,
+  RETRY_NOTICE_TRIES,
+  type RunnerDeps,
+  type RunResult,
+  runAccounting,
+  runAccountingDue,
+  SENDS_PER_RUN,
+  STALE_MS,
+  UNCERTAIN_LOOKUP_MINUTES,
+} from "./accounting/runner.ts";
+export {
   ACCOUNTING_MAP_KINDS,
   type AccountingSettings,
   accountingVendors,
@@ -155,6 +185,7 @@ export * from "./extensions/tools.ts";
 export { FEED_MAX_EVENTS, feedWindow, newFeedToken } from "./feeds/token.ts";
 export * from "./fields/field-types.ts";
 export * from "./fields/index.ts";
+export * from "./fields/places.ts";
 export * from "./filter.ts";
 export { PAYOUT_CALLS_PER_RUN } from "./finance/payout-sync.ts";
 export * from "./gate.ts";
@@ -206,6 +237,8 @@ export * from "./judge/questions/widget-shape.ts";
 export * from "./judge/sentences.ts";
 export * from "./judge/usage.ts";
 export * from "./list.ts";
+// Live updates (stage 83, ADR 1030): topics, tickets and who still stands.
+export * from "./live/index.ts";
 export * from "./log.ts";
 export * from "./models.ts";
 export * from "./notifications/channels.ts";
@@ -244,6 +277,7 @@ export * from "./operations/extension.ts";
 export * from "./operations/extension-authoring.ts";
 export * from "./operations/extension-ui.ts";
 export * from "./operations/field-options.ts";
+export * from "./operations/file.ts";
 export { runPayoutsDue } from "./operations/finance.ts";
 export * from "./operations/import.ts";
 export { coreOperations } from "./operations/index.ts";
@@ -270,6 +304,7 @@ export * from "./operations/record-versions.ts";
 export { type RecurringDueOptions, runRecurringDue } from "./operations/recurring.ts";
 export * from "./operations/retention.ts";
 export * from "./operations/routine.ts";
+export * from "./operations/screen-versions.ts";
 export { personMayCall, setBuiltScreens } from "./operations/screens.ts";
 export * from "./operations/search.ts";
 export { COMMON_CURRENCIES, MAX_LOGO_LENGTH } from "./operations/settings.ts";
@@ -339,8 +374,14 @@ export {
 } from "./pipeline.ts";
 export { NEUTRAL_PLACE_ICONS } from "./places.ts";
 export * from "./practitioners/accounts.ts";
-export { currentPreset, PRESET_VAR, presetIdOf, setDeployedPreset } from "./preset.ts";
 export * from "./principals.ts";
+export {
+  currentProduct,
+  PRESET_VAR,
+  PRODUCT_VAR,
+  productIdOf,
+  setDeployedProduct,
+} from "./product.ts";
 export * from "./public-limits.ts";
 export { runTrashPurge, type TrashPurgeOptions } from "./purge.ts";
 export * from "./rate-limit.ts";
@@ -352,6 +393,19 @@ export {
   ERASE_LOG_PREFIX,
   type EraseLogEntry,
 } from "./records/erase-log.ts";
+export {
+  contentDisposition,
+  DEFAULT_FILES_CAP_BYTES,
+  downloadName,
+  FILES_PREFIX,
+  prepareRecordFile,
+  purgeRecordFiles,
+  type RecordFile,
+  STAGED_FILE_HOURS,
+  stripJpeg,
+  stripPng,
+  stripWebp,
+} from "./records/files.ts";
 export {
   applyTransition,
   callerMover,
@@ -414,6 +468,7 @@ export { mobileInCountries, TEXT_COUNTRY_CODES } from "./routine-mail/numbers.ts
 export * from "./routine-mail/quiet.ts";
 export * from "./routine-mail/reach.ts";
 export * from "./routine-mail/texts.ts";
+export * from "./screen-versions/store.ts";
 export {
   AI_SETTINGS,
   BASE_CURRENCY_SETTING,

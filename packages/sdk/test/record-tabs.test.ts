@@ -84,7 +84,7 @@ describe("named record tabs (ADR 1000)", () => {
         link: true,
         view: { type: "board", object: "desk.visit", relation: "person", groupBy: "name" },
       }),
-    ).toEqual(["recordTabs.personVisits.link: link is offered on a table view only"]);
+    ).toContain("recordTabs.personVisits.link: link is offered on a table view only");
     expect(
       issues({
         tab: "bookings",

@@ -54,8 +54,8 @@ The operations API inside extension code is the platform's, not the CRM's: `code
 The neutral product a host of many clients is installed as, defined in
 `hosts/composable/host.ts`: id `composable`, label "Composable OS", so its deployment is
 `composable-app`, `composable-runner`, `composable-client-db` and so on. It offers every built pack;
-each client has exactly the ones its `COS_PACKS` setting lists, which `cos client add` requires
-(none without one, never the whole catalogue). Every client sees the label "Composable OS" today:
+each client has its product's packs and its additions (`COS_PRODUCT`, which `cos client add`
+requires, and `COS_ADDITIONS`; stage 81), never the whole catalogue. Every client sees the label "Composable OS" today:
 the label is one for the whole host until a client's own is held in the registry (PR #552). The
 app's screens, the host's mail, its errors and its dashboards' descriptions do not say "CRM"; the
 model-facing instructions still do (docs/deploying.md lists them). A release carries its bundle
@@ -67,6 +67,14 @@ _Avoid_: the CRM (for a fleet), hosted CRM (stage 10)
 One installed copy of a product (today, the CRM) in one organisation's Cloudflare account. It holds
 one org's data and is the isolation boundary. There is no tenant id in the data model.
 _Avoid_: tenant, instance (except "Cloudflare OS instance" when quoting upstream)
+
+### Target
+
+Where a deployment runs: **Cloudflare**, as built, or **AWS** (Node, Postgres, S3 and a Lambda
+sandbox; ADR 1090, stages 67 to 74, specced and not built). A product's definition names its target
+once. Operations, packs and extensions are the same code on both and never ask which they are on.
+_Avoid_: platform (that is Composable OS), cloud, backend, provider (a provider is a model's or a
+payment's)
 
 ### Host
 
@@ -315,10 +323,21 @@ _Avoid_: private (a synced email's `private_to`, its owner's only), confidential
 The business's kinds of note (stage 56, ADR 0833): Note, Session note, Sensitive, From the client
 and its own, kept in Settings → Your business → Notes by `notes:manage`. Each has a template (labelled sections a
 person fills in, which make the note's body), the level a note of it starts at and the lowest it
-may ever have, and later its files, retention and whether it is evidence. A retired kind is no
-longer offered and keeps its notes. Every note has one; a note written without one is a Note,
-which stays `staff`.
+may ever have, whether **record files** may be attached to its notes (only From the client by
+default), and later its retention and whether it is evidence. A retired kind is no longer offered
+and keeps its notes. Every note has one; a note written without one is a Note, which stays `staff`.
 _Avoid_: type (an activity's type: note, email, call), category, template (a kind's part)
+
+### Record file
+
+A photo (JPEG, PNG or WebP, at most 10 MB) or a PDF (at most 20 MB) attached to a note (stage 56,
+ADR 0834), typed from its bytes, kept privately in R2 under `files/` with a picture's location,
+camera and other metadata removed, and served only to its note's readers at that moment (the one
+not-found to anyone else; serves of a level 2 or 3 note's file audited). Never in the media
+library. An upload waits for its note for a day, then is purged; at most 20 a note; a storage cap
+a human admin sets. It goes when its note is purged from the Trash or its Person is erased.
+_Avoid_: attachment (an email's), media (the library's), document (a customer's Documents section
+lists shared notes and their files)
 
 ### Looks after
 
@@ -832,6 +851,22 @@ the clearing account, the payout bank account, each recorded-payment kind, round
 the invoice default). Each entry waits in the host's **outbox** (`core_accounting_post`) with its
 fixed reference until it is sent once; a person approves each day until fourteen days are approved.
 _Avoid_: export, integration (it is core, not a pack or a generic integration)
+
+### Accounting outbox
+
+The entries waiting to go to the books (`core_accounting_post`, ADR 0882), each queued once by its
+reference with the **mapping**'s keys where the books' refs go, and sent by the host's runner on
+the minute cron. An entry is **claimed** before it is sent and recorded after; an **uncertain
+outcome** (an answer lost, a run that stopped) is looked up by its reference before anything is
+sent again; a refusal **holds** it with its reason for a person (who may **retry** or **skip** it,
+with why), a transient one retries on a schedule. An entry that **depends on** another (a payment
+on its invoice) waits for it. Nothing is dated inside the books' **lock date** or sent from before
+the **start date**. While approval is on, a day's entries **await approval** until a person
+approves the day. An entry the host knows was **applied** is never sent again, only looked up; a
+person's details travel in its `detail` alone, so an erase clears them there. A reference is
+unique per set of books: after a **change of books** the old books' unsent entries are skipped
+and nothing already sent is posted again.
+_Avoid_: queue (the automation events' outbox is **Outbox**), job, sync log
 
 ### Booking system contract
 
@@ -1466,8 +1501,9 @@ _Avoid_: owner (a person on a record), first user (an installed pack's principal
 
 A deploy-time setting held in the registry for one client by its env name (`CLIENT_SETTINGS`): set
 at `cos client add`, and on a running client only the few `cos client setting` changes, each
-checked (packs only ever wider). The client's **label** (`COS_PRODUCT_LABEL`) is one: the name its
-screens and mail give the product.
+checked (additions only ever wider). The client's **name** (`COS_CLIENT_NAME`, which was
+`COS_PRODUCT_LABEL`) is one: the name its screens and mail give the product. Its packs are not one:
+the client's environment derives `COS_PACKS` from `COS_PRODUCT` and `COS_ADDITIONS`.
 
 ### Client's environment
 
@@ -1672,11 +1708,15 @@ list
 
 ### Preset
 
-The menu of one kind of business, in code (ADR 1000; `packages/presets`, stage 79 step 3): its places in
-order, what each holds, which role sees which, and the order and labels of a record page's tabs.
-Named for a kind of business (`gym`, `crm`), never for a client, checked at build against every
-pack the release carries, and picked per client by the client setting `COS_PRESET`. Nothing of it
-is stored per client, its words included (the owner, 2026-12-01).
+The menu of one kind of business, in code (ADR 1000, stage 79 step 3): its places in order, what
+each holds, which role sees which, and the order and labels of a record page's tabs. Since stage 81
+step 2 (ADR 1002) it is a **product**'s `menu` (`products/<id>/product.ts`, `@composable-os/products`):
+named for a kind of business (`gym`, `crm`), never for a client, checked at build against every
+pack the release carries, and picked per client by its product (`COS_PRODUCT`, step 3). A
+pack a product drops is **retired** (`retired`, step 4): kept installed and updated for every
+client that has it, given to none anew; `products/released.json` records every pack each product
+has listed, so none leaves unmarked.
+Nothing of it is stored per client, its words included (the owner, 2026-12-01).
 _Avoid_: template, theme, layout, menu configuration
 
 ### Tab key
@@ -1708,6 +1748,29 @@ mobile app, a TV app. It reaches the host only through the typed client (stage 2
 its service binding to the host's `ClientApp` entrypoint, as the signed-in customer or the public
 and never as staff (ADR 0421); a phone over HTTPS.
 _Avoid_: frontend, site (a site is one kind of client app)
+
+### Version
+
+(of a client's screens)
+
+The built output of a client's screens, stored in the host (stage 75, ADR 0961): its files, each
+named by the SHA-256 of its bytes, and its manifest. Built outside the host, begun, sent file by
+file and sealed; once sealed it never changes. It has a kind (`web`: a client's web app, the only
+one so far). The last ten sealed of a kind are kept, and any held (the published one). Kept in the
+client's own database and part of the files binding, so another client never reaches it.
+_Avoid_: build (a build is what makes a version), release (a release is the platform's), deploy
+(a version is stored and published, never deployed), revision
+
+### Manifest
+
+(of a screen version)
+
+What a version holds, as its build wrote it (`@composable-os/sdk/screen-version`): every file's
+path, SHA-256 and size, the entry (an `.html` file among them), the API contract version it was
+built against, and what built it from what (a tool, a repository and commit; never a person's
+name). The host checks it at seal and keeps its canonical text and that text's SHA-256. Content
+types are not in it: the host decides them from each path.
+_Avoid_: the manifest (alone: an extension's manifest is another thing), index, file list
 
 ### Browser-only build
 
@@ -1923,6 +1986,49 @@ registry by `cos client generate` into two entry points, `customer.ts` and `staf
 `@composable-os/client` runtime. Usable in TanStack Start, a Worker and React Native (stage 23,
 ADRs 0403, 0418).
 
+### Live update
+
+(stage 83 step 1: ADRs 1030, 1031)
+
+A screen kept current without polling: after a commit the client's **live room** tells every
+socket that read something the commit changed "changed", with a number and nothing else, and the
+app reads again through the same operation, which checks everything again. No data travels on the
+socket. A dropped socket reconnects with backoff and reads everything again; a screen marked live
+polls every 15 seconds while its socket has been down 30.
+_Avoid_: push (a notification to a closed app, stage 30), realtime sync, subscription
+
+### Topic
+
+(stage 83 step 1: ADR 1030)
+
+What a socket listens to: an object's declared live field and a value,
+`programs.session.person=<id>`. The object declares its live fields (`live: ["person"]`, a
+relation to one record or a user field; a shipped pack only); the host announces a commit's topics
+from the records it changed, the value before and after both. A read grants one only by naming it
+(`ctx.live.watch` in an operation or tool declaring `live: true`).
+_Avoid_: channel, subscription key
+
+### Live ticket
+
+(stage 83 step 1: ADR 1030)
+
+What a live read answers beside its data (`live: { ticket, expiresAt }`): the client, the caller
+(and their session where known), the topics the read named and an expiry 10 minutes away, signed
+with a key derived per client. A socket's first message must be one; a re-read renews it. Lapsed,
+or its caller signed out, deactivated or revoked, the socket closes at its next message.
+_Avoid_: token (a sign-in's), subscription
+
+### Live room
+
+(stage 83 step 1: ADR 1030)
+
+The one Durable Object per client (`LiveRoom`, named `live` in the client's namer) holding the
+hibernatable sockets of everyone watching that client's records, at `/api/v1/live` and the desk
+origin's `/live`. It keeps each socket's topics, numbered in the order its tickets named them, and
+sends `{"changed":[n,…]}`, coalesced over 250 ms. A commit in cos-app tells it directly; one in
+cos-runner comes back with a tool's answer or on cos-routine-delivery (ADR 1031).
+_Avoid_: channel, hub (the client package's side, which keeps one socket per host)
+
 ### API contract
 
 What a client may call over the HTTP surface, per audience: each operation's kind, risk, JSON
@@ -2132,6 +2238,33 @@ it, the last time each Person had each signal (`core_person_signal`), with who s
 write and whether it was a bulk one; readable only as the Person is, in no view or export, gone
 with an erase (stage 53, ADR 0802).
 _Avoid_: event (Ticketing's), trigger (an automation's)
+
+### Measure
+
+A figure about a Person that a shipped pack offers to a business's rules, in its manifest
+(`measures`): days since a signal, how many times a counted signal happened in the last N days or
+weeks, the Person's own usual rate a week, the state of their latest record of an object, a number
+the host keeps (payments failed in a row), or their answer to a form's question marked a fact. One
+of six fixed shapes, never SQL: the host owns each shape's query (stage 82, ADR 1020).
+_Avoid_: metric, KPI, score, field
+
+### Tally
+
+How many times a Person had a counted signal on one of the business's days (`core_person_tally`):
+the day it is about (a visit on its class's day), whenever it was written,
+kept by the host in the batch of the write that made it; a move the signal declares it `leaves` (a
+tick taken back) takes one off. What `countIn` and `usualRate` measures read. In no view or export;
+merge adds a duplicate's, erase deletes them (stage 82, ADR 1020).
+_Avoid_: visit count, counter
+
+### Fact
+
+(a question marked a fact)
+
+A choice question on a form marked "a fact about the person" (Experience, Goal): on submit the
+host keeps the Person's latest answer (`core_person_answer`) for rules; an answer from an address
+it could not confirm only fills one that is missing (stage 82, ADR 1020).
+_Avoid_: profile field, persona
 
 ### Birthday
 
@@ -3492,9 +3625,10 @@ _Avoid_: role (alone, it means admin, member or viewer), team, scope
 A pack role's limit to the records of its pack that name its holder (`mine`, ADR 0755): by object,
 the record naming the account (`through`, its user field `who`), the relations from it to the
 object (`path`), the states in which it counts (`live`) and a window around its datetimes
-(`within`); any other record is not found. Made for Jobs' crew (stage 39; the pack is not built
-yet): the jobs, visits and sites of its own crew places, from a week before the visit to a week
-after. The fields that decide it are a person's to change.
+(`within`); any other record is not found. Jobs' crew (stage 39, ADR 0756) reaches the jobs,
+visits and crew places of its own booked crew places, from a week before the visit to a week
+after, and sees a job's site through the pack's tools. The fields that decide it, and the times
+the host copies onto them (a visit's start and end), are a person's to change.
 _Avoid_: my jobs (a screen's words), assigned to (a task's), looks after (a team's, ADR 0889)
 
 ### Owner's client
@@ -3590,8 +3724,18 @@ _Avoid_: re-authentication, step-up (the staff approvals' second step)
 
 A `timezone` field (ADR 0460): an IANA zone name the runtime knows, the deployment's zone when a
 new record leaves it empty. A record's datetimes are shown, and a date trigger with `zoneField`
-counts its days, in it.
+counts its days, in it. Picked from the list, never typed (ADR 0023, note of 2026-12-01).
 _Avoid_: offset (an offset changes with daylight saving), locale
+
+### Country
+
+(field), **region** and **postcode** (formats)
+
+A `country` field holds an ISO 3166-1 alpha-2 code (`AU`), picked by its name; empty on a new
+record, the business's country (Settings → General) when one is set. A text field with `format:
+"region"` or `"postcode"` and `countryField` holds a state or a postcode of that country, checked
+against the country's list or format where the host keeps one (ADR 0023, note of 2026-12-01).
+_Avoid_: nation, locale; "state" for the field (it is a region of any country)
 
 ### Signed-in scope
 
@@ -3725,6 +3869,39 @@ published wording, found by address, in its **help topic**, or by searching its 
 The **help centre** is the blocks a site or app shows them with: a search box, the topics with
 their pages, a page and its related pages (ADR 0708).
 _Avoid_: FAQ entry, article, knowledge base article, support doc
+
+### Job
+
+(the Jobs pack; stage 39, ADR 0756)
+
+A piece of work for a customer, or an internal project (`jobs.job`), moving through the stages of
+its pipeline (seeded Trades and Projects). Charged at a **fixed price** (its accepted estimate and
+approved variations) or by **time and materials** (the labour and materials used). Its
+**accepted**, **signed off** and **invoiced** facts are the host's: the Accepted, Signed off and
+Invoiced stages need them, and only the act they record sets them (ADR 0750). A plain project is a
+job with no site or visits. Not an **agent**'s job (an `AgentJob` in code).
+_Avoid_: ticket, work order, project record (say job)
+
+### Visit
+
+and **crew place** (the Jobs pack; stage 39, ADR 0756)
+
+A visit is one booked time at a job's site (`jobs.visit`): booked, on the way, on site, then done,
+missed or cancelled, each move a tool's. A crew place is one person's place on it
+(`jobs.assignment`): a **shift** at the visit's time, copied by the host (times that follow), so the
+crew moves with its visit and nobody is in two places at once; cancelled with its visit.
+_Avoid_: appointment (Bookings'), booking, job (the visit is part of one)
+
+### Line
+
+and **variation** (the Jobs pack; stage 39, ADR 0756)
+
+A line is something quoted, added, used or owed on a job (`jobs.line`): an estimate, variation,
+material or labour line with a quantity and a unit price. Its words and numbers never change once
+written (a draft is corrected by a replacement); it is draft, approved, billed or void. A
+**variation** is a change to agreed work (`jobs.variation`), decided before the work is done; its
+lines are approved or voided with it.
+_Avoid_: invoice line (stage 35's), item (the Shop's or Equipment's)
 
 ### Item
 

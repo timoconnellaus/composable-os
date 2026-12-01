@@ -13,19 +13,31 @@
 
 import { env as workerEnv } from "cloudflare:workers";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { provideRequestScope } from "@composable-os/auth";
 import {
   type ClientScope,
   currentClientLabel,
-  presetIdOf,
+  productIdOf,
   provideClientScope,
   runInClientScope,
 } from "@composable-os/core";
 import { servesManyClients } from "@composable-os/db/client-entries";
 import { clientStampOf } from "@composable-os/db/client-environment";
 import { provideObjectScope } from "@composable-os/db/client-objects";
-import { setClientLabelSource } from "@composable-os/product";
+import { clientNameOf, setClientLabelSource } from "@composable-os/product";
 
 const current = new AsyncLocalStorage<Env>();
+
+// One object per request in flight, for what must never outlive its request: a Worker may only
+// settle a promise in the request that made it, so Better Auth's instance (which keeps the promise
+// of its context) is kept for one request, never for the isolate (`provideRequestScope`).
+const inFlight = new AsyncLocalStorage<object>();
+provideRequestScope(() => inFlight.getStore());
+
+/** Runs `run` as one request: what it starts shares one request scope, and no other request's. */
+export function runAsRequest<T>(run: () => T): T {
+  return inFlight.run({}, run);
+}
 
 // On a host that serves many clients (stage 66 step 5, ADR 0617), what core keeps at module level
 // is kept per client: each entry runs its client's code in that client's scope (`runInClientEnv`),
@@ -36,12 +48,6 @@ if (servesManyClients(workerEnv)) {
   provideObjectScope((env, run) => runInClientEnv(env as Env, run));
   // The product's name each client's people read (stage 66 step 9): its own, from its scope.
   setClientLabelSource(currentClientLabel);
-}
-
-/** An environment's product label (`COS_PRODUCT_LABEL`), or null. */
-function labelOf(env: object): string | null {
-  const label = (env as { COS_PRODUCT_LABEL?: unknown }).COS_PRODUCT_LABEL;
-  return typeof label === "string" && label.trim() ? label.trim() : null;
 }
 
 /**
@@ -60,9 +66,9 @@ export function runInClientEnv<T>(env: Env, run: () => T): T {
   const scope = {
     database: env.DB as object,
     client: clientStampOf(env),
-    label: labelOf(env),
-    // The client's preset (stage 79 step 4): its own setting, else the deployment's.
-    preset: presetIdOf(env),
+    label: clientNameOf(env),
+    // The client's product (stage 81, ADR 1002): its own setting, else the deployment's.
+    product: productIdOf(env),
   };
   return current.run(env, () => runInClientScope(scope, run));
 }

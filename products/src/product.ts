@@ -1,0 +1,140 @@
+// What a product is (stage 81, ADR 1002): what one kind of business runs, as a typed value in the
+// repository. Its packs, its menu (stage 79, ADR 1000: which places the business has and in what
+// order, what each holds as tabs, which role sees which place, where each pack's settings and
+// set-up lists sit in Settings, the order and labels of a record page's tabs) and its words. It is
+// named for a kind of business (`gym`, `crm`), never for a client, and nothing of it is stored per
+// client (the owner withdrew a client's own words on 2026-12-01, ADR 1000 as amended).
+//
+// A product names what packs offer; it declares nothing. The check (check.ts) holds it to what
+// the release's packs really declare.
+import type { CorePageId } from "./core-pages.ts";
+
+/**
+ * One thing a tab shows:
+ *   - `screen`: a pack's staff screen, `<pack>/<key>` (`bookings/desk`; core's own is `core/desk`);
+ *   - `list`: the list of one kind of record, `<pack>.<object>`, optionally opened on one of its
+ *     pack's saved views (`view`, the view's key);
+ *   - `core`: one of the host's own pages (`CORE_PAGES`).
+ */
+export type PlaceItem = { screen: string } | { list: string; view?: string } | { core: CorePageId };
+
+/**
+ * One tab of a place. Usually one item, named by `label` or, left out, by the item's own name
+ * (the screen's label, the object's plural, the core page's label). A tab of several `parts` is
+ * one tab showing them one under another, and needs a label ("To review": suggested contacts and
+ * duplicates).
+ */
+export type PlaceTab = (PlaceItem & { label?: string }) | { label: string; parts: PlaceItem[] };
+
+/** One place: an entry of the menu, in the business's words. */
+export interface MenuPlace {
+  /** The place's key in this menu: one camelCase word (`classes`, `myShifts`). */
+  key: string;
+  /** Its name in the menu, in the words of this kind of business: "Classes". */
+  label: string;
+  /** A lucide icon name: `calendar-days`. */
+  icon: string;
+  /**
+   * A heading the menu shows over this place and the others that name it (an area of the
+   * business: "Sales"). ADR 1000 decision 8: the format allows it and no product uses it yet.
+   */
+  group?: string;
+  /** Its tabs, in order. The first is what the menu entry opens. */
+  holds: PlaceTab[];
+}
+
+/** What of Settings → Your business sits under one place. */
+export interface MenuPlaceSettings {
+  /** Packs whose typed settings are edited here. */
+  packs?: string[];
+  /** Lists set up here, `<pack>.<object>`: set-up objects, and lists that are set-up to this business. */
+  lists?: string[];
+}
+
+/** One tab of a record page: a question about the record (U26). */
+export interface MenuRecordTab {
+  /** The tab key packs join (step 9). */
+  key: string;
+  label: string;
+}
+
+/** A product's menu: the places, their tabs, each role's menu and Settings by place. */
+export interface Menu {
+  /** The places, in menu order. A role's menu is some of these, in this order. */
+  places: MenuPlace[];
+  /**
+   * Each role's menu, by role key: core's (`admin`, `member`, `viewer`) and pack role keys
+   * (`coach`, `door`, `team`, `stockroom`; ADR 0990). The value is the place keys that role sees.
+   * A place is still shown only when it holds something the person may open.
+   */
+  menus: Record<string, string[]>;
+  /**
+   * How a pack's suggested place key maps onto this menu's places, for a screen or a list the
+   * menu does not hold (a pack the product does not list, an organisation's own extension's):
+   * suggested key to place key. A suggested key that is a place's own key needs no entry.
+   */
+  absorbs?: Record<string, string>;
+  /** Where each pack's settings and set-up lists sit in Settings → Your business, by place key. */
+  settings?: Record<string, MenuPlaceSettings>;
+  /**
+   * What a pack of the product offers that the menu puts in no place, reached by links and
+   * search only: `<pack>/<screen>` or `<pack>.<object>`.
+   */
+  leaves?: string[];
+  /**
+   * The order and labels of a record page's tabs, by object (`person`, `<pack>.<object>`): each a
+   * tab key core or packs name (stage 79 step 9). A page the menu orders lists every key core and
+   * the product's packs add to it; a key another pack brings follows, labelled by its words.
+   */
+  recordTabs?: Record<string, MenuRecordTab[]>;
+}
+
+export interface Product {
+  /** `gym`, `crm`: what a client names (its `COS_PRODUCT`, stage 81 step 3). */
+  id: string;
+  /** The kind of business, for an operator choosing one: "Gym". */
+  label: string;
+  /**
+   * The packs it runs, each with what it requires. For each, every screen and list that suggests a
+   * place, every set-up list and the pack's settings must be held by the menu or named in
+   * `menu.leaves`: a pack that adds a screen fails the check until the product says where it goes.
+   * The menu names no pack this does not list.
+   */
+  packs: string[];
+  /**
+   * Packs the product once listed and has dropped (stage 81 step 4): every client that has one
+   * installed keeps it, updated by each release, until an operator uninstalls it; no client is
+   * given it anew. A pack never simply leaves a product: `checkHistory` refuses a pack that was
+   * listed (`products/released.json`) and is now in neither `packs` nor this.
+   */
+  retired?: string[];
+  menu: Menu;
+  /**
+   * The product's own words for what packs name neutrally (stage 78 step 10, ADR 0980), by key.
+   * None yet: the menu's labels are the words a business reads today.
+   */
+  words?: Readonly<Record<string, string>>;
+}
+
+/** Declares a product. The check, not this, holds it to the packs. */
+export function defineProduct<const P extends Product>(product: P): P {
+  return product;
+}
+
+/** The items of a tab, whether it has one or several parts. */
+export function tabItems(tab: PlaceTab): PlaceItem[] {
+  return "parts" in tab ? tab.parts : [tab];
+}
+
+/** An item as one string, for messages and for telling two apart: `screen bookings/desk`. */
+export function itemRef(item: PlaceItem): string {
+  if ("screen" in item) return `screen ${item.screen}`;
+  if ("list" in item) return `list ${item.list}`;
+  return `core ${item.core}`;
+}
+
+/** The place of this menu a pack's suggested key lands in, or null when it has none for it. */
+export function placeForSuggestion(menu: Menu, suggested: string): string | null {
+  const key = menu.absorbs?.[suggested] ?? suggested;
+  return menu.places.some((p) => p.key === key) ? key : null;
+}

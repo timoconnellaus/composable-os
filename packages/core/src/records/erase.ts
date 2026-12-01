@@ -16,6 +16,7 @@ import { emailRef } from "../assistant/scrub.ts";
 import { queueEraseFinance } from "../finance/erase.ts";
 import { conversationsOf, eraseConversationStatements } from "../inbox/index.ts";
 import { eraseJourneyStatements } from "../journeys/entries.ts";
+import { queueEraseMeasures } from "../journeys/measures.ts";
 import { queueEraseSignals } from "../journeys/signals.ts";
 import type { HandlerContext } from "../operation.ts";
 import { type OutsideErased, outsideOf, queueEraseOutside } from "../outside/erase.ts";
@@ -38,6 +39,7 @@ import {
   scrubJson,
   subjectMatcher,
 } from "./erase-subject.ts";
+import { deleteFilesOfNotes } from "./files.ts";
 import { findOwnedActivitiesAndTasks } from "./links.ts";
 
 export interface EraseRequest {
@@ -405,6 +407,13 @@ export async function queueErase(ctx: HandlerContext, request: EraseRequest): Pr
     .where("object_type", "=", object)
     .where("record_id", "in", recordIds)
     .execute();
+  // 3d. Record files (stage 56 step 3, ADR 0834): the files of every note the erase deletes, and
+  // a Person's, of every note about them, kept or not (a photo cannot be scrubbed of whom it
+  // shows). Their R2 objects are queued by trigger in this batch. Stage 56 step 7 keeps an
+  // evidence kind's notes and files detached instead.
+  const fileNotes =
+    object === "person" ? [...new Set([...activityIds, ...linked.map((l) => l.id)])] : activityIds;
+  if (fileNotes.length) ctx.write(deleteFilesOfNotes(ctx.db, fileNotes));
   ctx.write(deleteSummariesStatement(ctx.db, [...recordIds, ...activityIds, ...taskIds]));
   const touched = [
     ...recordIds.map((id) => ({ object, id })),
@@ -508,6 +517,8 @@ export async function queueErase(ctx: HandlerContext, request: EraseRequest): Pr
   }
   // Their journey signals: when they last did each thing (stage 53, ADR 0802).
   if (subject.object === "person") queueEraseSignals(ctx, [...recordIds]);
+  // Their tallies (a visit history) and answers kept as facts (stage 82, ADR 1020).
+  if (subject.object === "person") queueEraseMeasures(ctx, [...recordIds]);
   // Their check-in codes, cards and PIN, and the dependants' codes on their app (stage 51, ADR 0783).
   if (subject.object === "person") queueErasePersonCodes(ctx, [...recordIds]);
   // Their copy from the booking system, and its suppression (stage 65, ADR 0926).

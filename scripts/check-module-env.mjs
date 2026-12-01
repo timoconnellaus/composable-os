@@ -87,9 +87,14 @@ export const SCANNED = {
   /**
    * Files not read: Node-only modules (build scripts' helpers, never bundled into a Worker), and
    * third-party code bundled at build time (TypeScript's compiler, which only the type checker
-   * imports, in its own isolate).
+   * imports, in its own isolate; sucrase, which the runner loads on first use, as the package was
+   * never read in node_modules either).
    */
-  nodeOnly: ["packages/product/src/node.ts", "apps/runner/src/generated/typescript.js"],
+  nodeOnly: [
+    "packages/product/src/node.ts",
+    "apps/runner/src/generated/typescript.js",
+    "apps/runner/src/generated/sucrase.js",
+  ],
 };
 
 /** Every workspace package's folder and manifest, by its name. */

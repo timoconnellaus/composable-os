@@ -51,6 +51,7 @@ import { extensionOperations } from "./extension.ts";
 import { extensionAuthoringOperations } from "./extension-authoring.ts";
 import { extensionUiOperations } from "./extension-ui.ts";
 import { fieldOptionsOperations } from "./field-options.ts";
+import { fileOperations } from "./file.ts";
 import { financeOperations } from "./finance.ts";
 import { importOperations } from "./import.ts";
 import { importRecordsOperations } from "./import-records.ts";
@@ -102,6 +103,7 @@ import { roomsOperations } from "./rooms.ts";
 import { routineOperations } from "./routine.ts";
 import { routineMailOperations } from "./routine-mail.ts";
 import { savedReplyOperations } from "./saved-reply.ts";
+import { screenVersionOperations } from "./screen-versions.ts";
 import { screenOperations } from "./screens.ts";
 import { searchOperations } from "./search.ts";
 import { settingsOperations } from "./settings.ts";
@@ -224,6 +226,7 @@ export const coreOperations = [
   ...personLinkOperations,
   ...noteOperations,
   ...noteKindOperations,
+  ...fileOperations,
   ...carerOperations,
   ...personCodeOperations,
   ...orderOperations,
@@ -249,6 +252,7 @@ export const coreOperations = [
   ...placeOperations,
   ...personBasicsOperations,
   ...accessMineOperations,
+  ...screenVersionOperations,
   ...todayOperations,
   ...checklistOperations,
   ...checklistDayOperations,

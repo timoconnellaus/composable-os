@@ -68,10 +68,12 @@ pnpm --filter @composable-os/app exec playwright test deals --project=desktop
 
 ## How CI is laid out
 
-`.github/workflows/ci.yml` runs on every pull request and every push to `main`. A change that
-touches only documents (`docs/` or a Markdown file at the root) skips everything but the document
-checks. Otherwise these jobs run in parallel, each on its own runner (some on Namespace, see
-below):
+`.github/workflows/ci.yml` runs on every pull request and every push to `main`; a new push to a
+branch cancels the run still going for it. A change that touches only documents (`docs/`, the
+docs site `apps/docs/`, or a Markdown file at the root) skips everything but the document checks,
+plus lint and the docs site's check, tests and build when it touches `apps/docs/`. Otherwise these
+jobs run in parallel, each on its own runner (some on Namespace, see below); the e2e shards wait
+for Lint, so a change that fails it does not hold four fast-lane runners:
 
 - **Lint** and **Typecheck** (the typecheck job also builds the landing page).
 - **Unit tests**, in eight shards: core in three (vitest `--shard`), the runner, the app in two,
@@ -108,9 +110,10 @@ the first step of the `changes` job ("What changed") in `ci.yml`.
 - **Only `main` writes the cache volume.** That is set on the runner profile in the Namespace
   account, not in the workflow. Other branches read it.
 - Turborepo's remote cache stays off: unit tests cache nothing between runs.
-- `release.yml`, `install-test.yml`, `marketing.yml`, `upstream-check.yml` and `cla.yml` run on
-  GitHub's runners. npm trusted publishing and provenance need them, and the deploy and test-account
-  tokens stay there.
+- `release.yml`, `install-test.yml`, `marketing.yml`, `docs.yml`, `upstream-check.yml`, `cla.yml`,
+  `client-db-proof.yml`, `fleet-operate.yml` and `fleet-staging-check.yml` run on GitHub's runners.
+  npm trusted publishing and provenance need them, and the deploy, test-account and fleet tokens
+  stay there.
 
 **If Namespace is down** (fast-lane jobs sit queued with no runner, or fail before their first
 step), set the repository variable `CI_FAST_RUNNER` to `ubuntu-latest` (Settings → Secrets and

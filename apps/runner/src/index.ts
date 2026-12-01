@@ -24,6 +24,7 @@ import {
   type RunToolResult,
   releaseWaitingRoutineMessages,
   retryOutbox,
+  runAccountingDue,
   runAckDue,
   runAgreementsDue,
   runChecklistDue,
@@ -41,7 +42,7 @@ import {
   type StartRunInput,
   sendAgreementCopies,
   sendReadyTexts,
-  setDeployedPreset,
+  setDeployedProduct,
   setDeployedTestEnvironment,
   vendorBinding,
   type WorkingCopy,
@@ -67,7 +68,7 @@ import {
   servesManyClients,
 } from "@composable-os/db/client-entries";
 import { envNameUse, refuseFakeGatekeeper } from "@composable-os/db/client-environment";
-import { PRODUCT_LABEL_VAR, setProductLabel } from "@composable-os/product";
+import { clientNameOf, setProductLabel } from "@composable-os/product";
 import { dispatchAutomationMessages, runDeferredDue } from "./automations/dispatch.ts";
 import { automationHost } from "./automations/host.ts";
 import { pollIntegrationEvents } from "./automations/integration-events.ts";
@@ -89,11 +90,11 @@ import type { PingResult, RunnerRpc, WorkflowRunStatus } from "./rpc.ts";
 provideRunnerClientScope(workerEnv);
 
 // A client product's label (issue #155), for the notifications and pages the runner sends.
-setProductLabel((workerEnv as unknown as Record<string, string | undefined>)[PRODUCT_LABEL_VAR]);
+setProductLabel(clientNameOf(workerEnv));
 
 // The deployment's preset (stage 79 step 4): a single client's menu; a many-client host reads each
 // client's from its scope instead.
-setDeployedPreset(workerEnv);
+setDeployedProduct(workerEnv);
 setDeployedTestEnvironment(workerEnv);
 
 // A pack the deploy named and this release does not carry is said at boot, in the logs, and by
@@ -617,6 +618,7 @@ export async function minuteTick(env: Env, at: Date) {
       customerSignup: null,
       deferredRuns: null,
       routineMessages: null,
+      accounting: null,
     };
   }
   const schedules = await minuteStep("schedules", () => runAutomationCron(env, at));
@@ -757,6 +759,16 @@ export async function minuteTick(env: Env, at: Date) {
     );
     return { ready: released.ready.length, expired: released.expired, texts };
   });
+  // Accounting (stage 61 step 4, ADR 0882): the outbox's entries go to the books as the host, a
+  // bounded number a minute, each once; from 02:00 in the business's zone the daily pass builds
+  // the settled days. A quiet minute is one indexed read.
+  const accounting = await minuteStep("accounting", () =>
+    runAccountingDue({
+      db: createCrmDb(env.DB).query,
+      integrations: integrationRuntime(env),
+      clock: () => at,
+    }),
+  );
   return {
     paused: false,
     schedules,
@@ -781,6 +793,7 @@ export async function minuteTick(env: Env, at: Date) {
 
     deferredRuns,
     routineMessages,
+    accounting,
   };
 }
 

@@ -90,6 +90,17 @@ buttons, fields, lists, sheets, or a pack's screens. Blocks ship inside the plat
    (the native one without `returnUrl`), with `react` a module-level `{ useQuery, useMutation,
    useState, useEffect }` so the packs' hooks are made once, and the page names no pack; the shell shows what the host's `me.portal` lists. After adding a pack to
    `product.ts`, run `cos add web-account` again to copy its section.
+   Shop's web blocks (`shop-items`, `shop-item`, `shop-basket`, `shop-checkout`) take `shop`:
+   `createShopHooks({ useQuery, useMutation, useState, useEffect }, api)` from
+   `@composable-os/pack-shop/client`. They render on the server: the shop page's tiles and the
+   item page are plain links (`itemHref`, `basketHref`, `checkoutHref` say where your pages are;
+   `/shop/<slug>`, `/basket` and `/checkout` by default), and the basket is kept in the buyer's
+   browser and read once the page is there. Give `Checkout` the same `agreements`, `signedIn`, a
+   `returnUrl` on one of the deployment's allowed sites and an `onStarted` that keeps the order's
+   id and a guest's token for the page the provider sends them back to, which shows
+   `OrderPlaced` (in the same block) with them. On the web app's operation route allow what
+   their block.json files list (`x.shop.itemsOnSale`, `x.shop.deliveryOptions`, `order.quote`,
+   `order.start`, `order.checkout`, `order.view`, and the agreement operations).
    Rostering's blocks (`rostering-*`) take `rostering`: `createRosteringHooks({ useQuery,
    useMutation }, api)` from `@composable-os/pack-rostering/client`. They are staff screens: in
    the app, `api` is a role client, `rostering.team`'s for someone rostered with no other access,

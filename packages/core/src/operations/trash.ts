@@ -9,6 +9,7 @@ import { ValidationError } from "../errors.ts";
 import { mediaObject } from "../fields/media.ts";
 import { conversationsOf, eraseConversationStatements } from "../inbox/index.ts";
 import { eraseJourneyStatements } from "../journeys/entries.ts";
+import { queueEraseMeasures } from "../journeys/measures.ts";
 import { queueEraseSignals } from "../journeys/signals.ts";
 import { decodeCursor, encodeCursor } from "../list.ts";
 import { defineOperation } from "../operation.ts";
@@ -20,6 +21,7 @@ import {
   restorableUntil,
   TRASH_RETENTION_DAYS,
 } from "../records/common.ts";
+import { deleteFilesOfNotes } from "../records/files.ts";
 import { queueEraseLinks } from "../records/person-links.ts";
 import { queueEraseRestricted } from "../records/restricted.ts";
 import { visibleTable } from "../visibility/index.ts";
@@ -260,6 +262,23 @@ export const trashPurge = defineOperation({
         );
       }
     }
+    // A purged note's files go with it (stage 56 step 3, ADR 0834), their R2 objects queued by
+    // trigger: they were served to no one while it was in the Trash. After the notes' delete, and
+    // only for a note it deleted (one restored meanwhile keeps its files).
+    const notes = purged.filter((r) => r.object === "activity").map((r) => r.id);
+    if (notes.length) {
+      ctx.write(
+        deleteFilesOfNotes(ctx.db, notes).where(({ not, exists, selectFrom, ref }) =>
+          not(
+            exists(
+              selectFrom(PURGE_TABLES.activity)
+                .select("id")
+                .whereRef("id", "=", ref("core_record_file.note_id")),
+            ),
+          ),
+        ),
+      );
+    }
     // A purged Person's family links go as an erased Person's do (ADR 0540); while they were in
     // the Trash their links gave nothing.
     queueEraseLinks(
@@ -282,8 +301,12 @@ export const trashPurge = defineOperation({
       ctx,
       purged.filter((r) => r.object === "person").map((r) => r.id),
     );
-    // And their journey signals (stage 53, ADR 0802).
+    // And their journey signals (stage 53, ADR 0802), tallies and answers (stage 82, ADR 1020).
     queueEraseSignals(
+      ctx,
+      purged.filter((r) => r.object === "person").map((r) => r.id),
+    );
+    queueEraseMeasures(
       ctx,
       purged.filter((r) => r.object === "person").map((r) => r.id),
     );

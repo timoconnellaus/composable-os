@@ -202,6 +202,15 @@
     },
     {
       "implicit": true,
+      "name": "crm-app:LiveRoom",
+      "optional": false,
+      "type": "durable_object",
+      "usedBy": [
+        "crm-app"
+      ]
+    },
+    {
+      "implicit": true,
       "name": "crm-client-db:ClientDb",
       "optional": true,
       "type": "durable_object",
@@ -448,6 +457,11 @@
         {
           "class_name": "AgentJob",
           "name": "AGENT_JOB",
+          "type": "durable_object_namespace"
+        },
+        {
+          "class_name": "LiveRoom",
+          "name": "LIVE_ROOM",
           "type": "durable_object_namespace"
         },
         {
@@ -877,6 +891,12 @@
             "AgentJob"
           ],
           "tag": "v3"
+        },
+        {
+          "new_sqlite_classes": [
+            "LiveRoom"
+          ],
+          "tag": "v4"
         }
       ],
       "mainModule": "index.js",
@@ -987,7 +1007,7 @@
           "source": "user"
         }
       ],
-      "sha256": "b57a5e65ba3213869cd3f485618c9371892622cc965602b80184d96fe6b36ec7"
+      "sha256": "a21d1a277ed9d2e5f4b1a6861ec02e9657e96d4d6e6900e88b80322f3d02719f"
     },
     {
       "bindings": [

@@ -74,7 +74,7 @@ here is what made parallel PRs conflict.
 | BG | 1010–1029 | 0720–0729 | Stage 29, Forms (spec `docs/stages/29-forms.md`). Step 1, the question schema (`feat/stage-29-question-schema`): no migration, no ADR (the spec names none for it; 0720 to 0727 stay for the steps it names them for) | in flight |
 | BH | 1030–1049 | 0730–0739 | Stage 35, Invoices and quotes (spec `docs/stages/35-invoices-quotes.md`). Step 1, the PDF writer generalised (`feat/stage-35-pdf-writer`): ADR 0737, no migrations | in flight |
 | BI | 1050–1069 | 0740–0749 | Stage 36, Shared inbox (spec `docs/stages/36-inbox.md`) | specced |
-| BJ | 1070–1089 | 0750–0759 | Stage 39, Jobs and projects (spec `docs/stages/39-jobs.md`) | specced |
+| BJ | 1070–1089 | 0750–0759 | Stage 39, Jobs and projects (spec `docs/stages/39-jobs.md`; each step's numbers are in its Status: ADRs 0750, 0751, 0755 and 0756 used, no migrations yet) | in flight |
 | BK | 1090–1109 | 0760–0769 | Stage 49, Appointments (spec `docs/stages/49-appointments.md`). Step 3, open hours (`feat/stage-49-open-hours`): migration 1090, ADR 0762 (the spec's number for open hours and free times; step 4 amends it); the spec's 1091 for open hours was not used. Step 2, `occupies` and `core_thing_time` (`feat/stage-49-occupies`): migration 1095, ADR 0765 (the spec's "0761" for `occupies`). Later steps: the lowest free numbers | in flight |
 | BL | 1110–1129 | 0770–0779 | Stage 50, Till (spec `docs/stages/50-till.md`) | specced |
 | BM | 1130–1149 | 0780–0789 | Stage 51, Kiosk check-in (spec `docs/stages/51-kiosk-check-in.md`) | specced |
@@ -100,8 +100,14 @@ here is what made parallel PRs conflict.
 | CH | 1550–1569 | 0990–0999 | One coach role (`fix/combined-pack-roles`): a pack role named by its key, packs adding parts to it; migration 1550, ADR 0990. The host's built-in mail on a host of many clients (`feat/fleet-builtin-host-mail`): ADR 0991, no migration | in flight |
 | CI | 1570–1589 | 1000–1009 | Stage 79, Places and presets (spec `docs/stages/79-places-and-presets.md`, `timoconnellaus/ghetto-app-ux-sidebar`): how a business sees the admin, the gym preset, named record tabs, Settings in three sections; ADR 1000 written; each step's numbers are in its Status | specced |
 | CJ | 1590–1609 | 1010–1019 | Stage 81, Products (spec `docs/stages/81-products.md`, proposed, `docs/stage-products-proposed`): a product (packs, menu, words) and a host (what is deployed), a client as a product plus additions, a bespoke product in its own repository; its ADR is 1002 (block CI's, next free after 1001) | specced |
+| CK | 1610–1629 | 1020–1029 | Stage 82, Rules, automations and pipelines (spec `docs/stages/82-rules-automations-pipelines.md`, agreed 2026-12-01, `docs/stage-82-rules-automations-pipelines`): measures, rules, a business's automations as journeys widened, the Pipelines pack, nudges on Today, the starting set; its ADR is 1020; each step's numbers are in its Status | specced |
+| CL | 1630–1649 | 1030–1039 | Stage 83, The live session, the TV and the app (spec `docs/stages/83-live-session-tv-and-app.md`, agreed 2026-12-01, `docs/stage-83-live-session-tv-app`): live updates, screens, the semi-private class, the app; ADR 1030 written; each step's numbers are in its Status (block CK is stage 82's) | specced |
+| CM | 1650–1669 | 1040–1049 | Stage 84, What you sell (spec `docs/stages/84-what-you-sell.md`, agreed 2026-12-01, `docs/stage-84-what-you-sell`): the sell editor, the live preview, readiness, an event's place, a client's brand and hosted buying pages; ADRs 1040 and 1041 written; each step's numbers are in its Status (blocks CK and CL are stages 82's and 83's) | specced |
 | CN | — | 1050–1059 | Made by hand and shown as declared (`timoconnellaus/declared-create-forms`, `timoconnellaus/declared-view-types`): a record's New button and form only as its object declares (ADR 1050), and the view types a list offers; no migrations. CK to CM are #606's | in flight |
 | CO | 1670–1689 | 1060–1069 | A demo gym for staging and local dev (`feat/gym-demo-data`): migration 1670 (`core_demo_job`, `core_demo_records`), ADR 1060 (a carried clock) | in flight |
+| CP | 1690–1709 | 1070–1079 | Stage 85, Chat between people (spec `docs/stages/85-chat-between-people.md`, agreed 2026-12-01, `docs/chat-between-people`): a private chat as a conversation of kind `direct`, an admin's opening for a stated reason, reports, coaches in the business's chat; ADR 1070 written; each step's numbers are in its Status. Block CO (migrations 1670–1689, ADRs 1060–1069) is the demo gym's (#609), so this takes the one after it | specced |
+| CQ | 1710–1729 | 1080–1089 | Stage 86, Slices, object roles and words in files (spec `docs/stages/86-slices-and-roles.md`, proposed 2026-12-02, `docs/stage-86-spec`): ADR 1080 written (`docs/slices-and-roles`); ADRs 1081 and 1082 named in the spec; no migration expected. Blocks CO and CP are claimed in the combined batch (#609, #616) | specced |
+| CR | 1730–1749 | 1090–1099 | A second target, AWS (specs `docs/stages/67-postgres.md` to `74-live-screens.md`, `docs/aws-target`): ADR 1090 written (written as 0950 before block CD went to stage 14, and CQ to stage 86); the stages' build steps take the block's other ADRs and its migrations | specced |
 
 **`core_write_guard` remakes come in order.** Each kind added drops and recreates the table and its
 trigger, carrying every earlier kind. Stage 44 step 2's remake (migration 0851, kind `agreements`)
@@ -115,7 +121,7 @@ order, so a lower-numbered remake would be dropped by 0851's).
 Migrations 0390–0399 and ADRs 0353–0399 are unclaimed. Add more blocks of ten as needed. `CORE_SCHEMA_VERSION` is generated from the migration files
 (`packages/db/scripts/schema-version.mjs`): adding a migration is only adding its file.
 
-**Extensions** (`extensions/<name>/`, like Deals) need no core migrations: their tables come from the
+**Packs** (`packs/<id>/`, like Deals) need no core migrations: their tables come from the
 schema reconciler. They are the easiest work to run in parallel.
 
 ## Reserved areas
@@ -125,12 +131,7 @@ Avoid these unless your build is the one named, because another build is changin
 | --- | --- |
 | `packages/core/src/ai/roles.ts`, `ai/client.ts`, hosted provisioning in `packages/release`, `hosts/crm/apps/control` AI metering | Hosted platform AI |
 | `person.erase`, `organisation.erase`, `records/erase.ts`, `assistant/erase.ts`, sync ingest's suppression check | Erase completeness. Held by stage 65 step 10 (`feat/stage-65-erase-merge`, erase, merge and removal of the booking system's copy) until it merges |
-| `packages/core/src/visibility/`, `audiences` on operations, `invoke()`'s audience check, customer and public principals | Stage 22 |
 | Visibility and permissions anywhere | Stage 14, once it starts |
-| `packages/core/src/http/`, `packages/client*`, `apps/app/src/server/http/`, `/api/v<n>/*`, `core_idempotency_*`, `core_device_session` | Stage 23 |
-| `packages/core/src/capacity/`, `core_capacity*` tables | Stage 26 |
-| `packs/`, the `ClientApp` entrypoint (`apps/app/src/server/http/bound.ts`), `packages/create-composable-os` (`cos`), the client template | Stage 24 |
-| `packages/agent-*`, `apps/app/src/server/assistant/`, the assistant UI (sidebar, `/assistant`, settings pages for memory, routines, agents, plugins and voice) | Stage 17 |
 
 Remove a row when its build merges.
 
@@ -147,8 +148,8 @@ folder), and the per-step progress in `docs/roadmap.md` and this file (it is in 
 Status section).
 
 ## Local limits
-- One shared Mac. Run only the Playwright specs you touched, against your own `vite dev` on your own
-  port. CI runs the full suite.
+- One shared Mac. Run only the Playwright specs you touched (CONTRIBUTING.md, End-to-end tests);
+  CI runs the full suite.
 - Never stop or kill a process you didn't start. The user's dev server is on :5173.
 - Use `pnpm test --concurrency=2`.
 

@@ -60,3 +60,8 @@ same way, from every writable field, so the same faults were in every pack's lis
 - `narrow` is the form's: the host does not yet refuse a ticket whose type is another event's.
   That is the `agree` rule (ADR 0911) generalised beyond locations, a later step.
 - The empty state of a list shows `help`, never the model-facing description.
+
+## Amendment, 2026-12-01 (a form backed by a tool)
+- The later step this ADR named is [ADR 1052](1052-a-form-made-by-hand-may-be-backed-by-a-tool.md):
+  `byHand.tool`. `bookings.appointment` has its New button back, "Book an appointment", booked by
+  `bookAppointment`.

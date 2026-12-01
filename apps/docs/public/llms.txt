@@ -77,6 +77,14 @@
 - [Forms: settings](https://docs.composableos.dev/packs/forms/settings/)
 - [Forms: operations and tools](https://docs.composableos.dev/packs/forms/tools/)
 - [Packs](https://docs.composableos.dev/packs/)
+- [Jobs: data model](https://docs.composableos.dev/packs/jobs/data-model/)
+- [Jobs: decisions](https://docs.composableos.dev/packs/jobs/decisions/)
+- [Jobs](https://docs.composableos.dev/packs/jobs/): Jobs and projects moving through pipelines of stages, with sites, visits booked with a crew who are never in two places at once, lines of what is quoted, added and used, variations, charge-out rates and a download of what is unbilled.
+- [Jobs: messages](https://docs.composableos.dev/packs/jobs/messages/)
+- [Jobs: permissions and roles](https://docs.composableos.dev/packs/jobs/permissions/)
+- [Jobs: screens](https://docs.composableos.dev/packs/jobs/screens/)
+- [Jobs: settings](https://docs.composableos.dev/packs/jobs/settings/)
+- [Jobs: operations and tools](https://docs.composableos.dev/packs/jobs/tools/)
 - [Knowledge: data model](https://docs.composableos.dev/packs/knowledge/data-model/)
 - [Knowledge: decisions](https://docs.composableos.dev/packs/knowledge/decisions/)
 - [Knowledge](https://docs.composableos.dev/packs/knowledge/): Staff procedures read in their published wording and confirmed as read and understood, with a review reminder, and help pages for customers on the business's website.
@@ -189,6 +197,12 @@
 - [Booking system copy: operations](https://docs.composableos.dev/capabilities/outside/operations/)
 - [Booking system copy: permissions](https://docs.composableos.dev/capabilities/outside/permissions/)
 - [Booking system copy: screens](https://docs.composableos.dev/capabilities/outside/screens/)
+- [Screen versions: behaviours](https://docs.composableos.dev/capabilities/screen-versions/behaviours/)
+- [Screen versions: decisions](https://docs.composableos.dev/capabilities/screen-versions/decisions/)
+- [Screen versions](https://docs.composableos.dev/capabilities/screen-versions/): A client's built screens stored in the host as versions that never change once sealed, checked file by file, kept apart per client.
+- [Screen versions: operations](https://docs.composableos.dev/capabilities/screen-versions/operations/)
+- [Screen versions: permissions](https://docs.composableos.dev/capabilities/screen-versions/permissions/)
+- [Screen versions: screens](https://docs.composableos.dev/capabilities/screen-versions/screens/)
 - [Today: behaviours](https://docs.composableos.dev/capabilities/today/behaviours/)
 - [Today: decisions](https://docs.composableos.dev/capabilities/today/decisions/)
 - [Today](https://docs.composableos.dev/capabilities/today/): The day at a glance for one person, in the business's own time zone. The host's numbers (takings, changes waiting, shifts with nobody on them, checklists missed, unread notices) and the numbers installed packs declare, each shown only to someone who could already read it, with the rows behind each.
@@ -295,6 +309,10 @@
 - [rostering-pay](https://docs.composableos.dev/reference/blocks/rostering-pay/): Pay (stage 45 step 7), for someone who handles pay, a person only: the pay periods, who is counted and how, a period's hours and shifts per person and kind of work with each shift's evidence (its class list taken, by whom, flagged when not by its person), locking a period that has ended, reopening one with why, and its CSV for payroll.
 - [rostering-qualifications](https://docs.composableos.dev/reference/blocks/rostering-qualifications/): Qualifications (stage 45 step 7), for someone who rosters: people down, kinds of work across (each class type, each duty), a tick each.
 - [rostering-week](https://docs.composableos.dev/reference/blocks/rostering-week/): The roster week (stage 45 step 7): a week grid, days across on a wide screen and one under another on a phone, each day's shifts in order of start with the kind of work, the place and who is on it; shifts with nobody on them marked, my own highlighted, an open offer shown.
+- [shop-basket](https://docs.composableos.dev/reference/blocks/shop-basket/): The basket for a site (stage 84 step 1): what the buyer has put in it, kept on their device, each line priced by the host (`order.quote`), with how many and a way to take it out, the goods' total and the way on to checkout.
+- [shop-checkout](https://docs.composableos.dev/reference/blocks/shop-checkout/): Checkout for a site (stage 84 step 1): how the basket gets to the buyer (posted or collected), the address for post, their email when they are not signed in, what must be agreed to first, then the payment provider's page and back.
+- [shop-item](https://docs.composableos.dev/reference/blocks/shop-item/): An item's page for a site (stage 84 step 1): its pictures, name, price and description, a choice for each of its options (Size, Colour), how many, whether the version chosen is low or sold out, and \"Add to basket\".
+- [shop-items](https://docs.composableos.dev/reference/blocks/shop-items/): The shop page for a site (stage 84 step 1): the items on sale online as tiles, a picture, the name, the price and whether it has sold out, with a filter by category.
 - [ticketing-checkout](https://docs.composableos.dev/reference/blocks/ticketing-checkout/): Choosing tickets and paying, for a site (stage 27): quantities per ticket type, pay in full or by deposit when every chosen type offers one, then the payment provider's page.
 - [ticketing-events](https://docs.composableos.dev/reference/blocks/ticketing-events/): The events on sale, and one event's details, for a site's events page (stage 27).
 - [ticketing-my-tickets](https://docs.composableos.dev/reference/blocks/ticketing-my-tickets/): A signed-in customer's tickets, for a site (stage 27).
@@ -407,6 +425,7 @@
 - [extension.* operations](https://docs.composableos.dev/reference/operations/extension/): The core operations named extension.*
 - [extensionSettings.* operations](https://docs.composableos.dev/reference/operations/extensionsettings/): The core operations named extensionSettings.*
 - [fieldOptions.* operations](https://docs.composableos.dev/reference/operations/fieldoptions/): The core operations named fieldOptions.*
+- [file.* operations](https://docs.composableos.dev/reference/operations/file/): The core operations named file.*
 - [finance.* operations](https://docs.composableos.dev/reference/operations/finance/): The core operations named finance.*
 - [import.* operations](https://docs.composableos.dev/reference/operations/import/): The core operations named import.*
 - [inbox.* operations](https://docs.composableos.dev/reference/operations/inbox/): The core operations named inbox.*

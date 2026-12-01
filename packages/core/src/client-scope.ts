@@ -31,15 +31,15 @@ export interface ClientScope {
    */
   readonly client: string | null;
   /**
-   * The client's own name for the product (its environment's `COS_PRODUCT_LABEL`, stage 66 step
+   * The client's own name for the product (its environment's `COS_CLIENT_NAME`, stage 66 step
    * 9), set by the entry with the scope; absent where an entry did not give one.
    */
   readonly label?: string | null;
   /**
-   * The client's preset (its environment's `COS_PRESET`, stage 79 step 4), set by the entry with
-   * the scope; absent or null, none (`currentPreset`, preset.ts).
+   * The client's product (its environment's `COS_PRODUCT`, else its old `COS_PRESET`; stage 81),
+   * set by the entry with the scope; absent or null, none (`currentProduct`, product.ts).
    */
-  readonly preset?: string | null;
+  readonly product?: string | null;
 }
 
 /** The part of `AsyncLocalStorage` this uses (workerd's, under nodejs_compat). */

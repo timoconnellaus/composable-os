@@ -39,6 +39,10 @@ export const FIELD_TYPES = [
   // One of the business's checklist templates, by id (stage 45 step 4b, ADR 0650): an active one
   // is checked on write. Named by an object's `checklists` declaration.
   "checklist",
+  // A country by its ISO 3166-1 alpha-2 code (`AU`), checked against the assigned codes; picked
+  // by its name in the admin. Left empty on a new record, the host fills in the business's
+  // country when one is set (ADR 0023, amended 2026-12-01).
+  "country",
 ] as const;
 export type FieldTypeName = (typeof FIELD_TYPES)[number];
 
@@ -56,6 +60,7 @@ export function formulaTypeOf(
     case "phone":
     case "url":
     case "timezone":
+    case "country":
     case "slug":
     case "checklist":
       return "text";
@@ -86,7 +91,9 @@ export function formulaTypeOf(
  * Anything else is refused with a suggestion to add a new field and migrate.
  */
 export const LOSSLESS_TYPE_CHANGES: Readonly<Record<FieldTypeName, readonly FieldTypeName[]>> = {
-  text: ["longText"],
+  // A text field may become a time zone or a country (ADR 0023, amended 2026-12-01): its values
+  // stay as they were, are shown, and are checked once they are written again.
+  text: ["longText", "timezone", "country"],
   longText: [],
   number: ["currency", "percent"],
   currency: ["number"],
@@ -109,6 +116,7 @@ export const LOSSLESS_TYPE_CHANGES: Readonly<Record<FieldTypeName, readonly Fiel
   image: [],
   video: [],
   checklist: [],
+  country: ["text", "longText"],
 };
 
 export function isLosslessChange(from: FieldTypeName, to: FieldTypeName): boolean {

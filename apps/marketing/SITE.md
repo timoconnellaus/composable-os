@@ -89,7 +89,8 @@ and nothing stronger than the repository shows:
   sessions online (stage 49 step 6) drops that line from the Bookings cards in row 5 and G4.
 - Packs that are merged in part and not on the site until their spec's site step: Forms (stage
   29 step 8, with feedback after a class), Offers, promo codes and member prices (stage 34 step
-  10), the Shop (stage 37 step 9, once built end to end), Equipment (stage 59 step 8), texts and pushes (stage 30 step 7) and outside practitioners (stage 43). The member's
+  10), the Shop (stage 37 step 9, once built end to end), Equipment (stage 59 step 8), Jobs
+  (stage 39 step 7), texts and pushes (stage 30 step 7) and outside practitioners (stage 43). The member's
   contact preferences in My account (stage 30 step 5) go on G4's "Members' own account" once an
   e2e journey drives them (stage 30 step 7).
 - Staff use packs' own screens on the web in the product's admin (stage 47, ADR 0660): Bookings'
@@ -107,7 +108,7 @@ and nothing stronger than the repository shows:
   host behind Cloudflare Access), and the calendar address "not yet tried in phone calendars".
 - Knowledge (stage 38) is on row 5 and G4 since its screens were built (step 6, ADR 0708). Its
   cards drop a "Not built yet" item as its step merges: the roster's warning (step 4), the
-  assistant answering from procedures (step 7), training courses for staff (step 10); a
+  assistant answering from procedures (step 7), training courses for staff (steps 10a and 10b); a
   checklist's "how to" (step 8) is not claimed. "Not yet its pictures" goes once a pack-role
   account is served a procedure's pictures (ADR 0708 names the host change).
 - Row 9 names `cos rostering import` (built and tested against a fake host and, for its check, the

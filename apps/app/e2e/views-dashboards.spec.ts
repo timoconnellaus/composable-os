@@ -1,5 +1,5 @@
 // Stage 4a: view types and dashboards, desktop and phone. A calendar drag moves a task's due date;
-// people as a gallery; the Overview renders, follows its filters and clicks through to the
+// a list offers only the view types its object declares; the Overview renders, follows its filters and clicks through to the
 // records it counted; "Describe a widget" (with the local stand-in model) builds a widget. The
 // board, record tab, panel and extension settings run on the Deals extension in deals.spec.ts.
 import { expect, test } from "@playwright/test";
@@ -68,20 +68,35 @@ test("calendar: dragging a task to another day changes its due date", { tag: "@p
   await expect(page.getByTestId("calendar-agenda")).toContainText(title);
 });
 
-test("people as a gallery", async ({ page }) => {
-  await createPerson(page, { given: "Grace", family: `Gallery${unique()}` });
-  await open(
-    page,
-    `/people?vt=gallery&layout=${q({ cardFields: ["jobTitle", "organisationName"] })}`,
-  );
+test("a list offers only the view types its object supports (ADR 1051)", async ({ page }) => {
+  // Shop's items have a picture and no date or state: a table or a gallery, never a calendar.
+  await page.request.post("/api/v1/op/extension.install", {
+    data: { id: "shop", shipped: true },
+    headers: { "idempotency-key": crypto.randomUUID() },
+  });
+  const name = unique("Gallery tee ");
+  const created = await page.request.post("/api/v1/op/record.create", {
+    data: { object: "shop.item", values: { name, whereSold: "both", category: "Clothing" } },
+    headers: { "idempotency-key": crypto.randomUUID() },
+  });
+  expect(created.status()).toBe(200);
+  await open(page, "/x/shop.item");
+  await expect(page.getByTestId("view-type-table")).toBeVisible();
+  await expect(page.getByTestId("view-type-calendar")).toHaveCount(0);
+  await expect(page.getByTestId("view-type-board")).toHaveCount(0);
+  await page.getByTestId("view-type-gallery").click();
   await expect(page.getByTestId("gallery")).toBeVisible();
-  await expect(page.getByTestId("gallery-card").first()).toBeVisible();
-  await expect(page.getByTestId("view-type-gallery")).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByTestId("gallery-card").filter({ hasText: name })).toBeVisible();
   await expectNoHorizontalScroll(page);
 
-  // Switching view type keeps the list's filter and goes back to the table.
-  await page.getByTestId("view-type-table").click();
+  // People have no picture field: a link asking for a gallery shows a table, and says why.
+  await createPerson(page, { given: "Grace", family: `Gallery${unique()}` });
+  await open(page, `/people?vt=gallery&layout=${q({ cardFields: ["jobTitle"] })}`);
   await expect(page.getByRole("table", { name: "People" })).toBeVisible();
+  await expect(page.getByTestId("view-type-fallback")).toHaveText(
+    "Shown as a table: this list cannot be a gallery.",
+  );
+  await expect(page.getByTestId("view-type-gallery")).toHaveCount(0);
 });
 
 test("the Overview renders, follows its filters and clicks through", { tag: "@phone" }, async ({

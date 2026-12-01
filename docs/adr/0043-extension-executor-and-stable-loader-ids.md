@@ -174,3 +174,25 @@ source goes straight into the worker (no more `/code/<uuid>` directories). Its l
 >   (updated 2026-10-23): 15 MiB gzipped, 60 MiB uncompressed. The upload and map budgets are half
 >   of those. Startup time is reported only by a real upload (`startup_time_ms`), so no check here
 >   measures it; whitespace minification can only shorten the parse.
+
+> Amended 2026-12-01: **sucrase is a module of its own, loaded on first use.** `origin/main` at
+> baf90411 measured 7,645 KiB of the 7,680 KiB budget. What filled it (wrangler's metafile,
+> unminified, 10,223 KiB in all): packages/core 5,307 KiB (operations/ 2,339 of it),
+> `@cloudflare/computer` 838, zod 833 (401 of it every locale: zod's ESM entry re-exports them as
+> `z.locales`, which esbuild cannot tree-shake), kysely 578, sucrase 493, packages/sdk 466, the AI
+> SDK about 680.
+>
+> sucrase only transpiles extension source, Code Mode scripts and producers. `scripts/bundle.mjs`
+> prebuilds its `transform` into `src/generated/sucrase.js` (minified, 204 KiB), `src/sucrase.ts`
+> imports it with `import()`, and `wrangler.jsonc` keeps it a module of its own
+> (`find_additional_modules` with one ESModule rule), so the main module neither carries it nor
+> parses it at startup. `buildExtension` (packages/extension-check, private) now takes the
+> `transform` it uses; `cos ext check` passes the package's. With `find_additional_modules` on,
+> wrangler names the Text modules by path (`generated/checker.txt`) rather than by hash; the
+> release reads the output directory recursively and `scripts/deploy.mjs` already uploaded with
+> it on. The budget script now also fails on sucrase in the main module or a missing `sucrase.js`.
+> The main module is 7,286 KiB shipped, 394 KiB under the unchanged budget.
+>
+> zod's locales (about 305 KiB shipped) were not removed: a pnpm patch dropping the namespace broke
+> Starlight, which imports `locales` from `astro/zod`. Removing them from the runner alone would
+> need its own build of zod for the runner's bundle.

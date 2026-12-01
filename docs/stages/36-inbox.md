@@ -96,6 +96,23 @@ stage 30".
 - **Step 10** — not built — needs: step 2, step 3, step 4, step 5, step 6, step 9 — E2E journeys,
   the site and `SITE.md` (last for 36a; again after 36b)
 
+## Note, 2026-12-01: chat between people (stage 85, agreed)
+
+The owner said a chat is between people ([stage 85](85-chat-between-people.md),
+[ADR 1070](../adr/1070-a-chat-is-between-people.md)). A customer has this stage's chat, the
+business's, and private chats with individual staff members. Stage 85 is agreed, so:
+
+- **Step 4 stays the business's chat,** and stage 85 builds on it. Its customer operations are
+  shaped for both kinds from the start: `chat.mine` answers a list of chats (the business's first),
+  and `chat.send` names the chat. Step 4 builds them for the business's chat only; stage 85 step 2
+  adds private chats to the same operations and blocks.
+- **Decision 5 changes:** a pack-role account (a coach) may answer the business's chat, by a new
+  grant, `inbox:chat`, that reads and works chat conversations and nothing else of the inbox. The
+  gym product gives it to coaches by default. Email stays closed to them.
+- **"Chat between a coach and a client (#145)"** leaves Out of scope: it is stage 85.
+- **The private mark is unchanged:** a shared conversation only admins and its assignee see. It is
+  not a private chat, which no admin reads except by an opening both people see.
+
 ## Goal
 
 A business answers everyone who writes to it from one place. Email to its own address and chat

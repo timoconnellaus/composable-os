@@ -1,0 +1,102 @@
+// A release changing a product (stage 81 step 4, ADR 1002): a client's packs are derived from its
+// product at every request, and each client's install of them is its own, at its own request,
+// costing what today's install costs. gym-a runs the crm product; gym-b has the same packs as
+// today's explicit list (`COS_PACKS`, a client added before products). Each statement either
+// sends to a client's database is counted by client, through the query path the runner uses.
+import { createExecutionContext } from "cloudflare:test";
+import { env } from "cloudflare:workers";
+import { runnerCallerProps } from "@composable-os/db/client-entries";
+import { clientPacks } from "@composable-os/db/registry";
+import { setUpTwoClients, TWO_CLIENTS } from "@composable-os/db/testing/two-clients";
+import { beforeAll, describe, expect, it } from "vitest";
+import Runner from "../src/index.ts";
+
+const { a, b } = TWO_CLIENTS;
+const TEST_PROPS_KEY = (env as unknown as { COS_PROPS_KEY: string }).COS_PROPS_KEY;
+
+/** Statements sent to each client's database since the last reset. */
+const sent = new Map<string, number>();
+type Target = { client: string };
+type QueryPath = Record<string, (...args: unknown[]) => Promise<unknown>>;
+const real = (env as unknown as { CLIENT_DB_QUERIES: QueryPath }).CLIENT_DB_QUERIES;
+const count = (where: Target, queries: unknown[]) =>
+  sent.set(where.client, (sent.get(where.client) ?? 0) + queries.length);
+// The query path's methods (ClientDbQueries), each counting the statements it carries.
+const counted = {
+  query: (where: Target, queries: unknown[], id?: string) => {
+    count(where, queries);
+    return real.query?.(where, queries, id);
+  },
+  stage: (where: Target, batch: string, index: number, queries: unknown[]) => {
+    count(where, queries);
+    return real.stage?.(where, batch, index, queries);
+  },
+  commit: (where: Target, batch: string, before: number, queries: unknown[]) => {
+    count(where, queries);
+    return real.commit?.(where, batch, before, queries);
+  },
+  take: (where: Target, id: string, part: number) => real.take?.(where, id, part),
+  outcome: (where: Target, id: string) => real.outcome?.(where, id),
+};
+const meteredEnv = { ...(env as object), CLIENT_DB_QUERIES: counted } as unknown as Env;
+
+function entry(): Runner {
+  const ctx = createExecutionContext();
+  Object.assign(ctx, { props: runnerCallerProps(TEST_PROPS_KEY, "live") });
+  return new Runner(ctx, meteredEnv);
+}
+
+/** One request's install for `client`, and what it sent to each client's database. */
+async function installFor(client: string) {
+  sent.clear();
+  const results = (await entry().callAs(client, "installShipped", [])) as {
+    id: string;
+    outcome: string;
+  }[];
+  return { results, sent: Object.fromEntries(sent) as Record<string, number> };
+}
+
+const crmPacks = clientPacks("crm", undefined) ?? [];
+
+beforeAll(async () => {
+  await setUpTwoClients(env);
+  const registry = (env as unknown as { REGISTRY: D1Database }).REGISTRY;
+  await registry.batch([
+    registry
+      .prepare(
+        "INSERT INTO registry_settings (client, name, value) VALUES (?, 'COS_PRODUCT', 'crm')",
+      )
+      .bind(a.id),
+    registry
+      .prepare("INSERT INTO registry_settings (client, name, value) VALUES (?, 'COS_PACKS', ?)")
+      .bind(b.id, crmPacks.join(",")),
+  ]);
+});
+
+describe("a product's packs, installed per client (stage 81 step 4)", () => {
+  it("installs each client's packs at its own request, one install each, as today's list costs", async () => {
+    expect(crmPacks).toEqual(["deals", "leads", "lifecycle"]);
+    const installed = crmPacks.map((id) => ({ id, outcome: "installed" }));
+    const unchanged = crmPacks.map((id) => ({ id, outcome: "unchanged" }));
+
+    // gym-a's request installs gym-a's packs, from its product, and touches no other database.
+    const firstA = await installFor(a.id);
+    expect(firstA.results).toEqual(installed);
+    expect(Object.keys(firstA.sent)).toEqual([a.id]);
+
+    // gym-b's own request installs its own, from today's list: the same work, statement for
+    // statement.
+    const firstB = await installFor(b.id);
+    expect(firstB.results).toEqual(installed);
+    expect(Object.keys(firstB.sent)).toEqual([b.id]);
+    expect(firstA.sent[a.id]).toBe(firstB.sent[b.id]);
+
+    // Their next requests read the record and install nothing, again alike.
+    const nextA = await installFor(a.id);
+    const nextB = await installFor(b.id);
+    expect(nextA.results).toEqual(unchanged);
+    expect(nextB.results).toEqual(unchanged);
+    expect(nextA.sent).toEqual({ [a.id]: nextB.sent[b.id] });
+    expect(nextA.sent[a.id]).toBeLessThanOrEqual(2);
+  });
+});

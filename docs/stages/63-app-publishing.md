@@ -145,6 +145,13 @@ given only what the stores issue for uploading (an upload key or a store API key
 role), which a person sets as CI secrets and the client can revoke in its store account at any
 time.
 
+**Note, 2026-12-01 (the owner's interview; [stage 83](83-live-session-tv-and-app.md), agreed):**
+a temporary exception to decision 2. The first gym's staff test the app on TestFlight under the
+owner's own Apple developer account, as a separate test app, until the gym's own account publishes
+the real app (its bundle id plus `.beta`). Nothing goes to the public store from the owner's
+account, and no app is moved between accounts: the real app is created once, on the gym's own
+account, and staff reinstall once.
+
 ## The design in one page
 
 ```

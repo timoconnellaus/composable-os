@@ -38,8 +38,9 @@ Read these before writing. They are the source of truth; this skill only gives t
 3. **Create the package.** Copy `package.json`, `tsconfig.json` and `vitest.config.ts` from
    `packs/lifecycle/`, rename the package `@composable-os/pack-<id>`, then run `pnpm install`.
    Add the id to `packs` in the host's definition (`hosts/<host>/host.ts`): only the
-   packs a product lists are bundled into its release, and each is installed in every deployment
-   of that product at boot. Keep `composableOs.optional: true` in `package.json` unless the
+   packs a host lists are bundled into its release, and each is installed in every deployment
+   of that host at boot. A product (`products/<id>/product.ts`) that should run it lists it in
+   its own `packs` too, and must list it if its menu names it (step 8). Keep `composableOs.optional: true` in `package.json` unless the
    request says everyone gets it: an optional extension does nothing until an admin installs it,
    so say that when you report the work.
 4. **Declare the objects** in `index.ts` with `defineExtension`. For each: `label`, `plural`,
@@ -91,13 +92,14 @@ Read these before writing. They are the source of truth; this skill only gives t
    that are only ever seen on another record's page (Deals' participants). Set-up records are
    `navigation: "settings"`, with the `place` their list sits under in Settings. `settingsPlace`
    names the place your `settings` are about. `nav`, `navigation: "main"` and `navigationOrder`
-   are refused. Where a place sits is a client's **preset**'s (`docs/guides/presets.md`): for a
-   shipped pack a preset covers, add each new screen and list to that preset (or its `leaves`) in
-   the same change, or `packages/presets`' check fails. Then `owner`; `views` for saved lists and boards; `recordTabs` and `recordPanels` to show your
+   are refused. Where a place sits is the product's **menu** (`menu` in `products/<id>/product.ts`,
+   `docs/guides/presets.md`): for a pack a product lists, add each new screen and list to that
+   menu (or its `menu.leaves`) in the same change, or the products' check (`checkProduct`,
+   `products/src/check.ts`) fails. Then `owner`; `views` for saved lists and boards; `recordTabs` and `recordPanels` to show your
    records on another record's page: each record tab (and a record screen's `record`) names the
    `tab` it is a section of, a key packs share (U26, ADR 1000). On a person, join `overview`,
-   `bookings`, `training`, `payments`, `messages` or `paperwork` (`RECORD_TAB_KEYS`); bring a new
-   key only for a new question about the record, and a preset must then place it. `label` is the
+   `sales`, `bookings`, `training`, `payments`, `messages` or `paperwork` (`RECORD_TAB_KEYS`); bring
+   a new key only for a new question about the record, and a product's menu must then place it. `label` is the
    section's heading inside the tab. A table tab may say `link: true` to offer "Link a <record>",
    setting one of your object's existing records' single `relation` to the page's record (a
    variant's usual supplier); never on a relation that owns its records (a deal's participants).
@@ -106,7 +108,9 @@ Read these before writing. They are the source of truth; this skill only gives t
    `docs/ui-rules.md`): a number of minutes after midnight declares `format: "timeOfDay"`, a
    weekday number `format: "weekday"`, an upper bound of the day `format: "timeOfDayEnd"` (with
    `min: 1`), an order's id `format: "order"`, another record's id `format: "record"` with
-   `refersTo`, a reason code the host writes `format: "reason"`; a name kept beside a user or
+   `refersTo`, a reason code the host writes `format: "reason"`; a value with a known set is never
+  plain text: a country is a `country` field, a state or postcode of it a text field with
+  `format: "region"` or `"postcode"` and `countryField` (ADR 0023, note of 2026-12-01); a name kept beside a user or
    relation field is `snapshotOf: "<that field>"`; a key, hash or id the host keeps for itself is
    `internal: true` (the generic pages never show it). Give every record a
    name: a `titleField` people read, with `titleDefault` (a related record's name) when it may be
@@ -115,7 +119,12 @@ Read these before writing. They are the source of truth; this skill only gives t
    "New class type"), a line of `help` for them, and only the few `fields` they know then, with
    `narrow` when one field's choices depend on another and `set` for what says how it was made.
    Never the state, a field the host or a move fills, or a code. An object made only by the host
-   or a tool declares none and has no New button.
+   or a tool declares none and has no New button. When a tool must make it (it spends, holds or
+   checks who is free), back the form with it: `tool: { name, input, made }` (ADR 1052). A list
+   shows only the view types its object declares (ADR 1051): `calendar: { date, end? }` for a
+   record that is about a time (a class, an event, a shift), `board: true` on a select its records
+   move through (a status, a stage; never a category), an `image` field for a gallery. A state or
+   stage already makes a board.
 9. **Add behaviours** the request needs (below).
 10. **Write a README and a first test**: `test/<id>.test.ts` with `createTestHost(extension)` and
    `expect(host.issues).toEqual([])` (Deals: `test/deals.test.ts`, first test).
@@ -573,6 +582,16 @@ it to a staff account; while it is held it, and the pack permissions granted to 
 all that account may do, on every operation. Use a role only for that; ordinary staff need none. Only a pack or the org's own extension may declare
 one. See Ticketing: `roles` in `packs/ticketing/index.ts`.
 
+A role may be held to some records of an object: `today` (ADR 0553), `looksAfter` (ADR 0889) or
+`mine` (ADR 0755), one per object. `mine: { "<id>.<object>": { through, who, path?, live?, within?
+} }` reaches only the records a live record of `through` naming the holder leads to (Jobs' crew:
+the jobs on which it has a booked crew place, a week either side). Every field deciding it is
+`personApproves`: `who`, each relation of the path, the states field and the window's datetimes,
+and, when `through` takes its times from another record (`staffed.timesFrom`), that record's start
+and end too; and `through`'s `states.follows` may move a record out of the live states, never into
+them. Under the limit nothing else runs, so read what the role needs through your tools from the
+records it reaches. See Jobs: `roles.crew` in `packs/jobs/index.ts`.
+
 A shipped pack may also declare **device roles** (`deviceRoles`, `DeviceRoleSpec` in
 `contract.ts`, ADR 0781) for the business's own enrolled device, signed in as nobody (a check-in
 tablet by the door): `{ label, description, permissions, screen: { block, export } }`. Its
@@ -662,6 +681,25 @@ object's customer field. Declare what a business would follow up on ("membership
 ended", "class attended"), not every state. Never record one in a tool or a hook: the host records
 the last time each Person had each, in the write's batch, for every writer. A runtime extension
 declaring `journeySignals` is refused. See Memberships, Bookings and Ticketing: `journeySignals`.
+Mark a signal `counted: true` when a business would count it ("visits in the last 2 weeks"): the
+host also keeps a tally per Person per day; `leaves: [...]` names the states whose entry from it
+takes one off (`attended` unticked back to `booked`). `day` names the date it is about, a date or
+datetime of the object or `relation.field` one hop on (`class.startsAt`): the tally counts on that
+day, not the day it was written; left out, the write's clock.
+
+### Measures (shipped packs only)
+
+A **shipped pack** may offer the figures about a Person a business's rules are built from
+(`measures`, `MeasureSpec` in `measures.ts`, stage 82, ADR 1020): `measures: { visits: { label:
+"Visits", shape: "countIn", signal: "attended", unit: { one: "visit", other: "visits" } } }`. A
+measure is one of six shapes and never SQL: `daysSince` (one or more signals, `baseline` for
+never), `countIn` and `usualRate` (a `counted` signal of this pack), `state` (the Person's latest
+record of an object; `yes: [...]` makes it a yes or no, `within: { field }` one dated in the next N
+days), `figure` (one of the host's numbers: `failedInRow`, `trialDaysLeft`, `daysInState`,
+`usesLeft`) and `answer` (a form's question marked a fact). Name another pack's signal as
+`<pack>.<signal>`. `comparisons` narrows what a rule may ask. Offer what a business would build a
+rule from, in its words; the host keeps what each reads. A runtime extension declaring `measures`
+is refused, and `cos ext check` lists them. See Bookings, Memberships, Forms and Ticketing.
 
 ## The rules
 

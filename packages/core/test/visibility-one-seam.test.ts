@@ -231,6 +231,9 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // add exists, is a minor, has an erased address or is already on it, and erase deletes their
   // entries.
   "journeys/entries.ts": [3, WHY.write],
+  // Measures (stage 82 step 1, ADR 1020): a counted signal tallies on the day it is about, read
+  // by id from the records the write itself names (a class's startsAt), in the write's own batch.
+  "journeys/measures.ts": [1, WHY.write],
   "notifications/routes.ts": [2, WHY.org],
   "notifications/send.ts": [2, WHY.org],
   // The room calendar (stage 57 step 1, ADR 0844): each occupant's times, state and declared

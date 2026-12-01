@@ -16,9 +16,13 @@
 import { provideStaffCodes } from "@composable-os/auth";
 import {
   coreInvoker,
+  handleFiles,
   handleMedia,
+  handleScreenVersions,
   isApiPath,
+  isFilesPath,
   isMediaPath,
+  isScreenVersionsPath,
   parseAllowedOrigins,
   type RoutineDeliveryMessage,
 } from "@composable-os/core";
@@ -65,9 +69,10 @@ import { type FormPageEnv, handleFormPage, hostVisitor, isFormPagePath } from ".
 import { handleNativeStaffSignIn, NATIVE_STAFF_SIGN_IN_PATH } from "./http/native.ts";
 import { handleStaffFeed, isStaffFeedPath, type StaffFeedEnv } from "./http/staffing-feed.ts";
 import { authorize } from "./identity.ts";
+import { LIVE_SOCKET_PATH, type LiveEnv, liveSocket } from "./live/index.ts";
 import { type MediaEnv, mediaResizerFor, mediaStoreFor } from "./media.ts";
 import { runBlobDeletionCron, runScheduledMaintenance } from "./purge.ts";
-import { runInClientEnv } from "./request-env.ts";
+import { runAsRequest, runInClientEnv } from "./request-env.ts";
 import {
   type WriteOriginEnv,
   type WriteOriginHost,
@@ -120,6 +125,15 @@ export function dispatch(
   ctx: ExecutionContext,
   parts: AppParts,
 ): Response | Promise<Response> {
+  return runAsRequest(() => dispatchOne(request, env, ctx, parts));
+}
+
+function dispatchOne(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+  parts: AppParts,
+): Response | Promise<Response> {
   // Staff sign-in codes go out as the host's own mail (ADR 0455), for whichever route asks.
   provideStaffCodes(env, staffCodesFor(env as unknown as ApiEnv));
   // The desk origin (stage 44 step 6, ADR 0649): its own hostname for this Worker, serving its
@@ -159,6 +173,28 @@ export function dispatch(
       tokenUploads: true,
     });
   }
+  // A note's photos and PDFs (stage 56 step 3, ADR 0834): staff upload, and only a person who
+  // may read the note now is served one, as file.serve decides. Before the surface:
+  // /api/v1/files/<id> is a staff phone's address for one.
+  if (isFilesPath(pathname)) {
+    const api = env as unknown as ApiEnv & MediaEnv;
+    return handleFiles(request, {
+      invoker: coreInvoker,
+      context: (req) => apiContext(req, api),
+      store: mediaStoreFor(api),
+    });
+  }
+  // A screen version's files (stage 75 step 3, ADR 0961): a person's staff device token only,
+  // beside the surface, as `cos content import`'s uploads are. The client-app binding never
+  // mounts it.
+  if (isScreenVersionsPath(pathname)) {
+    const api = env as unknown as ApiEnv & MediaEnv;
+    return handleScreenVersions(request, {
+      invoker: coreInvoker,
+      context: (req) => apiContext(req, api),
+      media: mediaStoreFor(api),
+    });
+  }
   // A staff member's private calendar feed (stage 45 step 5, ADR 0628): a calendar app polls
   // it with no sign-in, by the secret token in its address. Before the surface, which never
   // sees these paths: everything under /api/v1/staffing/feed/ is answered there.
@@ -171,6 +207,9 @@ export function dispatch(
   // The HTTP surface for client apps (stage 23, ADR 0403): /api/v1/*. It resolves its own
   // caller (staff, customer or public) from the request's session, so it is not behind the
   // staff-only identity middleware that guards TanStack Start's routes.
+  // The live socket (stage 83, ADR 1030) goes straight to the client's room: a 101 cannot go
+  // through the surface. Its first message is a ticket, which the room checks.
+  if (pathname === LIVE_SOCKET_PATH) return liveSocket(request, env as unknown as LiveEnv, "api");
   if (isApiPath(pathname)) return apiResponse(request, env as unknown as ApiEnv);
   // A form's own page and a personal link's (stage 29 step 4, ADR 0728): public, drawn as HTML,
   // its calls through the client-app binding's door (a customer or the public, never staff).

@@ -187,10 +187,66 @@ function checkCardFields(object: ObjectDefinition, names: readonly string[]) {
   }
 }
 
+/**
+ * The ways a list may show an object's records (ADR 1051), from its declarations only: a board by
+ * its state, its stage or a field declaring `board`; a calendar by the date it declares; a gallery
+ * by an image field. A table always.
+ */
+export function objectLayouts(object: ObjectDefinition): {
+  board: string[];
+  calendar: { date: string; end: string | null } | null;
+  gallery: string[];
+} {
+  const board = [object.states?.field, object.stages?.field].filter(
+    (f): f is string => typeof f === "string",
+  );
+  for (const field of object.fields) {
+    if (field.options?.board && !board.includes(field.name)) board.push(field.name);
+  }
+  return {
+    board,
+    calendar: object.calendar
+      ? { date: object.calendar.date, end: object.calendar.end ?? null }
+      : null,
+    gallery: object.fields.filter((f) => f.fieldType === "image").map((f) => f.name),
+  };
+}
+
+/** Why an object's list cannot be shown as this view, or null when it can (ADR 1051). */
+export function viewTypeProblem(object: ObjectDefinition, spec: ObjectViewSpec): string | null {
+  const layouts = objectLayouts(object);
+  const label = object.plural ?? object.label;
+  switch (spec.type) {
+    case "board":
+      return layouts.board.includes(spec.groupBy)
+        ? null
+        : layouts.board.length
+          ? `A board of ${label} groups by ${layouts.board.join(" or ")}`
+          : `${label} have no state or stage to show as a board`;
+    case "calendar":
+      return layouts.calendar?.date === spec.dateField
+        ? null
+        : layouts.calendar
+          ? `A calendar of ${label} is laid out by ${layouts.calendar.date}`
+          : `${label} are not about a date: they have no calendar`;
+    case "gallery":
+      if (!layouts.gallery.length) return `${label} have no picture to show in a gallery`;
+      return spec.imageField && !layouts.gallery.includes(spec.imageField)
+        ? `A gallery of ${label} shows ${layouts.gallery.join(" or ")}`
+        : null;
+    default:
+      return null;
+  }
+}
+
 /** Checks an object view spec against the field registry; returns it normalised for storage. */
 export function validateViewSpec(spec: ObjectViewSpec): ObjectViewSpec {
   const object = getObject(spec.object);
   if (!object) throw new ValidationError(`Unknown object ${spec.object}`, { field: "object" });
+  const unsupported = viewTypeProblem(object, spec);
+  if (unsupported) {
+    throw new ValidationError(unsupported, { field: "type", rule: "view_type_unsupported" });
+  }
   // Relative values ({ $relative }) are stored as they are; check them as a sample resolution.
   if (spec.filter) {
     compileFilter(
@@ -268,17 +324,7 @@ export function validateViewSpec(spec: ObjectViewSpec): ObjectViewSpec {
       };
     }
     case "gallery": {
-      if (spec.imageField) {
-        const image = requireField(object, spec.imageField, "imageField");
-        if (image.type !== "text" || image.related) {
-          throw new ValidationError(
-            `imageField: ${spec.object}.${spec.imageField} is not a text or URL field`,
-            {
-              field: "imageField",
-            },
-          );
-        }
-      }
+      // An image field of the object's (ADR 1051), checked with the type above.
       checkCardFields(object, spec.cardFields);
       return {
         type: "gallery",

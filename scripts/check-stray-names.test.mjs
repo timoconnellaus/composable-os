@@ -79,13 +79,11 @@ test("the supplier rules are allowed only in this check and its tests", () => {
 test("the host's old names are refused outside the records and the one-release aliases (stage 81 step 1)", () => {
   const old = [
     "import type { ProductDefinition } from '@composable-os/product';",
-    "export const host = defineProduct({",
     'import { host } from "@composable-os/products/active";',
-    "the definition is products/crm/product.ts",
-    "each product is products/<id>/product.ts",
+    "the host is products/composable/product.ts",
+    "its control plane is products/crm/apps/control",
     "const id = DEFAULT_PRODUCT;",
-    "COS_PRODUCT=crm pnpm build",
-    "cos fleet install --product composable",
+    "cos fleet install --product-file host.json",
     "node build-release.ts --products all",
   ];
   for (const line of old) {
@@ -95,10 +93,15 @@ test("the host's old names are refused outside the records and the one-release a
   // Kept: a client repository's definition, the label setting, the wire field, the new names.
   for (const line of [
     "defineClientProduct({ id }) satisfies ClientProductDefinition",
-    "COS_PRODUCT_LABEL=Gym",
+    "COS_CLIENT_NAME=Gym",
+    // A client's product since stage 81 step 3.
+    "cos client add gym-a --product gym --setting COS_PRODUCT=gym",
     "manifest.product === state.product",
     "cos fleet install --host composable --host-file h.json",
     "import { host } from '@composable-os/hosts/active';",
+    // A product since stage 81 step 2.
+    "export const gym = defineProduct({ id: 'gym' }) in products/gym/product.ts",
+    "import { productById } from '@composable-os/products';",
   ]) {
     assert.deepEqual(checkStrayNames([["docs/deploying.md", line]], RULES, ALLOW), [], line);
   }

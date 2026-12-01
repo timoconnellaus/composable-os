@@ -39,6 +39,7 @@ export const MODULE_STATE = {
     BROWSER,
   ],
   "apps/app/src/components/screens/screens.tsx#lastRefusalAsk": ["call", BROWSER],
+  "apps/app/src/components/views/object-views.tsx#askedFor": ["call", BROWSER],
   "apps/app/src/lib/scroll-memory.ts#offsets": ["call", BROWSER],
   "apps/app/src/routes/_app/settings/checklists.tsx#nextKey": ["call", BROWSER],
   "apps/app/src/routes/_app/settings/notes.tsx#nextRow": ["call", BROWSER],
@@ -86,6 +87,7 @@ export const MODULE_STATE = {
     "keyed by the auth secret the keys are derived from: a client's keys are only its secret's",
   ],
   "apps/app/src/server/request-env.ts#current": ["call", "the request's environment"],
+  "apps/app/src/server/request-env.ts#inFlight": ["call", "one object per request in flight"],
 
   // --- apps/runner ---------------------------------------------------------------------------
   "apps/runner/src/extensions/shipped-list.ts#orgCache": [
@@ -122,8 +124,14 @@ export const MODULE_STATE = {
     "Cloudflare Access's public keys, by the team's address",
   ],
   "packages/auth/src/index.ts#betterAuthCache": ["client", BY_ENV],
+  "packages/auth/src/index.ts#requestScopeOf": [
+    "independent",
+    "how to read the request in flight, given once at load: no client's data",
+  ],
   "packages/auth/src/index.ts#staffCodes": ["client", BY_ENV],
   "packages/auth/src/index.ts#customerIdentityCache": ["client", BY_ENV],
+  "packages/auth/src/index.ts#customerGiven": ["client", BY_ENV],
+  "packages/auth/src/index.ts#practitionerGiven": ["client", BY_ENV],
   "packages/auth/src/index.ts#practitionerIdentityCache": ["client", BY_ENV],
 
   // --- packages/core -------------------------------------------------------------------------
@@ -161,6 +169,10 @@ export const MODULE_STATE = {
   ],
   "packages/core/src/customers/portal.ts#unreadable": ["independent", LOG],
   "packages/core/src/devices/secret.ts#keys": ["client", "keyed by the secret it is imported from"],
+  "packages/core/src/live/ticket.ts#keys": [
+    "client",
+    "keyed by the client's staff auth secret the ticket key is derived from",
+  ],
   "packages/core/src/errors.ts#hasStock": [
     "independent",
     "a lookup function set at load; what it reads is the client's schema",
@@ -254,9 +266,9 @@ export const MODULE_STATE = {
     "whether the deployment itself is a test environment (its COS_TEST_ENVIRONMENT var, local development), read only where no client scope is held: a single client; on a many-client host each client's comes from its stamp",
   ],
 
-  "packages/core/src/preset.ts#deployedPreset": [
+  "packages/core/src/product.ts#deployedProduct": [
     "independent",
-    "the deployment's own preset (its COS_PRESET var), read only where no client scope is held: a single client; on a many-client host each client's comes from its scope",
+    "the deployment's own product (its COS_PRODUCT var, or COS_PRESET), read only where no client scope is held: a single client; on a many-client host each client's comes from its scope",
   ],
 
   // --- packages/product and packages/sdk -----------------------------------------------------

@@ -226,11 +226,38 @@ requires a domain pack; a gym is general packs, plus Programs, plus gym wording
 | --- | --- | --- | --- |
 | 78 | General packs | The tiers and the dependency rule; the class type moved into Bookings so Bookings and Memberships install without Programs; later: identifiers, the tier checked, optional parts beyond automations, Courses without Programs, Offers' covered objects, per-client wording and neutral strings ([spec](stages/78-general-packs.md)) | steps 1 and 2 spec agreed (the owner's decisions of 2026-11-27); steps 3 to 12 proposed |
 
+## Stages 67 to 74: a second target, AWS
+
+The host on AWS (Node, Postgres, S3, a Lambda sandbox) beside Cloudflare, for products that cannot
+be put on Cloudflare: the first is a health product that must keep its data in Australia
+([ADR 1090](adr/1090-two-targets-cloudflare-and-aws.md)). The specs are proposals: each stage is
+built only after its own interview. The build starts after stage 66 lands.
+
+| # | Stage | Scope | Status |
+| --- | --- | --- | --- |
+| 67 | Postgres as a second database | A Postgres dialect beside D1 behind the same handle; a second set of migrations; the trigger rules ported with their codes; one SQL subset for dashboards; search; a schema per client; core's tests on both databases ([spec](stages/67-postgres.md)) | spec proposed (2026-11-26) |
+| 68 | The host on Node | The app and the runner as a Node server; queues, schedules and workflows stored in Postgres; files in S3; rate limits; what the small Durable Objects hold ([spec](stages/68-host-on-node.md)) | spec proposed (2026-11-26) |
+| 69 | The Lambda sandbox | Pack and extension code in a Lambda function with no network, one call per run, reaching the host only through host modules; a spike on its latency first ([spec](stages/69-lambda-sandbox.md)) | spec proposed (2026-11-26) |
+| 70 | Deploying to AWS | The release as a container image; an OpenTofu module anyone can use; `cos deploy` to AWS; the registry of clients on Postgres ([spec](stages/70-deploy-to-aws.md)) | spec proposed (2026-11-26) |
+| 71 | Models, search by meaning and mail on AWS | Bedrock behind the model roles; pgvector; SES; the options for video ([spec](stages/71-models-vectors-mail-on-aws.md)) | spec proposed (2026-11-26) |
+| 72 | The assistant on AWS | A thread's state in Postgres, live connections from the Node server, scheduled wake-ups, long jobs ([spec](stages/72-assistant-on-aws.md)) | spec proposed (2026-11-26) |
+| 73 | Connections on AWS | Gatekeepers off Durable Objects: mail, calendar, payments, text messages ([spec](stages/73-connections-on-aws.md)) | spec proposed (2026-11-26) |
+| 74 | Live screens | Screens several people watch at once update without a refresh, on both targets ([spec](stages/74-live-screens.md)) | spec proposed (2026-11-26) |
+
+### Dependencies
+
+- 67 needs stage 66. 68 needs 67. 69 needs 68. 70 needs 68 and 69.
+- 71 needs 68. 72 needs 68 and 71. 73 needs 68 and 69.
+- 74's Cloudflare half needs nothing here; its AWS half needs 68.
+
 ## Later, for the platform
 
 Named so they are not forgotten, not staged:
 
-- **Realtime:** live records shared between people.
+- **A client's own web app on AWS:** today it reaches the host through a Cloudflare binding; no
+  stage gives it an AWS home (stage 70's question 3).
+- **Realtime:** live records shared between people. Stage 74 gives named screens live updates;
+  editing one record together is still not staged.
 - **Ghetto's existing app data** (programmes, workouts, chat) onto the platform.
 - **Skills** for starting a client app, adding a pack, building a screen and migrating a system
   (the first two arrive with stage 24).
@@ -256,3 +283,58 @@ is renamed the host ([ADR 1002](adr/1002-products-built-once-added-to-or-bespoke
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
 | 81 | Products | The host (today's product renamed); `gym` and `crm` as products holding packs and menu; `COS_HOST` and `COS_ADDITIONS` in place of `COS_PACKS` and `COS_PRESET`; a product's change reaching every client at the next release; the first client moved with nothing it sees changing; a bespoke product in a client's repository, on its own account and on the shared host ([spec](stages/81-products.md)) | spec agreed |
+
+## Stage 82: rules, automations and pipelines
+
+No built-in journey: three pieces a business edits. Rules name facts about a person from measures
+the packs offer; automations say when, if and then; pipelines are boards people work by hand. The
+product ships a starting set, and the host's guard rails hold every automatic message. Lifecycle becomes a pipeline
+everyone is on ([ADR 1020](adr/1020-rules-automations-a-business-edits-and-pipelines.md), accepted).
+
+| # | Stage | Scope | Status |
+| --- | --- | --- | --- |
+| 82 | Rules, automations and pipelines | Measures kept per person and declared by packs; rules with reasons, a preview, a chip and a Members filter; a business's automations as stage 53's journeys widened (Whens, Ifs, Thens, send or a draft on Today); the Pipelines pack; nudges on Today; consent, the cap, quiet hours and the last-month preview in the host; the gym product's starting set; last, the CRM's Lifecycle as a pipeline everyone is on, its data carried over, and the Lifecycle pack retired ([spec](stages/82-rules-automations-pipelines.md)) | spec agreed (owner, 2026-12-01) |
+
+## Stage 83: the live session, the TV and the app
+
+A coach changes a client's session and the client's phone and the TV follow, through live updates
+that say "changed" and re-read; a semi-private class is its class booking, each person on their own
+program; the gym's TV moves into the platform as a paired screen; one app for coaches and members
+on phone and tablet ([ADR 1030](adr/1030-live-updates-screens-and-the-live-session.md), accepted).
+
+| # | Stage | Scope | Status |
+| --- | --- | --- | --- |
+| 83 | The live session, the TV and the app | Live updates as a platform feature (one room per client, tickets granted by reads, no data on the socket, polling fallback); changing one client's session mid-session with a guard, any coach reaching any client's sessions; the semi-private class from the class booking; screens as enrolled devices showing only what staff set, a general Screens pack with sandboxed slides, views from Programs and Bookings, the Android TV shell in the template; the coach's screens, chat (the business's chat and a private chat with one's coach, its own short spec first) and TV control in the one app, tablet layouts; tried over ADB, then TestFlight as a separate test app on the owner's Apple account for now; the first gym's TV moved all at once, when its coaching has moved ([spec](stages/83-live-session-tv-and-app.md)) | spec agreed (owner, 2026-12-01) |
+
+## Stage 84: what you sell
+
+Everything a customer buys is made in one editor, set-up on the left and the buyer's real page on
+the right, put on sale by one action that first says what is missing; a client's brand themes what
+buyers see, and buyers buy on the client's own website, server-rendered through the typed client,
+the shop first
+([ADR 1040](adr/1040-a-thing-sold-is-made-in-one-editor-with-the-real-block-as-its-preview.md) and
+[ADR 1041](adr/1041-a-clients-brand-and-the-pages-it-hosts-for-buyers.md), accepted).
+
+| # | Stage | Scope | Status |
+| --- | --- | --- | --- |
+| 84 | What you sell | The shop's public half and web blocks first, server-rendered on the client's own website through the typed client; the sell editor as a shared part a pack declares (sections, typed rows in place, drafts saved as typed); the real customer block as a live preview; readiness as a host rule behind "Put on sale"; the shop item editor, then an event's place and the editors for events, plans, passes, courses and drop-ins; a client's brand (logo, one or two colours, font, corners) made safe by the host and reaching blocks, the client's site, mail and the staff app's accent; a staging copy of the first gym's website kept out of search; later, for a site we cannot build in, hosted buying pages and an embed ([spec](stages/84-what-you-sell.md)) | spec agreed (owner, 2026-12-01) |
+
+## Stage 85: chat between people
+
+A chat is between people: a customer has the business's chat, answered by whoever is on, and a
+private chat with each staff member they talk to, read by those two only; an admin opens one only
+for a stated reason both people see ([ADR 1070](adr/1070-a-chat-is-between-people.md), accepted).
+
+| # | Stage | Scope | Status |
+| --- | --- | --- | --- |
+| 85 | Chat between people | The business's chat (stage 36's inbox, by the business's name, coaches answering it by a grant) and private chats as conversations of kind `direct`, one per pair, never closed; staff start with any customer, customers only with those who look after them; kept out of every bulk path, the assistant included; an admin's opening of one chat for a reason both people see, for 24 hours; reports a reporter chooses to share; a switched-off staff member's chats; erase, merge, a child's guardian; the app's and the admin's screens; live updates ([spec](stages/85-chat-between-people.md)) | spec agreed (owner, 2026-12-01) |
+
+## Stage 86: slices, object roles and words in files
+
+An object declares its role and the role decides its screens; the admin is split into slices
+reached by links across the top; items are acted on where you are; every word lives in message
+files with a product glossary ([ADR 1080](adr/1080-slices-object-roles-and-words-in-files.md)).
+
+| # | Stage | Scope | Status |
+| --- | --- | --- | --- |
+| 86 | Slices, object roles and words in files | A `role` on every object and the check; slices in a product's definition, links across the top, one Today and one search across slices, set-up lists in each slice's settings; in place, sheet and expanded sheet as shared parts; message files per pack and product, the glossary and the inline-text lint; the Shop rebuilt first as the worked example, then the other slices ([ADR 1080](adr/1080-slices-object-roles-and-words-in-files.md); [spec](stages/86-slices-and-roles.md)) | spec agreed (owner, 2026-12-02) |

@@ -6,7 +6,7 @@
 // every pack's record tabs, tabbed panels and record screens each name the tab they are a section
 // of, and sections naming one key are one tab. The client's preset orders and labels the keys;
 // with none, they follow `RECORD_TAB_KEYS` and are labelled by their words.
-import { coreRecordSections, type Preset } from "@composable-os/presets";
+import { coreRecordSections, type Menu } from "@composable-os/products";
 import {
   RECORD_TAB_KEYS,
   type RecordViewManifest,
@@ -20,7 +20,7 @@ import { ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { Filter } from "../filter.ts";
 import { defineOperation } from "../operation.ts";
-import { currentPreset } from "../preset.ts";
+import { currentProduct } from "../product.ts";
 import { objectViewSpecSchema, validateViewSpec, viewObjectName } from "../views/spec.ts";
 import { type MyScreen, screensMine } from "./screens.ts";
 
@@ -186,7 +186,7 @@ export type PageTab = z.infer<typeof pageTabSchema>;
 export function groupPageTabs(
   object: string,
   sections: readonly (PageSection & { tab: string })[],
-  preset: Preset | null,
+  preset: Menu | null,
 ): PageTab[] {
   const byKey = new Map<string, (PageSection & { tab: string })[]>();
   for (const section of sections) {
@@ -327,7 +327,7 @@ export const viewRecordViews = defineOperation({
       tabs,
       panels,
       actions,
-      pageTabs: groupPageTabs(input.object, sections, currentPreset()),
+      pageTabs: groupPageTabs(input.object, sections, currentProduct()?.menu ?? null),
     };
   },
 });

@@ -14,6 +14,7 @@ import {
   type ActingUser,
   type ClientAddress,
   type CodeCaller,
+  type CommitEvent,
   coreOperations,
   type EventSink,
   type ExtensionHost,
@@ -33,6 +34,7 @@ import {
   publicLimitBindings,
   queueEventSink,
   type RateLimitBinding,
+  type RoutineDeliveryMessage,
   refreshSchemaRegistry,
   resolveExtensionOperation,
   sendReadyTexts,
@@ -55,6 +57,7 @@ import {
   routineMailConnection,
 } from "../integrations/code.ts";
 import { hostFor, integrationRuntime } from "../integrations/runtime.ts";
+import { liveQueueHook } from "../live.ts";
 import { HOST_METHODS, type HostModule, isGatekeeperModule, isHostModule } from "./worker-code.ts";
 
 export const MAX_LOGS = 200;
@@ -81,6 +84,8 @@ export interface HostEnv {
    */
   PUBLIC_CALLER_RATE_LIMIT?: RateLimitBinding;
   PUBLIC_CODE_SURGE_RATE_LIMIT?: RateLimitBinding;
+  /** cos-runner's way to cos-app (ADR 0343), which also carries live topics (ADR 1031). */
+  ROUTINE_DELIVERY?: Queue<RoutineDeliveryMessage>;
 }
 
 /** A Code Mode run (ADR 0042): the script acts as the connected user, not as an extension. */
@@ -220,6 +225,11 @@ export interface RunState {
   simulate?: TestSimulation;
   /** In a dry run: the first thing the read-only sandbox refused (the tool then did not run). */
   refusedInDryRun?: string;
+  /**
+   * A tool run's live topics its calls committed (ADR 1030), returned with its answer for the
+   * calling Worker to announce. Absent on runs that announce through the queue instead.
+   */
+  changed?: Set<string>;
 }
 
 type Envelope =
@@ -349,6 +359,22 @@ export class RunHost extends RpcTarget {
     return tool?.risk === "read";
   }
 
+  /**
+   * A tool run's commits (ADR 1030): their live topics go back with the tool's answer, and the
+   * calling Worker announces them. A dry run's calls commit nothing.
+   */
+  #collect(): { onCommitted?: (event: CommitEvent) => void } {
+    const run = this.#run;
+    if (run.simulate) return {};
+    return {
+      onCommitted: (event) => {
+        if (!event.topics.length) return;
+        run.changed ??= new Set();
+        for (const topic of event.topics) run.changed.add(topic);
+      },
+    };
+  }
+
   /** The public-write door's runtime, from this Worker's Turnstile secret (ADR 0722). */
   #intake(): IntakeRuntime {
     return intakeRuntime(this.#env.TURNSTILE_SECRET_KEY);
@@ -419,6 +445,7 @@ export class RunHost extends RpcTarget {
             // Counted per caller, and wrong codes per caller (ADR 0940).
             publicLimits: publicLimitBindings(this.#env),
             ...(run.outside.clientAddress ? { clientAddress: run.outside.clientAddress } : {}),
+            ...this.#collect(),
             origin: this.#toolOrigin(),
             db: createCrmDb(this.#env.DB),
             floor: parseFloor(this.#env.APPROVAL_FLOOR),
@@ -449,6 +476,7 @@ export class RunHost extends RpcTarget {
             ...(run.carriedAt ? { carriedAt: run.carriedAt } : {}),
             // Who stands behind what the tool writes (ADR 0590): its caller, not the extension.
             ...this.#marks(),
+            ...this.#collect(),
             ...(run.simulate ? { simulate: run.simulate } : this.#events()),
             ...(await this.#tools(operation)),
           });
@@ -501,6 +529,8 @@ export class RunHost extends RpcTarget {
         extension: { id: run.extensionId, permissions: run.permissions },
         reason: `Automation ${automation.automationId}`,
         ...this.#marks(),
+        // An automation's commits reach the live room through the queue (ADR 1031).
+        ...(automation.simulate ? {} : liveQueueHook(this.#env)),
         ...(await this.#tools(operation)),
         ...(automation.events ? { events: automation.events } : {}),
         ...(automation.events && embedsFromEvents(this.#env) ? { embedViaEvents: true } : {}),
@@ -592,6 +622,7 @@ export class RunHost extends RpcTarget {
           reason: caller.reason ?? "Code Mode script",
           // A script's integration.call checks recipients against the person's words, too.
           ...(caller.request ? { personsWords: caller.request } : {}),
+          ...liveQueueHook(this.#env),
           approvalExpiryDays: caller.approvalExpiryDays,
         });
         reply = { ok: true, value };

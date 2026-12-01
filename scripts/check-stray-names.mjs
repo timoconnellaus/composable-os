@@ -98,20 +98,9 @@ export const RULES = [
     allow: [...HOST_RENAME_ALLOW, SELF],
   },
   {
-    name: "the host definition's old function",
-    pattern: /(?<![A-Za-z])defineProduct\b/,
-    instead: `${HOST}: it is defineHost (a client repository's is still defineClientProduct)`,
-    allow: [...HOST_RENAME_ALLOW, SELF],
-  },
-  {
-    name: "the hosts' old package",
-    pattern: /@composable-os\/products\b/,
-    instead: `${HOST}: it is @composable-os/hosts (and hosts/active)`,
-    allow: [...HOST_RENAME_ALLOW, SELF],
-  },
-  {
     name: "the hosts' old folder",
-    pattern: /(?<![\w-])products\/(?:(?:active|index\.ts|crm|composable)\b|<id>|<product>)/,
+    // products/<id>/product.ts is a product since stage 81 step 2: only the host's old paths.
+    pattern: /(?<![\w-])products\/(?:active\b|index\.ts|composable\b|crm\/apps\b)/,
     instead: `${HOST}: hosts/<id>/host.ts, hosts/index.ts, hosts/active.ts`,
     allow: [...HOST_RENAME_ALLOW, SELF],
   },
@@ -122,15 +111,10 @@ export const RULES = [
     allow: [...HOST_RENAME_ALLOW, SELF],
   },
   {
-    name: "the build's old variable",
-    pattern: /\bCOS_PRODUCT(?![_A-Z])/,
-    instead: `${HOST}: a build picks its host with COS_HOST`,
-    allow: [...HOST_RENAME_ALLOW, SELF],
-  },
-  {
     name: "the installer's old flag",
-    pattern: /(?<![\w-])--products?(?:-file)?(?![\w-])/,
-    instead: `${HOST}: --host, --host-file and build-release.ts --hosts`,
+    // `--product` names a client's product on `cos client` since stage 81 step 3.
+    pattern: /(?<![\w-])--(?:products|product-file)(?![\w-])/,
+    instead: `${HOST}: --host-file and build-release.ts --hosts`,
     allow: [...HOST_RENAME_ALLOW, SELF],
   },
   {

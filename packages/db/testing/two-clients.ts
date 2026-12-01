@@ -47,10 +47,13 @@ export const SENDER_DOMAINS = [
   { domain: "news.gym-b.test", client: TWO_CLIENTS.b.id, verified: false },
 ] as const;
 
-/** Each served client's own product label (`COS_PRODUCT_LABEL`, stage 66 step 9). */
+/** Each served client's own name (`COS_CLIENT_NAME`, stage 66 step 9). */
 export const TWO_CLIENT_LABELS = { a: "Gym A Studio", b: "Gym B Club" } as const;
 
-/** Each served client's own preset (`COS_PRESET`, stage 79 step 4): two kinds of business. */
+/**
+ * Each served client's own preset (`COS_PRESET`, stage 79 step 4): two kinds of business, as two
+ * clients not yet given a product (stage 81 step 5 moves them) read it.
+ */
 export const TWO_CLIENT_PRESETS = { a: "gym", b: "crm" } as const;
 
 /**
@@ -151,7 +154,7 @@ async function setUp(env: TwoClientBindings): Promise<void> {
     ).map(([id, label]) =>
       registry
         .prepare(
-          "INSERT INTO registry_settings (client, name, value) VALUES (?, 'COS_PRODUCT_LABEL', ?)",
+          "INSERT INTO registry_settings (client, name, value) VALUES (?, 'COS_CLIENT_NAME', ?)",
         )
         .bind(id, label),
     ),

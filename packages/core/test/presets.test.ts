@@ -8,12 +8,12 @@ import {
   CORE_ROLE_KEYS,
   CORE_SCREEN_KEYS,
   CORE_SCREEN_PACK,
-  PRESET_IDS,
-} from "@composable-os/presets";
+  PRODUCT_IDS,
+} from "@composable-os/products";
 import { afterEach, describe, expect, it } from "vitest";
 import { CORE_SCREEN_PACK as CORE_PACK, CORE_SCREENS } from "../src/operations/screens.ts";
-import { currentPreset, PRESET_VAR, setDeployedPreset } from "../src/preset.ts";
 import { ROLES } from "../src/principals.ts";
+import { currentProduct, PRODUCT_VAR, setDeployedProduct } from "../src/product.ts";
 
 describe("the presets' view of core", () => {
   it("names core's screens and roles as core declares them", () => {
@@ -27,24 +27,24 @@ describe("the presets' view of core", () => {
 // client's scope (the two-client suites prove two clients get their own); a single-client
 // deployment's is its COS_PRESET var, else its product's default.
 describe("the preset a single-client deployment runs under", () => {
-  afterEach(() => setDeployedPreset(null));
+  afterEach(() => setDeployedProduct(null));
 
   it("is its product's default when its COS_PRESET is unset", () => {
     expect(host.preset).toBe("crm");
-    setDeployedPreset({});
-    expect(currentPreset()?.id).toBe("crm");
+    setDeployedProduct({});
+    expect(currentProduct()?.id).toBe("crm");
   });
 
   it("is its COS_PRESET when set, and none for a preset the release does not carry", () => {
-    setDeployedPreset({ [PRESET_VAR]: " gym " });
-    expect(currentPreset()?.id).toBe("gym");
-    setDeployedPreset({ [PRESET_VAR]: "salon" });
-    expect(currentPreset()).toBeNull();
+    setDeployedProduct({ [PRODUCT_VAR]: " gym " });
+    expect(currentProduct()?.id).toBe("gym");
+    setDeployedProduct({ [PRODUCT_VAR]: "salon" });
+    expect(currentProduct()).toBeNull();
   });
 
   it("names, for every host with one, a preset the release carries", () => {
     for (const [id, definition] of Object.entries(hosts)) {
-      if (definition.preset !== undefined) expect(PRESET_IDS, id).toContain(definition.preset);
+      if (definition.preset !== undefined) expect(PRODUCT_IDS, id).toContain(definition.preset);
     }
     // The hosted product leaves it to each client (`COS_PRESET`): unset, no preset.
     expect(hosts.composable?.preset).toBeUndefined();

@@ -260,6 +260,12 @@ export interface HandlerContext {
   /** Wrap the handler's return value to read the output after the commit (see afterCommit). */
   afterCommit: typeof afterCommit;
   /**
+   * Live topics (stage 83, ADR 1030): in an operation declaring `live: true`, `watch` names what
+   * its answer read (`watch("programs.session", "person", personId)`, a field the object declares
+   * live); the adapter answers with a ticket naming them. Given by the pipeline on every call.
+   */
+  readonly live?: import("./live/read.ts").LiveHandle | undefined;
+  /**
    * Present only while a call is being simulated for the approval queue (a dry run whose writes
    * are discarded). It shows the records the session's earlier pending actions created, changed
    * or deleted, so checks such as link targets accept provisional ids (`per_pending_…`).
@@ -674,6 +680,12 @@ export interface OperationDefinition<
    * as the audited reads' rows.
    */
   auditForPeople?: true;
+  /**
+   * A read whose answer may go stale on someone's screen (stage 83, ADR 1030): its handler names
+   * the topics it read with `ctx.live.watch`, and the HTTP surface answers with a ticket for the
+   * live socket. Risk `read` only.
+   */
+  live?: true;
   /** A small JSON summary of the result for the audit log. Default: touched records or id. */
   auditSummary?: (output: z.output<Out>, input: z.output<In>) => unknown;
   /**
@@ -785,6 +797,9 @@ export function operationProblems(op: AnyOperation): string[] {
     problems.push("actors must list known actor types");
   }
   if (typeof op.handler !== "function") problems.push("handler missing");
+  if (op.live !== undefined && (op.live !== true || op.risk !== "read")) {
+    problems.push("live is true or left out, and only on a read");
+  }
   if (op.neverQueued !== undefined) {
     if (op.neverQueued !== true) problems.push("neverQueued is true or left out");
     if (op.alwaysReview) problems.push("neverQueued and alwaysReview do not go together");

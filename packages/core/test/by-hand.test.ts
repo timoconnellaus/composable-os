@@ -10,9 +10,8 @@ import { releasePackExtensions } from "./release-packs.ts";
 
 /** Each object: "<button words> | <fields asked>", or no New button and how its records are made. */
 const MADE_BY_HAND: Record<string, string | { none: string }> = {
-  "bookings.appointment": {
-    none: "booked by the bookAppointment tool, which spends what the client holds: no admin form yet",
-  },
+  "bookings.appointment":
+    "Book an appointment | person, service, startsAt, coach, room, paidOtherwise, note",
   "bookings.booking": { none: "booked on the desk or by the member, within the class's rules" },
   "bookings.class": "Add a one-off class | classType, startsAt, endsAt, room, coach, places",
   "bookings.classtype": "New class type | name, colour",
@@ -40,6 +39,20 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "equipment.item": "Add equipment | name, category, place, tag",
   "forms.form": "New form | title, kind",
   "forms.submission": { none: "made by answering the form, or by the enter tool for a paper one" },
+  "jobs.assignment": { none: "a crew member put on a visit with assignCrew, never from a list" },
+  "jobs.job": {
+    none: "taken with the enquire tool, which opens it at its pipeline's first stage and makes its site",
+  },
+  "jobs.line": {
+    none: "recorded with addLine or addMaterial: only the tools write its words and numbers",
+  },
+  "jobs.pipeline": "New pipeline | name",
+  "jobs.rate": "New rate | name, perHour",
+  "jobs.site": "New site | name, customer, line1, suburb, region, postcode",
+  "jobs.stage": "New stage | name, pipeline, type, position",
+  "jobs.variation": { none: "proposed with proposeVariation and decided by the office" },
+  "jobs.visit": { none: "booked with bookVisit, which checks its times and its crew" },
+  "jobs.visittype": "New visit type | name, defaultMinutes",
   "knowledge.helppage": "New help page | title, topic",
   "knowledge.helptopic": "New help topic | name",
   "knowledge.procedure": "New procedure | title, section",

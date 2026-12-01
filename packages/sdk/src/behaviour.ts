@@ -45,6 +45,19 @@ export function checkObjectBehaviour(
     }
   });
 
+  // Live topics (ADR 1030): a relation to one record or a user field, each once.
+  const live = object.live ?? [];
+  if (new Set(live).size !== live.length) contract(`${path}.live`, "A live field is named once");
+  live.forEach((local, i) => {
+    const field = fieldOf(local);
+    if (!relationTo(field) && !(field?.type === "user" && !field.many)) {
+      contract(
+        `${path}.live.${i}`,
+        `"${local}" must be a relation field (one record) or a user field of ${name}`,
+      );
+    }
+  });
+
   const stages = object.stages;
   if (stages) {
     const sp = `${path}.stages`;

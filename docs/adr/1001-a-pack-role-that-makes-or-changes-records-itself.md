@@ -102,3 +102,29 @@ reads (`person.get`, inside the tool run only) must be one too. The builder's pe
   `create` and `change: { any: true }`; `made` and `through` remain for a role that needs them.
 - Tested in `apps/runner/test/programs-coach.test.ts`: another coach's client program is now read
   and changed; a class program is still not found.
+
+## Note, 2026-12-01: any coach reaches any client's sessions (decided, not built)
+- The owner, agreeing stage 83: "any coach can always see any client's sessions". Once
+  [stage 83](../stages/83-live-session-tv-and-app.md) step 2 is built
+  ([ADR 1030](1030-live-updates-screens-and-the-live-session.md), decision 6), the coach role reads
+  `programs.session` and `programs.log` whole, not only for the people it looks after, and may
+  change a session's plan (`x.programs.sessionChange`) and log sets for any client. It is the same
+  reading as `change: { any: true }` on client programs above.
+- Unchanged: class and course programs stay invisible and refused; `assign` still writes only for
+  the people a coach looks after; the bank is added to, never changed.
+
+## Note, 2026-12-01: any coach assigns a program to any client (decided, not built)
+- The owner, asked "should any coach be able to assign a program to any client, not only those
+  they look after?", answered "yes". So, in the gym product, the coach role may assign a client
+  program to any client. This replaces "`assign` still writes only for the people a coach looks
+  after" in the note above and "must be about a client the coach looks after" under Decision.
+- "My clients" stays the list of the people a coach looks after (an active assignment naming them
+  `coach`): a convenience list, not a limit. Assigning does not make a coach look after a client;
+  who a client's coach is stays a person's choice (`personApproves`, ADR 0889).
+- Built with [stage 83](../stages/83-live-session-tv-and-app.md) step 2 (decision 12): the role's
+  looks-after limit no longer holds on what `x.programs.assign` writes and reads in one call (the
+  new assignment, its sessions, the part-made assignment it finishes, the client's name through
+  `person.get`). A coach then reads the assignments they made (`assignedBy`), as well as those
+  about the people they look after (decided by the coordinator, shown to the owner without
+  objection, 2026-12-01). Nothing else is widened: other assignments stay out of a coach's sight;
+  class and course programs stay invisible and refused; the bank is added to, never changed.

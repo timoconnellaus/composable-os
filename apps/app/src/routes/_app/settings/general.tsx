@@ -1,6 +1,6 @@
 // Settings → General: the deployment's base currency (ADR 0101). Every currency field without its
 // own currency (deal values, budgets) is shown in it. Admins change it; everyone can see it.
-import { COMMON_CURRENCIES } from "@composable-os/core/client";
+import { COMMON_CURRENCIES, COUNTRY_CODES } from "@composable-os/core/client";
 import { Button } from "@composable-os/ui/components/button";
 import {
   Card,
@@ -11,6 +11,7 @@ import {
 } from "@composable-os/ui/components/card";
 import { FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
+import { CountryPicker } from "@composable-os/ui/components/place-inputs";
 import {
   Select,
   SelectContent,
@@ -19,6 +20,7 @@ import {
   SelectValue,
 } from "@composable-os/ui/components/select";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
+import { countryName, countryOfZone } from "@composable-os/ui/lib/places";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -125,10 +127,73 @@ function GeneralPage() {
           </CardContent>
         )}
       </Card>
+      <CountryCard isAdmin={isAdmin} />
       <AssistantNameCard isAdmin={isAdmin} />
       {isAdmin && <SetupCard />}
       {isAdmin && <DemoDataCard />}
     </PageLayout>
+  );
+}
+
+/**
+ * The business's country (ADR 0023, amended 2026-12-01): a new event's country for tax and a new
+ * address start with it, and the country pickers list it first. Until it is set, the one its time
+ * zone is in is suggested.
+ */
+function CountryCard({ isAdmin }: { isAdmin: boolean }) {
+  const settings = useOp("settings.get", {});
+  const update = useOpMutation("settings.update", { invalidates: ["settings."] });
+  const [choice, setChoice] = useState<string | null | undefined>(undefined);
+  const current = settings.data?.country ?? null;
+  const suggested = countryOfZone(settings.data?.timezone);
+  const value = choice === undefined ? current : choice;
+  async function onSave() {
+    try {
+      await update.mutateAsync({ country: value });
+      toast.success(value ? `The business is in ${countryName(value)}` : "Country cleared");
+      setChoice(undefined);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  }
+  return (
+    <Card className="mt-4">
+      <CardHeader>
+        <CardTitle>Country</CardTitle>
+        <CardDescription>
+          Where the business is. A new event's country for tax and a new address start with it, so
+          you change it only when something is somewhere else.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-1.5">
+        <FieldLabel htmlFor="business-country">Country</FieldLabel>
+        <div className="flex flex-wrap gap-2">
+          <div className="w-full sm:w-72">
+            <CountryPicker
+              id="business-country"
+              countries={COUNTRY_CODES}
+              value={value}
+              onValueChange={setChoice}
+              businessCountry={suggested}
+              allowEmpty
+              emptyLabel="Not set"
+              disabled={!isAdmin}
+            />
+          </div>
+          {isAdmin && choice !== undefined && choice !== current && (
+            <Button onClick={onSave} disabled={update.isPending}>
+              Save
+            </Button>
+          )}
+          {isAdmin && !current && suggested && choice === undefined && (
+            <Button variant="outline" onClick={() => setChoice(suggested)}>
+              Use {countryName(suggested)}
+            </Button>
+          )}
+        </div>
+        {!isAdmin && <p className="text-xs text-muted-foreground">Only admins can change it.</p>}
+      </CardContent>
+    </Card>
   );
 }
 

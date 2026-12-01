@@ -31,9 +31,9 @@ Create an organisation (a company or other body) with a name and optional domain
 | `addresses[].line1` | string or null |   |   |   |
 | `addresses[].line2` | string or null |   |   |   |
 | `addresses[].city` | string or null |   |   |   |
-| `addresses[].region` | string or null |   |   | State, province or county |
-| `addresses[].postalCode` | string or null |   |   |   |
-| `addresses[].country` | string or null |   |   | ISO 3166-1 alpha-2 country code, e.g. AU |
+| `addresses[].region` | string or null |   |   | State, province or county. In AU, CA, NZ and the US its ISO 3166-2 code without the country, e.g. NSW, ON, AUK, CA |
+| `addresses[].postalCode` | string or null |   |   | In the country's format, e.g. 2000 in AU |
+| `addresses[].country` | string or null |   |   | ISO 3166-1 alpha-2 country code, e.g. AU; a country's name is stored as its code |
 | `addresses[].primary` | boolean |   |   | Exactly one address is primary; default the first. |
 | `parentId` | string (starts_with) or null |   |   | Parent organisation, e.g. the group it belongs to |
 | `avatarKey` | string or null |   |   | R2 object key of an uploaded logo |
@@ -398,9 +398,9 @@ Update an organisation's fields. Only the fields you pass change; pass null to c
 | `addresses[].line1` | string or null |   |   |   |
 | `addresses[].line2` | string or null |   |   |   |
 | `addresses[].city` | string or null |   |   |   |
-| `addresses[].region` | string or null |   |   | State, province or county |
-| `addresses[].postalCode` | string or null |   |   |   |
-| `addresses[].country` | string or null |   |   | ISO 3166-1 alpha-2 country code, e.g. AU |
+| `addresses[].region` | string or null |   |   | State, province or county. In AU, CA, NZ and the US its ISO 3166-2 code without the country, e.g. NSW, ON, AUK, CA |
+| `addresses[].postalCode` | string or null |   |   | In the country's format, e.g. 2000 in AU |
+| `addresses[].country` | string or null |   |   | ISO 3166-1 alpha-2 country code, e.g. AU; a country's name is stored as its code |
 | `addresses[].primary` | boolean |   |   | Exactly one address is primary; default the first. |
 | `parentId` | string (starts_with) or null |   |   | Parent organisation, e.g. the group it belongs to |
 | `avatarKey` | string or null |   |   | R2 object key of an uploaded logo |

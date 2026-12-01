@@ -95,6 +95,10 @@ describe("no Worker code, operation, tool or pack reaches a client's secrets", (
       "../../auth/src/index.ts",
       "../../auth/src/better-auth.ts",
       "../../../apps/app/src/server/support.ts",
+      // Live tickets name the client they were signed for, and the client's room checks it
+      // (stage 83, ADR 1031 decision 2). The ticket is signed and short-lived; it is never stored.
+      "../../../apps/app/src/server/live/index.ts",
+      "../../../apps/app/src/server/live/room.ts",
     ]);
     const naming: string[] = [];
     for (const files of Object.values(glob)) {

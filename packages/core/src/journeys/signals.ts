@@ -30,7 +30,7 @@ export interface SignalRow {
 }
 
 /** A relation's stored value (an id, or a record reference), or null. */
-function idOf(value: unknown): string | null {
+export function idOf(value: unknown): string | null {
   if (typeof value === "string") return value || null;
   if (value && typeof value === "object" && "id" in value) {
     const id = (value as { id: unknown }).id;

@@ -32,6 +32,11 @@ export interface ContractOperation {
   /** Input keys only staff may pass: dropped from every other audience's contract. */
   staffInput?: string[];
   /**
+   * A live read (stage 83, ADR 1030): its answer may carry `live: { ticket, expiresAt }`, for the
+   * live socket at `/api/v1/live`.
+   */
+  live?: true;
+  /**
    * In a release's committed files only: the pack whose tool it is (`withPacks`). A deployment's
    * own manifest names none: it serves the packs it installed (`forPacks`).
    */
@@ -190,6 +195,7 @@ export function buildContract(operations: readonly AnyOperation[]): ApiContract 
       input: jsonSchema(op.input, "input"),
       output: jsonSchema(op.output, "output"),
       ...(op.staffInput?.length ? { staffInput: [...op.staffInput] } : {}),
+      ...(op.live ? { live: true as const } : {}),
       invalidates:
         kind === "mutation"
           ? queries

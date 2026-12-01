@@ -108,12 +108,23 @@ export interface ToolCascade {
   runId?: string;
 }
 
+/**
+ * What a tool's run says about live topics (stage 83, ADR 1030): what a live read's handler
+ * watched, and the topics the run's own operation calls committed in cos-runner, which the
+ * calling Worker announces with its own call.
+ */
+export interface RunToolLive {
+  watched?: [string, string, string][];
+  changed?: string[];
+}
+
 export type RunToolResult =
-  | { ok: true; value: unknown; runId: string }
+  | { ok: true; value: unknown; runId: string; live?: RunToolLive }
   | {
       ok: false;
       error: { code: string; message: string; details?: unknown };
       runId: string;
+      live?: RunToolLive;
       /** True when this failure quarantined the extension. */
       quarantined: boolean;
     };
@@ -132,6 +143,11 @@ export interface ShippedExtension {
    * (`extension.install { shipped: true }`), and from then on releases upgrade it like any other.
    */
   optional?: boolean;
+  /**
+   * A pack the client's product dropped (stage 81 step 4, ADR 1002): updated by each release where
+   * the client has it installed, never installed anew, by the boot or by an admin.
+   */
+  retired?: boolean;
   /** For the Available list before it is installed (package.json `composableOs`). */
   label?: string;
   description?: string;

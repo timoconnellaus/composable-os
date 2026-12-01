@@ -8,6 +8,12 @@ used).
 
 - **Every screen is one of five kinds.** A screen made of two (a library with its editor) meets
   both standards.
+- **An object's role decides its kinds** (U28, ADR 1080):
+  - a sold object gets a library (its catalogue) and an editor that meets E6 in full;
+  - a work object gets a day's-work screen;
+  - a library object gets a library and an editor;
+  - a set-up object gets a set-up page;
+  - a log gets no screen of its own and shows on its parent's record page.
 - **A PR that adds or changes a screen names its kind** and meets every line of that kind's
   standard, or says which line it leaves out and why, and the owner agrees. A line marked "where it
   applies" is left out without asking when it plainly does not apply, and the PR says so.
@@ -15,7 +21,9 @@ used).
   rule cites the rule.
 - **Every screen is built from the shared parts.** No screen hand-writes an element or a pattern a
   shared part holds (a select, a labelled field, an error line, an empty state); when the part is
-  missing, adding it to the shared set is part of the work.
+  missing, adding it to the shared set is part of the work. Money, dates and clock times come from
+  the display helpers (`packages/sdk/src/display.ts`), never a formatter of the screen's own:
+  `pnpm lint` refuses one (`scripts/check-display.mjs`).
 - **Before a place is built or rebuilt,** its screens get a short "what good looks like", written
   from these standards and agreed with the owner.
 
@@ -42,7 +50,7 @@ An exercise, a program, a course, a form's questions, an event.
 - **E3.** Pictures and video are added and seen in place, not as a pasted link.
 - **E4.** Related things are picked by search, never from a wall of buttons (U5).
 - **E5.** It is clear whether changes are saved, and leaving with unsaved changes asks first.
-- **E6.** Where customers see the thing: a preview of what they will see, and draft and published
+- **E6.** Where customers see the thing (always, for a sold object): a preview of what they will see, and draft and published
   as different states.
 
 ## 3. A day's-work screen: what staff do during the day

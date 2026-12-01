@@ -94,6 +94,8 @@ const CONTEXT_KEYS = {
   recordHostChange: "database",
   postActivity: "database",
   afterCommit: "data",
+  // Names topics for the call's ticket and collects relayed ones: neither acts (ADR 1030).
+  live: "data",
   simulation: "data",
   // A count the cascade draws down (ADR 0841): a number, not a store.
   followerBudget: "data",

@@ -487,7 +487,12 @@ export class Executor {
         };
       }
       return response.ok
-        ? { ok: true, value: response.value, runId }
+        ? {
+            ok: true,
+            value: response.value,
+            runId,
+            ...(response.watched?.length ? { live: { watched: response.watched } } : {}),
+          }
         : { ok: false, error: response.error, runId, quarantined: false };
     }
     const counts = !response.ok && !CALLER_ERRORS.has(response.error.code);
@@ -531,8 +536,19 @@ export class Executor {
         .where("status", "=", "active")
         .execute();
     }
-    if (response.ok) return { ok: true, value: response.value, runId };
-    return { ok: false, error: response.error, runId, quarantined };
+    // Live topics (ADR 1030): what a live read watched, and what the run's calls committed,
+    // for the calling Worker to check and announce.
+    const live =
+      (response.ok && response.watched?.length) || run.changed?.size
+        ? {
+            live: {
+              ...(response.ok && response.watched?.length ? { watched: response.watched } : {}),
+              ...(run.changed?.size ? { changed: [...run.changed] } : {}),
+            },
+          }
+        : {};
+    if (response.ok) return { ok: true, value: response.value, runId, ...live };
+    return { ok: false, error: response.error, runId, quarantined, ...live };
   }
 
   /**
@@ -674,7 +690,7 @@ export class Executor {
   async runCode(input: { code: string; caller: CodeCaller }): Promise<CodeResult> {
     const started = Date.now();
     const empty = { logs: [], operations: [], pending: [] };
-    const built = buildScript(input.code);
+    const built = await buildScript(input.code);
     if (!built.ok) {
       return {
         ok: false,
@@ -778,8 +794,8 @@ export class Executor {
     const started = Date.now();
     const workerId = this.#clientWorkerId(await producerWorkerId(input.ref, input.source));
     let buildError: string | null = null;
-    const worker = this.#loader.get(workerId, () => {
-      const built = buildProducer(input.source);
+    const worker = this.#loader.get(workerId, async () => {
+      const built = await buildProducer(input.source);
       if (!built.ok) {
         buildError = built.message;
         throw new Error(built.message);

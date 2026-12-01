@@ -2,12 +2,12 @@
 // sidebar, a place's tab strip, the command palette (step 7), Settings → Your business (step 11)
 // and the fixed-role shell (step 12) render this answer and nothing else.
 //
-// It reads the client's preset (`currentPreset`, code: no statement), the account's rights and
+// It reads the client's preset (`currentProduct`, code: no statement), the account's rights and
 // every active extension's manifest: two statements whatever is installed, as `screens.mine`. A
 // screen is the caller's by `screens.mine`'s own check; a list by whether the caller may call
 // `record.list` on its object; a core page by whether it may call the operation its page reads
 // with. Every pack role reaches it (`PACK_ROLE_CORE_READS`): its answer is the account's own.
-import { CORE_PAGES, type CorePageId } from "@composable-os/presets";
+import { CORE_PAGES, type CorePageId } from "@composable-os/products";
 import type { ExtensionManifest } from "@composable-os/sdk";
 import { z } from "zod";
 import { type AnyOperation, defineOperation } from "../operation.ts";
@@ -20,7 +20,7 @@ import {
   type Offer,
   type SettingsOffer,
 } from "../places.ts";
-import { currentPreset } from "../preset.ts";
+import { currentProduct } from "../product.ts";
 import { activityList } from "./activity.ts";
 import { agreementCreate, agreementList } from "./agreement.ts";
 import { approvalList } from "./approval.ts";
@@ -52,7 +52,10 @@ const partOut = z.object({
 });
 
 const placesOut = z.object({
-  /** The client's preset (`gym`, `crm`), or null: the menu is built from the packs' suggestions. */
+  /**
+   * The client's product (`gym`, `crm`), or null: the menu is built from the packs' suggestions.
+   * Named `preset` since stage 79 (the API keeps its fields, ADR 0417).
+   */
   preset: z.string().nullable(),
   /** The role whose menu this is: `admin`, `member`, `viewer`, or the pack role's key (`coach`). */
   role: z.string(),
@@ -298,9 +301,10 @@ export const placesMine = defineOperation({
   risk: "read",
   mcp: { expose: false },
   async handler(_input, ctx) {
-    const preset = currentPreset();
+    const product = currentProduct();
+    const menu = product?.menu ?? null;
     if (ctx.actor !== "human" || ctx.principal.kind !== "staff") {
-      return { preset: preset?.id ?? null, role: "", places: [], settings: [] };
+      return { preset: product?.id ?? null, role: "", places: [], settings: [] };
     }
     const [rights, rows] = await Promise.all([
       loadStaffRights(ctx.db, ctx.user.id),
@@ -313,19 +317,19 @@ export const placesMine = defineOperation({
     ]);
     const role = rights.packRole?.key ?? rights.packRole?.name.split(".")[1] ?? ctx.user.role;
     const filedLists = new Set(
-      Object.values(preset?.settings ?? {}).flatMap((held) => held.lists ?? []),
+      Object.values(menu?.settings ?? {}).flatMap((held) => held.lists ?? []),
     );
     const { offers, settings } = offersOf(ctx.user, rights, rows, filedLists);
-    const business = buildSettings(preset, settings);
+    const business = buildSettings(menu, settings);
     // A role with nothing to change in Settings has no Settings entry (U15).
     const changes = business.some((place) => place.entries.some((e) => e.mayChange));
     const page = offers.get("settings");
     if (page && ctx.user.role !== "admin" && !changes)
       offers.set("settings", { ...page, passes: false });
     return {
-      preset: preset?.id ?? null,
+      preset: product?.id ?? null,
       role,
-      places: buildPlaces({ preset, role, packRole: rights.packRole !== null, offers }),
+      places: buildPlaces({ menu, role, packRole: rights.packRole !== null, offers }),
       settings: business,
     };
   },
