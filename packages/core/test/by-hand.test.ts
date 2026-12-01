@@ -10,9 +10,8 @@ import { releasePackExtensions } from "./release-packs.ts";
 
 /** Each object: "<button words> | <fields asked>", or no New button and how its records are made. */
 const MADE_BY_HAND: Record<string, string | { none: string }> = {
-  "bookings.appointment": {
-    none: "booked by the bookAppointment tool, which spends what the client holds: no admin form yet",
-  },
+  "bookings.appointment":
+    "Book an appointment | person, service, startsAt, coach, room, paidOtherwise, note",
   "bookings.booking": { none: "booked on the desk or by the member, within the class's rules" },
   "bookings.class": "Add a one-off class | classType, startsAt, endsAt, room, coach, places",
   "bookings.classtype": "New class type | name, colour",

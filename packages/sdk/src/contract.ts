@@ -503,6 +503,14 @@ export interface ByHandSpec {
    * is `{ source: "staff" }`. Never a field the form asks or one a person cannot set.
    */
   set?: Readonly<Record<string, string | number | boolean>>;
+  /**
+   * A record made by one of this extension's tools, not by `record.create` (ADR 1052): the form
+   * asks its fields with their widgets and calls the tool, whose rules then hold (an appointment
+   * spends what the client holds). `input` maps each field asked to the tool's input
+   * (`{ service: "serviceId" }`), and `made` names the output holding the new record's id. An
+   * output with `result: "refused"` shows its `message`; `warnings` show as they are.
+   */
+  tool?: { name: string; input: Readonly<Record<string, string>>; made: string };
 }
 
 /** Stage types every stage object distinguishes. */

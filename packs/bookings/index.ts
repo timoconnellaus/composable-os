@@ -1169,6 +1169,26 @@ export default defineExtension({
       icon: "calendar-heart",
       titleField: "title",
       titleDefault: { from: ["service", "person"] },
+      // Booked by hand from its list (ADR 1052): the form calls bookAppointment, so the coach and
+      // room must be free and it spends what the client holds, as the desk's booking does.
+      byHand: {
+        label: "Book an appointment",
+        help: "One session with a coach for a client. It uses a session of a pass or membership they hold, unless they paid at the desk.",
+        fields: ["person", "service", "startsAt", "coach", "room", "paidOtherwise", "note"],
+        tool: {
+          name: "bookAppointment",
+          input: {
+            person: "personId",
+            service: "serviceId",
+            startsAt: "startsAt",
+            coach: "coachId",
+            room: "roomId",
+            paidOtherwise: "paidAtDesk",
+            note: "note",
+          },
+          made: "appointmentId",
+        },
+      },
       description:
         "One booked one-to-one session: a client, a coach, a service, a start and an end, and " +
         "the room it takes.",

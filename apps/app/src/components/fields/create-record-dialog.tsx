@@ -1,7 +1,8 @@
 // Make a record of an extension object by hand (ADR 1050): the dialog its `byHand` declares, in
 // its words ("Give a ticket"), asking only the fields it names (field widgets), a relation's
-// choices narrowed by another field of the form; saved with record.create. An object that
-// declares no `byHand` has no New button, so this is never opened for it.
+// choices narrowed by another field of the form; saved with record.create, or by the pack's tool
+// the form names (ADR 1052), whose rules then hold. An object that declares no `byHand` has no
+// New button, so this is never opened for it.
 import { Button } from "@composable-os/ui/components/button";
 import {
   Dialog,
@@ -12,10 +13,13 @@ import {
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
 import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
+import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
-import { useOpMutation } from "#/lib/query";
+import { OperationCallError } from "#/lib/operations";
+import { invalidateOps, useOpMutation } from "#/lib/query";
 import { type ObjectInfo, recordErrorMessage } from "#/lib/schema";
+import { callOperation } from "#/server/call-operation";
 import { FieldEditor } from "./field-widgets.tsx";
 
 /** The submit button's words: the job ("Give a ticket"), or "Create" for a "New …" label. */
@@ -57,9 +61,52 @@ export function CreateRecordDialog({
     .map((name) => object.fields.find((f) => f.name === name)?.label.toLowerCase() ?? name)
     .join(" or ");
   const create = useOpMutation("record.create", { invalidates: ["record."] });
+  const client = useQueryClient();
+  const [calling, setCalling] = useState(false);
+
+  /** Makes it with the form's tool: the new record's id, or null when the tool refused it. */
+  async function byTool(tool: NonNullable<NonNullable<typeof form>["tool"]>) {
+    const input = Object.fromEntries(
+      Object.entries(tool.input).flatMap(([field, name]) => {
+        const value = values[field];
+        return value === null || value === undefined ? [] : [[name, value]];
+      }),
+    );
+    const result = await callOperation({ data: { name: tool.operation, input } });
+    if (!result.ok) throw new OperationCallError(result.error);
+    const answer = (result.data ?? {}) as Record<string, unknown>;
+    if (answer.result === "refused") {
+      toast.error(String(answer.message ?? "It could not be made"));
+      return null;
+    }
+    // Made anyway, and said so (a coach away, a client busy).
+    for (const warning of Array.isArray(answer.warnings) ? answer.warnings : []) {
+      const words =
+        typeof warning === "string" ? warning : (warning as { message?: unknown }).message;
+      if (words) toast.warning(String(words));
+    }
+    await invalidateOps(client, "record.");
+    return typeof answer[tool.made] === "string" ? (answer[tool.made] as string) : null;
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (form?.tool) {
+      setCalling(true);
+      try {
+        const id = await byTool(form.tool);
+        if (id) {
+          toast.success(`${object.label} made`);
+          setValues(initial());
+          onCreated(id);
+        }
+      } catch (error) {
+        toast.error(recordErrorMessage(error, object));
+      } finally {
+        setCalling(false);
+      }
+      return;
+    }
     const filled = {
       ...Object.fromEntries(
         Object.entries(values).filter(([, v]) => v !== null && v !== undefined),
@@ -129,7 +176,7 @@ export function CreateRecordDialog({
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={create.isPending}>
+            <Button type="submit" disabled={create.isPending || calling}>
               {submitWords(form?.label ?? `New ${object.label.toLowerCase()}`)}
             </Button>
           </DialogFooter>

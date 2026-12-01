@@ -2243,6 +2243,17 @@ export const objectInfoSchema = z.object({
       narrow: z.record(z.string(), z.record(z.string(), z.string())),
       /** Values the form writes without asking (an enrolment given by hand: source staff). */
       set: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
+      /**
+       * Made by a tool, not record.create (ADR 1052): the operation to call, each field's input
+       * name, and the output holding the new record's id. Null: record.create.
+       */
+      tool: z
+        .object({
+          operation: z.string(),
+          input: z.record(z.string(), z.string()),
+          made: z.string(),
+        })
+        .nullable(),
     })
     .nullable(),
 });
@@ -2294,6 +2305,14 @@ export function objectInfo(object: ObjectDefinition): ObjectInfo {
             Object.entries(object.byHand.narrow ?? {}).map(([k, v]) => [k, { ...v }]),
           ),
           set: { ...(object.byHand.set ?? {}) },
+          tool:
+            object.byHand.tool && object.extension
+              ? {
+                  operation: `x.${object.extension}.${object.byHand.tool.name}`,
+                  input: { ...object.byHand.tool.input },
+                  made: object.byHand.tool.made,
+                }
+              : null,
         }
       : null,
     fields: object.fields.map((f) => ({

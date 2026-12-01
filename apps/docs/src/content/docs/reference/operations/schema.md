@@ -82,3 +82,7 @@ List every object in the field registry (core objects and extension objects) wit
 | `objects[].byHand.fields` | array of string | yes |   |   |
 | `objects[].byHand.narrow` | map of map of string | yes |   |   |
 | `objects[].byHand.set` | map of string or number or boolean | yes |   |   |
+| `objects[].byHand.tool` | object or null | yes |   |   |
+| `objects[].byHand.tool.operation` | string | yes |   |   |
+| `objects[].byHand.tool.input` | map of string | yes |   |   |
+| `objects[].byHand.tool.made` | string | yes |   |   |
