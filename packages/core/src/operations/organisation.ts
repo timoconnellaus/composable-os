@@ -13,7 +13,13 @@ import { assertRecordCapacity } from "../entitlements.ts";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import { organisationObject } from "../fields/organisation.ts";
-import { isCountryCode, postcodeProblem, regionProblem } from "../fields/places.ts";
+import {
+  countryCodeOf,
+  postcodeProblem,
+  regionCodeOf,
+  regionCodesOf,
+  regionProblem,
+} from "../fields/places.ts";
 import { newId } from "../ids.ts";
 import { listInputSchema, pageSchema, runListQuery, selectFields } from "../list.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
@@ -73,19 +79,24 @@ export const addressInputSchema = z
           "country, e.g. NSW, ON, AUK, CA",
       ),
     postalCode: shortText(20).nullish().describe("In the country's format, e.g. 2000 in AU"),
-    country: shortText(2)
+    country: shortText(60)
       .nullish()
       .refine(
-        (code) => !code || isCountryCode(code.trim().toUpperCase()),
-        "Not a country: use its two-letter ISO code, such as AU",
+        (country) => !country || countryCodeOf(country) !== null,
+        "Not a country: use its two-letter ISO code, such as AU, or its name",
       )
-      .describe("ISO 3166-1 alpha-2 country code, e.g. AU (kept in capitals)"),
+      .describe("ISO 3166-1 alpha-2 country code, e.g. AU; a country's name is stored as its code"),
     primary: z.boolean().optional().describe("Exactly one address is primary; default the first."),
   })
   .superRefine((address, ctx) => {
-    const country = address.country?.trim().toUpperCase();
-    if (!country || !isCountryCode(country)) return;
-    const region = address.region ? regionProblem(country, address.region) : null;
+    const country = address.country ? countryCodeOf(address.country) : null;
+    if (!country) return;
+    // A region by its name or code in any case is taken (stored as the code); one that names
+    // nothing on the country's list is refused.
+    const region =
+      address.region && regionCodesOf(country) && !regionCodeOf(country, address.region)
+        ? regionProblem(country, address.region)
+        : null;
     if (region) ctx.addIssue({ code: "custom", path: ["region"], message: region });
     const postcode = address.postalCode ? postcodeProblem(country, address.postalCode) : null;
     if (postcode) ctx.addIssue({ code: "custom", path: ["postalCode"], message: postcode });
@@ -340,16 +351,22 @@ export function normaliseDomains(
 }
 
 function normaliseAddresses(addresses: z.output<typeof addressInputSchema>[]): Address[] {
-  return withPrimary(addresses, "address").map((a) => ({
-    label: blankToNull(a.label) ?? null,
-    line1: blankToNull(a.line1) ?? null,
-    line2: blankToNull(a.line2) ?? null,
-    city: blankToNull(a.city) ?? null,
-    region: blankToNull(a.region) ?? null,
-    postalCode: blankToNull(a.postalCode) ?? null,
-    country: blankToNull(a.country)?.toUpperCase() ?? null,
-    primary: a.primary,
-  }));
+  return withPrimary(addresses, "address").map((a) => {
+    // A country or a region given by its name is kept as its code (ADR 0023, note of 2026-12-01).
+    const written = blankToNull(a.country);
+    const country = written ? (countryCodeOf(written) ?? written.toUpperCase()) : null;
+    const region = blankToNull(a.region) ?? null;
+    return {
+      label: blankToNull(a.label) ?? null,
+      line1: blankToNull(a.line1) ?? null,
+      line2: blankToNull(a.line2) ?? null,
+      city: blankToNull(a.city) ?? null,
+      region: region ? (regionCodeOf(country, region) ?? region) : null,
+      postalCode: blankToNull(a.postalCode) ?? null,
+      country,
+      primary: a.primary,
+    };
+  });
 }
 
 /** Live organisations owning any of `domains` (domains are unique across live organisations). */

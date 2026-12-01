@@ -3,7 +3,13 @@
 // by its name; a state comes from its country's list (the same codes the host checks); a postcode
 // has the number pad where the country's are digits; a value typed before the lists is shown,
 // with a line asking for a proper one.
-import { COUNTRY_CODES, POSTCODE_RULES, REGION_CODES } from "@composable-os/core/client";
+import {
+  COUNTRY_CODES,
+  POSTCODE_RULES,
+  REGION_CODES,
+  REGION_NAMES,
+  regionNamesOf,
+} from "@composable-os/core/client";
 import {
   CountryPicker,
   PostcodeInput,
@@ -15,7 +21,6 @@ import {
   browserTimeZones,
   countryName,
   countryOfZone,
-  REGION_NAMES,
   zoneCity,
   zoneOffset,
 } from "@composable-os/ui/lib/places";
@@ -115,21 +120,21 @@ describe("the pickers drawn", () => {
 
   it("picks a state from its country's list, and types one elsewhere", () => {
     const listed = renderToStaticMarkup(
-      <RegionInput country="AU" codes={REGION_CODES.AU ?? null} value="NSW" onValueChange={noop} />,
+      <RegionInput country="AU" regions={regionNamesOf("AU")} value="NSW" onValueChange={noop} />,
     );
     expect(listed).toContain("New South Wales");
     expect(listed).toContain('role="combobox"');
     const typed = renderToStaticMarkup(
       <RegionInput
         country="AU"
-        codes={REGION_CODES.AU ?? null}
+        regions={regionNamesOf("AU")}
         value="New South Wales"
         onValueChange={noop}
       />,
     );
     expect(typed).toContain("Pick New South Wales from the list to keep it.");
     const free = renderToStaticMarkup(
-      <RegionInput country="GB" codes={null} value="Kent" onValueChange={noop} />,
+      <RegionInput country="GB" regions={null} value="Kent" onValueChange={noop} />,
     );
     expect(free).toContain('value="Kent"');
     expect(free).not.toContain('role="combobox"');

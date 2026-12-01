@@ -6,7 +6,7 @@ import {
   COUNTRY_CODES,
   postcodeProblem,
   postcodeRuleOf,
-  regionCodesOf,
+  regionNamesOf,
 } from "@composable-os/core/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
@@ -367,7 +367,7 @@ function DetailsForm({
             <RegionInput
               label={`Address ${i + 1} region`}
               country={row.country || null}
-              codes={regionCodesOf(row.country)}
+              regions={regionNamesOf(row.country)}
               value={row.region || null}
               onValueChange={(region) => patch({ region: region ?? "" })}
             />

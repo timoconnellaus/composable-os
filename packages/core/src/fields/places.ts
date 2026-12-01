@@ -1,9 +1,10 @@
 // Where something is, as the host checks it (ADR 0023, amended 2026-12-01): a country by its ISO
 // 3166-1 alpha-2 code, a state or region by its ISO 3166-2 code where the country's list is
-// known, and a postcode by its country's format where that is known. Only codes and patterns
-// live here, kept small because the host and the runner carry them; the names a person reads are
-// the browser's (`Intl.DisplayNames`) or the shared parts' (`@composable-os/ui/lib/places`).
-// Browser-safe: the staff app's inputs mirror these rules before a save.
+// known, and a postcode by its country's format where that is known. A caller that writes a
+// country or a region by its name ("Australia", "New South Wales", "nsw") has it stored as the
+// code (`countryCodeOf`, `regionCodeOf`); only what matches nothing is refused. Kept small because
+// the host and the runner carry it: the regions' names (about 1.5 KiB), no country names (those
+// are the runtime's, `Intl.DisplayNames`). Browser-safe: the staff app's inputs use the same lists.
 
 /** Every assigned ISO 3166-1 alpha-2 code, two letters each, in order. */
 const COUNTRIES =
@@ -23,42 +24,186 @@ export function isCountryCode(code: string): boolean {
   return countrySet.has(code);
 }
 
+/** Words folded for matching: lower case, no accents, letters and digits only. */
+function fold(words: string): string {
+  return words
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+}
+
+/** Common names a country goes by that are not its English name in the runtime. */
+const COUNTRY_ALIASES: Readonly<Record<string, string>> = {
+  usa: "US",
+  unitedstatesofamerica: "US",
+  uk: "GB",
+  greatbritain: "GB",
+};
+
+/**
+ * The country code a caller meant: a code in any case (`au`), the country's English name
+ * (`Australia`, as `Intl.DisplayNames` names it) or a common short form (`USA`, `UK`); null when it
+ * names none. Only an exact name matches, never a part of one.
+ */
+export function countryCodeOf(value: string): string | null {
+  const text = value.trim();
+  if (isCountryCode(text.toUpperCase())) return text.toUpperCase();
+  const wanted = fold(text);
+  if (!wanted) return null;
+  const alias = COUNTRY_ALIASES[wanted];
+  if (alias) return alias;
+  let names: Intl.DisplayNames;
+  try {
+    names = new Intl.DisplayNames(["en"], { type: "region" });
+  } catch {
+    return null;
+  }
+  return COUNTRY_CODES.find((code) => fold(names.of(code) ?? "") === wanted) ?? null;
+}
+
 /**
  * The states, territories, provinces or regions a country's addresses are picked from, by their
- * ISO 3166-2 code without the country (`NSW`, `CA`, `ON`, `AUK`). Elsewhere (the United Kingdom
- * among them: a UK address names no region, and tax does not ask for one) a region is free text.
+ * ISO 3166-2 code without the country (`NSW`, `CA`, `ON`, `AUK`), with their names. Elsewhere
+ * (the United Kingdom among them: a UK address names no region, and tax does not ask for one) a
+ * region is free text.
  */
-export const REGION_CODES: Readonly<Record<string, readonly string[]>> = {
-  AU: ["ACT", "NSW", "NT", "QLD", "SA", "TAS", "VIC", "WA"],
-  CA: ["AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"],
-  NZ: [
-    "AUK",
-    "BOP",
-    "CAN",
-    "CIT",
-    "GIS",
-    "HKB",
-    "MBH",
-    "MWT",
-    "NSN",
-    "NTL",
-    "OTA",
-    "STL",
-    "TAS",
-    "TKI",
-    "WGN",
-    "WKO",
-    "WTC",
-  ],
-  US: (
-    "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ " +
-    "NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY AS GU MP PR VI"
-  ).split(" "),
+export const REGION_NAMES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  AU: {
+    ACT: "Australian Capital Territory",
+    NSW: "New South Wales",
+    NT: "Northern Territory",
+    QLD: "Queensland",
+    SA: "South Australia",
+    TAS: "Tasmania",
+    VIC: "Victoria",
+    WA: "Western Australia",
+  },
+  CA: {
+    AB: "Alberta",
+    BC: "British Columbia",
+    MB: "Manitoba",
+    NB: "New Brunswick",
+    NL: "Newfoundland and Labrador",
+    NS: "Nova Scotia",
+    NT: "Northwest Territories",
+    NU: "Nunavut",
+    ON: "Ontario",
+    PE: "Prince Edward Island",
+    QC: "Quebec",
+    SK: "Saskatchewan",
+    YT: "Yukon",
+  },
+  NZ: {
+    AUK: "Auckland",
+    BOP: "Bay of Plenty",
+    CAN: "Canterbury",
+    CIT: "Chatham Islands",
+    GIS: "Gisborne",
+    HKB: "Hawke's Bay",
+    MBH: "Marlborough",
+    MWT: "Manawatū-Whanganui",
+    NSN: "Nelson",
+    NTL: "Northland",
+    OTA: "Otago",
+    STL: "Southland",
+    TAS: "Tasman",
+    TKI: "Taranaki",
+    WGN: "Wellington",
+    WKO: "Waikato",
+    WTC: "West Coast",
+  },
+  US: {
+    AL: "Alabama",
+    AK: "Alaska",
+    AZ: "Arizona",
+    AR: "Arkansas",
+    CA: "California",
+    CO: "Colorado",
+    CT: "Connecticut",
+    DE: "Delaware",
+    DC: "District of Columbia",
+    FL: "Florida",
+    GA: "Georgia",
+    HI: "Hawaii",
+    ID: "Idaho",
+    IL: "Illinois",
+    IN: "Indiana",
+    IA: "Iowa",
+    KS: "Kansas",
+    KY: "Kentucky",
+    LA: "Louisiana",
+    ME: "Maine",
+    MD: "Maryland",
+    MA: "Massachusetts",
+    MI: "Michigan",
+    MN: "Minnesota",
+    MS: "Mississippi",
+    MO: "Missouri",
+    MT: "Montana",
+    NE: "Nebraska",
+    NV: "Nevada",
+    NH: "New Hampshire",
+    NJ: "New Jersey",
+    NM: "New Mexico",
+    NY: "New York",
+    NC: "North Carolina",
+    ND: "North Dakota",
+    OH: "Ohio",
+    OK: "Oklahoma",
+    OR: "Oregon",
+    PA: "Pennsylvania",
+    RI: "Rhode Island",
+    SC: "South Carolina",
+    SD: "South Dakota",
+    TN: "Tennessee",
+    TX: "Texas",
+    UT: "Utah",
+    VT: "Vermont",
+    VA: "Virginia",
+    WA: "Washington",
+    WV: "West Virginia",
+    WI: "Wisconsin",
+    WY: "Wyoming",
+    AS: "American Samoa",
+    GU: "Guam",
+    MP: "Northern Mariana Islands",
+    PR: "Puerto Rico",
+    VI: "U.S. Virgin Islands",
+  },
 };
+
+/** Each listed country's region codes, in the order above. */
+export const REGION_CODES: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
+  Object.entries(REGION_NAMES).map(([country, names]) => [country, Object.keys(names)]),
+);
 
 /** A country's region codes, or null where a region is free text. */
 export function regionCodesOf(country: string | null | undefined): readonly string[] | null {
   return (country && REGION_CODES[country.toUpperCase()]) || null;
+}
+
+/** A country's regions by code with their names, or null where a region is free text. */
+export function regionNamesOf(
+  country: string | null | undefined,
+): Readonly<Record<string, string>> | null {
+  return (country && REGION_NAMES[country.toUpperCase()]) || null;
+}
+
+/**
+ * The region code a caller meant in `country`: its code in any case (`nsw`) or its name with any
+ * case, accents or punctuation (`New South Wales`, `Manawatu Whanganui`); null when the country
+ * has no list, or nothing on it matches.
+ */
+export function regionCodeOf(country: string | null | undefined, value: string): string | null {
+  const names = regionNamesOf(country);
+  if (!names) return null;
+  const wanted = fold(value);
+  if (!wanted) return null;
+  for (const [code, name] of Object.entries(names)) {
+    if (fold(code) === wanted || fold(name) === wanted) return code;
+  }
+  return null;
 }
 
 /** A country's postcode: its pattern, how it reads in words, an example, and digits only. */

@@ -13,8 +13,9 @@ import {
   FIELD_TYPE_REGISTRY,
   postcodeProblem,
   postcodeRuleOf,
+  REGION_NAMES,
   reasonWords,
-  regionCodesOf,
+  regionNamesOf,
 } from "@composable-os/core/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
@@ -34,7 +35,7 @@ import {
   SelectValue,
 } from "@composable-os/ui/components/select";
 import { Textarea } from "@composable-os/ui/components/textarea";
-import { countryName, REGION_NAMES } from "@composable-os/ui/lib/places";
+import { countryName } from "@composable-os/ui/lib/places";
 import { useRouteContext } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { HrefLink } from "#/components/href-link";
@@ -936,7 +937,7 @@ function PlaceTextEditor({
         id={id}
         label={label}
         country={country}
-        codes={regionCodesOf(country)}
+        regions={regionNamesOf(country)}
         value={value}
         onValueChange={onChange}
       />

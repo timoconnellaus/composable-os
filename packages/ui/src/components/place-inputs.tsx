@@ -5,7 +5,6 @@ import {
   browserTimeZones,
   countryName,
   countryOfZone,
-  REGION_NAMES,
   zoneCity,
   zoneOffset,
 } from "@composable-os/ui/lib/places";
@@ -161,7 +160,7 @@ function RegionInput({
   id,
   label = "State or region",
   country,
-  codes,
+  regions,
   value,
   onValueChange,
   disabled,
@@ -170,20 +169,21 @@ function RegionInput({
   label?: string;
   /** The country it is a region of (ISO code), or null while none is picked. */
   country: string | null;
-  /** The country's region codes the host takes (`regionCodesOf` in `@composable-os/core`), or null
-   * where a region is free text. */
-  codes: readonly string[] | null;
+  /** The country's regions the host takes, by code with their names (`regionNamesOf` in
+   * `@composable-os/core`), or null where a region is free text. */
+  regions: Readonly<Record<string, string>> | null;
   value: string | null;
   onValueChange: (region: string | null) => void;
   disabled?: boolean | undefined;
 }) {
-  const options = React.useMemo(() => {
-    const names = (country && REGION_NAMES[country]) || {};
-    return (codes ?? [])
-      .map((code) => ({ value: code, label: names[code] ?? code, keywords: code }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-  }, [codes, country]);
-  if (!codes) {
+  const options = React.useMemo(
+    () =>
+      Object.entries(regions ?? {})
+        .map(([code, name]) => ({ value: code, label: name, keywords: code }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    [regions],
+  );
+  if (!regions) {
     return (
       <Input
         id={id}
@@ -195,7 +195,7 @@ function RegionInput({
       />
     );
   }
-  const unknown = value !== null && value !== "" && !codes.includes(value);
+  const unknown = value !== null && value !== "" && !Object.hasOwn(regions, value);
   const named = unknown
     ? options.find(
         (o) =>

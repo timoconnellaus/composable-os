@@ -1594,7 +1594,8 @@ describe("the door role (criterion 6b, ADR 0436)", () => {
 
 describe("tax at checkout on tickets (stage 42 criteria 12a, 12b and 12c)", () => {
   const ADMISSION = "txcd_50010001";
-  const NZ_PLACE = { taxCountry: "NZ", taxRegion: "OTA", taxPostcode: "9300" };
+  // The region by its name, as an import or the assistant writes it: kept as its code, OTA.
+  const NZ_PLACE = { taxCountry: "NZ", taxRegion: "Otago", taxPostcode: "9300" };
 
   /** Pays on the fake provider's page from `country`, the billing address Stripe requires. */
   async function payFrom(url: string, country: string | null) {

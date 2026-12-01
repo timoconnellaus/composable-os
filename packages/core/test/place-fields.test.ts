@@ -6,11 +6,13 @@ import { describe, expect, it } from "vitest";
 import {
   type ActingUser,
   COUNTRY_CODES,
+  countryCodeOf,
   invoke,
   isCountryCode,
   POSTCODE_RULES,
   postcodeProblem,
   REGION_CODES,
+  regionCodeOf,
   regionCodesOf,
   regionProblem,
 } from "../src/index.ts";
@@ -36,6 +38,29 @@ describe("the place rules", () => {
     expect(isCountryCode("au")).toBe(false);
     expect(isCountryCode("XX")).toBe(false);
     expect(isCountryCode("Australia")).toBe(false);
+  });
+
+  it("reads a country or a region written by its name, and nothing it does not name", () => {
+    expect(countryCodeOf("AU")).toBe("AU");
+    expect(countryCodeOf(" au ")).toBe("AU");
+    expect(countryCodeOf("Australia")).toBe("AU");
+    expect(countryCodeOf("new zealand")).toBe("NZ");
+    expect(countryCodeOf("USA")).toBe("US");
+    expect(countryCodeOf("United Kingdom")).toBe("GB");
+    expect(countryCodeOf("UK")).toBe("GB");
+    expect(countryCodeOf("Austral")).toBeNull();
+    expect(countryCodeOf("XX")).toBeNull();
+    expect(countryCodeOf("")).toBeNull();
+    expect(regionCodeOf("NZ", "Otago")).toBe("OTA");
+    expect(regionCodeOf("AU", "New South Wales")).toBe("NSW");
+    expect(regionCodeOf("AU", "nsw")).toBe("NSW");
+    expect(regionCodeOf("au", "  queensland ")).toBe("QLD");
+    expect(regionCodeOf("NZ", "Manawatu Whanganui")).toBe("MWT");
+    expect(regionCodeOf("NZ", "hawkes bay")).toBe("HKB");
+    expect(regionCodeOf("US", "Washington")).toBe("WA");
+    expect(regionCodeOf("AU", "Sydney")).toBeNull();
+    expect(regionCodeOf("AU", "Otago")).toBeNull();
+    expect(regionCodeOf("GB", "Kent")).toBeNull();
   });
 
   it("lists the regions of the countries it knows, and takes any region elsewhere", () => {
@@ -152,11 +177,12 @@ describe("country, region and postcode fields", () => {
     });
     // Another field still saves around them.
     await update(typed.id, { name: unique("Camp renamed") });
-    // Picking the country checks the region and postcode beside it.
+    // Picking the country checks the postcode beside it, and reads the region typed before by
+    // its name: "New South Wales" is kept as NSW.
     expect(await refused(update(typed.id, { taxCountry: "AU" }))).toMatch(
-      /State \(for tax\): "New South Wales" is not a state or region of Australia/,
+      /Postcode \(for tax\): A postcode in Australia is 4 digits, like 2000/,
     );
-    await update(typed.id, { taxCountry: "AU", taxRegion: "NSW", taxPostcode: "2500" });
+    await update(typed.id, { taxCountry: "AU", taxPostcode: "2500" });
     expect(await get(typed.id)).toMatchObject({
       taxCountry: "AU",
       taxRegion: "NSW",
@@ -166,8 +192,8 @@ describe("country, region and postcode fields", () => {
 
   it("takes only a country's code, and a region and postcode of it", async () => {
     const event = await create({ name: unique("Camp"), taxCountry: "NZ" });
-    expect(await refused(update(event.id, { taxCountry: "Australia" }))).toMatch(/Not a country/);
-    expect(await refused(update(event.id, { taxCountry: "nz" }))).toMatch(/Not a country/);
+    expect(await refused(update(event.id, { taxCountry: "Austral" }))).toMatch(/Not a country/);
+    expect(await refused(update(event.id, { taxCountry: "XX" }))).toMatch(/Not a country/);
     expect(await refused(update(event.id, { taxRegion: "NSW" }))).toMatch(
       /not a state or region of New Zealand/,
     );
@@ -175,6 +201,13 @@ describe("country, region and postcode fields", () => {
       /A postcode in New Zealand is 4 digits, like 6011/,
     );
     await update(event.id, { taxRegion: "OTA", taxPostcode: "9300" });
+    // A country or a region written by its name, or in small letters, is kept as its code.
+    await update(event.id, { taxCountry: "new zealand", taxRegion: "Otago" });
+    expect(await get(event.id)).toMatchObject({ taxCountry: "NZ", taxRegion: "OTA" });
+    await update(event.id, { taxRegion: "otago" });
+    expect((await get(event.id)).taxRegion).toBe("OTA");
+    const named = await create({ name: unique("Camp"), taxCountry: "Australia", taxRegion: "nsw" });
+    expect(await get(named.id)).toMatchObject({ taxCountry: "AU", taxRegion: "NSW" });
     // Moving it to another country with the old region is refused: the region is the old one's.
     expect(await refused(update(event.id, { taxCountry: "AU" }))).toMatch(/not a state or region/);
     // A country whose regions and postcodes the host has no list for takes what is written.
@@ -214,8 +247,13 @@ describe("an organisation's address and a person's time zone", () => {
         { name: unique("Org"), addresses: [{ line1: "1 Crown St", ...address }] },
         context(admin),
       );
-    expect(await refused(create({ country: "Australia" }))).toMatch(/Not a country/);
-    expect(await refused(create({ country: "AU", region: "Victoria" }))).toMatch(
+    expect(await refused(create({ country: "Austral" }))).toMatch(/Not a country/);
+    // A country and a state given by their names are kept as their codes.
+    const named = (await create({ country: "Australia", region: "new south wales" })) as {
+      addresses: { country: string; region: string }[];
+    };
+    expect(named.addresses[0]).toMatchObject({ country: "AU", region: "NSW" });
+    expect(await refused(create({ country: "AU", region: "Otago" }))).toMatch(
       /not a state or region of Australia/,
     );
     expect(await refused(create({ country: "AU", postalCode: "25000" }))).toMatch(

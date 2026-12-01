@@ -1,8 +1,8 @@
-// What the place pickers show (ADR 0023, amended 2026-12-01): the country each time zone is in,
-// for searching zones by country, and the names of the states and regions the host checks by
-// code (`@composable-os/core`, fields/places.ts). Names of countries are the browser's
-// (`Intl.DisplayNames`), so none are kept here. Only the staff app and the blocks carry this; the
-// host and the runner never import it.
+// What the time zone picker shows (ADR 0023, amended 2026-12-01): the country each zone is in,
+// for finding a zone by its country, and its place and offset. Names of countries are the
+// browser's (`Intl.DisplayNames`); the regions' codes and names are the host's
+// (`@composable-os/core`, fields/places.ts), passed to the pickers. Only the staff app and the
+// blocks carry this; the host and the runner never import it.
 
 /**
  * The time zones of each country, from the IANA database's zone.tab, with the older names some
@@ -305,120 +305,4 @@ export function browserTimeZones(fallback: readonly string[] = []): string[] {
   } catch {
     return [...fallback];
   }
-}
-
-/**
- * The names of the states, territories, provinces and regions the host checks by code
- * (`REGION_CODES` in `@composable-os/core`): the same codes, each with its name.
- */
-export const REGION_NAMES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  AU: {
-    ACT: "Australian Capital Territory",
-    NSW: "New South Wales",
-    NT: "Northern Territory",
-    QLD: "Queensland",
-    SA: "South Australia",
-    TAS: "Tasmania",
-    VIC: "Victoria",
-    WA: "Western Australia",
-  },
-  CA: {
-    AB: "Alberta",
-    BC: "British Columbia",
-    MB: "Manitoba",
-    NB: "New Brunswick",
-    NL: "Newfoundland and Labrador",
-    NS: "Nova Scotia",
-    NT: "Northwest Territories",
-    NU: "Nunavut",
-    ON: "Ontario",
-    PE: "Prince Edward Island",
-    QC: "Quebec",
-    SK: "Saskatchewan",
-    YT: "Yukon",
-  },
-  NZ: {
-    AUK: "Auckland",
-    BOP: "Bay of Plenty",
-    CAN: "Canterbury",
-    CIT: "Chatham Islands",
-    GIS: "Gisborne",
-    HKB: "Hawke's Bay",
-    MBH: "Marlborough",
-    MWT: "Manawatū-Whanganui",
-    NSN: "Nelson",
-    NTL: "Northland",
-    OTA: "Otago",
-    STL: "Southland",
-    TAS: "Tasman",
-    TKI: "Taranaki",
-    WGN: "Wellington",
-    WKO: "Waikato",
-    WTC: "West Coast",
-  },
-  US: {
-    AL: "Alabama",
-    AK: "Alaska",
-    AZ: "Arizona",
-    AR: "Arkansas",
-    CA: "California",
-    CO: "Colorado",
-    CT: "Connecticut",
-    DE: "Delaware",
-    DC: "District of Columbia",
-    FL: "Florida",
-    GA: "Georgia",
-    HI: "Hawaii",
-    ID: "Idaho",
-    IL: "Illinois",
-    IN: "Indiana",
-    IA: "Iowa",
-    KS: "Kansas",
-    KY: "Kentucky",
-    LA: "Louisiana",
-    ME: "Maine",
-    MD: "Maryland",
-    MA: "Massachusetts",
-    MI: "Michigan",
-    MN: "Minnesota",
-    MS: "Mississippi",
-    MO: "Missouri",
-    MT: "Montana",
-    NE: "Nebraska",
-    NV: "Nevada",
-    NH: "New Hampshire",
-    NJ: "New Jersey",
-    NM: "New Mexico",
-    NY: "New York",
-    NC: "North Carolina",
-    ND: "North Dakota",
-    OH: "Ohio",
-    OK: "Oklahoma",
-    OR: "Oregon",
-    PA: "Pennsylvania",
-    RI: "Rhode Island",
-    SC: "South Carolina",
-    SD: "South Dakota",
-    TN: "Tennessee",
-    TX: "Texas",
-    UT: "Utah",
-    VT: "Vermont",
-    VA: "Virginia",
-    WA: "Washington",
-    WV: "West Virginia",
-    WI: "Wisconsin",
-    WY: "Wyoming",
-    AS: "American Samoa",
-    GU: "Guam",
-    MP: "Northern Mariana Islands",
-    PR: "Puerto Rico",
-    VI: "U.S. Virgin Islands",
-  },
-};
-
-/** What a country's regions are called on a form: "State", "Province", "Region". */
-export function regionWord(country: string | null | undefined): string {
-  if (country === "CA") return "Province";
-  if (country === "AU" || country === "US") return "State";
-  return "Region";
 }

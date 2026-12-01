@@ -47,7 +47,13 @@ import {
 import { FIELD_TYPE_REGISTRY, formulaFromStorage } from "../fields/field-types.ts";
 import { getObject, isCoreObject, listObjects } from "../fields/index.ts";
 import { mediaObject } from "../fields/media.ts";
-import { isCountryCode, postcodeProblem, regionProblem } from "../fields/places.ts";
+import {
+  countryCodeOf,
+  isCountryCode,
+  postcodeProblem,
+  regionCodeOf,
+  regionProblem,
+} from "../fields/places.ts";
 import type { FieldDefinition, ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
 import {
@@ -816,7 +822,12 @@ export async function createRecord(
       object,
       // A code word is kept folded, long enough and one of its kind (ADR 0940); a folded unique
       // rule's text is trimmed and upper case (ADR 0864).
-      await foldCodeWords(ctx, object, null, foldUniqueValues(object, withDefaults)),
+      await foldCodeWords(
+        ctx,
+        object,
+        null,
+        foldUniqueValues(object, foldPlaceValues(object, withDefaults, {})),
+      ),
       "create",
       options,
     ),
@@ -1118,6 +1129,45 @@ async function withCountryDefaults(
 }
 
 /**
+ * A country or a region written by its name, or in another case, as its code (ADR 0023, note of
+ * 2026-12-01): "Australia" or "au" in a `country` field is `AU`, and "New South Wales" or "nsw"
+ * in a `region` of an Australian place is `NSW`, so an import, the API or the assistant writing
+ * names is understood. What names nothing is left as written, for the checks to refuse. A region
+ * from before the lists (a name) is folded too when its country is written.
+ */
+function foldPlaceValues(
+  object: ObjectDefinition,
+  values: Record<string, unknown>,
+  before: Record<string, unknown>,
+): Record<string, unknown> {
+  let out = values;
+  const set = (name: string, value: string) => {
+    if (out === values) out = { ...values };
+    out[name] = value;
+  };
+  for (const field of object.fields) {
+    const value = out[field.name];
+    if (field.fieldType !== "country" || typeof value !== "string" || isCountryCode(value)) {
+      continue;
+    }
+    const code = countryCodeOf(value);
+    if (code) set(field.name, code);
+  }
+  for (const field of object.fields) {
+    const countryField = field.options?.countryField;
+    if (field.options?.format !== "region" || !countryField) continue;
+    const written = Object.hasOwn(out, field.name);
+    if (!written && !Object.hasOwn(out, countryField)) continue;
+    const value = written ? out[field.name] : before[field.name];
+    const country = Object.hasOwn(out, countryField) ? out[countryField] : before[countryField];
+    if (typeof value !== "string" || typeof country !== "string") continue;
+    const code = regionCodeOf(country, value);
+    if (code && code !== value) set(field.name, code);
+  }
+  return out;
+}
+
+/**
  * A region or a postcode (formats `region`, `postcode`; ADR 0023, amended 2026-12-01) fits the
  * country its `countryField` holds: a region one of the country's where its list is known, a
  * postcode the country's format where that is known. Checked when either is written, so a value
@@ -1319,7 +1369,12 @@ export async function updateRecord(
     object,
     // A code word is kept folded, long enough and one of its kind (ADR 0940); a folded unique
     // rule's text is trimmed and upper case (ADR 0864).
-    await foldCodeWords(ctx, object, id, foldUniqueValues(object, asked)),
+    await foldCodeWords(
+      ctx,
+      object,
+      id,
+      foldUniqueValues(object, foldPlaceValues(object, asked, before.values)),
+    ),
     "update",
     options,
   );
