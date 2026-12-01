@@ -43,6 +43,13 @@ export interface JourneySignalSpec {
    * `attended`, back to `booked`). Needs `counted` and `enters`.
    */
   leaves?: readonly string[];
+  /**
+   * The date a counted signal is about, so it is tallied on that day of the business's and taken
+   * off that same day: a date or datetime field of the object, or `relation.field` through one
+   * relation to this pack's own object (`class.startsAt`: a visit on its class's day, whenever the
+   * coach ticks it). Left out, the day of the write's clock.
+   */
+  day?: string;
 }
 
 const NAME = /^[a-z][a-zA-Z0-9]{0,39}$/;
@@ -59,6 +66,7 @@ export const journeySignalSchema = z
     created: z.boolean().optional(),
     counted: z.boolean().optional(),
     leaves: z.array(state).min(1).max(20).optional(),
+    day: z.string().min(1).max(81).optional(),
   })
   .strict();
 export type JourneySignalManifest = z.infer<typeof journeySignalSchema>;
@@ -86,6 +94,7 @@ interface CheckObject {
 }
 
 interface CheckManifest {
+  id?: string;
   objects: Record<string, CheckObject>;
   journeySignals?: Record<string, JourneySignalManifest> | undefined;
 }
@@ -120,6 +129,20 @@ function movesOf(object: CheckObject): { from: readonly string[]; to: string }[]
   ];
 }
 
+/** The type of the field `path` names on `object`: its own, or `relation.field` one hop on. */
+function dayFieldType(manifest: CheckManifest, object: CheckObject, path: string): string | null {
+  const [first, second, more] = path.split(".");
+  const field = object.fields[first ?? ""];
+  if (more !== undefined || !field) return null;
+  if (second === undefined) return field.type;
+  if (field.type !== "relation" || field.many || !field.to) return null;
+  const local =
+    manifest.id && field.to.startsWith(`${manifest.id}.`)
+      ? field.to.slice(manifest.id.length + 1)
+      : field.to;
+  return manifest.objects[local]?.fields[second]?.type ?? null;
+}
+
 /** The contract's issues with a manifest's `journeySignals`. */
 export function journeySignalIssues(manifest: CheckManifest): { path: string; message: string }[] {
   const issues: { path: string; message: string }[] = [];
@@ -147,6 +170,14 @@ export function journeySignalIssues(manifest: CheckManifest): { path: string; me
     }
     if (signal.leaves && !signal.counted) {
       contract(`${base}.leaves`, "leaves takes one off a tally: it needs counted");
+    }
+    if (signal.day) {
+      if (!signal.counted)
+        contract(`${base}.day`, "day says when a tally counts: it needs counted");
+      const type = dayFieldType(manifest, object, signal.day);
+      if (type !== "date" && type !== "datetime") {
+        contract(`${base}.day`, "A date or datetime of the object, or through one relation");
+      }
     }
     if (!signal.enters) {
       if (signal.from) contract(`${base}.from`, "from needs enters: the states it moves into");

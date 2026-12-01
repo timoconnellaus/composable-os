@@ -1650,6 +1650,8 @@ export default defineExtension({
       enters: ["attended"],
       counted: true,
       leaves: ["booked", "cancelled_by_us"],
+      // A visit is on its class's day, whenever the coach ticks it (or an import records it).
+      day: "class.startsAt",
     },
   },
   // What a business's rules are built from (stage 82, ADR 1020): "no visit in 14 days", "visits in

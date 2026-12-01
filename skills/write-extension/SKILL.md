@@ -664,7 +664,9 @@ the last time each Person had each, in the write's batch, for every writer. A ru
 declaring `journeySignals` is refused. See Memberships, Bookings and Ticketing: `journeySignals`.
 Mark a signal `counted: true` when a business would count it ("visits in the last 2 weeks"): the
 host also keeps a tally per Person per day; `leaves: [...]` names the states whose entry from it
-takes one off (`attended` unticked back to `booked`).
+takes one off (`attended` unticked back to `booked`). `day` names the date it is about, a date or
+datetime of the object or `relation.field` one hop on (`class.startsAt`): the tally counts on that
+day, not the day it was written; left out, the write's clock.
 
 ### Measures (shipped packs only)
 

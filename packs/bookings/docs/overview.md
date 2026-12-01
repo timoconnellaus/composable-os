@@ -105,7 +105,7 @@ the host's operations and add no rules of their own.
 **What a business's rules read** (stage 82, ADR 1020). Booking a class and attending one are
 journey signals (`booked`, `attended`): the host keeps the last time each person had each, in the
 write's batch. Attending is counted as well: each tick adds one to the person's visits for the
-business's day, and a tick taken back (or a class the gym cancels after it was ticked) takes one
+class's day (whenever the coach ticks it, or an import records it), and a tick taken back (or a class the gym cancels after it was ticked) takes one
 off. From these the pack offers its measures: days since last visit (since they started, for
 someone who never came), visits in the last days or weeks a rule says, their usual visits a week,
 days since last booking, and whether they hold a place in a class in the next days.

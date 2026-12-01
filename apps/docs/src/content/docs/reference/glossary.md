@@ -2129,7 +2129,8 @@ _Avoid_: metric, KPI, score, field
 
 ### Tally
 
-How many times a Person had a counted signal on one of the business's days (`core_person_tally`),
+How many times a Person had a counted signal on one of the business's days (`core_person_tally`):
+the day it is about (a visit on its class's day), whenever it was written,
 kept by the host in the batch of the write that made it; a move the signal declares it `leaves` (a
 tick taken back) takes one off. What `countIn` and `usualRate` measures read. In no view or export;
 merge adds a duplicate's, erase deletes them (stage 82, ADR 1020).

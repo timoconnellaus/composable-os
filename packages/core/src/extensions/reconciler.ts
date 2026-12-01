@@ -180,6 +180,7 @@ function objectSignals(manifest: ExtensionManifest, local: string): { signals?: 
       ...(signal.created === false ? { created: false } : {}),
       ...(signal.counted ? { counted: true } : {}),
       ...(signal.leaves ? { leaves: [...signal.leaves] } : {}),
+      ...(signal.day ? { day: signal.day } : {}),
     }));
   return signals.length ? { signals } : {};
 }

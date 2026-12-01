@@ -412,7 +412,9 @@ export default defineExtension({
       label: "Ticket bought",
       description: "A ticket is granted to its holder when its order is paid.",
       object: "ticket",
-      // Counted per day as well (stage 82, ADR 1020), for "bought a ticket in the last N days".
+      // Counted per day as well (stage 82, ADR 1020), for "bought a ticket in the last N days". No
+      // `day`: a ticket is made in the batch that records its order paid, so the write's clock is
+      // the paid time.
       counted: true,
     },
     checkedIn: {

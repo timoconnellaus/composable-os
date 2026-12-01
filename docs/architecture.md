@@ -1600,8 +1600,12 @@ a date's next N days), `figure` (one of the host's numbers: `failedInRow`, `tria
 `daysInState`, `usesLeft`) and `answer`. The check refuses a measure naming a signal, object, state
 or comparison the pack does not have, and a runtime extension's. What they read is kept in the
 write's batch: a signal declared `counted` also upserts the Person's tally for the business's day
+it is about (its declared `day`, a date of the record or one relation on: Bookings' `attended` is
+its class's start, so a late tick or an import counts on the class's day; else the invocation's
+clock, which a carried clock sets)
 (`core_person_tally`, beside the signal row, one statement however many records, its bulk share
-marked), and its `leaves` states take one off the latest day with a count; a failed payment's event
+marked), and its `leaves` states take one off that same day (with no declared day, the latest
+day with a count); a failed payment's event
 adds one to `core_subscription.failed_in_row` and a paid invoice sets it to 0, only while the
 event is unapplied; a choice question a form marks a `fact` writes the submitter's latest answer
 (`core_person_answer`) in the submission's batch, only filling a missing one from an unconfirmed

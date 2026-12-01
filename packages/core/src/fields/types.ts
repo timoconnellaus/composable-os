@@ -127,6 +127,8 @@ export interface ObjectSignal {
   counted?: boolean;
   /** States whose entry from `enters` takes one off the tally. */
   leaves?: readonly string[];
+  /** The date it is about: a field of the object, or `relation.field` one hop on. */
+  day?: string;
 }
 
 /** How a person makes a record by hand (ADR 1050; the SDK's `ByHandSpec`). */

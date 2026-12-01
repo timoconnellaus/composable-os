@@ -62,6 +62,42 @@ const SIGNALS = {
   booked: { label: "Booked", object: "visit" },
 } as const;
 
+// As installed: a visit is about its session's day (as a booking is about its class's), and a note
+// declares no day, so it counts on the day of the write's clock.
+const INSTALLED_OBJECTS = {
+  ...OBJECTS,
+  visit: {
+    ...OBJECTS.visit,
+    fields: {
+      ...OBJECTS.visit.fields,
+      session: { type: "relation", label: "Session", to: `${ext}.session` },
+    },
+  },
+  session: {
+    label: "Session",
+    plural: "Sessions",
+    titleField: "title",
+    fields: {
+      title: { type: "text", label: "Title" },
+      startsAt: { type: "datetime", label: "Starts" },
+    },
+  },
+  note: {
+    label: "Note",
+    plural: "Notes",
+    titleField: "title",
+    fields: {
+      title: { type: "text", label: "Title" },
+      person: { type: "relation", label: "Person", to: "person" },
+    },
+  },
+};
+const INSTALLED_SIGNALS = {
+  ...SIGNALS,
+  attended: { ...SIGNALS.attended, day: "session.startsAt" },
+  noted: { label: "Noted", object: "note", person: "person", counted: true },
+};
+
 const MEASURES = {
   daysSince: {
     label: "Days since a visit",
@@ -113,7 +149,11 @@ let zone: string;
 beforeAll(async () => {
   admin = await createUser("admin");
   await reconcile(
-    manifest(ext, { objects: OBJECTS, journeySignals: SIGNALS, measures: MEASURES } as never),
+    manifest(ext, {
+      objects: INSTALLED_OBJECTS,
+      journeySignals: INSTALLED_SIGNALS,
+      measures: MEASURES,
+    } as never),
   );
   // A zone far from UTC, so the business's day is not the UTC one for half of every day.
   zone = "Pacific/Kiritimati";
@@ -371,6 +411,101 @@ describe("tallies", () => {
       } as never),
     );
     expect(await mine()).toEqual([]);
+  });
+});
+
+describe("the day a tally counts on", () => {
+  const DAY = 86_400_000;
+  const session = async (startsAt: string) =>
+    (
+      (await invokeByName(
+        "record.create",
+        { object: `${ext}.session`, values: { title: "S", startsAt } },
+        context(admin),
+      )) as { id: string }
+    ).id;
+  const dayOf = (iso: string) => localParts(iso, zone).date;
+
+  it("a tick made a day late counts on the session's day, and taken back comes off that day", async () => {
+    const p = await person();
+    const yesterday = new Date(Date.now() - DAY).toISOString();
+    const s = await session(yesterday);
+    const id = await create({ person: p, session: s });
+    // Today's visit too, so the take-off must find the right day.
+    await create({
+      person: p,
+      state: "attended",
+      session: await session(new Date().toISOString()),
+    });
+    await update(id, { state: "attended" });
+    expect(await tallies(p)).toEqual([
+      { signal: `${ext}.attended`, day: dayOf(yesterday), n: 1, bulk: 0 },
+      { signal: `${ext}.attended`, day: today(), n: 1, bulk: 0 },
+    ]);
+    await update(id, { state: "booked" });
+    expect(await tallies(p)).toEqual([
+      { signal: `${ext}.attended`, day: dayOf(yesterday), n: 0, bulk: 0 },
+      { signal: `${ext}.attended`, day: today(), n: 1, bulk: 0 },
+    ]);
+    // Nothing counted that day any more: a second take-off is nothing.
+    await update(id, { state: "attended" });
+    await update(id, { state: "booked" });
+    expect((await tallies(p)).map((r) => r.n)).toEqual([0, 1]);
+  });
+
+  it("a bulk import of past attendance spreads over its sessions' days, in one statement", async () => {
+    const p = await person();
+    const days = [3, 3, 10, 40].map((ago) => new Date(Date.now() - ago * DAY).toISOString());
+    const sessions = await Promise.all(days.map((d) => session(d)));
+    const { counted, tallyStatements } = counting();
+    await invokeByName(
+      "record.import",
+      {
+        object: VISIT,
+        records: sessions.map((s) => ({
+          key: unique("k"),
+          values: { title: "Past", person: p, state: "attended", session: s },
+        })),
+      },
+      context(admin, { db: counted }),
+    );
+    expect(tallyStatements()).toHaveLength(1);
+    const [three, , ten, forty] = days as [string, string, string, string];
+    expect(await tallies(p)).toEqual(
+      [
+        { signal: `${ext}.attended`, day: dayOf(forty), n: 1, bulk: 1 },
+        { signal: `${ext}.attended`, day: dayOf(ten), n: 1, bulk: 1 },
+        { signal: `${ext}.attended`, day: dayOf(three), n: 2, bulk: 2 },
+      ].sort((a, b) => a.day.localeCompare(b.day)),
+    );
+  });
+
+  it("a signal with no day counts on the invocation's clock, a carried one included", async () => {
+    const p = await person();
+    const carried = new Date(Date.now() - 20 * DAY);
+    await invokeByName(
+      "record.create",
+      { object: `${ext}.note`, values: { title: "N", person: p } },
+      context(admin, { clock: () => carried }),
+    );
+    expect(await tallies(p)).toEqual([
+      { signal: `${ext}.noted`, day: dayOf(carried.toISOString()), n: 1, bulk: 0 },
+    ]);
+  });
+
+  it("checks the day a signal declares", () => {
+    const signal = (extra: Record<string, unknown>) =>
+      validateManifest({
+        id: "measd",
+        version: "1.0.0",
+        contractVersion: 1,
+        objects: OBJECTS,
+        journeySignals: { a: { label: "A", object: "visit", enters: ["attended"], ...extra } },
+      }).issues.map((i) => i.path);
+    expect(signal({ counted: true, day: "at" })).toEqual([]);
+    expect(signal({ day: "at" })).toEqual(["journeySignals.a.day"]);
+    expect(signal({ counted: true, day: "title" })).toEqual(["journeySignals.a.day"]);
+    expect(signal({ counted: true, day: "person.at" })).toEqual(["journeySignals.a.day"]);
   });
 });
 

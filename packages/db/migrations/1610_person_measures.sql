@@ -7,7 +7,9 @@
 --   * core_person_tally: for a signal a pack declares `counted` (`bookings.attended`), how many
 --     times each Person had it on each of the business's days. One row per Person, signal and day
 --     with something in it; a write adds to it in one upsert however many records it writes, and a
---     declared `leaves` (a tick taken back) takes one off the latest day with a count. `bulk` is how
+--     declared `leaves` (a tick taken back) takes one off. The day is the one the signal declares
+--     it is about (a booking's class's day), else the write's clock's; a take-off with no declared
+--     day comes off the latest day with a count. `bulk` is how
 --     many of `n` came from bulk writes (an import, a change to many records). Read by
 --     `(signal, day)` for a rule over everyone and by the primary key for one Person. Kept 26 weeks.
 --   * core_person_answer: a Person's latest answer to each choice question a form marks a fact
