@@ -18,6 +18,7 @@ A kind of work that is not a class: cleaning, opening up. Its shifts are made by
 | Title field | `name` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `team` |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand) |
 
 ### Fields
 
@@ -31,6 +32,26 @@ A kind of work that is not a class: cleaning, opening up. Its shifts are made by
 | `checklist` | `checklist` | Checklist |   | a person's to change | Ticked off on each of its shifts by whoever is on it. Empty: none. |
 | `active` | `boolean` | Active |   | default `true` |   |
 
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New duty",
+    "fields": [
+      "name",
+      "lengthMinutes",
+      "colour"
+    ]
+  }
+}
+```
+
+</details>
+
 ## Duty series (`rostering.dutyseries`)
 
 A duty on chosen weekdays at a local time, from a date, with its regular person. The host makes its shifts ahead.
@@ -41,7 +62,7 @@ A duty on chosen weekdays at a local time, from a date, with its regular person.
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `team`, position 96 |
-| Behaviours | [`states`](/reference/behaviours/#states), [`recurring`](/reference/behaviours/#recurring) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`recurring`](/reference/behaviours/#recurring) |
 | Indexes | `state`; `duty` |
 
 ### Fields
@@ -70,6 +91,18 @@ A duty on chosen weekdays at a local time, from a date, with its regular person.
 
 ```json
 {
+  "byHand": {
+    "label": "New weekly duty",
+    "help": "Makes the duty's shifts on these days every week, eight weeks ahead.",
+    "fields": [
+      "duty",
+      "weekdays",
+      "time",
+      "length",
+      "firstDate",
+      "staff"
+    ]
+  },
   "states": {
     "field": "state",
     "initial": "active",
@@ -131,7 +164,7 @@ One dated duty shift: made by a duty series, or a one-off. Its person works it; 
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `team`, position 95 |
-| Behaviours | [`states`](/reference/behaviours/#states), [`staffed`](/reference/behaviours/#staffed), [`checklists`](/reference/behaviours/#checklists) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`staffed`](/reference/behaviours/#staffed), [`checklists`](/reference/behaviours/#checklists) |
 | Indexes | `startsAt`; `staff`; `state, startsAt`; `series` |
 
 ### Fields
@@ -161,6 +194,15 @@ One dated duty shift: made by a duty series, or a one-off. Its person works it; 
 
 ```json
 {
+  "byHand": {
+    "label": "Add a shift",
+    "fields": [
+      "duty",
+      "startsAt",
+      "endsAt",
+      "staff"
+    ]
+  },
   "states": {
     "field": "state",
     "initial": "scheduled",

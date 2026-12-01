@@ -92,6 +92,8 @@ describe("deals extension (test host)", () => {
     expect(host.issues.map((i) => i.path)).toEqual([
       "objects.deal.stages.closedDate",
       "objects.deal.stages.status",
+      // The stage behaviour now sets expectedClose, so the New deal form may not ask it (ADR 1050).
+      "objects.deal.byHand.fields.4",
     ]);
   });
 

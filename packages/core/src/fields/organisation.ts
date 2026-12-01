@@ -7,6 +7,8 @@ export const organisationObject = defineObject({
   source: "rec_organisation",
   defaultSort: { field: "name", direction: "asc" },
   ownerField: "ownerId",
+  // Made by hand from Organisations (ADR 1050); the app's own dialog asks these.
+  byHand: { label: "New organisation", fields: ["name", "domains", "industry"] },
   fields: [
     { name: "id", label: "ID", type: "id", column: "id", filterable: true, sortable: true },
     {

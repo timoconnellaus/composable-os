@@ -7,6 +7,11 @@ export const personObject = defineObject({
   source: "rec_person",
   defaultSort: { field: "displayName", direction: "asc" },
   ownerField: "ownerId",
+  // Made by hand from People (ADR 1050); the app's own dialog asks these.
+  byHand: {
+    label: "New person",
+    fields: ["givenName", "familyName", "primaryEmail", "primaryPhone"],
+  },
   // A Person is their own customer (stage 22, ADR 0402): signed in, they read their name, primary
   // email and primary phone (`me.get`) and change their name and phone (`me.update`). The email is
   // not writable: it would tell a customer whether an address belongs to another person (the
