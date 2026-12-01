@@ -465,12 +465,44 @@ export interface ObjectSpec {
    */
   titleDefault?: { from: readonly string[]; suffix?: string };
   /**
+   * How a person makes one by hand in the admin (ADR 1050): its list's New button and the dialog
+   * it opens. An object without it has no New button: its records are made by the host, a tool or
+   * a pack's own screen. Ask the few fields a person knows when making one; the rest is filled on
+   * its page, by the host or by its moves. `cos ext check` refuses a field a person cannot set
+   * here (the state field, a stage, a read-only, formula or snapshot field, a field a move fills)
+   * and a required field left out that nothing else fills.
+   */
+  byHand?: ByHandSpec;
+  /**
    * Records created once, when the object is first installed (default pipelines and stages).
    * Keyed by a seed key (camelCase); a relation value `{ seed: "<key>" }` points at another seed
    * record of the relation's target (one of this extension's objects). Later releases never
    * re-apply seeds, so people can edit or delete seeded records.
    */
   seed?: Record<string, Record<string, unknown>>;
+}
+
+/** How a person makes a record by hand (ADR 1050). */
+export interface ByHandSpec {
+  /** The button's and the dialog's words, the job a person is doing: "Give a ticket". */
+  label: string;
+  /**
+   * A line under the dialog's title for that person (never the model-facing description): "A
+   * complimentary ticket. Its holder is asked to agree to the event's terms as a buyer is."
+   */
+  help?: string;
+  /** The fields asked, in order. */
+  fields: readonly string[];
+  /**
+   * Relation fields whose choices another field of the form narrows: `{ tickettype: { event:
+   * "event" } }` lists only the ticket types whose `event` is the one picked in the form.
+   */
+  narrow?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  /**
+   * Values the form writes without asking, which say how it was made: an enrolment given by hand
+   * is `{ source: "staff" }`. Never a field the form asks or one a person cannot set.
+   */
+  set?: Readonly<Record<string, string | number | boolean>>;
 }
 
 /** Stage types every stage object distinguishes. */

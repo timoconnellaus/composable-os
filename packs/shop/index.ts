@@ -105,6 +105,8 @@ export default defineExtension({
       plural: "Items",
       icon: "shopping-bag",
       titleField: "name",
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
+      byHand: { label: "New item", fields: ["name", "category", "whereSold"] },
       description:
         "A thing in the shop (a club hoodie, a protein bar), with its pictures and where it is " +
         "sold. What is bought and counted is its variants: an item with one version has one.",
@@ -190,6 +192,8 @@ export default defineExtension({
       plural: "Variants",
       icon: "tag",
       titleField: "name",
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
+      byHand: { label: "New variant", fields: ["item", "name", "price"] },
       description:
         "One version of an item that is bought and counted (large, black), with its price, " +
         "stock, reorder level and usual supplier.",
@@ -305,6 +309,8 @@ export default defineExtension({
       plural: "Delivery options",
       icon: "truck",
       titleField: "name",
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
+      byHand: { label: "New delivery option", fields: ["name", "kind", "price"] },
       description:
         "A way an order's goods reach the buyer: posted, collected, or taken now at the gym. Its " +
         "price is the host's postage; a paid post or collect order gets a shipment to pack.",

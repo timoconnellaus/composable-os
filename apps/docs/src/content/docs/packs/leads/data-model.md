@@ -18,6 +18,7 @@ Inbound interest: a person and/or organisation who may buy, with a status, a sou
 | Title field | `name` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `sales`, position 10 |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand) |
 | Indexes | `owner, status`; `status, createdAt`; `person`; `organisation` |
 | Owner field | `owner` |
 
@@ -42,6 +43,29 @@ Inbound interest: a person and/or organisation who may buy, with a status, a sou
 - `person` → `person`
 - `organisation` → `organisation`
 - `deal` → `deals.deal`
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New lead",
+    "fields": [
+      "name",
+      "person",
+      "organisation",
+      "source",
+      "owner",
+      "notes"
+    ]
+  }
+}
+```
+
+</details>
 
 ## Fields on other objects
 

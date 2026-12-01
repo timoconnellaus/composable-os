@@ -19,6 +19,7 @@ import { allowanceManifestSchema, checkObjectAllowance } from "./allowance.ts";
 import { automationManifestSchema } from "./automation.ts";
 import { checkAutomation, laterObject } from "./automation-check.ts";
 import { checkObjectBehaviour } from "./behaviour.ts";
+import { checkObjectByHand } from "./by-hand.ts";
 import { calendarEntryManifestSchema, checkObjectCalendarEntry } from "./calendar-entry.ts";
 import {
   capacityManifestSchema,
@@ -506,6 +507,20 @@ const objectManifestSchema = z.object({
       from: z.array(z.string().max(40)).min(1).max(8),
       suffix: z.string().max(40).optional(),
     })
+    .optional(),
+  byHand: z
+    .object({
+      label: z.string().min(1).max(60),
+      help: z.string().max(400).optional(),
+      fields: z.array(z.string().max(40)).min(1).max(12),
+      narrow: z
+        .record(z.string().max(40), z.record(z.string().max(40), z.string().max(40)))
+        .optional(),
+      set: z
+        .record(z.string().max(40), z.union([z.string().max(200), z.number(), z.boolean()]))
+        .optional(),
+    })
+    .strict()
     .optional(),
   seed: z
     .record(z.string().max(40), z.record(z.string().max(40), z.unknown()))
@@ -2020,6 +2035,7 @@ export function validateManifest(
         contract(`${path}.titleDefault`, `"${field}" is not a relation field of ${name}`);
       }
     }
+    checkObjectByHand(m, name, object, contract);
     for (const [fieldName, field] of Object.entries(object.fields)) {
       const fieldPath = `${path}.fields.${fieldName}`;
       if (field.default !== undefined) {

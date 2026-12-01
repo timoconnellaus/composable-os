@@ -54,6 +54,8 @@ export default defineExtension({
       plural: "Forms",
       icon: "clipboard-list",
       titleField: "title",
+      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
+      byHand: { label: "New form", fields: ["title", "kind"] },
       description:
         "Questions the business asks, published as versions: an enquiry, a sign-up, a survey, " +
         "feedback or a staff report. People answer the version last published.",

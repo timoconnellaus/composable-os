@@ -18,7 +18,7 @@ What courses are grouped by in the catalogue: handstands, mobility.
 | Title field | `name` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `courses` |
-| Behaviours | [`public`](/reference/behaviours/#public) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`public`](/reference/behaviours/#public) |
 
 ### Fields
 
@@ -37,6 +37,12 @@ What courses are grouped by in the catalogue: handstands, mobility.
 
 ```json
 {
+  "byHand": {
+    "label": "New theme",
+    "fields": [
+      "name"
+    ]
+  },
   "public": {
     "read": [
       "name",
@@ -61,7 +67,7 @@ A course of lessons a studio sells: its outline, price, trailer and cover.
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `courses`, position 15 |
-| Behaviours | [`publishable`](/reference/behaviours/#publishable), [`public`](/reference/behaviours/#public), [`agreements`](/reference/behaviours/#agreements), [`sellable`](/reference/behaviours/#sellable), [`access`](/reference/behaviours/#access) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`publishable`](/reference/behaviours/#publishable), [`public`](/reference/behaviours/#public), [`agreements`](/reference/behaviours/#agreements), [`sellable`](/reference/behaviours/#sellable), [`access`](/reference/behaviours/#access) |
 | Indexes | `theme` |
 
 ### Fields
@@ -91,6 +97,13 @@ A course of lessons a studio sells: its outline, price, trailer and cover.
 
 ```json
 {
+  "byHand": {
+    "label": "New course",
+    "fields": [
+      "title",
+      "price"
+    ]
+  },
   "publishable": {
     "content": [
       "title",
@@ -197,7 +210,7 @@ A fixed set of courses sold together at one price.
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `courses`, position 16 |
-| Behaviours | [`publishable`](/reference/behaviours/#publishable), [`public`](/reference/behaviours/#public), [`agreements`](/reference/behaviours/#agreements), [`sellable`](/reference/behaviours/#sellable) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`publishable`](/reference/behaviours/#publishable), [`public`](/reference/behaviours/#public), [`agreements`](/reference/behaviours/#agreements), [`sellable`](/reference/behaviours/#sellable) |
 
 ### Fields
 
@@ -218,6 +231,13 @@ A fixed set of courses sold together at one price.
 
 ```json
 {
+  "byHand": {
+    "label": "New bundle",
+    "fields": [
+      "title",
+      "price"
+    ]
+  },
   "publishable": {
     "content": [
       "title",
@@ -286,7 +306,7 @@ A subscription to every published course, paid every month, with a free trial wh
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `courses`, position 18 |
-| Behaviours | [`public`](/reference/behaviours/#public), [`agreements`](/reference/behaviours/#agreements), [`sellable`](/reference/behaviours/#sellable) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`public`](/reference/behaviours/#public), [`agreements`](/reference/behaviours/#agreements), [`sellable`](/reference/behaviours/#sellable) |
 
 ### Fields
 
@@ -304,6 +324,13 @@ A subscription to every published course, paid every month, with a free trial wh
 
 ```json
 {
+  "byHand": {
+    "label": "New subscription plan",
+    "fields": [
+      "title",
+      "price"
+    ]
+  },
   "public": {
     "read": [
       "title",
@@ -352,7 +379,7 @@ A student's access to a course or a bundle: bought (granted by a paid order), gi
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `courses`, position 17 |
-| Behaviours | [`states`](/reference/behaviours/#states), [`agreements`](/reference/behaviours/#agreements), [`customer`](/reference/behaviours/#customer) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`agreements`](/reference/behaviours/#agreements), [`customer`](/reference/behaviours/#customer) |
 | Indexes | `holder`; `course`; `bundle`; `order` |
 
 ### Fields
@@ -385,6 +412,20 @@ A student's access to a course or a bundle: bought (granted by a paid order), gi
 
 ```json
 {
+  "byHand": {
+    "label": "Give a course",
+    "help": "Gives someone a course or a bundle without paying, recorded as given by staff.",
+    "fields": [
+      "holder",
+      "course",
+      "bundle",
+      "until",
+      "reason"
+    ],
+    "set": {
+      "source": "staff"
+    }
+  },
   "states": {
     "field": "status",
     "initial": "active",

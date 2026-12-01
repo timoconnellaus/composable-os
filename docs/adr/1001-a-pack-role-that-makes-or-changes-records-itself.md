@@ -102,3 +102,13 @@ reads (`person.get`, inside the tool run only) must be one too. The builder's pe
   `create` and `change: { any: true }`; `made` and `through` remain for a role that needs them.
 - Tested in `apps/runner/test/programs-coach.test.ts`: another coach's client program is now read
   and changed; a class program is still not found.
+
+## Note, 2026-12-01: any coach reaches any client's sessions (decided, not built)
+- The owner, agreeing stage 83: "any coach can always see any client's sessions". Once
+  [stage 83](../stages/83-live-session-tv-and-app.md) step 2 is built
+  ([ADR 1030](1030-live-updates-screens-and-the-live-session.md), decision 6), the coach role reads
+  `programs.session` and `programs.log` whole, not only for the people it looks after, and may
+  change a session's plan (`x.programs.sessionChange`) and log sets for any client. It is the same
+  reading as `change: { any: true }` on client programs above.
+- Unchanged: class and course programs stay invisible and refused; `assign` still writes only for
+  the people a coach looks after; the bank is added to, never changed.
