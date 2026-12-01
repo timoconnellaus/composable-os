@@ -289,7 +289,9 @@ export function clientAddressSecret(env: {
   return isolateSecret;
 }
 
-const hmacKeys = new Map<string, Promise<CryptoKey>>();
+// The imported key itself, never its promise: a promise kept for the isolate could be one whose
+// request ended before it settled, and a Worker cannot settle it from a later request.
+const hmacKeys = new Map<string, CryptoKey>();
 
 /**
  * A client address as a rate-limit key: an HMAC-SHA256 of its bucket (an IPv6 address's /64, an
@@ -298,7 +300,7 @@ const hmacKeys = new Map<string, Promise<CryptoKey>>();
 export async function addressKey(address: string, secret: string): Promise<string> {
   let key = hmacKeys.get(secret);
   if (!key) {
-    key = crypto.subtle.importKey(
+    key = await crypto.subtle.importKey(
       "raw",
       new TextEncoder().encode(secret),
       { name: "HMAC", hash: "SHA-256" },
@@ -309,7 +311,7 @@ export async function addressKey(address: string, secret: string): Promise<strin
   }
   const digest = await crypto.subtle.sign(
     "HMAC",
-    await key,
+    key,
     new TextEncoder().encode(clientAddressBucket(address)),
   );
   return [...new Uint8Array(digest).slice(0, 16)]

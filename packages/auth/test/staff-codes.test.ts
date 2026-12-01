@@ -14,6 +14,7 @@ import {
   createIdentityProvider,
   getBetterAuth,
   type IdentityEnv,
+  provideRequestScope,
   provideStaffCodes,
   requestStaffCode,
   staffSignInWithCode,
@@ -454,5 +455,28 @@ describe("native staff sign-in (no cookie)", () => {
     expect(
       await staffSignInWithCode(auth, env.DB, unique("x"), "123456", new Headers()),
     ).toBeNull();
+  });
+});
+
+describe("Better Auth is kept for one request, never for the isolate", () => {
+  // A Worker may only settle a promise in the request that made it, and Better Auth keeps the
+  // promise of its context: an instance shared by two requests failed the second with "This
+  // promise was created by a request that has since ended" (staging, 2026-12-01).
+  it("gives one request one instance, and another request its own", () => {
+    let scope: object | undefined = {};
+    provideRequestScope(() => scope);
+    try {
+      const first = getBetterAuth(closed);
+      expect(getBetterAuth(closed)).toBe(first);
+      scope = {};
+      const second = getBetterAuth(closed);
+      expect(second).not.toBe(first);
+      expect(getBetterAuth(closed)).toBe(second);
+      // Outside a request (a cron, a test): never one kept from a request.
+      scope = undefined;
+      expect(getBetterAuth(closed)).not.toBe(second);
+    } finally {
+      provideRequestScope(() => undefined);
+    }
   });
 });

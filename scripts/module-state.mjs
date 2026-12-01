@@ -87,6 +87,7 @@ export const MODULE_STATE = {
     "keyed by the auth secret the keys are derived from: a client's keys are only its secret's",
   ],
   "apps/app/src/server/request-env.ts#current": ["call", "the request's environment"],
+  "apps/app/src/server/request-env.ts#inFlight": ["call", "one object per request in flight"],
 
   // --- apps/runner ---------------------------------------------------------------------------
   "apps/runner/src/extensions/shipped-list.ts#orgCache": [
@@ -123,6 +124,10 @@ export const MODULE_STATE = {
     "Cloudflare Access's public keys, by the team's address",
   ],
   "packages/auth/src/index.ts#betterAuthCache": ["client", BY_ENV],
+  "packages/auth/src/index.ts#requestScopeOf": [
+    "independent",
+    "how to read the request in flight, given once at load: no client's data",
+  ],
   "packages/auth/src/index.ts#staffCodes": ["client", BY_ENV],
   "packages/auth/src/index.ts#customerIdentityCache": ["client", BY_ENV],
   "packages/auth/src/index.ts#practitionerIdentityCache": ["client", BY_ENV],

@@ -124,7 +124,27 @@ export function identityProviderKind(
   throw new IdentityConfigError(`Unknown IDENTITY_PROVIDER "${kind}"`);
 }
 
-const betterAuthCache = new WeakMap<object, BetterAuthInstance>();
+// Better Auth builds its context lazily, as a promise it keeps. A Worker may only settle a promise
+// in the request that made it (workerd's handle_cross_request_promise_resolution): an instance
+// kept for the isolate, whose first request ended before that context settled, then failed every
+// later request with "This promise was created by a request that has since ended". So an instance
+// is kept for one request only: the cache is keyed by the request's own scope, never the isolate.
+const betterAuthCache = new WeakMap<object, { scope: object; auth: BetterAuthInstance }>();
+const NO_REQUEST = {};
+
+/** The current request's identity, or one shared object outside a request (tests, a cron). */
+function requestScope(): object {
+  return requestScopeOf?.() ?? NO_REQUEST;
+}
+let requestScopeOf: (() => object | undefined) | undefined;
+
+/**
+ * cos-app names the request in flight (its execution context), so a Better Auth instance is never
+ * reused by a later request. Without it (tests), an instance is built on every call.
+ */
+export function provideRequestScope(read: () => object | undefined): void {
+  requestScopeOf = read;
+}
 const staffCodes = new WeakMap<object, StaffCodes>();
 
 /**
@@ -136,10 +156,12 @@ export function provideStaffCodes(env: object, codes: StaffCodes): void {
   staffCodes.set(env, codes);
 }
 
-/** Better Auth for this env, built once per isolate. Null when another adapter is active. */
+/** Better Auth for this env, built once per request. Null when another adapter is active. */
 export function getBetterAuth(env: IdentityEnv): BetterAuthInstance | null {
   if (identityProviderKind(env) !== "better-auth") return null;
-  let auth = betterAuthCache.get(env);
+  const scope = requestScope();
+  const kept = betterAuthCache.get(env);
+  let auth = kept && scope !== NO_REQUEST && kept.scope === scope ? kept.auth : null;
   if (!auth) {
     if (!env.BETTER_AUTH_SECRET) {
       // A client's environment on a many-client host has none until stage 66 step 6.
@@ -165,7 +187,7 @@ export function getBetterAuth(env: IdentityEnv): BetterAuthInstance | null {
       // (stage 66 step 9). A single-client deployment: the first person, as before.
       ...(env.COS_CLIENT_ID ? { firstAdmin: parseFirstAdmin(env.COS_FIRST_ADMIN) } : {}),
     });
-    betterAuthCache.set(env, auth);
+    betterAuthCache.set(env, { scope, auth });
   }
   return auth;
 }
@@ -244,7 +266,8 @@ export interface CustomerIdentityEnv {
   CUSTOMER_CODE_NEW_RATE_LIMIT?: RateLimitBinding;
 }
 
-const customerIdentityCache = new WeakMap<object, CustomerIdentity>();
+// Kept for one request only, as Better Auth's own instance is (`betterAuthCache`).
+const customerIdentityCache = new WeakMap<object, { scope: object; identity: CustomerIdentity }>();
 
 /**
  * Customer sign-in for this env, built once per isolate. Fails closed without its own secret, and
@@ -256,7 +279,9 @@ export function getCustomerIdentity(
   /** Why codes cannot be sent yet, or null (see CustomerAuthOptions.ready). */
   ready?: () => Promise<string | null>,
 ): CustomerIdentity {
-  let identity = customerIdentityCache.get(env);
+  const scope = requestScope();
+  const kept = customerIdentityCache.get(env);
+  let identity = kept && scope !== NO_REQUEST && kept.scope === scope ? kept.identity : undefined;
   if (!identity) {
     const secret = env.CUSTOMER_AUTH_SECRET;
     if (!secret) {
@@ -280,12 +305,16 @@ export function getCustomerIdentity(
       ready,
     });
     identity = customerIdentity(auth, env.DB);
-    customerIdentityCache.set(env, identity);
+    customerIdentityCache.set(env, { scope, identity });
   }
   return identity;
 }
 
-const practitionerIdentityCache = new WeakMap<object, PractitionerIdentity>();
+// Kept for one request only, as Better Auth's own instance is (`betterAuthCache`).
+const practitionerIdentityCache = new WeakMap<
+  object,
+  { scope: object; identity: PractitionerIdentity }
+>();
 
 /**
  * Practitioner sign-in for this env (stage 43, ADR 0581), built once per isolate. Its sessions
@@ -299,7 +328,9 @@ export function getPractitionerIdentity(
   /** Why codes cannot be sent yet, or null. */
   ready?: () => Promise<string | null>,
 ): PractitionerIdentity {
-  let identity = practitionerIdentityCache.get(env);
+  const scope = requestScope();
+  const kept = practitionerIdentityCache.get(env);
+  let identity = kept && scope !== NO_REQUEST && kept.scope === scope ? kept.identity : undefined;
   if (!identity) {
     const secret = env.CUSTOMER_AUTH_SECRET;
     if (!secret) {
@@ -324,7 +355,7 @@ export function getPractitionerIdentity(
       }),
     );
     identity = practitionerIdentity(auth, env.DB);
-    practitionerIdentityCache.set(env, identity);
+    practitionerIdentityCache.set(env, { scope, identity });
   }
   return identity;
 }
