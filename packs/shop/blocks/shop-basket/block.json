@@ -1,0 +1,11 @@
+{
+  "name": "shop-basket",
+  "pack": "shop",
+  "skin": "web",
+  "operations": ["order.quote"],
+  "files": ["basket.tsx", "LICENSE"],
+  "dependsOn": ["ui-button", "ui-empty-state", "ui-field", "ui-input", "ui-item"],
+  "packages": {
+    "@composable-os/pack-shop": "*"
+  }
+}

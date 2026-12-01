@@ -221,6 +221,88 @@ Mark a ready shipment collected: the buyer has picked it up. It cannot be undone
 | `shipment.buyer` | string or null | yes |   | The buyer's name, if they are a Person |
 | `shipment.createdAt` | string or null | yes |   |   |
 
+### itemsOnSale
+
+The shop's items on sale online, by name: each published item sold online (or online and in person) with its pictures, description, category, the options a buyer picks from and its active variants, each with its price (major unit of `currency`), most per order and whether it is in stock, as the variant may tell. Pass `slug` (or `item`) for one item's page, `category` for one category. Only what the public may read: a draft or unpublished item, a retired variant and an item sold only in person are not here. Prices are shown as published; order.quote prices a basket. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer`, `public` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `slug` | string |   | min length 1, max length 200 | Only the item at this address |
+| `item` | string |   | min length 1, max length 64 | Only this item (its record id) |
+| `category` | string |   | min length 1, max length 80 | Only items of this category |
+| `limit` | integer |   | ≥ 1, ≤ 50, default `24` |   |
+| `cursor` | string |   | max length 1000 | nextCursor from the page before |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].name` | string or null | yes |   |   |
+| `items[].slug` | string or null | yes |   | Its address on the site: /shop/&lt;slug&gt; |
+| `items[].description` | any | yes |   | Rich text (the platform's document), or null |
+| `items[].category` | string or null | yes |   |   |
+| `items[].pictures` | array of object | yes |   | Up to three, in order; the first is the tile's |
+| `items[].pictures[].media` | string | yes |   |   |
+| `items[].pictures[].alt` | string | yes |   |   |
+| `items[].options` | array of object | yes |   | What a buyer chooses (Size, Colour) and the values offered |
+| `items[].options[].name` | string | yes |   |   |
+| `items[].options[].values` | array of string | yes |   |   |
+| `items[].variants` | array of object | yes |   |   |
+| `items[].variants[].id` | string | yes |   | The variant: what order.quote and order.start take |
+| `items[].variants[].name` | string or null | yes |   |   |
+| `items[].variants[].values` | array of string or null | yes |   | Its value of each option, in order |
+| `items[].variants[].price` | number or null | yes |   | In the major unit of `currency` |
+| `items[].variants[].maxPerOrder` | number or null | yes |   | The most one order may hold; null: 10 |
+| `items[].variants[].stock` | object | yes |   |   |
+| `items[].variants[].stock.status` | `"in_stock"`, `"low"`, `"sold_out"` | yes |   |   |
+| `items[].variants[].stock.available` | number |   |   | How many can be bought now: only when the variant shows a count |
+| `items[].priceFrom` | number or null | yes |   | The lowest variant price, for a tile's From |
+| `items[].priceTo` | number or null | yes |   |   |
+| `items[].currency` | string or null | yes |   | The currency the prices are in: the deployment's one, from the host |
+| `items[].stock` | object | yes |   | Sold out when every variant is |
+| `items[].stock.status` | `"in_stock"`, `"low"`, `"sold_out"` | yes |   |   |
+| `items[].stock.available` | number |   |   | How many can be bought now: only when the variant shows a count |
+| `categories` | array of string | yes |   | The categories of the items on this page, for a shop page's filter |
+| `nextCursor` | string or null | yes |   |   |
+
+### deliveryOptions
+
+The ways an online order can reach its buyer, for a checkout's choice: each active post option (its price, free over an amount, the countries it posts to) and each collect option (where to collect). Take it now is for buying at the gym, not here. Prices are in the major unit of `currency`, shown as set: order.quote prices the order with the option chosen, and the host refuses an option that is off or does not post to the address. Read-only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `customer`, `public` |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `options` | array of object | yes |   |   |
+| `options[].id` | string | yes |   | The option: order.quote and order.start take it as the delivery |
+| `options[].object` | `"shop.delivery"` | yes |   |   |
+| `options[].name` | string or null | yes |   |   |
+| `options[].kind` | `"post"`, `"collect"` | yes |   |   |
+| `options[].price` | number or null | yes |   | Postage in the major unit of `currency`; 0 is free |
+| `options[].freeOver` | number or null | yes |   | No postage when the goods come to at least this |
+| `options[].countries` | array of string | yes |   | Post only: the two-letter countries it posts to; empty with everywhereElse |
+| `options[].everywhereElse` | boolean | yes |   | Post only: it posts everywhere no other option names |
+| `options[].collectAt` | string or null | yes |   | Collect only: where the buyer picks it up |
+| `currency` | string or null | yes |   |   |
+
 ## Automations
 
 None.
@@ -236,5 +318,7 @@ None.
 The operations its code may call through `ctx.ops`, as its manifest asks for them.
 
 - [`query.sql`](/reference/operations/query/#querysql)
+- [`public.list`](/reference/operations/public/#publiclist)
+- [`stock.get`](/reference/operations/stock/#stockget)
 
 Host modules it asks for: `ops`.

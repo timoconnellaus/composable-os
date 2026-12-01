@@ -14,6 +14,7 @@ export * from "./dashboards/spec.ts";
 export type { FieldDiff } from "./diff.ts";
 export * from "./fields/field-types.ts";
 export * from "./fields/index.ts";
+export * from "./fields/places.ts";
 export {
   FILTER_LIMITS,
   FILTER_OPS,

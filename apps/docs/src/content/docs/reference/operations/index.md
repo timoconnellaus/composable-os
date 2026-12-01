@@ -37,6 +37,7 @@ Every operation in the core registry, grouped by the first part of its name. Any
 - [`creditNote`](/reference/operations/creditnote/)
 - [`customer`](/reference/operations/customer/)
 - [`dashboard`](/reference/operations/dashboard/)
+- [`demo`](/reference/operations/demo/)
 - [`desk`](/reference/operations/desk/)
 - [`device`](/reference/operations/device/)
 - [`deviceSession`](/reference/operations/devicesession/)

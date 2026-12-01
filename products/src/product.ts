@@ -90,7 +90,7 @@ export interface Menu {
 }
 
 export interface Product {
-  /** `gym`, `crm`: what a client names (`COS_PRESET` until stage 81 step 3 gives it its own setting). */
+  /** `gym`, `crm`: what a client names (its `COS_PRODUCT`, stage 81 step 3). */
   id: string;
   /** The kind of business, for an operator choosing one: "Gym". */
   label: string;
@@ -101,6 +101,13 @@ export interface Product {
    * The menu names no pack this does not list.
    */
   packs: string[];
+  /**
+   * Packs the product once listed and has dropped (stage 81 step 4): every client that has one
+   * installed keeps it, updated by each release, until an operator uninstalls it; no client is
+   * given it anew. A pack never simply leaves a product: `checkHistory` refuses a pack that was
+   * listed (`products/released.json`) and is now in neither `packs` nor this.
+   */
+  retired?: string[];
   menu: Menu;
   /**
    * The product's own words for what packs name neutrally (stage 78 step 10, ADR 0980), by key.

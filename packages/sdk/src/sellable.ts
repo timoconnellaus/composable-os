@@ -712,8 +712,13 @@ export function checkObjectSellable(
         const local = place[key];
         if (local === undefined) continue;
         const field = Object.hasOwn(holder.fields, local) ? holder.fields[local] : undefined;
-        if (!field || field.type !== "text" || field.many) {
-          contract(`${path}.tax.place.${key}`, `"${local}" must be a text field of ${holderName}`);
+        // The country may be a country field (ADR 0023, amended 2026-12-01), the rest text.
+        const types = key === "country" ? ["text", "country"] : ["text"];
+        if (!field || !types.includes(field.type) || field.many) {
+          contract(
+            `${path}.tax.place.${key}`,
+            `"${local}" must be a ${key === "country" ? "country or text" : "text"} field of ${holderName}`,
+          );
         }
       }
     }

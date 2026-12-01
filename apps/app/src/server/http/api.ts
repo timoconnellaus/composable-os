@@ -56,6 +56,7 @@ import {
   type HttpReply,
   invalidCode,
   issueDeviceSession,
+  liveRead,
   loadCustomer,
   type OutsideInvocationContext,
   type PractitionerPrincipal,
@@ -80,6 +81,7 @@ import { type CrmDb, createCrmDb } from "@composable-os/db";
 import { perClientMissing } from "@composable-os/db/client-entries";
 import { sendSignInCode, signInMailProblem } from "../host-mail.ts";
 import { integrationRuntimeFor } from "../integrations.ts";
+import { type LiveEnv, liveCommitHook, liveSignerFor } from "../live/index.ts";
 import {
   automationWiring,
   duringShippedInstall,
@@ -251,7 +253,21 @@ export async function outsideContext(
     ...(integrations ? { integrations } : {}),
     // Likewise: me.code and me.pin.set (stage 51, ADR 0783).
     ...personCodeKeysEntry(env),
+    // What a commit changed reaches the client's live room (stage 83, ADR 1030).
+    ...liveCommitEntry(env),
   };
+}
+
+/** `{ onCommitted }` telling the client's live room what a commit changed, or nothing. */
+function liveCommitEntry(env: ApiEnv) {
+  const onCommitted = liveCommitHook(env as LiveEnv);
+  return onCommitted ? { onCommitted } : {};
+}
+
+/** `{ live }`: the signer of a live read's ticket, or nothing. */
+export function liveSignerEntry(env: ApiEnv) {
+  const live = liveSignerFor(env as LiveEnv);
+  return live ? { live } : {};
 }
 
 const ended = (reason: string) =>
@@ -284,7 +300,7 @@ async function deviceContext(
     .where("id", "=", device.subjectId)
     .executeTakeFirst();
   if (!user || user.deactivated_at) throw ended("account_unavailable");
-  return staffContext(
+  const ctx = await staffContext(
     env,
     // A device session is its user's; roles come from core_user, as for any staff call.
     { userId: user.id, email: user.email, name: user.name, roles: [] },
@@ -292,6 +308,8 @@ async function deviceContext(
     { surface: "client", staffDevice: true },
     url.origin,
   );
+  // A live read's ticket names this session, so signing it out ends the ticket (ADR 1030).
+  return { ...ctx, live: liveRead(device.sessionId) };
 }
 
 /** The context of one API call, from the request's credential. */
@@ -615,6 +633,8 @@ export function handleApi(request: Request, env: ApiEnv): Promise<Response | nul
       context: (req) => apiContext(req, env),
       allowedOrigins: parseAllowedOrigins(env.API_ALLOWED_ORIGINS),
       routes: (route, req) => authRoutes(route, req, env),
+      // A live read's ticket (stage 83, ADR 1030), signed with the client's key.
+      ...liveSignerEntry(env),
     });
     surfaces.set(env, surface);
   }

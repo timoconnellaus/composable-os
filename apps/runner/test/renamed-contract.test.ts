@@ -12,6 +12,7 @@ import { describe, expect, it } from "vitest";
 import { buildExtension } from "../src/extensions/build.ts";
 import { buildScript } from "../src/extensions/code-mode.ts";
 import { typecheckExtension } from "../src/extensions/typecheck.ts";
+import { loadSucrase } from "../src/sucrase.ts";
 
 const manifest = (modules: string[]) => ({
   id: "fixture",
@@ -22,14 +23,17 @@ const manifest = (modules: string[]) => ({
 });
 
 describe("an extension written against the old contract", () => {
-  it("is refused at build when it imports the old host module, naming codemode:ops and ctx.ops", () => {
-    const built = buildExtension({
-      "index.ts": `import { defineExtension } from "@composable-os/sdk";
+  it("is refused at build when it imports the old host module, naming codemode:ops and ctx.ops", async () => {
+    const built = buildExtension(
+      {
+        "index.ts": `import { defineExtension } from "@composable-os/sdk";
 import { ${OLD_OPS_MODULE} } from "${OLD_OPS_SPECIFIER}";
 export default defineExtension(${JSON.stringify(manifest(["ops"]))});
 export const people = () => ${OLD_OPS_MODULE}.call("person.list", {});
 `,
-    });
+      },
+      (await loadSucrase()).transform,
+    );
     expect(built.ok).toBe(false);
     if (built.ok) return;
     expect(built.issues).toHaveLength(1);
@@ -77,8 +81,8 @@ export default defineExtension({
 });
 
 describe("a Code Mode script written against the old contract", () => {
-  it("is refused when it imports the old module, naming the new import", () => {
-    const built = buildScript(
+  it("is refused when it imports the old module, naming the new import", async () => {
+    const built = await buildScript(
       `import { ${OLD_OPS_MODULE} } from "${OLD_OPS_SPECIFIER}";\nexport default () => ${OLD_OPS_MODULE}.call("person.list", {});`,
     );
     expect(built).toEqual({
@@ -86,8 +90,10 @@ describe("a Code Mode script written against the old contract", () => {
       message: `"${OLD_OPS_SPECIFIER}" was renamed: import { ops } from "codemode:ops" and call ops.call(…)`,
     });
     expect(
-      buildScript(
-        `import { ops } from "codemode:ops";\nexport default () => ops.call("person.list", {});`,
+      (
+        await buildScript(
+          `import { ops } from "codemode:ops";\nexport default () => ops.call("person.list", {});`,
+        )
       ).ok,
     ).toBe(true);
   });

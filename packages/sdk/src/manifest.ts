@@ -58,6 +58,7 @@ import {
   LOCATION_OBJECT,
   locatedManifestSchema,
 } from "./located.ts";
+import { measureIssues, measuresManifestSchema } from "./measures.ts";
 import { checkRoleMine, mineManifestSchema } from "./mine.ts";
 import { checkObjectOccupies, occupiesManifestSchema } from "./occupies.ts";
 import { checkObjectRecurring, recurringManifestSchema } from "./recurring.ts";
@@ -139,6 +140,12 @@ export const FIELD_FORMATS = [
   "order",
   "record",
   "reason",
+  // Where something is (ADR 0023, amended 2026-12-01): a text field holding a state or region,
+  // or a postcode, of the country in the `country` field `countryField` names. Unlike the other
+  // formats these are checked: a region against the country's list where it is known, a
+  // postcode against the country's format where it is known.
+  "region",
+  "postcode",
 ] as const;
 export type FieldFormat = (typeof FIELD_FORMATS)[number];
 const FORMAT_TYPES: Record<FieldFormat, readonly FieldTypeName[]> = {
@@ -148,6 +155,8 @@ const FORMAT_TYPES: Record<FieldFormat, readonly FieldTypeName[]> = {
   order: ["text"],
   record: ["text"],
   reason: ["text"],
+  region: ["text"],
+  postcode: ["text"],
 };
 
 export const fieldManifestSchema = z.object({
@@ -184,6 +193,8 @@ export const fieldManifestSchema = z.object({
   // and filters are the type's, unchanged.
   format: z.enum(FIELD_FORMATS).optional(),
   refersTo: z.array(z.string().max(80)).min(1).max(10).optional(),
+  // A `region` or `postcode` format: the `country` field of the same object it is of.
+  countryField: z.string().max(40).optional(),
   // A text field that keeps a user's or a related record's name as it was then (ADR 0023,
   // amended 2026-11-30): the generic pages show it only in place of that field's value once the
   // user or record is gone, never beside it as a second row ("Marked by (name)").
@@ -369,6 +380,8 @@ const objectManifestSchema = z.object({
     .max(16)
     .optional(),
   timelineLinks: z.array(z.string().max(40)).max(8).optional(),
+  /** Fields whose values are live topics (ADR 1030). */
+  live: z.array(z.string().max(40)).min(1).max(8).optional(),
   stages: stagesManifestSchema.optional(),
   capacity: capacityManifestSchema.optional(),
   sellable: sellableManifestSchema.optional(),
@@ -526,6 +539,14 @@ const objectManifestSchema = z.object({
       set: z
         .record(z.string().max(40), z.union([z.string().max(200), z.number(), z.boolean()]))
         .optional(),
+      tool: z
+        .object({
+          name: z.string().max(60),
+          input: z.record(z.string().max(40), z.string().max(60)),
+          made: z.string().max(60),
+        })
+        .strict()
+        .optional(),
     })
     .strict()
     .optional(),
@@ -584,6 +605,8 @@ export const toolManifestSchema = z.object({
   redact: z.array(z.string().max(40)).max(20).optional(),
   /** Answer keys the host never keeps (ADR 0628). */
   redactResult: z.array(z.string().max(40)).max(20).optional(),
+  /** A read that names live topics (ADR 1030). */
+  live: z.literal(true).optional(),
   inputSchema: jsonSchemaObject,
   outputSchema: jsonSchemaObject,
 });
@@ -898,6 +921,8 @@ export const manifestSchema = z.object({
   routineMail: routineMailManifestSchema.optional(),
   /** A shipped extension's journey signals (stage 53, ADR 0802). */
   journeySignals: journeySignalsManifestSchema.optional(),
+  /** A shipped pack's measures: figures about a Person rules read (stage 82, ADR 1020). */
+  measures: measuresManifestSchema.optional(),
   /** What each grantable permission gives, in plain words, for the admin (ADR 0600). */
   grantableLabels: z.record(z.string().max(80), z.string().min(10).max(300)).optional(),
   /** Tool permissions held by admins and by grant only (ADR 0625). */
@@ -1124,6 +1149,7 @@ export function toManifest(extension: Extension): ExtensionManifest {
           ...(tool.corePermission ? { corePermission: tool.corePermission } : {}),
           ...(tool.redact?.length ? { redact: [...tool.redact] } : {}),
           ...(tool.redactResult?.length ? { redactResult: [...tool.redactResult] } : {}),
+          ...(tool.live ? { live: true as const } : {}),
           ...(tool.customerFields
             ? {
                 customerFields: Object.fromEntries(
@@ -1276,6 +1302,9 @@ export function toManifest(extension: Extension): ExtensionManifest {
       : {}),
     ...(extension.journeySignals && Object.keys(extension.journeySignals).length
       ? { journeySignals: extension.journeySignals }
+      : {}),
+    ...(extension.measures && Object.keys(extension.measures).length
+      ? { measures: extension.measures }
       : {}),
     roles: Object.fromEntries(
       Object.entries(extension.roles ?? {}).map(([name, role]) => [
@@ -1916,6 +1945,23 @@ export function validateManifest(
           `${path}.refersTo`,
           "A record format names the objects its id may be of (refersTo), and only it does",
         );
+      }
+      const placed = field.format === "region" || field.format === "postcode";
+      if (placed !== (field.countryField !== undefined)) {
+        contract(
+          `${path}.countryField`,
+          "A region or postcode format names the country field it is of (countryField), and only it does",
+        );
+      } else if (placed) {
+        const of = Object.hasOwn(fields, field.countryField ?? "")
+          ? fields[field.countryField ?? ""]
+          : undefined;
+        if (of?.type !== "country") {
+          contract(
+            `${path}.countryField`,
+            `"${field.countryField}" is not a country field of this object`,
+          );
+        }
       }
       if (field.format === "timeOfDayEnd" && !field.readOnly && (field.min ?? 0) < 1) {
         contract(
@@ -2758,6 +2804,9 @@ export function validateManifest(
         );
       }
     }
+    if (tool.live && tool.risk !== "read") {
+      contract(`tools.${name}.live`, "A live tool is a read (risk read): it names what it read");
+    }
     if (tool.personApproves && (open.length || tool.risk === "read")) {
       contract(
         `tools.${name}.personApproves`,
@@ -3323,6 +3372,7 @@ export function validateManifest(
   });
   for (const issue of routineMailIssues(m)) contract(issue.path, issue.message);
   for (const issue of journeySignalIssues(m)) contract(issue.path, issue.message);
+  for (const issue of measureIssues(m)) contract(issue.path, issue.message);
   if (perms.modules.includes("routine-mail") && !Object.keys(m.routineMail ?? {}).length) {
     contract("permissions.modules", 'The "routine-mail" module sends routine mail it declares');
   }

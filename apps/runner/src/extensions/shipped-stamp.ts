@@ -47,13 +47,24 @@ const listHashes = new WeakMap<object, { settings: string; hash: Promise<string>
 /** The hash of what this deployment installs as shipped, for this client. Once per isolate. */
 export function shippedListHash(env: ShippedListEnv): Promise<string> {
   const key = clientKeyOf(env);
-  const settings = JSON.stringify([env.COS_PACKS ?? "*", env.COS_ORG_EXTENSIONS ?? ""]);
+  const settings = JSON.stringify([
+    env.COS_PACKS ?? "*",
+    env.COS_RETIRED_PACKS ?? "",
+    env.COS_ORG_EXTENSIONS ?? "",
+  ]);
   const held = listHashes.get(key);
   if (held?.settings === settings) return held.hash;
   const hash = (async () => {
     const list = await shippedExtensions(env);
     const entries = await Promise.all(
-      list.map(async (s) => [s.id, s.version, s.optional === true, await contentHash(s.files)]),
+      list.map(async (s) => [
+        s.id,
+        s.version,
+        s.optional === true,
+        await contentHash(s.files),
+        // Only a retired pack's entry says so, so every other client's record stays as it was.
+        ...(s.retired ? ["retired"] : []),
+      ]),
     );
     return sha256Hex(JSON.stringify({ client: clientStampOf(env), entries }));
   })();

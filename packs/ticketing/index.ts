@@ -84,15 +84,28 @@ export default defineExtension({
         venue: { type: "text", label: "Venue" },
         // Where the event is, for tax at checkout (ADR 0479): admission is taxed where the event
         // is held, so the payment provider is given this address, not the buyer's. Staff only.
+        // Picked, never typed (ADR 0023, amended 2026-12-01): the country by its name (stored as
+        // its ISO code, the business's country when left empty), the state from the country's
+        // list where it is known, and the postcode checked against the country's format.
         taxCountry: {
-          type: "text",
+          type: "country",
           label: "Country (for tax)",
           description:
-            "Two letters, e.g. AU. Needed to sell tickets while tax at checkout is on: tickets " +
-            "are taxed where the event is held.",
+            "Where the event is held. Needed to sell tickets while tax at checkout is on: " +
+            "tickets are taxed where the event is held. Empty: the business's country.",
         },
-        taxRegion: { type: "text", label: "State or region (for tax)" },
-        taxPostcode: { type: "text", label: "Postcode (for tax)" },
+        taxRegion: {
+          type: "text",
+          label: "State or region (for tax)",
+          format: "region",
+          countryField: "taxCountry",
+        },
+        taxPostcode: {
+          type: "text",
+          label: "Postcode (for tax)",
+          format: "postcode",
+          countryField: "taxCountry",
+        },
         taxCity: { type: "text", label: "City (for tax)" },
         taxAddress: { type: "text", label: "Street address (for tax)" },
         description: { type: "longText", label: "Description" },
@@ -414,6 +427,10 @@ export default defineExtension({
       label: "Ticket bought",
       description: "A ticket is granted to its holder when its order is paid.",
       object: "ticket",
+      // Counted per day as well (stage 82, ADR 1020), for "bought a ticket in the last N days". No
+      // `day`: a ticket is made in the batch that records its order paid, so the write's clock is
+      // the paid time.
+      counted: true,
     },
     checkedIn: {
       label: "Checked in at an event",
@@ -421,6 +438,23 @@ export default defineExtension({
       object: "ticket",
       enters: ["used"],
       from: ["valid"],
+    },
+  },
+  // What a business's rules are built from (stage 82, ADR 1020). No SQL here.
+  measures: {
+    ticketsBought: {
+      label: "Tickets bought",
+      description: "Tickets they were granted in the last days or weeks the rule says.",
+      shape: "countIn",
+      signal: "ticketBought",
+      unit: { one: "ticket", other: "tickets" },
+    },
+    daysSinceEvent: {
+      label: "Days since last event",
+      description: "Days since a ticket of theirs was last checked in at the door.",
+      shape: "daysSince",
+      signal: "checkedIn",
+      unit: { one: "event", other: "events" },
     },
   },
   automations: ticketingAutomations,

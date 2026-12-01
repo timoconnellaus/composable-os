@@ -9,6 +9,7 @@
 // - Every mutation sends an Idempotency-Key, made once per call and kept across its retries:
 //   the client's own retries, and TanStack Query's (keyed by the variables object it passes back).
 import { ApiError, isRetryable, NetworkError, UpgradeRequiredError } from "./errors.ts";
+import { type LiveAnswer, type LiveHub, liveKey } from "./live.ts";
 import type { FetchLike, Json } from "./types.ts";
 
 /** What the generated file says about each operation at run time. */
@@ -45,6 +46,11 @@ export interface ClientOptions {
   onUpgradeRequired?: (error: UpgradeRequiredError) => void;
   /** Waits between retries. Default: a short backoff. Tests pass one that does not wait. */
   sleep?: (ms: number) => Promise<void>;
+  /**
+   * The live hub for this host (stage 83, ADR 1030): a live read's ticket goes to it under the
+   * query's key, so `useLiveQuery` reads the query again when what it read changes.
+   */
+  live?: LiveHub;
 }
 
 export interface CallOptions {
@@ -88,13 +94,27 @@ function globalFetch(): FetchLike {
   return f.bind(globalThis);
 }
 
+/** A success's envelope: its data and, for a live read, its ticket. */
+interface Answer {
+  data: unknown;
+  live?: LiveAnswer;
+}
+
+function liveOf(value: unknown): LiveAnswer | undefined {
+  const live = value as { ticket?: unknown; expiresAt?: unknown } | null | undefined;
+  return typeof live?.ticket === "string" && typeof live.expiresAt === "string"
+    ? { ticket: live.ticket, expiresAt: live.expiresAt }
+    : undefined;
+}
+
 /** Reads one response as the surface's envelope: the data, or the error it describes. */
 async function readEnvelope(response: {
   status: number;
   text(): Promise<string>;
-}): Promise<unknown> {
+}): Promise<Answer> {
   let body: {
     data?: unknown;
+    live?: unknown;
     error?: { code?: string; message?: string; details?: unknown };
   } | null;
   try {
@@ -108,7 +128,10 @@ async function readEnvelope(response: {
       response.status,
     );
   }
-  if (response.status === 200 && body && "data" in body) return body.data;
+  if (response.status === 200 && body && "data" in body) {
+    const live = liveOf(body.live);
+    return live ? { data: body.data, live } : { data: body.data };
+  }
   const error = body?.error ?? {};
   const message = error.message ?? `The host answered ${response.status}`;
   if (error.code === "upgrade_required") throw new UpgradeRequiredError(message, error.details);
@@ -127,7 +150,7 @@ export function createClient<T extends OperationTypes>(
   // TanStack Query passes the same variables object to each retry of one mutation.
   const keys = new WeakMap<object, string>();
 
-  async function send(name: string, input: unknown, key: string | null): Promise<unknown> {
+  async function send(name: string, input: unknown, key: string | null): Promise<Answer> {
     const headers: Record<string, string> = {
       "content-type": "application/json",
       ...(await options.headers?.()),
@@ -146,17 +169,17 @@ export function createClient<T extends OperationTypes>(
     return readEnvelope(response);
   }
 
-  async function call<N extends keyof T & string>(
+  async function answer<N extends keyof T & string>(
     name: N,
     input: T[N]["input"],
     callOptions: CallOptions = {},
-  ): Promise<T[N]["output"]> {
+  ): Promise<Answer> {
     const spec = specs[name];
     if (!spec) throw new ApiError("unknown_operation", `No operation named "${name}"`, 404);
     const key = spec.kind === "mutation" ? (callOptions.idempotencyKey ?? randomKey()) : null;
     for (let attempt = 0; ; attempt += 1) {
       try {
-        return (await send(name, input, key)) as T[N]["output"];
+        return await send(name, input, key);
       } catch (error) {
         if (error instanceof UpgradeRequiredError) options.onUpgradeRequired?.(error);
         if (attempt >= retries || !isRetryable(error)) throw error;
@@ -165,11 +188,27 @@ export function createClient<T extends OperationTypes>(
     }
   }
 
-  /** `queryOptions` for a read: key `[name, input]`. */
+  async function call<N extends keyof T & string>(
+    name: N,
+    input: T[N]["input"],
+    callOptions: CallOptions = {},
+  ): Promise<T[N]["output"]> {
+    return (await answer(name, input, callOptions)).data as T[N]["output"];
+  }
+
+  /**
+   * `queryOptions` for a read: key `[name, input]`. A live read's ticket goes to the live hub
+   * under that key (ADR 1030).
+   */
   function query<N extends QueryName<T>>(name: N, input: T[N]["input"]) {
+    const queryKey = [name, input] as readonly [N, T[N]["input"]];
     return {
-      queryKey: [name, input] as readonly [N, T[N]["input"]],
-      queryFn: (): Promise<T[N]["output"]> => call(name, input),
+      queryKey,
+      queryFn: async (): Promise<T[N]["output"]> => {
+        const got = await answer(name, input);
+        if (got.live && options.live) options.live.ticket(liveKey(queryKey), got.live);
+        return got.data as T[N]["output"];
+      },
     };
   }
 

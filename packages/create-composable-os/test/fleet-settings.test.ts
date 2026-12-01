@@ -1,6 +1,6 @@
 // A running client's settings and its first admin (stage 66 step 9, ADR 0618 "The first client's
 // day one"): `cos client setting list|set|unset`, `cos client first-admin`, `cos client
-// first-admin-token` and `cos client add --admin --label`, against the registry's real migrations
+// first-admin-token` and `cos client add --admin --name`, against the registry's real migrations
 // on Node's SQLite.
 import { createHash, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
@@ -19,6 +19,7 @@ import {
   readClientSettings,
   setClientSetting,
 } from "@composable-os/db/registry-writes";
+import { productById } from "@composable-os/products";
 import { beforeEach, describe, expect, it } from "vitest";
 import { addClient, type FleetContext, type PackCatalogue } from "../src/fleet/clients.ts";
 import { nodeD1 } from "../src/fleet/node-d1.ts";
@@ -28,7 +29,7 @@ import {
   addSettingsProblems,
   firstAdminCommand,
   firstAdminTokenCommand,
-  labelSetting,
+  nameSetting,
   settingCommand,
   setupTokenSource,
 } from "../src/fleet/settings.ts";
@@ -51,10 +52,10 @@ const operator = {
   },
 } as unknown as Operator;
 
-/** A release that carries four packs; Courses requires Programs and Content. */
+/** A release that carries the CRM's packs and a few more; Offers requires Memberships. */
 const release: PackCatalogue = {
-  carried: ["ticketing", "content", "programs", "courses"],
-  requires: { courses: ["programs", "content"] },
+  carried: ["deals", "leads", "lifecycle", "ticketing", "content", "memberships", "offers"],
+  requires: { offers: ["memberships"] },
 };
 
 let registry: D1Database;
@@ -91,7 +92,7 @@ beforeEach(async () => {
   lines = [];
   // No web hostname: a client's own domain needs the fleet's zone (stage 66 step 8), which these
   // registry-only tests have not got. Its staff hostname is its own verified hostname.
-  await addClient(ctx(), { id: "gym-a", settings: { COS_PACKS: "ticketing" } });
+  await addClient(ctx(), { id: "gym-a", settings: { COS_PRODUCT: "crm" } });
 });
 
 describe("cos client setting (G4)", () => {
@@ -103,28 +104,28 @@ describe("cos client setting (G4)", () => {
       ["API_ALLOWED_ORIGINS", "http://www.gym-a.example"],
       ["API_ALLOWED_ORIGINS", "https://www.gym-a.example/path"],
       ["APPROVAL_EXPIRY_DAYS", "0"],
-      ["COS_PRODUCT_LABEL", "Line\nbreak"],
-      ["COS_PRODUCT_LABEL", "<b>Gym</b>"],
+      ["COS_CLIENT_NAME", "Line\nbreak"],
+      ["COS_CLIENT_NAME", "<b>Gym</b>"],
     ] as const) {
       await expect(set(name, value), `${name}=${value}`).rejects.toThrow(new RegExp(name));
     }
-    await set("COS_PRODUCT_LABEL", "Gym A Studio");
+    await set("COS_CLIENT_NAME", "Gym A Studio");
     // Replacing or removing a value asks first; --yes answers.
-    await expect(set("COS_PRODUCT_LABEL", "Gym A")).rejects.toThrow(/pass --yes/);
+    await expect(set("COS_CLIENT_NAME", "Gym A")).rejects.toThrow(/pass --yes/);
     await expect(
-      settingCommand(ctx(), release, "unset", "gym-a", "COS_PRODUCT_LABEL", undefined),
+      settingCommand(ctx(), release, "unset", "gym-a", "COS_CLIENT_NAME", undefined),
     ).rejects.toThrow(/pass --yes/);
     await settingCommand(
       ctx({ yes: true }),
       release,
       "unset",
       "gym-a",
-      "COS_PRODUCT_LABEL",
+      "COS_CLIENT_NAME",
       undefined,
     );
     expect(await own("gym-a")).toEqual({
       API_ALLOWED_ORIGINS: "https://www.gym-a.example",
-      COS_PACKS: "ticketing",
+      COS_PRODUCT: "crm",
     });
     // What the host reads is what was written.
     expect((await readRegistry(registry)).settings.get("gym-a" as ClientId)).toMatchObject({
@@ -133,7 +134,7 @@ describe("cos client setting (G4)", () => {
   });
 
   it("refuses every allowed origin under the fleet's domain, the client's own staff hostname too, as the host drops them (S4)", async () => {
-    await addClient(ctx(), { id: "gym-b", settings: { COS_PACKS: "" } });
+    await addClient(ctx(), { id: "gym-b", settings: { COS_PRODUCT: "crm" } });
     for (const origin of [
       "https://gym-b-admin.fleet.example",
       "https://gym-a-admin.fleet.example",
@@ -181,11 +182,11 @@ describe("cos client setting (G4)", () => {
     ] as const) {
       await expect(set(name, "x"), name).rejects.toThrow(why);
     }
-    await set("COS_PRODUCT_LABEL", "G", { dryRun: true });
-    expect(await own("gym-a")).toEqual({ COS_PACKS: "ticketing" });
+    await set("COS_CLIENT_NAME", "G", { dryRun: true });
+    expect(await own("gym-a")).toEqual({ COS_PRODUCT: "crm" });
     expect(lines.join("\n")).toMatch(/Nothing was changed \(--dry-run\)/);
     await expect(
-      settingCommand(ctx(), release, "set", "gym-b", "COS_PRODUCT_LABEL", "G"),
+      settingCommand(ctx(), release, "set", "gym-b", "COS_CLIENT_NAME", "G"),
     ).rejects.toThrow(/No client gym-b/);
   });
 
@@ -238,7 +239,7 @@ describe("cos client setting (G4)", () => {
     lines = [];
     await settingCommand(ctx(), release, "list", "gym-a", undefined, undefined);
     const text = lines.join("\n");
-    expect(text).toContain("COS_PACKS=ticketing");
+    expect(text).toContain("COS_PRODUCT=crm");
     expect(text).toMatch(/COS_FIRST_ADMIN=set, its setup link until \S+/);
     expect(text).not.toContain("owner@gym-a.example");
     expect(text).not.toContain("a".repeat(64));
@@ -250,89 +251,90 @@ describe("cos client setting (G4)", () => {
   });
 });
 
-describe("COS_PACKS (G4)", () => {
-  it("only widens, with packs the installed release carries and what they require", async () => {
-    await expect(set("COS_PACKS", "ticketing,bookings")).rejects.toThrow(
+describe("COS_ADDITIONS (G4; stage 81 step 3)", () => {
+  it("only widens, with packs the installed release carries, the product lacks, and what they require", async () => {
+    await expect(set("COS_ADDITIONS", "ticketing,bookings")).rejects.toThrow(
       /names bookings, which this release does not carry/,
     );
-    await expect(set("COS_PACKS", "ticketing,courses")).rejects.toThrow(/lacks programs, content/);
-    await expect(set("COS_PACKS", "content")).rejects.toThrow(
+    await expect(set("COS_ADDITIONS", "offers")).rejects.toThrow(/lacks memberships/);
+    await expect(set("COS_ADDITIONS", "deals")).rejects.toThrow(/which the product already has/);
+    await expect(set("COS_ADDITIONS", "ticketing,Content")).rejects.toThrow(/pack ids/);
+    expect(await set("COS_ADDITIONS", "ticketing")).toBe(0);
+    await expect(set("COS_ADDITIONS", "content", { yes: true })).rejects.toThrow(
       /only widen: ticketing would be taken out/,
     );
-    await expect(set("COS_PACKS", "ticketing,Content")).rejects.toThrow(/pack ids/);
-    // Always an explicit list: never "*", the release product's packs.
-    await expect(set("COS_PACKS", "*")).rejects.toThrow(/never a client's/);
-    expect(addSettingsProblems({ COS_PACKS: "*" }, release)[0]).toMatch(/never a client's/);
-    // Empty is none: narrower than ticketing, so refused here.
-    await expect(set("COS_PACKS", "")).rejects.toThrow(/only widen/);
     await expect(
-      settingCommand(ctx({ yes: true }), release, "unset", "gym-a", "COS_PACKS", undefined),
-    ).rejects.toThrow(/never unset: a client's packs are always an explicit list/);
+      settingCommand(ctx({ yes: true }), release, "unset", "gym-a", "COS_ADDITIONS", undefined),
+    ).rejects.toThrow(/never unset/);
     // Wider: replacing asks, then it is written; the host installs the new pack itself.
-    expect(await set("COS_PACKS", "ticketing,content,programs,courses", { yes: true })).toBe(0);
-    expect((await own("gym-a")).COS_PACKS).toBe("ticketing,content,programs,courses");
+    await expect(set("COS_ADDITIONS", "ticketing,offers,memberships")).rejects.toThrow(
+      /pass --yes/,
+    );
+    expect(await set("COS_ADDITIONS", "ticketing,offers,memberships", { yes: true })).toBe(0);
+    expect((await own("gym-a")).COS_ADDITIONS).toBe("ticketing,offers,memberships");
     expect(lines.join("\n")).toMatch(/installs each newly listed pack/);
   });
 
-  it("asks first when it replaces a client's list, even an empty one", async () => {
-    await addClient(ctx(), { id: "gym-b", settings: { COS_PACKS: "" } });
-    await expect(
-      settingCommand(ctx(), release, "set", "gym-b", "COS_PACKS", "ticketing"),
-    ).rejects.toThrow(/pass --yes/);
-    expect(
-      await settingCommand(ctx({ yes: true }), release, "set", "gym-b", "COS_PACKS", "ticketing"),
-    ).toBe(0);
-  });
-
   it("are checked at add as the setting command checks them, every other name refused (S2)", async () => {
-    expect(addSettingsProblems({ COS_PACKS: "ticketing,courses" }, release)[0]).toMatch(
-      /lacks programs, content/,
-    );
+    expect(
+      addSettingsProblems({ COS_PRODUCT: "crm", COS_ADDITIONS: "offers" }, release)[0],
+    ).toMatch(/lacks memberships/);
+    expect(addSettingsProblems({}, release)[0]).toMatch(/--product <id> is required/);
     expect(addSettingsProblems({ COS_FIRST_ADMIN: "{}" }, release)[0]).toMatch(/--admin/);
-    expect(addSettingsProblems({ COS_PRODUCT_LABEL: " Gym" }, release)[0]).toMatch(/space/);
+    expect(
+      addSettingsProblems({ COS_CLIENT_NAME: " Gym", COS_PRODUCT: "crm" }, release)[0],
+    ).toMatch(/space/);
     for (const [name, value, why] of [
       ["AUTH_ALLOW_SIGNUP", "true", /never on a fleet/],
       ["IDENTITY_PROVIDER", "cloudflare-access", /who every staff account is/],
       ["AI_MODEL_ROLES", "{}", /the fleet's, for every client/],
       ["APPROVAL_FLOOR", '{"*":{}}', /policy/],
+      // A client's packs and menu are its product's (stage 81): never given by hand.
+      ["COS_PACKS", "ticketing", /product's and its additions/],
+      ["COS_PRESET", "gym", /a client's menu is its product's/],
     ] as const) {
       expect(addSettingsProblems({ [name]: value }, release)[0], name).toMatch(why);
       // The registry's write refuses them as well, whatever calls it.
       await expect(
-        addClient(ctx(), { id: "gym-c", settings: { [name]: value } }),
+        addClient(ctx(), { id: "gym-c", settings: { COS_PRODUCT: "crm", [name]: value } }),
         name,
       ).rejects.toThrow(new RegExp(name));
     }
-    expect(() => labelSetting("")).toThrow(/--label/);
-    expect(labelSetting("Gym A Studio")).toEqual({ COS_PRODUCT_LABEL: "Gym A Studio" });
+    expect(() => nameSetting("")).toThrow(/--name/);
+    expect(nameSetting("Gym A Studio")).toEqual({ COS_CLIENT_NAME: "Gym A Studio" });
   });
 });
 
-describe("a client's preset, COS_PRESET (stage 79 step 4)", () => {
-  it("is one of the release's presets, at add and on a running client, and any other is refused", async () => {
-    // `cos client add gym-b --setting COS_PACKS=ticketing --setting COS_PRESET=gym`.
-    expect(addSettingsProblems({ COS_PACKS: "ticketing", COS_PRESET: "gym" }, release)).toEqual([]);
-    await addClient(ctx(), {
-      id: "gym-b",
-      settings: { COS_PACKS: "ticketing", COS_PRESET: "gym" },
-    });
-    expect((await own("gym-b")).COS_PRESET).toBe("gym");
-    // An unknown preset, at add and by the registry's own write.
-    expect(addSettingsProblems({ COS_PRESET: "salon" }, release)[0]).toMatch(
-      /COS_PRESET: one of the release's products \(crm, gym\)/,
+describe("a client's product, COS_PRODUCT (stage 81 step 3)", () => {
+  it("is one of the release's products, given at add, and not changed by the setting command", async () => {
+    // `cos client add gym-b --product gym`.
+    const gym = {
+      ...release,
+      carried: [...release.carried, ...(productById("gym")?.packs ?? [])],
+    };
+    expect(addSettingsProblems({ COS_PRODUCT: "gym" }, gym)).toEqual([]);
+    // A release without the product's packs cannot run it.
+    expect(addSettingsProblems({ COS_PRODUCT: "gym" }, release)[0]).toMatch(
+      /the product gym needs .*which this release does not carry/,
+    );
+    await addClient(ctx({ packs: gym }), { id: "gym-b", settings: { COS_PRODUCT: "gym" } });
+    expect((await own("gym-b")).COS_PRODUCT).toBe("gym");
+    // An unknown product, at add and by the registry's own write.
+    expect(addSettingsProblems({ COS_PRODUCT: "salon" }, release)[0]).toMatch(
+      /COS_PRODUCT: one of the release's products \(crm, gym\)/,
     );
     await expect(
-      addClient(ctx(), { id: "gym-c", settings: { COS_PACKS: "ticketing", COS_PRESET: "salon" } }),
-    ).rejects.toThrow(/COS_PRESET/);
-    // `cos client setting set gym-a COS_PRESET crm`, then an unknown one refused.
-    expect(await set("COS_PRESET", "crm")).toBe(0);
-    for (const value of ["salon", "Gym", " gym", ""]) {
-      await expect(set("COS_PRESET", value, { yes: true }), value).rejects.toThrow(/COS_PRESET/);
-    }
-    // Two clients, two presets: what the host reads per client.
+      addClient(ctx(), { id: "gym-c", settings: { COS_PRODUCT: "salon" } }),
+    ).rejects.toThrow(/COS_PRODUCT/);
+    // The setting command does not change a product: `cos client product set` shows first that
+    // nothing the client sees changes.
+    await expect(set("COS_PRODUCT", "gym", { yes: true })).rejects.toThrow(
+      /cos client product set/,
+    );
+    // Two clients, two products: what the host reads per client.
     const settings = (await readRegistry(registry)).settings;
-    expect(settings.get("gym-a" as ClientId)?.COS_PRESET).toBe("crm");
-    expect(settings.get("gym-b" as ClientId)?.COS_PRESET).toBe("gym");
+    expect(settings.get("gym-a" as ClientId)?.COS_PRODUCT).toBe("crm");
+    expect(settings.get("gym-b" as ClientId)?.COS_PRODUCT).toBe("gym");
   });
 });
 
@@ -368,19 +370,41 @@ describe("the commands, through cos itself", () => {
       const client = (...args: string[]) => runIn(world, "client", ...args, "--env", "staging");
       const hash = "b".repeat(64);
       for (const [args, said] of [
-        [["add", "gym-a", "--label", " Gym A"], /--label: no space/],
-        [["add", "gym-a", "--admin", "not an address"], /--admin/],
-        [["add", "gym-a", "--setting", "COS_PACKS=*"], /never a client's/],
-        [["add", "gym-a", "--setting", "COS_FIRST_ADMIN={}"], /--admin <email>/],
-        [["add", "gym-a", "--setting", "AUTH_ALLOW_SIGNUP=true"], /never on a fleet/],
-        [["add", "gym-a", "--setting", "COS_PRESET=salon"], /COS_PRESET: one of the release's/],
-        [["setting", "set", "gym-a", "COS_PRESET", "gym"], /No client gym-a/],
-        [["add", "gym-a", "--admin", "owner@gym-a.example"], /--admin-token-sha256 <sha256>/],
+        [["add", "gym-a", "--product", "crm", "--label", " Gym A"], /--label: no space/],
+        [["add", "gym-a", "--product", "crm", "--admin", "not an address"], /--admin/],
         [
-          ["add", "gym-a", "--admin", "owner@gym-a.example", "--admin-token-sha256", "abc"],
+          ["add", "gym-a", "--product", "crm", "--setting", "COS_PACKS=*"],
+          /COS_PACKS is not set this way/,
+        ],
+        [["add", "gym-a"], /--product <id> is required/],
+        [
+          ["add", "gym-a", "--product", "crm", "--setting", "COS_FIRST_ADMIN={}"],
+          /--admin <email>/,
+        ],
+        [
+          ["add", "gym-a", "--product", "crm", "--setting", "AUTH_ALLOW_SIGNUP=true"],
+          /never on a fleet/,
+        ],
+        [["add", "gym-a", "--product", "salon"], /COS_PRODUCT: one of the release's/],
+        [["setting", "set", "gym-a", "COS_PRESET", "gym"], /COS_PRESET is not set this way/],
+        [
+          ["add", "gym-a", "--product", "crm", "--admin", "owner@gym-a.example"],
+          /--admin-token-sha256 <sha256>/,
+        ],
+        [
+          [
+            "add",
+            "gym-a",
+            "--product",
+            "crm",
+            "--admin",
+            "owner@gym-a.example",
+            "--admin-token-sha256",
+            "abc",
+          ],
           /not a SHA-256/,
         ],
-        [["setting", "set", "gym-a", "COS_PRODUCT_LABEL", "Gym A"], /No client gym-a/],
+        [["setting", "set", "gym-a", "COS_CLIENT_NAME", "Gym A"], /No client gym-a/],
         [["setting", "set", "gym-a", "AUTH_ALLOW_SIGNUP", "true"], /never on a fleet/],
         [["first-admin", "gym-a", "--email", "owner@gym-a.example"], /--token-sha256 <sha256>/],
         [
@@ -501,5 +525,40 @@ describe("cos client first-admin (G5)", () => {
 
   it("never lets the setting command write it", () => {
     expect(operatorSettingProblem("COS_FIRST_ADMIN", "{}")).toMatch(/cos client first-admin/);
+  });
+});
+
+describe("the client's name moves to COS_CLIENT_NAME (registry migration 1590, stage 81 step 3)", () => {
+  it("keeps each client's own name under the new name, and a client that has both keeps the new one", async () => {
+    const fresh = nodeD1();
+    const all = registryMigrations();
+    const before = all.filter((m) => m.name < "1590");
+    expect(before.length).toBeLessThan(all.length);
+    await applyMigrations(fresh, before, { table: REGISTRY_MIGRATIONS_TABLE });
+    const now = new Date().toISOString();
+    for (const id of ["gym-old", "gym-both"]) {
+      await fresh
+        .prepare(
+          "INSERT INTO registry_clients (id, environment, status, tier, created_at, updated_at) VALUES (?, 'live', 'active', 'standard', ?, ?)",
+        )
+        .bind(id, now, now)
+        .run();
+    }
+    const setting = (client: string, name: string, value: string) =>
+      fresh
+        .prepare("INSERT INTO registry_settings (client, name, value) VALUES (?, ?, ?)")
+        .bind(client, name, value)
+        .run();
+    await setting("gym-old", "COS_PRODUCT_LABEL", "Old Gym");
+    await setting("gym-both", "COS_PRODUCT_LABEL", "Before");
+    await setting("gym-both", "COS_CLIENT_NAME", "After");
+    await applyMigrations(fresh, all, { table: REGISTRY_MIGRATIONS_TABLE });
+    const { results } = await fresh
+      .prepare("SELECT client, name, value FROM registry_settings ORDER BY client, name")
+      .all<{ client: string; name: string; value: string }>();
+    expect(results).toEqual([
+      { client: "gym-both", name: "COS_CLIENT_NAME", value: "After" },
+      { client: "gym-old", name: "COS_CLIENT_NAME", value: "Old Gym" },
+    ]);
   });
 });

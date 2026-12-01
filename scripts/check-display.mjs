@@ -37,6 +37,10 @@ export const ALLOW = [
     file: "packages/sdk/src/display.ts",
     why: "the display helpers themselves: the one definition of each format",
   },
+  {
+    file: "packages/ui/src/lib/places.ts",
+    why: "a time zone's UTC offset (GMT+11) beside its name in the zone picker: no date or time is shown, and the display helpers have no offset",
+  },
 ];
 
 /** What is refused, and what to use instead. */

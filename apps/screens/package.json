@@ -23,6 +23,7 @@
     "@composable-os/pack-memberships": "workspace:*",
     "@composable-os/pack-programs": "workspace:*",
     "@composable-os/pack-rostering": "workspace:*",
+    "@composable-os/pack-shop": "workspace:*",
     "@composable-os/pack-ticketing": "workspace:*",
     "@composable-os/sdk": "workspace:*",
     "@tanstack/react-query": "5.105.3",

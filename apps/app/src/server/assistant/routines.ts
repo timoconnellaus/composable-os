@@ -29,6 +29,7 @@ import {
   routineWhy,
 } from "@composable-os/core";
 import { createCrmDb } from "@composable-os/db";
+import { announceLive, type LiveEnv } from "../live/index.ts";
 import type { OperationsEnv } from "../operations.ts";
 import { assistantThreadsFor, extensionHostFor } from "../operations.ts";
 
@@ -182,13 +183,22 @@ export async function deliverRoutineMessage(
   return { outcome: "delivered", seq: posted.seq };
 }
 
-/** The cos-routine-delivery consumer: each message into its owner's thread. */
+/**
+ * The cos-routine-delivery consumer: each message into its owner's thread, and live topics from
+ * cos-runner to the client's live room (ADR 1031).
+ */
 export async function handleRoutineDeliveries(
   batch: MessageBatch<RoutineDeliveryMessage>,
   env: OperationsEnv,
 ): Promise<void> {
   const threads = assistantThreadsFor(env);
   for (const item of batch.messages) {
+    // A commit cos-runner made outside a tool's run, for the live room (ADR 1031).
+    if (item.body.kind === "live") {
+      await announceLive(env as LiveEnv, Array.isArray(item.body.topics) ? item.body.topics : []);
+      item.ack();
+      continue;
+    }
     const { userId, routineId, runId } = item.body;
     try {
       if (!threads) throw new Error("The assistant is not available on this deployment");

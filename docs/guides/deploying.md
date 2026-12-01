@@ -49,8 +49,9 @@ the steps are in [docs/deploying.md](../deploying.md), "A host of many clients")
 - `cos fleet keys` makes the deployment's keys file once; `cos fleet install` installs the host,
   its registry and the operator's Worker; `cos fleet upgrade` takes a release across every client,
   staging first.
-- `cos client add` gives a client its database and hostnames with no Worker upload, and exactly
-  the packs its required `--setting COS_PACKS=…` lists; `pause`,
+- `cos client add` gives a client its database and hostnames with no Worker upload, and the
+  product its required `--product <id>` names (`gym`, `crm`), with any additions (`--add
+  <pack>`): its packs are the product's and the additions, derived at every request; `pause`,
   `resume`, `secret`, `export`, `import` and `remove` follow it through its life.
 - **Email.** Every fleet gets the email-send gatekeeper from `cos fleet install`, kept by each
   upgrade; it is the only gatekeeper on a fleet. It needs no secret: it sends through Cloudflare
@@ -87,14 +88,16 @@ the steps are in [docs/deploying.md](../deploying.md), "A host of many clients")
   refused, signed URLs only, nothing that lists them. `cos fleet install` takes the account's ids
   and, from files, its token and signing key, and every upgrade keeps them.
 - **A client's settings after `add`.** `cos client setting list|set|unset <id> [NAME] [value]`
-  changes `COS_PACKS`, `API_ALLOWED_ORIGINS`, `NATIVE_REDIRECT_URIS`, `APPROVAL_EXPIRY_DAYS` and
-  `COS_PRODUCT_LABEL`, each checked, and `add --setting` takes only these; a running host serves
-  the change within 10 seconds.
-  `COS_PACKS` only widens, with packs the release carries and those they require; the host installs
+  changes `COS_ADDITIONS`, `COS_CLIENT_NAME`, `API_ALLOWED_ORIGINS`, `NATIVE_REDIRECT_URIS` and
+  `APPROVAL_EXPIRY_DAYS`, each checked, and `add --setting` takes only these and `COS_PRODUCT`; a
+  running host serves the change within 10 seconds. A client's product changes only by `cos
+  client product set` (stage 81 step 5).
+  `COS_ADDITIONS` only widens, with packs the release carries and those they require; the host installs
   a new pack at the client's next request. The approval floor, the identity provider and open
   sign-up are not changed this way.
-- **A client's own label.** `--label <name>` at `add`, or the `COS_PRODUCT_LABEL` setting: the
-  client's screens, sign-in page and mail name the product so, never another client's.
+- **A client's own name.** `--name <name>` at `add` (`--label` for one more release), or the
+  `COS_CLIENT_NAME` setting: the client's screens, sign-in page and mail name it so, never
+  another client's.
 - **Replies to routine mail** go to the address the client's admin sets on Settings → Routine
   email; routine mail keeps going on its own with it. Sign-in codes carry no reply address.
   ([ADR 0618](../adr/0618-the-operators-commands-for-a-host-of-many-clients.md), "The first

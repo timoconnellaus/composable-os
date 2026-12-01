@@ -16,6 +16,7 @@ import { emailRef } from "../assistant/scrub.ts";
 import { queueEraseFinance } from "../finance/erase.ts";
 import { conversationsOf, eraseConversationStatements } from "../inbox/index.ts";
 import { eraseJourneyStatements } from "../journeys/entries.ts";
+import { queueEraseMeasures } from "../journeys/measures.ts";
 import { queueEraseSignals } from "../journeys/signals.ts";
 import type { HandlerContext } from "../operation.ts";
 import { type OutsideErased, outsideOf, queueEraseOutside } from "../outside/erase.ts";
@@ -508,6 +509,8 @@ export async function queueErase(ctx: HandlerContext, request: EraseRequest): Pr
   }
   // Their journey signals: when they last did each thing (stage 53, ADR 0802).
   if (subject.object === "person") queueEraseSignals(ctx, [...recordIds]);
+  // Their tallies (a visit history) and answers kept as facts (stage 82, ADR 1020).
+  if (subject.object === "person") queueEraseMeasures(ctx, [...recordIds]);
   // Their check-in codes, cards and PIN, and the dependants' codes on their app (stage 51, ADR 0783).
   if (subject.object === "person") queueErasePersonCodes(ctx, [...recordIds]);
   // Their copy from the booking system, and its suppression (stage 65, ADR 0926).

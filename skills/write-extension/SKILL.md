@@ -108,7 +108,9 @@ Read these before writing. They are the source of truth; this skill only gives t
    `docs/ui-rules.md`): a number of minutes after midnight declares `format: "timeOfDay"`, a
    weekday number `format: "weekday"`, an upper bound of the day `format: "timeOfDayEnd"` (with
    `min: 1`), an order's id `format: "order"`, another record's id `format: "record"` with
-   `refersTo`, a reason code the host writes `format: "reason"`; a name kept beside a user or
+   `refersTo`, a reason code the host writes `format: "reason"`; a value with a known set is never
+  plain text: a country is a `country` field, a state or postcode of it a text field with
+  `format: "region"` or `"postcode"` and `countryField` (ADR 0023, note of 2026-12-01); a name kept beside a user or
    relation field is `snapshotOf: "<that field>"`; a key, hash or id the host keeps for itself is
    `internal: true` (the generic pages never show it). Give every record a
    name: a `titleField` people read, with `titleDefault` (a related record's name) when it may be
@@ -117,10 +119,12 @@ Read these before writing. They are the source of truth; this skill only gives t
    "New class type"), a line of `help` for them, and only the few `fields` they know then, with
    `narrow` when one field's choices depend on another and `set` for what says how it was made.
    Never the state, a field the host or a move fills, or a code. An object made only by the host
-   or a tool declares none and has no New button. A list shows only the view types its object
-   declares (ADR 1051): `calendar: { date, end? }` for a record that is about a time (a class,
-   an event, a shift), `board: true` on a select its records move through (a status, a stage;
-   never a category), an `image` field for a gallery. A state or stage already makes a board.
+   or a tool declares none and has no New button. When a tool must make it (it spends, holds or
+   checks who is free), back the form with it: `tool: { name, input, made }` (ADR 1052). A list
+   shows only the view types its object declares (ADR 1051): `calendar: { date, end? }` for a
+   record that is about a time (a class, an event, a shift), `board: true` on a select its records
+   move through (a status, a stage; never a category), an `image` field for a gallery. A state or
+   stage already makes a board.
 9. **Add behaviours** the request needs (below).
 10. **Write a README and a first test**: `test/<id>.test.ts` with `createTestHost(extension)` and
    `expect(host.issues).toEqual([])` (Deals: `test/deals.test.ts`, first test).
@@ -667,6 +671,25 @@ object's customer field. Declare what a business would follow up on ("membership
 ended", "class attended"), not every state. Never record one in a tool or a hook: the host records
 the last time each Person had each, in the write's batch, for every writer. A runtime extension
 declaring `journeySignals` is refused. See Memberships, Bookings and Ticketing: `journeySignals`.
+Mark a signal `counted: true` when a business would count it ("visits in the last 2 weeks"): the
+host also keeps a tally per Person per day; `leaves: [...]` names the states whose entry from it
+takes one off (`attended` unticked back to `booked`). `day` names the date it is about, a date or
+datetime of the object or `relation.field` one hop on (`class.startsAt`): the tally counts on that
+day, not the day it was written; left out, the write's clock.
+
+### Measures (shipped packs only)
+
+A **shipped pack** may offer the figures about a Person a business's rules are built from
+(`measures`, `MeasureSpec` in `measures.ts`, stage 82, ADR 1020): `measures: { visits: { label:
+"Visits", shape: "countIn", signal: "attended", unit: { one: "visit", other: "visits" } } }`. A
+measure is one of six shapes and never SQL: `daysSince` (one or more signals, `baseline` for
+never), `countIn` and `usualRate` (a `counted` signal of this pack), `state` (the Person's latest
+record of an object; `yes: [...]` makes it a yes or no, `within: { field }` one dated in the next N
+days), `figure` (one of the host's numbers: `failedInRow`, `trialDaysLeft`, `daysInState`,
+`usesLeft`) and `answer` (a form's question marked a fact). Name another pack's signal as
+`<pack>.<signal>`. `comparisons` narrows what a rule may ask. Offer what a business would build a
+rule from, in its words; the host keeps what each reads. A runtime extension declaring `measures`
+is refused, and `cos ext check` lists them. See Bookings, Memberships, Forms and Ticketing.
 
 ## The rules
 

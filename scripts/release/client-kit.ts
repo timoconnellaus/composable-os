@@ -6,12 +6,15 @@
 //   skills/<name>/SKILL.md  skills/, as a client repo reads them (clientSkill below)
 //   blocks/<name>/**        every folder with a block.json: packs/*/blocks/* and blocks/*
 //   packs.json              the ids of every pack the release carries
+//   products.json           each product the release carries: its packs and retired packs, by id
+//                           (stage 81 step 4: what `cos fleet upgrade` checks every client against)
 //   contract/roles.json     the carried packs' roles and the operations each may call
 //   contract/<audience>.json  packages/core/api/v1: the union of what a host of this release can
 //                           serve: core operations, and every carried pack's tools, each named
 //                           with its `pack` (a deployment serves those of the packs it installs)
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { releasedProducts } from "@composable-os/products";
 
 /**
  * Never part of the kit: build output, dependencies, local state, and the template mobile app's
@@ -80,6 +83,12 @@ export function collectClientKit(root: string, packs: readonly string[]): Map<st
   // The packs this release carries (every packs/<id>/, which the runner bundles): a client repo's
   // product may list any of them, and `cos deploy` trusts only this list (ADR 0422 as amended).
   kit.set("packs.json", new TextEncoder().encode(`${JSON.stringify([...packs].sort())}\n`));
+  // The products it carries (ADR 1002): an upgrade to a release that lacks a client's product, or
+  // one of its additions, is refused before anything changes.
+  kit.set(
+    "products.json",
+    new TextEncoder().encode(`${JSON.stringify(releasedProducts(), null, 2)}\n`),
+  );
   walk(join(root, "templates", "client"), join(root, "templates", "client"), kit, "template/");
   const skills = join(root, "skills");
   for (const name of readdirSync(skills)) {

@@ -5,25 +5,35 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./index.ts"
+    ".": "./index.ts",
+    "./client": "./client/index.ts"
   },
-  "description": "Shop: the things a business sells (items and their variants, sold online, in person or both), the stock the host keeps of each, delivery options and the shipments staff pack and send (stage 37). Bundled as source into cos-runner.",
+  "description": "Shop: the things a business sells (items and their variants, sold online, in person or both), the stock the host keeps of each, delivery options and the shipments staff pack and send (stage 37), and the web blocks a client's own site sells them with (stage 84). Bundled as source into cos-runner.",
   "composableOs": {
     "optional": true,
     "label": "Shop",
     "description": "One list of what the business sells, in its sizes and flavours, sold online and at the gym, with stock kept by the host, posting or collecting, and the shipments to pack and send."
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p blocks/tsconfig.web.json && tsc --noEmit -p test/tsconfig.json",
     "test": "vitest run"
   },
   "dependencies": {
+    "@composable-os/client": "workspace:*",
     "@composable-os/sdk": "workspace:*"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.5.1",
     "@cloudflare/workers-types": "5.20261104.1",
     "@composable-os/config": "workspace:*",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "class-variance-authority": "0.7.1",
+    "clsx": "2.1.1",
+    "radix-ui": "1.8.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "tailwind-merge": "3.7.0",
     "typescript": "6.0.3",
     "vitest": "5.1.0"
   }

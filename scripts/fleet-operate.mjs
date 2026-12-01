@@ -115,7 +115,8 @@ export const COMMANDS = Object.freeze({
     confirmWhat: "the version",
   },
   "client-list": { dry: "read", fields: [] },
-  // Its packs are required (COS_PACKS in `settings`); its label and first admin are optional: a
+  // Its product is required (COS_PRODUCT in `settings`, stage 81; COS_ADDITIONS for what it adds);
+  // its name (`label`) and first admin are optional: a
   // token hash given names the first admin, whose address is CLIENT_<ID>_ADMIN_EMAIL. cos waits for its new staff hostname to answer (up
   // to 15 minutes): never --no-wait, so the run says whether the admin's link works yet.
   "client-add": {
@@ -313,14 +314,9 @@ export function readInputs(
       i.adminEmail = address;
     } else fail(`the environment secret ${adminEmailSecret(i.client)} is not an email address`);
   }
-  // A COS_PACKS that is "*", or a COS_PACKS unset: a client's packs are an explicit list.
-  if (i.command === "client-setting-set" && i.settingName === "COS_PACKS") {
-    if (i.settingValue.includes("*")) {
-      fail("COS_PACKS is never *, the whole catalogue: list the client's packs");
-    }
-  }
-  if (i.command === "client-setting-unset" && i.settingName === "COS_PACKS") {
-    fail("COS_PACKS is never unset: a client's packs are always an explicit list; set the list");
+  // Additions only widen (stage 81): never unset.
+  if (i.command === "client-setting-unset" && i.settingName === "COS_ADDITIONS") {
+    fail("COS_ADDITIONS is never unset: additions only widen");
   }
   if (i.zone && !HOSTNAME.test(i.zone)) fail("zone is not valid");
   if (i.zone && i.command !== "fleet-install") fail(`zone is not taken by ${i.command}`);
@@ -345,9 +341,7 @@ export function readInputs(
   if (i.confirm && !/^[A-Za-z0-9._:-]{1,300}$/.test(i.confirm)) fail("confirm is not valid");
   for (const pair of words(env.OP_SETTINGS).split(/\s+/).filter(Boolean)) {
     const m = /^([A-Z][A-Z0-9_]*)=(.*)$/.exec(pair);
-    if (m?.[1] === "COS_PACKS" && m[2].includes("*")) {
-      fail("COS_PACKS is never *, the whole catalogue: list the client's packs");
-    } else if (m && isPolicySetting(m[1])) {
+    if (m && isPolicySetting(m[1])) {
       fail(
         `setting ${m[1]} is identity or approval policy: never set at client-add; it is the owner's own change, by client-setting-set with confirm <client id>:${m[1]} (docs/deploying.md)`,
       );
@@ -359,14 +353,15 @@ export function readInputs(
   }
   if (i.settings.length && i.command !== "client-add")
     fail(`settings are not taken by ${i.command}`);
-  // cos client add requires the client's packs (review of #553): said here, before any secret.
-  if (i.command === "client-add" && !i.settings.some((s) => s.startsWith("COS_PACKS="))) {
+  // cos client add requires the client's product (stage 81; its packs are derived from it and
+  // COS_ADDITIONS): said here, before any secret.
+  if (i.command === "client-add" && !i.settings.some((s) => s.startsWith("COS_PRODUCT="))) {
     fail(
-      "client-add needs the client's packs: settings COS_PACKS=<pack,pack…> (COS_PACKS= for base records only; never *)",
+      "client-add needs the client's product: settings COS_PRODUCT=<gym|crm> (and COS_ADDITIONS=<pack,pack…> for what it adds)",
     );
   }
-  if (i.label && i.settings.some((s) => s.startsWith("COS_PRODUCT_LABEL="))) {
-    fail("label and a COS_PRODUCT_LABEL setting are the same: give label only");
+  if (i.label && i.settings.some((s) => s.startsWith("COS_CLIENT_NAME="))) {
+    fail("label and a COS_CLIENT_NAME setting are the same: give label only");
   }
   // Stream's three ids, environment variables of the fleet's environment (not secret, never
   // committed), for fleet install only; the token and the signing key are its secrets.
@@ -479,7 +474,7 @@ export function plan(i) {
       id,
       ...(i.location ? ["--location", i.location] : []),
       ...i.settings.flatMap((s) => ["--setting", s]),
-      ...(i.label ? ["--label", i.label] : []),
+      ...(i.label ? ["--name", i.label] : []),
       // The address is a placeholder until cos is run: never in the command line shown.
       ...(i.adminEmail ? ["--admin", EMAIL, "--admin-token-sha256", i.tokenSha256] : []),
     ],

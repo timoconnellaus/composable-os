@@ -97,6 +97,9 @@ describe("every route of cos-app is accounted for behind Access", () => {
       // Stage 66 step 7 (ADR 0618): a host of many clients' own health, on its callback hostname
       // only (never a client's): a single-client deployment's /api/health is TanStack Start's.
       HOST_HEALTH_PATH: "/api/health",
+      // Stage 83 step 1 (ADR 1031): the live socket of staff and native callers, on the bypassed
+      // surface; it accepts nothing but a live ticket a read signed, checked by the client's room.
+      LIVE_SOCKET_PATH: "/api/v1/live",
     };
 
     expect([...dispatched].sort()).toEqual(Object.keys(known).sort());
@@ -114,6 +117,7 @@ describe("every route of cos-app is accounted for behind Access", () => {
       isDeskPath: "staff",
       isFormPagePath: "bypass",
       HOST_HEALTH_PATH: "bypass",
+      LIVE_SOCKET_PATH: "bypass",
     });
     // A personal link's page is the other path of the form page; the staff app has neither.
     expect(bypassFor("/form")?.path).toBe("/form");

@@ -36,6 +36,7 @@ import {
 } from "../errors.ts";
 import { objectTableOf } from "../extensions/schema.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import { answerStatements } from "../journeys/measures.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { type HandlerContext, type RecordChange, recordHostChange } from "../operation.ts";
 import { createRecord } from "../operations/record.ts";
@@ -517,6 +518,21 @@ export async function submitIntake(
   }
 
   if (spam) return RECEIVED;
+
+  // The answers to questions marked a fact, kept with the Person (stage 82, ADR 1020): the latest
+  // wins, except from an address the host could not confirm, which fills only a missing one.
+  if (submitter?.personId) {
+    ctx.write(
+      ...answerStatements(
+        ctx.db,
+        submitter.personId,
+        { object: form.object.name, id: form.id },
+        form.questions,
+        answers,
+        { replace: submitter.certainty !== "address" || submitter.created, now: ctx.now },
+      ),
+    );
+  }
 
   // A destination record (a Lead), filled from the questions that map to it.
   if (form.destination && submitter?.personId) {

@@ -10,14 +10,14 @@ import {
   type ClientScope,
   clientScopesHeld,
   currentClientLabel,
-  presetIdOf,
+  productIdOf,
   provideClientScope,
   runInClientScope,
 } from "@composable-os/core";
 import { servesManyClients } from "@composable-os/db/client-entries";
 import { clientOf, clientStampOf } from "@composable-os/db/client-environment";
 import { provideObjectScope } from "@composable-os/db/client-objects";
-import { setClientLabelSource } from "@composable-os/product";
+import { clientNameOf, setClientLabelSource } from "@composable-os/product";
 
 /** Gives core its client scope store, on a many-client host only: once, at load. */
 export function provideRunnerClientScope(deployment: object): void {
@@ -31,17 +31,16 @@ export function provideRunnerClientScope(deployment: object): void {
 
 /**
  * Runs `run` in the scope of `env`'s client: its database, one object per client environment, its
- * product label and its preset.
+ * own name and its product.
  */
 export function inClientScope<T>(env: { DB?: unknown }, run: () => T): T {
-  const label = (env as { COS_PRODUCT_LABEL?: unknown }).COS_PRODUCT_LABEL;
   return runInClientScope(
     {
       database: env.DB as object,
       client: clientStampOf(env),
-      label: typeof label === "string" && label.trim() ? label.trim() : null,
-      // The client's preset (stage 79 step 4): its own setting, else the deployment's.
-      preset: presetIdOf(env),
+      label: clientNameOf(env),
+      // The client's product (stage 81, ADR 1002): its own setting, else the deployment's.
+      product: productIdOf(env),
     },
     run,
   );

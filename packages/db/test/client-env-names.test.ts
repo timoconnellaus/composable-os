@@ -56,6 +56,9 @@ describe("the names of the host's environment", () => {
       "COS_SECRETS_PRIVATE_KEY",
       "COS_SECRETS_PRIVATE_KEY_PREVIOUS",
       "COS_CALLBACK_HOSTNAME",
+      // Read where a client's environment is built, not by a Worker: the client's packs are
+      // derived from its product and it (stage 81 step 3, `clientPacks`).
+      "COS_ADDITIONS",
     ]);
     const stale = [...Object.keys(ENV_NAMES), ...Object.keys(CLIENT_SETTINGS)].filter(
       (name) => !declared.has(name) && !toCome.has(name),

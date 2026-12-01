@@ -15,6 +15,7 @@ import type { FieldTypeName } from "./field-types.ts";
 import type { IntakeSpec } from "./intake.ts";
 import type { JourneySignalSpec } from "./journey-signals.ts";
 import type { AgreeSpec, LocatedSpec } from "./located.ts";
+import type { MeasureSpec } from "./measures.ts";
 import type { MineSpec } from "./mine.ts";
 import type { OccupiesSpec } from "./occupies.ts";
 import type { RecurringScheduleSpec } from "./recurring.ts";
@@ -150,7 +151,8 @@ export type FieldSpec =
         | "email"
         | "phone"
         | "url"
-        | "timezone";
+        | "timezone"
+        | "country";
     })
   | (FieldBase &
       NumberBounds & {
@@ -291,6 +293,15 @@ export interface ObjectSpec {
    * `["organisation"]` posts a deal's stage moves on its organisation's timeline too.
    */
   timelineLinks?: readonly string[];
+  /**
+   * Fields whose values are live topics (ADR 1030): a relation (one record) or user field of this
+   * object. After every commit the host tells whoever read a record by one of these values that
+   * something changed, never what (`programs.session` declares `["person"]`: a change to a
+   * person's session reaches whoever read that person's sessions). A read tool declaring
+   * `live: true` names the topics it read with `ctx.live.watch`. Only a shipped pack and an org's
+   * own extension may declare it.
+   */
+  live?: readonly string[];
   /** A pipeline-like stage behaviour (see StagesSpec). */
   stages?: StagesSpec;
   /** A limited number of places, never given out twice (see CapacitySpec, ADR 0430). */
@@ -515,6 +526,14 @@ export interface ByHandSpec {
    * is `{ source: "staff" }`. Never a field the form asks or one a person cannot set.
    */
   set?: Readonly<Record<string, string | number | boolean>>;
+  /**
+   * A record made by one of this extension's tools, not by `record.create` (ADR 1052): the form
+   * asks its fields with their widgets and calls the tool, whose rules then hold (an appointment
+   * spends what the client holds). `input` maps each field asked to the tool's input
+   * (`{ service: "serviceId" }`), and `made` names the output holding the new record's id. An
+   * output with `result: "refused"` shows its `message`; `warnings` show as they are.
+   */
+  tool?: { name: string; input: Readonly<Record<string, string>>; made: string };
 }
 
 /** Stage types every stage object distinguishes. */
@@ -757,6 +776,17 @@ export interface ExtensionContext {
   routineMail: RoutineMailModule;
   /** Who started this tool, from the host (ADR 0436). Absent in automations. */
   caller?: StartedBy;
+  /**
+   * Live topics (ADR 1030): in a tool declaring `live: true`, `watch` names what its answer read,
+   * a field the object declares in `live` and its value (`watch("programs.session", "person",
+   * personId)`). Anywhere else the host refuses the call's answer.
+   */
+  live: LiveModule;
+}
+
+/** `ctx.live` (ADR 1030). */
+export interface LiveModule {
+  watch(object: string, field: string, value: string): void;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -854,6 +884,13 @@ export interface ToolSpec<In extends z.ZodType = z.ZodType, Out extends z.ZodTyp
    * reply an HTTP retry replays. It only hides more, so any extension may declare it.
    */
   redactResult?: readonly string[];
+  /**
+   * A read whose answer may go stale while it is on someone's screen (ADR 1030): its handler names
+   * what it read with `ctx.live.watch(object, field, value)` (a field the object declares in
+   * `live`), and the host answers with a short-lived ticket an app sends to its live socket, which
+   * then says "changed" when a commit touches one of those. Risk `read` only.
+   */
+  live?: true;
   handler(input: z.output<In>, ctx: ExtensionContext): Promise<z.input<Out>> | z.input<Out>;
 }
 
@@ -1321,6 +1358,12 @@ export interface ExtensionSpec {
    * extensions may declare them.
    */
   journeySignals?: Record<string, JourneySignalSpec>;
+  /**
+   * Measures (stage 82, ADR 1020): figures about a Person a business's rules are built from, each
+   * one of six shapes over what the host keeps (`daysSince`, `countIn`, `usualRate`, `state`,
+   * `figure`, `answer`), never SQL. Only shipped extensions may declare them.
+   */
+  measures?: Record<string, MeasureSpec>;
   /**
    * What each grantable permission gives, in plain words, shown to the admin who ticks it
    * (`{ "bookings:desk": "Works the front desk: ..." }`). Absent: the tools it opens are listed.

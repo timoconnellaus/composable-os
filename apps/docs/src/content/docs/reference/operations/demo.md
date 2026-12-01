@@ -1,0 +1,107 @@
+---
+title: "demo.* operations"
+description: "The core operations named demo.*"
+sidebar:
+  label: "demo"
+editUrl: false
+---
+
+## demo.clear
+
+Remove a demo dataset: every record it made (and nothing else), newest first, through the host's own deletes, a part at a time; call again until it says none. Human admins only.
+
+|  |  |
+| --- | --- |
+| Permission | `settings:manage` |
+| Risk | `destructive` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `dataset` | string | yes | pattern `^[a-z][a-z0-9-]{0,39}$` | The dataset (`gym`) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `dataset` | string | yes |   |   |
+| `label` | string | yes |   |   |
+| `summary` | string | yes |   |   |
+| `state` | `"none"`, `"loading"`, `"loaded"` | yes |   |   |
+| `done` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `total` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `records` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `error` | string or null | yes |   |   |
+| `gaps` | array of string | yes |   |   |
+| `failed` | array of string | yes |   |   |
+
+## demo.status
+
+The demo datasets this host can load (the demo gym) and how far each has got: none, loading (steps done of the total) or loaded, with how many records it made. Also whether this client may load one: never on a live client, and only with confirm on a client that already holds more than a handful of people. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `settings:manage` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `datasets` | array of object | yes |   |   |
+| `datasets[].dataset` | string | yes |   |   |
+| `datasets[].label` | string | yes |   |   |
+| `datasets[].summary` | string | yes |   |   |
+| `datasets[].state` | `"none"`, `"loading"`, `"loaded"` | yes |   |   |
+| `datasets[].done` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `datasets[].total` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `datasets[].records` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `datasets[].error` | string or null | yes |   |   |
+| `datasets[].gaps` | array of string | yes |   |   |
+| `refused` | `"live"` or null | yes |   |   |
+| `people` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `busyAt` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+
+## demo.step
+
+Load a demo dataset (the demo gym) a part at a time: runs its next steps through the host's own operations, as you, for up to about 15 seconds, and says how far it has got; call again until it says loaded. Every record it makes is kept so Clear removes exactly those. Refused on a live client, and on a client already holding more than a handful of people unless confirm. Human admins only.
+
+|  |  |
+| --- | --- |
+| Permission | `settings:manage` |
+| Risk | `bulk-write` |
+| Audiences | `staff` |
+| Actors | `human` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `dataset` | string | yes | pattern `^[a-z][a-z0-9-]{0,39}$` | The dataset (`gym`) |
+| `confirm` | boolean |   | default `false` | This client already holds people: load the demo beside them anyway |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `dataset` | string | yes |   |   |
+| `label` | string | yes |   |   |
+| `summary` | string | yes |   |   |
+| `state` | `"none"`, `"loading"`, `"loaded"` | yes |   |   |
+| `done` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `total` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `records` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `error` | string or null | yes |   |   |
+| `gaps` | array of string | yes |   |   |

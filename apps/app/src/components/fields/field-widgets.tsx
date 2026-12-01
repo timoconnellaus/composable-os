@@ -3,14 +3,30 @@
 // `format` (a clock time, a weekday, an order). Nothing of the machinery shows (U14): a formula
 // shows its value only, a document its summary in words, never its JSON. Selects and
 // multi-selects use the option pickers (option-picker.tsx): all options when few, a search when
-// many, and an admin's "Add" (U4, U5).
+// many, and an admin's "Add" (U4, U5). A value with a known set is picked, never typed (ADR 0023,
+// amended 2026-12-01): a time zone and a country by searching their names, the business's first;
+// a state from its country's list; a postcode typed, checked against its country's format.
 
 import { formatMajor } from "@composable-os/client";
-import { FIELD_TYPE_REGISTRY, reasonWords } from "@composable-os/core/client";
+import {
+  COUNTRY_CODES,
+  FIELD_TYPE_REGISTRY,
+  postcodeProblem,
+  postcodeRuleOf,
+  REGION_NAMES,
+  reasonWords,
+  regionNamesOf,
+} from "@composable-os/core/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
 import { FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
+import {
+  CountryPicker,
+  PostcodeInput,
+  RegionInput,
+  TimeZonePicker,
+} from "@composable-os/ui/components/place-inputs";
 import {
   Select,
   SelectContent,
@@ -19,10 +35,12 @@ import {
   SelectValue,
 } from "@composable-os/ui/components/select";
 import { Textarea } from "@composable-os/ui/components/textarea";
+import { countryName } from "@composable-os/ui/lib/places";
 import { useRouteContext } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { HrefLink } from "#/components/href-link";
 import { RecordPicker } from "#/components/record-picker";
+import { useBusinessPlace } from "#/lib/business-place";
 import {
   documentSummary,
   END_OF_DAY,
@@ -297,6 +315,9 @@ export function FieldDisplay({
       return <UserName id={String(value)} {...(kept ? { kept } : {})} />;
     case "checklist":
       return <ChecklistName id={String(value)} />;
+    case "country":
+      // Its name; a value typed before the field had a list, as it was typed.
+      return <>{/^[A-Z]{2}$/.test(String(value)) ? countryName(String(value)) : String(value)}</>;
     case "email":
       return (
         <a href={`mailto:${String(value)}`} className="hover:underline">
@@ -358,6 +379,8 @@ export function FieldDisplay({
       }
       // A reason code the host wrote (`no_uses_left`): in words.
       if (formatOf(field) === "reason") return <>{reasonWords(String(value))}</>;
+      // A state or region by its code (`NSW`): its name where its country's list is known.
+      if (formatOf(field) === "region") return <RegionName code={String(value)} />;
       // An order's id (an order has no name of its own): a link to the order, never the id.
       if (formatOf(field) === "order") {
         return (
@@ -368,6 +391,16 @@ export function FieldDisplay({
       }
       return <>{String(value)}</>;
   }
+}
+
+/** A region's name (`New South Wales` for `NSW`), from whichever country's list holds the code. */
+function RegionName({ code }: { code: string }) {
+  const { likelyCountry } = useBusinessPlace();
+  const lists = Object.entries(REGION_NAMES);
+  const named =
+    (likelyCountry ? REGION_NAMES[likelyCountry]?.[code] : undefined) ??
+    lists.map(([, names]) => names[code]).find(Boolean);
+  return <>{named ?? code}</>;
 }
 
 /** A formula's value in its result type. Never editable; its expression never shows (U14). */
@@ -667,6 +700,7 @@ export function FieldEditor({
   onChange,
   id,
   object,
+  values,
   where,
   only,
 }: {
@@ -675,6 +709,8 @@ export function FieldEditor({
   onChange: (value: unknown) => void;
   id?: string;
   object?: string;
+  /** The rest of the form's values: a state or postcode reads its country from them. */
+  values?: Record<string, unknown>;
   /** A relation's choices narrowed by other values of the form (ADR 1050). */
   where?: Record<string, unknown> | undefined;
   /** A select's only values offered (the states a record may move to, ADR 1050). */
@@ -684,7 +720,42 @@ export function FieldEditor({
   const text = (v: string) => onChange(v === "" ? null : v);
   // A record's id is chosen by the host or a pack's screen, never typed: shown by its name.
   if (formatOf(field) === "record") return <FieldDisplay field={field} value={value} />;
+  const format = formatOf(field);
+  if (kind === "text" && (format === "region" || format === "postcode")) {
+    const countryField = field.options?.countryField as string | undefined;
+    const raw = countryField ? values?.[countryField] : undefined;
+    return (
+      <PlaceTextEditor
+        id={id}
+        format={format}
+        label={field.label}
+        country={typeof raw === "string" && raw ? raw : null}
+        value={typeof value === "string" ? value : null}
+        onChange={onChange}
+      />
+    );
+  }
   switch (kind) {
+    case "timezone":
+      return (
+        <ZoneEditor
+          id={id}
+          label={field.label}
+          required={field.required === true}
+          value={value}
+          onChange={onChange}
+        />
+      );
+    case "country":
+      return (
+        <CountryEditor
+          id={id}
+          label={field.label}
+          required={field.required === true}
+          value={value}
+          onChange={onChange}
+        />
+      );
     case null:
     case "formula":
       return <FieldDisplay field={field} value={value} />;
@@ -829,4 +900,104 @@ export function FieldEditor({
         <Input id={id} value={(value as string) ?? ""} onChange={(e) => text(e.target.value)} />
       );
   }
+}
+
+/** A time zone, picked by its place or country; empty means the business's (ADR 0460). */
+function ZoneEditor({
+  id,
+  label,
+  required,
+  value,
+  onChange,
+}: {
+  id?: string | undefined;
+  label: string;
+  required: boolean;
+  value: unknown;
+  onChange: (value: unknown) => void;
+}) {
+  const { zone } = useBusinessPlace();
+  return (
+    <TimeZonePicker
+      id={id}
+      label={label}
+      value={typeof value === "string" ? value : null}
+      onValueChange={onChange}
+      businessZone={zone}
+      allowEmpty={!required}
+    />
+  );
+}
+
+/** A country, picked by its name; an empty one on a new record is the business's when set. */
+function CountryEditor({
+  id,
+  label,
+  required,
+  value,
+  onChange,
+}: {
+  id?: string | undefined;
+  label: string;
+  required: boolean;
+  value: unknown;
+  onChange: (value: unknown) => void;
+}) {
+  const { country, likelyCountry } = useBusinessPlace();
+  return (
+    <CountryPicker
+      id={id}
+      label={label}
+      countries={COUNTRY_CODES}
+      value={typeof value === "string" ? value : null}
+      onValueChange={onChange}
+      businessCountry={likelyCountry}
+      allowEmpty={!required}
+      emptyLabel={country ? `Same as the business: ${countryName(country)}` : "None"}
+    />
+  );
+}
+
+/** A state or a postcode of the country beside it, checked as the host checks it. */
+function PlaceTextEditor({
+  id,
+  format,
+  label,
+  country: picked,
+  value,
+  onChange,
+}: {
+  id?: string | undefined;
+  format: "region" | "postcode";
+  label: string;
+  country: string | null;
+  value: string | null;
+  onChange: (value: unknown) => void;
+}) {
+  // No country yet (a new record): the business's, which the host fills in on create.
+  const business = useBusinessPlace().country;
+  const country = picked ?? business;
+  if (format === "region") {
+    return (
+      <RegionInput
+        id={id}
+        label={label}
+        country={country}
+        regions={regionNamesOf(country)}
+        value={value}
+        onValueChange={onChange}
+      />
+    );
+  }
+  const rule = postcodeRuleOf(country);
+  return (
+    <PostcodeInput
+      id={id}
+      value={value}
+      onValueChange={onChange}
+      digits={rule?.digits ?? false}
+      example={rule?.example}
+      problem={value ? postcodeProblem(country, value) : null}
+    />
+  );
 }

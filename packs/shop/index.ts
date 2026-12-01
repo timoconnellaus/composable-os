@@ -23,13 +23,17 @@
 //   - the public reads published items, and the active variants of published items, and the
 //     delivery options (`public`, ADRs 0438, 0442, 0689); a buyer reads their own shipments
 //     (`customer`, ADR 0402). Cost price, supplier, SKU, barcode, reorder levels and the counts
-//     stay staff-only: outsiders are told stock only as `stock.get` and `order.quote` allow;
+//     stay staff-only: outsiders are told stock only as `stock.get` and `order.quote` allow. A
+//     shop page reads them through two tools open to customers and the public (stage 84 step 1,
+//     ADR 1042): `itemsOnSale` (items sold online, laid out by shape.ts) and `deliveryOptions`;
 //   - prices, postage, the countries an option posts to and whether it is on are a person's to
 //     change: an AI's or an automation's write of them waits for a person (`personApproves`).
 // The tools in tools.ts compose the host's operations and hold no rule of their own.
 import { defineExtension } from "@composable-os/sdk";
 import { shopDashboards } from "./dashboards.ts";
 import {
+  deliveryOptions,
+  itemsOnSale,
   markCollected,
   markPacked,
   markReady,
@@ -70,8 +74,10 @@ export default defineExtension({
   permissions: {
     // person.get (read person): the buyer's name on a shipment, for the staff list of what to
     // send. query.sql: the stock levels and the dashboard's lists over the rec_* views.
+    // public.list and stock.get: a shop page's items, variants and delivery options, and what a
+    // buyer is told of stock (stage 84 step 1), as the public reads them.
     read: ["person"],
-    operations: ["query.sql"],
+    operations: ["query.sql", "public.list", "stock.get"],
     modules: ["ops"],
   },
   // A supplier is an Organisation with the Shop's fields (no second address book). Purchase
@@ -608,5 +614,15 @@ export default defineExtension({
       "Shop orders: see what is to pack, send or hand over, and mark it packed, sent, ready or " +
       "collected.",
   },
-  tools: { stockLevels, shipmentsToSend, markPacked, markSent, markReady, markCollected },
+  tools: {
+    stockLevels,
+    shipmentsToSend,
+    markPacked,
+    markSent,
+    markReady,
+    markCollected,
+    // Open to customers and the public (stage 84 step 1, ADR 1042): what a shop page reads.
+    itemsOnSale,
+    deliveryOptions,
+  },
 });

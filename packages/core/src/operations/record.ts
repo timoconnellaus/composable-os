@@ -47,6 +47,13 @@ import {
 import { FIELD_TYPE_REGISTRY, formulaFromStorage } from "../fields/field-types.ts";
 import { getObject, isCoreObject, listObjects } from "../fields/index.ts";
 import { mediaObject } from "../fields/media.ts";
+import {
+  countryCodeOf,
+  isCountryCode,
+  postcodeProblem,
+  regionCodeOf,
+  regionProblem,
+} from "../fields/places.ts";
 import type { FieldDefinition, ObjectDefinition } from "../fields/types.ts";
 import { newId } from "../ids.ts";
 import {
@@ -103,6 +110,7 @@ import {
   setRecurringWriter,
 } from "../recurring/index.ts";
 import { type ChangeMarks, CREATED, type MarkSource } from "../routine-mail/marks.ts";
+import { loadGeneralSettings } from "../settings.ts";
 import { hostRoomFor } from "../staffing/free.ts";
 import {
   assertFollowerRoom,
@@ -815,7 +823,12 @@ export async function createRecord(
       object,
       // A code word is kept folded, long enough and one of its kind (ADR 0940); a folded unique
       // rule's text is trimmed and upper case (ADR 0864).
-      await foldCodeWords(ctx, object, null, foldUniqueValues(object, withDefaults)),
+      await foldCodeWords(
+        ctx,
+        object,
+        null,
+        foldUniqueValues(object, foldPlaceValues(object, withDefaults, {})),
+      ),
       "create",
       options,
     ),
@@ -823,6 +836,7 @@ export async function createRecord(
   // At most so many shifts follow one record's times (ADR 0751), counted when one is made.
   await assertFollowerRoom(ctx, object, null, valuesOf(prepared));
   assertOneOf(object, valuesOf(prepared));
+  assertPlaceValues(object, valuesOf(prepared), new Set(Object.keys(valuesOf(prepared))));
   assertRuleValues(object, valuesOf(prepared));
   // A form's questions, with its anonymous flag and destination (ADR 0720).
   assertFormQuestions(object, valuesOf(prepared));
@@ -1036,10 +1050,14 @@ async function applyDefaults(
 ): Promise<Record<string, unknown>> {
   // A located record given no location is at the only open one; its empty zone is its
   // location's (ADR 0911).
-  const named = await withZoneDefaults(
+  const named = await withCountryDefaults(
     ctx,
     object,
-    await withLocationDefault(ctx, object, await withDefaultTitle(ctx, object, values)),
+    await withZoneDefaults(
+      ctx,
+      object,
+      await withLocationDefault(ctx, object, await withDefaultTitle(ctx, object, values)),
+    ),
   );
   const fields = object.fields.filter(
     (f) =>
@@ -1086,6 +1104,100 @@ async function withZoneDefaults(
   if (!empty.length) return values;
   const timezone = await defaultZoneOf(ctx, object, values);
   return { ...values, ...Object.fromEntries(empty.map((f) => [f.name, timezone])) };
+}
+
+/**
+ * A `country` field left empty on a new record, with no default of its own, is the business's
+ * country (Settings → General, `country`; ADR 0023, amended 2026-12-01), when one is set: an event
+ * made by a gym in Australia is taxed in Australia until someone says it is held elsewhere.
+ */
+async function withCountryDefaults(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  values: Record<string, unknown>,
+): Promise<Record<string, unknown>> {
+  const empty = object.fields.filter(
+    (f) =>
+      f.fieldType === "country" &&
+      f.options?.default === undefined &&
+      !f.options?.defaultSetting &&
+      (values[f.name] === undefined || values[f.name] === null || values[f.name] === ""),
+  );
+  if (!empty.length) return values;
+  const { country } = await loadGeneralSettings(ctx.db);
+  if (!country) return values;
+  return { ...values, ...Object.fromEntries(empty.map((f) => [f.name, country])) };
+}
+
+/**
+ * A country or a region written by its name, or in another case, as its code (ADR 0023, note of
+ * 2026-12-01): "Australia" or "au" in a `country` field is `AU`, and "New South Wales" or "nsw"
+ * in a `region` of an Australian place is `NSW`, so an import, the API or the assistant writing
+ * names is understood. What names nothing is left as written, for the checks to refuse. A region
+ * from before the lists (a name) is folded too when its country is written.
+ */
+function foldPlaceValues(
+  object: ObjectDefinition,
+  values: Record<string, unknown>,
+  before: Record<string, unknown>,
+): Record<string, unknown> {
+  let out = values;
+  const set = (name: string, value: string) => {
+    if (out === values) out = { ...values };
+    out[name] = value;
+  };
+  for (const field of object.fields) {
+    const value = out[field.name];
+    if (field.fieldType !== "country" || typeof value !== "string" || isCountryCode(value)) {
+      continue;
+    }
+    const code = countryCodeOf(value);
+    if (code) set(field.name, code);
+  }
+  for (const field of object.fields) {
+    const countryField = field.options?.countryField;
+    if (field.options?.format !== "region" || !countryField) continue;
+    const written = Object.hasOwn(out, field.name);
+    if (!written && !Object.hasOwn(out, countryField)) continue;
+    const value = written ? out[field.name] : before[field.name];
+    const country = Object.hasOwn(out, countryField) ? out[countryField] : before[countryField];
+    if (typeof value !== "string" || typeof country !== "string") continue;
+    const code = regionCodeOf(country, value);
+    if (code && code !== value) set(field.name, code);
+  }
+  return out;
+}
+
+/**
+ * A region or a postcode (formats `region`, `postcode`; ADR 0023, amended 2026-12-01) fits the
+ * country its `countryField` holds: a region one of the country's where its list is known, a
+ * postcode the country's format where that is known. Checked when either is written, so a value
+ * from before the check stays until someone changes it or its country.
+ */
+function assertPlaceValues(
+  object: ObjectDefinition,
+  values: Record<string, unknown>,
+  written: ReadonlySet<string>,
+): void {
+  for (const field of object.fields) {
+    const format = field.options?.format;
+    const countryField = field.options?.countryField;
+    if ((format !== "region" && format !== "postcode") || !countryField) continue;
+    if (!written.has(field.name) && !written.has(countryField)) continue;
+    const value = values[field.name];
+    const country = values[countryField];
+    if (typeof value !== "string" || typeof country !== "string" || !isCountryCode(country)) {
+      continue;
+    }
+    const problem =
+      format === "region" ? regionProblem(country, value) : postcodeProblem(country, value);
+    if (problem) {
+      throw new ValidationError(`${field.label}: ${problem}`, {
+        field: field.name,
+        reason: format === "region" ? "region_of_country" : "postcode_format",
+      });
+    }
+  }
 }
 
 /** `titleDefault` (ADR 0246): a record left untitled is named after its first filled relation. */
@@ -1258,7 +1370,12 @@ export async function updateRecord(
     object,
     // A code word is kept folded, long enough and one of its kind (ADR 0940); a folded unique
     // rule's text is trimmed and upper case (ADR 0864).
-    await foldCodeWords(ctx, object, id, foldUniqueValues(object, asked)),
+    await foldCodeWords(
+      ctx,
+      object,
+      id,
+      foldUniqueValues(object, foldPlaceValues(object, asked, before.values)),
+    ),
     "update",
     options,
   );
@@ -1277,6 +1394,11 @@ export async function updateRecord(
     await assertFollowerRoom(ctx, object, id, valuesOf(prepared));
   }
   assertRuleValues(object, { ...before.values, ...valuesOf(prepared) });
+  assertPlaceValues(
+    object,
+    { ...before.values, ...valuesOf(prepared) },
+    new Set(prepared.map((p) => p.field.name)),
+  );
   assertFormQuestions(object, { ...before.values, ...valuesOf(prepared) });
   await assertSlugsFree(ctx, object, id, valuesOf(prepared));
   assertChoiceRequirements(object, prepared, {
@@ -2253,6 +2375,17 @@ export const objectInfoSchema = z.object({
       narrow: z.record(z.string(), z.record(z.string(), z.string())),
       /** Values the form writes without asking (an enrolment given by hand: source staff). */
       set: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
+      /**
+       * Made by a tool, not record.create (ADR 1052): the operation to call, each field's input
+       * name, and the output holding the new record's id. Null: record.create.
+       */
+      tool: z
+        .object({
+          operation: z.string(),
+          input: z.record(z.string(), z.string()),
+          made: z.string(),
+        })
+        .nullable(),
     })
     .nullable(),
 });
@@ -2305,6 +2438,14 @@ export function objectInfo(object: ObjectDefinition): ObjectInfo {
             Object.entries(object.byHand.narrow ?? {}).map(([k, v]) => [k, { ...v }]),
           ),
           set: { ...(object.byHand.set ?? {}) },
+          tool:
+            object.byHand.tool && object.extension
+              ? {
+                  operation: `x.${object.extension}.${object.byHand.tool.name}`,
+                  input: { ...object.byHand.tool.input },
+                  made: object.byHand.tool.made,
+                }
+              : null,
         }
       : null,
     fields: object.fields.map((f) => ({

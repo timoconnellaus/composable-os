@@ -14,14 +14,15 @@ import {
 } from "@composable-os/ui/components/card";
 import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
+import { TimeZonePicker } from "@composable-os/ui/components/place-inputs";
 import { useQueryClient } from "@tanstack/react-query";
 import { PencilIcon } from "lucide-react";
-import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useBusinessPlace } from "#/lib/business-place";
 import { useHotkey } from "#/lib/hotkeys";
 import { patchRecord, plainPatch } from "#/lib/optimistic";
 import { errorMessage, useOpMutation } from "#/lib/query";
-import { supportedTimeZones } from "#/lib/time-zones";
 import { useUserLabel } from "#/lib/users-adapter";
 import { RowList, TagInput } from "../fields.tsx";
 import { Markdown, MarkdownEditor } from "../markdown.tsx";
@@ -133,7 +134,7 @@ function DetailsView({ person }: { person: Person }) {
         )}
       </Item>
       <Item label="Location">{person.location ?? <Empty />}</Item>
-      <Item label="Timezone">
+      <Item label="Time zone">
         {person.timezone ? (
           <>
             {person.timezone}
@@ -200,7 +201,7 @@ function DetailsForm({
   const [error, setError] = useState<string | null>(retry?.error ?? null);
   const client = useQueryClient();
   const update = useOpMutation("person.update");
-  const zones = useMemo(() => supportedTimeZones(), []);
+  const { zone: businessZone } = useBusinessPlace();
   const formRef = useRef<HTMLFormElement>(null);
   const set = <K extends keyof PersonDraft>(key: K, value: PersonDraft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
@@ -358,19 +359,17 @@ function DetailsForm({
           />
         </Field>
         <Field className="grid gap-1.5">
-          <FieldLabel htmlFor="edit-timezone">Timezone</FieldLabel>
-          <Input
+          <FieldLabel htmlFor="edit-timezone">Time zone</FieldLabel>
+          {/* Picked, never typed (ADR 0023, amended 2026-12-01): one typed before is shown with
+              a line asking for the zone it is in. Empty: not known. */}
+          <TimeZonePicker
             id="edit-timezone"
-            list="edit-timezone-options"
-            value={draft.timezone}
-            placeholder="Australia/Sydney"
-            onChange={(e) => set("timezone", e.target.value)}
+            value={draft.timezone || null}
+            onValueChange={(zone) => set("timezone", zone ?? "")}
+            businessZone={businessZone}
+            allowEmpty
+            emptyLabel="Not known"
           />
-          <datalist id="edit-timezone-options">
-            {zones.map((zone) => (
-              <option key={zone} value={zone} />
-            ))}
-          </datalist>
         </Field>
       </div>
 

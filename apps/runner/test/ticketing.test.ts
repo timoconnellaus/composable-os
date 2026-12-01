@@ -1594,6 +1594,7 @@ describe("the door role (criterion 6b, ADR 0436)", () => {
 
 describe("tax at checkout on tickets (stage 42 criteria 12a, 12b and 12c)", () => {
   const ADMISSION = "txcd_50010001";
+  // The region by its name, as an import or the assistant writes it: kept as its code, OTA.
   const NZ_PLACE = { taxCountry: "NZ", taxRegion: "Otago", taxPostcode: "9300" };
 
   /** Pays on the fake provider's page from `country`, the billing address Stripe requires. */
@@ -1688,7 +1689,7 @@ describe("tax at checkout on tickets (stage 42 criteria 12a, 12b and 12c)", () =
     )
       .bind(order.id)
       .first<{ tax_lines: string }>();
-    const place = { country: "NZ", region: "Otago", postcode: "9300" };
+    const place = { country: "NZ", region: "OTA", postcode: "9300" };
     expect(JSON.parse(sent?.tax_lines ?? "null")).toEqual([
       expect.objectContaining({ amount: 9000, taxCode: ADMISSION, place }),
       expect.objectContaining({ amount: 12000, taxCode: ADMISSION, place }),
