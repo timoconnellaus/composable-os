@@ -114,3 +114,17 @@ credential that rotates, detects clones and lapses, held by a device that reads 
   design guide are HTML. A sandbox keeps them safe without rewriting them.
 - **EAS for iOS builds:** a hosted build service with its own credentials store. The template's
   `prebuild` and `xcodebuild` path (stage 63) keeps signing in the repository's CI.
+
+## Note, 2026-12-01: assigning to any client, and a chat is between people
+- **Decision 6, assigning.** The owner later the same day: any coach may assign a program to any
+  client ("yes"). "Assigning a program stays limited to the people a coach looks after" no longer
+  holds; "My clients" stays the people a coach looks after, a convenience list and not a limit.
+  See ADR 1001's note of this date and stage 83's decision 12.
+- **Chat.** The Consequences' "a private chat between a client and their coach" is replaced. Asked
+  which coach a client with two coaches chats with, the owner answered: "one chat each. I don't
+  think we inherently 'have a chat with a coach'. It's chats with people - some of or one whom
+  happens to be the coach". A chat is between people: a client has the business's chat and a
+  private chat with each staff member they talk to. A new coach is a different person, so a
+  different chat, and nothing closes. Its design is
+  [ADR 1070](1070-a-chat-is-between-people.md) and [stage 85](../stages/85-chat-between-people.md),
+  proposed.
