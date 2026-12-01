@@ -105,7 +105,7 @@ export function defineHost(definition: HostDefinition): HostDefinition {
  * names `clientNames` gives (`<id>-app`, `<id>-runner`, `<id>-gatekeeper-…`, the `<id>` database,
  * `<id>-…` resources, unless `names` overrides them), applied as deploy-time configuration (the
  * deployment state's name maps, ADR 0193), so the verified release is deployed unchanged; and
- * every surface that shows the product's name shows `label` (COS_PRODUCT_LABEL). A deployment that
+ * every surface that shows the product's name shows `label` (COS_CLIENT_NAME). A deployment that
  * exists keeps its names: nothing deployed is renamed.
  */
 /** A pack role the mobile app's staff sign in with, and the grants its client also types. */
@@ -605,21 +605,35 @@ export function clientNameMaps(
 }
 
 /**
- * The deploy-time variable that holds a client product's label (`cos deploy` sets it on the app
- * and the runner). Every surface that shows the product's name reads it through `productName`.
+ * The variable that holds the client's own name (`cos deploy` sets it on the app and the runner;
+ * on a host of many clients it is the client setting). Every surface that shows the product's
+ * name reads it through `productName`. Renamed by stage 81 step 3 (ADR 1002).
  */
-export const PRODUCT_LABEL_VAR = "COS_PRODUCT_LABEL";
+export const CLIENT_NAME_VAR = "COS_CLIENT_NAME";
+
+/** Its name before stage 81 step 3, still read (and written by `cos deploy`) for one release. */
+export const RENAMED_CLIENT_NAME_VAR = "COS_PRODUCT_LABEL";
+
+/** An environment's client name: `COS_CLIENT_NAME`, else its old name, trimmed; null when unset. */
+export function clientNameOf(env: object): string | null {
+  const vars = env as Record<string, unknown>;
+  for (const name of [CLIENT_NAME_VAR, RENAMED_CLIENT_NAME_VAR]) {
+    const value = vars[name];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return null;
+}
 
 let deployedLabel: string | null = null;
 
-/** Called once per isolate by a Worker's entry, with its COS_PRODUCT_LABEL (unset: none). */
+/** Called once per isolate by a Worker's entry, with its client name (unset: none). */
 export function setProductLabel(value: string | null | undefined): void {
   deployedLabel = typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
 /**
  * On a host of many clients (stage 66 step 9): the label of the client the code now runs for, from
- * its environment's `COS_PRODUCT_LABEL` (its own setting, else the deployment's), or null outside
+ * its environment's `COS_CLIENT_NAME` (its own setting, else the deployment's), or null outside
  * any client's scope. Given once at load by a host Worker that serves many clients.
  */
 let clientLabel: (() => string | null | undefined) | null = null;

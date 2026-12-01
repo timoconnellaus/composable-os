@@ -4,6 +4,7 @@
 // lands where it suggests; and the read is two statements whatever is installed.
 import { env } from "cloudflare:workers";
 import { createCrmDb } from "@composable-os/db";
+import { gym } from "@composable-os/products";
 import { defineExtension, screenGateFingerprint, toManifest } from "@composable-os/sdk";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -11,10 +12,10 @@ import {
   coreRegistry,
   invoke,
   loadPackRole,
-  PRESET_VAR,
+  PRODUCT_VAR,
   packRoleReaches,
   setBuiltScreens,
-  setDeployedPreset,
+  setDeployedProduct,
 } from "../src/index.ts";
 import type { MyPlaces } from "../src/operations/places.ts";
 import { context, createUser, db } from "./helpers.ts";
@@ -121,11 +122,11 @@ beforeAll(async () => {
   owner = await createUser("admin");
   await env.DB.prepare("DELETE FROM core_extensions").run();
   for (const id of TWELVE) await install(manifestOf(id));
-  setDeployedPreset({ [PRESET_VAR]: "gym" });
+  setDeployedProduct({ [PRODUCT_VAR]: "gym" });
 });
 afterAll(() => {
   setBuiltScreens(null);
-  setDeployedPreset(null);
+  setDeployedProduct(null);
 });
 
 describe("places.mine with the gym preset and the first client's twelve packs", () => {
@@ -320,6 +321,23 @@ describe("places.mine with the gym preset and the first client's twelve packs", 
     }
   });
 
+  it("places an addition where it suggests: the gym with Offers has Discounts in Payments (stage 81 step 3)", async () => {
+    await install(manifestOf("offers"));
+    try {
+      const answer = await placesOf(await account("admin"));
+      // The gym's places are the gym's, in its order: the addition adds and moves nothing.
+      const owner = gym.menu.menus.admin.map(
+        (key) => gym.menu.places.find((p) => p.key === key)?.label,
+      );
+      expect(labels(answer)).toEqual(owner);
+      expect(answer.places.map((p) => p.key)).not.toContain("offers");
+      expect(tabsOf(answer, "payments")).toContain("Discounts");
+      expect(tabsOf(answer, "payments").slice(0, 2)).toEqual(["Orders", "Recurring payments"]);
+    } finally {
+      await env.DB.prepare("DELETE FROM core_extensions WHERE id = 'offers'").run();
+    }
+  });
+
   it("puts an organisation's own extension's list where it suggests", async () => {
     await install(OWN, "runtime");
     try {
@@ -354,10 +372,10 @@ describe("places.mine with the gym preset and the first client's twelve packs", 
 });
 
 describe("places.mine with no preset", () => {
-  afterEach(() => setDeployedPreset({ [PRESET_VAR]: "gym" }));
+  afterEach(() => setDeployedProduct({ [PRODUCT_VAR]: "gym" }));
 
   it("builds the menu from the packs' suggestions, core's pages first and Settings last", async () => {
-    setDeployedPreset({ [PRESET_VAR]: "salon" });
+    setDeployedProduct({ [PRODUCT_VAR]: "salon" });
     const answer = await placesOf(await account("admin"));
     expect(answer.preset).toBeNull();
     const keys = answer.places.map((p) => p.key);

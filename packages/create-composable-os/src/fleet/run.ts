@@ -92,7 +92,7 @@ import {
   firstAdminCommand,
   firstAdminTokenCommand,
   fleetDomainOf,
-  labelSetting,
+  nameSetting,
   type SetupTokenSource,
   settingCommand,
   setupTokenSource,
@@ -131,8 +131,10 @@ export const FLEET_USAGE = `cos fleet: a host of many clients (stage 66, docs/de
                   --stream-token-file <f> --stream-jwk-file <f>]   the operator's Stream account
   cos fleet upgrade --env <e> --keys-file <file> [--version x.y.z] [--model-roles <m>] [--dry-run] [--yes] [--skip-staging]
 cos client: the clients of a host of many clients (each takes --env <live|staging>, default live)
-  cos client add <id> [--tier standard|bespoke] [--repository o/r] [--location oc] [--staff-hostname h]
+  cos client add <id> --product <gym|crm> [--add <pack>]… [--name <name>]
+                 [--tier standard|bespoke] [--repository o/r] [--location oc] [--staff-hostname h]
                  [--desk | --desk-hostname h] [--web-hostname h] [--setting NAME=VALUE]… [--dry-run]
+                 the client runs the product and what it adds; its packs are derived from both
   cos client hostname add|verify|remove <id> <hostname> | hostname list <id>
                  a client's own web domain: added unverified (the DNS records it needs are
                  printed), verified once Cloudflare reports it active, then served by cos-front
@@ -141,15 +143,15 @@ cos client: the clients of a host of many clients (each takes --env <live|stagin
   cos client export <id> [--out <dir>] [--leaving]
   cos client import <id> --from <dir> [--without-secrets] [--staff-hostname h] [--web-hostname h]
                  (no video is re-stamped: one that is not already the client's refuses it)
-                 [--setting COS_PACKS=…] (needed for an export that does not carry its packs)
+                 [--product <id>] (needed for an export made before one carried its product: the
+                 packs it had beyond the product's become its additions)
   cos client remove <id>
   cos client sender add|verify|unverify|remove <id> <domain>
                  a client's sender domains; verify is your confirmation that the domain is
                  onboarded to Email Sending in this account with valid records
   cos client setting list <id> | setting set <id> <NAME> <value> | setting unset <id> <NAME>
-                 a running client's settings: COS_PACKS (only wider), API_ALLOWED_ORIGINS,
-                 NATIVE_REDIRECT_URIS, APPROVAL_EXPIRY_DAYS, COS_PRODUCT_LABEL,
-                 COS_PRESET (gym, crm: the client's menu)
+                 a running client's settings: COS_ADDITIONS (only wider), API_ALLOWED_ORIGINS,
+                 NATIVE_REDIRECT_URIS, APPROVAL_EXPIRY_DAYS, COS_CLIENT_NAME
   cos client first-admin-token --staff-hostname <host>
                  ON YOUR OWN MACHINE, NEVER IN CI (refused there): makes a first admin's setup
                  token, prints the link to send them and the SHA-256 for the next command
@@ -157,7 +159,7 @@ cos client: the clients of a host of many clients (each takes --env <live|stagin
                  who may make the client's first account: only the token's hash is given and kept,
                  nothing printed of it or of the address; --print-link makes one and prints the
                  link, at a terminal only (refused in CI); add takes --admin <email>
-                 --admin-token-sha256 <sha256> and --label <name> too
+                 --admin-token-sha256 <sha256> and --name <name> too
 Every command takes --host <id>: a fleet is installed as the hosted product, --host composable.
 Every command that removes or overwrites asks for the client's id (or --yes); --dry-run changes nothing.
 One command at a time uses the operator's Worker; --take-over takes it from one that was killed.`;
@@ -712,8 +714,9 @@ interface FirstAdminPlan {
 }
 
 /**
- * `cos client add`'s own flags of stage 66 step 9, before anything is written: `--label` as the
- * client's `COS_PRODUCT_LABEL`, `--admin` an address with its token's SHA-256
+ * `cos client add`'s own flags, before anything is written: `--product` (`COS_PRODUCT`) and each
+ * `--add` (`COS_ADDITIONS`; stage 81), `--name` as the client's `COS_CLIENT_NAME` (`--label` read
+ * for one release), `--admin` an address with its token's SHA-256
  * (`--admin-token-sha256`, or `--print-link` at a terminal), and each setting as `cos client
  * setting` checks it (the hostnames it is added with; packs against the release's catalogue).
  */
@@ -723,14 +726,23 @@ function prepareAdd(
   flags: Flags,
   deps: Deps,
 ): FirstAdminPlan | null {
+  const given = (flags.setting as string[] | undefined) ?? [];
+  // The client's own name: --name (--label, its name before stage 81 step 3, still read once).
   const label = str(flags, "label");
   if (label !== undefined) {
-    const setting = labelSetting(label);
-    flags.setting = [
-      ...((flags.setting as string[] | undefined) ?? []),
-      `COS_PRODUCT_LABEL=${setting.COS_PRODUCT_LABEL}`,
-    ];
+    deps.io.err("--label is now --name: --label is still read for this release only.");
   }
+  const name = str(flags, "name") ?? label;
+  if (name !== undefined) {
+    const setting = nameSetting(name, str(flags, "name") !== undefined ? "--name" : "--label");
+    given.push(`COS_CLIENT_NAME=${setting.COS_CLIENT_NAME}`);
+  }
+  // Its product (stage 81, ADR 1002) and what it adds to it.
+  const product = str(flags, "product");
+  if (product !== undefined) given.push(`COS_PRODUCT=${product}`);
+  const adds = (flags.add as string[] | undefined) ?? [];
+  if (adds.length) given.push(`COS_ADDITIONS=${adds.join(",")}`);
+  flags.setting = given;
   const ownHostnames = [
     str(flags, "staff-hostname") ?? `${id}-admin.${ctx.fleet.domain}`,
     ...(str(flags, "web-hostname") ? [str(flags, "web-hostname") as string] : []),
@@ -780,16 +792,20 @@ export async function runClientCommand(argv: string[], deps: Deps): Promise<numb
   while (rest[0] && !rest[0].startsWith("-")) positional.push(rest.shift() as string);
   let flags: Flags;
   try {
-    // --setting may be given more than once.
+    // --setting and --add may be given more than once.
     const settings: string[] = [];
+    const adds: string[] = [];
     const others: string[] = [];
     for (let i = 0; i < rest.length; i++) {
       if (rest[i] === "--setting") settings.push(rest[++i] ?? "");
       else if (rest[i]?.startsWith("--setting=")) settings.push((rest[i] as string).slice(10));
+      else if (rest[i] === "--add") adds.push(rest[++i] ?? "");
+      else if (rest[i]?.startsWith("--add=")) adds.push((rest[i] as string).slice(6));
       else others.push(rest[i] as string);
     }
     ({ flags } = parseArgs(["client", ...others]));
     if (settings.length) flags.setting = settings;
+    if (adds.length) flags.add = adds;
   } catch (error) {
     deps.io.err((error as Error).message);
     return 2;
@@ -863,7 +879,10 @@ export async function runClientCommand(argv: string[], deps: Deps): Promise<numb
             id: positional[0] as string,
             from,
             withoutSecrets: Boolean(flags["without-secrets"]),
-            settings: settingsOf(flags),
+            settings: {
+              ...settingsOf(flags),
+              ...(str(flags, "product") ? { COS_PRODUCT: str(flags, "product") as string } : {}),
+            },
             ...(str(flags, "staff-hostname")
               ? { staffHostname: str(flags, "staff-hostname") as string }
               : {}),

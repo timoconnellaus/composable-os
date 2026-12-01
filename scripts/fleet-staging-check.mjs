@@ -103,10 +103,10 @@ export function owned(name, prefix) {
 }
 
 /**
- * The packs every client of the check is given: a fleet client has exactly the packs it is given,
- * and `cos client add` requires them (review of #553). What `"*"` installed at boot before.
+ * The product every client of the check runs (stage 81 step 3): `cos client add` requires one, and
+ * its packs (Deals, Leads, Lifecycle) are derived from it. Was `COS_PACKS=deals,leads` before.
  */
-export const CLIENT_PACKS = Object.freeze(["--setting", "COS_PACKS=deals,leads"]);
+export const CLIENT_PRODUCT = Object.freeze(["--product", "crm"]);
 
 /** The throwaway product: names only, as a product.ts holds them. */
 export function productDefinition(run, repository = "timoconnellaus/composable-os") {
@@ -1056,7 +1056,7 @@ export async function hostMailUntil(ctx, id, ok) {
 export const PACKS_BOUND_MS = 120_000;
 export const PACKS_POLL_MS = 5000;
 
-/** The pack read the check's clients have (`COS_PACKS=deals,leads`): a list of Deals' deals. */
+/** The pack read the check's clients have (their product, `crm`, has Deals): a list of Deals' deals. */
 const PACK_READ = { name: "record.list", input: { object: "deals.deal" } };
 
 /**
@@ -1213,7 +1213,9 @@ export function exportFacts(dir) {
     // Every row the export's statements hold, by table (`rowUnits`).
     rows,
     files: (manifest.files ?? []).map((f) => `${f.key} ${f.sha256}`).sort(),
-    // The client's COS_PACKS (re-review of #553), absent from an export made before it was carried.
+    // The client's product (stage 81 step 3) and the packs derived from it (re-review of #553),
+    // absent from an export made before each was carried.
+    product: manifest.product,
     packs: manifest.packs,
     problems,
   };
@@ -1450,7 +1452,7 @@ export const FILLED = Object.freeze({
  *   `updated_at` (`automationSyncStatements`, packages/core/src/automations/registry.ts);
  * - `core_audit`: one `extension.install` row, its input naming the pack.
  * No `x_*` table or view changes (its reconcile plan is empty), and its routine-mail notice is
- * deduplicated. A pack may be reinstalled only if it is one of the client's own (`COS_PACKS`:
+ * deduplicated. A pack may be reinstalled only if it is one of the client's own (its product's:
  * no pack is always shipped, `shippedExtensions` lists exactly those).
  */
 export const REINSTALL = Object.freeze({
@@ -1735,9 +1737,9 @@ export function compareExports(a, b) {
     if (!fb.has(f)) problems.push(`file ${f.split(" ")[0]} not imported as it was`);
   for (const f of fb)
     if (!fa.has(f)) problems.push(`file ${f.split(" ")[0]} was not in the export`);
-  if (a.packs !== b.packs) {
+  if (a.product !== b.product) {
     problems.push(
-      `packs: COS_PACKS=${a.packs ?? "(none carried)"}, then ${b.packs ?? "(none carried)"}`,
+      `product: ${a.product ?? "(none carried)"}, then ${b.product ?? "(none carried)"}`,
     );
   }
   // The differences allowed, beside the problems (not one of them).
@@ -1887,7 +1889,7 @@ export function checkSteps() {
             staffEmail(ctx, id),
             "--admin-token-sha256",
             tokens[id].sha256,
-            ...CLIENT_PACKS,
+            ...CLIENT_PRODUCT,
             "--yes",
           ]);
         const first = await add(a);
@@ -2315,9 +2317,11 @@ export function checkSteps() {
         const rows = Object.values(first.counts).reduce((x, y) => x + y, 0);
         if (!Object.keys(first.counts).length || rows === 0)
           problems.push(`${a}'s export counts no rows`);
-        // The packs it was given go with it, and come in with the import (re-review of #553).
-        if (`COS_PACKS=${first.packs}` !== CLIENT_PACKS[1])
-          problems.push(`${a}'s export carries COS_PACKS=${first.packs}, not ${CLIENT_PACKS[1]}`);
+        // The product it runs goes with it, and comes in with the import (stage 81 step 3).
+        if (first.product !== CLIENT_PRODUCT[1])
+          problems.push(
+            `${a}'s export carries the product ${first.product}, not ${CLIENT_PRODUCT[1]}`,
+          );
         if (ctx.upgraded && first.counts[STAGING_MIGRATION.table] !== 1)
           problems.push(`${STAGING_MIGRATION.table} (the upgrade's row) is not in the export`);
         if (ctx.uploaded && !first.files.some((f) => f.endsWith(` ${ctx.uploaded}`)))
@@ -2327,7 +2331,7 @@ export function checkSteps() {
             `the export or the import is not as it should be: ${problems.slice(0, 5).join("; ")}${compared.allowed.length ? `; allowed, the host's own since: ${compared.allowed.join("; ")}` : ""}`,
           );
         const notes = [
-          `${a} exported (${Object.keys(first.counts).length} tables, ${rows} rows, ${first.files.length} files, every hash recomputed from the bytes), imported as ${imported}, exported again: every row of the export in it as it was and nothing else but the host's own writes, the same file hashes and packs (COS_PACKS=${first.packs})${compared.allowed.length ? `; what the host wrote to ${imported} since: ${compared.allowed.join("; ")}` : ""}`,
+          `${a} exported (${Object.keys(first.counts).length} tables, ${rows} rows, ${first.files.length} files, every hash recomputed from the bytes), imported as ${imported}, exported again: every row of the export in it as it was and nothing else but the host's own writes, the same file hashes, product and packs (${first.product}: ${first.packs})${compared.allowed.length ? `; what the host wrote to ${imported} since: ${compared.allowed.join("; ")}` : ""}`,
         ];
         if (!ctx.zoneId) {
           return {
@@ -2352,7 +2356,7 @@ export function checkSteps() {
         });
         let firstEnded = null;
         const first = ctx
-          .cos(["client", "add", late, ...CLIENT_PACKS, "--yes"], {
+          .cos(["client", "add", late, ...CLIENT_PRODUCT, "--yes"], {
             onOutput: (out) => {
               if (/registry: /.test(out)) started();
             },

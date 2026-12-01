@@ -109,14 +109,13 @@ loosen the check to get a build through: place the screen.
 
 ## Choosing one for a client
 
-The setting `COS_PRESET` names a product by its id (`gym`, `crm`; its own setting from stage 81
-step 3); an id the release does not have is refused.
-- **A client on a host of many clients:**
-  - `cos client add <client> --setting COS_PRESET=gym` when it is added;
-  - `cos client setting set <client> COS_PRESET gym` later.
-
-  Each client's menu follows its own setting, never another client's.
-- **A single-client deployment:** its `COS_PRESET` var, else its host's default, `preset` in
+The setting `COS_PRODUCT` names a product by its id (`gym`, `crm`; stage 81 step 3); an id the
+release does not have is refused.
+- **A client on a host of many clients:** `cos client add <client> --product gym` when it is
+  added; a running client changes product only by `cos client product set` (stage 81 step 5).
+  Each client's menu and packs follow its own product, never another client's. A client added
+  before stage 81 reads its old `COS_PRESET` row until it is moved.
+- **A single-client deployment:** its `COS_PRODUCT` var (`COS_PRESET` still read), else its host's default, `preset` in
   `hosts/<id>/host.ts` (`crm` for the CRM).
 - **None set:** the menu is built from the packs' suggestions alone.
 

@@ -10,6 +10,7 @@ import { type ClientId, REGISTRY_MIGRATIONS_TABLE, readRegistry } from "@composa
 import { newHostKeys } from "@composable-os/db/registry-sealing";
 import { listSenderDomains } from "@composable-os/db/registry-senders";
 import { readClient, unfinishedOperation, wasRemoved } from "@composable-os/db/registry-writes";
+import { productById } from "@composable-os/products";
 import { CloudflareClient } from "@composable-os/release";
 import { FakeCloudflare } from "@composable-os/release/testing";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -47,7 +48,7 @@ import type { Io } from "../src/io.ts";
 
 /** `cos client add`, with the packs every client must be given (review of #553). */
 const addClient = (c: FleetContext, input: Parameters<typeof addClientCommand>[1]) =>
-  addClientCommand(c, { ...input, settings: { COS_PACKS: "ticketing", ...input.settings } });
+  addClientCommand(c, { ...input, settings: { COS_PRODUCT: "crm", ...input.settings } });
 
 const migrations = (n: number): Migration[] =>
   Array.from({ length: n }, (_, i) => ({
@@ -2572,82 +2573,106 @@ describe("an export installed in another account (criterion 13)", () => {
   });
 });
 
-describe("a client's packs, checked and carried (re-review of #553)", () => {
-  /** The release's catalogue as its client kit gives it: Programs and Memberships need Bookings. */
+describe("a client's product and additions, checked and carried (stage 81 step 3; re-review of #553)", () => {
+  /** The release's catalogue as its client kit gives it: every pack the gym and the CRM run. */
   const packs = {
-    carried: ["bookings", "content", "courses", "memberships", "programs", "ticketing"],
-    requires: {
-      programs: ["bookings"],
-      memberships: ["bookings"],
-      courses: ["programs", "content"],
-    },
+    carried: [
+      ...new Set([
+        ...(productById("gym")?.packs ?? []),
+        ...(productById("crm")?.packs ?? []),
+        "offers",
+      ]),
+    ],
+    requires: { courses: ["programs", "content"], offers: ["memberships"] },
   };
-  const settingOf = async (client: string) =>
+  const settingOf = async (client: string, name: string) =>
     (
       await registry
-        .prepare("SELECT value FROM registry_settings WHERE client = ? AND name = 'COS_PACKS'")
-        .bind(client)
+        .prepare("SELECT value FROM registry_settings WHERE client = ? AND name = ?")
+        .bind(client, name)
         .first<{ value: string }>()
     )?.value;
 
-  it("refuses a pack the release does not carry, naming those it does, and a list without the packs its packs require", async () => {
+  it("needs a product, refuses an addition the release does not carry, the product has, or that lacks what it requires", async () => {
+    const none = addClientCommand(ctx({ packs }), { id: "gym-a", settings: {} });
+    await expect(none).rejects.toThrow(/--product <id> is required/);
     const typo = addClientCommand(ctx({ packs }), {
       id: "gym-a",
-      settings: { COS_PACKS: "ticketting" },
+      settings: { COS_PRODUCT: "gym", COS_ADDITIONS: "ofers" },
     });
     await expect(typo).rejects.toThrow(
-      /COS_PACKS names ticketting, which this release does not carry \(it carries bookings, content, courses, memberships, programs, ticketing\)/,
+      /COS_ADDITIONS names ofers, which this release does not carry/,
+    );
+    const had = addClientCommand(ctx({ packs }), {
+      id: "gym-a",
+      settings: { COS_PRODUCT: "gym", COS_ADDITIONS: "bookings" },
+    });
+    await expect(had).rejects.toThrow(
+      /COS_ADDITIONS names bookings, which the product already has/,
     );
     const lacking = addClientCommand(ctx({ packs }), {
       id: "gym-a",
-      settings: { COS_PACKS: "courses" },
+      settings: { COS_PRODUCT: "crm", COS_ADDITIONS: "offers" },
     });
-    await expect(lacking).rejects.toThrow(
-      /COS_PACKS lacks programs, bookings, content, which the packs it lists require/,
-    );
+    await expect(lacking).rejects.toThrow(/COS_ADDITIONS lacks memberships/);
+    // A pack list by hand is refused: a client's packs are derived.
+    await expect(
+      addClientCommand(ctx({ packs }), {
+        id: "gym-a",
+        settings: { COS_PRODUCT: "gym", COS_PACKS: "ticketing" },
+      }),
+    ).rejects.toThrow(/COS_PACKS is not set this way/);
     expect(await readClient(registry, id("gym-a"))).toBeNull();
     expect(
       await addClientCommand(ctx({ packs }), {
         id: "gym-a",
-        settings: { COS_PACKS: "bookings,content,courses,programs" },
+        settings: { COS_PRODUCT: "gym", COS_ADDITIONS: "offers" },
       }),
     ).toBe(0);
-    expect(await settingOf("gym-a")).toBe("bookings,content,courses,programs");
+    expect(await settingOf("gym-a", "COS_PRODUCT")).toBe("gym");
+    expect(await settingOf("gym-a", "COS_ADDITIONS")).toBe("offers");
+    expect(await settingOf("gym-a", "COS_PACKS")).toBeUndefined();
   });
 
-  it("goes with an export and comes in with an import; an older export needs them named", async () => {
+  it("goes with an export and comes in with an import; an older export names its product, its other packs becoming additions", async () => {
     await addClientCommand(ctx({ packs }), {
       id: "gym-a",
-      settings: { COS_PACKS: "bookings,programs" },
+      settings: { COS_PRODUCT: "gym", COS_ADDITIONS: "offers" },
     });
     const dir = join(mkdtempSync(join(tmpdir(), "s66s7-")), "export");
     await exportClient(ctx(), { id: "gym-a", out: dir });
     const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
-    expect(manifest.packs).toBe("bookings,programs");
+    expect(manifest.product).toBe("gym");
+    expect(manifest.additions).toBe("offers");
+    expect(manifest.packs).toBe([...(productById("gym")?.packs ?? []), "offers"].join(","));
     expect(await importClient(ctx({ packs }), { id: "gym-b", from: dir })).toBe(0);
-    expect(await settingOf("gym-b")).toBe("bookings,programs");
-    // An import checks them as an add does.
-    const lacking = importClient(ctx({ packs }), {
-      id: "gym-c",
-      from: dir,
-      settings: { COS_PACKS: "programs" },
-    });
-    await expect(lacking).rejects.toThrow(/COS_PACKS lacks bookings/);
-    expect(await readClient(registry, id("gym-c"))).toBeNull();
-    // An export made before exports carried them: refused unless they are named.
-    const { packs: _packs, ...older } = manifest;
+    expect(await settingOf("gym-b", "COS_PRODUCT")).toBe("gym");
+    expect(await settingOf("gym-b", "COS_ADDITIONS")).toBe("offers");
+    // An export made before exports carried a product: its packs. Refused until one is named.
+    const { product: _p, additions: _a, ...older } = manifest;
     writeFileSync(join(dir, "manifest.json"), JSON.stringify(older));
     await expect(importClient(ctx({ packs }), { id: "gym-c", from: dir })).rejects.toThrow(
-      /COS_PACKS=<pack,pack…> is required.*made before an export carried its packs/,
+      /--product <id> is required.*made before an export carried its product/,
     );
+    // A product with a pack the exported client lacked would add it: refused.
+    writeFileSync(
+      join(dir, "manifest.json"),
+      JSON.stringify({ ...older, packs: "bookings,offers,memberships" }),
+    );
+    await expect(
+      importClient(ctx({ packs }), { id: "gym-c", from: dir, settings: { COS_PRODUCT: "gym" } }),
+    ).rejects.toThrow(/the product gym has .*which the exported client did not/);
     expect(await readClient(registry, id("gym-c"))).toBeNull();
+    // Named, the packs beyond the product's become its additions.
+    writeFileSync(join(dir, "manifest.json"), JSON.stringify(older));
     expect(
       await importClient(ctx({ packs }), {
         id: "gym-c",
         from: dir,
-        settings: { COS_PACKS: "ticketing" },
+        settings: { COS_PRODUCT: "gym" },
       }),
     ).toBe(0);
-    expect(await settingOf("gym-c")).toBe("ticketing");
+    expect(await settingOf("gym-c", "COS_PRODUCT")).toBe("gym");
+    expect(await settingOf("gym-c", "COS_ADDITIONS")).toBe("offers");
   });
 });

@@ -32,6 +32,7 @@ import { environmentFor } from "@composable-os/db/client-environment";
 import { CLIENT_OBJECT, refreshOnEachCall } from "@composable-os/db/client-objects";
 import type { ParkingLedger } from "@composable-os/db/client-parking";
 import type { ClientId } from "@composable-os/db/registry";
+import { clientPacks } from "@composable-os/db/registry";
 import {
   setUpTwoClients,
   TWO_CLIENT_LABELS,
@@ -44,6 +45,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { automationHost } from "../src/automations/host.ts";
 import { clientKeyOf, inClientScope } from "../src/client-scope.ts";
 import { RunHost, type RunState } from "../src/executor/host.ts";
+import { listedPacks } from "../src/extensions/shipped-list.ts";
 import Runner, { extensionHost } from "../src/index.ts";
 import { FIXTURE_FILES, FIXTURE_ID, ITEM } from "../test/automation-fixture.ts";
 
@@ -358,8 +360,8 @@ describe("each client's product label (stage 66 step 9)", () => {
   });
 });
 
-describe("each client's preset (stage 79 step 4)", () => {
-  it("is the client's own COS_PRESET in its scope, never the other's nor the product's", async () => {
+describe("each client's product (stage 79 step 4, stage 81 step 3)", () => {
+  it("is the client's own in its scope, never the other's nor the host's: here its old COS_PRESET (a client not yet moved)", async () => {
     const aEnv = await clientEnv(a.id);
     const bEnv = await clientEnv(b.id);
     expect(TWO_CLIENT_PRESETS.a).not.toBe(TWO_CLIENT_PRESETS.b);
@@ -374,5 +376,18 @@ describe("each client's preset (stage 79 step 4)", () => {
       inClientScope(bEnv, async () => currentProduct()?.id),
     ]);
     expect([inA, inB]).toEqual([TWO_CLIENT_PRESETS.a, TWO_CLIENT_PRESETS.b]);
+  });
+});
+
+describe("a client's packs are its product's and its additions (stage 81 step 3)", () => {
+  it("gym-a (gym) and gym-b (gym plus Offers): the same gym packs, and Offers in gym-b's install alone", () => {
+    const gymA = clientPacks("gym", "");
+    const gymB = clientPacks("gym", "offers");
+    if (!gymA || !gymB) throw new Error("the release has the gym product");
+    // What cos-runner installs for each: its environment's COS_PACKS, derived from the two.
+    const installs = (packs: string[]) => listedPacks(packs.join(",")).map((p) => p.id);
+    expect(installs(gymA)).not.toContain("offers");
+    expect(installs(gymB)).toContain("offers");
+    expect(installs(gymB).filter((id) => id !== "offers")).toEqual(installs(gymA));
   });
 });

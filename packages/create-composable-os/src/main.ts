@@ -18,7 +18,12 @@ import {
   RoleLayerError,
 } from "@composable-os/core/ai-roles";
 import { DEFAULT_HOST, hosts } from "@composable-os/hosts";
-import { defineHost, type HostDefinition, PRODUCT_LABEL_VAR } from "@composable-os/product";
+import {
+  CLIENT_NAME_VAR,
+  defineHost,
+  type HostDefinition,
+  RENAMED_CLIENT_NAME_VAR,
+} from "@composable-os/product";
 import {
   apiKillSwitchStore,
   appliedMigrationsViaApi,
@@ -187,8 +192,10 @@ A host of many clients (stage 66; docs/deploying.md "A host of many clients")
                                          uploaded once, smoke checked, resumed; a client whose
                                          migration fails is restored and nothing is uploaded; live
                                          only after staging (--skip-staging, deliberately)
-  cos client add <id> [--env e] [--tier t] [--location oc] [--setting NAME=VALUE]… [--dry-run]
-                                         a client: its registry rows, its database made and
+  cos client add <id> --product <id> [--add <pack>]… [--name n] [--env e] [--tier t]
+                    [--location oc] [--setting NAME=VALUE]… [--dry-run]
+                                         a client running a product, with what it adds: its
+                                         registry rows, its database made and
                                          migrated, its staff hostname attached (a desk one with
                                          --desk; a web one, on its own domain and unverified,
                                          with --web-hostname); no upload
@@ -210,10 +217,9 @@ A host of many clients (stage 66; docs/deploying.md "A host of many clients")
                                          a client's sender domains (added unverified; verify is
                                          your confirmation it is onboarded to Email Sending)
   cos client setting list|set|unset <id> [NAME] [value]
-                                         a running client's settings: COS_PACKS (only wider),
-                                         API_ALLOWED_ORIGINS, NATIVE_REDIRECT_URIS,
-                                         APPROVAL_EXPIRY_DAYS, COS_PRODUCT_LABEL,
-                                         COS_PRESET (gym, crm: the client's menu)
+                                         a running client's settings: COS_ADDITIONS (only
+                                         wider), API_ALLOWED_ORIGINS, NATIVE_REDIRECT_URIS,
+                                         APPROVAL_EXPIRY_DAYS, COS_CLIENT_NAME
   cos client first-admin-token --staff-hostname <host>
                                          on your own machine, never in CI (refused there): a first
                                          admin's setup token, its link to send and its SHA-256
@@ -329,7 +335,11 @@ export function parseArgs(argv: string[]): { command: string; flags: Flags } {
       continue;
     }
     const [given, inline] = arg.slice(2).split(/=(.*)/s, 2) as [string, string | undefined];
-    const renamed = Object.hasOwn(RENAMED_FLAGS, given) ? RENAMED_FLAGS[given] : undefined;
+    // `cos client` names a client's product with --product (stage 81 step 3): not the host there.
+    const renamed =
+      command !== "client" && Object.hasOwn(RENAMED_FLAGS, given)
+        ? RENAMED_FLAGS[given]
+        : undefined;
     if (renamed) renamedSeen.set(flags, [...(renamedSeen.get(flags) ?? []), given]);
     const key = renamed ?? given;
     const takesValue = ![
@@ -1158,8 +1168,12 @@ export async function install(flags: Flags, deps: Deps): Promise<number> {
   // A client product's label (issue #155): every surface that shows the product's name reads it.
   const label = str(flags, "label");
   if (label !== undefined) {
-    for (const worker of varWorkers(manifest, PRODUCT_LABEL_VAR)) {
-      vars[worker] = { ...vars[worker], [PRODUCT_LABEL_VAR]: label };
+    // Under both names for one release (stage 81 step 3): a release before the rename reads only
+    // the old one, and a client repository may pin one.
+    for (const name of [CLIENT_NAME_VAR, RENAMED_CLIENT_NAME_VAR]) {
+      for (const worker of varWorkers(manifest, name)) {
+        vars[worker] = { ...vars[worker], [name]: label };
+      }
     }
   }
   if (aiGateway === false) {

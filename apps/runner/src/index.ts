@@ -41,7 +41,7 @@ import {
   type StartRunInput,
   sendAgreementCopies,
   sendReadyTexts,
-  setDeployedPreset,
+  setDeployedProduct,
   vendorBinding,
   type WorkingCopy,
   type WorkingCopyOptions,
@@ -66,7 +66,7 @@ import {
   servesManyClients,
 } from "@composable-os/db/client-entries";
 import { envNameUse, refuseFakeGatekeeper } from "@composable-os/db/client-environment";
-import { PRODUCT_LABEL_VAR, setProductLabel } from "@composable-os/product";
+import { clientNameOf, setProductLabel } from "@composable-os/product";
 import { dispatchAutomationMessages, runDeferredDue } from "./automations/dispatch.ts";
 import { automationHost } from "./automations/host.ts";
 import { pollIntegrationEvents } from "./automations/integration-events.ts";
@@ -88,11 +88,11 @@ import type { PingResult, RunnerRpc, WorkflowRunStatus } from "./rpc.ts";
 provideRunnerClientScope(workerEnv);
 
 // A client product's label (issue #155), for the notifications and pages the runner sends.
-setProductLabel((workerEnv as unknown as Record<string, string | undefined>)[PRODUCT_LABEL_VAR]);
+setProductLabel(clientNameOf(workerEnv));
 
 // The deployment's preset (stage 79 step 4): a single client's menu; a many-client host reads each
 // client's from its scope instead.
-setDeployedPreset(workerEnv);
+setDeployedProduct(workerEnv);
 
 // A pack the deploy named and this release does not carry is said at boot, in the logs, and by
 // ping (so /api/health is degraded), never dropped in silence (shipped-list.ts).

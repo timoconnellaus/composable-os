@@ -20,7 +20,7 @@ import {
   type Offer,
   type SettingsOffer,
 } from "../places.ts";
-import { currentProduct } from "../preset.ts";
+import { currentProduct } from "../product.ts";
 import { activityList } from "./activity.ts";
 import { agreementCreate, agreementList } from "./agreement.ts";
 import { approvalList } from "./approval.ts";

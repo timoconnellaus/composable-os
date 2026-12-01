@@ -9,7 +9,7 @@ import { type ExtensionManifest, screenGateFingerprint, toManifest } from "@comp
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke, setBuiltScreens } from "../src/index.ts";
 import { groupPageTabs } from "../src/operations/extension-ui.ts";
-import { PRESET_VAR, setDeployedPreset } from "../src/preset.ts";
+import { PRODUCT_VAR, setDeployedProduct } from "../src/product.ts";
 import { reconcile } from "./extension-helpers.ts";
 import { context, createUser } from "./helpers.ts";
 import { releasePackExtensions } from "./release-packs.ts";
@@ -81,11 +81,11 @@ beforeAll(async () => {
 });
 
 afterAll(() => setBuiltScreens(null));
-afterEach(() => setDeployedPreset(null));
+afterEach(() => setDeployedProduct(null));
 
 describe("a member's page in the gym preset, with the first client's twelve packs", () => {
   it("is the six tabs of ADR 1000, in order, each label once (U26)", async () => {
-    setDeployedPreset({ [PRESET_VAR]: "gym" });
+    setDeployedProduct({ [PRODUCT_VAR]: "gym" });
     const tabs = await pageTabs("person");
     expect(labels(tabs)).toEqual([
       "Overview",
@@ -100,7 +100,7 @@ describe("a member's page in the gym preset, with the first client's twelve pack
   });
 
   it("holds every pack's sections in the tab of its question, and memberships once", async () => {
-    setDeployedPreset({ [PRESET_VAR]: "gym" });
+    setDeployedProduct({ [PRODUCT_VAR]: "gym" });
     const tabs = await pageTabs("person");
     expect(sectionsOf(tabs, "Overview")).toEqual(["summary", "memberships.holdings", "attention"]);
     expect(sectionsOf(tabs, "Bookings")).toEqual([
@@ -131,7 +131,7 @@ describe("a member's page in the gym preset, with the first client's twelve pack
   });
 
   it("leaves out an uninstalled pack's sections, and a tab left with none", async () => {
-    setDeployedPreset({ [PRESET_VAR]: "gym" });
+    setDeployedProduct({ [PRODUCT_VAR]: "gym" });
     await setStatus("shop", "disabled");
     await setStatus("memberships", "disabled");
     try {
@@ -155,7 +155,7 @@ describe("a member's page in the gym preset, with the first client's twelve pack
   });
 
   it("leaves out a record screen the caller may not open, and keeps the lists they may read", async () => {
-    setDeployedPreset({ [PRESET_VAR]: "gym" });
+    setDeployedProduct({ [PRODUCT_VAR]: "gym" });
     const tabs = await pageTabs("person", viewer);
     expect(sectionsOf(tabs, "Overview")).not.toContain("memberships.holdings");
     expect(sectionsOf(tabs, "Training")).not.toContain("programs.client");
@@ -163,14 +163,14 @@ describe("a member's page in the gym preset, with the first client's twelve pack
   });
 
   it("merges a class's list screen and its bookings into one tab", async () => {
-    setDeployedPreset({ [PRESET_VAR]: "gym" });
+    setDeployedProduct({ [PRODUCT_VAR]: "gym" });
     const tabs = await pageTabs("bookings.class");
     expect(labels(tabs)).toEqual(["Overview", "Bookings", "Timeline", "History"]);
     expect(sectionsOf(tabs, "Bookings")).toEqual(["bookings.classList", "bookings.classBookings"]);
   });
 
   it("gives a supplier its supplies", async () => {
-    setDeployedPreset({ [PRESET_VAR]: "gym" });
+    setDeployedProduct({ [PRODUCT_VAR]: "gym" });
     const tabs = await pageTabs("organisation");
     expect(labels(tabs)).toEqual(["Overview", "Supplies", "People", "Messages", "History"]);
     expect(sectionsOf(tabs, "Supplies")).toEqual(["shop.supplierVariants"]);
@@ -187,7 +187,7 @@ describe("a member's page in the gym preset, with the first client's twelve pack
 
 describe("with no preset, or another", () => {
   it("orders the keys by default and labels each by its words", async () => {
-    setDeployedPreset({ [PRESET_VAR]: "none" });
+    setDeployedProduct({ [PRODUCT_VAR]: "none" });
     const tabs = await pageTabs("person");
     expect(labels(tabs)).toEqual([
       "Overview",
@@ -201,7 +201,7 @@ describe("with no preset, or another", () => {
 
   it("follows the crm preset's words, each label once", async () => {
     // hosts/crm's default.
-    setDeployedPreset({});
+    setDeployedProduct({});
     const tabs = await pageTabs("person");
     // The gym's packs bring keys the crm preset does not order: they follow its own.
     expect(labels(tabs)).toEqual([
