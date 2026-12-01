@@ -120,8 +120,10 @@ roster as everyone's shifts.
 Jobs, pipelines and stages (seeded Trades and Projects), sites, visit types, visits, crew places,
 lines, variations and rates; the Crew role; `jobs:manage`, `jobs:schedule`, `jobs:crew` and
 `jobs:prices`; the jobs board, open jobs, my jobs, the schedule, upcoming visits and variations
-waiting views; tabs on a job, a visit, a site, a Person and an Organisation; the default pipeline
-setting; and the tools `enquire`, `jobSummary`, `recordAcceptance`, `bookVisit`, `moveVisit`,
+waiting views (the schedule a calendar of visits); tabs on a job, a visit, a site, a Person and an
+Organisation; New buttons for sites, visit types, rates, pipelines and stages, while jobs, visits,
+crew places, lines and variations are made by the tools; the default pipeline setting; and the
+tools `enquire`, `jobSummary`, `recordAcceptance`, `bookVisit`, `moveVisit`,
 `cancelVisit`, `assignCrew`, `removeCrew`, `myVisits`, `myJob`, `markOnTheWay`, `markOnSite`,
 `markDone`, `markMissed`, `addMaterial`, `addLine`, `editLine`, `approveLine`, `voidLine`,
 `proposeVariation`, `approveVariation`, `declineVariation`, `withdrawVariation`, `unbilled` and

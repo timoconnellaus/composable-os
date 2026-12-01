@@ -599,7 +599,10 @@ may override any of them.
   `partOf` (stage 58 step 7, which must let `workedOn` live in a job's open stages); access notes
   and prices hidden from members (a field only some staff read, platform work); opening tasks,
   notes and checklist ticks under the crew's reach; the board e2e of criterion 1 with step 7's
-  screens
+  screens. Merged after stages 79 and 81 (the combined PR of 2026-12-02): its lists and settings
+  suggest the `jobs` place, its record tabs name their tab keys (ADR 1000), New buttons only for
+  sites, visit types, rates, pipelines and stages (ADR 1050; jobs, visits, crew places, lines and
+  variations are the tools'), the visit's calendar (ADR 1051), and the hosted product offers it
 
 - **Step 6** — not built — The customer's record link and customer scope
 
