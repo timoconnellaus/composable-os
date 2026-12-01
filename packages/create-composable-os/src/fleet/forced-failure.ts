@@ -11,7 +11,7 @@
 // product, inside that workflow's run on GitHub Actions: it is never a switch a live host, a real
 // product or an operator's terminal can turn on.
 import type { Migration } from "@composable-os/db";
-import type { ProductDefinition } from "@composable-os/product";
+import type { HostDefinition } from "@composable-os/product";
 import { CliError, type Env, throwawayProblem } from "../main.ts";
 import type { Operator } from "./operator-client.ts";
 
@@ -32,7 +32,7 @@ export type ForcedFailure = { kind: "migration"; client: string } | { kind: "smo
  */
 export function forcedFailure(
   env: Env,
-  where: { environment: string; product: ProductDefinition },
+  where: { environment: string; product: HostDefinition },
 ): ForcedFailure {
   const value = env[FORCE_FAILURE_VAR]?.trim();
   if (!value) return null;

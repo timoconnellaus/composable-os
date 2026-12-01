@@ -1,7 +1,8 @@
 # ADR 1002: Products, built once, added to, or bespoke
 
-Status: proposed, 2026-12-01 (the owner's interview of that day; the spec is
-[`docs/stages/81-products.md`](../stages/81-products.md), proposed). Amends ADRs
+Status: accepted, 2026-12-01 (the owner's interview of that day, and his agreement to the spec
+[`docs/stages/81-products.md`](../stages/81-products.md) the same day, as the coordinator relayed
+it). Being built: stage 81 step 1, the host, is the first. Amends ADRs
 [0400](0400-a-general-host-and-products.md) (products), [0618](0618-the-operators-commands-for-a-host-of-many-clients.md)
 (the operator's settings) and [1000](1000-places-and-presets-how-a-business-sees-the-admin.md)
 (presets; decision 3, words per client) once built, each with a dated note. Builds on ADRs
@@ -47,7 +48,9 @@ The owner wants three cases (2026-12-01):
    A product's change reaches every client of it at the next release, untouched.
 5. **A client that needs to take away or rename is bespoke.** Its product is its own, defined in
    its own repository (`product.ts` gains its menu), checked there at deploy, and delivered to the
-   host pinned by hash, as its own extensions are. That is the one exception to ADR 1000 decision
+   host pinned by hash, as its own extensions are. On the shared host it is delivered by the fleet
+   workflow the owner approves, with the client repository's release as an input; no credential
+   for the shared host is ever in a client's repository (the owner, 2026-12-01). That is the one exception to ADR 1000 decision
    3: the structure is still code, reviewed in a repository, never edited in the app.
 6. **Words belong to the product.** Stage 79 step 13 (a client's own words for places and tabs)
    is withdrawn (the owner, 2026-12-01). A client that needs other words is bespoke.
@@ -75,5 +78,5 @@ The owner wants three cases (2026-12-01):
   else is set by hand.
 - Moving the first client is a registry change (its product and its additions computed from its
   packs), made with a dry run that proves nothing it sees changes.
-- A bespoke client on the shared host needs its repository's deploy to reach the host, which is not
-  built (stage 66 step 8 left it out).
+- A bespoke client on the shared host needs a delivery path through the fleet workflow, which is
+  not built (stage 66 step 8 left it out).

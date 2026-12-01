@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cloudflare } from "@cloudflare/vite-plugin";
-import { productAlias } from "@composable-os/product/node";
+import { hostAlias } from "@composable-os/product/node";
 import tailwindcss from "@tailwindcss/vite";
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
@@ -61,9 +61,9 @@ function devPacks(): string {
 
 export default defineConfig(({ command }) => ({
   // `#/…` is src/ (tsconfig paths), as in `import { callOp } from "#/lib/operations"`.
-  // COS_PRODUCT builds for another product: the active product module becomes its definition.
+  // COS_HOST builds for another product: the active product module becomes its definition.
   resolve: {
-    alias: { "#": fileURLToPath(new URL("./src", import.meta.url)), ...productAlias() },
+    alias: { "#": fileURLToPath(new URL("./src", import.meta.url)), ...hostAlias() },
   },
   server: { port: PORT, strictPort: true },
   define: {

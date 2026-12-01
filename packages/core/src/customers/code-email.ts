@@ -2,8 +2,8 @@
 // gatekeeper, as one `send` on the connection customer.settings names (stage 23), the same
 // path notification emails take (`sendEmail`, ADR 0172). There is no direct outbound.
 import type { CoreDatabase } from "@composable-os/db";
+import { host } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
-import { product } from "@composable-os/products/active";
 import type { Kysely } from "kysely";
 import type { IntegrationRuntime } from "../integrations/runtime.ts";
 import {
@@ -18,7 +18,7 @@ import { loadCustomerEmailConnection } from "./settings.ts";
 
 /** The subject and text of a sign-in code email. Plain text; the code is the only variable. */
 export function customerCodeEmail(code: string): { subject: string; text: string } {
-  const name = productName(product);
+  const name = productName(host);
   return {
     // Not in the subject: a subject is kept in the audit log as the send's title (ADR 0455).
     subject: `Your ${name} sign-in code`,
@@ -121,7 +121,7 @@ export function eraseDeclinedEmail(
   reason: string,
   replies = true,
 ): { subject: string; text: string } {
-  const name = productName(product);
+  const name = productName(host);
   return {
     subject: `Your ${name} erasure request`,
     text:

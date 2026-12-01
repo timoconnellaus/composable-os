@@ -22,8 +22,8 @@
 // mailbox, counted from these rows (D1), so the limit holds across isolates and is the same for
 // every address.
 import type { CoreDatabase } from "@composable-os/db";
+import { host as activeHost } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
-import { product } from "@composable-os/products/active";
 import { type Kysely, sql } from "kysely";
 import {
   ConfigError,
@@ -66,7 +66,7 @@ export function maskEmail(address: string): string {
 
 /** The code to the new address. Plain text; the code is the only variable (ADR 0456's rule). */
 export function emailChangeCodeEmail(code: string): { subject: string; text: string } {
-  const name = productName(product);
+  const name = productName(activeHost);
   return {
     subject: `Confirm your new ${name} sign-in address`,
     text:
@@ -78,7 +78,7 @@ export function emailChangeCodeEmail(code: string): { subject: string; text: str
 
 /** The notice to the old address, naming the new one only in part. */
 export function emailChangedEmail(newEmail: string): { subject: string; text: string } {
-  const name = productName(product);
+  const name = productName(activeHost);
   return {
     subject: `Your ${name} sign-in address was changed`,
     text:

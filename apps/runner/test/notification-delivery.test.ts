@@ -13,7 +13,7 @@ import {
   notifyStatements,
   seedRecordId,
 } from "@composable-os/core";
-import { product } from "@composable-os/products/active";
+import { host as activeHost } from "@composable-os/hosts/active";
 import { beforeAll, describe, expect, it } from "vitest";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
@@ -130,9 +130,9 @@ describe("email through the email-send gatekeeper", () => {
     expect(next.notifications).toEqual([{ key: `n:${second}:email`, status: "sent" }]);
     const sent = await env.TEST_EMAIL_OUTBOX.list();
     expect(sent).toHaveLength(2);
-    expect(sent[1]?.subject).toMatch(new RegExp(`^\\[${product.strings.name}\\] Second notice`));
+    expect(sent[1]?.subject).toMatch(new RegExp(`^\\[${activeHost.strings.name}\\] Second notice`));
     expect(sent[1]?.text).toContain(
-      `Open in ${product.strings.name}: http://crm.test/people/${personId}`,
+      `Open in ${activeHost.strings.name}: http://crm.test/people/${personId}`,
     );
     // Exactly once across repeated ticks.
     await tick();

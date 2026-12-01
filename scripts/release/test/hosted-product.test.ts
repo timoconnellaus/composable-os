@@ -1,17 +1,12 @@
-// The hosted product (products/composable): what a host of many clients is installed as (stage 66),
+// The hosted product (hosts/composable): what a host of many clients is installed as (stage 66),
 // and the release that carries it beside the CRM. Each rule here has a test that fails without it.
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { defineProduct, type ProductDefinition } from "@composable-os/product";
+import { DEFAULT_HOST, FLEET_HOST, HOSTED_PACKS_LEFT_OUT, hosts } from "@composable-os/hosts";
+import { defineHost, type HostDefinition } from "@composable-os/product";
 import { repositoryPackIds } from "@composable-os/product/packs";
-import {
-  DEFAULT_PRODUCT,
-  HOSTED_PACKS_LEFT_OUT,
-  HOSTED_PRODUCT,
-  products,
-} from "@composable-os/products";
 import {
   formatSums,
   isFleetWorker,
@@ -33,8 +28,8 @@ import { mergeReleaseParts } from "../merge.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..", "..");
-const HOSTED = products[HOSTED_PRODUCT] as ProductDefinition;
-const CRM = products[DEFAULT_PRODUCT] as ProductDefinition;
+const HOSTED = hosts[FLEET_HOST] as HostDefinition;
+const CRM = hosts[DEFAULT_HOST] as HostDefinition;
 
 /** Worker names the fleet's account is known to hold, outside any deployment of ours. */
 const ACCOUNT_HOLDS = ["cos-docs", "cos-site", "crm-client-db-proof", "crm-client-db-proof-db"];
@@ -42,7 +37,7 @@ const ACCOUNT_HOLDS = ["cos-docs", "cos-site", "crm-client-db-proof", "crm-clien
 const THROWAWAY = "cosstg-";
 
 /** A release manifest for `product` from the repository's real configs, with fixture modules. */
-async function manifestOf(product: ProductDefinition): Promise<ReleaseManifest> {
+async function manifestOf(product: HostDefinition): Promise<ReleaseManifest> {
   const assets = await collectAssets(join(HERE, "testdata", "fixture-assets"));
   const builds: WorkerBuild[] = [];
   for (const pkg of readDeployablePackages(ROOT)) {
@@ -72,12 +67,12 @@ async function manifestOf(product: ProductDefinition): Promise<ReleaseManifest> 
 
 describe("the hosted product's definition", () => {
   it("validates, and is a product the installer offers beside the CRM, which stays the default", () => {
-    expect(defineProduct({ ...HOSTED })).toEqual(HOSTED);
+    expect(defineHost({ ...HOSTED })).toEqual(HOSTED);
     expect(HOSTED.id).toBe("composable");
     expect(HOSTED.label).toBe("Composable OS");
     expect(HOSTED.strings.name).toBe("Composable OS");
-    expect(DEFAULT_PRODUCT).toBe("crm");
-    expect(Object.keys(products).sort()).toEqual(["composable", "crm"]);
+    expect(DEFAULT_HOST).toBe("crm");
+    expect(Object.keys(hosts).sort()).toEqual(["composable", "crm"]);
   });
 
   it("names everything its own: its id or its id and a hyphen, never cos-, crm- or the throwaway prefix", () => {
@@ -216,28 +211,24 @@ describe("the hosted product's release manifest", () => {
 
   it("is the same release otherwise: the CRM's Workers, renamed, and the same migrations", async () => {
     const [crm, hosted] = await Promise.all([manifestOf(CRM), manifestOf(HOSTED)]);
-    const local = (product: ProductDefinition, m: ReleaseManifest) =>
+    const local = (product: HostDefinition, m: ReleaseManifest) =>
       m.workers.map((w) => `${w.package}:${w.name.slice(product.id.length)}`).sort();
     expect(local(HOSTED, hosted)).toEqual(local(CRM, crm));
     expect(hosted.migrations).toEqual(crm.migrations);
   });
 });
 
-describe("a release of every product (build-release.ts --products all)", () => {
+describe("a release of every product (build-release.ts --hosts all)", () => {
   it("builds every product, the default one as a build with no product named builds it", () => {
     expect(productsToBuild("all")).toEqual([undefined, "composable"]);
     expect(productsToBuild("composable")).toEqual(["composable"]);
     expect(() => productsToBuild("crm,crm")).toThrow(/twice/);
     expect(() => productsToBuild("nope")).toThrow(/no product nope/);
-    // Every product is built with its own COS_PRODUCT, so never from what a build left (review of #553).
-    expect(productsOfArgs({ products: "all" }, {})).toEqual([undefined, "composable"]);
-    expect(() => productsOfArgs({ products: "all", "skip-build": true }, {})).toThrow(
-      /--skip-build/,
-    );
-    expect(() => productsOfArgs({ products: "all", product: "crm" }, {})).toThrow(/--product/);
-    expect(() => productsOfArgs({ products: "all" }, { COS_PRODUCT: "crm" })).toThrow(
-      /COS_PRODUCT/,
-    );
+    // Every product is built with its own COS_HOST, so never from what a build left (review of #553).
+    expect(productsOfArgs({ hosts: "all" }, {})).toEqual([undefined, "composable"]);
+    expect(() => productsOfArgs({ hosts: "all", "skip-build": true }, {})).toThrow(/--skip-build/);
+    expect(() => productsOfArgs({ hosts: "all", host: "crm" }, {})).toThrow(/--host/);
+    expect(() => productsOfArgs({ hosts: "all" }, { COS_HOST: "crm" })).toThrow(/COS_HOST/);
   });
 
   /** A folder as build-release.ts writes it for one product. */

@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ALLOW, checkStrayNames, RULES } from "./check-stray-names.mjs";
+import { ALLOW, checkStrayNames, HOST_RENAME_ALLOW, RULES } from "./check-stray-names.mjs";
+
+/** The host rename's rules share one list (stage 81 step 1): its first entry marks them. */
+const SELF_FOR_HOST = HOST_RENAME_ALLOW[0];
 
 const rules = [{ name: "old brand", pattern: /Old Brand/, instead: "say New Brand" }];
 const allow = [/^docs\/history\//];
@@ -14,11 +17,11 @@ test("reports a stray name with its file, line and what to write instead", () =>
   assert.deepEqual(problems, ['packages/a/src/index.ts:2: "Old Brand" (old brand): say New Brand']);
 });
 
-test("leaves allowed files and product definitions alone", () => {
+test("leaves allowed files and host definitions alone", () => {
   const problems = checkStrayNames(
     [
       ["docs/history/0001.md", "Old Brand"],
-      ["products/x/product.ts", "Old Brand"],
+      ["hosts/x/host.ts", "Old Brand"],
       ["pnpm-lock.yaml", "Old Brand"],
     ],
     rules,
@@ -66,9 +69,42 @@ test("the booking system's name is allowed in no file but this check, stage 65's
 });
 
 test("the supplier rules are allowed only in this check and its tests", () => {
-  for (const rule of RULES.filter((r) => r.allow)) {
+  for (const rule of RULES.filter((r) => r.allow && !r.allow.includes(SELF_FOR_HOST))) {
     assert.equal(rule.allow.length, 1, rule.name);
     assert.ok(rule.allow[0].test("scripts/check-stray-names.mjs"), rule.name);
     assert.ok(rule.allow[0].test("scripts/check-stray-names.test.mjs"), rule.name);
   }
+});
+
+test("the host's old names are refused outside the records and the one-release aliases (stage 81 step 1)", () => {
+  const old = [
+    "import type { ProductDefinition } from '@composable-os/product';",
+    "export const host = defineProduct({",
+    'import { host } from "@composable-os/products/active";',
+    "the definition is products/crm/product.ts",
+    "each product is products/<id>/product.ts",
+    "const id = DEFAULT_PRODUCT;",
+    "COS_PRODUCT=crm pnpm build",
+    "cos fleet install --product composable",
+    "node build-release.ts --products all",
+  ];
+  for (const line of old) {
+    const problems = checkStrayNames([["docs/deploying.md", line]], RULES, ALLOW);
+    assert.ok(problems.length >= 1, line);
+  }
+  // Kept: a client repository's definition, the label setting, the wire field, the new names.
+  for (const line of [
+    "defineClientProduct({ id }) satisfies ClientProductDefinition",
+    "COS_PRODUCT_LABEL=Gym",
+    "manifest.product === state.product",
+    "cos fleet install --host composable --host-file h.json",
+    "import { host } from '@composable-os/hosts/active';",
+  ]) {
+    assert.deepEqual(checkStrayNames([["docs/deploying.md", line]], RULES, ALLOW), [], line);
+  }
+  // The records of what was decided keep them.
+  assert.deepEqual(
+    checkStrayNames([["docs/adr/0400-x.md", "products/crm/product.ts --product"]], RULES, ALLOW),
+    [],
+  );
 });

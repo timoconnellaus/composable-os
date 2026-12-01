@@ -1,13 +1,13 @@
 // A host of many clients installed as the hosted product (stage 66, the owner's decision of
-// 2026-11-27): `cos fleet install --product composable` from a published, attested release that
+// 2026-11-27): `cos fleet install --host composable` from a published, attested release that
 // carries the hosted product's bundle beside the default product's, against the fake Cloudflare
 // API. A single-client install from such a release creates exactly what it did from a release of
 // the default product alone.
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { ProductDefinition } from "@composable-os/product";
-import { HOSTED_PRODUCT, products as repositoryProducts } from "@composable-os/products";
+import { FLEET_HOST, hosts as repositoryProducts } from "@composable-os/hosts";
+import type { HostDefinition } from "@composable-os/product";
 import {
   buildFixtureRelease,
   FIXTURE_PRODUCT_DEFINITION as DEMO,
@@ -17,8 +17,8 @@ import { describe, expect, it } from "vitest";
 import { runIn, startWorld, type World } from "./world.ts";
 
 // The repository's hosted product, its releases read from the fake GitHub's repository.
-const HOSTED: ProductDefinition = {
-  ...(repositoryProducts[HOSTED_PRODUCT] as ProductDefinition),
+const HOSTED: HostDefinition = {
+  ...(repositoryProducts[FLEET_HOST] as HostDefinition),
   updateRepository: "example/demo",
 };
 // The fixture's demo stands in for the CRM, the default product.
@@ -61,7 +61,7 @@ function made(world: World) {
   };
 }
 
-describe("cos fleet install --product composable", () => {
+describe("cos fleet install --host composable", () => {
   it("installs the fleet from the hosted product's bundle: every Worker and store composable-*, nothing of the default product's", async () => {
     const world = await startWorld();
     world.products = PRODUCTS;
@@ -78,7 +78,7 @@ describe("cos fleet install --product composable", () => {
         world,
         "fleet",
         "install",
-        "--product",
+        "--host",
         HOSTED.id,
         "--env",
         "live",
@@ -110,7 +110,7 @@ describe("cos fleet install --product composable", () => {
       const list = await runIn(world, "client", "list", "--env", "live");
       expect(list.code).toBe(1);
       expect(list.output).toContain("No live host of many clients of Demo");
-      const listed = await runIn(world, "client", "list", "--env", "live", "--product", HOSTED.id);
+      const listed = await runIn(world, "client", "list", "--env", "live", "--host", HOSTED.id);
       expect(listed.code, listed.output).toBe(0);
       // A client has exactly the packs it is given (review of #553): COS_PACKS is required, and
       // "*" (the product's catalogue, Deals, Leads and Ticketing installed at boot) is refused.
@@ -120,7 +120,7 @@ describe("cos fleet install --product composable", () => {
           "client",
           "add",
           "gym-a",
-          "--product",
+          "--host",
           HOSTED.id,
           "--env",
           "live",
@@ -148,14 +148,14 @@ describe("cos fleet install --product composable", () => {
     }
   });
 
-  it("refuses a product file that names the hosted product: --product-file takes a throwaway one only", async () => {
+  it("refuses a product file that names the hosted product: --host-file takes a throwaway one only", async () => {
     const world = await startWorld();
     world.products = PRODUCTS;
     try {
       const { writeFileSync } = await import("node:fs");
       const file = join(mkdtempSync(join(tmpdir(), "hosted-file-")), "product.json");
       writeFileSync(file, JSON.stringify(HOSTED));
-      const refused = await runIn(world, "client", "list", "--env", "live", "--product-file", file);
+      const refused = await runIn(world, "client", "list", "--env", "live", "--host-file", file);
       expect(refused.code).toBe(1);
       expect(refused.output).toContain("only a throwaway product is taken from a file");
     } finally {
@@ -236,7 +236,7 @@ describe("a command for another product than the deployment runs (review of #553
       const install = await runIn(world, "install", "--yes", "--version", "1.0.0", "--ai", "off");
       expect(install.code, install.output).toBe(0);
       expect((await stateOf(world)).product).toBe(DEMO.id);
-      const wrong = ["--product", HOSTED.id, "--database", "demo"];
+      const wrong = ["--host", HOSTED.id, "--database", "demo"];
       const check = async () => {
         const before = footprint(world);
         for (const argv of [
@@ -279,7 +279,7 @@ describe("a command for another product than the deployment runs (review of #553
         world,
         "fleet",
         "install",
-        "--product",
+        "--host",
         HOSTED.id,
         "--env",
         "live",
@@ -296,7 +296,7 @@ describe("a command for another product than the deployment runs (review of #553
       // A composable fleet whose state predates the field is still the hosted product's.
       const { product: _product, ...legacy } = await stateOf(world, "composable");
       await setState(world, legacy, "composable");
-      const listed = await runIn(world, "client", "list", "--product", HOSTED.id, "--env", "live");
+      const listed = await runIn(world, "client", "list", "--host", HOSTED.id, "--env", "live");
       expect(listed.code, listed.output).toBe(0);
       // A deployment in a database no product is named for (a client product's, by --database)
       // is the default product's.
@@ -320,7 +320,7 @@ describe("a command for another product than the deployment runs (review of #553
         0,
       );
       const args = [
-        "--product",
+        "--host",
         HOSTED.id,
         "--env",
         "live",
@@ -345,7 +345,7 @@ describe("a command for another product than the deployment runs (review of #553
         [
           "fleet",
           "upgrade",
-          "--product",
+          "--host",
           HOSTED.id,
           "--env",
           "live",
@@ -356,12 +356,12 @@ describe("a command for another product than the deployment runs (review of #553
           "--yes",
           "--skip-staging",
         ],
-        ["client", "list", "--product", HOSTED.id, "--env", "live"],
+        ["client", "list", "--host", HOSTED.id, "--env", "live"],
         [
           "client",
           "add",
           "gym-a",
-          "--product",
+          "--host",
           HOSTED.id,
           "--env",
           "live",

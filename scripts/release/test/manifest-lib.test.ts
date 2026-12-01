@@ -13,9 +13,9 @@
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ProductDefinition } from "@composable-os/product";
-import { loadProduct } from "@composable-os/product/node";
-import { DEFAULT_PRODUCT, products } from "@composable-os/products";
+import { DEFAULT_HOST, hosts } from "@composable-os/hosts";
+import type { HostDefinition } from "@composable-os/product";
+import { loadHost } from "@composable-os/product/node";
 import {
   assertUnresolved,
   deployOrder,
@@ -39,7 +39,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..", "..");
 const GOLDEN = join(HERE, "testdata", "golden-manifest.json");
 
-const PRODUCT = products[DEFAULT_PRODUCT] as ProductDefinition;
+const PRODUCT = hosts[DEFAULT_HOST] as HostDefinition;
 const APP = PRODUCT.names.app;
 const RUNNER = PRODUCT.names.runner;
 const RECORDS = `${PRODUCT.names.resourcePrefix}records`;
@@ -76,7 +76,7 @@ async function fixtureManifest(version = "1.0.0", product = PRODUCT): Promise<Re
 
 describe("release manifest", () => {
   it("names every Worker and resource from the product definition", async () => {
-    const demo = await loadProduct(DEMO);
+    const demo = await loadHost(DEMO);
     const manifest = await fixtureManifest("1.0.0", demo);
     expect(manifest.product).toBe("demo");
     expect(manifest.productLabel).toBe("Demo");

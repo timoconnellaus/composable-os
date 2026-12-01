@@ -255,7 +255,7 @@
     // Empty means a source deploy (`pnpm run deploy`), which the self-updater cannot update.
     "COS_RELEASE_VERSION": "",
     // Where Settings → Updates reads releases from (public GitHub Releases, no telemetry). Empty
-    // means the product's own repository (products/<id>/product.ts). Forks that publish their own
+    // means the product's own repository (hosts/<id>/host.ts). Forks that publish their own
     // releases set it.
     "COS_RELEASE_REPO": "",
     // The Cloudflare account the self-updater deploys to. Filled in by the installer from the

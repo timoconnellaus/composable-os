@@ -21,8 +21,8 @@
 // account id, its workers.dev subdomain, the keys and the value cut out.
 //
 // It operates the product chosen in one place (`chooseProduct`: the hosted product,
-// `HOSTED_PRODUCT` in products/index.ts, passed to cos as `--product composable`; never the CRM,
-// never `--product-file`; without it in the checkout, a run is planned only, a real one refused),
+// `FLEET_HOST` in hosts/index.ts, passed to cos as `--host composable`; never the CRM,
+// never `--host-file`; without it in the checkout, a run is planned only, a real one refused),
 // always from a published, attested release whose tag is on main (never
 // `--bundle-dir` or `--unverified`), and refuses anything that names the staging check's throwaway
 // prefix (`cosstg-`): the staging check and this never meet. Before anything, it refuses a run
@@ -740,7 +740,7 @@ export async function operate(env, deps) {
   }
   const shown = p.argv.join(" ");
   // The fleet is the hosted product's, never the CRM's: without it in this checkout (and a cos
-  // that takes --product), nothing reaches cos. A dry run is planned only; a real run refused.
+  // that takes --host), nothing reaches cos. A dry run is planned only; a real run refused.
   if (!deps.productReady) {
     const why = `${deps.productWhy ?? "the fleet's product is not chosen"}: cos would look for the CRM's fleet, which is never installed`;
     say(why);
@@ -997,25 +997,26 @@ export const TAKEN = Object.freeze([
 ]);
 
 // === THE PRODUCT IS CHOSEN HERE, and nowhere else ==============================================
-// Which product the real fleet is a release of: the hosted product, fixed (never a workflow
-// input), as products/index.ts exports it, `HOSTED_PRODUCT` (id `composable`, PR #553). The owner
+// Which host the real fleet is a release of (the host, stage 81: what was called its product):
+// the hosted one, fixed (never a workflow input), as hosts/index.ts exports it, `FLEET_HOST`
+// (id `composable`, PR #553). The owner
 // decided the fleet is never installed as the CRM, so there is no fallback: until this checkout
-// has the hosted product and the built cos takes `--product`, a run is planned only, and a real
+// has the hosted product and the built cos takes `--host`, a run is planned only, and a real
 // one refused. `extraArgs` go to every cos command; `product` names what the script checks and
 // looks up (its database name, and that it is not the staging check's throwaway kind).
 export function chooseProduct({ productsModule, cosHelp }) {
-  const id = productsModule.HOSTED_PRODUCT;
-  const product = typeof id === "string" ? productsModule.products?.[id] : undefined;
-  if (product && /--product\b/.test(cosHelp)) {
-    return { product, extraArgs: ["--product", product.id], ready: true };
+  const id = productsModule.FLEET_HOST;
+  const product = typeof id === "string" ? productsModule.hosts?.[id] : undefined;
+  if (product && /--host(?![-\w])/.test(cosHelp)) {
+    return { product, extraArgs: ["--host", product.id], ready: true };
   }
   return {
     product: null,
     extraArgs: [],
     ready: false,
     why: product
-      ? "the built cos takes no --product"
-      : "the hosted product (HOSTED_PRODUCT in products/index.ts, PR #553) is not in this checkout yet",
+      ? "the built cos takes no --host"
+      : "the hosted product (FLEET_HOST in hosts/index.ts, PR #553) is not in this checkout yet",
   };
 }
 // ================================================================================================
@@ -1065,7 +1066,7 @@ async function main(argv) {
     );
     return 2;
   }
-  const productsModule = await import("../products/index.ts");
+  const productsModule = await import("../hosts/index.ts");
   const presetValues = async () => {
     const { ROLE_PRESETS, modelRolesVar } = await import("../packages/core/src/ai/roles.ts");
     return Object.fromEntries(Object.keys(ROLE_PRESETS).map((n) => [n, modelRolesVar(n)]));

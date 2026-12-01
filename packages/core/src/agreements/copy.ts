@@ -19,12 +19,12 @@
 // card; the error column holds a category, never the gatekeeper's or the provider's words.
 
 import type { CoreDatabase } from "@composable-os/db";
+import { host } from "@composable-os/hosts/active";
 import type { AgreementPdf } from "@composable-os/pdf";
 // The PDF's page estimate only (a few hundred bytes); the writer is the gatekeeper's and the
 // download route's, never core's.
 import { AGREEMENT_PDF_PAGE_LIMIT, fitsAgreementPdf } from "@composable-os/pdf/estimate";
 import { productName } from "@composable-os/product";
-import { product } from "@composable-os/products/active";
 import { formatDayTime } from "@composable-os/sdk/display";
 import { type Kysely, sql } from "kysely";
 import { NotFoundError, OperationError } from "../errors.ts";
@@ -72,7 +72,7 @@ export const copyKey = (acceptanceId: string) => `agreement-copy:${acceptanceId}
 /** The business's name, as its copies and files say it. */
 export async function businessName(db: Db): Promise<{ name: string; timezone: string }> {
   const settings = await loadGeneralSettings(db);
-  return { name: settings.orgName ?? productName(product), timezone: settings.timezone };
+  return { name: settings.orgName ?? productName(host), timezone: settings.timezone };
 }
 
 /** `23 Nov 2026, 7:05 pm`, in `timeZone`, as every screen and mail says a moment. */

@@ -3,7 +3,7 @@
 // label once, with sections from several packs under one tab, and a link from before named tabs
 // (`?tab=history`, `?tab=x:deals.personDeals`) opens the tab that now holds it.
 //
-// The e2e server runs products/crm, so this is the crm preset's contact page, with the packs the
+// The e2e server runs hosts/crm, so this is the crm preset's contact page, with the packs the
 // crm installs (Deals and Leads both add to Sales). The gym preset's member page (Overview,
 // Bookings, Training, Payments, Messages, Paperwork) is proven at the host
 // (packages/core/test/record-tabs.test.ts) and seen on staging under COS_PRESET=gym.

@@ -9,8 +9,8 @@
 // delivery cron (`digestOverview`); it is labelled AI-generated wherever it shows, and on any
 // error, or without AI, the digest goes out without it.
 
+import { host } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
-import { product } from "@composable-os/products/active";
 import type { ModelMessage, ModelRunner } from "../ai/client.ts";
 import { NOTIFICATION_TYPES, type NotificationType } from "./types.ts";
 
@@ -158,7 +158,7 @@ export function digestHasNews(input: DigestInput): boolean {
 export const plainDigest: DigestComposer = (input) => {
   const counts = digestCounts(input);
   const lines = [
-    `Your ${productName(product)} digest for ${input.date}`,
+    `Your ${productName(host)} digest for ${input.date}`,
     "",
     `${counts.join(", ") || "Nothing new"}.`,
   ];
@@ -198,9 +198,9 @@ export const plainDigest: DigestComposer = (input) => {
     }
   }
   const more = input.unreadTotal - input.items.length;
-  if (more > 0) lines.push("", `…and ${plural(more, "more", "more")} in ${productName(product)}.`);
+  if (more > 0) lines.push("", `…and ${plural(more, "more", "more")} in ${productName(host)}.`);
   return {
-    subject: `[${productName(product)}] Daily digest: ${counts.join(", ") || "nothing new"}`,
+    subject: `[${productName(host)}] Daily digest: ${counts.join(", ") || "nothing new"}`,
     text: lines.join("\n"),
   };
 };

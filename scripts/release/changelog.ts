@@ -11,7 +11,7 @@
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { DEFAULT_PRODUCT, products } from "@composable-os/products";
+import { DEFAULT_HOST, hosts } from "@composable-os/hosts";
 import { bareVersion, compareVersions, isVersion } from "@composable-os/release";
 
 export interface Commit {
@@ -101,10 +101,7 @@ function main() {
     options: { repo: { type: "string" }, tag: { type: "string" }, all: { type: "boolean" } },
   });
   const repository =
-    values.repo ??
-    process.env.GITHUB_REPOSITORY ??
-    products[DEFAULT_PRODUCT]?.updateRepository ??
-    "";
+    values.repo ?? process.env.GITHUB_REPOSITORY ?? hosts[DEFAULT_HOST]?.updateRepository ?? "";
   const tags = releaseTags();
   if (values.all) {
     const sections = [

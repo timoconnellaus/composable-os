@@ -6,7 +6,7 @@
 import { env } from "cloudflare:workers";
 import { AiAllowanceError, clearEntitlementsCache, newId } from "@composable-os/core";
 import { createCrmDb } from "@composable-os/db";
-import { product } from "@composable-os/products/active";
+import { host } from "@composable-os/hosts/active";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { modelsFor } from "../src/server/ai.ts";
 import { authorize } from "../src/server/identity.ts";
@@ -358,7 +358,7 @@ describe("plan limits through the UI adapter", () => {
       data: {
         managed: true,
         entitlements: { plan: "free", maxRecords: 0 },
-        billingUrl: product.billingUrl,
+        billingUrl: host.billingUrl,
       },
     });
     const create = await runOperation(env, admin, {
