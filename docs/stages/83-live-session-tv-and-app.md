@@ -26,7 +26,7 @@ five questions; the fifth was decided by the coordinator. His answers widened a 
 every client's sessions, made chat two kinds of conversation and move the first gym's TV all at
 once, when coaching has moved (step 14). Later the same day he let any coach assign a program to
 any client (decision 12) and said a chat is between people (decision 10, as amended); chat's design
-is [stage 85](85-chat-between-people.md), proposed.
+is [stage 85](85-chat-between-people.md), agreed the same day.
 
 ## Goal
 
@@ -171,7 +171,7 @@ His answers when he agreed the spec (2026-12-01), to its questions:
       old coach chat closes to new messages, is void.)
 
     The design is [stage 85](85-chat-between-people.md) and
-    [ADR 1070](../adr/1070-a-chat-is-between-people.md), proposed.
+    [ADR 1070](../adr/1070-a-chat-is-between-people.md), agreed the same day.
 11. **When the first gym's TV moves:** "All at once, when coaching has moved." Not in two parts.
     Until then the TV is built and tried on staging and on the owner's own TV over ADB; the gym's
     live TV stays on its current system.
@@ -286,9 +286,12 @@ His answers when he agreed the spec (2026-12-01), to its questions:
    - **Any coach assigns to any client** (decision 12): `x.programs.assign` with a `personId` is
      allowed to the coach role for any client. The role's looks-after limit no longer holds on what
      `assign` writes and reads in that call: the new assignment, its sessions, the part-made
-     assignment it finishes, and the client's name (`person.get` inside the tool run). Reading and
-     listing other assignments, and who a client's coach is (`assignment.coach`, set by a person),
-     stay as they are.
+     assignment it finishes, and the client's name (`person.get` inside the tool run).
+   - **A coach reads the assignments they made:** the role reads (`record.get`, `record.list`) a
+     `programs.assignment` whose `assignedBy` is its holder, as well as those about the people it
+     looks after. Other assignments stay out of its sight.
+   - **Assigning does not make a coach look after the client:** who a client's coach is
+     (`assignment.coach`) stays a person's choice (`personApproves`), and `assign` never sets it.
    - `programs.session` and `programs.log` declare `live: ["person"]`; `today`, `sessionGet`,
      `history` and `classToday` declare `live: true`.
    - The native session block (`programs-native-session`) shows a coach's change on the client's
@@ -298,8 +301,9 @@ His answers when he agreed the spec (2026-12-01), to its questions:
      coach changes while the client logs, both kept; a coach who does not look after the person
      reads and changes their session; a member, and a staff account without `programs:coach` or
      `programs:assign`, refused; a coach assigns a client program to a client they do not look
-     after, and the client does not join their "My clients"; a coach still cannot assign a class
-     program.
+     after, then reads and lists that assignment, and the client does not join their "My clients";
+     another coach's assignment for a client neither looks after is not found; a coach still cannot
+     assign a class program.
 3. **Step 3, the semi-private class.**
    - Programs adds a field to `bookings.classtype`: `programs.plans` with `class` (one class
      program, levels; the default, as today) or `personal` (each member follows their own). The
@@ -602,7 +606,7 @@ shell, because a screen holds a device's credential and no person's.
 ### Chat
 
 Chat's design is its own stage, [stage 85](85-chat-between-people.md), with
-[ADR 1070](../adr/1070-a-chat-is-between-people.md) (both proposed, 2026-12-01). In short, from the
+[ADR 1070](../adr/1070-a-chat-is-between-people.md) (both agreed, 2026-12-01). In short, from the
 owner's words (decision 10): a chat is between people. A customer has the business's chat (stage
 36's shared inbox) and a private chat with each staff member they talk to, read by those two only.
 A new coach is a different person, so a different chat; nothing closes. An admin opens one chat
@@ -656,6 +660,12 @@ coach chat closes to new messages, are replaced.
 - **Slides stay HTML, in a sandbox with no scripts.**
 - **Phones stay portrait; tablets turn.**
 - **No `eas.json`:** the template's prebuild and xcodebuild path.
+- **A coach who assigns a program to a client can then read that assignment** (by its
+  `assignedBy`), and no other assignment outside the people they look after. Decided by the
+  coordinator on decision 12 and shown to the owner, who did not object (2026-12-01).
+- **Assigning does not make the coach look after the client.** "My clients" changes only when a
+  person names the coach on an assignment. Decided by the coordinator, shown to the owner without
+  objection (2026-12-01).
 - **TestFlight uses a separate test app on the owner's Apple account** (the real bundle id plus
   `.beta`). The real app is created once, on the gym's own account, when it publishes; staff
   reinstall once. Decided by the coordinator (the spec's question 4), so that no app is ever moved

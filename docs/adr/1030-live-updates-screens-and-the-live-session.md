@@ -127,4 +127,4 @@ credential that rotates, detects clones and lapses, held by a device that reads 
   private chat with each staff member they talk to. A new coach is a different person, so a
   different chat, and nothing closes. Its design is
   [ADR 1070](1070-a-chat-is-between-people.md) and [stage 85](../stages/85-chat-between-people.md),
-  proposed.
+  agreed the same day.

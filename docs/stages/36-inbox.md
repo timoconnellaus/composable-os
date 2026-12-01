@@ -96,11 +96,11 @@ stage 30".
 - **Step 10** — not built — needs: step 2, step 3, step 4, step 5, step 6, step 9 — E2E journeys,
   the site and `SITE.md` (last for 36a; again after 36b)
 
-## Note, 2026-12-01: chat between people (stage 85, proposed)
+## Note, 2026-12-01: chat between people (stage 85, agreed)
 
 The owner said a chat is between people ([stage 85](85-chat-between-people.md),
 [ADR 1070](../adr/1070-a-chat-is-between-people.md)). A customer has this stage's chat, the
-business's, and private chats with individual staff members. Once stage 85 is agreed:
+business's, and private chats with individual staff members. Stage 85 is agreed, so:
 
 - **Step 4 stays the business's chat,** and stage 85 builds on it. Its customer operations are
   shaped for both kinds from the start: `chat.mine` answers a list of chats (the business's first),

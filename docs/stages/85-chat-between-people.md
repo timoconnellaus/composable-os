@@ -3,7 +3,7 @@
 Read first: [`AGENTS.md`](../../AGENTS.md), [`CONTEXT.md`](../../CONTEXT.md) (Inbox, Conversation,
 Message, Private conversation, Looks after, Note level, Customer, Audience, Guardian and Dependant,
 Pack role, Permission grant, Erase), ADR [1070](../adr/1070-a-chat-is-between-people.md) (the
-decisions this stage builds, proposed); ADRs
+decisions this stage builds, accepted); ADRs
 [0740](../adr/0740-conversations-messages-as-activities-and-private-conversations.md) (conversations
 and messages), [0112](../adr/0112-email-calendar-sync-service.md) (`private_to`),
 [0830](../adr/0830-note-levels-kept-out-of-every-bulk-path.md) (rows kept out of every bulk path),
@@ -25,8 +25,9 @@ and [48](48-my-account.md) (My account); code: `packages/core/src/inbox/index.ts
 `packages/core/src/operations/person.ts` (merge), `packages/core/src/principals.ts`, migrations
 `1050_inbox_conversations.sql` and `1430_inbox_activities.sql`.
 
-Status: **spec proposed** (2026-12-01). Written from the owner's answers of that day. Not built
-until he agrees it (the questions at the end).
+Status: **spec agreed (owner, 2026-12-01).** Written from the owner's answers of that day; he
+answered its four questions the same day, each as recommended (decisions 5 to 8), which agrees it.
+Build may start.
 
 ## Goal
 
@@ -97,6 +98,16 @@ built. Live updates are stage 83 step 1, not built.
 4. **A client with two coaches: "one chat each. I don't think we inherently 'have a chat with a
    coach'. It's chats with people - some of or one whom happens to be the coach".**
 
+His answers to this spec's questions (2026-12-01), each as recommended:
+
+5. **A client may keep writing to a former coach** in their chat, after the coach changes, "while
+   that staff member's account is active".
+6. **A child's private chat:** "The child's guardians can read it (read only), and both people see
+   that."
+7. **An admin's opening shows both people "who, when and why".**
+8. **Coaches get chat by default:** "Yes, both by default": the business's chat (`inbox:chat`) and
+   private chats (`chat:private`). Email in the inbox stays closed to coaches.
+
 What follows from his words. A chat is between people. That a staff member is someone's coach is a
 fact about the two people, not a kind of chat. A new coach is simply a different person, so a
 different chat. Nothing needs to "close". The coordinator's earlier assumption, in stage 83, that
@@ -161,7 +172,7 @@ an old coach chat closes to new messages is void.
   assignment's `coach`). One statement, a `UNION` of each source, as `looksAfterWhere` does the
   other way. Read on every call, never cached.
 - A staff member who stops looking after a client (a new coach is set) keeps their chat with them.
-  The client may still write in it (question 1). The new coach is another person: their chat is a
+  The client may still write in it (decision 5). The new coach is another person: their chat is a
   new one, which either of them may start.
 - A client with two coaches has one chat with each (decision 4).
 
@@ -263,7 +274,7 @@ people can see that it was opened."
 A dependant (ADR 0540) may have their own customer account, for example a teenager with the app.
 Safeguarding practice in sport is that staff do not hold one-to-one private messages with children.
 
-- **Recommended (question 2):** a private chat with a minor (a live dependant, or a Person with the
+- **Decided (decision 6):** a private chat with a minor (a live dependant, or a Person with the
   minor mark) is readable by each of their live guardians as well, read only. Both the child and
   the staff member see, at the top of the chat, "<guardian's name> can read this chat". A guardian
   whose link ends stops reading it at once.
@@ -304,7 +315,7 @@ What a business must keep, and for how long, is for it to confirm with its accou
 | --- | --- | --- | --- |
 | `chat.mine` (the business's chat first, then my private chats by latest message, each with unread count) | customer | own | read, `live: true` |
 | `chat.list` (my private chats, latest first, unread counts) | staff | `chat:private` | read, `live: true` |
-| `chat.get` (one chat's messages, newest page first, a cursor) | customer, staff | one of its two people, a guardian (question 2), or an admin with a live opening | read, `live: true`, `auditReads` for an admin |
+| `chat.get` (one chat's messages, newest page first, a cursor) | customer, staff | one of its two people, a guardian (decision 6), or an admin with a live opening | read, `live: true`, `auditReads` for an admin |
 | `chat.send` (in the business's chat, or in a private chat by id) | customer, staff | one of its two people; the business's chat as stage 36 says | write, `auditRedact` |
 | `chat.start { personId \| userId, text }` | staff (`personId`), customer (`userId`) | as "Who may start" | write, `auditRedact` |
 | `chat.people` (who I may start a chat with) | customer | own | read |
@@ -332,7 +343,7 @@ pack-role account) reads nothing of the inbox (stage 36 decision 5).
   reply, note, close), not email, not a conversation marked private unless it is theirs. Admins and
   members already do this through `inbox:read` and `inbox:work`. Grantable by a human admin to a
   pack-role account (`FIXED_ROLE_CORE_GRANTS`).
-- **The gym product gives `inbox:chat` and `chat:private` to every coach by default** (question 4).
+- **The gym product gives `inbox:chat` and `chat:private` to every coach by default** (decision 8).
   A product declares a role's default grants (`grants` on the product's role, stage 81's product
   definition); they are applied when a human admin gives someone the role, and an admin may turn
   either off for one person.
@@ -424,9 +435,9 @@ Stage 36 gets a dated note (2026-12-01):
      `chat.markRead`, as the table says; `auditRedact` on every text; rate limits.
    - Tests: a coach starts a chat with a client they do not look after; a customer starts one with
      their coach and is refused for another staff member; a customer writes in a chat after their
-     coach changes (question 1); a switched-off staff account's chat is readable to the customer and
+     coach changes (decision 5); a switched-off staff account's chat is readable to the customer and
      closed to their writing, and readable by nobody on staff; reactivating gives it back; another
-     customer cannot read or write it (each surface); a guardian reads a minor's chat (question 2)
+     customer cannot read or write it (each surface); a guardian reads a minor's chat (decision 6)
      and stops when the link ends; no AI actor reaches any `chat.*` operation; no audit row holds a
      message's words.
 3. **Step 3, opening and reports.**
@@ -511,21 +522,21 @@ Step 1 first. Steps 3 and 4 can run beside step 2 once step 1 is in. Step 5 afte
 - **A path that reads activities and forgets the rule.** Two guards (`private_to`, held by a
   trigger, and the kind), the one-seam tests, and a test per path in step 1. A new path that reads `core_activity` directly
   must take `notInPrivateConversation`.
-- **Safeguarding.** One-to-one messages between staff and young people. Question 2's answer, the
+- **Safeguarding.** One-to-one messages between staff and young people. Decision 6 (guardians read a child's chat), the
   report and the opening are the safeguards. What the law asks of a business is for it to confirm.
 - **Openings as a habit.** The cap, the time limit and the line both people see keep it rare. Every
   opening is in the audit log with its reason.
-- **A former coach messaged by an ex-client** (question 1). The report and the business's chat
+- **A former coach messaged by an ex-client** (decision 5). The report and the business's chat
   remain.
 - **Cost:** the chat list is a fixed number of statements however many chats there are
   (statement-count tests, as the inbox has).
 
 ## Status
 
-Spec proposed (2026-12-01). Each build step changes its own line here (CONTRIBUTING.md, Working in
+Spec agreed (owner, 2026-12-01). Each build step changes its own line here (CONTRIBUTING.md, Working in
 parallel).
 
-- **Step 1** — not built — needs: the owner agreeing this spec — The private chat in the host
+- **Step 1** — not built — The private chat in the host
 
 - **Step 2** — not built — needs: step 1, stage 36 step 4 — Private chats
 
@@ -541,15 +552,4 @@ parallel).
 
 ## Questions for the owner
 
-1. **May a client keep writing to a former coach** in their chat, after the coach changes?
-   Recommendation: **yes**, while that staff account is active. The chat is between the two
-   people, and nothing closes. If it is unwanted, either can report a message.
-2. **A child's private chat.** Recommendation: **a minor's private chat with staff is readable by
-   their guardians as well,** read only, and both people see that it is. This follows common
-   safeguarding practice in sport. The other choice is no private chats with minors at all.
-3. **Does the opening line show the reason** to both people, or only who opened it and when?
-   Recommendation: **who, when and the reason,** as "both people can see that it was opened"
-   suggests, with no hidden openings. A worry about someone goes through a report.
-4. **Coaches in the business's chat by default?** Recommendation: **yes,** every coach answers the
-   business's chat and holds private chats unless an admin turns it off for one of them. Email in
-   the inbox stays closed to coaches.
+None open. His answers to the four questions are decisions 5 to 8 under "Decided by the owner".

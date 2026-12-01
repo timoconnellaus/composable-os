@@ -296,8 +296,8 @@ the shop first
 
 A chat is between people: a customer has the business's chat, answered by whoever is on, and a
 private chat with each staff member they talk to, read by those two only; an admin opens one only
-for a stated reason both people see ([ADR 1070](adr/1070-a-chat-is-between-people.md), proposed).
+for a stated reason both people see ([ADR 1070](adr/1070-a-chat-is-between-people.md), accepted).
 
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
-| 85 | Chat between people | The business's chat (stage 36's inbox, by the business's name, coaches answering it by a grant) and private chats as conversations of kind `direct`, one per pair, never closed; staff start with any customer, customers only with those who look after them; kept out of every bulk path, the assistant included; an admin's opening of one chat for a reason both people see, for 24 hours; reports a reporter chooses to share; a switched-off staff member's chats; erase, merge, a child's guardian; the app's and the admin's screens; live updates ([spec](stages/85-chat-between-people.md)) | spec proposed |
+| 85 | Chat between people | The business's chat (stage 36's inbox, by the business's name, coaches answering it by a grant) and private chats as conversations of kind `direct`, one per pair, never closed; staff start with any customer, customers only with those who look after them; kept out of every bulk path, the assistant included; an admin's opening of one chat for a reason both people see, for 24 hours; reports a reporter chooses to share; a switched-off staff member's chats; erase, merge, a child's guardian; the app's and the admin's screens; live updates ([spec](stages/85-chat-between-people.md)) | spec agreed (owner, 2026-12-01) |

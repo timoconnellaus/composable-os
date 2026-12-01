@@ -1,14 +1,16 @@
 # ADR 1070: A chat is between people
 
-Status: proposed, 2026-12-01 (stage 85's spec,
-[`docs/stages/85-chat-between-people.md`](../stages/85-chat-between-people.md), from the owner's
-answers of that day). Builds on ADRs [0740](0740-conversations-messages-as-activities-and-private-conversations.md)
+Status: accepted, 2026-12-01 (stage 85's spec,
+[`docs/stages/85-chat-between-people.md`](../stages/85-chat-between-people.md), agreed by the owner
+that day: he answered its four questions as recommended, so a client keeps writing to a former
+coach while that account is active, a child's guardians read the child's private chats, an opening
+shows both people who, when and why, and coaches get both chats by default). Builds on ADRs [0740](0740-conversations-messages-as-activities-and-private-conversations.md)
 (conversations and messages), [0112](0112-email-calendar-sync-service.md) (`private_to`),
 [0830](0830-note-levels-kept-out-of-every-bulk-path.md) (rows kept out of every bulk path),
 [0831](0831-looks-after-a-person.md) and [0889](0889-a-pack-role-limited-to-the-people-its-holder-looks-after.md)
 (looks after), [0402](0402-staff-and-customers.md) (audiences), [0540](0540-the-family-link.md)
 (guardians), [0600](0600-a-pack-role-and-its-grants-add-up.md) (grants on a pack-role account) and
-[1030](1030-live-updates-screens-and-the-live-session.md) (live updates). Once accepted and built,
+[1030](1030-live-updates-screens-and-the-live-session.md) (live updates). Once built,
 it amends ADR 0740 (a pack-role account may answer the business's chat; a second kind of
 conversation) and ADR 0402 (the reviewed opening of the private chat operations to customers),
 each with a dated note.
@@ -64,8 +66,10 @@ chat, and nothing needs to close.
    include (up to 10), into a report only admins read. The other person is not told.
 9. **Coaches may answer the business's chat.** A new core permission, `inbox:chat`, reads and
    answers the chat conversations of the shared inbox and nothing else of it. It is grantable to a
-   pack-role account (beside `people:cards` and `agreements:desk`). The gym product gives it to
-   every coach by default.
+   pack-role account (beside `people:cards` and `agreements:desk`). The gym product gives it, and
+   `chat:private`, to every coach by default.
+10. **A child's private chat is readable by the child's live guardians,** read only, and both
+    people see that it is.
 
 ## Why
 

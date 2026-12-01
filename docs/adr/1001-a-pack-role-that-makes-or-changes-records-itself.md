@@ -124,6 +124,7 @@ reads (`person.get`, inside the tool run only) must be one too. The builder's pe
 - Built with [stage 83](../stages/83-live-session-tv-and-app.md) step 2 (decision 12): the role's
   looks-after limit no longer holds on what `x.programs.assign` writes and reads in one call (the
   new assignment, its sessions, the part-made assignment it finishes, the client's name through
-  `person.get`). Nothing else is widened: reading and listing other assignments stays limited to
-  the people a coach looks after; class and course programs stay invisible and refused; the bank
-  is added to, never changed.
+  `person.get`). A coach then reads the assignments they made (`assignedBy`), as well as those
+  about the people they look after (decided by the coordinator, shown to the owner without
+  objection, 2026-12-01). Nothing else is widened: other assignments stay out of a coach's sight;
+  class and course programs stay invisible and refused; the bank is added to, never changed.
