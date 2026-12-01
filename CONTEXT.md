@@ -422,9 +422,11 @@ result and an AI-written summary. Approving it installs that commit.
 
 **Build** (stage 87 step 1: ADR 1090)
 The full-screen page (`/build`) where a business's owner and admins (`extensions:manage`) change
-how their app is set up by talking to the **builder**: one `BuilderAgent` Durable Object per
+how their app is designed (its screens; later its records, menu and words) by talking to the
+**builder**: one `BuilderAgent` Durable Object per
 business (named `build` in the client's namer), one chat its admins share, one turn at a time, on
-model role `build`. The frame draws the Build link, so no product's menu can remove it.
+model role `build`. The frame draws the Build link, so no product's menu can remove it. Running the business (prices,
+settings, records, automations) is not the builder's: that is the app's screens and the Assistant.
 _Avoid_: designer, studio, setup (Setup is the first-visit wizard)
 
 **Draft** (of the builder)

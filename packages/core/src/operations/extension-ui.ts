@@ -16,7 +16,6 @@ import {
   tabLabel,
 } from "@composable-os/sdk";
 import { z } from "zod";
-import { settingTool, valuesWords } from "../build/reverse.ts";
 import { ValidationError } from "../errors.ts";
 import { getObject } from "../fields/index.ts";
 import type { Filter } from "../filter.ts";
@@ -461,20 +460,6 @@ export const extensionSettingsUpdate = defineOperation({
   output: extensionSettingsSchema,
   permission: "extensions:manage",
   risk: "write",
-  // A builder tool (stage 87): undone by setting the extension's earlier values back.
-  build: settingTool({
-    operation: "extensionSettings.update",
-    read: {
-      operation: "extensionSettings.list",
-      input: (input: { extension: string; values: Record<string, unknown> }) => ({
-        extension: input.extension,
-      }),
-      pick: (read) => (read as { items?: { values?: unknown }[] }).items?.[0]?.values,
-    },
-    values: (input) => input.values,
-    input: (input, earlier) => ({ extension: input.extension, values: earlier }),
-    words: (input) => `${input.extension} settings: ${valuesWords(input.values)}`,
-  }),
   async handler(input, ctx) {
     const ext = (await activeManifests(ctx)).find((e) => e.id === input.extension);
     if (!ext)

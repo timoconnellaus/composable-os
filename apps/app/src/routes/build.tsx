@@ -1,5 +1,5 @@
 // Build (stage 87, ADR 1090; `the-builder.html`): the business's owner and admins change how their
-// app is set up by talking to the builder. A full-screen page of its own, outside the app's frame,
+// app is designed (its screens) by talking to the builder. A full-screen page of its own, outside the app's frame,
 // reached from the Build link the frame draws for anyone with `extensions:manage` (so no menu can
 // remove it). The top bar: Build, the business, the draft with its count, History, Changes, Back
 // to the app, Publish. The chat on the left; on the right, until the preview copy arrives (step 2),

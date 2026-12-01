@@ -1,9 +1,10 @@
 // Stage 87 step 1 (ADR 1090): the builder end to end in workerd. /api/build/* over the business's
 // one BuilderAgent (`build`), which runs the scripted stand-in on role `build` (AI_FAKE_MODEL)
-// through our own MCP server in the builder's mode: a builder tool's call becomes a change in the
-// draft, with its words in the checklist under the reply; two admins share the chat and the draft;
-// a member is refused; the builder cannot call what is not a builder tool (eject, propose,
-// approve, publish, identity, policy); and the Assistant hands a setup request to Build.
+// through our own MCP server in the builder's mode: a builder tool's call (a screen: a dashboard)
+// becomes a change in the draft, with its words in the checklist under the reply; two admins share
+// the chat and the draft; a member is refused; the builder cannot call what is not a builder tool
+// (running the business, eject, propose, approve, publish, identity, policy, billing); and the
+// Assistant hands a design request to Build.
 import { env } from "cloudflare:workers";
 import type { Principal } from "@composable-os/auth";
 import {
@@ -76,26 +77,28 @@ beforeEach(async () => {
 describe("the builder's chat (criteria 2, 3, 5)", () => {
   it("records a builder tool's call as a change, with its words under the reply", async () => {
     const owner = await person("admin");
-    const before = (await invoke("settings.get", {}, human(owner.user))).orgName;
-    const name = `Harbour Physio ${Date.now()}`;
-    const { status, events } = await send(owner.principal, `Call the business ${name}`);
+    const name = `This month ${Date.now()}`;
+    const { status, events } = await send(owner.principal, `Add a dashboard called ${name}`);
     expect(status).toBe(200);
     expect(events.at(-1)).toMatchObject({ type: "turn-end", status: "done" });
     const reply = events
       .filter((e): e is Extract<AssistantEvent, { type: "text" }> => e.type === "text")
       .map((e) => e.delta)
       .join("");
-    expect(reply).toContain(`In the draft: Business name: ${name}`);
+    expect(reply).toContain(`In the draft: New dashboard: ${name}`);
     // Nothing live until Publish.
-    expect((await invoke("settings.get", {}, human(owner.user))).orgName).toBe(before);
+    const live = await env.DB.prepare("SELECT id FROM core_dashboards WHERE title = ?")
+      .bind(name)
+      .all();
+    expect(live.results).toEqual([]);
     const draft = await invoke("build.draft", {}, human(owner.user));
     expect(draft.changes.map((c) => [c.words, c.askedBy])).toEqual([
-      [`Business name: ${name}`, owner.user.id],
+      [`New dashboard: ${name}`, owner.user.id],
     ]);
     const { state } = await chat(owner.principal);
     const last = state.items.at(-1);
     expect(last?.kind).toBe("assistant");
-    expect(last?.checklist?.map((l) => l.words)).toEqual([`Business name: ${name}`]);
+    expect(last?.checklist?.map((l) => l.words)).toEqual([`New dashboard: ${name}`]);
     // The turn ran as the builder (actor assistant) on surface `build`, never on live.
     const audit = await env.DB.prepare(
       "SELECT actor, origin FROM core_audit WHERE operation = 'build.change' AND user_id = ? ORDER BY at DESC LIMIT 1",
@@ -109,12 +112,15 @@ describe("the builder's chat (criteria 2, 3, 5)", () => {
   it("is one chat and one draft for every admin: a change one asked for shows for the other", async () => {
     const owner = await person("admin");
     const partner = await person("admin");
-    await send(owner.principal, "Use EUR as our currency");
+    const words = `Add a dashboard called Shared ${Date.now()}`;
+    await send(owner.principal, words);
     const { state } = await chat(partner.principal);
     const asked = state.items.filter((i) => i.kind === "user").at(-1);
-    expect(asked).toMatchObject({ text: "Use EUR as our currency" });
+    expect(asked).toMatchObject({ text: words });
     expect(asked?.author).toEqual({ id: owner.user.id, name: owner.user.name });
-    expect(state.items.at(-1)?.checklist?.map((l) => l.words)).toEqual(["Currency: EUR"]);
+    expect(state.items.at(-1)?.checklist?.map((l) => l.words)).toEqual([
+      `New dashboard: ${words.replace("Add a dashboard called ", "")}`,
+    ]);
     const draft = await invoke("build.draft", {}, human(partner.user));
     expect(draft.changes.map((c) => c.askedBy)).toEqual([owner.user.id]);
   });
@@ -123,6 +129,19 @@ describe("the builder's chat (criteria 2, 3, 5)", () => {
     const someone = await person("member");
     expect((await chat(someone.principal)).status).toBe(403);
     expect((await send(someone.principal, "Call the business Nope")).status).toBe(403);
+  });
+
+  it("running the business is not the builder's: renaming the business is refused", async () => {
+    const owner = await person("admin");
+    const before = (await invoke("settings.get", {}, human(owner.user))).orgName;
+    const { events } = await send(owner.principal, "Call the business Not Mine");
+    const result = events.find((e) => e.type === "tool-result") as
+      | Extract<AssistantEvent, { type: "tool-result" }>
+      | undefined;
+    expect(result?.isError).toBe(true);
+    expect(JSON.stringify(result?.output)).toContain("The builder cannot call settings.update");
+    expect((await invoke("settings.get", {}, human(owner.user))).orgName).toBe(before);
+    expect((await invoke("build.draft", {}, human(owner.user))).changes).toEqual([]);
   });
 
   it("the builder's attempt to publish is refused, and nothing is recorded", async () => {
@@ -156,8 +175,12 @@ describe("what the builder may call (criterion 4)", () => {
         },
       },
     };
-    // Identity, approval policy and billing: each a write, none a builder tool.
+    // Running the business, identity, approval policy and billing: none a builder tool.
     const identityPolicyBilling = [
+      "settings.update",
+      "record.create",
+      "journey.create",
+      "automation.enable",
       "user.updateRole",
       "user.invite",
       "policy.update",
@@ -171,14 +194,14 @@ describe("what the builder may call (criterion 4)", () => {
     }
     expect(recorded).toEqual([]);
     // A builder tool is recorded, never invoked; a read runs.
-    await callForMcp(caller, "settings.update", { orgName: "Recorded", reason: "Name" });
-    expect(recorded).toEqual(["settings.update"]);
+    await callForMcp(caller, "dashboard.create", { title: "Recorded", reason: "Dashboard" });
+    expect(recorded).toEqual(["dashboard.create"]);
     const read = await callForMcp(caller, "settings.get", {});
     expect(read.isError).toBeFalsy();
   });
 });
 
-describe("the Assistant hands a setup request to Build (criterion 9)", () => {
+describe("the Assistant hands a design request to Build (criterion 9)", () => {
   it("answers with a Build link carrying the request", async () => {
     const { handleTurn } = await import("../src/server/assistant/http.ts");
     const owner = await person("admin");
@@ -186,7 +209,7 @@ describe("the Assistant hands a setup request to Build (criterion 9)", () => {
       new Request(`${ORIGIN}/api/assistant/turn`, {
         method: "POST",
         headers: { "content-type": "application/json", origin: ORIGIN },
-        body: JSON.stringify({ text: "Change the setup: add Projects to the menu" }),
+        body: JSON.stringify({ text: "Change the design: add Projects to the menu" }),
       }),
       env as never,
       owner.principal,

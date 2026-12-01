@@ -11,7 +11,6 @@ import { followOrganisation } from "./location.ts";
 
 export { COMMON_CURRENCIES } from "../currencies.ts";
 
-import { settingTool, valuesWords } from "../build/reverse.ts";
 import {
   ASSISTANT_NAME_SETTING,
   BASE_CURRENCY_SETTING,
@@ -98,19 +97,6 @@ export const settingsUpdate = defineOperation({
   output: generalSettings,
   permission: "settings:manage",
   risk: "write",
-  // A builder tool (stage 87): undone by setting the earlier values back.
-  build: settingTool({
-    operation: "settings.update",
-    read: { operation: "settings.get", input: () => ({}) },
-    values: (input: Record<string, unknown>) => input,
-    input: (_input, earlier) => earlier,
-    words: (input) =>
-      valuesWords(input, {
-        orgName: "business name",
-        baseCurrency: "currency",
-        assistantName: "assistant's name",
-      }),
-  }),
   async handler(input, ctx) {
     const before = await loadGeneralSettings(ctx.db);
     const after: Record<string, unknown> = { ...before };

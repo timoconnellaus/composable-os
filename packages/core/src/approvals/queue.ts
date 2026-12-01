@@ -309,10 +309,7 @@ export async function prepareQueuedAction(req: QueueRequest): Promise<QueuedActi
   const referenced = findProvisionalIds(req.rawInput);
   for (const id of referenced) {
     const object = objectOfId(id);
-    // An extension object's records share one prefix (`rec_`), so they are found by id.
-    const sim =
-      (object ? req.overlay.record(object, id) : undefined) ??
-      req.overlay.records().find((r) => r.id === id);
+    const sim = object ? req.overlay.record(object, id) : undefined;
     if (!sim || sim.state === "deleted") {
       throw new ValidationError(
         `${id} is not a pending record in this session (it may have been approved, rejected or expired). ` +

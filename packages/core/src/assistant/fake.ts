@@ -477,11 +477,11 @@ export function scriptedAssistant(body: ChatRequestBody): ScriptedReply {
     });
   }
 
-  // A request to change the setup goes to Build (stage 87, ADR 1090).
-  const setup = /^(?:please )?change the setup:?\s+(.+)$/i.exec(text)?.[1];
+  // A request to change the app's design goes to Build (stage 87, ADR 1090).
+  const setup = /^(?:please )?change the design:?\s+(.+)$/i.exec(text)?.[1];
   if (setup) {
     return withReasoning({
-      content: `That's a change to how your app is set up, so the builder makes it: [Open Build](/build?ask=${encodeURIComponent(setup)}).`,
+      content: `That's a change to how your app is designed, so the builder makes it: [Open Build](/build?ask=${encodeURIComponent(setup)}).`,
     });
   }
   if (selection && /\b(selected|these|them)\b/i.test(text)) {

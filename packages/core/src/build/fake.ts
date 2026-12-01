@@ -54,21 +54,14 @@ export function scriptedBuilder(body: ChatRequestBody): ScriptedReply {
     return { content: "Done." };
   }
   const text = wordsOf(textOf(last?.content));
-  const name =
-    /\b(?:call|rename) (?:the|my|our) business(?: to)? (.+)$/i.exec(text)?.[1] ??
-    /\bthe business is called (.+)$/i.exec(text)?.[1];
+  // Running the business is not the builder's: it tries, and the refusal comes back.
+  const name = /\b(?:call|rename) (?:the|my|our) business(?: to)? (.+)$/i.exec(text)?.[1];
   if (name) {
     const orgName = name
       .replace(/[.!?"]+$/, "")
-      .replace(/^"/, "")
       .trim()
       .slice(0, 120);
     return change("settings.update", { orgName }, `Business name: ${orgName}`);
-  }
-  const currency = /\buse ([A-Z]{3}) as (?:the|our) currency\b/i.exec(text)?.[1];
-  if (currency) {
-    const code = currency.toUpperCase();
-    return change("settings.update", { baseCurrency: code }, `Currency: ${code}`);
   }
   const dashboard = /\b(?:make|add) a dashboard called (.+)$/i.exec(text)?.[1];
   if (dashboard) {
@@ -89,7 +82,7 @@ export function scriptedBuilder(body: ChatRequestBody): ScriptedReply {
   }
   return {
     content:
-      'I\'m the builder. Tell me what to change, for example "Call the business Harbour Physio", and it goes in the draft for you to publish.',
+      'I\'m the builder. Tell me how your screens should look, for example "Add a dashboard called This month", and it goes in the draft for you to publish.',
   };
 }
 

@@ -132,9 +132,10 @@ export function BuildChat({
       >
         {items.length === 0 && !live ? (
           <p className="text-sm text-muted-foreground">
-            Say what you want to change, in your own words: "Call the business Harbour Physio", or
-            "Add a dashboard of this month's sales". Every change goes in the draft, and nothing is
-            live until someone presses Publish.
+            Say how your app's screens should look, in your own words: "Add a dashboard of this
+            month's sales", or "A board of open deals by stage for everyone". Every change goes in
+            the draft, and nothing is live until someone presses Publish. Prices, settings and
+            records are changed in the app or with the Assistant.
           </p>
         ) : null}
         {items.map((item, i) => (
