@@ -4,7 +4,7 @@ description: "The CRM product: the packs it is made of."
 editUrl: false
 ---
 
-Defined in [products/crm/product.ts](https://github.com/timoconnellaus/composable-os/blob/main/products/crm/product.ts). A deployment of it names its Workers and resources from its names (`crm-app`, `crm-runner`, `crm-gatekeeper-`, `crm`, `crm-`).
+Defined in [hosts/crm/host.ts](https://github.com/timoconnellaus/composable-os/blob/main/hosts/crm/host.ts), its host (what is deployed). A deployment of it names its Workers and resources from its names (`crm-app`, `crm-runner`, `crm-gatekeeper-`, `crm`, `crm-`).
 
 ## Its packs
 

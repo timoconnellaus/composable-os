@@ -7,7 +7,7 @@
 // Workers for Platforms every customer is its own script, so an isolate only ever serves one
 // deployment's D1 and one module-level cache is enough. Counts run only when a limit is set.
 import type { CoreDatabase } from "@composable-os/db";
-import { product } from "@composable-os/products/active";
+import { host } from "@composable-os/hosts/active";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import { clientState } from "./client-scope.ts";
@@ -17,7 +17,7 @@ export const PLANS = ["free", "team", "business", "enterprise"] as const;
 export type Plan = (typeof PLANS)[number];
 
 /** Where a customer upgrades (the control plane's billing page). */
-export const BILLING_URL = product.billingUrl;
+export const BILLING_URL = host.billingUrl;
 
 export const ENTITLEMENTS_KEY = "plan";
 export const ENTITLEMENTS_TTL_MS = 60_000;

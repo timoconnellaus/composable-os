@@ -12,18 +12,18 @@
 // Two builds of the same commit produce the same bytes (reproducibility is checked in CI by
 // building twice). Nothing about the output depends on time, the machine or build order.
 //
-// Usage: node scripts/release/build-release.ts --version 1.2.3 [--product crm] [--out release-out]
+// Usage: node scripts/release/build-release.ts --version 1.2.3 [--host crm] [--out release-out]
 //          [--repository owner/repo] [--skip-build]
-//        node scripts/release/build-release.ts --version 1.2.3 --products all [--out release-out]
+//        node scripts/release/build-release.ts --version 1.2.3 --hosts all [--out release-out]
 //
-// --product is a product id (products/<id>/product.ts) or the path of a product.ts; the default is
+// --host is a product id (hosts/<id>/host.ts) or the path of a product.ts; the default is
 // the repository's default product. The Workers, their resources, the release files and the
 // strings the UI shows are named from it, and nothing else about the build changes.
 //
-// --products all (what a tag's release builds) builds every product in products/index.ts, each
-// into a folder of its own exactly as --product would, then merges them into <out> with one
+// --hosts all (what a tag's release builds) builds every product in hosts/index.ts, each
+// into a folder of its own exactly as --host would, then merges them into <out> with one
 // SHA256SUMS listing every file (merge.ts). The default product is built as it is with neither
-// flag (no COS_PRODUCT set), so its bundle is the same bytes either way.
+// flag (no COS_HOST set), so its bundle is the same bytes either way.
 import { execFileSync } from "node:child_process";
 import {
   mkdirSync,
@@ -38,9 +38,9 @@ import { tmpdir } from "node:os";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
-import { loadProduct, PRODUCT_ENV, productFile } from "@composable-os/product/node";
+import { DEFAULT_HOST, hosts } from "@composable-os/hosts";
+import { chosenHost, HOST_ENV, hostFile, loadHost } from "@composable-os/product/node";
 import { repositoryPackIds } from "@composable-os/product/packs";
-import { DEFAULT_PRODUCT, products } from "@composable-os/products";
 import {
   assertUnresolved,
   assetHash,
@@ -141,15 +141,26 @@ function run(cwd: string, command: string, args: string[], env: Record<string, s
   });
 }
 
-function parseArgs(argv: string[]) {
+/** Flags renamed by stage 81 step 1 (ADR 1002), still read for one release, with a warning. */
+const RENAMED_FLAGS: Readonly<Record<string, string>> = { product: "host", products: "hosts" };
+
+export function parseArgs(argv: string[]) {
   const args: Record<string, string | boolean> = {};
   for (let i = 0; i < argv.length; i++) {
-    const key = argv[i] as string;
-    if (!key.startsWith("--")) throw new Error(`unexpected argument ${key}`);
+    const flag = argv[i] as string;
+    if (!flag.startsWith("--")) throw new Error(`unexpected argument ${flag}`);
+    const given = flag.slice(2);
+    const renamed = RENAMED_FLAGS[given];
+    if (renamed) {
+      console.warn(
+        `--${given} is now --${renamed}: --${given} is still read for this release only.`,
+      );
+    }
+    const key = renamed ?? given;
     const next = argv[i + 1];
-    if (next === undefined || next.startsWith("--")) args[key.slice(2)] = true;
+    if (next === undefined || next.startsWith("--")) args[key] = true;
     else {
-      args[key.slice(2)] = next;
+      args[key] = next;
       i++;
     }
   }
@@ -157,37 +168,35 @@ function parseArgs(argv: string[]) {
 }
 
 /**
- * The products `--products` names, in order, each as `--product` would take it: `all` is every
- * product in products/index.ts. The default product is given as undefined, so it is built exactly
- * as a build with neither flag builds it (no COS_PRODUCT set).
+ * The hosts `--hosts` names, in order, each as `--host` would take it: `all` is every
+ * product in hosts/index.ts. The default product is given as undefined, so it is built exactly
+ * as a build with neither flag builds it (no COS_HOST set).
  */
 export function productsToBuild(value: string): (string | undefined)[] {
-  const ids = value === "all" ? Object.keys(products) : value.split(",").map((id) => id.trim());
-  if (!ids.length || ids.some((id) => !id)) throw new Error("--products names no product");
-  if (new Set(ids).size !== ids.length) throw new Error("--products names a product twice");
+  const ids = value === "all" ? Object.keys(hosts) : value.split(",").map((id) => id.trim());
+  if (!ids.length || ids.some((id) => !id)) throw new Error("--hosts names no product");
+  if (new Set(ids).size !== ids.length) throw new Error("--hosts names a product twice");
   for (const id of ids) {
-    if (!products[id]) {
-      throw new Error(`--products: no product ${id} (${Object.keys(products).join(", ")})`);
+    if (!hosts[id]) {
+      throw new Error(`--hosts: no product ${id} (${Object.keys(hosts).join(", ")})`);
     }
   }
-  return ids.map((id) => (id === DEFAULT_PRODUCT ? undefined : id));
+  return ids.map((id) => (id === DEFAULT_HOST ? undefined : id));
 }
 
-/** The products a `--products` build makes (`productsToBuild`), after refusing what cannot go with it. */
+/** The hosts a `--hosts` build makes (`productsToBuild`), after refusing what cannot go with it. */
 export function productsOfArgs(
   args: Record<string, string | boolean>,
   env: Record<string, string | undefined>,
 ): (string | undefined)[] {
-  if (typeof args.products !== "string") throw new Error("--products needs a value (all)");
-  // Each product is built with its own COS_PRODUCT: without a build, every product's bundle
+  if (typeof args.hosts !== "string") throw new Error("--hosts needs a value (all)");
+  // Each product is built with its own COS_HOST: without a build, every product's bundle
   // would be made from whatever the last build left in dist/ (review of #553).
-  if (args["skip-build"]) throw new Error("--products builds every product: not with --skip-build");
-  if (args.product !== undefined || env[PRODUCT_ENV]?.trim()) {
-    throw new Error(
-      `--products builds each product itself: give neither --product nor ${PRODUCT_ENV}`,
-    );
+  if (args["skip-build"]) throw new Error("--hosts builds every product: not with --skip-build");
+  if (args.host !== undefined || chosenHost(env)) {
+    throw new Error(`--hosts builds each product itself: give neither --host nor ${HOST_ENV}`);
   }
-  return productsToBuild(args.products);
+  return productsToBuild(args.hosts);
 }
 
 async function main() {
@@ -199,13 +208,13 @@ async function main() {
   if (!isVersion(version))
     throw new Error(`--version must be X.Y.Z or X.Y.Z-beta.N, got ${version}`);
   const out = resolve(String(args.out ?? "release-out"));
-  if (args.products !== undefined) {
+  if (args.hosts !== undefined) {
     const ids = productsOfArgs(args, process.env);
     const partsDir = mkdtempSync(join(tmpdir(), "cos-release-parts-"));
     try {
       const parts = [];
       for (const id of ids) {
-        const product = await loadProduct(id ?? DEFAULT_PRODUCT);
+        const product = await loadHost(id ?? DEFAULT_HOST);
         const dir = join(partsDir, product.id);
         await buildOne(args, version, dir, id);
         parts.push({ product: product.id, dir });
@@ -219,20 +228,20 @@ async function main() {
     }
     return;
   }
-  const chosen = typeof args.product === "string" ? args.product : process.env[PRODUCT_ENV]?.trim();
+  const chosen = typeof args.host === "string" ? args.host : chosenHost();
   await buildOne(args, version, out, chosen || undefined);
 }
 
-/** Builds one product's release into `out`: `chosen` as --product takes it, else the default. */
+/** Builds one product's release into `out`: `chosen` as --host takes it, else the default. */
 async function buildOne(
   args: Record<string, string | boolean>,
   version: string,
   out: string,
   chosen: string | undefined,
 ) {
-  const product = await loadProduct(chosen || DEFAULT_PRODUCT);
+  const product = await loadHost(chosen || DEFAULT_HOST);
   // Every build step below bundles the chosen product's definition (packages/product/src/node.ts).
-  const productEnv: Record<string, string> = chosen ? { [PRODUCT_ENV]: productFile(chosen) } : {};
+  const productEnv: Record<string, string> = chosen ? { [HOST_ENV]: hostFile(chosen) } : {};
   const repository = String(
     args.repository ?? process.env.GITHUB_REPOSITORY ?? product.updateRepository,
   );

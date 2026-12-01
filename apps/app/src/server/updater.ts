@@ -4,8 +4,8 @@
 // `cos upgrade` (@composable-os/release). Downloads are verified (SHA256SUMS + build attestation) before
 // anything is deployed, so a tampered bundle is refused here exactly as in the CLI.
 import type { UpdaterRuntime } from "@composable-os/core";
-import type { ProductDefinition } from "@composable-os/product";
-import { product as activeProduct } from "@composable-os/products/active";
+import { host as activeHost } from "@composable-os/hosts/active";
+import type { HostDefinition } from "@composable-os/product";
 import {
   CloudflareClient,
   type DeploymentState,
@@ -43,7 +43,7 @@ export interface UpdaterDeps {
   /** Post-switch smoke check; default checks the runner, the schema and /api/health. */
   smoke?: (hostname: string, version: string) => Promise<void>;
   /** The product this deployment is of; the build's own by default (tests: a fixture product). */
-  product?: Pick<ProductDefinition, "id" | "updateRepository" | "names">;
+  product?: Pick<HostDefinition, "id" | "updateRepository" | "names">;
 }
 
 /**
@@ -73,13 +73,13 @@ async function defaultSmoke(env: UpdaterEnv, hostname: string, version: string) 
 }
 
 export function updaterRuntimeFor(env: UpdaterEnv, deps: UpdaterDeps = {}): UpdaterRuntime {
-  const product = deps.product ?? activeProduct;
-  const repository = env.COS_RELEASE_REPO || product.updateRepository;
+  const host = deps.product ?? activeHost;
+  const repository = env.COS_RELEASE_REPO || host.updateRepository;
   const currentVersion =
     env.COS_RELEASE_VERSION && isVersion(env.COS_RELEASE_VERSION) ? env.COS_RELEASE_VERSION : null;
   const github: GitHubOptions = {
     repository,
-    product: product.id,
+    product: host.id,
     ...(deps.githubApi ? { apiBase: deps.githubApi } : {}),
     ...(deps.githubFetch ? { fetch: deps.githubFetch } : {}),
   };
@@ -115,7 +115,7 @@ export function updaterRuntimeFor(env: UpdaterEnv, deps: UpdaterDeps = {}): Upda
       const client = api();
       const scripts = new Set((await client.listScripts(state.accountId)).map((s) => s.id));
       const out: Record<string, string[]> = {};
-      for (const name of [product.names.app, product.names.runner, ...state.gatekeepers]) {
+      for (const name of [host.names.app, host.names.runner, ...state.gatekeepers]) {
         const deployed = state.workerNames[name] ?? name;
         if (scripts.has(deployed)) out[name] = await client.listSecrets(state.accountId, deployed);
       }

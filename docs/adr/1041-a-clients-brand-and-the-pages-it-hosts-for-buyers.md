@@ -6,7 +6,7 @@ parts F and G, agreed).
 Builds on ADRs [0402](0402-staff-and-customers.md) (audiences),
 [0421](0421-the-client-app-binding-and-customer-sign-in.md) (the client-app binding),
 [0424](0424-blocks-as-built.md) (blocks) and
-[1002](1002-products-built-once-added-to-or-bespoke.md) (products, proposed).
+[1002](1002-products-built-once-added-to-or-bespoke.md) (products).
 
 ## Context
 

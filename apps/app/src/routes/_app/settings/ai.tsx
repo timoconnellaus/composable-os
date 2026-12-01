@@ -11,7 +11,7 @@
 
 import { formatDayTime, formatMajor } from "@composable-os/client";
 import type { CoreOutput } from "@composable-os/core";
-import { product } from "@composable-os/products/active";
+import { host } from "@composable-os/hosts/active";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -86,7 +86,7 @@ type ProviderId = Provider["id"];
 type Capabilities = Role["capabilities"];
 type TestResult = CoreOutput<"ai.testRole">;
 
-const DOCS_URL = `https://github.com/${product.updateRepository}/blob/main/docs/deploying.md#in-app-ai`;
+const DOCS_URL = `https://github.com/${host.updateRepository}/blob/main/docs/deploying.md#in-app-ai`;
 
 const ROLE_TITLES: Record<string, string> = {
   build: "Build",

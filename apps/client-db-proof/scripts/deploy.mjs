@@ -2,7 +2,7 @@
 // Deploys, or removes, the proof of stage 66 (docs/deploying.md, "Proving a client's database on
 // Cloudflare"): two Workers and a D1 database. Run by .github/workflows/client-db-proof.yml, by hand
 // only. Needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in the environment (never printed).
-// COS_PRODUCT picks the product whose names are used (default: products/active.ts).
+// COS_HOST picks the product whose names are used (default: hosts/active.ts).
 //
 //   node scripts/deploy.mjs            deploy (needs PROOF_KEY; LOCATION_HINT, default oc)
 //   node scripts/deploy.mjs --remove   delete both Workers and the D1 database, by exact name
@@ -50,17 +50,17 @@ for (const name of [
   }
 }
 
-const { deployedName, defineProduct, LOCATION_HINTS } = await import(
+const { deployedName, defineHost, LOCATION_HINTS } = await import(
   pathToFileURL(fileURLToPath(new URL("../../../packages/product/src/index.ts", import.meta.url)))
     .href
 );
-const { chosenProductFile } = await import(
+const { chosenHostFile } = await import(
   pathToFileURL(fileURLToPath(new URL("../../../packages/product/src/node.ts", import.meta.url)))
     .href
 );
 const productModule =
-  chosenProductFile() ?? fileURLToPath(new URL("../../../products/active.ts", import.meta.url));
-const product = defineProduct((await import(pathToFileURL(productModule).href)).product);
+  chosenHostFile() ?? fileURLToPath(new URL("../../../hosts/active.ts", import.meta.url));
+const product = defineHost((await import(pathToFileURL(productModule).href)).product);
 
 const LOCAL = "cos-client-db-proof";
 const LOCAL_DB_WORKER = "cos-client-db-proof-db";

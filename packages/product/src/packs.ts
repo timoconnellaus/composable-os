@@ -10,7 +10,7 @@
 // (`productPacks`, the runner's default), exactly as before (ADR 0420, amended 2026-11-21).
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import type { ProductDefinition } from "./index.ts";
+import type { HostDefinition } from "./index.ts";
 
 /** One pack's extension as source, in the form cos-runner's SHIPPED_EXTENSIONS holds it. */
 export interface PackSource {
@@ -70,7 +70,7 @@ export function releasePacks(root: string): PackSource[] {
  * The extensions of the packs `product` lists, read from `<root>/packs/<id>/`, sorted by id.
  * Throws when a listed pack has no directory, package.json or index.ts.
  */
-export function productPacks(product: ProductDefinition, root: string): PackSource[] {
+export function productPacks(product: HostDefinition, root: string): PackSource[] {
   return readPacks(`product ${product.id}`, product.packs, root);
 }
 

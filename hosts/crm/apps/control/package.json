@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@composable-os/core": "workspace:*",
-    "@composable-os/products": "workspace:*",
+    "@composable-os/hosts": "workspace:*",
     "@composable-os/release": "workspace:*"
   },
   "devDependencies": {

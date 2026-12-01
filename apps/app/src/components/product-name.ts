@@ -5,8 +5,9 @@
 // and writes it into the page's <head>; the browser reads it back from there. So an anonymous
 // visitor's page (sign-in, setup, a guest's order) never depends on a call they could be refused,
 // and a page without the tag (or a server without the label) shows the build's name.
+
+import { host } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
-import { product } from "@composable-os/products/active";
 
 /** The <meta name> the root document carries the product's name in. */
 export const PRODUCT_NAME_META = "cos-product-name";
@@ -17,7 +18,7 @@ export function currentProductName(): string {
     const tag = document.querySelector<HTMLMetaElement>(`meta[name="${PRODUCT_NAME_META}"]`);
     if (tag?.content) return tag.content;
   }
-  return productName(product);
+  return productName(host);
 }
 
 /** For components: the same value, under the name screens use. */

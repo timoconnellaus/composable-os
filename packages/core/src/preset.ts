@@ -6,12 +6,13 @@
 //   deployment's), carried on the client scope by the entry that decided the client. Never another
 //   client's, and never the product's default.
 // - On a single-client deployment, the deployment's `COS_PRESET` var, else its product's `preset`
-//   (`crm` for products/crm).
+//   (`crm` for hosts/crm).
 //
 // Unset means no preset: the menu is built from the packs' suggestions. A value the release has no
 // preset for is none too; the registry refuses one when it is written.
+
+import { host } from "@composable-os/hosts/active";
 import { type Preset, presetById } from "@composable-os/presets";
-import { product } from "@composable-os/products/active";
 import { clientScopesHeld, currentClientScope } from "./client-scope.ts";
 
 /** The deploy-time variable and client setting that names the preset. */
@@ -34,5 +35,5 @@ export function setDeployedPreset(env: object | null): void {
 /** The preset the code runs under, or null for none. */
 export function currentPreset(): Preset | null {
   if (clientScopesHeld()) return presetById(currentClientScope()?.preset);
-  return presetById(deployedPreset ?? product.preset);
+  return presetById(deployedPreset ?? host.preset);
 }

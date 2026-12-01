@@ -941,7 +941,7 @@ function solutionPages(ctx) {
       code: true,
       content: page(
         { title: p.label, description: `The ${p.label} product: the packs it is made of.` },
-        `Defined in [products/${p.id}/product.ts](${repoUrl(ctx, `products/${p.id}/product.ts`)}). A deployment of it names its Workers and resources from its names (${codes(Object.values(p.names ?? {}))}).\n\n## Its packs\n\n${table(["Pack", "What it is"], list(p.packs).map(packRow))}`,
+        `Defined in [hosts/${p.id}/host.ts](${repoUrl(ctx, `hosts/${p.id}/host.ts`)}), its host (what is deployed). A deployment of it names its Workers and resources from its names (${codes(Object.values(p.names ?? {}))}).\n\n## Its packs\n\n${table(["Pack", "What it is"], list(p.packs).map(packRow))}`,
       ),
     });
   }

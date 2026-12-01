@@ -30,7 +30,7 @@ build).
 | 15 | Leads | Leads as a shipped extension (inbox, statuses, sources, convert to deal with nothing copied); optional lifecycle stage extension; core assignment rules (round-robin, field values with lists and ranges, fallback owner) | built |
 | 16 | Duplicates | Warnings at creation and import, and a nightly scan by plain rules (email, domain, normalised name) with reasons; review page and bulk merge through the existing merge operations; merge re-points extension relations | built |
 | 17 | One proactive assistant | One thread per user that never resets (Agents SDK Durable Object), cost-based compaction with a learned cache lifetime, inline Jev-checked memory, personal routines, background agents that stage changes, approvals by tap, typing or voice, A2UI cards, plugins with a reviewed marketplace, connected assistants under a contract, voice and dictation; `packages/agent-*` under MIT ([spec](stages/17-assistant.md), ADRs 0340–0351) | spec agreed |
-| 20 | Move in | The repository renamed `composable-os`, scope `@composable-os/*`; the earlier brand retired; the CRM as the first product in `products/crm`, Workers named by product; the contract renamed to `codemode:ops`, `ctx.ops` and `rec_*` views; legacy-install code deleted; the Composable OS site | built (needs a human: the repository rename, the site's deploy and the real-account install) |
+| 20 | Move in | The repository renamed `composable-os`, scope `@composable-os/*`; the earlier brand retired; the CRM as the first product in `hosts/crm`, Workers named by product; the contract renamed to `codemode:ops`, `ctx.ops` and `rec_*` views; legacy-install code deleted; the Composable OS site | built (needs a human: the repository rename, the site's deploy and the real-account install) |
 | 21 | Extension skills | Two installable skills (`write-extension`, `add-automations-tools-dashboards`) in a plain `skills/` folder; `cos ext check` and `cos ext test` sharing the host's checks; a version guard; no eval | built |
 | 22 | Customers and audiences | The `staff`, `customer` and `public` audiences on every operation; the visibility seam's first door; customer accounts linked to a Person, signed in by email code; the `customer` key on objects with field-by-field reads; account deletion as an erase request | built |
 | 23 | HTTP surface and typed client | Operations over HTTP through `invoke()`, one route each, for staff, customers and the public together; a typed client generated per product for TanStack Start and React Native, split by audience; idempotency keys required on writes; rotating tokens for phones; current and previous API version served | built (in review) |
@@ -251,11 +251,11 @@ the same places ([ADR 1000](adr/1000-places-and-presets-how-a-business-sees-the-
 A product is what a business runs (its packs, its menu, its words), built once and used by every
 client of its kind; a client is a product plus additions that only add; a client that needs to
 take away or rename is bespoke, with a product of its own in its own repository. What is deployed
-is renamed the host ([ADR 1002](adr/1002-products-built-once-added-to-or-bespoke.md), proposed).
+is renamed the host ([ADR 1002](adr/1002-products-built-once-added-to-or-bespoke.md)).
 
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
-| 81 | Products | The host (today's product renamed); `gym` and `crm` as products holding packs and menu; `COS_PRODUCT` and `COS_ADDITIONS` in place of `COS_PACKS` and `COS_PRESET`; a product's change reaching every client at the next release; the first client moved with nothing it sees changing; a bespoke product in a client's repository, on its own account and on the shared host ([spec](stages/81-products.md)) | spec proposed |
+| 81 | Products | The host (today's product renamed); `gym` and `crm` as products holding packs and menu; `COS_HOST` and `COS_ADDITIONS` in place of `COS_PACKS` and `COS_PRESET`; a product's change reaching every client at the next release; the first client moved with nothing it sees changing; a bespoke product in a client's repository, on its own account and on the shared host ([spec](stages/81-products.md)) | spec agreed |
 
 ## Stage 82: rules, automations and pipelines
 
@@ -267,6 +267,7 @@ everyone is on ([ADR 1020](adr/1020-rules-automations-a-business-edits-and-pipel
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
 | 82 | Rules, automations and pipelines | Measures kept per person and declared by packs; rules with reasons, a preview, a chip and a Members filter; a business's automations as stage 53's journeys widened (Whens, Ifs, Thens, send or a draft on Today); the Pipelines pack; nudges on Today; consent, the cap, quiet hours and the last-month preview in the host; the gym product's starting set; last, the CRM's Lifecycle as a pipeline everyone is on, its data carried over, and the Lifecycle pack retired ([spec](stages/82-rules-automations-pipelines.md)) | spec agreed (owner, 2026-12-01) |
+
 ## Stage 83: the live session, the TV and the app
 
 A coach changes a client's session and the client's phone and the TV follow, through live updates
@@ -277,6 +278,7 @@ on phone and tablet ([ADR 1030](adr/1030-live-updates-screens-and-the-live-sessi
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
 | 83 | The live session, the TV and the app | Live updates as a platform feature (one room per client, tickets granted by reads, no data on the socket, polling fallback); changing one client's session mid-session with a guard, any coach reaching any client's sessions; the semi-private class from the class booking; screens as enrolled devices showing only what staff set, a general Screens pack with sandboxed slides, views from Programs and Bookings, the Android TV shell in the template; the coach's screens, chat (the business's chat and a private chat with one's coach, its own short spec first) and TV control in the one app, tablet layouts; tried over ADB, then TestFlight as a separate test app on the owner's Apple account for now; the first gym's TV moved all at once, when its coaching has moved ([spec](stages/83-live-session-tv-and-app.md)) | spec agreed (owner, 2026-12-01) |
+
 ## Stage 84: what you sell
 
 Everything a customer buys is made in one editor, set-up on the left and the buyer's real page on

@@ -124,7 +124,7 @@ Avoid these unless your build is the one named, because another build is changin
 
 | Area | Reserved for |
 | --- | --- |
-| `packages/core/src/ai/roles.ts`, `ai/client.ts`, hosted provisioning in `packages/release`, `products/crm/apps/control` AI metering | Hosted platform AI |
+| `packages/core/src/ai/roles.ts`, `ai/client.ts`, hosted provisioning in `packages/release`, `hosts/crm/apps/control` AI metering | Hosted platform AI |
 | `person.erase`, `organisation.erase`, `records/erase.ts`, `assistant/erase.ts`, sync ingest's suppression check | Erase completeness. Held by stage 65 step 10 (`feat/stage-65-erase-merge`, erase, merge and removal of the booking system's copy) until it merges |
 | `packages/core/src/visibility/`, `audiences` on operations, `invoke()`'s audience check, customer and public principals | Stage 22 |
 | Visibility and permissions anywhere | Stage 14, once it starts |

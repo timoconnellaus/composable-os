@@ -409,7 +409,7 @@ His answers when he agreed the spec (2026-12-01), to its questions:
 - Stage 66 (built to step 8): the desk hostname per client, `keepObjectsApart`.
 - The first gym's coaching on the platform (its programs imported with stage 41's import, its
   coaches on the platform build) before its TV moves (step 14).
-- Stage 81 (proposed) names the gym product's words; until it is built, "Semi-private" is the gym
+- Stage 81 (agreed) names the gym product's words; until it is built, "Semi-private" is the gym
   preset's word (stage 79).
 
 ## Migrations and numbers

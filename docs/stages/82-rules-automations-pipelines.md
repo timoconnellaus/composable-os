@@ -18,7 +18,8 @@ and [0874](../adr/0874-today-get-the-host-items-and-a-pack-roles-today.md) (Toda
 `packages/core/src/contact/`, `packages/core/src/today/`, `packages/sdk/src/automation.ts`,
 `apps/runner/src/automations/`, `packs/deals/index.ts`, `packs/lifecycle/index.ts`,
 `packs/forms/index.ts`, `packs/memberships/index.ts`, `packs/bookings/index.ts`,
-`packs/leads/tools.ts`, `packages/presets/src/gym.ts`, `products/crm/product.ts`.
+`packs/leads/tools.ts`, `packages/presets/src/gym.ts`, `packages/presets/src/crm.ts`,
+`hosts/crm/host.ts`.
 
 Status: **spec agreed (owner, 2026-12-01)**. He agreed the plan in that day's interview, then the
 spec itself ("are the three specs agreed so building can start?": "Yes"). His answer on Lifecycle
@@ -448,8 +449,8 @@ today). Step 12, the last, moves the CRM onto Pipelines:
   "stage changed on" automation is not needed: a card keeps when it reached its stage. The board
   view "People by lifecycle stage" becomes that pipeline's board, and saved views filtering on the
   field are rewritten to the `pipeline` filter.
-- **The Lifecycle pack is retired:** taken out of every product that lists it (`products/crm`,
-  `products/composable`) once the data step has run; its table is then treated as any uninstalled
+- **The Lifecycle pack is retired:** taken out of the CRM product and of every host that lists it
+  (`hosts/crm/host.ts`, `hosts/composable/host.ts`) once the data step has run; its table is then treated as any uninstalled
   pack's is (the reconciler's rule, never a migration). Its overview goes and the docs say where
   Lifecycle went.
 

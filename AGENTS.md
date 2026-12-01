@@ -1,7 +1,7 @@
 # AGENTS.md
 
 Composable OS: a platform for composing products on a trusted host on Cloudflare. The first product
-is the CRM (`products/crm`). Start with [`docs/architecture.md`](docs/architecture.md), use the
+is the CRM (its host is `hosts/crm`). Start with [`docs/architecture.md`](docs/architecture.md), use the
 vocabulary in [`CONTEXT.md`](CONTEXT.md), and respect the decisions in [`docs/adr/`](docs/adr/).
 
 ## Working in a stage
@@ -61,10 +61,10 @@ extension code is never acceptable (ADR 0405).
 - **Identity and policy are not AI-configurable.** Auth secrets are env-only. Loosening approval
   policy is human-admin-only.
 - **Code asks for a model role, never a model id.**
-- **A name that depends on the product is written once,** in `products/<id>/product.ts` (for a
+- **A name that depends on the host is written once,** in `hosts/<id>/host.ts` (for a
   client product, its repository's `product.ts`: `cos deploy` names its host from it at the first
   install and sets its label, issue #155). Packages
-  name Workers and resources `cos-*`; a release, the installer and the UI read the product's names
+  name Workers and resources `cos-*`; a release, the installer and the UI read the host's names
   from its definition. `pnpm lint` fails on a retired name (`scripts/check-stray-names.mjs`).
 - **Every operation declares its audiences.** `staff` is the default. Opening an operation to
   `customer` or `public` is a reviewed change (ADR 0402).

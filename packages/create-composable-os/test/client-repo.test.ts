@@ -250,7 +250,7 @@ describe("cos deploy", () => {
     // A host installed from the release with its own names, as every deploy did before #155.
     const installed = await cos(
       "install",
-      "--product",
+      "--host",
       "demo",
       "--version",
       "1.0.0",

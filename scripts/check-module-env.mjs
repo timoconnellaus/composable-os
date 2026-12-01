@@ -95,7 +95,7 @@ export const SCANNED = {
 /** Every workspace package's folder and manifest, by its name. */
 function workspacePackages(root) {
   const byName = new Map();
-  for (const base of ["apps", "packages", "packs", "products"]) {
+  for (const base of ["apps", "packages", "packs", "hosts"]) {
     const dir = join(root, base);
     if (!existsSync(dir)) continue;
     for (const name of readdirSync(dir)) {

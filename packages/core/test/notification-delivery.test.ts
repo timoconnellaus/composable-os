@@ -6,7 +6,7 @@
 
 import { env } from "cloudflare:workers";
 import { createCrmDb } from "@composable-os/db";
-import { product } from "@composable-os/products/active";
+import { host } from "@composable-os/hosts/active";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type ActingUser,
@@ -356,13 +356,13 @@ describe("delivery per preference", () => {
     expect(email).toMatchObject({ connectionId: emailConnection, resource: "k1", method: "send" });
     expect(email?.args[0]).toEqual({
       to: [member.email],
-      subject: `[${product.strings.name}] Grace needs you`,
-      text: `Grace needs you\n\nBody text\n\nOpen in ${product.strings.name}: https://crm.test/people/${personId}`,
+      subject: `[${host.strings.name}] Grace needs you`,
+      text: `Grace needs you\n\nBody text\n\nOpen in ${host.strings.name}: https://crm.test/people/${personId}`,
     });
     expect(slack).toMatchObject({ connectionId: slackConnection, method: "dm" });
     expect(slack?.args[0]).toMatchObject({ user: member.email });
     expect(String(textOf(slack))).toContain(
-      `<https://crm.test/people/${personId}|Open in ${product.strings.name}>`,
+      `<https://crm.test/people/${personId}|Open in ${host.strings.name}>`,
     );
     expect(await ledger(`n:${forAdmin}:email`)).toBeNull();
     // Repeated ticks send nothing again.
@@ -535,12 +535,12 @@ describe("the daily digest", () => {
       (c) =>
         c.method === "send" &&
         (c.args[0] as { subject: string }).subject.startsWith(
-          `[${product.strings.name}] Daily digest`,
+          `[${host.strings.name}] Daily digest`,
         ),
     );
     expect(email?.args[0]).toMatchObject({ to: [member.email] });
     const text = textOf(email);
-    expect(text).toContain(`Your ${product.strings.name} digest for ${date}`);
+    expect(text).toContain(`Your ${host.strings.name} digest for ${date}`);
     expect(text).toContain("Fresh for the digest");
     expect(text).toContain("Review approvals: https://crm.test/approvals");
     expect(text).not.toContain("Private board email");
@@ -663,7 +663,7 @@ describe("channel routes", () => {
     expect(calls[0]?.args[0]).toMatchObject({ channel: "#people" });
     expect(textOf(calls[0])).toMatch(
       new RegExp(
-        `^\\*New person\\*: Person "Linus T"\\n<https://crm.test/people/${person.id}\\|Open in ${product.strings.name}>$`,
+        `^\\*New person\\*: Person "Linus T"\\n<https://crm.test/people/${person.id}\\|Open in ${host.strings.name}>$`,
       ),
     );
   });
