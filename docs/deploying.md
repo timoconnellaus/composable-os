@@ -1296,8 +1296,8 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
   additions and an import gives the new client the same, checked the same way; an export made
   before exports carried them needs `--product <id>` on the import, and is refused when the
   packs it carried are fewer than the product's plus additions could say. A client added before
-  stage 81 keeps the `COS_PACKS` and `COS_PRESET` rows it has until `cos client product set`
-  (step 5) moves it. A pack taken off a client later stays installed with its data: nothing is
+  stage 81 keeps the `COS_PACKS` and `COS_PRESET` rows it has until it is moved onto a product
+  (below). A pack taken off a client later stays installed with its data: nothing is
   deleted. The packs
   are installed on the client's first staff or customer request, not by `cos client add`: that
   request answers within a few seconds, and a call to a pack answers 503 ("still installing") until
@@ -1539,6 +1539,19 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
   cos client setting set gym-a COS_ADDITIONS offers --env staging --yes
   cos client setting set gym-a API_ALLOWED_ORIGINS https://www.gym-a.example --env staging
   cos client setting set gym-a NATIVE_REDIRECT_URIS gyma://staff-sign-in,http://127.0.0.1/cos-sign-in --env staging
+  ```
+- **Moving a client onto a product** (`cos client product set <id> <product> [--dry-run]`, stage
+  81 step 5): for a client added before products, which has its own `COS_PACKS` and `COS_PRESET`
+  rows. It prints the client's packs, menu and name before and after. The packs it has beyond the
+  product's become its additions, and it refuses when anything the client sees would change: a
+  pack of the product the client has not got (it would be installed), or a menu other than the
+  one it follows. Run for real (the client's id to confirm, or `--yes`), it writes `COS_PRODUCT`
+  and `COS_ADDITIONS` and removes `COS_PACKS` and `COS_PRESET` in one registry write. From the
+  workflow: `command=client-product-set`, `client`, `product`, a dry run first, then
+  `dry_run=false` with `confirm=<client id>`.
+  ```sh
+  cos client product set gyma gym --env staging --dry-run
+  cos client product set gyma gym --env staging
   ```
 - **A client's own name** (`COS_CLIENT_NAME`, `--name` at add or the setting; `--label`, its
   old flag, is accepted for one release, and migration 1590 renames the old `COS_PRODUCT_LABEL`
@@ -1961,6 +1974,7 @@ is no free-form command line:
 | `client-secret-remove` | `cos client secret remove <client> <NAME>` | `client`, `secret_name`, `confirm` |
 | `sender-add`, `sender-verify`, `sender-unverify`, `sender-remove` | `cos client sender <verb> <client> <domain>` | `client`, `sender_domain`; `confirm` for all but add |
 | `hostname-list`, `hostname-add`, `hostname-verify`, `hostname-remove` | `cos client hostname …`, never `--adopt` (a cos without the command is refused, saying so) | `client`, `hostname`; `confirm` for verify and remove |
+| `client-product-set` | `cos client product set <client> <product>` | `client`, `product` (`gym`, `crm`); a dry run first, which prints the client's packs, menu and name before and after; for real, `confirm` = the client's id |
 | `client-setting-list`, `client-setting-set`, `client-setting-unset` | `cos client setting list <client>` (never `--show-email`), `set <client> <NAME> <value>`, `unset <client> <NAME>`; `COS_ADDITIONS` is never unset and `COS_PRODUCT` never set here (`cos client product set`, step 5) | `client`, `setting_name`, `setting_value` for set; `confirm` = the client's id, or **`<client id>:<NAME>`** for an identity or approval setting |
 | `fleet-install` | `cos fleet install --keys-file … --callback-hostname --domain --version [--ai] [--model-roles] [--location] [--zone]`, and Stream's five flags when the environment has them (below) | `version`, `domain`, `callback_hostname`, `confirm` = the domain; `zone`; `ai` (`on` on a re-run turns AI on); `model_roles` |
 | `fleet-upgrade` | `cos fleet upgrade --keys-file … --version [--model-roles]` | `version`; on live, `confirm` = the version; `model_roles` |

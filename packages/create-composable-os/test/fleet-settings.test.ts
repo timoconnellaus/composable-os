@@ -30,6 +30,7 @@ import {
   firstAdminCommand,
   firstAdminTokenCommand,
   nameSetting,
+  productCommand,
   settingCommand,
   setupTokenSource,
 } from "../src/fleet/settings.ts";
@@ -560,5 +561,100 @@ describe("the client's name moves to COS_CLIENT_NAME (registry migration 1590, s
       { client: "gym-both", name: "COS_CLIENT_NAME", value: "After" },
       { client: "gym-old", name: "COS_CLIENT_NAME", value: "Old Gym" },
     ]);
+  });
+});
+
+describe("cos client product set (stage 81 step 5)", () => {
+  const gymPacks = productById("gym")?.packs ?? [];
+  /** A client added before products: its own packs and preset rows, and its name. */
+  const legacy = async (packs: readonly string[], preset: string | null) => {
+    await registry
+      .prepare("DELETE FROM registry_settings WHERE client = 'gym-a' AND name LIKE 'COS_%'")
+      .run();
+    const rows: [string, string][] = [
+      ["COS_PACKS", packs.join(",")],
+      ["COS_CLIENT_NAME", "Gym A"],
+      ...(preset ? ([["COS_PRESET", preset]] as [string, string][]) : []),
+    ];
+    for (const [name, value] of rows) {
+      await registry
+        .prepare("INSERT INTO registry_settings (client, name, value) VALUES ('gym-a', ?, ?)")
+        .bind(name, value)
+        .run();
+    }
+  };
+  const move = (over: Partial<FleetContext> = {}, product = "gym") =>
+    productCommand(ctx({ io: io(), ...over }), "set", "gym-a", product);
+
+  it("prints the packs, menu and name before and after, and changes nothing on a dry run", async () => {
+    await legacy(
+      [...gymPacks, "memberships", "offers"].filter((p, i, a) => a.indexOf(p) === i),
+      "gym",
+    );
+    const before = await own("gym-a");
+    expect(await move({ dryRun: true })).toBe(0);
+    const shown = lines.join("\n");
+    const packs = [...new Set([...gymPacks, "offers", "memberships"])].sort().join(", ");
+    expect(shown).toContain(`packs: ${packs} → ${packs}`);
+    expect(shown).toContain("menu:  gym's → gym's");
+    expect(shown).toContain("name:  Gym A → Gym A");
+    expect(shown).toContain("additions: offers (packs it has that gym does not list)");
+    expect(shown).toContain("Nothing was changed (--dry-run)");
+    expect(await own("gym-a")).toEqual(before);
+  });
+
+  it("writes its product and additions and removes its packs and preset rows, once confirmed", async () => {
+    await legacy([...gymPacks, "offers"], "gym");
+    await expect(move()).rejects.toThrow(/pass --yes/);
+    expect(await move({ yes: true })).toBe(0);
+    expect(await own("gym-a")).toEqual({
+      COS_CLIENT_NAME: "Gym A",
+      COS_PRODUCT: "gym",
+      COS_ADDITIONS: "offers",
+    });
+    // Run again, it has nothing to do.
+    lines = [];
+    expect(await move({ yes: true })).toBe(0);
+    expect(lines.at(-1)).toBe("gym-a already runs gym. Nothing was changed.");
+  });
+
+  it("asks for the client's id at a terminal", async () => {
+    await legacy(gymPacks, "gym");
+    await expect(move({ io: io(["gym-b"], true) })).rejects.toThrow(/Not confirmed/);
+    expect((await own("gym-a")).COS_PACKS).toBeDefined();
+    expect(await move({ io: io(["gym-a"], true) })).toBe(0);
+    expect(await own("gym-a")).toEqual({ COS_CLIENT_NAME: "Gym A", COS_PRODUCT: "gym" });
+  });
+
+  it("refuses when the client would get a pack it has not got, or another menu", async () => {
+    await legacy(
+      gymPacks.filter((p) => p !== "shop"),
+      "gym",
+    );
+    await expect(move({ yes: true })).rejects.toThrow(
+      /gym lists shop, which gym-a does not have: it would be installed/,
+    );
+    await legacy(gymPacks, "crm");
+    await expect(move({ yes: true })).rejects.toThrow(/its menu would be gym's, not crm's/);
+    await legacy(gymPacks, null);
+    await expect(move({ yes: true })).rejects.toThrow(
+      /its menu would be gym's, not none \(its packs' suggested places\)/,
+    );
+    // Nothing was written by any of them.
+    expect((await own("gym-a")).COS_PRODUCT).toBeUndefined();
+  });
+
+  it("refuses a product the release does not have, and needs the verb", async () => {
+    await expect(move({ yes: true }, "salon")).rejects.toThrow(/one of the release's products/);
+    await expect(productCommand(ctx(), "get", "gym-a", "gym")).rejects.toThrow(
+      /cos client product set <id> <product>/,
+    );
+    await expect(productCommand(ctx(), "set", "gym-z", "gym")).rejects.toThrow(/No client gym-z/);
+  });
+
+  it("moves a client already on another product only when nothing it sees changes", async () => {
+    // gym-a runs crm (beforeEach): gym's menu and packs differ, so it is refused.
+    await expect(move({ yes: true })).rejects.toThrow(/would change/);
+    expect((await own("gym-a")).COS_PRODUCT).toBe("crm");
   });
 });

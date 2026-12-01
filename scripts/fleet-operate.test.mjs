@@ -84,7 +84,7 @@ const keys64 = (k = KEYS) => Buffer.from(JSON.stringify(k)).toString("base64");
 /** A run of the script: cos recorded, the summary and log kept, the fake API for the subdomain. */
 function harness({
   cosAnswer,
-  help = "cos client hostname add|verify --zone cos client setting list",
+  help = "cos client hostname add|verify --zone cos client setting list cos client product set",
   proc,
   recorded = async () => null,
   tagOnMain = async () => ({ ok: true, why: "on main" }),
@@ -1518,4 +1518,38 @@ test("model_roles: a preset's name only, for install and upgrade, with AI on; ma
     "workers-deepseek-flash",
   );
   assert.equal(recordedModelRoles({ app: { AI_MODEL_ROLES: "{}" } }, presets), "custom");
+});
+
+// --- stage 81 step 5 -------------------------------------------------------------------------------
+
+test("client-product-set: a dry run first, the real run only with confirm <client id>; the product is a product's id", async () => {
+  const move = { ENV: "staging", COMMAND: "client-product-set", CLIENT: "ghetto", PRODUCT: "gym" };
+  const dry = harness();
+  assert.equal(await dry.run(move), 0);
+  assert.deepEqual(dry.calls[0].argv.slice(0, 5), ["client", "product", "set", "ghetto", "gym"]);
+  assert.ok(dry.calls[0].argv.includes("--dry-run"));
+  for (const confirm of [undefined, "gym", "ghetto:gym"]) {
+    const h = harness();
+    assert.equal(
+      await h.run({ ...move, DRY_RUN: "false", ...(confirm ? { CONFIRM: confirm } : {}) }),
+      2,
+      String(confirm),
+    );
+    assert.equal(h.calls.length, 0, String(confirm));
+  }
+  const ok = harness();
+  assert.equal(await ok.run({ ...move, DRY_RUN: "false", CONFIRM: "ghetto" }), 0);
+  assert.equal(ok.calls[0].argv.at(-1), "--yes");
+  // A product's id only, never a flag; and only for this command.
+  for (const bad of [{ PRODUCT: "--yes" }, { PRODUCT: "Gym" }, { PRODUCT: "" }]) {
+    const h = harness();
+    assert.equal(await h.run({ ...move, ...bad }), 2, JSON.stringify(bad));
+    assert.equal(h.calls.length, 0);
+  }
+  const other = harness();
+  assert.equal(await other.run({ ENV: "staging", COMMAND: "client-list", PRODUCT: "gym" }), 2);
+  // A cos without the command is refused before it runs.
+  const old = harness({ help: "cos client setting list" });
+  assert.equal(await old.run(move), 2);
+  assert.equal(old.calls.length, 0);
 });
