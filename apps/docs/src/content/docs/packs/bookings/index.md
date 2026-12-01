@@ -106,6 +106,14 @@ the host's operations and add no rules of their own.
   item, and the answer is tied to the booking. It needs the Forms pack, the business's site and
   Bookings' routine email turned on: an email with a personal link is never sent for approval.
 
+**What a business's rules read** (stage 82, ADR 1020). Booking a class and attending one are
+journey signals (`booked`, `attended`): the host keeps the last time each person had each, in the
+write's batch. Attending is counted as well: each tick adds one to the person's visits for the
+business's day, and a tick taken back (or a class the gym cancels after it was ticked) takes one
+off. From these the pack offers its measures: days since last visit (since they started, for
+someone who never came), visits in the last days or weeks a rule says, their usual visits a week,
+days since last booking, and whether they hold a place in a class in the next days.
+
 **In the admin's menu** the pack names no section of its own (ADR 1000). Its lists (classes, series,
 bookings, appointments) and its screens (Front desk, Class list) suggest the place `bookings`, and
 its settings and set-up lists (class types, rooms, coaches, closures, services) are about the same

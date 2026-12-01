@@ -108,6 +108,14 @@ It requires no other pack.
   (`Sec-Fetch-Site: same-origin`, else its own or a `null` Origin): another site's form, or a page on
   a sibling subdomain, is refused.
 
+**A question marked a fact** (stage 82, ADR 1020). A choice of one may be marked "a fact about the
+person" (`fact` in the question schema; not on an anonymous form). When answers come in, the host
+keeps the person's latest answer to it, in the submission's batch, as the pack's `answer` measure,
+which a business's rules read ("Experience: new to it"). Signed in, by a personal link or entered
+by staff, a later answer replaces the earlier one; from an address the host could not confirm it
+only fills one the person has not given. Answers are never fields on the person, so the pack stays
+general.
+
 **In the admin's menu** the pack names no section of its own (ADR 1000): its lists, Forms and
 Submissions, suggest the place `website`, which its settings are about too. Where they sit is the client's preset's (the gym's Website), each place a few tabs over the routes that exist; with no preset, the menu has one place per suggested key. Its settings and set-up lists are edited in Settings → Your business, under the same place.
 

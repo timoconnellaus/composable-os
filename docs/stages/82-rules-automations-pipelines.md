@@ -790,7 +790,7 @@ The rest of the design:
 
 Spec agreed (owner, 2026-12-01). Each build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — Measures: the declaration, tallies, failed in a row, sign-up answers
+- **Step 1** — in progress — branch `feat/stage-82-step-1-measures` — Measures: the declaration, tallies, failed in a row, sign-up answers
 
 - **Step 2** — not built — needs: step 1 — Rules: the compiler, matches, reasons, preview, starts and stops
 

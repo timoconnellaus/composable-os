@@ -412,6 +412,8 @@ export default defineExtension({
       label: "Ticket bought",
       description: "A ticket is granted to its holder when its order is paid.",
       object: "ticket",
+      // Counted per day as well (stage 82, ADR 1020), for "bought a ticket in the last N days".
+      counted: true,
     },
     checkedIn: {
       label: "Checked in at an event",
@@ -419,6 +421,23 @@ export default defineExtension({
       object: "ticket",
       enters: ["used"],
       from: ["valid"],
+    },
+  },
+  // What a business's rules are built from (stage 82, ADR 1020). No SQL here.
+  measures: {
+    ticketsBought: {
+      label: "Tickets bought",
+      description: "Tickets they were granted in the last days or weeks the rule says.",
+      shape: "countIn",
+      signal: "ticketBought",
+      unit: { one: "ticket", other: "tickets" },
+    },
+    daysSinceEvent: {
+      label: "Days since last event",
+      description: "Days since a ticket of theirs was last checked in at the door.",
+      shape: "daysSince",
+      signal: "checkedIn",
+      unit: { one: "event", other: "events" },
     },
   },
   automations: ticketingAutomations,

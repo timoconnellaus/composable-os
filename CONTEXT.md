@@ -1774,6 +1774,27 @@ write and whether it was a bulk one; readable only as the Person is, in no view 
 with an erase (stage 53, ADR 0802).
 _Avoid_: event (Ticketing's), trigger (an automation's)
 
+**Measure**
+A figure about a Person that a shipped pack offers to a business's rules, in its manifest
+(`measures`): days since a signal, how many times a counted signal happened in the last N days or
+weeks, the Person's own usual rate a week, the state of their latest record of an object, a number
+the host keeps (payments failed in a row), or their answer to a form's question marked a fact. One
+of six fixed shapes, never SQL: the host owns each shape's query (stage 82, ADR 1020).
+_Avoid_: metric, KPI, score, field
+
+**Tally**
+How many times a Person had a counted signal on one of the business's days (`core_person_tally`),
+kept by the host in the batch of the write that made it; a move the signal declares it `leaves` (a
+tick taken back) takes one off. What `countIn` and `usualRate` measures read. In no view or export;
+merge adds a duplicate's, erase deletes them (stage 82, ADR 1020).
+_Avoid_: visit count, counter
+
+**Fact** (a question marked a fact)
+A choice question on a form marked "a fact about the person" (Experience, Goal): on submit the
+host keeps the Person's latest answer (`core_person_answer`) for rules; an answer from an address
+it could not confirm only fills one that is missing (stage 82, ADR 1020).
+_Avoid_: profile field, persona
+
 **Birthday**
 A Person's day and month of birth, never a year: optional, given by the member in My account or
 recorded by staff, and the day a birthday journey starts on, in the business's time zone. It says

@@ -178,6 +178,8 @@ function objectSignals(manifest: ExtensionManifest, local: string): { signals?: 
       ...(signal.enters ? { enters: [...signal.enters] } : {}),
       ...(signal.from ? { from: [...signal.from] } : {}),
       ...(signal.created === false ? { created: false } : {}),
+      ...(signal.counted ? { counted: true } : {}),
+      ...(signal.leaves ? { leaves: [...signal.leaves] } : {}),
     }));
   return signals.length ? { signals } : {};
 }
@@ -1275,25 +1277,31 @@ export function planFromState(
 
 /**
  * The recorded journey signals (stage 53, ADR 0802) of signals this extension no longer
- * declares: when each Person last did something it stopped naming is not kept.
+ * declares: when each Person last did something it stopped naming is not kept. Nor are the
+ * tallies (stage 82, ADR 1020) of a signal no longer counted.
  */
 function signalCleanup(current: SchemaState, next: SchemaState, ext: string): CompiledQuery[] {
-  const ids = (state: SchemaState) =>
+  const ids = (state: SchemaState, counted: boolean) =>
     new Set(
       state.objects
         .filter((o) => o.extensionId === ext)
-        .flatMap((o) => (o.definition.signals ?? []).map((signal) => signal.id)),
-    );
-  const kept = ids(next);
-  const gone = [...ids(current)].filter((id) => !kept.has(id));
-  return gone.length
-    ? [
-        CompiledQuery.raw(
-          "DELETE FROM core_person_signal WHERE signal IN (SELECT value FROM json_each(?))",
-          [JSON.stringify(gone)],
+        .flatMap((o) =>
+          (o.definition.signals ?? []).flatMap((s) => (!counted || s.counted ? [s.id] : [])),
         ),
-      ]
-    : [];
+    );
+  const drop = (table: string, counted: boolean) => {
+    const kept = ids(next, counted);
+    const gone = [...ids(current, counted)].filter((id) => !kept.has(id));
+    return gone.length
+      ? [
+          CompiledQuery.raw(
+            `DELETE FROM ${table} WHERE signal IN (SELECT value FROM json_each(?))`,
+            [JSON.stringify(gone)],
+          ),
+        ]
+      : [];
+  };
+  return [...drop("core_person_signal", false), ...drop("core_person_tally", true)];
 }
 
 function finishPlan(
@@ -1479,9 +1487,21 @@ export async function planDropHidden(
     }),
   );
   // When each Person last had its journey signals (stage 53, ADR 0802) goes with its table.
-  const signalDrops = droppedObjects.map((o) =>
-    CompiledQuery.raw("DELETE FROM core_person_signal WHERE object_type = ?", [o.name]),
-  );
+  // And its signals' tallies (stage 82, ADR 1020).
+  const signalDrops = droppedObjects.flatMap((o) => {
+    const counted = (o.definition.signals ?? []).filter((s) => s.counted).map((s) => s.id);
+    return [
+      CompiledQuery.raw("DELETE FROM core_person_signal WHERE object_type = ?", [o.name]),
+      ...(counted.length
+        ? [
+            CompiledQuery.raw(
+              "DELETE FROM core_person_tally WHERE signal IN (SELECT value FROM json_each(?))",
+              [JSON.stringify(counted)],
+            ),
+          ]
+        : []),
+    ];
+  });
   const grantDrops = droppedObjects.flatMap((o) => [
     ...(granted.has(o.name)
       ? [CompiledQuery.raw("DELETE FROM core_order_grant WHERE object_type = ?", [o.name])]

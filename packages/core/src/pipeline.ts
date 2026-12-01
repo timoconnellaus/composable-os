@@ -90,6 +90,7 @@ import { findProvisionalIds, newId } from "./ids.ts";
 import type { IntakeRuntime } from "./intake/runtime.ts";
 import type { BlobStore, IntegrationRuntime } from "./integrations/runtime.ts";
 import type { HostMail } from "./invites.ts";
+import { tallyStatements } from "./journeys/measures.ts";
 import { signalStatements } from "./journeys/signals.ts";
 import type { Judge } from "./judge/types.ts";
 import { errorForLog } from "./log.ts";
@@ -1522,6 +1523,8 @@ async function invokeOnce<O extends AnyOperation>(
   }
   // Who stands behind each value written (ADR 0590), in this batch: what routine mail reads.
   if (op.risk !== "read" && marked.length && !ctx.simulate) {
+    // A bulk-write operation is bulk whatever its size: an import's last chunk of one record.
+    const bulk = isBulkOperation(op.name, bulkSize) || op.risk === "bulk-write";
     statements.push(
       ...(await markStatements(
         ctx.db.query,
@@ -1534,10 +1537,11 @@ async function invokeOnce<O extends AnyOperation>(
       // And the journey signals the write made (stage 53, ADR 0802), standing as its marks do.
       ...signalStatements({ db: ctx.db.query }, changes, {
         standing: staffStanding(ctx),
-        // A bulk-write operation is bulk whatever its size: an import's last chunk of one record.
-        bulk: isBulkOperation(op.name, bulkSize) || op.risk === "bulk-write",
+        bulk,
         now,
       }),
+      // And the tallies of its counted signals (stage 82, ADR 1020).
+      ...(await tallyStatements(ctx.db.query, changes, { bulk, now })),
     );
   }
   statements.push(...activities);
@@ -2850,6 +2854,7 @@ async function invokeOutside<O extends AnyOperation>(
         bulk: false,
         now,
       }),
+      ...(await tallyStatements(ctx.db.query, changes, { bulk: false, now })),
     );
   }
   statements.push(...activities);

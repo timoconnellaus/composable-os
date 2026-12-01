@@ -57,6 +57,7 @@ import {
   LOCATION_OBJECT,
   locatedManifestSchema,
 } from "./located.ts";
+import { measureIssues, measuresManifestSchema } from "./measures.ts";
 import { checkRoleMine, mineManifestSchema } from "./mine.ts";
 import { checkObjectOccupies, occupiesManifestSchema } from "./occupies.ts";
 import { checkObjectRecurring, recurringManifestSchema } from "./recurring.ts";
@@ -891,6 +892,8 @@ export const manifestSchema = z.object({
   routineMail: routineMailManifestSchema.optional(),
   /** A shipped extension's journey signals (stage 53, ADR 0802). */
   journeySignals: journeySignalsManifestSchema.optional(),
+  /** A shipped pack's measures: figures about a Person rules read (stage 82, ADR 1020). */
+  measures: measuresManifestSchema.optional(),
   /** What each grantable permission gives, in plain words, for the admin (ADR 0600). */
   grantableLabels: z.record(z.string().max(80), z.string().min(10).max(300)).optional(),
   /** Tool permissions held by admins and by grant only (ADR 0625). */
@@ -1269,6 +1272,9 @@ export function toManifest(extension: Extension): ExtensionManifest {
       : {}),
     ...(extension.journeySignals && Object.keys(extension.journeySignals).length
       ? { journeySignals: extension.journeySignals }
+      : {}),
+    ...(extension.measures && Object.keys(extension.measures).length
+      ? { measures: extension.measures }
       : {}),
     roles: Object.fromEntries(
       Object.entries(extension.roles ?? {}).map(([name, role]) => [
@@ -3315,6 +3321,7 @@ export function validateManifest(
   });
   for (const issue of routineMailIssues(m)) contract(issue.path, issue.message);
   for (const issue of journeySignalIssues(m)) contract(issue.path, issue.message);
+  for (const issue of measureIssues(m)) contract(issue.path, issue.message);
   if (perms.modules.includes("routine-mail") && !Object.keys(m.routineMail ?? {}).length) {
     contract("permissions.modules", 'The "routine-mail" module sends routine mail it declares');
   }
