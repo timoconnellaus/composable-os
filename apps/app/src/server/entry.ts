@@ -16,9 +16,11 @@
 import { provideStaffCodes } from "@composable-os/auth";
 import {
   coreInvoker,
+  handleFiles,
   handleMedia,
   handleScreenVersions,
   isApiPath,
+  isFilesPath,
   isMediaPath,
   isScreenVersionsPath,
   parseAllowedOrigins,
@@ -169,6 +171,17 @@ function dispatchOne(
       uploads: true,
       // `cos content import` (ADR 0470): a person's staff device token, beside the surface.
       tokenUploads: true,
+    });
+  }
+  // A note's photos and PDFs (stage 56 step 3, ADR 0834): staff upload, and only a person who
+  // may read the note now is served one, as file.serve decides. Before the surface:
+  // /api/v1/files/<id> is a staff phone's address for one.
+  if (isFilesPath(pathname)) {
+    const api = env as unknown as ApiEnv & MediaEnv;
+    return handleFiles(request, {
+      invoker: coreInvoker,
+      context: (req) => apiContext(req, api),
+      store: mediaStoreFor(api),
     });
   }
   // A screen version's files (stage 75 step 3, ADR 0961): a person's staff device token only,
