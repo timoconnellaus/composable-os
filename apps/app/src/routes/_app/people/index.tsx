@@ -91,6 +91,9 @@ function PeoplePage() {
   const userLabel = useUserLabel();
   const count = useRecordCount("person", view.state.filter);
   const { object: info } = useObjectInfo("person");
+  // Made by hand as its declaration says (ADR 1050): no declaration, no New button.
+  const mayCreate = !info || Boolean(info.byHand);
+  const newLabel = info?.byHand?.label ?? "New person";
   const type = view.state.type;
 
   return (
@@ -110,13 +113,15 @@ function PeoplePage() {
       actions={
         <>
           <ListActionsMenu object="person" definition={personObject} view={view.state} />
-          <Button onClick={() => create("person")} aria-keyshortcuts="c">
-            <UserPlusIcon />
-            <span className="max-sm:sr-only">New person</span>
-            <Kbd className="ml-1 hidden bg-primary-foreground/20 text-primary-foreground sm:inline-flex">
-              C
-            </Kbd>
-          </Button>
+          {mayCreate && (
+            <Button onClick={() => create("person")} aria-keyshortcuts="c">
+              <UserPlusIcon />
+              <span className="max-sm:sr-only">{newLabel}</span>
+              <Kbd className="ml-1 hidden bg-primary-foreground/20 text-primary-foreground sm:inline-flex">
+                C
+              </Kbd>
+            </Button>
+          )}
         </>
       }
       toolbar={
@@ -183,10 +188,12 @@ function PeoplePage() {
               title="No people yet"
               description="Add the first person to get started."
               action={
-                <Button onClick={() => create("person")}>
-                  <UserPlusIcon />
-                  New person
-                </Button>
+                mayCreate && (
+                  <Button onClick={() => create("person")}>
+                    <UserPlusIcon />
+                    {newLabel}
+                  </Button>
+                )
               }
             />
           }

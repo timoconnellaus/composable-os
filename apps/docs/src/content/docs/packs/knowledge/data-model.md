@@ -18,7 +18,7 @@ How the business does something, for staff: read by every staff account in the w
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `team`, position 140 |
-| Behaviours | [`publishable`](/reference/behaviours/#publishable) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`publishable`](/reference/behaviours/#publishable) |
 | Indexes | `section`; `owner` |
 | Owner field | `owner` |
 
@@ -47,6 +47,13 @@ How the business does something, for staff: read by every staff account in the w
 
 ```json
 {
+  "byHand": {
+    "label": "New procedure",
+    "fields": [
+      "title",
+      "section"
+    ]
+  },
   "publishable": {
     "content": [
       "title",
@@ -105,6 +112,7 @@ A group of procedures (opening and closing, safety, the front desk). Staff only.
 | Title field | `name` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `team` |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand) |
 | Indexes | `order` |
 
 ### Fields
@@ -113,6 +121,24 @@ A group of procedures (opening and closing, safety, the front desk). Staff only.
 | --- | --- | --- | --- | --- | --- |
 | `name` | `text` | Name | yes |   |   |
 | `order` | `number` | Order |   |   |   |
+
+### Behaviour declarations
+
+<details>
+<summary>The declarations as the manifest gives them</summary>
+
+```json
+{
+  "byHand": {
+    "label": "New section",
+    "fields": [
+      "name"
+    ]
+  }
+}
+```
+
+</details>
 
 ## Help page (`knowledge.helppage`)
 
@@ -124,7 +150,7 @@ An answer to a customer's question, on the business's website for anyone. The pu
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `website`, position 61 |
-| Behaviours | [`publishable`](/reference/behaviours/#publishable), [`public`](/reference/behaviours/#public) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`publishable`](/reference/behaviours/#publishable), [`public`](/reference/behaviours/#public) |
 | Indexes | `topic, order` |
 
 ### Fields
@@ -154,6 +180,13 @@ An answer to a customer's question, on the business's website for anyone. The pu
 
 ```json
 {
+  "byHand": {
+    "label": "New help page",
+    "fields": [
+      "title",
+      "topic"
+    ]
+  },
   "publishable": {
     "content": [
       "title",
@@ -198,7 +231,7 @@ A group of help pages, as the help centre's menu shows them.
 | Title field | `name` |
 | Listed in | Settings (a set-up list) |
 | Suggested place | `website` |
-| Behaviours | [`public`](/reference/behaviours/#public) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`public`](/reference/behaviours/#public) |
 | Indexes | `order` |
 
 ### Fields
@@ -217,6 +250,12 @@ A group of help pages, as the help centre's menu shows them.
 
 ```json
 {
+  "byHand": {
+    "label": "New help topic",
+    "fields": [
+      "name"
+    ]
+  },
   "public": {
     "read": [
       "name",

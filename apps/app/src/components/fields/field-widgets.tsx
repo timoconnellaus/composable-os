@@ -422,18 +422,28 @@ function RelationEditor({
   value,
   onChange,
   id,
+  where,
 }: {
   field: FieldInfo;
   value: unknown;
   onChange: (value: unknown) => void;
   id?: string;
+  where?: Record<string, unknown> | undefined;
 }) {
   const to = String(field.options?.to ?? "");
   const many = field.options?.many === true;
   if (!many && (to === "organisation" || to === "person")) {
     return <CoreRecordEditor to={to} field={field} value={value} onChange={onChange} id={id} />;
   }
-  return <ExtensionRelationEditor field={field} value={value} onChange={onChange} id={id} />;
+  return (
+    <ExtensionRelationEditor
+      field={field}
+      value={value}
+      onChange={onChange}
+      id={id}
+      where={where}
+    />
+  );
 }
 
 /** One person or organisation, picked by searching (there may be thousands). */
@@ -473,16 +483,34 @@ function ExtensionRelationEditor({
   value,
   onChange,
   id,
+  where,
 }: {
   field: FieldInfo;
   value: unknown;
   onChange: (value: unknown) => void;
   id?: string;
+  /**
+   * Narrows the choices to records whose fields hold these values (a form's `byHand.narrow`,
+   * ADR 1050): a ticket's types, to the event picked. Empty until each value is picked.
+   */
+  where?: Record<string, unknown> | undefined;
 }) {
   const to = String(field.options?.to ?? "");
   const many = field.options?.many === true;
-  const query = useOp("record.list", { object: to, limit: 200 }, { staleTime: 30_000 });
-  const options = query.data?.items ?? [];
+  const narrowed = Object.entries(where ?? {});
+  const waiting = narrowed.some(([, v]) => v === null || v === undefined || v === "");
+  const filter =
+    narrowed.length === 0
+      ? undefined
+      : narrowed.length === 1
+        ? { field: narrowed[0]?.[0] ?? "", op: "eq" as const, value: narrowed[0]?.[1] }
+        : { and: narrowed.map(([f, v]) => ({ field: f, op: "eq" as const, value: v })) };
+  const query = useOp(
+    "record.list",
+    { object: to, limit: 200, ...(filter ? { filter } : {}) },
+    { staleTime: 30_000, enabled: !waiting },
+  );
+  const options = waiting ? [] : (query.data?.items ?? []);
   if (many) {
     const selected = new Set((value as string[] | null) ?? []);
     return (
@@ -509,6 +537,7 @@ function ExtensionRelationEditor({
     <Select
       value={(value as string | null) ?? NONE}
       onValueChange={(v) => onChange(v === NONE ? null : v)}
+      disabled={waiting}
     >
       <SelectTrigger id={id} className="w-full">
         <SelectValue placeholder="None" />
@@ -562,6 +591,8 @@ interface ChoiceEditorProps {
   multiple: boolean;
   id?: string;
   object?: string;
+  /** The only values offered (a state's moves, ADR 1050), else every option. */
+  only?: readonly string[] | undefined;
 }
 
 /** A select or multi-select: every option when few, a search when many (U5). */
@@ -620,8 +651,10 @@ function ChoicePicker({
   id,
   onAdd,
   addHint,
+  only,
 }: ChoiceEditorProps & { onAdd?: AddOption; addHint?: string }) {
-  const options = choices(field);
+  const all = choices(field);
+  const options = only ? all.filter((c) => only.includes(c.value)) : all;
   if (multiple) {
     return (
       <MultiOptionPicker
@@ -668,6 +701,8 @@ export function FieldEditor({
   id,
   object,
   values,
+  where,
+  only,
 }: {
   field: FieldInfo;
   value: unknown;
@@ -676,6 +711,10 @@ export function FieldEditor({
   object?: string;
   /** The rest of the form's values: a state or postcode reads its country from them. */
   values?: Record<string, unknown>;
+  /** A relation's choices narrowed by other values of the form (ADR 1050). */
+  where?: Record<string, unknown> | undefined;
+  /** A select's only values offered (the states a record may move to, ADR 1050). */
+  only?: readonly string[] | undefined;
 }) {
   const kind = widgetOf(field).edit;
   const text = (v: string) => onChange(v === "" ? null : v);
@@ -810,13 +849,20 @@ export function FieldEditor({
           value={value}
           onChange={onChange}
           multiple={kind === "multiSelect"}
+          only={only}
           {...(id ? { id } : {})}
           {...(object ? { object } : {})}
         />
       );
     case "relation":
       return (
-        <RelationEditor field={field} value={value} onChange={onChange} {...(id ? { id } : {})} />
+        <RelationEditor
+          field={field}
+          value={value}
+          onChange={onChange}
+          where={where}
+          {...(id ? { id } : {})}
+        />
       );
     case "user":
       return <UserEditor value={value} onChange={onChange} {...(id ? { id } : {})} />;

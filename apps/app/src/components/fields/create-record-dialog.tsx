@@ -1,5 +1,7 @@
-// Create a record of an extension object: a form of its writable fields (field widgets), saved
-// with record.create.
+// Make a record of an extension object by hand (ADR 1050): the dialog its `byHand` declares, in
+// its words ("Give a ticket"), asking only the fields it names (field widgets), a relation's
+// choices narrowed by another field of the form; saved with record.create. An object that
+// declares no `byHand` has no New button, so this is never opened for it.
 import { Button } from "@composable-os/ui/components/button";
 import {
   Dialog,
@@ -16,6 +18,11 @@ import { useOpMutation } from "#/lib/query";
 import { type ObjectInfo, recordErrorMessage } from "#/lib/schema";
 import { FieldEditor } from "./field-widgets.tsx";
 
+/** The submit button's words: the job ("Give a ticket"), or "Create" for a "New …" label. */
+function submitWords(label: string): string {
+  return label.startsWith("New ") ? `Create ${label.slice(4)}` : label;
+}
+
 export function CreateRecordDialog({
   object,
   open,
@@ -27,17 +34,14 @@ export function CreateRecordDialog({
   onOpenChange: (open: boolean) => void;
   onCreated: (id: string) => void;
 }) {
-  // Neither what the host sets nor its own bookkeeping (internal fields, U14) is asked for.
-  const fields = object.fields.filter(
-    (f) =>
-      f.extension === object.extension &&
-      !f.readOnly &&
-      !f.internal &&
-      // A record's id is chosen by the host or a pack's screen, never typed, and a kept name
-      // is the host's copy of another field.
-      f.options?.format !== "record" &&
-      !f.options?.snapshotOf,
-  );
+  // The fields the object's form names, in its order: never the state, a field the host keeps or
+  // a move fills (`cos ext check` refuses them in the declaration).
+  const form = object.byHand;
+  const fields = (form?.fields ?? []).flatMap((name) => {
+    const field = object.fields.find((f) => f.name === name);
+    return field ? [field] : [];
+  });
+  const narrow = form?.narrow ?? {};
   // Declared defaults show in the form; a default an admin's setting chooses is left to the host.
   const initial = () =>
     Object.fromEntries(
@@ -56,9 +60,13 @@ export function CreateRecordDialog({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const filled = Object.fromEntries(
-      Object.entries(values).filter(([, v]) => v !== null && v !== undefined),
-    );
+    const filled = {
+      ...Object.fromEntries(
+        Object.entries(values).filter(([, v]) => v !== null && v !== undefined),
+      ),
+      // What the form says about how it was made (an enrolment given by staff), never asked.
+      ...(form?.set ?? {}),
+    };
     try {
       const record = await create.mutateAsync({ object: object.name, values: filled });
       toast.success(`${object.label} created`);
@@ -74,8 +82,8 @@ export function CreateRecordDialog({
       <DialogContent className="max-h-[90vh] overflow-y-auto">
         <form onSubmit={submit} className="grid gap-4">
           <DialogHeader>
-            <DialogTitle>New {object.label.toLowerCase()}</DialogTitle>
-            {object.description && <DialogDescription>{object.description}</DialogDescription>}
+            <DialogTitle>{form?.label ?? `New ${object.label.toLowerCase()}`}</DialogTitle>
+            {form?.help && <DialogDescription>{form.help}</DialogDescription>}
           </DialogHeader>
           {fields.map((field) => (
             <Field key={field.name} className="grid gap-1.5">
@@ -91,7 +99,25 @@ export function CreateRecordDialog({
                 field={field}
                 value={values[field.name] ?? null}
                 values={values}
-                onChange={(value) => setValues((v) => ({ ...v, [field.name]: value }))}
+                onChange={(value) =>
+                  setValues((v) => {
+                    // A choice another field narrowed is cleared when that field changes.
+                    const cleared = Object.entries(narrow)
+                      .filter(([, by]) => Object.values(by).includes(field.name))
+                      .map(([dependent]) => [dependent, null]);
+                    return { ...v, ...Object.fromEntries(cleared), [field.name]: value };
+                  })
+                }
+                where={
+                  narrow[field.name]
+                    ? Object.fromEntries(
+                        Object.entries(narrow[field.name] ?? {}).map(([theirs, ours]) => [
+                          theirs,
+                          values[ours] ?? null,
+                        ]),
+                      )
+                    : undefined
+                }
               />
               {namedFrom && field.name === object.titleField && (
                 <p className="text-xs text-muted-foreground">
@@ -105,7 +131,7 @@ export function CreateRecordDialog({
               Cancel
             </Button>
             <Button type="submit" disabled={create.isPending}>
-              Create {object.label.toLowerCase()}
+              {submitWords(form?.label ?? `New ${object.label.toLowerCase()}`)}
             </Button>
           </DialogFooter>
         </form>

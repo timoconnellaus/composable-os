@@ -49,6 +49,7 @@ import { setDeclaredUniqueKeys } from "../errors.ts";
 import { FIELD_TYPE_REGISTRY, formulaFilterType } from "../fields/field-types.ts";
 import { CORE_OBJECTS, setExtensionObjects } from "../fields/index.ts";
 import type {
+  ByHandDefinition,
   FieldDefinition,
   FieldType,
   LocationPath,
@@ -178,6 +179,7 @@ export interface ObjectDefinitionJson {
   };
   requireOneOf?: string[][];
   titleDefault?: { from: string[]; suffix?: string | undefined };
+  byHand?: ByHandDefinition;
 }
 
 export type FieldDefinitionJson = FieldManifest & {
@@ -1583,6 +1585,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
           }
         : {}),
       ...(object.definition.titleDefault ? { titleDefault: object.definition.titleDefault } : {}),
+      ...(object.definition.byHand ? { byHand: object.definition.byHand } : {}),
       ...(object.definition.requireOneOf?.length
         ? { requireOneOf: object.definition.requireOneOf }
         : {}),

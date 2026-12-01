@@ -18,7 +18,7 @@ Money off: a percentage, an amount or a set price, on what it covers, for whom, 
 | Title field | `name` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `payments`, position 30 |
-| Behaviours | [`states`](/reference/behaviours/#states), [`discount`](/reference/behaviours/#discount) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`discount`](/reference/behaviours/#discount) |
 | Indexes | `state`; `automatic, state` |
 
 ### Fields
@@ -54,6 +54,15 @@ Money off: a percentage, an amount or a set price, on what it covers, for whom, 
 
 ```json
 {
+  "byHand": {
+    "label": "New discount",
+    "fields": [
+      "name",
+      "kind",
+      "percent",
+      "amount"
+    ]
+  },
   "states": {
     "field": "state",
     "initial": "draft",

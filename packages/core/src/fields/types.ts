@@ -127,6 +127,15 @@ export interface ObjectSignal {
   created?: boolean;
 }
 
+/** How a person makes a record by hand (ADR 1050; the SDK's `ByHandSpec`). */
+export interface ByHandDefinition {
+  label: string;
+  help?: string | undefined;
+  fields: readonly string[];
+  narrow?: Readonly<Record<string, Readonly<Record<string, string>>>> | undefined;
+  set?: Readonly<Record<string, string | number | boolean>> | undefined;
+}
+
 export interface ObjectDefinition {
   /** Registry name, also the `object_type` in links, tags, audit and search. */
   name: string;
@@ -246,6 +255,11 @@ export interface ObjectDefinition {
   requireOneOf?: readonly (readonly string[])[];
   /** Extension objects: how a record created without a title is named (ADR 0246). */
   titleDefault?: { from: readonly string[]; suffix?: string | undefined };
+  /**
+   * How a person makes one by hand in the admin (ADR 1050): the New button's words, a line for
+   * the person and the fields asked. Without it the object has no New button.
+   */
+  byHand?: ByHandDefinition;
   /**
    * The object's customer (ADR 0402): the field that says whose record it is and, field by
    * field, what that customer may read and write. Left out, the object does not exist for

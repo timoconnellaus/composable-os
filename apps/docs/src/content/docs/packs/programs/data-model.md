@@ -18,7 +18,7 @@ One exercise of the bank every program is built from.
 | Title field | `name` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `programs`, position 20 |
-| Behaviours | [`signedIn`](/reference/behaviours/#signedin) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`signedIn`](/reference/behaviours/#signedin) |
 | Indexes | `theme`; `measure` |
 
 ### Fields
@@ -48,6 +48,13 @@ One exercise of the bank every program is built from.
 
 ```json
 {
+  "byHand": {
+    "label": "New exercise",
+    "fields": [
+      "name",
+      "measure"
+    ]
+  },
   "signedIn": {
     "read": [
       "name",
@@ -77,7 +84,7 @@ A plan of weeks of sessions, built from the bank: a class program, a client's ow
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `programs`, position 21 |
-| Behaviours | [`publishable`](/reference/behaviours/#publishable), [`unique`](/reference/behaviours/#unique) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`publishable`](/reference/behaviours/#publishable), [`unique`](/reference/behaviours/#unique) |
 | Indexes | `kind` |
 
 ### Fields
@@ -99,6 +106,14 @@ A plan of weeks of sessions, built from the bank: a class program, a client's ow
 
 ```json
 {
+  "byHand": {
+    "label": "New program",
+    "fields": [
+      "title",
+      "kind",
+      "layout"
+    ]
+  },
   "publishable": {
     "content": [
       "title",
