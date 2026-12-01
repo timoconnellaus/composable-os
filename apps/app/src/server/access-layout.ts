@@ -207,6 +207,13 @@ export const ACCESS_STAFF: readonly StaffPath[] = [
       "through the client-app binding, which Access does not front.",
   },
   {
+    path: "/api/files/*",
+    why:
+      "A note's photos and PDFs (stage 56 step 3, ADR 0834): staff upload and are served them " +
+      "while they may read the note. A staff phone uses /api/v1/files/<id> (bypassed with " +
+      "/api/v1); the client-app binding mounts neither.",
+  },
+  {
     path: "/api/agreements/*",
     why:
       "A signed agreement's PDF and a version's blank form (stage 44, ADR 0645): staff download " +
