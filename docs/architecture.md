@@ -1565,6 +1565,47 @@ As built (stage 23; ADRs [0415](adr/0415-the-http-surface-as-built.md),
   served by cos-app; codes go out through the email connection `customer.settings` names, sent by
   the host as the system user.
 
+#### Live updates (stage 83 step 1)
+
+[ADR 1030](adr/1030-live-updates-screens-and-the-live-session.md) decides them;
+[ADR 1031](adr/1031-live-updates-as-built.md) records how they were built. The socket says
+"changed" and nothing else; every screen reads again through the same operation.
+
+- **Topics.** An object declares its live fields (`live: ["person"]`, a relation to one record or
+  a user field; `cos ext check` and install refuse a runtime extension's). A topic is
+  `<object>.<field>=<value>` (`packages/core/src/live/topics.ts`). After every commit the
+  pipeline puts the changed records' topics, before and after values both, in the post-commit
+  event (`CommitEvent.topics`); restricted changes and test mode give none.
+- **Reads grant them.** An operation or a pack's read tool declaring `live: true` names what it
+  read with `ctx.live.watch(object, field, value)`, refused unless the object declares the field.
+  A tool's watches come back from its run in cos-runner with its answer and are checked by the
+  tool's operation. The HTTP surface and the desk origin's device calls answer a live read with
+  `live: { ticket, expiresAt }` beside `data` (additive, ADR 0417; the contract marks the
+  operation `live: true`): the client, the caller and their session where known, the topics and
+  an expiry 10 minutes away, HMAC-signed with a key derived by HKDF from the client's staff auth
+  secret (`live/ticket.ts`), so it is useless at another client's room.
+- **The room.** `LiveRoom` (`apps/app/src/server/live/room.ts`), one per client: `LIVE_ROOM`,
+  named `live` inside the client's namer (`keepObjectsApart`), its own migration tag (v4). It
+  takes hibernatable sockets at `GET /api/v1/live` (any origin the surface allows) and the desk
+  origin's `GET /live`, answers `ping` without waking, closes a socket with no ticket within 5
+  seconds, numbers each socket's topics in its own SQLite in the order its tickets name them, and
+  after a commit sends `{"changed":[n,…]}` to the sockets holding one, coalesced over 250 ms. Before
+  each message it reads whether the caller still stands (`liveCallerStands`: the device not
+  revoked, the account active, a native or customer session not signed out) and that the
+  topic's ticket has not lapsed, and closes the socket if not.
+- **How a commit reaches it.** In cos-app, the post-commit hook (`liveCommitHook`, beside the
+  embedding drain) calls the room after the answer (`waitUntil`). cos-runner cannot bind to it (a
+  binding cycle): a tool's run returns what its calls committed with its answer, and the operation
+  that ran it announces them with its own commit; an automation's step or a Code Mode script sends
+  one `{ kind: "live", topics }` message on cos-routine-delivery, which cos-app's consumer passes
+  to the room (ADR 1031).
+- **The client.** `@composable-os/client`'s `createLive` keeps one socket per host, sends each
+  watched query's ticket, numbers topics as the room does, reads again what changed, reconnects
+  with jittered backoff (1, 2, 4 … 30 seconds) and reads everything again, and polls a screen
+  marked live every 15 seconds while the socket has been down 30. `createClient(specs, { live })`
+  hands a live read's ticket to it; `createUseLiveQuery` is the React Query helper for the web and
+  React Native.
+
 ### Behaviours
 
 Stages 25 to 28; [ADR 0404](adr/0404-behaviours-are-the-vocabulary.md).
@@ -3750,8 +3791,8 @@ No row of this table can loosen identity or approval policy. Only a human admin 
 
 ### What is not decided
 
-- Realtime: live records shared between two people, and counts that update as a door is scanned.
-- Push notifications to client apps.
+- Push notifications to client apps. (Realtime is decided: live updates, ADR 1030, below "The
+  HTTP surface and the typed client".)
 - Whether the hosted control plane (stage 10, now `hosts/crm/apps/control`) serves products
   other than the CRM.
 - The licence for blocks.

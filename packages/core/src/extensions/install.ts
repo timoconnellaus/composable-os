@@ -496,6 +496,16 @@ function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
     });
   }
   for (const [name, object] of Object.entries(manifest.objects)) {
+    // Live topics (ADR 1030) say who hears that a record changed: a reviewed declaration, as a
+    // device role is, never code written in the app.
+    if (object.live?.length) {
+      issues.push({
+        stage: "contract",
+        code: "outside_audience",
+        path: `objects.${name}.live`,
+        message: `A runtime extension cannot declare live fields. ${why}`,
+      });
+    }
     if (object.customer) {
       issues.push({
         stage: "contract",

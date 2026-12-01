@@ -101,6 +101,8 @@ export interface ObjectDefinitionJson {
   place?: { key: string; order?: number };
   indexes?: string[][];
   timelineLinks?: string[];
+  /** Fields whose values are live topics (ADR 1030). */
+  live?: string[];
   stages?: StagesManifest;
   capacity?: CapacityManifest;
   sellable?: SellableManifest;
@@ -1523,6 +1525,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
         ? { timelineLinks: object.definition.timelineLinks }
         : {}),
       ...(object.definition.stages ? { stages: object.definition.stages } : {}),
+      ...(object.definition.live?.length ? { live: [...object.definition.live] } : {}),
       ...(capacity ? { capacity } : {}),
       ...(sellable ? { sellable } : {}),
       ...(stock ? { stock } : {}),

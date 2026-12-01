@@ -57,6 +57,8 @@ export { ParkingLedger } from "@composable-os/db/client-parking";
 export { AssistantAgent } from "./server/assistant/agent.ts";
 // One object per agent (ADR 0344), bound as AGENT_JOB.
 export { AgentJob } from "./server/assistant/job.ts";
+// One live room per client (stage 83, ADR 1030), bound as LIVE_ROOM.
+export { LiveRoom } from "./server/live/room.ts";
 // The door a company's web app binds to (stage 24, ADR 0421): customers and the public only.
 export { ClientApp } from "./server/http/bound.ts";
 

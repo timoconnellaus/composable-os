@@ -380,6 +380,8 @@ const objectManifestSchema = z.object({
     .max(16)
     .optional(),
   timelineLinks: z.array(z.string().max(40)).max(8).optional(),
+  /** Fields whose values are live topics (ADR 1030). */
+  live: z.array(z.string().max(40)).min(1).max(8).optional(),
   stages: stagesManifestSchema.optional(),
   capacity: capacityManifestSchema.optional(),
   sellable: sellableManifestSchema.optional(),
@@ -603,6 +605,8 @@ export const toolManifestSchema = z.object({
   redact: z.array(z.string().max(40)).max(20).optional(),
   /** Answer keys the host never keeps (ADR 0628). */
   redactResult: z.array(z.string().max(40)).max(20).optional(),
+  /** A read that names live topics (ADR 1030). */
+  live: z.literal(true).optional(),
   inputSchema: jsonSchemaObject,
   outputSchema: jsonSchemaObject,
 });
@@ -1145,6 +1149,7 @@ export function toManifest(extension: Extension): ExtensionManifest {
           ...(tool.corePermission ? { corePermission: tool.corePermission } : {}),
           ...(tool.redact?.length ? { redact: [...tool.redact] } : {}),
           ...(tool.redactResult?.length ? { redactResult: [...tool.redactResult] } : {}),
+          ...(tool.live ? { live: true as const } : {}),
           ...(tool.customerFields
             ? {
                 customerFields: Object.fromEntries(
@@ -2798,6 +2803,9 @@ export function validateManifest(
           "corePermission names a core permission (<area>:<word>, not this extension's own), for a staff-only tool with no permission",
         );
       }
+    }
+    if (tool.live && tool.risk !== "read") {
+      contract(`tools.${name}.live`, "A live tool is a read (risk read): it names what it read");
     }
     if (tool.personApproves && (open.length || tool.risk === "read")) {
       contract(

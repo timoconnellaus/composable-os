@@ -22,6 +22,7 @@ import type {
   Extension,
   ExtensionContext,
   GatekeeperModule,
+  LiveModule,
   LogModule,
   OpsModule,
   StartedBy,
@@ -56,7 +57,12 @@ export type RunRequest =
     };
 
 export type RunResponse =
-  | { ok: true; value: unknown }
+  | {
+      ok: true;
+      value: unknown;
+      /** What a live tool's handler watched (ADR 1030): `[object, field, value]` each. */
+      watched?: [string, string, string][];
+    }
   | { ok: false; error: { code: string; message: string; details?: unknown } };
 
 /** What `codemode:ops`'s `call` returns. */
@@ -102,7 +108,14 @@ export function buildContext(
   raw: RawHostModules,
   pending: Promise<unknown>[] = [],
   caller?: StartedBy,
+  watched: [string, string, string][] = [],
 ): ExtensionContext {
+  // The host checks each against the object's declared live fields when the answer comes back.
+  const live: LiveModule = {
+    watch: (object, field, value) => {
+      watched.push([String(object), String(field), String(value)]);
+    },
+  };
   const ops: OpsModule = raw.ops
     ? {
         call: async (operation, input) => {
@@ -163,6 +176,7 @@ export function buildContext(
     ai,
     gatekeeper: gatekeeper as ExtensionContext["gatekeeper"],
     routineMail,
+    live,
     ...(caller ? { caller: Object.freeze({ ...caller }) as StartedBy } : {}),
   };
 }
@@ -211,7 +225,8 @@ export async function runExtension(
         },
       };
     }
-    const ctx = buildContext(extension, raw, pending, request.caller);
+    const watched: [string, string, string][] = [];
+    const ctx = buildContext(extension, raw, pending, request.caller, watched);
     const result = await tool.handler(parsed.data, ctx);
     const checked = tool.output.safeParse(result);
     await Promise.all(pending);
@@ -225,7 +240,11 @@ export async function runExtension(
         },
       };
     }
-    return { ok: true, value: plain(checked.data) };
+    return {
+      ok: true,
+      value: plain(checked.data),
+      ...(watched.length ? { watched: plain(watched) as [string, string, string][] } : {}),
+    };
   } catch (error) {
     await Promise.all(pending);
     return { ok: false, error: toError(error) };

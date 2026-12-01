@@ -165,6 +165,12 @@ export interface TestHost {
    * `caller` is who started it (`ctx.caller`, ADR 0436); default the staff user `usr_admin`.
    */
   runTool<T = unknown>(tool: string, input: unknown, options?: { caller?: StartedBy }): Promise<T>;
+  /**
+   * What the last `runTool` watched (`ctx.live.watch`, ADR 1030), `[object, field, value]` each,
+   * checked as the host checks them: the tool declares `live: true` and the field is in the
+   * object's `live`.
+   */
+  watched: [string, string, string][];
   /** Every codemode:ops call, in order (allowed or refused). */
   calls: { operation: string; input: unknown; allowed: boolean }[];
   logs: { level: string; message: string; data: unknown }[];
@@ -232,6 +238,7 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
     return rows;
   };
   const calls: TestHost["calls"] = [];
+  const watched: TestHost["watched"] = [];
   const logs: TestHost["logs"] = [];
   const storage = new Map<string, unknown>();
   const versions = new Map<
@@ -965,6 +972,7 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
     routineSends,
     runAutomation,
     publish,
+    watched,
     async runTool<T>(
       tool: string,
       input: unknown,
@@ -986,7 +994,35 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
           response.error.details,
         );
       }
+      // As the host does (ADR 1030): a live read's watches name declared live fields only.
+      watched.length = 0;
+      for (const [object, field, value] of response.watched ?? []) {
+        const problem = liveWatchProblem(manifest, tool, object, field);
+        if (problem) throw new ExtensionToolError("invalid_output", problem);
+        watched.push([object, field, value]);
+      }
       return response.value as T;
     },
   };
+}
+
+/**
+ * Why a live watch is refused (ADR 1030), or null: the tool must declare `live: true`, and the
+ * field must be one the object declares in `live`. Another extension's object is the host's to
+ * judge (its manifest is not here).
+ */
+function liveWatchProblem(
+  manifest: ExtensionManifest,
+  tool: string,
+  object: string,
+  field: string,
+): string | null {
+  if (!manifest.tools[tool]?.live) {
+    return `${tool} watched ${object}.${field} but does not declare live: true`;
+  }
+  if (!object.startsWith(`${manifest.id}.`)) return null;
+  const declared = manifest.objects[object.slice(manifest.id.length + 1)]?.live ?? [];
+  return declared.includes(field)
+    ? null
+    : `${tool} watched ${object}.${field}, which ${object} does not declare in live`;
 }
