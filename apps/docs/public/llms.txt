@@ -393,6 +393,7 @@
 - [creditNote.* operations](https://docs.composableos.dev/reference/operations/creditnote/): The core operations named creditNote.*
 - [customer.* operations](https://docs.composableos.dev/reference/operations/customer/): The core operations named customer.*
 - [dashboard.* operations](https://docs.composableos.dev/reference/operations/dashboard/): The core operations named dashboard.*
+- [demo.* operations](https://docs.composableos.dev/reference/operations/demo/): The core operations named demo.*
 - [desk.* operations](https://docs.composableos.dev/reference/operations/desk/): The core operations named desk.*
 - [device.* operations](https://docs.composableos.dev/reference/operations/device/): The core operations named device.*
 - [deviceSession.* operations](https://docs.composableos.dev/reference/operations/devicesession/): The core operations named deviceSession.*

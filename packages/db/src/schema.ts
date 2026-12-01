@@ -4007,6 +4007,31 @@ export interface CoreSetupTable {
 }
 
 /** Stage 8 (migration 0161): records "Install sample data" created. */
+/** A demo dataset's load (migration 1670): its anchor day, seed and how far it has got. */
+export interface CoreDemoJobTable {
+  dataset: string;
+  anchor: string;
+  timezone: string;
+  currency: string;
+  seed: number;
+  cursor: number;
+  total: number;
+  started_by: string;
+  started_at: Timestamp;
+  finished_at: Timestamp | null;
+  error: string | null;
+}
+
+/** A record a demo load made, by the step that made it (migration 1670). */
+export interface CoreDemoRecordsTable {
+  dataset: string;
+  step_key: string;
+  object_type: string;
+  record_id: string;
+  position: number;
+  created_at: Timestamp;
+}
+
 export interface CoreSampleRecordsTable {
   object_type: string;
   record_id: string;
@@ -4587,6 +4612,8 @@ export interface CoreDatabase {
   core_release_cache: CoreReleaseCacheTable;
   core_setup: CoreSetupTable;
   core_sample_records: CoreSampleRecordsTable;
+  core_demo_job: CoreDemoJobTable;
+  core_demo_records: CoreDemoRecordsTable;
   core_ai_summary: CoreAiSummaryTable;
   core_written_policy: CoreWrittenPolicyTable;
   core_adjudication: CoreAdjudicationTable;

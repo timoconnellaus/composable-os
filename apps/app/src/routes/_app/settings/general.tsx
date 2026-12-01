@@ -25,6 +25,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { PageLayout, SaveBar } from "#/components/layout/page-layout";
+import { DemoDataCard } from "#/components/settings/demo-data-card";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/settings/general")({ component: GeneralPage });
@@ -129,6 +130,7 @@ function GeneralPage() {
       <CountryCard isAdmin={isAdmin} />
       <AssistantNameCard isAdmin={isAdmin} />
       {isAdmin && <SetupCard />}
+      {isAdmin && <DemoDataCard />}
     </PageLayout>
   );
 }

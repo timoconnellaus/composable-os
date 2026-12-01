@@ -1,0 +1,21 @@
+{
+  "name": "@composable-os/demo-data",
+  "version": "0.0.0",
+  "license": "FSL-1.1-ALv2",
+  "private": true,
+  "type": "module",
+  "description": "Demo datasets: a business's worth of fictional records, generated deterministically with dates relative to the day they are loaded, as the operations that make them. Core's demo job runs them as the admin who asked.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@composable-os/config": "workspace:*",
+    "@types/node": "24.19.2",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  }
+}

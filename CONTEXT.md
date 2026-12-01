@@ -1062,6 +1062,19 @@ The first-run steps an admin sees after install (`/setup`): account, organisatio
 connect or import, sample data. Skippable and resumable. **Sample data** is removed in one click. See
 ADR 0167.
 
+**Demo data**
+A business's worth of fictional records (the demo gym: members, a timetable with weeks of
+attendance, programs, a shop, a roster), loaded on a staging client or in local development from
+Settings → Your business → General, as the admin who pressed Load, through the host's own
+operations (`demo.step`, a part at a time), and removed by Clear (`demo.clear`), exactly what it
+made. The datasets are in `packages/demo-data`. Never on a live client.
+_Avoid_: sample data (the setup wizard's six CRM records), seed data (the database seed for tests)
+
+**Carried clock**
+A past instant an invocation runs at, and every call and tool run under it (ADR 1060): how demo
+data's history happens on its days through the packs' own tools. Set by the demo job only, on a
+host known not to be live; every audit row under it keeps the real time beside it.
+
 **Stage**
 One unit of the build roadmap. Each stage has an interview, an agreed spec in `docs/stages/`, and a
 separate build session.

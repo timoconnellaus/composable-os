@@ -36354,6 +36354,303 @@
       ]
     },
     {
+      "name": "demo.clear",
+      "description": "Remove a demo dataset: every record it made (and nothing else), newest first, through the host's own deletes, a part at a time; call again until it says none. Human admins only.",
+      "risk": "destructive",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "dataset": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,39}$",
+            "description": "The dataset (`gym`)"
+          }
+        },
+        "required": [
+          "dataset"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "dataset": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "none",
+              "loading",
+              "loaded"
+            ]
+          },
+          "done": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "total": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "records": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gaps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "dataset",
+          "label",
+          "summary",
+          "state",
+          "done",
+          "total",
+          "records",
+          "error",
+          "gaps",
+          "failed"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "demo.status"
+      ]
+    },
+    {
+      "name": "demo.status",
+      "description": "The demo datasets this host can load (the demo gym) and how far each has got: none, loading (steps done of the total) or loaded, with how many records it made. Also whether this client may load one: never on a live client, and only with confirm on a client that already holds more than a handful of people. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "datasets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "dataset": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string",
+                  "enum": [
+                    "none",
+                    "loading",
+                    "loaded"
+                  ]
+                },
+                "done": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "total": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "records": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "error": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "gaps": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              },
+              "required": [
+                "dataset",
+                "label",
+                "summary",
+                "state",
+                "done",
+                "total",
+                "records",
+                "error",
+                "gaps"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "refused": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "live"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "people": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "busyAt": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "datasets",
+          "refused",
+          "people",
+          "busyAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "demo.step",
+      "description": "Load a demo dataset (the demo gym) a part at a time: runs its next steps through the host's own operations, as you, for up to about 15 seconds, and says how far it has got; call again until it says loaded. Every record it makes is kept so Clear removes exactly those. Refused on a live client, and on a client already holding more than a handful of people unless confirm. Human admins only.",
+      "risk": "bulk-write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "dataset": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{0,39}$",
+            "description": "The dataset (`gym`)"
+          },
+          "confirm": {
+            "default": false,
+            "description": "This client already holds people: load the demo beside them anyway",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "dataset"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "dataset": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "none",
+              "loading",
+              "loaded"
+            ]
+          },
+          "done": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "total": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "records": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "gaps": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "dataset",
+          "label",
+          "summary",
+          "state",
+          "done",
+          "total",
+          "records",
+          "error",
+          "gaps"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "demo.status"
+      ]
+    },
+    {
       "name": "device.enrol",
       "description": "Enrol a tablet or other browser as the business's own device, for one use: desk signing (stage 44), a device role a pack declares, or a till. Answers a single-use enrolment code, good for 10 minutes, to type at the desk origin's /enrol on the device. Every admin is told. An admin who is a person only; no grant gives it.",
       "risk": "write",

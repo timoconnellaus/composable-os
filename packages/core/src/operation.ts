@@ -159,6 +159,11 @@ export interface HandlerContext {
   readonly origin: Origin;
   /** The invocation's timestamp (ISO-8601 UTC). Use it for created_at/updated_at. */
   readonly now: string;
+  /**
+   * Set when the call runs at a carried clock (ADR 1060): `now` is that past instant. Carried by
+   * the host into every call and tool run this one makes.
+   */
+  readonly carriedAt?: string | undefined;
   /** The id of this invocation's audit row (written with the batch, when the call is audited). */
   readonly auditId?: string;
   /** Typed Kysely for reads and for building the statements passed to `write`. */
@@ -475,6 +480,12 @@ export interface NestedInvocation {
   approval?: ApplyingApproval;
   /** Why the change is wanted; stored on the pending action if the nested call is queued. */
   reason?: string | undefined;
+  /**
+   * A carried clock (ADR 1060, carried-clock.ts): the past instant the nested call runs at, and
+   * every call and tool run it makes. Set by the demo job (`demo.step`) only: any other caller
+   * setting one is refused. Absent, the caller's own (a carried clock is kept).
+   */
+  carriedAt?: string | undefined;
 }
 
 /** Set when a call is the approved application of a pending action. */
