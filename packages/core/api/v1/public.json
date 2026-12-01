@@ -4497,6 +4497,299 @@
       "pack": "memberships"
     },
     {
+      "name": "x.shop.deliveryOptions",
+      "description": "The ways an online order can reach its buyer, for a checkout's choice: each active post option (its price, free over an amount, the countries it posts to) and each collect option (where to collect). Take it now is for buying at the gym, not here. Prices are in the major unit of `currency`, shown as set: order.quote prices the order with the option chosen, and the host refuses an option that is off or does not post to the address. Read-only. (Extension tool from Shop 0.1.0.)",
+      "risk": "read",
+      "audiences": ["public"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The option: order.quote and order.start take it as the delivery"
+                },
+                "object": {
+                  "type": "string",
+                  "const": "shop.delivery"
+                },
+                "name": {
+                  "type": ["string", "null"]
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": ["post", "collect"]
+                },
+                "price": {
+                  "description": "Postage in the major unit of `currency`; 0 is free",
+                  "type": ["number", "null"]
+                },
+                "freeOver": {
+                  "description": "No postage when the goods come to at least this",
+                  "type": ["number", "null"]
+                },
+                "countries": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Post only: the two-letter countries it posts to; empty with everywhereElse"
+                },
+                "everywhereElse": {
+                  "type": "boolean",
+                  "description": "Post only: it posts everywhere no other option names"
+                },
+                "collectAt": {
+                  "description": "Collect only: where the buyer picks it up",
+                  "type": ["string", "null"]
+                }
+              },
+              "required": [
+                "id",
+                "object",
+                "name",
+                "kind",
+                "price",
+                "freeOver",
+                "countries",
+                "everywhereElse",
+                "collectAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "currency": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["options", "currency"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "shop"
+    },
+    {
+      "name": "x.shop.itemsOnSale",
+      "description": "The shop's items on sale online, by name: each published item sold online (or online and in person) with its pictures, description, category, the options a buyer picks from and its active variants, each with its price (major unit of `currency`), most per order and whether it is in stock, as the variant may tell. Pass `slug` (or `item`) for one item's page, `category` for one category. Only what the public may read: a draft or unpublished item, a retired variant and an item sold only in person are not here. Prices are shown as published; order.quote prices a basket. Read-only. (Extension tool from Shop 0.1.0.)",
+      "risk": "read",
+      "audiences": ["public"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "slug": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Only the item at this address"
+          },
+          "item": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Only this item (its record id)"
+          },
+          "category": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "Only items of this category"
+          },
+          "limit": {
+            "default": 24,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          },
+          "cursor": {
+            "type": "string",
+            "maxLength": 1000,
+            "description": "nextCursor from the page before"
+          }
+        },
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": ["string", "null"]
+                },
+                "slug": {
+                  "description": "Its address on the site: /shop/<slug>",
+                  "type": ["string", "null"]
+                },
+                "description": {
+                  "description": "Rich text (the platform's document), or null"
+                },
+                "category": {
+                  "type": ["string", "null"]
+                },
+                "pictures": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "media": {
+                        "type": "string"
+                      },
+                      "alt": {
+                        "type": "string"
+                      }
+                    },
+                    "required": ["media", "alt"],
+                    "additionalProperties": false
+                  },
+                  "description": "Up to three, in order; the first is the tile's"
+                },
+                "options": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "values": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": ["name", "values"],
+                    "additionalProperties": false
+                  },
+                  "description": "What a buyer chooses (Size, Colour) and the values offered"
+                },
+                "variants": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string",
+                        "description": "The variant: what order.quote and order.start take"
+                      },
+                      "name": {
+                        "type": ["string", "null"]
+                      },
+                      "values": {
+                        "type": "array",
+                        "items": {
+                          "type": ["string", "null"]
+                        },
+                        "description": "Its value of each option, in order"
+                      },
+                      "price": {
+                        "description": "In the major unit of `currency`",
+                        "type": ["number", "null"]
+                      },
+                      "maxPerOrder": {
+                        "description": "The most one order may hold; null: 10",
+                        "type": ["number", "null"]
+                      },
+                      "stock": {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": ["in_stock", "low", "sold_out"]
+                          },
+                          "available": {
+                            "type": "number",
+                            "description": "How many can be bought now: only when the variant shows a count"
+                          }
+                        },
+                        "required": ["status"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": ["id", "name", "values", "price", "maxPerOrder", "stock"],
+                    "additionalProperties": false
+                  }
+                },
+                "priceFrom": {
+                  "description": "The lowest variant price, for a tile's From",
+                  "type": ["number", "null"]
+                },
+                "priceTo": {
+                  "type": ["number", "null"]
+                },
+                "currency": {
+                  "description": "The currency the prices are in: the deployment's one, from the host",
+                  "type": ["string", "null"]
+                },
+                "stock": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": ["in_stock", "low", "sold_out"]
+                    },
+                    "available": {
+                      "type": "number",
+                      "description": "How many can be bought now: only when the variant shows a count"
+                    }
+                  },
+                  "required": ["status"],
+                  "additionalProperties": false,
+                  "description": "Sold out when every variant is"
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "slug",
+                "description",
+                "category",
+                "pictures",
+                "options",
+                "variants",
+                "priceFrom",
+                "priceTo",
+                "currency",
+                "stock"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The categories of the items on this page, for a shop page's filter"
+          },
+          "nextCursor": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["items", "categories", "nextCursor"],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "shop"
+    },
+    {
       "name": "x.ticketing.eventsOnSale",
       "description": "The events on sale now, soonest first, each with its ticket types (name, price and its currency, sale window, most per order, deposit) and whether places are left. Prices and deposits are in the major unit of `currency` (45.5 is 45.50). For an event page or a list of events. Only what the public may read: an event that is not on sale is not here. Read-only. (Extension tool from Ticketing 0.1.0.)",
       "risk": "read",

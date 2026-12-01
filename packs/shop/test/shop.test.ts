@@ -105,9 +105,14 @@ describe("the Shop pack (test host)", () => {
       "active",
     ]);
     expect(shipment?.customer).toMatchObject({ field: "buyer", write: [] });
-    // Every tool is the staff's in this step.
+    // Every tool is the staff's but a shop page's two reads (stage 84 step 1, ADR 1042): a reviewed
+    // opening, read only.
+    const open = ["itemsOnSale", "deliveryOptions"];
     for (const [name, tool] of Object.entries(host.manifest.tools)) {
-      expect(tool.audiences ?? ["staff"], name).toEqual(["staff"]);
+      if (open.includes(name)) {
+        expect(tool.audiences, name).toEqual(["customer", "public"]);
+        expect(tool.risk, name).toBe("read");
+      } else expect(tool.audiences ?? ["staff"], name).toEqual(["staff"]);
     }
   });
 
@@ -238,5 +243,165 @@ describe("the Shop pack (test host)", () => {
       const sql = (widget as { sql?: string }).sql ?? "";
       expect(sql, widget.id).not.toMatch(/\bcore_\w+/);
     }
+  });
+});
+
+// Stage 84 step 1: a shop page's two reads, against a host that answers public.list and
+// stock.get as the seam would. apps/runner/test/shop.test.ts calls them as the public in the real
+// host, where the seam itself leaves out drafts, retired variants and the rest.
+describe("what a shop page reads (test host)", () => {
+  function publicHost(stock: Record<string, { status: string; available?: number }> = {}) {
+    const asked: { name: string; input: Record<string, unknown> }[] = [];
+    const host = createTestHost(extension, {
+      operations: {
+        "public.list": (input) => {
+          asked.push({ name: "public.list", input });
+          if (input.object === "shop.item") {
+            return {
+              items: [
+                {
+                  id: "rec_hoodie",
+                  values: {
+                    name: "Club hoodie",
+                    slug: "club-hoodie",
+                    category: "Clothing",
+                    whereSold: "both",
+                    option1Name: "Size",
+                    option2Name: "Colour",
+                    image: { media: "med_front", alt: "The hoodie" },
+                    image2: null,
+                    image3: { media: "med_back", alt: "" },
+                  },
+                },
+                { id: "rec_empty", values: { name: "Nothing left", whereSold: "online" } },
+              ],
+              nextCursor: null,
+            };
+          }
+          if (input.object === "shop.variant") {
+            const item = (input.filter as { value: string }).value;
+            if (item !== "rec_hoodie") return { items: [], nextCursor: null, currency: "AUD" };
+            const v = (id: string, option1: string, option2: string, price: number) => ({
+              id,
+              values: {
+                item,
+                name: `Club hoodie, ${option1} / ${option2}`,
+                option1,
+                option2,
+                price,
+              },
+            });
+            return {
+              items: [
+                v("rec_s_black", "S", "Black", 60),
+                v("rec_m_black", "M", "Black", 60),
+                v("rec_m_grey", "M", "Grey", 65),
+              ],
+              nextCursor: null,
+              currency: "AUD",
+            };
+          }
+          return {
+            items: [
+              {
+                id: "rec_collect",
+                values: {
+                  name: "Collect at the gym",
+                  kind: "collect",
+                  price: 0,
+                  collectAt: "Desk",
+                },
+              },
+              {
+                id: "rec_post",
+                values: {
+                  name: "Post",
+                  kind: "post",
+                  price: 10,
+                  freeOver: 100,
+                  countries: "AU nz",
+                },
+              },
+              {
+                id: "rec_world",
+                values: { name: "International", kind: "post", price: 30, countries: "*" },
+              },
+            ],
+            nextCursor: null,
+            currency: "AUD",
+          };
+        },
+        "stock.get": (input) => {
+          asked.push({ name: "stock.get", input });
+          return {
+            object: "shop.variant",
+            id: input.id,
+            ...(stock[String(input.id)] ?? { status: "in_stock" }),
+          };
+        },
+      },
+    });
+    return { host, asked };
+  }
+
+  it("itemsOnSale asks only for items sold online, and lays each out with its options and stock", async () => {
+    const { host, asked } = publicHost({ rec_s_black: { status: "sold_out" } });
+    const out = (await host.runTool("itemsOnSale", { slug: "club-hoodie" })) as {
+      items: {
+        id: string;
+        options: { name: string; values: string[] }[];
+        variants: { id: string; values: (string | null)[]; stock: { status: string } }[];
+        pictures: { media: string }[];
+        priceFrom: number | null;
+        priceTo: number | null;
+        currency: string | null;
+      }[];
+      categories: string[];
+    };
+    const items = asked.find((a) => a.input.object === "shop.item")?.input;
+    expect(items?.filter).toEqual({
+      and: [
+        { field: "whereSold", op: "in", value: ["online", "both"] },
+        { field: "slug", op: "eq", value: "club-hoodie" },
+      ],
+    });
+    // Variants in the order they were made (ids sort by when).
+    expect(asked.find((a) => a.input.object === "shop.variant")?.input.sort).toEqual({
+      field: "id",
+      direction: "asc",
+    });
+    // An item with no variant on sale is left out.
+    expect(out.items.map((i) => i.id)).toEqual(["rec_hoodie"]);
+    const [hoodie] = out.items;
+    expect(hoodie?.options).toEqual([
+      { name: "Size", values: ["S", "M"] },
+      { name: "Colour", values: ["Black", "Grey"] },
+    ]);
+    expect(hoodie?.variants.map((v) => [v.id, v.values, v.stock.status])).toEqual([
+      ["rec_s_black", ["S", "Black"], "sold_out"],
+      ["rec_m_black", ["M", "Black"], "in_stock"],
+      ["rec_m_grey", ["M", "Grey"], "in_stock"],
+    ]);
+    expect(hoodie?.pictures.map((p) => p.media)).toEqual(["med_front", "med_back"]);
+    expect([hoodie?.priceFrom, hoodie?.priceTo, hoodie?.currency]).toEqual([60, 65, "AUD"]);
+    expect(out.categories).toEqual(["Clothing"]);
+  });
+
+  it("deliveryOptions offers the active post and collect options, with the countries each posts to", async () => {
+    const { host, asked } = publicHost();
+    const out = (await host.runTool("deliveryOptions", {})) as {
+      options: { id: string; kind: string; countries: string[]; everywhereElse: boolean }[];
+    };
+    expect(asked[0]?.input.filter).toEqual({
+      and: [
+        { field: "kind", op: "in", value: ["post", "collect"] },
+        { field: "active", op: "eq", value: true },
+      ],
+    });
+    expect(out.options.map((o) => [o.id, o.kind, o.countries, o.everywhereElse])).toEqual([
+      ["rec_collect", "collect", [], false],
+      ["rec_post", "post", ["AU", "NZ"], false],
+      ["rec_world", "post", [], true],
+    ]);
   });
 });

@@ -1,0 +1,30 @@
+{
+  "name": "shop-checkout",
+  "pack": "shop",
+  "skin": "web",
+  "operations": [
+    "x.shop.deliveryOptions",
+    "order.quote",
+    "order.start",
+    "order.checkout",
+    "order.get",
+    "order.view",
+    "me.agreements.due",
+    "me.agreements.accept",
+    "agreement.guestVersions"
+  ],
+  "files": ["checkout.tsx", "LICENSE"],
+  "dependsOn": [
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-hooks",
+    "ui-input",
+    "ui-radio-group",
+    "web-agree"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-shop": "*"
+  }
+}
