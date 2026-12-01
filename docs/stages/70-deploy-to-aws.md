@@ -1,7 +1,7 @@
 # Stage 70: Deploying to AWS
 
 Read first: [`AGENTS.md`](../../AGENTS.md), [`docs/architecture.md`](../architecture.md)
-(Deployment), ADRs [1080](../adr/1080-two-targets-cloudflare-and-aws.md),
+(Deployment), ADRs [1090](../adr/1090-two-targets-cloudflare-and-aws.md),
 [0163](../adr/0163-deploy-engine-over-the-cloudflare-api.md),
 [0210](../adr/0210-hosted-deployments-on-workers-for-platforms.md),
 [0400](../adr/0400-a-general-host-and-products.md),

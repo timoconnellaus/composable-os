@@ -1,7 +1,7 @@
 # Stage 69: Pack and extension code in a Lambda sandbox
 
 Read first: [`AGENTS.md`](../../AGENTS.md), [`docs/architecture.md`](../architecture.md),
-[`CONTEXT.md`](../../CONTEXT.md), ADRs [1080](../adr/1080-two-targets-cloudflare-and-aws.md),
+[`CONTEXT.md`](../../CONTEXT.md), ADRs [1090](../adr/1090-two-targets-cloudflare-and-aws.md),
 [0006](../adr/0006-dynamic-runtime-cloudflare-computer.md),
 [0025](../adr/0025-extension-authority-and-runtime.md),
 [0040](../adr/0040-extension-runtime-build.md), [0042](../adr/0042-code-mode.md) and

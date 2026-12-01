@@ -54,7 +54,7 @@ _Avoid_: tenant, instance (except "Cloudflare OS instance" when quoting upstream
 
 **Target**
 Where a deployment runs: **Cloudflare**, as built, or **AWS** (Node, Postgres, S3 and a Lambda
-sandbox; ADR 1080, stages 67 to 74, specced and not built). A product's definition names its target
+sandbox; ADR 1090, stages 67 to 74, specced and not built). A product's definition names its target
 once. Operations, packs and extensions are the same code on both and never ask which they are on.
 _Avoid_: platform (that is Composable OS), cloud, backend, provider (a provider is a model's or a
 payment's)

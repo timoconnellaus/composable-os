@@ -7,7 +7,7 @@ Read first: [`AGENTS.md`](../../AGENTS.md), [`docs/architecture.md`](../architec
 [0550](../adr/0550-timed-moves-and-a-cancel-that-races-a-booking.md),
 [0611](../adr/0611-one-host-a-database-per-client.md),
 [0623](../adr/0623-offers-and-takes-the-race-and-the-cut-off.md) and
-[1080](../adr/1080-two-targets-cloudflare-and-aws.md); stage
+[1090](../adr/1090-two-targets-cloudflare-and-aws.md); stage
 [66](66-one-host-many-clients.md); `packages/db/src/handle.ts`, `dialect.ts` and `migrate.ts`,
 `packages/db/migrations/0006_search.sql` and `0560_recurring.sql`, `packages/core/src/errors.ts`,
 `operation.ts`, `operations/query.ts` and `operations/search.ts`, `extensions/reconciler.ts` and
@@ -476,7 +476,7 @@ is needed: every step runs locally and in CI.
 
 ## Migrations and numbers
 
-Block CQ in [`docs/parallel-work.md`](../parallel-work.md) is claimed for stages 67 to 74. Each
+Block CR in [`docs/parallel-work.md`](../parallel-work.md) is claimed for stages 67 to 74. Each
 build step takes its ADR and migration numbers from that block when it starts and records them
 there. This stage should need no new SQLite migration. The Postgres baseline takes the number of
 the schema version it equals.

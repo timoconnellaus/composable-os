@@ -1,7 +1,7 @@
 # Stage 71: Models, search by meaning and mail on AWS
 
 Read first: [`AGENTS.md`](../../AGENTS.md), ADRs
-[1080](../adr/1080-two-targets-cloudflare-and-aws.md),
+[1090](../adr/1090-two-targets-cloudflare-and-aws.md),
 [0151](../adr/0151-provider-keys-as-workers-secrets-or-byok.md),
 [0320](../adr/0320-erase-reaches-every-store.md) and
 [0330](../adr/0330-self-hosted-workers-ai-over-rest.md); stages [67](67-postgres.md),

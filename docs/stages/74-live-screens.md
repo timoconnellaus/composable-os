@@ -2,7 +2,7 @@
 
 Read first: [`AGENTS.md`](../../AGENTS.md), [`docs/architecture.md`](../architecture.md) (Packs
 and blocks; "What is not decided", which lists realtime), [`CONTEXT.md`](../../CONTEXT.md)
-(Screen, Block, Pack role), ADRs [1080](../adr/1080-two-targets-cloudflare-and-aws.md),
+(Screen, Block, Pack role), ADRs [1090](../adr/1090-two-targets-cloudflare-and-aws.md),
 [0130](../adr/0130-automation-runtime.md), [0171](../adr/0171-automation-events-outbox.md),
 [0611](../adr/0611-one-host-a-database-per-client.md) and
 [0660](../adr/0660-pack-screens-in-the-admin.md); stages [47](47-pack-screens.md),

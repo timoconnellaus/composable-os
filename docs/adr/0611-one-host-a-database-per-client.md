@@ -67,6 +67,6 @@ database for each client. It can open a different Durable Object for each.
 - **Not yet proved:** the result on Cloudflare itself, the app's and the runner's suites, and the
   time a request takes when each query crosses to a Durable Object. Stage 66's first build step.
 
-## Note, 2026-11-26 ([ADR 1080](1080-two-targets-cloudflare-and-aws.md))
+## Note, 2026-11-26 ([ADR 1090](1090-two-targets-cloudflare-and-aws.md))
 On the AWS target, a client's database is a schema of its own in one Postgres database. The rule
 here is kept as written: no table gains a client column. Not built (stage 67).

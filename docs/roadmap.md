@@ -230,7 +230,7 @@ requires a domain pack; a gym is general packs, plus Programs, plus gym wording
 
 The host on AWS (Node, Postgres, S3, a Lambda sandbox) beside Cloudflare, for products that cannot
 be put on Cloudflare: the first is a health product that must keep its data in Australia
-([ADR 1080](adr/1080-two-targets-cloudflare-and-aws.md)). The specs are proposals: each stage is
+([ADR 1090](adr/1090-two-targets-cloudflare-and-aws.md)). The specs are proposals: each stage is
 built only after its own interview. The build starts after stage 66 lands.
 
 | # | Stage | Scope | Status |
@@ -328,3 +328,13 @@ for a stated reason both people see ([ADR 1070](adr/1070-a-chat-is-between-peopl
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
 | 85 | Chat between people | The business's chat (stage 36's inbox, by the business's name, coaches answering it by a grant) and private chats as conversations of kind `direct`, one per pair, never closed; staff start with any customer, customers only with those who look after them; kept out of every bulk path, the assistant included; an admin's opening of one chat for a reason both people see, for 24 hours; reports a reporter chooses to share; a switched-off staff member's chats; erase, merge, a child's guardian; the app's and the admin's screens; live updates ([spec](stages/85-chat-between-people.md)) | spec agreed (owner, 2026-12-01) |
+
+## Stage 86: slices, object roles and words in files
+
+An object declares its role and the role decides its screens; the admin is split into slices
+reached by links across the top; items are acted on where you are; every word lives in message
+files with a product glossary ([ADR 1080](adr/1080-slices-object-roles-and-words-in-files.md)).
+
+| # | Stage | Scope | Status |
+| --- | --- | --- | --- |
+| 86 | Slices, object roles and words in files | A `role` on every object and the check; slices in a product's definition, links across the top, one Today and one search across slices, set-up lists in each slice's settings; in place, sheet and expanded sheet as shared parts; message files per pack and product, the glossary and the inline-text lint; the Shop rebuilt first as the worked example, then the other slices ([ADR 1080](adr/1080-slices-object-roles-and-words-in-files.md); [spec](stages/86-slices-and-roles.md)) | spec agreed (owner, 2026-12-02) |
