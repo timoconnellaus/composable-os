@@ -63,6 +63,8 @@ export default defineExtension({
         person: { type: "relation", label: "Person", to: "person" },
         organisation: { type: "relation", label: "Organisation", to: "organisation" },
         status: {
+          // A lead moves through its statuses: its board's columns (ADR 1051).
+          board: true,
           type: "select",
           label: "Status",
           track: "timeline",

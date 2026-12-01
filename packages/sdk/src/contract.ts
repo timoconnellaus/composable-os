@@ -111,6 +111,12 @@ interface FieldBase {
    * extension's own tools and the host. An item's tag while it is out of service.
    */
   lockedIn?: readonly string[];
+  /**
+   * Its records move through its values, so a board groups by it (ADR 1051): a lead's status, a
+   * person's lifecycle stage. A select, or a relation to one record. A state or stage field needs
+   * none; a category is not one.
+   */
+  board?: boolean;
 }
 
 export type SelectOption =
@@ -473,6 +479,12 @@ export interface ObjectSpec {
    * and a required field left out that nothing else fills.
    */
   byHand?: ByHandSpec;
+  /**
+   * The date its records are about, which a calendar lays them out by (ADR 1051): a class's
+   * start, an event's, a shift's, with where each ends. Without it the object has no calendar:
+   * a created date or any other date field never makes one.
+   */
+  calendar?: { date: string; end?: string };
   /**
    * Records created once, when the object is first installed (default pipelines and stages).
    * Keyed by a seed key (camelCase); a relation value `{ seed: "<key>" }` points at another seed

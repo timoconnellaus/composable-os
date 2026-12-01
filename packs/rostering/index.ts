@@ -278,6 +278,8 @@ export default defineExtension({
       plural: "Duty shifts",
       icon: "calendar-clock",
       titleField: "title",
+      // What its records are about in time: its list's calendar (ADR 1051).
+      calendar: { date: "startsAt", end: "endsAt" },
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "Add a shift", fields: ["duty", "startsAt", "endsAt", "staff"] },
       titleDefault: { from: ["duty"] },

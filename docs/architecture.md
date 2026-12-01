@@ -446,7 +446,9 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
 - **UI**: generic list and record pages at `/x/<ext>.<object>` (with CSV import and export),
   a New button only for an object that declares `byHand` (its words, the few fields asked, a
   relation narrowed by another field; ADR 1050), an edit form whose state field offers only the
-  moves staff make from where the record is, field widgets for every type (a select or multi-select shows up to seven options whole and
+  moves staff make from where the record is, only the view types its object declares (a board
+  by its state, stage or a `board` field, a calendar by its declared `calendar` date, a gallery by
+  an image field; ADR 1051), field widgets for every type (a select or multi-select shows up to seven options whole and
   searches more, chosen ones as chips; on a record form an admin adds to a field with
   `editableOptions` from its picker with `fieldOptions.add`; `docs/ui-rules.md` U4, U5), extension
   fields on core record pages, Settings → Platform → Installed features, set-up objects
