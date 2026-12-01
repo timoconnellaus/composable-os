@@ -2,7 +2,9 @@
 // announces, what a live read names, and the tickets. The room and the sockets are cos-app's
 // (apps/app/test/live-room.test.ts); the client's hub is packages/client's.
 import { env } from "cloudflare:workers";
+import type { ToolManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
 import { toolOperation } from "../src/extensions/tools.ts";
 import {
   type ActingUser,
@@ -180,8 +182,8 @@ describe("a live read (ADR 1030)", () => {
     defineOperation({
       name: "fixture.liveRead",
       description: "Fixture: a read that names one topic, as a live read does.",
-      input: { safeParse: (v: unknown) => ({ success: true, data: v }) } as never,
-      output: { safeParse: (v: unknown) => ({ success: true, data: v }) } as never,
+      input: z.object({}),
+      output: z.object({}),
       permission: "records:read",
       risk: "read",
       live: true,
@@ -231,8 +233,8 @@ describe("a live read (ADR 1030)", () => {
       defineOperation({
         name: "fixture.liveWrite",
         description: "Fixture: a write cannot be a live read, it names nothing it read.",
-        input: { safeParse: (v: unknown) => ({ success: true, data: v }) } as never,
-        output: { safeParse: (v: unknown) => ({ success: true, data: v }) } as never,
+        input: z.object({}),
+        output: z.object({}),
         permission: "records:write",
         risk: "write",
         live: true,
@@ -242,7 +244,7 @@ describe("a live read (ADR 1030)", () => {
   });
 
   it("a tool's run: what it watched is checked, and what it committed in the runner is announced", async () => {
-    const tools = MANIFEST.tools as Record<string, never>;
+    const tools = MANIFEST.tools as unknown as { today: ToolManifest; change: ToolManifest };
     const host = (live: unknown) =>
       ({
         async runTool() {
