@@ -35,6 +35,7 @@ import {
   mergedBirthday,
   queueSetBirthday,
 } from "../journeys/birthday.ts";
+import { queueMergeMeasures } from "../journeys/measures.ts";
 import { queueMergeSignals } from "../journeys/signals.ts";
 import { listInputSchema, pageSchema, runListQuery, selectFields } from "../list.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
@@ -1213,6 +1214,8 @@ export const personMerge = defineOperation({
     queueMergeAllowances(ctx, survivor.id, merged.id);
     // Journey signals: the survivor keeps the later of each (stage 53, ADR 0802).
     queueMergeSignals(ctx, survivor.id, merged.id);
+    // Tallies add up and the later answer is kept (stage 82, ADR 1020).
+    queueMergeMeasures(ctx, survivor.id, merged.id);
     // Cards follow the Person; the survivor's PIN is kept (stage 51, ADR 0783).
     queueMergePersonCodes(ctx, survivor.id, merged.id);
     // Family links follow the Person; one between the two is deleted, a duplicate or one that

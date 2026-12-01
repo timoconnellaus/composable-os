@@ -261,6 +261,16 @@ async function signalsOf(personId: string) {
 }
 
 /** How many times a booking entered a state (its state history). */
+/** A Person's visits counted per day (stage 82, ADR 1020): the `attended` tally, summed. */
+async function visits(personId: string) {
+  const row = await env.DB.prepare(
+    "SELECT coalesce(sum(n), 0) AS n FROM core_person_tally WHERE person_id = ? AND signal = 'bookings.attended'",
+  )
+    .bind(personId)
+    .first<{ n: number }>();
+  return row?.n ?? 0;
+}
+
 async function entered(booking: string, state: string) {
   const row = await env.DB.prepare(
     "SELECT count(*) AS n FROM core_transition_history WHERE object_type = ? AND record_id = ? AND position_id = ?",
@@ -406,6 +416,8 @@ describe("attendance (criterion 7)", () => {
       ["bookings.booked", BOOKING, "customer", 0],
       ["memberships.passStarted", PASS, "host", 0],
     ]);
+    // And counted, in the same batch, for the visit measures (stage 82, ADR 1020).
+    expect(await visits(p1.personId)).toBe(1);
 
     // Not yet: the class ends in 90 minutes, and the host waits 30 minutes more.
     const before = await runTimedMovesDue(db, { clock: () => new Date(Date.now() + 100 * MINUTE) });
@@ -436,9 +448,12 @@ describe("attendance (criterion 7)", () => {
       { result: "attended" },
     );
     // And one ticked by mistake is unticked: booked again, then a no-show at the next sweep.
+    expect(await visits(p2.personId)).toBe(1);
     expect(await run<Out>("x.bookings.undoAttended", { bookingId: came }, staff())).toMatchObject({
       result: "booked",
     });
+    // A tick taken back takes the visit off.
+    expect(await visits(p1.personId)).toBe(0);
     await runTimedMovesDue(db, { clock: () => new Date(Date.now() + 2 * HOUR + MINUTE) });
     expect(await stateOf(came)).toBe("no_show");
     // A tick taken back is not a new booking: the signals are as they were.

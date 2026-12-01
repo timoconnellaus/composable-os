@@ -9,6 +9,7 @@ import { ValidationError } from "../errors.ts";
 import { mediaObject } from "../fields/media.ts";
 import { conversationsOf, eraseConversationStatements } from "../inbox/index.ts";
 import { eraseJourneyStatements } from "../journeys/entries.ts";
+import { queueEraseMeasures } from "../journeys/measures.ts";
 import { queueEraseSignals } from "../journeys/signals.ts";
 import { decodeCursor, encodeCursor } from "../list.ts";
 import { defineOperation } from "../operation.ts";
@@ -282,8 +283,12 @@ export const trashPurge = defineOperation({
       ctx,
       purged.filter((r) => r.object === "person").map((r) => r.id),
     );
-    // And their journey signals (stage 53, ADR 0802).
+    // And their journey signals (stage 53, ADR 0802), tallies and answers (stage 82, ADR 1020).
     queueEraseSignals(
+      ctx,
+      purged.filter((r) => r.object === "person").map((r) => r.id),
+    );
+    queueEraseMeasures(
       ctx,
       purged.filter((r) => r.object === "person").map((r) => r.id),
     );

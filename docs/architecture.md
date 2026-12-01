@@ -1619,6 +1619,29 @@ parameter. The rows are in no `rec_*` view; erase and the Trash's purge delete a
 merge keeps the later of each; a signal no longer declared, or a dropped object, loses its rows. A
 runtime extension may not declare them.
 
+**Measures** (stage 82 step 1, [ADR 1020](adr/1020-rules-automations-a-business-edits-and-pipelines.md),
+`packages/sdk/src/measures.ts`, `packages/core/src/journeys/measures.ts`, migration 1610). A
+shipped pack offers the figures about a Person a business's rules are built from (`measures`),
+each one of six shapes the host owns the query for, never SQL: `daysSince` (signals, with a
+baseline signal for never), `countIn` and `usualRate` (a counted signal of its own), `state` (the
+Person's latest record of an object, or with `yes` whether any record is in those states, `within`
+a date's next N days), `figure` (one of the host's numbers: `failedInRow`, `trialDaysLeft`,
+`daysInState`, `usesLeft`) and `answer`. The check refuses a measure naming a signal, object, state
+or comparison the pack does not have, and a runtime extension's. What they read is kept in the
+write's batch: a signal declared `counted` also upserts the Person's tally for the business's day
+it is about (its declared `day`, a date of the record or one relation on: Bookings' `attended` is
+its class's start, so a late tick or an import counts on the class's day; else the invocation's
+clock, which a carried clock sets)
+(`core_person_tally`, beside the signal row, one statement however many records, its bulk share
+marked), and its `leaves` states take one off that same day (with no declared day, the latest
+day with a count); a failed payment's event
+adds one to `core_subscription.failed_in_row` and a paid invoice sets it to 0, only while the
+event is unapplied; a choice question a form marks a `fact` writes the submitter's latest answer
+(`core_person_answer`) in the submission's batch, only filling a missing one from an unconfirmed
+address. Merge adds tallies and keeps the later answer; erase and the Trash's purge delete both; a
+signal no longer counted, or a dropped object, loses its tallies. Bookings, Memberships, Forms and
+Ticketing declare measures; `cos ext check` lists them. Rules (step 2) read them.
+
 **Windows, staff-only rules and requested moves**
 ([ADR 0503](adr/0503-time-windows-and-staff-only-on-the-transition-engine.md),
 `packages/core/src/records/windows.ts`). A move may declare a `window` and a `staffOnly` flag, and

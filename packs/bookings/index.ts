@@ -1658,7 +1658,9 @@ export default defineExtension({
   routineMail: bookingsRoutineMail,
   // What a journey can start or stop on (stage 53, ADR 0802): the host records the last time each
   // person had each, in the write's batch. "Not seen for two weeks" is no `attended` for 14 days.
-  // A tick taken back (attended to booked) is not a new booking.
+  // A tick taken back (attended to booked) is not a new booking. Attending is counted per day as
+  // well (stage 82, ADR 1020), for the visit measures: a tick taken back, or a class the gym
+  // cancels after it was ticked, takes it off.
   journeySignals: {
     booked: {
       label: "Class booked",
@@ -1672,6 +1674,50 @@ export default defineExtension({
       description: "A coach ticks the person's name on a class's list.",
       object: "booking",
       enters: ["attended"],
+      counted: true,
+      leaves: ["booked", "cancelled_by_us"],
+      // A visit is on its class's day, whenever the coach ticks it (or an import records it).
+      day: "class.startsAt",
+    },
+  },
+  // What a business's rules are built from (stage 82, ADR 1020): "no visit in 14 days", "visits in
+  // the last 2 weeks under half their usual". The host keeps what each reads; no SQL here.
+  measures: {
+    daysSinceVisit: {
+      label: "Days since last visit",
+      description: "Days since a coach last ticked them on a class; never, since they started.",
+      shape: "daysSince",
+      signal: "attended",
+      baseline: "memberships.started",
+      unit: { one: "visit", other: "visits" },
+    },
+    visits: {
+      label: "Visits",
+      description: "Classes they attended in the last days or weeks the rule says.",
+      shape: "countIn",
+      signal: "attended",
+      unit: { one: "visit", other: "visits" },
+    },
+    usualVisits: {
+      label: "Usual visits a week",
+      description: "Their own average a week over the 8 weeks before; none with under 4 weeks.",
+      shape: "usualRate",
+      signal: "attended",
+      unit: { one: "visit", other: "visits" },
+    },
+    daysSinceBooking: {
+      label: "Days since last booking",
+      shape: "daysSince",
+      signal: "booked",
+      unit: { one: "booking", other: "bookings" },
+    },
+    bookedAhead: {
+      label: "Booked a class in the next days",
+      description: "Whether they hold a place in a class starting within the days the rule says.",
+      shape: "state",
+      object: "booking",
+      yes: ["booked"],
+      within: { field: "class.startsAt" },
     },
   },
   // The organisation's booking rules, which a class type's own values override. Changed by a

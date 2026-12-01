@@ -1948,6 +1948,28 @@ export interface CorePersonSignalTable {
   bulk: number;
 }
 
+/**
+ * Migration 1610 (stage 82, ADR 1020): how many times a Person had a counted signal on one of the
+ * business's days, and how many of those came from bulk writes.
+ */
+export interface CorePersonTallyTable {
+  person_id: string;
+  signal: string;
+  day: string;
+  n: number;
+  bulk: number;
+}
+
+/** Migration 1610: a Person's latest answer to a choice question a form marks a fact. */
+export interface CorePersonAnswerTable {
+  person_id: string;
+  question_key: string;
+  value: string;
+  form_object: string;
+  form_id: string;
+  at: string;
+}
+
 /** Migration 1171: a birthday write's guard (stage 53, ADR 0803); its trigger stores nothing. */
 export interface CoreBirthdayGuardTable {
   person_id: string;
@@ -3630,6 +3652,8 @@ export interface CoreSubscriptionTable {
   end_reason: Defaulted<string | null>;
   action_url: Defaulted<string | null>;
   failing_since: Defaulted<Timestamp | null>;
+  /** Migration 1610: failed payment attempts since the last paid invoice (stage 82, ADR 1020). */
+  failed_in_row: Generated<number>;
   observed_at: Timestamp;
   created_at: Timestamp;
   updated_at: Timestamp;
@@ -4768,6 +4792,8 @@ export interface CoreDatabase {
   core_intake_link_token: CoreIntakeLinkTokenTable;
   core_value_mark: CoreValueMarkTable;
   core_person_signal: CorePersonSignalTable;
+  core_person_tally: CorePersonTallyTable;
+  core_person_answer: CorePersonAnswerTable;
   core_birthday_guard: CoreBirthdayGuardTable;
   core_recurrence_series: CoreRecurrenceSeriesTable;
   core_recurrence_occurrence: CoreRecurrenceOccurrenceTable;

@@ -15,6 +15,7 @@ import type { FieldTypeName } from "./field-types.ts";
 import type { IntakeSpec } from "./intake.ts";
 import type { JourneySignalSpec } from "./journey-signals.ts";
 import type { AgreeSpec, LocatedSpec } from "./located.ts";
+import type { MeasureSpec } from "./measures.ts";
 import type { MineSpec } from "./mine.ts";
 import type { OccupiesSpec } from "./occupies.ts";
 import type { RecurringScheduleSpec } from "./recurring.ts";
@@ -1330,6 +1331,12 @@ export interface ExtensionSpec {
    * extensions may declare them.
    */
   journeySignals?: Record<string, JourneySignalSpec>;
+  /**
+   * Measures (stage 82, ADR 1020): figures about a Person a business's rules are built from, each
+   * one of six shapes over what the host keeps (`daysSince`, `countIn`, `usualRate`, `state`,
+   * `figure`, `answer`), never SQL. Only shipped extensions may declare them.
+   */
+  measures?: Record<string, MeasureSpec>;
   /**
    * What each grantable permission gives, in plain words, shown to the admin who ticks it
    * (`{ "bookings:desk": "Works the front desk: ..." }`). Absent: the tools it opens are listed.

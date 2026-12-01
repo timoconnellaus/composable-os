@@ -669,6 +669,25 @@ object's customer field. Declare what a business would follow up on ("membership
 ended", "class attended"), not every state. Never record one in a tool or a hook: the host records
 the last time each Person had each, in the write's batch, for every writer. A runtime extension
 declaring `journeySignals` is refused. See Memberships, Bookings and Ticketing: `journeySignals`.
+Mark a signal `counted: true` when a business would count it ("visits in the last 2 weeks"): the
+host also keeps a tally per Person per day; `leaves: [...]` names the states whose entry from it
+takes one off (`attended` unticked back to `booked`). `day` names the date it is about, a date or
+datetime of the object or `relation.field` one hop on (`class.startsAt`): the tally counts on that
+day, not the day it was written; left out, the write's clock.
+
+### Measures (shipped packs only)
+
+A **shipped pack** may offer the figures about a Person a business's rules are built from
+(`measures`, `MeasureSpec` in `measures.ts`, stage 82, ADR 1020): `measures: { visits: { label:
+"Visits", shape: "countIn", signal: "attended", unit: { one: "visit", other: "visits" } } }`. A
+measure is one of six shapes and never SQL: `daysSince` (one or more signals, `baseline` for
+never), `countIn` and `usualRate` (a `counted` signal of this pack), `state` (the Person's latest
+record of an object; `yes: [...]` makes it a yes or no, `within: { field }` one dated in the next N
+days), `figure` (one of the host's numbers: `failedInRow`, `trialDaysLeft`, `daysInState`,
+`usesLeft`) and `answer` (a form's question marked a fact). Name another pack's signal as
+`<pack>.<signal>`. `comparisons` narrows what a rule may ask. Offer what a business would build a
+rule from, in its words; the host keeps what each reads. A runtime extension declaring `measures`
+is refused, and `cos ext check` lists them. See Bookings, Memberships, Forms and Ticketing.
 
 ## The rules
 

@@ -127,6 +127,12 @@ export interface ObjectSignal {
   enters?: readonly string[];
   from?: readonly string[];
   created?: boolean;
+  /** Counted per day as well (stage 82, ADR 1020: `core_person_tally`). */
+  counted?: boolean;
+  /** States whose entry from `enters` takes one off the tally. */
+  leaves?: readonly string[];
+  /** The date it is about: a field of the object, or `relation.field` one hop on. */
+  day?: string;
 }
 
 /** How a person makes a record by hand (ADR 1050; the SDK's `ByHandSpec`). */

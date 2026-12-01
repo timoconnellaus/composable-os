@@ -790,7 +790,7 @@ The rest of the design:
 
 Spec agreed (owner, 2026-12-01). Each build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — Measures: the declaration, tallies, failed in a row, sign-up answers
+- **Step 1** — built — PR #618 — Measures: the declaration, tallies, failed in a row, sign-up answers: `measures` in six shapes and `counted`/`leaves` on signals (SDK, checked, refused at runtime, listed by `cos ext check`); `core_person_tally`, `core_person_answer` and `core_subscription.failed_in_row` kept in the write's batch (migration 1610); merge and erase; Bookings, Memberships, Forms and Ticketing declare theirs. Left for step 2: the 26-week trim, and the compiler that reads the shapes. The gym's sign-up form with its facts ships with the starters (step 8).
 
 - **Step 2** — not built — needs: step 1 — Rules: the compiler, matches, reasons, preview, starts and stops
 

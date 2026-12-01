@@ -681,6 +681,40 @@ describe("an order per paid period", () => {
 });
 
 describe("failing and ending", () => {
+  it("counts payments failed in a row, once per event, and back to 0 on a paid invoice (stage 82)", async () => {
+    const { id } = await trialing();
+    const failedInRow = async () => (await subscriptionRow(id))?.failed_in_row;
+    expect(await failedInRow()).toBe(0);
+    const failing = invoice({ status: "open", amountPaid: 0, paymentRef: null, attemptCount: 1 });
+    await deliver(
+      "invoice_payment_failed",
+      read(id, { status: "past_due" }),
+      failing,
+      "fevt_f1" + id,
+    );
+    expect(await failedInRow()).toBe(1);
+    // The same event delivered again is a duplicate: not counted twice.
+    const again = await deliver(
+      "invoice_payment_failed",
+      read(id, { status: "past_due" }),
+      failing,
+      "fevt_f1" + id,
+    );
+    expect(again.result.outcome).toBe("duplicate");
+    expect(await failedInRow()).toBe(1);
+    // The provider's second attempt fails too: two in a row.
+    await deliver("invoice_payment_failed", read(id, { status: "past_due" }), {
+      ...failing,
+      attemptCount: 2,
+    });
+    expect(await failedInRow()).toBe(2);
+    // A plain update does not touch it.
+    await deliver("updated", read(id, { status: "past_due" }));
+    expect(await failedInRow()).toBe(2);
+    await deliver("invoice_paid", read(id, { status: "active" }), invoice());
+    expect(await failedInRow()).toBe(0);
+  });
+
   it("mirrors past due while the provider retries, tells staff once per invoice, and ends when it gives up", async () => {
     const { id } = await trialing();
     const failing = invoice({ status: "open", amountPaid: 0, paymentRef: null, attemptCount: 1 });

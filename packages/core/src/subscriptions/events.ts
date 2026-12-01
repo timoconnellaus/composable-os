@@ -226,6 +226,19 @@ function fromRead(row: SubscriptionRow, read: ProviderSubscription, now: string)
   };
 }
 
+/**
+ * Payments failed in a row (stage 82, ADR 1020: the `failedInRow` figure): one more for a failed
+ * attempt, back to 0 for a paid invoice. Queued before the event is marked applied, and only while
+ * it is not: an event applied twice at once (two deliveries racing) counts once.
+ */
+function countFailed(ctx: HandlerContext, id: string, event: SubscriptionEvent, failed: boolean) {
+  ctx.write(
+    sql`UPDATE core_subscription SET failed_in_row = ${failed ? sql`failed_in_row + 1` : sql`0`}
+      WHERE id = ${id} AND EXISTS (SELECT 1 FROM core_payment_event WHERE provider = ${event.provider}
+        AND event_id = ${event.eventId} AND applied_at IS NULL)`.compile(ctx.db),
+  );
+}
+
 /** Applies one stored subscription event, in the calling operation's batch. */
 export async function applySubscriptionEvent(
   ctx: HandlerContext,
@@ -357,6 +370,7 @@ export async function applySubscriptionEvent(
           `subscription.update_paid:${event.provider}:${invoice.ref}`,
         );
       }
+      if (invoice.status === "paid") countFailed(ctx, row.id, event, false);
       outcome = period.outcome;
       orderId = period.orderId;
       orderState = period.orderId ? "paid" : null;
@@ -393,6 +407,7 @@ export async function applySubscriptionEvent(
         row.id,
         `subscription.payment_failed:${event.provider}:${invoice.ref}`,
       );
+      countFailed(ctx, row.id, event, true);
       outcome = "payment_failed";
       break;
     case "invoice_action_required":
@@ -564,6 +579,7 @@ async function createFromCheckout(
     end_reason: null,
     action_url: null,
     failing_since: null,
+    failed_in_row: 0,
     observed_at: read.observedAt,
     created_at: ctx.now,
     updated_at: ctx.now,
@@ -716,7 +732,8 @@ async function moveFromRead(
     // The host's move: only a verified provider event reaches this function.
     { by: "host" },
   );
-  const { id: _id, ...columns } = next;
+  // Failed in a row is counted by the events themselves (`countFailed`), never set from a read.
+  const { id: _id, failed_in_row: _failed, ...columns } = next;
   ctx.write(
     ctx.db.updateTable("core_subscription").set(columns).where("id", "=", row.id),
     ...outcome.history,

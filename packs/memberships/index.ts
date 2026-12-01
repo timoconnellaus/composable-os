@@ -746,6 +746,55 @@ export default defineExtension({
       object: "pass",
     },
   },
+  // What a business's rules are built from (stage 82, ADR 1020): "2 payments failed in a row",
+  // "joined under 30 days ago". The host keeps what each reads; no SQL here.
+  measures: {
+    membershipState: {
+      label: "Membership",
+      description: "The state of their latest membership, or none.",
+      shape: "state",
+      object: "membership",
+    },
+    onTrial: {
+      label: "On a trial",
+      shape: "state",
+      object: "membership",
+      yes: ["trialing"],
+    },
+    daysSinceJoining: {
+      label: "Days since joining",
+      description: "Days since their membership started, or their trial became paid.",
+      shape: "daysSince",
+      signal: ["joined", "started"],
+    },
+    daysInState: {
+      label: "Days in their membership's state",
+      shape: "figure",
+      figure: "daysInState",
+      object: "membership",
+      unit: { one: "day", other: "days" },
+    },
+    failedInRow: {
+      label: "Payments failed in a row",
+      description: "Failed attempts since their last paid invoice, the most of any membership.",
+      shape: "figure",
+      figure: "failedInRow",
+      unit: { one: "payment", other: "payments" },
+    },
+    trialDaysLeft: {
+      label: "Days until the trial ends",
+      shape: "figure",
+      figure: "trialDaysLeft",
+      unit: { one: "day", other: "days" },
+    },
+    passClassesLeft: {
+      label: "Classes left on a pass",
+      shape: "figure",
+      figure: "usesLeft",
+      object: "pass",
+      unit: { one: "class", other: "classes" },
+    },
+  },
   // Cooling off (stage 44 step 7, decision 11, ADR 0647): the business's own number, for every
   // plan. Off until a person sets it; what any law requires is the business's to confirm.
   settingsPlace: "people",
