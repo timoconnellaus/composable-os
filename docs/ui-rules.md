@@ -448,3 +448,24 @@ its Overview shows what they hold, what is coming up and what needs sorting. Eig
 them "Memberships", breaks it (ADR 1000).
 
 **Source:** task-based information architecture; Nielsen, recognition rather than recall.
+
+### U27. A value with a known set is picked, not typed
+
+**Rule:** a value that has a known set (a time zone, a country, a state, a currency, a weekday) is
+picked from that set, by its name; one with a strict format (a postcode, an email) is typed with the
+format checked as you type, in words, and checked again by the host.
+
+**Why:** typing a code ("AU", "Asia/Bangkok") asks a person to know the machine's spelling, and every
+typo becomes bad data the system then cannot use (a ticket that can't be taxed, a reminder a day
+early).
+
+**Check:** no field on the screen is a free text box for a value with a known set; each strict
+format shows what is wrong before saving, and the host refuses the same.
+
+**Example:** an event's "Country (for tax)" as a text box saying "Two letters, e.g. AU" breaks it; a
+search that finds "Thailand" follows it. So does a time zone found by typing "thailand" and shown as
+"Bangkok · Thailand · GMT+7", a state picked from Australia's list as "New South Wales", and a
+currency picked as "AUD · Australian Dollar" rather than three letters typed (ADR 0023, note of
+2026-12-01). Agreed with the owner on 2026-12-01.
+
+**Source:** Nielsen, error prevention; recognition rather than recall.

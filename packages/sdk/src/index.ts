@@ -21,6 +21,7 @@ export * from "./journey-signals.ts";
 export * from "./layouts.ts";
 export * from "./located.ts";
 export * from "./manifest.ts";
+export * from "./measures.ts";
 export * from "./media.ts";
 export * from "./mine.ts";
 export * from "./occupies.ts";

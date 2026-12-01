@@ -120,7 +120,8 @@ export function draftToUpdate(org: Organisation, draft: OrganisationDraft): Orga
         trimmed.country = trimmed.country.toUpperCase();
         return trimmed;
       })
-      .filter((a) => addressFields.some((key) => key !== "label" && a[key])),
+      // The label and a country alone (a new row starts in the business's) are not an address.
+      .filter((a) => addressFields.some((key) => key !== "label" && key !== "country" && a[key])),
   );
   if (!same(addresses, withOnePrimary(before.addresses))) {
     update.addresses = addresses.map((a) => ({

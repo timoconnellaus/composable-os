@@ -164,6 +164,7 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   HELLO_WORKFLOW: APART("the client in the instance id and beside the params"),
   ASSISTANT: APART("the client in every object's name"),
   AGENT_JOB: APART("the client in every object's name"),
+  LIVE_ROOM: APART("the client in every object's name"),
   EXTENSION_WORKSPACE: APART("the client in every object's name"),
   CODE_MODE_GATE: APART("the client in every object's name"),
   INTEGRATION_HOST: APART("the client in every object's name"),
@@ -200,14 +201,20 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   STREAM_ACCOUNT_ID: SHARED("the account's id, not a credential"),
   STREAM_CUSTOMER_CODE: SHARED("the playback hostname's code, public in every video URL"),
   STREAM_FAKE: SHARED("a test flag"),
+  COS_TEST_ENVIRONMENT: SHARED(
+    "a test flag (local development; ADR 1060): read only where no client scope is held, a client's comes from its stamp",
+  ),
   COS_RELEASE_VERSION: SHARED("the release every client runs (no client is held back)"),
   COS_RELEASE_REPO: SHARED("where releases come from"),
   COS_ACCOUNT_ID: SHARED("the account's id, not a credential"),
   COS_SUPPORT_PUBLIC_KEY: SHARED(
     "verifies support grants, whose audience is the request's hostname, so one client's grant fails at another's",
   ),
-  // COS_PRODUCT_LABEL is a client setting (`CLIENT_SETTINGS`, stage 66 step 9): the client's own
-  // label, else the deployment's.
+  // COS_CLIENT_NAME is a client setting (`CLIENT_SETTINGS`, stage 66 step 9; renamed by stage 81
+  // step 3): the client's own name, else the deployment's. Its old name is the deployment's alone.
+  COS_PRODUCT_LABEL: SHARED(
+    "the deployment's own name under its name before stage 81 step 3, read for one release after a client's own",
+  ),
   COS_DEV_ORG_PACKS: SHARED("a development flag"),
   MCP_ACCESS_TOKEN_TTL: SHARED("a duration"),
   INTEGRATIONS_FAKE_PROVIDER: SHARED("a test flag"),

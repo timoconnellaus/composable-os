@@ -7,6 +7,7 @@ import type { SourceIssue } from "@composable-os/core";
 import { buildExtension } from "../extensions/build.ts";
 import type { ExtensionWorkspace } from "../extensions/workspace.ts";
 import CHECKER from "../generated/checker.txt";
+import { loadSucrase } from "../sucrase.ts";
 import { checkerWorkerId, contentHash } from "./worker-code.ts";
 
 export type BuildRecord =
@@ -56,7 +57,7 @@ export async function compile(
   loader: WorkerLoader,
   files: Record<string, string>,
 ): Promise<BuildRecord> {
-  const built = buildExtension(files);
+  const built = buildExtension(files, (await loadSucrase()).transform);
   if (!built.ok) return built;
   const issues = await typecheck(loader, files);
   return issues.length ? { ok: false, issues } : { ok: true, modules: built.modules };

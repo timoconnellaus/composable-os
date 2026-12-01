@@ -17,14 +17,14 @@ import { provideRequestScope } from "@composable-os/auth";
 import {
   type ClientScope,
   currentClientLabel,
-  presetIdOf,
+  productIdOf,
   provideClientScope,
   runInClientScope,
 } from "@composable-os/core";
 import { servesManyClients } from "@composable-os/db/client-entries";
 import { clientStampOf } from "@composable-os/db/client-environment";
 import { provideObjectScope } from "@composable-os/db/client-objects";
-import { setClientLabelSource } from "@composable-os/product";
+import { clientNameOf, setClientLabelSource } from "@composable-os/product";
 
 const current = new AsyncLocalStorage<Env>();
 
@@ -50,12 +50,6 @@ if (servesManyClients(workerEnv)) {
   setClientLabelSource(currentClientLabel);
 }
 
-/** An environment's product label (`COS_PRODUCT_LABEL`), or null. */
-function labelOf(env: object): string | null {
-  const label = (env as { COS_PRODUCT_LABEL?: unknown }).COS_PRODUCT_LABEL;
-  return typeof label === "string" && label.trim() ? label.trim() : null;
-}
-
 /**
  * The deployment's own environment, for what a Worker reads once at load (the product's label,
  * the Stream host, the staff codes given for the module `env`): the host's values, never a
@@ -72,9 +66,9 @@ export function runInClientEnv<T>(env: Env, run: () => T): T {
   const scope = {
     database: env.DB as object,
     client: clientStampOf(env),
-    label: labelOf(env),
-    // The client's preset (stage 79 step 4): its own setting, else the deployment's.
-    preset: presetIdOf(env),
+    label: clientNameOf(env),
+    // The client's product (stage 81, ADR 1002): its own setting, else the deployment's.
+    product: productIdOf(env),
   };
   return current.run(env, () => runInClientScope(scope, run));
 }

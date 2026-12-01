@@ -13,6 +13,9 @@
 //     product does not list;
 //   - for each pack the product lists, a screen or list with a place, a set-up list or the pack's
 //     settings that the menu neither holds nor names as left to search.
+//   - a retired pack the release does not carry, one the product still lists, or one whose
+//     requirements are neither listed nor retired (stage 81 step 4);
+// and `checkHistory` refuses a pack that leaves a product without being retired.
 import type { Catalog } from "./catalog.ts";
 import { coreRecordSections } from "./core-pages.ts";
 import { itemRef, type PlaceItem, type Product, tabItems } from "./product.ts";
@@ -240,6 +243,26 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
     }
   }
 
+  // Retired packs (stage 81 step 4): carried, no longer listed, and with what they require kept.
+  const retired = new Set(product.retired ?? []);
+  for (const pack of retired) {
+    const at = `retired.${pack}`;
+    const facts = catalog.packs[pack];
+    if (!facts) {
+      issue(at, `no pack "${pack}" is carried`);
+      continue;
+    }
+    if (listed.has(pack)) issue(at, `pack ${pack} is both listed and retired`);
+    for (const required of facts.requires) {
+      if (!listed.has(required) && !retired.has(required)) {
+        issue(
+          at,
+          `retired pack ${pack} requires ${required}, which the product neither lists nor retires`,
+        );
+      }
+    }
+  }
+
   // Record pages (step 9, U26): the keys that exist, each once, each label once; and every key a
   // covered pack or core adds to a page the product orders is ordered, so a pack that brings a new
   // tab fails the check until the product places it.
@@ -271,5 +294,40 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
     }
   }
 
+  return issues;
+}
+
+/**
+ * Every pack each product has listed in a release (`products/released.json`): what a client of it
+ * may have installed. Kept in the repository and only ever added to.
+ */
+export type ReleasedPacks = Readonly<Record<string, readonly string[]>>;
+
+/**
+ * What is wrong with `product` against the packs it has listed before (stage 81 step 4, ADR 1002):
+ * a pack that was listed and is now in neither `packs` nor `retired` (a drop not marked so would
+ * leave it installed and no longer updated in every client that has it), and a pack listed or
+ * retired that the record does not have yet (it is added in the same change).
+ */
+export function checkHistory(product: Product, released: ReleasedPacks): ProductIssue[] {
+  const issues: ProductIssue[] = [];
+  const before = Object.hasOwn(released, product.id) ? (released[product.id] ?? []) : [];
+  const now = new Set([...product.packs, ...(product.retired ?? [])]);
+  for (const pack of before) {
+    if (!now.has(pack)) {
+      issues.push({
+        path: `packs.${pack}`,
+        message: `pack ${pack} left the product without being retired: list it under retired, so every client that has it keeps it updated`,
+      });
+    }
+  }
+  for (const pack of now) {
+    if (!before.includes(pack)) {
+      issues.push({
+        path: `packs.${pack}`,
+        message: `pack ${pack} is not in products/released.json under ${product.id}: add it there (the record is only ever added to)`,
+      });
+    }
+  }
   return issues;
 }

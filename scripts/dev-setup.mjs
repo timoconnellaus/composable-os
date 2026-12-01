@@ -156,6 +156,16 @@ if (existsSync(appVars) && !/^STREAM_FAKE=/m.test(readFileSync(appVars, "utf8"))
   );
 }
 
+// Local dev is a test environment (ADR 1060): demo data loads here, with its carried clock, in
+// both Workers that run a demo's calls. Never in a deployment of a real client.
+for (const file of [appVars, runnerVars]) {
+  if (!existsSync(file) || /^COS_TEST_ENVIRONMENT=/m.test(readFileSync(file, "utf8"))) continue;
+  writeFileSync(
+    file,
+    `${readFileSync(file, "utf8").trimEnd()}\n\n# Local only: a test environment, where demo data may be loaded (ADR 1060).\nCOS_TEST_ENVIRONMENT=true\n`,
+  );
+}
+
 // Stand-in speech for local dev and e2e, unless this checkout has a real key to try (ADR 0349).
 if (
   existsSync(appVars) &&
@@ -262,9 +272,10 @@ execFileSync("pnpm", ["exec", "wrangler", "d1", "migrations", "apply", "DB", "--
       readFileSync(join(root, "packs/forms", file), "utf8"),
     ]),
   );
-  // And Shop (stage 37), which requires nothing, the same way, for its supplier e2e spec.
+  // And Shop (stage 37), which requires nothing, the same way, for its supplier and shop e2e specs
+  // (shape.ts lays out what a shop page reads, stage 84 step 1).
   const shop = Object.fromEntries(
-    ["index.ts", "tools.ts", "dashboards.ts"].map((file) => [
+    ["index.ts", "tools.ts", "dashboards.ts", "shape.ts"].map((file) => [
       file,
       readFileSync(join(root, "packs/shop", file), "utf8"),
     ]),

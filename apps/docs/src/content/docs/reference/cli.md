@@ -127,8 +127,10 @@ installing a product with no repository.
                                          uploaded once, smoke checked, resumed; a client whose
                                          migration fails is restored and nothing is uploaded; live
                                          only after staging (--skip-staging, deliberately)
-  cos client add <id> [--env e] [--tier t] [--location oc] [--setting NAME=VALUE]… [--dry-run]
-                                         a client: its registry rows, its database made and
+  cos client add <id> --product <id> [--add <pack>]… [--name n] [--env e] [--tier t]
+                    [--location oc] [--setting NAME=VALUE]… [--dry-run]
+                                         a client running a product, with what it adds: its
+                                         registry rows, its database made and
                                          migrated, its staff hostname attached (a desk one with
                                          --desk; a web one, on its own domain and unverified,
                                          with --web-hostname); no upload
@@ -150,10 +152,9 @@ installing a product with no repository.
                                          a client's sender domains (added unverified; verify is
                                          your confirmation it is onboarded to Email Sending)
   cos client setting list|set|unset <id> [NAME] [value]
-                                         a running client's settings: COS_PACKS (only wider),
-                                         API_ALLOWED_ORIGINS, NATIVE_REDIRECT_URIS,
-                                         APPROVAL_EXPIRY_DAYS, COS_PRODUCT_LABEL,
-                                         COS_PRESET (gym, crm: the client's menu)
+                                         a running client's settings: COS_ADDITIONS (only
+                                         wider), API_ALLOWED_ORIGINS, NATIVE_REDIRECT_URIS,
+                                         APPROVAL_EXPIRY_DAYS, COS_CLIENT_NAME
   cos client first-admin-token --staff-hostname <host>
                                          on your own machine, never in CI (refused there): a first
                                          admin's setup token, its link to send and its SHA-256

@@ -71,6 +71,8 @@ async function check(dir: string, json: boolean, io: ExtIo): Promise<number> {
   for (const line of routineMailSummary(result.manifest)) io.out(line);
   // And the moments about a Person it lets a journey start or stop on (stage 53, ADR 0802).
   for (const line of journeySignalsSummary(result.manifest)) io.out(line);
+  // And the measures it offers a business's rules (stage 82, ADR 1020).
+  for (const line of measuresSummary(result.manifest)) io.out(line);
   return 0;
 }
 
@@ -84,7 +86,7 @@ export function journeySignalsSummary(
         id: string;
         journeySignals?: Record<
           string,
-          { label: string; object: string; enters?: string[]; from?: string[] }
+          { label: string; object: string; enters?: string[]; from?: string[]; counted?: boolean }
         >;
       }
     | null
@@ -99,8 +101,43 @@ export function journeySignalsSummary(
         `  ${manifest.id}.${name} (${signal.label}): ${signal.object} ` +
         (signal.enters
           ? `enters ${signal.enters.join(" or ")}${signal.from ? ` from ${signal.from.join(" or ")}` : ""}`
-          : "created"),
+          : "created") +
+        (signal.counted ? ", counted per day" : ""),
     ),
+  ];
+}
+
+/**
+ * One line for each measure the manifest offers a business's rules (stage 82, ADR 1020): its key,
+ * label and shape, with what it reads. Empty when it offers none.
+ */
+export function measuresSummary(
+  manifest:
+    | {
+        id: string;
+        measures?: Record<
+          string,
+          {
+            label: string;
+            shape: string;
+            signal?: string | readonly string[];
+            object?: string;
+            figure?: string;
+          }
+        >;
+      }
+    | null
+    | undefined,
+): string[] {
+  const measures = Object.entries(manifest?.measures ?? {});
+  if (!manifest || !measures.length) return [];
+  return [
+    "This extension offers measures, figures about a Person a business's rules are built from:",
+    ...measures.map(([name, m]) => {
+      const of = m.signal ? [m.signal].flat().join(" or ") : m.object;
+      const figure = m.figure ? ` ${m.figure}` : "";
+      return `  ${manifest.id}.${name} (${m.label}): ${m.shape}${figure}${of ? ` of ${of}` : ""}`;
+    }),
   ];
 }
 

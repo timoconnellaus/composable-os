@@ -87,6 +87,11 @@ export * from "./capacity/claimants.ts";
 export * from "./capacity/holds.ts";
 export * from "./capacity/index.ts";
 export * from "./capacity/records.ts";
+export {
+  checkCarriedClock,
+  onTestEnvironment,
+  setDeployedTestEnvironment,
+} from "./carried-clock.ts";
 export * from "./client-scope.ts";
 // Consent to be contacted (stage 30 step 5, ADR 0675): the seam Journeys, the inbox and Reviews use.
 export * from "./contact/index.ts";
@@ -150,6 +155,7 @@ export * from "./extensions/tools.ts";
 export { FEED_MAX_EVENTS, feedWindow, newFeedToken } from "./feeds/token.ts";
 export * from "./fields/field-types.ts";
 export * from "./fields/index.ts";
+export * from "./fields/places.ts";
 export * from "./filter.ts";
 export { PAYOUT_CALLS_PER_RUN } from "./finance/payout-sync.ts";
 export * from "./gate.ts";
@@ -201,6 +207,8 @@ export * from "./judge/questions/widget-shape.ts";
 export * from "./judge/sentences.ts";
 export * from "./judge/usage.ts";
 export * from "./list.ts";
+// Live updates (stage 83, ADR 1030): topics, tickets and who still stands.
+export * from "./live/index.ts";
 export * from "./log.ts";
 export * from "./models.ts";
 export * from "./notifications/channels.ts";
@@ -334,8 +342,14 @@ export {
 } from "./pipeline.ts";
 export { NEUTRAL_PLACE_ICONS } from "./places.ts";
 export * from "./practitioners/accounts.ts";
-export { currentProduct, PRESET_VAR, presetIdOf, setDeployedPreset } from "./preset.ts";
 export * from "./principals.ts";
+export {
+  currentProduct,
+  PRESET_VAR,
+  PRODUCT_VAR,
+  productIdOf,
+  setDeployedProduct,
+} from "./product.ts";
 export * from "./public-limits.ts";
 export { runTrashPurge, type TrashPurgeOptions } from "./purge.ts";
 export * from "./rate-limit.ts";

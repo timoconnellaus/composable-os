@@ -169,6 +169,10 @@ export const MODULE_STATE = {
   ],
   "packages/core/src/customers/portal.ts#unreadable": ["independent", LOG],
   "packages/core/src/devices/secret.ts#keys": ["client", "keyed by the secret it is imported from"],
+  "packages/core/src/live/ticket.ts#keys": [
+    "client",
+    "keyed by the client's staff auth secret the ticket key is derived from",
+  ],
   "packages/core/src/errors.ts#hasStock": [
     "independent",
     "a lookup function set at load; what it reads is the client's schema",
@@ -257,9 +261,14 @@ export const MODULE_STATE = {
     "the host's own root key as imported; what it derives is per client",
   ],
 
-  "packages/core/src/preset.ts#deployedPreset": [
+  "packages/core/src/carried-clock.ts#deployedTest": [
     "independent",
-    "the deployment's own preset (its COS_PRESET var), read only where no client scope is held: a single client; on a many-client host each client's comes from its scope",
+    "whether the deployment itself is a test environment (its COS_TEST_ENVIRONMENT var, local development), read only where no client scope is held: a single client; on a many-client host each client's comes from its stamp",
+  ],
+
+  "packages/core/src/product.ts#deployedProduct": [
+    "independent",
+    "the deployment's own product (its COS_PRODUCT var, or COS_PRESET), read only where no client scope is held: a single client; on a many-client host each client's comes from its scope",
   ],
 
   // --- packages/product and packages/sdk -----------------------------------------------------

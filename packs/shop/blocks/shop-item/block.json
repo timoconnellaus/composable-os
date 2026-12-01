@@ -1,0 +1,18 @@
+{
+  "name": "shop-item",
+  "pack": "shop",
+  "skin": "web",
+  "operations": ["x.shop.itemsOnSale"],
+  "files": ["item-page.tsx", "LICENSE"],
+  "dependsOn": [
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-input",
+    "ui-radio-group",
+    "ui-toggle-group"
+  ],
+  "packages": {
+    "@composable-os/pack-shop": "*"
+  }
+}

@@ -92,6 +92,8 @@ export interface ExtensionFieldOptions {
   format?: string;
   /** A `record` format: the objects its id may be of (ADR 0023, amended 2026-11-30). */
   refersTo?: readonly string[];
+  /** A `region` or `postcode` format: the country field it is of (ADR 0023, amended 2026-12-01). */
+  countryField?: string;
   /** A name kept as it was then: shown only in place of this field's value once it is gone. */
   snapshotOf?: string;
   /** Formula source (shown in the UI tooltip) and its result type. */
@@ -125,6 +127,12 @@ export interface ObjectSignal {
   enters?: readonly string[];
   from?: readonly string[];
   created?: boolean;
+  /** Counted per day as well (stage 82, ADR 1020: `core_person_tally`). */
+  counted?: boolean;
+  /** States whose entry from `enters` takes one off the tally. */
+  leaves?: readonly string[];
+  /** The date it is about: a field of the object, or `relation.field` one hop on. */
+  day?: string;
 }
 
 /** How a person makes a record by hand (ADR 1050; the SDK's `ByHandSpec`). */
@@ -134,6 +142,8 @@ export interface ByHandDefinition {
   fields: readonly string[];
   narrow?: Readonly<Record<string, Readonly<Record<string, string>>>> | undefined;
   set?: Readonly<Record<string, string | number | boolean>> | undefined;
+  /** Made by this extension's tool, not record.create (ADR 1052). */
+  tool?: { name: string; input: Readonly<Record<string, string>>; made: string } | undefined;
 }
 
 export interface ObjectDefinition {
@@ -251,6 +261,11 @@ export interface ObjectDefinition {
    * organisations, the declared `owner` of an extension object. Assignment rules set it.
    */
   ownerField?: string;
+  /**
+   * Extension objects: fields whose values are live topics (stage 83, ADR 1030): after each
+   * commit the host announces `<object>.<field>=<value>` for the records it changed.
+   */
+  live?: readonly string[];
   /** Extension objects: groups of fields of which a record must have at least one. */
   requireOneOf?: readonly (readonly string[])[];
   /** Extension objects: how a record created without a title is named (ADR 0246). */

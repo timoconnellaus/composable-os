@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { EvaluateResult, SourceIssue } from "@composable-os/core/extension-check";
+import { transform } from "sucrase";
 import { buildExtension } from "../build.ts";
 import { buildSdkTypes, sdkBundleOptions } from "../sdk-artifacts.ts";
 import { createTypechecker } from "../typecheck.ts";
@@ -78,7 +79,7 @@ export async function evaluateFiles(
   platform: Platform,
   files: Record<string, string>,
 ): Promise<EvaluateResult> {
-  const built = buildExtension(files);
+  const built = buildExtension(files, transform);
   if (!built.ok) return { ok: false, commit: null, issues: built.issues };
   const tools = await toolchain(platform);
   const typeIssues = tools.typecheck(files);

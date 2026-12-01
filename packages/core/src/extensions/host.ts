@@ -48,6 +48,11 @@ export interface ToolCaller {
   /** With `roleToday`: the moment of the call that took the limit; its day is the run's today. */
   roleTodayAt?: string;
   /**
+   * A carried clock (ADR 1060): the past instant the calling invocation runs at, set by the host
+   * from it alone. Every call of the run runs at it (and is checked again there).
+   */
+  carriedAt?: string;
+  /**
    * The staff caller's pack role limit to the People they look after (ADR 0889): the run's
    * record reads and writes of these objects reach those People's records only.
    */
@@ -103,12 +108,23 @@ export interface ToolCascade {
   runId?: string;
 }
 
+/**
+ * What a tool's run says about live topics (stage 83, ADR 1030): what a live read's handler
+ * watched, and the topics the run's own operation calls committed in cos-runner, which the
+ * calling Worker announces with its own call.
+ */
+export interface RunToolLive {
+  watched?: [string, string, string][];
+  changed?: string[];
+}
+
 export type RunToolResult =
-  | { ok: true; value: unknown; runId: string }
+  | { ok: true; value: unknown; runId: string; live?: RunToolLive }
   | {
       ok: false;
       error: { code: string; message: string; details?: unknown };
       runId: string;
+      live?: RunToolLive;
       /** True when this failure quarantined the extension. */
       quarantined: boolean;
     };
@@ -127,6 +143,11 @@ export interface ShippedExtension {
    * (`extension.install { shipped: true }`), and from then on releases upgrade it like any other.
    */
   optional?: boolean;
+  /**
+   * A pack the client's product dropped (stage 81 step 4, ADR 1002): updated by each release where
+   * the client has it installed, never installed anew, by the boot or by an admin.
+   */
+  retired?: boolean;
   /** For the Available list before it is installed (package.json `composableOs`). */
   label?: string;
   description?: string;

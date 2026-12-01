@@ -58,6 +58,9 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
 - **Appointment** (`bookings.appointment`): one booked session: a client, a coach, a service, a
   start and an end, and the room it takes. Its state is booked, cancelled, cancelled late, moved,
   attended, no-show, excused (a late cancel or no-show given back) or cancelled by the business.
+  Staff book one from its list with "Book an appointment", which calls `bookAppointment`: the
+  coach and room must be free, and it spends a session of what the client holds unless they paid
+  at the desk.
 
 ## How the pieces fit
 
@@ -105,6 +108,14 @@ the host's operations and add no rules of their own.
   and never to someone who stopped follow-ups; the same link is the member's Needs your attention
   item, and the answer is tied to the booking. It needs the Forms pack, the business's site and
   Bookings' routine email turned on: an email with a personal link is never sent for approval.
+
+**What a business's rules read** (stage 82, ADR 1020). Booking a class and attending one are
+journey signals (`booked`, `attended`): the host keeps the last time each person had each, in the
+write's batch. Attending is counted as well: each tick adds one to the person's visits for the
+class's day (whenever the coach ticks it, or an import records it), and a tick taken back (or a class the gym cancels after it was ticked) takes one
+off. From these the pack offers its measures: days since last visit (since they started, for
+someone who never came), visits in the last days or weeks a rule says, their usual visits a week,
+days since last booking, and whether they hold a place in a class in the next days.
 
 **In the admin's menu** the pack names no section of its own (ADR 1000). Its lists (classes, series,
 bookings, appointments) and its screens (Front desk, Class list) suggest the place `bookings`, and

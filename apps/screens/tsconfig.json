@@ -16,6 +16,7 @@
       "../../packs/memberships/blocks",
       "../../packs/programs/blocks",
       "../../packs/rostering/blocks",
+      "../../packs/shop/blocks",
       "../../packs/ticketing/blocks"
     ]
   },

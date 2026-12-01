@@ -873,7 +873,7 @@ The rest of the design:
 
 Spec agreed (owner, 2026-12-01). Each build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — The shop's public half: public reads, shaping, basket and checkout hand-off, web blocks
+- **Step 1** — built — PR #622 — The shop's public half: `x.shop.itemsOnSale` and `x.shop.deliveryOptions` open to customers and the public, `toItemOnSale` the one shaping function, `createShopHooks`, web blocks `shop-items`, `shop-item`, `shop-basket` and `shop-checkout` with previews, and the e2e journey. ADR 1042.
 
 - **Step 2** — not built — The sell editor
 

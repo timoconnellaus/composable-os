@@ -35,9 +35,13 @@ export function createInvoker<Ops extends readonly AnyOperation[]>(
     // A customer's or the public's call (ADR 0402) runs no other operation and resolves none.
     if (ctx.principal) return invokeOperation(op, input, ctx);
     // Approvals re-run queued actions by name, synchronously; queued extension tools must
-    // resolve too, so load them first.
+    // resolve too, so load them first. A demo load runs packs' tools (giving a pass) the same way.
     const extensionOps =
-      name.startsWith("approval.") || name === "extension.approve" || name === "agent.start"
+      name.startsWith("approval.") ||
+      name === "extension.approve" ||
+      name === "agent.start" ||
+      name === "demo.step" ||
+      name === "demo.clear"
         ? new Map((await loadExtensionOperations(ctx.db.query)).map((o) => [o.name, o]))
         : null;
     return invokeOperation(op, input, {

@@ -2,13 +2,27 @@
 // check refuses a form that asks what a person cannot set (the state, a field the host keeps or a
 // move fills) or leaves out a required field nothing fills.
 import { describe, expect, it } from "vitest";
-import { defineExtension, toManifest, validateManifest } from "../src/index.ts";
+import { defineExtension, defineTool, toManifest, validateManifest, z } from "../src/index.ts";
+
+// A tool that makes a pass its own way (ADR 1052): a form it backs maps its fields to this input.
+const grant = defineTool({
+  description: "Fixture: grants a pass, spending what the holder has.",
+  input: z.object({
+    kindId: z.string(),
+    holderId: z.string().optional(),
+    code: z.string().optional(),
+  }),
+  output: z.object({ passId: z.string() }),
+  risk: "write",
+  handler: () => ({ passId: "p" }),
+});
 
 function pass(byHand: unknown, extra: Record<string, unknown> = {}) {
   return defineExtension({
     id: "door",
     version: "1.0.0",
     contractVersion: 1,
+    tools: { grant },
     objects: {
       event: {
         label: "Event",
@@ -112,10 +126,82 @@ describe("making a record by hand (ADR 1050)", () => {
     );
   });
 
+  it("lets a tool make it, mapping each field asked to the tool's input", () => {
+    const byTool = {
+      label: "Grant a pass",
+      fields: ["kind", "holder", "code"],
+      tool: {
+        name: "grant",
+        input: { kind: "kindId", holder: "holderId", code: "code" },
+        made: "passId",
+      },
+    };
+    // The tool fills what the host keeps (the code is read-only), and the required event.
+    expect(issues(byTool)).toEqual([]);
+    expect(
+      issues({
+        ...byTool,
+        fields: ["holder", "state"],
+        tool: { ...byTool.tool, input: { holder: "holderId", state: "nope" } },
+      }),
+    ).toEqual([
+      'objects.pass.byHand.fields.1: "state" is never asked when making one: it holds the state: a new record starts in "valid"',
+      'objects.pass.byHand.tool.input.state: "nope" is not an input of grant',
+      'objects.pass.byHand.tool.input: grant needs "kindId": ask a field for it',
+    ]);
+    expect(issues({ ...byTool, tool: { ...byTool.tool, name: "sell" } })).toEqual([
+      'objects.pass.byHand.tool.name: "sell" is not one of this extension\'s tools',
+    ]);
+  });
+
   it("refuses an unknown field and one asked twice", () => {
     expect(issues({ ...give, fields: [...give.fields, "nope", "event"] })).toEqual([
       'objects.pass.byHand.fields.3: "nope" is not a field of pass',
       'objects.pass.byHand.fields.4: "event" is asked twice',
     ]);
+  });
+});
+
+describe("a region or postcode asked by hand (ADR 0023, note of 2026-12-01)", () => {
+  const place = (fields: string[]) =>
+    validateManifest(
+      toManifest(
+        defineExtension({
+          id: "camp",
+          version: "1.0.0",
+          contractVersion: 1,
+          objects: {
+            event: {
+              label: "Event",
+              plural: "Events",
+              titleField: "name",
+              fields: {
+                name: { type: "text", label: "Name", required: true },
+                country: { type: "country", label: "Country" },
+                region: { type: "text", label: "State", format: "region", countryField: "country" },
+                postcode: {
+                  type: "text",
+                  label: "Postcode",
+                  format: "postcode",
+                  countryField: "country",
+                },
+              },
+              byHand: { label: "New event", fields },
+            } as never,
+          },
+        }),
+      ),
+    )
+      .issues.filter((i) => i.path.includes("byHand"))
+      .map((i) => `${i.path}: ${i.message}`);
+
+  it("asks its country too", () => {
+    expect(place(["name", "country", "region", "postcode"])).toEqual([]);
+    expect(place(["name", "region", "postcode"])).toEqual([
+      'objects.event.byHand.fields: "region" is a region of "country": ask "country" too',
+      'objects.event.byHand.fields: "postcode" is a postcode of "country": ask "country" too',
+    ]);
+    // Not asking where it is at all is fine: the country is the business's.
+    expect(place(["name"])).toEqual([]);
   });
 });

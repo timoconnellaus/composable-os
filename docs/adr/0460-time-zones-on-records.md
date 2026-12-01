@@ -71,3 +71,13 @@ Stage 64 step 2 (ADR [0911](0911-located-and-agree-and-the-located-zone-default.
 that declares `located`, an empty `timezone` takes the zone of the record's location instead of the
 organisation's, in `record.create`, in a series' rule (`recurring`) and in the reconciler's fill of
 a zone added to records that exist. What is not located keeps the organisation's zone, as above.
+
+## Amended 2026-12-01: picked, not typed
+
+The last consequence above ("the admin edits a zone as text") no longer holds. A `timezone` field
+is picked in the admin from the runtime's list of zones (`TimeZonePicker` in `packages/ui`),
+searched by its city or its country, each zone shown with its country and its offset now, the
+business's zone first; an empty one says what it means ("Same as the business: Australia/Sydney").
+The same picker sets a person's zone, the organisation's in the setup wizard and the automation
+zone. A text field may become a `timezone` field without losing its values (ADR 0023, note of
+2026-12-01).

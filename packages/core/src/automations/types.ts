@@ -378,12 +378,20 @@ export interface AutomationHost {
   cancelRun(runId: string): Promise<{ runId: string }>;
 }
 
-/** What the runner queues for cos-app to deliver (ADR 0343). Ids only: it reads the rest. */
-export interface RoutineDeliveryMessage {
+/**
+ * What the runner queues for cos-app on cos-routine-delivery, the one way cos-runner reaches it:
+ * a routine's message to deliver (ADR 0343; ids only, cos-app reads the rest), or the live topics
+ * a commit made in cos-runner outside a tool's run changed, for cos-app's live room (ADR 1031).
+ */
+export type RoutineDeliveryMessage =
+  | { v: 1; kind?: undefined; routineId: string; runId: string; userId: string }
+  | LiveTopicsMessage;
+
+/** Live topics a commit in cos-runner changed, for the client's live room (ADR 1031). */
+export interface LiveTopicsMessage {
   v: 1;
-  routineId: string;
-  runId: string;
-  userId: string;
+  kind: "live";
+  topics: string[];
 }
 
 /** Workflow instance ids: at most 100 chars of [a-zA-Z0-9_-] (Workflows docs). */

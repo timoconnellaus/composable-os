@@ -65,6 +65,7 @@ import { type FormPageEnv, handleFormPage, hostVisitor, isFormPagePath } from ".
 import { handleNativeStaffSignIn, NATIVE_STAFF_SIGN_IN_PATH } from "./http/native.ts";
 import { handleStaffFeed, isStaffFeedPath, type StaffFeedEnv } from "./http/staffing-feed.ts";
 import { authorize } from "./identity.ts";
+import { LIVE_SOCKET_PATH, type LiveEnv, liveSocket } from "./live/index.ts";
 import { type MediaEnv, mediaResizerFor, mediaStoreFor } from "./media.ts";
 import { runBlobDeletionCron, runScheduledMaintenance } from "./purge.ts";
 import { runAsRequest, runInClientEnv } from "./request-env.ts";
@@ -180,6 +181,9 @@ function dispatchOne(
   // The HTTP surface for client apps (stage 23, ADR 0403): /api/v1/*. It resolves its own
   // caller (staff, customer or public) from the request's session, so it is not behind the
   // staff-only identity middleware that guards TanStack Start's routes.
+  // The live socket (stage 83, ADR 1030) goes straight to the client's room: a 101 cannot go
+  // through the surface. Its first message is a ticket, which the room checks.
+  if (pathname === LIVE_SOCKET_PATH) return liveSocket(request, env as unknown as LiveEnv, "api");
   if (isApiPath(pathname)) return apiResponse(request, env as unknown as ApiEnv);
   // A form's own page and a personal link's (stage 29 step 4, ADR 0728): public, drawn as HTML,
   // its calls through the client-app binding's door (a customer or the public, never staff).

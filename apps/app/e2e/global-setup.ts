@@ -16,6 +16,7 @@ const E2E_PACKS = [
   "courses",
   "memberships",
   "ticketing",
+  "shop",
   "forms",
   "knowledge",
 ];
