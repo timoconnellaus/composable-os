@@ -690,7 +690,7 @@ coach chat closes to new messages, are replaced.
 
 Spec agreed (owner, 2026-12-01). Each build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — Live updates
+- **Step 1** — built — PR #622 — Live updates: `live` fields on an object and `live: true` reads; a signed live ticket per read, its key derived per client; `LiveRoom` per client at `GET /api/v1/live` and the desk's `GET /live`; topics announced after every commit in cos-app and cos-runner (a tool run's answer, else the routine queue); the client hub (`createLive`, `useLiveQuery`). ADR 1031. Not announced yet: cos-runner's own crons and integrations, a restore from the Trash.
 
 - **Step 2** — not built — needs: step 1 — Changing a client's session
 
