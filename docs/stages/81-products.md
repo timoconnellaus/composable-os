@@ -416,7 +416,10 @@ Spec proposed (2026-12-01). Each build step changes its own line here (CONTRIBUT
   flag, variable and export still read for one release with a warning; the wire ids kept; seven
   stray-name rules. No migration, no ADR beyond 1002
 
-- **Step 2** — not built — needs: step 1 — Products in code
+- **Step 2** — built — PR #612 — Products in code: `@composable-os/products` at `products/`
+  (`defineProduct`, `Product` with `packs`, `menu`, `words`), `products/gym` and `products/crm`,
+  `checkProduct` (a menu naming an unlisted pack, a missing requirement), `currentProduct`. No
+  migration, no ADR. Runner main module 7,640 KiB of 7,680
 
 - **Step 3** — not built — needs: step 2 — A client is a product plus additions
 

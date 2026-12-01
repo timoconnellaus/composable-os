@@ -4,7 +4,7 @@
 // twelve packs and the gym preset, a member's page is the six tabs the owner agreed, each label
 // once, and an uninstalled pack's or a refused screen's section is absent.
 import { env } from "cloudflare:workers";
-import { gym, type Preset } from "@composable-os/presets";
+import { gym, type Menu } from "@composable-os/products";
 import { type ExtensionManifest, screenGateFingerprint, toManifest } from "@composable-os/sdk";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke, setBuiltScreens } from "../src/index.ts";
@@ -95,7 +95,7 @@ describe("a member's page in the gym preset, with the first client's twelve pack
       "Messages",
       "Paperwork",
     ]);
-    expect(tabs.length).toBeLessThanOrEqual(gym.recordTabs?.person?.length ?? 0);
+    expect(tabs.length).toBeLessThanOrEqual(gym.menu.recordTabs?.person?.length ?? 0);
     expect(new Set(labels(tabs)).size).toBe(tabs.length);
   });
 
@@ -228,7 +228,7 @@ describe("grouping sections into tabs", () => {
     ({ kind: "core", id, label: id, order, tab }) as const;
 
   it("never gives two tabs one label, and drops a key with no section", () => {
-    const preset: Preset = structuredClone(gym);
+    const preset: Menu = structuredClone(gym.menu);
     preset.recordTabs = {
       person: [
         { key: "messages", label: "Bookings" },

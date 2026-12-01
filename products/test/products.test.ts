@@ -1,16 +1,16 @@
-// Stage 79 step 3 (ADR 1000): the gym and crm presets hold to every pack the release carries, and
-// the check refuses each way a preset can drift from the packs.
+// Stage 79 step 3 (ADR 1000) and stage 81 step 2 (ADR 1002): the gym and crm products hold to
+// every pack the release carries, and the check refuses each way a product can drift from them.
 import { iconNames } from "lucide-react/dynamic";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   type Catalog,
-  checkPreset,
+  checkProduct,
   crm,
   gym,
-  PRESET_IDS,
-  type Preset,
+  PRODUCT_IDS,
+  type Product,
   placeForSuggestion,
-  presetById,
+  productById,
 } from "../src/index.ts";
 import { carriedCatalog } from "./carried.ts";
 
@@ -19,18 +19,18 @@ beforeAll(async () => {
   catalog = await carriedCatalog();
 });
 
-/** A copy of a preset to break. */
-const copy = (preset: Preset): Preset => structuredClone(preset);
-const messages = (preset: Preset, against = catalog) =>
-  checkPreset(preset, against).map((i) => `${i.path}: ${i.message}`);
+/** A copy of a product to break. */
+const copy = (product: Product): Product => structuredClone(product);
+const messages = (product: Product, against = catalog) =>
+  checkProduct(product, against).map((i) => `${i.path}: ${i.message}`);
 
-describe("the shipped presets", () => {
+describe("the shipped products", () => {
   it("are gym and crm", () => {
-    expect(PRESET_IDS).toEqual(["crm", "gym"]);
-    expect(presetById("gym")).toBe(gym);
-    expect(presetById("salon")).toBeNull();
-    expect(presetById("toString")).toBeNull();
-    expect(presetById(undefined)).toBeNull();
+    expect(PRODUCT_IDS).toEqual(["crm", "gym"]);
+    expect(productById("gym")).toBe(gym);
+    expect(productById("salon")).toBeNull();
+    expect(productById("toString")).toBeNull();
+    expect(productById(undefined)).toBeNull();
   });
 
   it("pass the check over every carried pack", () => {
@@ -41,14 +41,14 @@ describe("the shipped presets", () => {
 
   it("name only lucide icons", () => {
     const names = new Set<string>(iconNames);
-    for (const preset of [gym, crm]) {
-      for (const place of preset.places) expect(names, place.icon).toContain(place.icon);
+    for (const product of [gym, crm]) {
+      for (const place of product.menu.places) expect(names, place.icon).toContain(place.icon);
     }
   });
 
   it("give a gym owner the 14 places and a coach the 6 of ADR 1000, in order", () => {
-    const label = (key: string) => gym.places.find((p) => p.key === key)?.label;
-    expect(gym.menus.admin.map(label)).toEqual([
+    const label = (key: string) => gym.menu.places.find((p) => p.key === key)?.label;
+    expect(gym.menu.menus.admin.map(label)).toEqual([
       "Today",
       "Classes",
       "Members",
@@ -64,7 +64,7 @@ describe("the shipped presets", () => {
       "Reports",
       "Settings",
     ]);
-    expect(gym.menus.coach.map(label)).toEqual([
+    expect(gym.menu.menus.coach.map(label)).toEqual([
       "Today",
       "Classes",
       "Members",
@@ -75,8 +75,8 @@ describe("the shipped presets", () => {
   });
 
   it("keep the machinery out of every menu (U14)", () => {
-    for (const preset of [gym, crm]) {
-      const held = JSON.stringify(preset.places);
+    for (const product of [gym, crm]) {
+      const held = JSON.stringify(product.menu.places);
       for (const page of ["assistant", "automations", "trash", "status"]) {
         expect(held).not.toContain(`"core":"${page}"`);
       }
@@ -84,17 +84,17 @@ describe("the shipped presets", () => {
   });
 
   it("keep Organisations a place in the crm, and Suppliers in the gym's Shop", () => {
-    expect(crm.places.find((p) => p.key === "organisations")?.holds).toEqual([
+    expect(crm.menu.places.find((p) => p.key === "organisations")?.holds).toEqual([
       { core: "organisations" },
     ]);
-    expect(gym.places.find((p) => p.key === "shop")?.holds).toContainEqual({
+    expect(gym.menu.places.find((p) => p.key === "shop")?.holds).toContainEqual({
       core: "organisations",
       label: "Suppliers",
     });
   });
 
   it("order a member's page as the six tabs of ADR 1000", () => {
-    expect(gym.recordTabs?.person?.map((t) => t.label)).toEqual([
+    expect(gym.menu.recordTabs?.person?.map((t) => t.label)).toEqual([
       "Overview",
       "Bookings",
       "Training",
@@ -103,25 +103,25 @@ describe("the shipped presets", () => {
       "Paperwork",
     ]);
     // Every key the first client's packs add to a person is one of them.
-    const keys = new Set(gym.recordTabs?.person?.map((t) => t.key));
-    for (const pack of gym.covers) {
+    const keys = new Set(gym.menu.recordTabs?.person?.map((t) => t.key));
+    for (const pack of gym.packs) {
       for (const key of catalog.packs[pack]?.recordTabs.person ?? []) expect(keys).toContain(key);
     }
   });
 
-  it("map a pack's suggested place onto the preset's", () => {
-    expect(placeForSuggestion(gym, "bookings")).toBe("classes");
-    expect(placeForSuggestion(gym, "people")).toBe("members");
-    expect(placeForSuggestion(gym, "team")).toBe("team");
-    expect(placeForSuggestion(gym, "sales")).toBeNull();
-    expect(placeForSuggestion(crm, "sales")).toBe("sales");
+  it("map a pack's suggested place onto the product's", () => {
+    expect(placeForSuggestion(gym.menu, "bookings")).toBe("classes");
+    expect(placeForSuggestion(gym.menu, "people")).toBe("members");
+    expect(placeForSuggestion(gym.menu, "team")).toBe("team");
+    expect(placeForSuggestion(gym.menu, "sales")).toBeNull();
+    expect(placeForSuggestion(crm.menu, "sales")).toBe("sales");
   });
 });
 
 describe("the check refuses", () => {
   it("a screen that does not exist", () => {
     const p = copy(gym);
-    p.places[1]?.holds.push({ screen: "bookings/frontDesk" });
+    p.menu.places[1]?.holds.push({ screen: "bookings/frontDesk" });
     expect(messages(p)).toEqual([
       'places.classes.holds[6]: pack bookings has no screen "frontDesk"',
     ]);
@@ -129,7 +129,7 @@ describe("the check refuses", () => {
 
   it("a list, a saved view, a core page or a pack that does not exist", () => {
     const p = copy(gym);
-    p.places[1]?.holds.push(
+    p.menu.places[1]?.holds.push(
       { list: "bookings.lesson" },
       { list: "bookings.class", view: "lateCancels" },
       { list: "salon.chair" },
@@ -140,15 +140,16 @@ describe("the check refuses", () => {
       'places.classes.holds[6]: pack bookings has no object "lesson"',
       "places.classes.holds[7]: saved view bookings.lateCancels lists bookings.booking, not bookings.class",
       'places.classes.holds[8]: no pack "salon" is carried (list salon.chair)',
+      "places.classes.holds[8]: names pack salon, which the product does not list",
       'places.classes.holds[9]: core has no page "home"',
     ]);
   });
 
   it("anything held twice (U2)", () => {
     const p = copy(gym);
-    p.places.find((x) => x.key === "team")?.holds.push({ list: "shop.item" });
-    p.settings = {
-      ...p.settings,
+    p.menu.places.find((x) => x.key === "team")?.holds.push({ list: "shop.item" });
+    p.menu.settings = {
+      ...p.menu.settings,
       shop: { packs: ["shop"], lists: ["shop.delivery", "shop.item"] },
     };
     expect(messages(p)).toEqual([
@@ -159,58 +160,58 @@ describe("the check refuses", () => {
 
   it("something both held and left to search", () => {
     const p = copy(gym);
-    p.leaves = [...(p.leaves ?? []), "programs/bank"];
+    p.menu.leaves = [...(p.menu.leaves ?? []), "programs/bank"];
     expect(messages(p)).toEqual(["leaves: programs/bank is both held and left to search"]);
   });
 
   it("a role no core or pack role has", () => {
     const p = copy(gym);
-    p.menus.frontDesk = ["today", "classes"];
+    p.menu.menus.frontDesk = ["today", "classes"];
     expect(messages(p)).toEqual(['menus.frontDesk: no core or pack role has the key "frontDesk"']);
   });
 
-  it("a menu naming a place the preset does not have, or out of order", () => {
+  it("a menu naming a place the product does not have, or out of order", () => {
     const p = copy(gym);
-    p.menus.coach = ["today", "members", "classes", "roster"];
+    p.menu.menus.coach = ["today", "members", "classes", "roster"];
     expect(messages(p)).toEqual([
       'menus.coach: "classes" is out of the places\' order',
-      'menus.coach: the menu names place "roster", which the preset does not have',
+      'menus.coach: the menu names place "roster", which the product does not have',
     ]);
   });
 
-  it("an unplaced screen of a covered pack", () => {
+  it("an unplaced screen of a listed pack", () => {
     const more = structuredClone(catalog);
     const bookings = more.packs.bookings;
     if (!bookings) throw new Error("bookings is carried");
     bookings.screens.waitlist = { place: "bookings" };
     expect(messages(gym, more)).toEqual([
-      "covers.bookings: screen bookings/waitlist suggests a place and the preset neither holds nor leaves it",
+      "packs.bookings: screen bookings/waitlist suggests a place and the product neither holds nor leaves it",
     ]);
-    // A pack the preset does not cover is placed by its suggestion at run time (step 5).
+    // A pack the product does not cover is placed by its suggestion at run time (step 5).
     const deals = more.packs.deals;
     if (!deals) throw new Error("deals is carried");
     deals.screens.board = { place: "sales" };
     expect(messages(gym, more)).toHaveLength(1);
   });
 
-  it("an unplaced list, set-up list or settings of a covered pack", () => {
+  it("an unplaced list, set-up list or settings of a listed pack", () => {
     const p = copy(gym);
-    p.places = p.places.map((x) =>
+    p.menu.places = p.menu.places.map((x) =>
       x.key === "events"
         ? { ...x, holds: x.holds.filter((t) => !("list" in t && t.list === "ticketing.ticket")) }
         : x,
     );
-    p.settings = { ...p.settings, events: {} };
+    p.menu.settings = { ...p.menu.settings, events: {} };
     expect(messages(p)).toEqual([
-      "covers.ticketing: set-up list ticketing.tickettype has a place and the preset neither holds nor leaves it",
-      "covers.ticketing: list ticketing.ticket has a place and the preset neither holds nor leaves it",
-      "covers.ticketing: pack ticketing's settings sit under no place",
+      "packs.ticketing: set-up list ticketing.tickettype has a place and the product neither holds nor leaves it",
+      "packs.ticketing: list ticketing.ticket has a place and the product neither holds nor leaves it",
+      "packs.ticketing: pack ticketing's settings sit under no place",
     ]);
   });
 
   it("a record tab key nobody names, ordered twice, or two tabs of one label (step 9, U26)", () => {
     const p = copy(gym);
-    const person = p.recordTabs?.person;
+    const person = p.menu.recordTabs?.person;
     if (!person) throw new Error("gym orders a person's tabs");
     person.push({ key: "coaching", label: "Coaching" });
     person.push({ key: "bookings", label: "Classes" });
@@ -222,35 +223,71 @@ describe("the check refuses", () => {
     ]);
   });
 
-  it("a tab key core or a covered pack adds that the preset does not order (step 9)", () => {
+  it("a tab key core or a listed pack adds that the product does not order (step 9)", () => {
     const p = copy(gym);
-    p.recordTabs = {
-      ...p.recordTabs,
-      person: (p.recordTabs?.person ?? []).filter((t) => t.key !== "messages"),
+    p.menu.recordTabs = {
+      ...p.menu.recordTabs,
+      person: (p.menu.recordTabs?.person ?? []).filter((t) => t.key !== "messages"),
     };
     const more = structuredClone(catalog);
     const forms = more.packs.forms;
     if (!forms) throw new Error("forms is carried");
-    // A covered pack that brings a new question fails until the preset places it.
+    // A listed pack that brings a new question fails until the product places it.
     forms.recordTabs.person = ["paperwork", "consents"];
     more.recordTabKeys.person = [...(more.recordTabKeys.person ?? []), "consents"];
     expect(messages(p, more)).toEqual([
-      'recordTabs.person: tab key "messages" is offered on person and the preset does not order it',
-      'recordTabs.person: tab key "consents" is offered on person and the preset does not order it',
+      'recordTabs.person: tab key "messages" is offered on person and the product does not order it',
+      'recordTabs.person: tab key "consents" is offered on person and the product does not order it',
     ]);
-    // An uncovered pack's new key follows the preset's tabs at run time.
+    // A pack the product does not list: new key follows the product's tabs at run time.
     const deals = more.packs.deals;
     if (!deals) throw new Error("deals is carried");
     deals.recordTabs.person = ["forecast"];
     expect(messages(p, more)).toHaveLength(2);
   });
 
-  it("settings under a place the preset does not have, or of a pack with none", () => {
+  it("settings under a place the product does not have, or of a pack with none", () => {
     const p = copy(crm);
-    p.settings = { ...p.settings, team: { packs: ["lifecycle"] } };
+    p.menu.settings = { ...p.menu.settings, team: { packs: ["lifecycle"] } };
     expect(messages(p)).toEqual([
-      'settings.team: place "team" is not one of the preset\'s places',
+      'settings.team: place "team" is not one of the product\'s places',
       "settings.team: pack lifecycle has no settings",
     ]);
+  });
+});
+
+describe("the product check (stage 81 step 2)", () => {
+  it("refuses a menu naming a pack the product does not list", () => {
+    const p = copy(gym);
+    p.menu.places[1]?.holds.push({ list: "deals.deal" });
+    p.menu.settings = { ...p.menu.settings, classes: { packs: ["bookings", "deals"] } };
+    expect(messages(p)).toEqual([
+      "places.classes.holds[6]: names pack deals, which the product does not list",
+      "settings.classes: names pack deals, which the product does not list",
+      // Taking classes' set-up lists away leaves them unplaced, as it should.
+      ...[
+        "bookings.classtype",
+        "bookings.room",
+        "bookings.coach",
+        "bookings.closure",
+        "bookings.service",
+      ].map(
+        (list) =>
+          `packs.bookings: set-up list ${list} has a place and the product neither holds nor leaves it`,
+      ),
+    ]);
+  });
+
+  it("refuses a pack whose requirements the product does not list", () => {
+    const p = copy(gym);
+    p.packs = p.packs.filter((pack) => pack !== "content");
+    const got = messages(p);
+    expect(got).toContain(
+      "packs.courses: pack courses requires content, which the product does not list",
+    );
+    // And the menu still names Content's lists, so it says so too.
+    expect(got).toContain(
+      "places.website.holds[0]: names pack content, which the product does not list",
+    );
   });
 });

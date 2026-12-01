@@ -37,7 +37,7 @@
     "seed": "node scripts/seed.ts"
   },
   "dependencies": {
-    "@composable-os/presets": "workspace:*",
+    "@composable-os/products": "workspace:*",
     "@hpke/core": "1.9.0",
     "kysely": "0.29.8"
   },
