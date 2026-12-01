@@ -67,7 +67,7 @@ import { handleStaffFeed, isStaffFeedPath, type StaffFeedEnv } from "./http/staf
 import { authorize } from "./identity.ts";
 import { type MediaEnv, mediaResizerFor, mediaStoreFor } from "./media.ts";
 import { runBlobDeletionCron, runScheduledMaintenance } from "./purge.ts";
-import { runInClientEnv } from "./request-env.ts";
+import { runAsRequest, runInClientEnv } from "./request-env.ts";
 import {
   type WriteOriginEnv,
   type WriteOriginHost,
@@ -115,6 +115,15 @@ async function apiResponse(request: Request, env: ApiEnv): Promise<Response> {
 
 /** One request on its environment: the real `env`, or the client's the entry decided. */
 export function dispatch(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+  parts: AppParts,
+): Response | Promise<Response> {
+  return runAsRequest(() => dispatchOne(request, env, ctx, parts));
+}
+
+function dispatchOne(
   request: Request,
   env: Env,
   ctx: ExecutionContext,
