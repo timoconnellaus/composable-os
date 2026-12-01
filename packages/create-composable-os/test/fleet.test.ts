@@ -2314,7 +2314,7 @@ describe("cos fleet install for the staging check (fleet-staging-check.yml)", ()
       };
       const list = (product: unknown) => {
         writeFileSync(productFile, JSON.stringify(product));
-        return runIn(world, "client", "list", "--env", "staging", "--product-file", productFile);
+        return runIn(world, "client", "list", "--env", "staging", "--host-file", productFile);
       };
       // A real product's names, under any id: refused before any call.
       const real = await list(FIXTURE_PRODUCT_DEFINITION);
@@ -2333,14 +2333,14 @@ describe("cos fleet install for the staging check (fleet-staging-check.yml)", ()
       const own = await list(throwaway);
       expect(own.output).toContain("No staging host of many clients of Demo");
       const bad = await list({ ...throwaway, id: "Bad Id" });
-      expect(bad.output).toContain("--product-file");
+      expect(bad.output).toContain("--host-file");
       const both = await runIn(
         world,
         "client",
         "list",
-        "--product-file",
+        "--host-file",
         productFile,
-        "--product",
+        "--host",
         "demo",
       );
       expect(both.output).toContain("give one");

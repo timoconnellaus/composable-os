@@ -15,8 +15,9 @@ proposed), [0400](../adr/0400-a-general-host-and-products.md) (products),
 (`clients.ts`, `settings.ts`, `update.ts`, `run.ts`), `packages/create-composable-os/src/client-repo.ts`
 (`deploy`) and `scripts/fleet-operate.mjs`.
 
-Status: **spec proposed (2026-12-01)**, from the plan the owner agreed in that day's interview and
-his four answers. Not built until he agrees it.
+Status: **spec agreed (owner, 2026-12-01)**: the owner answered "Agreed: start building" on the
+merged proposal, as the coordinator relayed it. Its five questions were settled the same day
+(below, each with who settled it).
 
 ## Goal
 
@@ -95,6 +96,19 @@ The plan "Products: built once, added to, or bespoke", agreed in the interview, 
 Decided the same day: **stage 79 step 13 (a client's own words) is withdrawn; wording belongs to
 the product.** Recorded in stage 79 by another session.
 
+### The spec's questions, settled (2026-12-01)
+
+As the coordinator relayed them: question 3 answered by the owner; questions 1, 2, 4 and 5 settled
+by the coordinator as the spec recommended, the owner told of each.
+
+| # | Question | Settled | By |
+| --- | --- | --- | --- |
+| Q1 | The client's name | It stays a setting, `COS_CLIENT_NAME` (`--name`), the product's label its default | the coordinator, the owner told |
+| Q2 | Can an addition be taken away? | No: additions only widen, as `COS_PACKS` does; taking one away is a later, explicit uninstall | the coordinator, the owner told |
+| Q3 | Who delivers a bespoke client to the shared host? | The fleet workflow the owner already approves, taking the client repository's release as an input; no credential for the shared host in a client's repository | the owner |
+| Q4 | A pack a product drops | It is retired: kept installed and updated for every client that has it, until an operator uninstalls it | the coordinator, the owner told |
+| Q5 | The rename's word | Host (`HostDefinition`, `hosts/`, `--host`), the ids written into published releases and deployment state kept as they are | the coordinator, the owner told |
+
 Not changing (the plan): packs stay general and never know which product they are in; the host
 still decides each person's menu from their role and what they may open.
 
@@ -145,7 +159,7 @@ still decides each person's menu from their role and what they may open.
   "a product id, hostnames and a first admin", so a sign-up flow later calls the same function and
   needs nothing set by hand. The rest (who may create a client, hostnames on the fly, billing) is
   its own stage.
-- **Taking an addition away.** As `COS_PACKS` today: additions only widen (question 2).
+- **Taking an addition away.** As `COS_PACKS` today: additions only widen (Q2).
 - **A client's own words, or any per-client structure** (stage 79 step 13, withdrawn).
 - **What is inside each place** (stage 80).
 - **A second product** (tradies, a clinic): the format allows it; none is written here.
@@ -195,12 +209,14 @@ still decides each person's menu from their role and what they may open.
    repository's own extensions, pins it by hash beside them and names it, and the host reads it.
    Without a menu, the repository's product is its packs with a menu from their suggestions, as
    today.
-7. **Step 7, a bespoke client on the shared host.** `cos deploy --hosted` in a client repository
-   whose registry row names that repository delivers its own extensions and its product to its
-   client on the shared host (through the operator's Worker, never with the fleet's keys on a
-   laptop: question 3). The host refuses a product or extensions from any other repository.
-8. **Step 8, docs and the ADR notes.** ADRs 0400, 0618 and 1000 carry dated notes; ADR 1002 is
-   accepted; `docs/architecture.md`, `CONTEXT.md` (Product, Host, Addition, Bespoke),
+7. **Step 7, a bespoke client on the shared host.** The fleet workflow (`scripts/fleet-operate.mjs`,
+   a new command, confirm required) takes a client repository's published release as an input,
+   checks it against the repository the client's registry row names, and delivers its own
+   extensions and its product to that client on the shared host through the operator's Worker
+   (Q3). No credential for the shared host is in a client's repository. The host refuses a product
+   or extensions from any other repository.
+8. **Step 8, docs and the ADR notes.** ADRs 0400, 0618 and 1000 carry dated notes; ADR 1002 says
+   what was built; `docs/architecture.md`, `CONTEXT.md` (Product, Host, Addition, Bespoke),
    `docs/deploying.md`, the presets guide (renamed products), the skills that name products and the
    generated docs are true; `SITE.md` is checked.
 
@@ -227,7 +243,7 @@ registry write made by a command, not a migration, because it needs the product 
 
 Step 1 first and alone: it touches about 120 files and nothing else should be in flight on them.
 Then 2, 3, 4 and 5 in order (the move needs the settings and the release behaviour). Step 6 can
-follow step 3. Step 7 waits for question 3 and for stage 75's way of delivering a client's code.
+follow step 3. Step 7 waits for stage 75's way of delivering a client's code.
 
 | # | Step | Kind |
 | --- | --- | --- |
@@ -336,9 +352,10 @@ and it is still code: written in a repository, reviewed, checked twice, never ed
 (ADR 1002 decision 5 amends ADR 1000 decision 3).
 
 - **On its own account:** today's `cos deploy` with the menu added (step 6).
-- **On the shared host:** the hosted repository deploy that stage 66 step 8 left out (step 7). The
-  registry already records the repository that may deploy a client; who holds the credential is
-  question 3.
+- **On the shared host:** delivered by the fleet workflow the owner already approves, with the
+  client repository's release as an input (step 7, Q3): stage 66 step 8 left this path out. The
+  registry already records the repository a client's code may come from; no credential for the
+  shared host is in the client's repository.
 
 ### Moving the first client with nothing it sees changing
 
@@ -385,8 +402,8 @@ shows changes.
 - **Two products could drift from their clients' expectations at a release.** The upgrade's check
   refuses a release that lacks a client's product or additions; a product's own change is reviewed
   as code, like any pack.
-- **Bespoke on the shared host is a new way in for a client's code.** It waits for question 3 and
-  for stage 75's delivery path, rather than inventing a third.
+- **Bespoke on the shared host is a new way in for a client's code.** It goes through the fleet
+  workflow (Q3) and waits for stage 75's delivery path, rather than inventing a third.
 - **The first client's move** is the first registry change to a real client's packs: the dry run
   must show equality, and the owner runs it, staging first.
 
@@ -394,7 +411,10 @@ shows changes.
 
 Spec proposed (2026-12-01). Each build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — needs: an owner decision — The host: the rename
+- **Step 1** — built — PR #601 — The host: the rename. `HostDefinition`, `defineHost`,
+  `hosts/<id>/host.ts`, `@composable-os/hosts`, `hosts/active`, `COS_HOST`, `--host`; the old
+  flag, variable and export still read for one release with a warning; the wire ids kept; seven
+  stray-name rules. No migration, no ADR beyond 1002
 
 - **Step 2** — not built — needs: step 1 — Products in code
 
@@ -406,24 +426,11 @@ Spec proposed (2026-12-01). Each build step changes its own line here (CONTRIBUT
 
 - **Step 6** — not built — needs: step 3 — Single-client hosts and a bespoke product in its own account
 
-- **Step 7** — not built — needs: step 6, an owner decision, stage 75 step 1 — A bespoke client on the shared host
+- **Step 7** — not built — needs: step 6, stage 75 step 1 — A bespoke client on the shared host
 
 - **Step 8** — not built — needs: step 5, step 6 — Docs and the ADR notes
 
 ## Questions for the owner
 
-1. **The client's name.** The plan has three settings going away; the client's own name cannot,
-   because a gym's name is not the gym product's. *Recommended:* keep it as one setting,
-   `COS_CLIENT_NAME` (`--name`), with the product's label as the default.
-2. **Can an addition be taken away?** Today a pack taken off a client stays installed and stops
-   being updated, so the list only widens. *Recommended:* the same for additions; taking one away
-   is a later, explicit uninstall that says what data goes.
-3. **A bespoke client on the shared host: who deploys it?** Its repository needs to write its own
-   extensions and product to the shared host. *Recommended:* through the fleet workflow you already
-   approve (the client repository's release is an input, checked against the repository its
-   registry row names), never with a credential in the client's own repository, until a client
-   deploys itself.
-4. **A pack the gym product drops.** *Recommended:* it is retired: kept installed and updated for
-   every gym that has it until an operator uninstalls it, rather than left installed and frozen.
-5. **The rename's word.** *Recommended:* "host" (`HostDefinition`, `hosts/`, `--host`), keeping the
-   ids already written into published releases and installed deployments as they are.
+None open. The five questions this spec asked were settled on 2026-12-01: see "The spec's
+questions, settled" under the owner's decisions (Q1 to Q5, each with who settled it).

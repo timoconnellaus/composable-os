@@ -10,18 +10,18 @@ import {
   clientWeb,
   contrastRatio,
   defineClientProduct,
-  defineProduct,
+  defineHost,
   deployedName,
   deployedNameList,
   environmentNames,
+  type HostDefinition,
   LOCAL_PREFIX,
   LOCATION_HINTS,
   mobileRole,
-  type ProductDefinition,
 } from "../src/index.ts";
-import { loadProduct, productAlias, productFile } from "../src/node.ts";
+import { hostAlias, hostFile, loadHost } from "../src/node.ts";
 
-const demo: ProductDefinition = {
+const demo: HostDefinition = {
   id: "demo",
   label: "Demo",
   names: {
@@ -109,7 +109,7 @@ describe("a client product's name maps", () => {
     ) as { workers: { name: string }[]; resources: { name: string; type: string }[] };
     const app = golden.workers.find((w) => w.name.endsWith("-app"))?.name ?? "";
     const prefix = app.slice(0, -"app".length);
-    const release: ProductDefinition = {
+    const release: HostDefinition = {
       ...demo,
       names: {
         app,
@@ -128,43 +128,43 @@ describe("a client product's name maps", () => {
   });
 });
 
-describe("defineProduct", () => {
+describe("defineHost", () => {
   it("returns a good definition unchanged", () => {
-    expect(defineProduct(demo)).toBe(demo);
+    expect(defineHost(demo)).toBe(demo);
   });
 
   it("refuses names an account would refuse, and a prefix that would run names together", () => {
-    expect(() => defineProduct({ ...demo, id: "Demo" })).toThrow(/id/);
-    expect(() => defineProduct({ ...demo, names: { ...demo.names, app: "Demo App" } })).toThrow(
+    expect(() => defineHost({ ...demo, id: "Demo" })).toThrow(/id/);
+    expect(() => defineHost({ ...demo, names: { ...demo.names, app: "Demo App" } })).toThrow(
       /names\.app/,
     );
-    expect(() =>
-      defineProduct({ ...demo, names: { ...demo.names, resourcePrefix: "demo" } }),
-    ).toThrow(/resourcePrefix/);
-    expect(() =>
-      defineProduct({ ...demo, names: { ...demo.names, runner: demo.names.app } }),
-    ).toThrow(/the same/);
-    expect(() => defineProduct({ ...demo, updateRepository: "demo" })).toThrow(/owner\/repo/);
-    expect(() => defineProduct({ ...demo, billingUrl: "http://demo.example" })).toThrow(/https/);
+    expect(() => defineHost({ ...demo, names: { ...demo.names, resourcePrefix: "demo" } })).toThrow(
+      /resourcePrefix/,
+    );
+    expect(() => defineHost({ ...demo, names: { ...demo.names, runner: demo.names.app } })).toThrow(
+      /the same/,
+    );
+    expect(() => defineHost({ ...demo, updateRepository: "demo" })).toThrow(/owner\/repo/);
+    expect(() => defineHost({ ...demo, billingUrl: "http://demo.example" })).toThrow(/https/);
   });
 });
 
 describe("choosing a product for a build", () => {
   it("reads a product by id from products/", async () => {
-    const product = await loadProduct("crm");
+    const product = await loadHost("crm");
     expect(product.names.app).toMatch(/-app$/);
-    expect(productFile("crm")).toMatch(/products\/crm\/product\.ts$/);
+    expect(hostFile("crm")).toMatch(/hosts\/crm\/host\.ts$/);
   });
 
   it("says which products directory it looked in when the id is unknown", () => {
-    expect(() => productFile("nope")).toThrow(/products\/nope\/product\.ts/);
+    expect(() => hostFile("nope")).toThrow(/hosts\/nope\/host\.ts/);
   });
 
-  it("aliases the active product module only when COS_PRODUCT is set", () => {
-    expect(productAlias({})).toEqual({});
-    const file = productFile("crm");
-    expect(Object.values(productAlias({ COS_PRODUCT: "crm" }))).toEqual([file]);
-    expect(Object.values(productAlias({ COS_PRODUCT: file }))).toEqual([file]);
+  it("aliases the active product module only when COS_HOST is set", () => {
+    expect(hostAlias({})).toEqual({});
+    const file = hostFile("crm");
+    expect(Object.values(hostAlias({ COS_HOST: "crm" }))).toEqual([file]);
+    expect(Object.values(hostAlias({ COS_HOST: file }))).toEqual([file]);
   });
 });
 

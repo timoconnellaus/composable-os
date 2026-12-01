@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mock, test } from "node:test";
-import { defineProduct } from "../packages/product/src/index.ts";
+import { defineHost } from "../packages/product/src/index.ts";
 import { CloudflareClient } from "../packages/release/src/cloudflare.ts";
 import { FakeCloudflare } from "../packages/release/src/testing/fake-cloudflare.ts";
 import { nodeSqliteEngine } from "../packages/release/src/testing/node-sqlite.ts";
@@ -201,7 +201,7 @@ test("names: one throwaway prefix from the run id, exact, and a product cos and 
   // A longer run id is another run's.
   assert.ok(!owned("cosstg-1234-app", PREFIX));
   assert.ok(!owned("crm-app", PREFIX));
-  const product = defineProduct(productDefinition("123"));
+  const product = defineHost(productDefinition("123"));
   assert.equal(product.id, PREFIX);
   // cos takes a product from a file only when every name is its id's (review of #541, F4).
   for (const name of Object.values(product.names)) {

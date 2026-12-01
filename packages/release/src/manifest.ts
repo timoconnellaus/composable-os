@@ -191,7 +191,7 @@ export interface AiGatewayConfig {
 
 export interface ReleaseManifest {
   manifestVersion: typeof MANIFEST_VERSION;
-  /** The product's id (products/<id>/product.ts). */
+  /** The product's id (hosts/<id>/host.ts). */
   product: string;
   /** The product's name as people read it, for messages about this release. */
   productLabel: string;

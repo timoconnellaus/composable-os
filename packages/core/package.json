@@ -60,7 +60,7 @@
     "@composable-os/demo-data": "workspace:*",
     "@composable-os/presets": "workspace:*",
     "@composable-os/product": "workspace:*",
-    "@composable-os/products": "workspace:*",
+    "@composable-os/hosts": "workspace:*",
     "@composable-os/release": "workspace:*",
     "@composable-os/sdk": "workspace:*",
     "ai": "7.0.145",

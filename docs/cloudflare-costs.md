@@ -305,7 +305,7 @@ None is above Low in dollars.
 
 **Date:** 2026-11-24. **Code:** `main` at `d1478b6b` plus the fixes below. Both columns of the idle table are counted on `d1478b6b`: "before" as it is on `main`, "after" with the fixes. **Scope:** every
 Worker's wrangler config (`apps/app`, `apps/runner`, `apps/marketing`,
-`products/crm/apps/control`, `templates/client/apps/web`, our own gatekeepers) and what each
+`hosts/crm/apps/control`, `templates/client/apps/web`, our own gatekeepers) and what each
 billed product does on an idle host and on a busy one. Durable Objects are in their own section.
 The earlier audit, with the findings it fixed, is
 [`research/cloudflare-cost-audit.md`](research/cloudflare-cost-audit.md).
@@ -351,7 +351,7 @@ could approach them has a statement-count test.
 | cos-app | `*/10 * * * *` | the embedding catch-up, the adjudicator's sweep, blob deletions, the agents' sweep |
 | cos-app | `17 3 * * *` | the daily maintenance: Trash purge, retention, storage measurement (`apps/app/src/server/purge.ts`) |
 | crm-control | `30 2 * * *` | the control plane's daily jobs |
-| dispatch Worker (hosted) | `* * * * *` | runs each running tenant's minute tick (`products/crm/apps/control/src/dispatch/handler.ts`), so the minute tick's cost is per tenant |
+| dispatch Worker (hosted) | `* * * * *` | runs each running tenant's minute tick (`hosts/crm/apps/control/src/dispatch/handler.ts`), so the minute tick's cost is per tenant |
 
 ### What an idle host costs a day
 
@@ -422,9 +422,9 @@ grows into them. Each needs a migration, a decision, or more than this change sh
 | One `run()` can send the same prompt up to 4 times (one retry, then the fallback model, which retries once), timeouts included | `packages/core/src/ai/client.ts:774` and `:885` | Needs a decision on which failures fall back |
 | A routine's model turn runs before its post; a failed post makes the queue run the turn again, up to 4 times | `apps/app/src/server/assistant/routines.ts:93` | Keeping the generated message by run id first is a change to the routine delivery flow |
 | `/api/v1/manifest` builds JSON Schema for every operation on every request | `packages/core/src/http/surface.ts:219` | Small; should be cached per extension version and audience |
-| The control plane sends one job per instance where `sendBatch` would do, and retries permanent failures | `products/crm/apps/control/src/lifecycle.ts:230` | The control plane is not deployed yet |
+| The control plane sends one job per instance where `sendBatch` would do, and retries permanent failures | `hosts/crm/apps/control/src/lifecycle.ts:230` | The control plane is not deployed yet |
 | Per-row queries in a loop: the family card's shared email warning, which also reads every customer (`IN (SELECT ... FROM core_customer ...)`); the roster's offers; who still has to accept an agreement (up to 2,000 people) | `packages/core/src/operations/person-link.ts:293`, `packages/core/src/visibility/guardians.ts:207`, `packages/core/src/operations/staffing.ts:192`, `packages/core/src/operations/agreement-acceptance.ts:821` | Each is a rewrite of its query with its own tests |
 | The daily storage measurement counts every row of the big tables | `packages/core/src/retention.ts:403` | Once a day; a few million rows read on a large host |
 | Tables that grow and are never pruned: `core_payment_event` (each webhook's whole payload, the largest), expired sessions, verification codes and device sessions, expired preview links, `core_adjudication`, `core_import_key`, the daily usage rollups | `packages/core/src/orders/events.ts:184` and the daily maintenance in `apps/app/src/server/purge.ts` | Payment events may be needed as a record of what the provider said: how long to keep them is a decision. The rest are small additions to the daily maintenance |
 | Observability is on with every invocation logged (`observability.enabled`, no `head_sampling_rate`) in every Worker | each `wrangler.jsonc` | Well inside the included 50 GB at these sizes. A large host can set `head_sampling_rate` |
-| On the hosted platform every running tenant runs the minute tick | `products/crm/apps/control/src/dispatch/handler.ts:111` | Now about 41 reads and no write a tenant a minute (43 in an hour's first minute); idle Free tenants are paused |
+| On the hosted platform every running tenant runs the minute tick | `hosts/crm/apps/control/src/dispatch/handler.ts:111` | Now about 41 reads and no write a tenant a minute (43 in an hour's first minute); idle Free tenants are paused |

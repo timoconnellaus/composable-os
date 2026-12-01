@@ -1,8 +1,13 @@
 # Architecture
 
 **Composable OS** is a platform for composing products on a trusted host on Cloudflare. Its first
-product is the **CRM** (`products/crm/product.ts`): an AI-native CRM that each organisation deploys
-to its own Cloudflare account. An AI client over MCP (such as Claude) or the in-app assistant can do
+product is the **CRM** (its host, what is deployed, is `hosts/crm/host.ts`): an AI-native CRM
+that each organisation deploys to its own Cloudflare account. What is deployed is called the
+**host** (stage 81, ADR 1002): a host definition (`defineHost`, `HostDefinition`,
+`hosts/<id>/host.ts`) names its Workers and resources, its update repository and billing page; a
+build picks one with `COS_HOST` and the installer with `--host` (their old names are still read
+for one release, with a warning). The ids published releases and deployment state
+carry are unchanged and still called `product` there. An AI client over MCP (such as Claude) or the in-app assistant can do
 anything a user can, including reshaping the CRM itself: new objects and fields, dashboards,
 automations and custom tools are **code**, written by AI, approved, versioned and run safely. The
 code is FSL-1.1-ALv2 (ADR 0190; `LICENSE`, `NOTICE`), and the Composable OS site
@@ -180,13 +185,13 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
   4) is carried on its scope the same way and read by `currentPreset` (packages/core/src/preset.ts):
   each client's menu follows its own preset; a single-client deployment's follows its
   `COS_PRESET` var, else its product's `preset`.
-  A fleet is installed as the **hosted product** (`products/composable/product.ts`, the owner's
-  decision of 2026-11-27), not the CRM: `cos fleet install --product composable` takes that
+  A fleet is installed as the **hosted product** (`hosts/composable/host.ts`, the owner's
+  decision of 2026-11-27), not the CRM: `cos fleet install --host composable` takes that
   product's bundle (`composable-os-composable-<version>.tar.gz`) from a published, attested
   release, so its Workers are `composable-app`, `composable-runner`, `composable-client-db`,
   `composable-operator`, `composable-front` and `composable-gatekeeper-email-send`; every later `cos fleet` and
   `cos client` command names the product too. A tag's release carries a bundle of every product
-  in `products/index.ts` (`build-release.ts --products all`), each built as it would be alone, with
+  in `hosts/index.ts` (`build-release.ts --hosts all`), each built as it would be alone, with
   one `SHA256SUMS`; `npm create composable-os` and a single-client `cos install` still take the
   CRM's by its name.
 
@@ -1223,7 +1228,7 @@ fakes; switched on by `docs/saas-go-live.md`. Below, `<crm-domain>` is the hoste
                                               └─► WfP script secrets AI_KEY_<P> / AI_CUSTOMER_GATEWAY on the tenant's AI Workers
 ```
 
-- **Control plane** (`products/crm/apps/control`, [ADR 0210](adr/0210-hosted-deployments-on-workers-for-platforms.md)):
+- **Control plane** (`hosts/crm/apps/control`, [ADR 0210](adr/0210-hosted-deployments-on-workers-for-platforms.md)):
   `crm-control` with its own D1 (accounts, instances, rollouts, usage, audit; never customer data)
   and `crm-dispatch`. Provisioning uses Stage 8 bundles and the deploy engine, which can target a
   dispatch namespace (`dispatchNamespace` in the deployment state; per-tenant names and tags).
@@ -1358,7 +1363,7 @@ build and the deploy engine take a product, so the same platform release yields 
 for one install and Ghetto Movement for another. A deployment's Workers and resources are named for
 its product (`crm-app`, `ghetto-app`). Nothing in the data model knows about products.
 
-Stage 20 built the first of these, `products/crm/product.ts` (names, the shipped extensions it
+Stage 20 built the first of these, `hosts/crm/host.ts` (names, the shipped extensions it
 includes, the update repository and the product's name in the UI); stage 24 moves a product's
 definition into its client repo.
 
@@ -3700,6 +3705,6 @@ No row of this table can loosen identity or approval policy. Only a human admin 
 
 - Realtime: live records shared between two people, and counts that update as a door is scanned.
 - Push notifications to client apps.
-- Whether the hosted control plane (stage 10, now `products/crm/apps/control`) serves products
+- Whether the hosted control plane (stage 10, now `hosts/crm/apps/control`) serves products
   other than the CRM.
 - The licence for blocks.

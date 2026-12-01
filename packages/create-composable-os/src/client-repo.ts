@@ -14,6 +14,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ApiContract, PackRolesFile } from "@composable-os/core/http-contract";
+import { DEFAULT_HOST, hosts } from "@composable-os/hosts";
 import {
   type ClientProductDefinition,
   clientLocation,
@@ -23,12 +24,11 @@ import {
   defineClientProduct,
   environmentNames,
   gatekeeperSettings,
+  type HostDefinition,
   isLiveEnvironment,
   LIVE_ENVIRONMENT,
   mobileRole,
-  type ProductDefinition,
 } from "@composable-os/product";
-import { DEFAULT_PRODUCT, products } from "@composable-os/products";
 import {
   assetHash,
   CloudflareClient,
@@ -99,8 +99,8 @@ export type ClientKit = Map<string, Uint8Array>;
 
 const decode = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
 
-function releaseProduct(deps: Deps, id: string): ProductDefinition {
-  const known = deps.products ?? { all: products, default: DEFAULT_PRODUCT };
+function releaseProduct(deps: Deps, id: string): HostDefinition {
+  const known = deps.products ?? { all: hosts, default: DEFAULT_HOST };
   const product = known.all[id];
   if (!product) {
     throw new CliError(`No platform product ${id}. Known: ${Object.keys(known.all).join(", ")}.`);
@@ -120,7 +120,7 @@ export async function fetchKit(
   kit: ClientKit;
   version: string;
   manifest: ReleaseManifest;
-  release: ProductDefinition;
+  release: HostDefinition;
 }> {
   const release = releaseProduct(deps, releaseId);
   const source = releaseSource(repository ? { ...flags, repo: repository } : flags, deps, release);
@@ -179,7 +179,7 @@ export async function loadClientProduct(root: string): Promise<ClientProductDefi
           }));
           b.onLoad({ filter: /.*/, namespace: "cos" }, () => ({
             contents:
-              "export const defineClientProduct = (d) => d; export const defineProduct = (d) => d;",
+              "export const defineClientProduct = (d) => d; export const defineHost = (d) => d;",
             loader: "js",
           }));
         },
@@ -509,7 +509,7 @@ export async function create(argv: string[], flags: Flags, deps: Deps): Promise<
     );
   }
   const id = str(flags, "id") ?? slug(basename(root));
-  const releaseId = str(flags, "release") ?? deps.products?.default ?? DEFAULT_PRODUCT;
+  const releaseId = str(flags, "release") ?? deps.products?.default ?? DEFAULT_HOST;
   const { kit, version, release } = await fetchKit(
     flags,
     deps,
@@ -699,7 +699,7 @@ export async function init(flags: Flags, deps: Deps): Promise<number> {
   );
   const webDir = str(flags, "web") ?? (await ask("Where is the web app (its Worker)?", guessWeb));
   const mobileDir = str(flags, "mobile") ?? (await ask("Where is the mobile app?", guessMobile));
-  const releaseId = str(flags, "release") ?? deps.products?.default ?? DEFAULT_PRODUCT;
+  const releaseId = str(flags, "release") ?? deps.products?.default ?? DEFAULT_HOST;
   const { kit, version, release } = await fetchKit(
     flags,
     deps,

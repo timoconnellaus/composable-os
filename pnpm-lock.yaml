@@ -47,6 +47,9 @@ importers:
       '@composable-os/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@composable-os/hosts':
+        specifier: workspace:*
+        version: link:../../hosts
       '@composable-os/pack-bookings':
         specifier: workspace:*
         version: link:../../packs/bookings
@@ -80,9 +83,6 @@ importers:
       '@composable-os/product':
         specifier: workspace:*
         version: link:../../packages/product
-      '@composable-os/products':
-        specifier: workspace:*
-        version: link:../../products
       '@composable-os/release':
         specifier: workspace:*
         version: link:../../packages/release
@@ -248,12 +248,12 @@ importers:
       '@composable-os/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@composable-os/hosts':
+        specifier: workspace:*
+        version: link:../../hosts
       '@composable-os/product':
         specifier: workspace:*
         version: link:../../packages/product
-      '@composable-os/products':
-        specifier: workspace:*
-        version: link:../../products
       typescript:
         specifier: 6.0.3
         version: 6.0.3
@@ -368,12 +368,12 @@ importers:
       '@composable-os/extension-check':
         specifier: workspace:*
         version: link:../../packages/extension-check
+      '@composable-os/hosts':
+        specifier: workspace:*
+        version: link:../../hosts
       '@composable-os/product':
         specifier: workspace:*
         version: link:../../packages/product
-      '@composable-os/products':
-        specifier: workspace:*
-        version: link:../../products
       '@composable-os/sdk':
         specifier: workspace:*
         version: link:../../packages/sdk
@@ -698,6 +698,50 @@ importers:
         specifier: 5.1.0
         version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
+  hosts:
+    dependencies:
+      '@composable-os/product':
+        specifier: workspace:*
+        version: link:../packages/product
+    devDependencies:
+      '@composable-os/config':
+        specifier: workspace:*
+        version: link:../packages/config
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+
+  hosts/crm/apps/control:
+    dependencies:
+      '@composable-os/core':
+        specifier: workspace:*
+        version: link:../../../../packages/core
+      '@composable-os/hosts':
+        specifier: workspace:*
+        version: link:../../..
+      '@composable-os/release':
+        specifier: workspace:*
+        version: link:../../../../packages/release
+    devDependencies:
+      '@cloudflare/vitest-plugin':
+        specifier: 1.5.1
+        version: 1.5.1(@cloudflare/workers-types@5.20261104.1)(@types/node@24.19.2)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
+      '@composable-os/config':
+        specifier: workspace:*
+        version: link:../../../../packages/config
+      '@playwright/test':
+        specifier: 1.64.1
+        version: 1.64.1
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vitest:
+        specifier: 5.1.0
+        version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
+      wrangler:
+        specifier: 4.157.0
+        version: 4.157.0(@cloudflare/workers-types@5.20261104.1)(@types/node@24.19.2)
+
   packages/agent-a2ui:
     dependencies:
       zod:
@@ -898,9 +942,9 @@ importers:
       '@composable-os/core':
         specifier: workspace:*
         version: link:../core
-      '@composable-os/products':
+      '@composable-os/hosts':
         specifier: workspace:*
-        version: link:../../products
+        version: link:../../hosts
       '@composable-os/sdk':
         specifier: workspace:*
         version: link:../sdk
@@ -968,6 +1012,9 @@ importers:
       '@composable-os/gatekeeper-booking-system':
         specifier: workspace:*
         version: link:../gatekeeper-booking-system
+      '@composable-os/hosts':
+        specifier: workspace:*
+        version: link:../../hosts
       '@composable-os/pdf':
         specifier: workspace:*
         version: link:../pdf
@@ -977,9 +1024,6 @@ importers:
       '@composable-os/product':
         specifier: workspace:*
         version: link:../product
-      '@composable-os/products':
-        specifier: workspace:*
-        version: link:../../products
       '@composable-os/release':
         specifier: workspace:*
         version: link:../release
@@ -1056,15 +1100,15 @@ importers:
       '@composable-os/extension-check':
         specifier: workspace:*
         version: link:../extension-check
+      '@composable-os/hosts':
+        specifier: workspace:*
+        version: link:../../hosts
       '@composable-os/pack-programs':
         specifier: workspace:*
         version: link:../../packs/programs
       '@composable-os/product':
         specifier: workspace:*
         version: link:../product
-      '@composable-os/products':
-        specifier: workspace:*
-        version: link:../../products
       '@composable-os/release':
         specifier: workspace:*
         version: link:../release
@@ -2550,58 +2594,14 @@ importers:
         specifier: 5.1.0
         version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
 
-  products:
-    dependencies:
-      '@composable-os/product':
-        specifier: workspace:*
-        version: link:../packages/product
-    devDependencies:
-      '@composable-os/config':
-        specifier: workspace:*
-        version: link:../packages/config
-      typescript:
-        specifier: 6.0.3
-        version: 6.0.3
-
-  products/crm/apps/control:
-    dependencies:
-      '@composable-os/core':
-        specifier: workspace:*
-        version: link:../../../../packages/core
-      '@composable-os/products':
-        specifier: workspace:*
-        version: link:../../..
-      '@composable-os/release':
-        specifier: workspace:*
-        version: link:../../../../packages/release
-    devDependencies:
-      '@cloudflare/vitest-plugin':
-        specifier: 1.5.1
-        version: 1.5.1(@cloudflare/workers-types@5.20261104.1)(@types/node@24.19.2)(vitest@5.1.0(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1)))
-      '@composable-os/config':
-        specifier: workspace:*
-        version: link:../../../../packages/config
-      '@playwright/test':
-        specifier: 1.64.1
-        version: 1.64.1
-      typescript:
-        specifier: 6.0.3
-        version: 6.0.3
-      vitest:
-        specifier: 5.1.0
-        version: 5.1.0(@opentelemetry/api@1.10.0)(@types/node@24.19.2)(happy-dom@21.0.4)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(yaml@2.9.1))
-      wrangler:
-        specifier: 4.157.0
-        version: 4.157.0(@cloudflare/workers-types@5.20261104.1)(@types/node@24.19.2)
-
   scripts/release:
     dependencies:
+      '@composable-os/hosts':
+        specifier: workspace:*
+        version: link:../../hosts
       '@composable-os/product':
         specifier: workspace:*
         version: link:../../packages/product
-      '@composable-os/products':
-        specifier: workspace:*
-        version: link:../../products
       '@composable-os/release':
         specifier: workspace:*
         version: link:../../packages/release

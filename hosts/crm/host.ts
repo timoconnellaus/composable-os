@@ -1,7 +1,7 @@
 // The CRM: the first product on the platform (ADR 0400). Names only.
-import { defineProduct } from "@composable-os/product";
+import { defineHost } from "@composable-os/product";
 
-export const product = defineProduct({
+export const host = defineHost({
   id: "crm",
   label: "CRM",
   names: {

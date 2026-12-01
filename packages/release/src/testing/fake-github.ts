@@ -72,7 +72,7 @@ export class FakeGitHub {
 
   /**
    * One tag carrying several products' releases of one version, as the release workflow publishes
-   * them (`--products all`): each product's bundle and manifest, one SHA256SUMS listing them all,
+   * them (`--hosts all`): each product's bundle and manifest, one SHA256SUMS listing them all,
    * and an attestation of each bundle.
    */
   async publishProducts(releases: FixtureRelease[], options: Omit<PublishOptions, "tamper"> = {}) {

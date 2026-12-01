@@ -1,10 +1,10 @@
 // A fixture product (stage 20, acceptance criterion 4): building with it must yield `demo-app`,
 // `demo-runner` and a UI that says "Demo", with no code change.
 //
-//   node scripts/release/build-release.ts --product scripts/release/test/testdata/products/demo/product.ts
-import { defineProduct } from "@composable-os/product";
+//   node scripts/release/build-release.ts --host scripts/release/test/testdata/products/demo/product.ts
+import { defineHost } from "@composable-os/product";
 
-export const product = defineProduct({
+export const product = defineHost({
   id: "demo",
   label: "Demo",
   names: {

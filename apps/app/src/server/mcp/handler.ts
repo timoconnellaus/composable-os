@@ -30,8 +30,8 @@ import {
 import { createCrmDb } from "@composable-os/db";
 import { perClientMissing } from "@composable-os/db/client-entries";
 import { clientOf, withOAuthHelpers } from "@composable-os/db/client-environment";
+import { host } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
-import { product } from "@composable-os/products/active";
 import { createMcpHandler } from "agents/mcp/server";
 import { actingUserOf } from "../acting-user.ts";
 import { aiContextFor } from "../ai.ts";
@@ -197,7 +197,7 @@ export function oauthOptions(
     refreshTokenTTL: REFRESH_TOKEN_TTL,
     resourceMetadata: {
       resource: env.MCP_RESOURCE || `${origin}${MCP_PATH}`,
-      resource_name: `${productName(product)}`,
+      resource_name: `${productName(host)}`,
     },
     // Code exchange binds the provider's grant to the connected app; every refresh checks the
     // connection is still live, so revoking it also kills its refresh token.
