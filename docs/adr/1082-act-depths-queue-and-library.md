@@ -16,7 +16,7 @@ the expanded sheet adds the item's sections and its page link.
 
 ### 1. An object declares its role, and the check holds it to it
 
-`ObjectSpec.role` is `sold`, `work`, `library`, `setup` or `log` (`packages/sdk/src/roles.ts`).
+`ObjectSpec.role` is `sold`, `scheduled`, `work`, `library`, `setup` or `log` (`packages/sdk/src/roles.ts`).
 `validateManifest` (so `cos ext check` and install) refuses, naming the object and the rule:
 
 - no role;
@@ -48,7 +48,7 @@ act: {
 }
 ```
 
-- An action is a pack tool (its record input named by `record`, else its one `<x>Id` input) or a
+- An action is a pack tool (its record input named by `record`, else the input named after the object, `<object>Id`) or a
   state `move`. Its `when` matches the record's values; the first that matches is the row's.
 - **Undo** (U20): a move with a reverse move is undone by it; a tool names its `undo`. A `final`
   action (or a move the states mark final) is **held** five seconds with "Undo" in a toast and
@@ -89,11 +89,35 @@ act: {
 - Slice steps build designed screens on these parts and declarations; a slice that finds the
   parts or the checks wrong changes them in a shared-part PR first, never in its pack.
 
-## Amended 2026-12-02: the `scheduled` role's screen
+## Amended 2026-12-02: the second review
 
-The foundations carry the sixth role (ADR 1080 as amended 2026-12-02): `validateManifest` refuses
-a `scheduled` object with no `calendar`, or with a `queue`. Stage 86 step 2 (the coach's hour)
-builds its screen:
+Built in the same step, after ADR 1080's amendment of that day:
+
+- **A sixth role, `scheduled`** (`OBJECT_ROLES`): a class and an appointment. The check asks for
+  `calendar` (the field its time is in) and refuses a `queue`. Its list opens on the week
+  calendar, on today (the generic list's calendar, asked for through the list's defaults; the
+  table is `?vt=table`). The calendar with its roll is a pattern (U35) the coach's hour builds.
+  A duty shift stays `work` until the Team step decides it.
+- **`heldBy`: a thing a person holds.** A membership and a pass name their relation to the person
+  (`heldBy: "person"`). The mark sits on a `log` object, as `partOf` is a mark and not a role:
+  the object has no tab and no list of its own, and the check asks that a record tab or panel
+  shows it on the person. A held object may declare a `queue` for the ones in trouble (a
+  membership past due or unpaid, the soonest to stop first); a product may name it as a slice's
+  `home.queue`, so it shows on Today and the slice's home. Each row is named by the person, its
+  sheet opens the person's page, and a search hit opens the person at the tab that lists it. A
+  queue on any other log is refused.
+- **The menu cap is per role.** The product check counts the places of a slice each role's menu
+  names (`MAX_MENU_PLACES`, five, besides Home and the settings link), so a slice may hold more
+  places than one person sees (Gym holds a coach's My shifts beside the owner's four). The
+  sidebar lists five and puts anything over under "More", opened in place: places an addition
+  adds, or a pack role that has no menu of its own.
+- **Every tick is yours** (the owner's review, pin 3): a day's checklist stays with its group,
+  and someone who manages checklists ticks as themselves. The "Ticking as" picker and its reason
+  are gone from the screen; `checklist.dayTick` still takes `for` until the Team step.
+
+## Amended 2026-12-02: the calendar with its roll, and a queue's own screen (step 2)
+
+Stage 86 step 2 (the coach's hour) builds the `scheduled` role's screen:
 
 - The calendar with its roll (U35) is a pack's designed screen built from the shared parts
   `WeekCalendar`, `WorkRow`, `WorkGroup`, `WorkSummary` and `Tick` (`packages/ui`, blocks

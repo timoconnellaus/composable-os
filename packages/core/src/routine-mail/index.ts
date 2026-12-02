@@ -47,6 +47,7 @@ import {
   type RoutineMessageManifest,
   type RoutineSlotManifest,
   renderTemplate,
+  routineWords,
   TEXT_MAX_SEGMENTS,
   TEXT_SENDER_MAX,
   textSegments,
@@ -82,7 +83,7 @@ import { extensionSettingValues } from "../records/windows.ts";
 import { isTimezone } from "../settings.ts";
 import { hasLiveGuardian } from "../visibility/guardians.ts";
 import { visibleSource } from "../visibility/index.ts";
-import { coreWords } from "../words.ts";
+import { coreWords, productGlossary } from "../words.ts";
 import { HOST_KINDS_EXTENSION, hostRoutineKind, hostRoutineKinds } from "./host-kinds.ts";
 import { addressField, CREATED, PRIMARY_ADDRESS, type Standing, valueHash } from "./marks.ts";
 import { TEXT_COUNTRY_CODES } from "./numbers.ts";
@@ -1139,6 +1140,24 @@ function messageOf(
   return { messageName, message };
 }
 
+/**
+ * The words a routine message is sent in (stage 86 Part H): a message declared by key reads its
+ * pack's message file (the manifest's `messages`) in the client's product glossary, the counts
+ * the automation passed choosing its plurals; the slots stay for the host to fill and check. One
+ * with no key keeps its declared words.
+ */
+export function routineMessageWords(
+  declared: RoutineMessageManifest,
+  messages: Readonly<Record<string, string>> | undefined,
+  values: Record<string, unknown> | undefined,
+): RoutineMessageManifest {
+  const counts: Record<string, number> = {};
+  for (const [name, value] of Object.entries(values ?? {})) {
+    if (typeof value === "number" && Number.isFinite(value)) counts[name] = value;
+  }
+  return routineWords(declared, messages, { glossary: productGlossary(), params: counts });
+}
+
 /** What the host reads from the record (a title, a time, a link) is never the caller's to say. */
 function checkSendValues(
   kindId: string,
@@ -1191,6 +1210,7 @@ export async function prepareRoutineMail(
   const manifest = JSON.parse(extension.manifest) as {
     automations?: Record<string, unknown>;
     routineMail?: Record<string, RoutineMailKindManifest>;
+    messages?: Record<string, string>;
   };
   const prefix = `${input.extensionId}.`;
   const automationName = input.automationId.startsWith(prefix)
@@ -1228,8 +1248,9 @@ export async function prepareRoutineMail(
     });
   }
   const kindId = `${input.extensionId}.${send.kind}`;
-  const { messageName, message } = messageOf(kindId, spec, send.message);
+  const { messageName, message: declared } = messageOf(kindId, spec, send.message);
   checkSendValues(kindId, spec, send.values);
+  const message = routineMessageWords(declared, manifest.messages, send.values);
 
   // The record: of the kind's object, live, and what the run is about.
   const object =

@@ -32,6 +32,8 @@ What a screen is built from, and the hand-written element each replaces:
 | `badge`, `tabs`, `alert-dialog`, `skeleton`, `separator`, `card`, `label` | their hand-rolled versions |
 | `row-action` (ours: `RowAction`, `useHeldAction`, `useHeldActions`; stage 86 Part F, U20, U30) | a row's own button that does the item's common action, its undo and its refusal line |
 | `item-sheet` (ours: `ItemSheet`, a 420px side sheet or a phone's bottom sheet, expanded to two thirds with the item's sections as tabs) | a dialog or page opened for one action on an item |
+| `queue` (ours: `Queue`, `QueueRows`, `QueueRow`, `QueueSwitch`, `QueueMore`; the "queue" pattern, D1 to D4) | a hand-built card of waiting rows: its count and order, each row's lines and its action, struck through while held, Waiting or Done, "N more" |
+| `library` (ours: `LibraryToolbar`, `LibrarySearch`, `LibraryFilter`, `LibraryRows`, `LibraryRow`, `LibraryGrid`, `LibraryTile`; the "library" and "catalogue" patterns, L1 to L3) | a hand-built search field, filter chips with counts, rows with a thumbnail, or a grid of picture tiles |
 | `work-row` (ours: `WorkList`, `WorkGroup`, `WorkRow`, `WorkSummary`, `WorkFlag`; stage 86 step 2) | a day's-work row: two lines, a quiet figure, the action at its end; a headed group ("Now", "Next", "Earlier"); the line over a queue |
 | `tick` (ours: `Tick`, a round 44px tick that takes itself back) | a roll's check-in button, a checklist step's box |
 | `week-calendar` (ours: `WeekCalendar`, seven columns on a laptop, a day strip and rows on a phone) | a hand-built week grid for scheduled things |
@@ -51,6 +53,26 @@ formatter of the screen's own: `pnpm lint` refuses one (`scripts/check-display.m
 
 The hooks a block may use are `src/hooks` (`useForgetOnLeave`: forget what was typed or shown when
 the page is left), written to one block, `ui-hooks`, from `HOOKS` in `blocks/web-base.mjs`.
+
+## A queue and a library (stage 86 Part G)
+
+The two list patterns a pack's own screen draws (U35), as the staff app's lists do. Both parts
+hold no words and fetch nothing; what they show is worked out by the models in
+`packages/sdk/src/lists.ts`, which a block imports from `@composable-os/client`.
+
+- **A queue** (a `work` object, a held thing's ones in trouble): `queueModel(info)` and
+  `queueQuery(model, "waiting" | "done", info.fields)` give `record.list` its filter and order;
+  `groupQueue(rows, model)` the groups ("To pack · 2"); `actionFor(actOf(info.act), values)` and
+  `sheetFor` the row's action, drawn as a `RowAction` in `QueueRow`'s `action`;
+  `rowDetailFields(info)` and `daysWaited` its quiet line. `Queue` is the card with the count
+  (`title`), the order (`note`), `empty` when nothing waits; `QueueSwitch` shows what is done;
+  `QueueMore` ends one cut short.
+- **A library** (a `library` object, a `sold` object's catalogue): `facetsOf(info)` names the
+  filters, `libraryFilter(info, query, except?)` the filter each read uses, `facetCounts` a
+  filter's values with their counts (from `record.groups`), `pictureField` and `thumbnailOf` the
+  thumbnail. `LibraryToolbar` holds a `LibrarySearch` and a `LibraryFilter` each;
+  `LibraryRows` with `LibraryRow` is the list, `LibraryGrid` with `LibraryTile` the catalogue's
+  tiles; `selected` marks the one open beside it.
 
 ## An item's depths (stage 86 Part F)
 

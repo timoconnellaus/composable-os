@@ -37,7 +37,8 @@ to be sent. He taps "Mark sent" on an order without leaving the page. For a parc
 number, a sheet asks for it and nothing else.
 
 Behind that, three things change for every pack:
-- every object says what it is (sold, work, library, set-up or log), and that decides its screens;
+- every object says what it is (sold, scheduled, work, library, set-up or log), and that decides
+  its screens;
 - a product groups its places into slices, and the admin is drawn from them;
 - every word a person reads comes from a message file, and a product sets its terms once.
 
@@ -147,8 +148,8 @@ is Part A's mark for a child edited only inside its parent.
 
 | Object | Role | Slice | Where it shows after this stage |
 | --- | --- | --- | --- |
-| `bookings.class` | work | Gym | The timetable, opening on today; the class list with who came ticked in place |
-| `bookings.appointment` | work | Gym | On the timetable beside classes; "Book an appointment" (ADR 1052) from it |
+| `bookings.class` | scheduled | Gym | The timetable, opening on today; the class list with who came ticked in place |
+| `bookings.appointment` | scheduled | Gym | On the timetable beside classes; "Book an appointment" (ADR 1052) from it |
 | `bookings.booking` | log | Gym | On its class and on the person; made by booking. The Bookings tab goes |
 | `bookings.series` | setup | Gym | Gym settings → Weekly classes, linked from the timetable (S4) |
 | `bookings.classtype` | setup | Gym | Gym settings, with stage 84's drop-in section |
@@ -179,8 +180,8 @@ is Part A's mark for a child edited only inside its parent.
 | `leads.lead` | work | CRM's one slice | Leads: a queue opening on new and unassigned |
 | `memberships.plan` | sold | Memberships | Plans and passes, and the sell editor (stage 84 step 13) |
 | `memberships.passtype` | sold | Memberships | Plans and passes, and the sell editor |
-| `memberships.membership` | log | Memberships | On the plan, the person and "Who holds what"; made by buying |
-| `memberships.pass` | log | Memberships | On the pass type, the person and "Who holds what"; "Give a pass" on the person |
+| `memberships.membership` | log, held by the person | Memberships | On the person; the ones in trouble are a queue on Today and Memberships' home; made by buying |
+| `memberships.pass` | log, held by the person | Memberships | On the person; "Give a pass" on the person |
 | `offers.code` | log, `partOf` discount | Payments (across) | On its discount; made by "Generate codes" |
 | `offers.discount` | library | Payments (across) | Discounts, a library (no gym has Offers yet) |
 | `programs.program` | library | Gym | Programs: a library opening the builder |
@@ -199,7 +200,7 @@ is Part A's mark for a child edited only inside its parent.
 | `ticketing.tickettype` | sold, `partOf` event | Events | Rows of its event's editor (as stage 84 decided) |
 | `ticketing.ticket` | log | Events | On its event (Who's coming, check-in) and the person; "Add a guest" on the event. The Tickets tab goes |
 
-Totals: 9 sold, 8 work, 8 library, 15 set-up and 11 logs (51 objects), across 14 packs (Daily checks and
+Totals: 9 sold, 2 scheduled, 6 work, 8 library, 15 set-up and 11 logs, two of them held (51 objects), across 14 packs (Daily checks and
 Lifecycle declare no object). Core's own objects are not pack objects and keep their pages: a
 person and an organisation are People, across the business; a task is work, on Today.
 
@@ -262,6 +263,7 @@ act?: ActSpec;     // Part F: which depths this object is handled at, and what e
 | Role | The check | What the admin draws |
 | --- | --- | --- |
 | `sold` | `sellable` on it or on a `partOf` child of it (an event's ticket types, an item's variants); later its `editor` (stage 84) | A catalogue (the library part, with pictures) and the sell editor. Never the generic form |
+| `scheduled` | `calendar` (the field its time is in); no `queue` | A week calendar opening on today, and its roll (a pattern its pack builds, U35) |
 | `work` | `states`, and a `queue` whose `waiting` states exist and are not final | The queue part (Part G): opens on what waits, with a count; the common action in place |
 | `library` | a `titleField`; filters come from its select, relation and boolean fields | The library part: search, filters with counts, picture where it has one, duplicate, archive, where used |
 | `setup` | no `place` outside settings; no `queue` | A plain table in its slice's settings (the generic list) |
@@ -271,6 +273,9 @@ act?: ActSpec;     // Part F: which depths this object is handled at, and what e
   has no place and no settings list. It is made and changed only inside its parent (an editor's
   rows, or a section of the parent's page). Its record page opens its parent (stage 84 already
   decided this for ticket types).
+- **`heldBy`** (amended 2026-12-02) names a relation to `person` on a thing a person holds (a
+  membership, a pass). It is a mark on a `log`, as `partOf` is: no tab and no list, shown on the
+  person, and it may declare a `queue` for the ones in trouble, which a slice's home may name.
 - **A log made by hand is made from where it shows.** `byHand.on` names the relation the form is
   opened from: "Add a guest" on an event (`on: "event"`), "Give a pass" and "Give a course" on a
   person (`on: "holder"`). The form fills that relation and never asks it. Without `on`, a log
@@ -331,8 +336,10 @@ menus: {
 
 **The product check** (`products/src/check.ts`) adds:
 - every place is in exactly one slice or across, never both (U2);
-- a slice has at most five places besides its home and its settings link (U29);
-- a slice's home names Today items its packs declare, and a queue of a `work` object;
+- a role sees at most five places of a slice besides its home and its settings link (U29, per
+  role since 2026-12-02); the sidebar puts anything over at run time under "More";
+- a slice's home names Today items its packs declare, and a queue of a `work` object or of a held
+  object;
 - a `log` object is in no tab, and a `setup` object only in a slice's settings (U31, ADR 1080
   decision 6);
 - a role's slices and places exist, in the product's order;

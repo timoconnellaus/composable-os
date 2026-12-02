@@ -1352,6 +1352,13 @@ export interface ExtensionSpec {
   label?: string;
   description?: string;
   /**
+   * The pack's English message file (stage 86 Part H): `messages: en`, from `messages/en.ts`.
+   * It goes with the manifest, so the host renders routine mail and notifications declared by key
+   * (`key` on a routine message, `ctx.notify(to, { key })`) in the client's product glossary, and
+   * `refusal(en, key)` gives a tool's refusal its English.
+   */
+  messages?: Readonly<Record<string, string>>;
+  /**
    * Extensions this one needs installed first, by id (stage 42, ADR 0478): Courses requires
    * Programs. The host refuses to install it while one is missing, and installs shipped ones in
    * that order.

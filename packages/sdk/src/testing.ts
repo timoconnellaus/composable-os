@@ -877,7 +877,7 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
         const key = currentStep ?? "run";
         const n = (notifyCounts.get(key) ?? 0) + 1;
         notifyCounts.set(key, n);
-        const input = notificationInput(event, to, message, `${key}:${n}`);
+        const input = notificationInput(event, to, message, `${key}:${n}`, extension.messages);
         const sent = await base.ops.call<{ sent: number }>(NOTIFY_OPERATION, input);
         return { sent: sent.sent };
       },

@@ -40,13 +40,13 @@ async function place(
   objects: ReadonlyMap<string, ObjectInfo>,
 ): Promise<PlacedHit> {
   const object = objects.get(hit.object);
-  if (!needsRecord(object) || !object) {
+  if (!needsRecord(object, objects) || !object) {
     return { ...hit, ...openHit(hit, menu, object, null, null) };
   }
   const record = await callOp("record.get", { object: hit.object, id: hit.id }).catch(() => null);
   const values = record?.values ?? null;
   let parent: HitParent | null = null;
-  const via = parentField(object);
+  const via = parentField(object, objects);
   const parentId = via && values ? values[via.field] : undefined;
   if (via && typeof parentId === "string" && parentId) {
     const info = objects.get(via.to);

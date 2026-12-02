@@ -19,6 +19,7 @@ import {
   type StageType,
   type ViewFilter,
 } from "./contract.ts";
+import { formatMessage, type MessageParams } from "./messages.ts";
 
 // ---------------------------------------------------------------------------------------------
 // Durations
@@ -403,12 +404,28 @@ export interface AutomationContext extends ExtensionContext {
   /**
    * Sends an in-app notification through `notification.send` (the extension needs it in
    * `permissions.operations`). `{record}` in the title stands for the trigger record's title.
+   * With `key` (stage 86 Part H), its words are the pack's message file's `<key>.title` and
+   * `<key>.body`, which the host renders in the product's glossary; `params` fill them, with
+   * `record` the trigger record's title.
    */
-  notify(
-    to: Recipient | Recipient[],
-    message: { title: string; body?: string; link?: "record" | "run" },
-  ): Promise<{ sent: number }>;
+  notify(to: Recipient | Recipient[], message: NotifyMessage): Promise<{ sent: number }>;
 }
+
+/**
+ * What `ctx.notify` sends: English words (`title`, `body`), or the key of the pack's words
+ * (`key`: `<key>.title`, and `<key>.body` when the file has one) and their parameters. With a
+ * key, a `title` or `body` given is the English the model reads; else it is the file's, in the
+ * platform's neutral terms.
+ */
+export type NotifyMessage =
+  | { title: string; body?: string; link?: "record" | "run"; key?: undefined; params?: undefined }
+  | {
+      key: string;
+      params?: MessageParams;
+      title?: string;
+      body?: string;
+      link?: "record" | "run";
+    };
 
 export interface AutomationSpec<T extends AutomationTrigger = AutomationTrigger> {
   /** Name shown in the list and on the automation page, e.g. "Won deal → onboarding". */
@@ -755,6 +772,9 @@ export interface NotificationSendInput {
     | { kind: "record"; object: string; id: string }
     | { kind: "automationRun"; automationId: string; runId: string };
   dedupeKey: string;
+  /** The words' key in the sending pack's message file (`<key>.title`, `<key>.body`). */
+  key?: string;
+  params?: MessageParams;
 }
 
 /**
@@ -767,8 +787,10 @@ export interface NotificationSendInput {
 export function notificationInput(
   event: AutomationEvent,
   to: Recipient | readonly Recipient[],
-  message: { title: string; body?: string; link?: "record" | "run" },
+  message: NotifyMessage,
   key: string,
+  /** The pack's message file, for a message sent by `key`. */
+  messages?: Readonly<Record<string, string>>,
 ): NotificationSendInput {
   const record = event.record;
   const recipients: readonly Recipient[] = Array.isArray(to) ? to : [to as Recipient];
@@ -800,12 +822,28 @@ export function notificationInput(
       : wanted === "record" && record
         ? { kind: "record" as const, object: record.object, id: record.id }
         : undefined;
+  // A message by key: the English is the file's (neutral terms), unless the code gave its own.
+  const params: MessageParams | undefined =
+    message.key === undefined ? undefined : { record: title, ...(message.params ?? {}) };
+  const english = (suffix: "title" | "body"): string | undefined => {
+    if (message.key === undefined) return undefined;
+    const template = messages?.[`${message.key}.${suffix}`];
+    return template === undefined ? undefined : formatMessage(template, params);
+  };
+  const shownTitle = message.title ?? english("title");
+  if (shownTitle === undefined) {
+    throw new Error(
+      `ctx.notify: the message file has no "${message.key}.title"; add it, or give a title`,
+    );
+  }
+  const body = message.body ?? english("body");
   return {
     to: resolved,
     type: "automation.message",
-    title: fill(message.title).slice(0, 200),
-    ...(message.body === undefined ? {} : { body: fill(message.body) }),
+    title: fill(shownTitle).slice(0, 200),
+    ...(body === undefined ? {} : { body: fill(body) }),
     ...(link ? { link } : {}),
     dedupeKey: `${event.runId}:${key}`.slice(0, 200),
+    ...(message.key === undefined ? {} : { key: message.key, params }),
   };
 }

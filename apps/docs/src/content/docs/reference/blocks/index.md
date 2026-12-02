@@ -127,7 +127,9 @@ A block is a screen, or part of one, for a pack or the base layer, in a web or a
 | [ui-item](/reference/blocks/ui-item/) | web | base layer |   |
 | [ui-item-sheet](/reference/blocks/ui-item-sheet/) | web | base layer | An item's sheet (stage 86 Part F, U30): what one action needs and its button, nothing more. |
 | [ui-label](/reference/blocks/ui-label/) | web | base layer |   |
+| [ui-library](/reference/blocks/ui-library/) | web | base layer | A library, and a catalogue (stage 86 Part G; the "library" and "catalogue" patterns of U35; L1 to L3, L6): things kept and picked from. |
 | [ui-picker](/reference/blocks/ui-picker/) | web | base layer |   |
+| [ui-queue](/reference/blocks/ui-queue/) | web | base layer | A queue (stage 86 Parts F and G; the "queue" pattern of U35; D1 to D4): what waits, in its order, each row with its action in place. |
 | [ui-radio-group](/reference/blocks/ui-radio-group/) | web | base layer |   |
 | [ui-row-action](/reference/blocks/ui-row-action/) | web | base layer | An item's action in place, on its row (stage 86 Part F, U20, U30): one button, one tap, with undo. |
 | [ui-select](/reference/blocks/ui-select/) | web | base layer |   |

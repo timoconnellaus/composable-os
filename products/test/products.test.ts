@@ -13,6 +13,7 @@ import {
   gym,
   type MenuSlice,
   objectSlices,
+  PART_OF_IN_SETTINGS_FOR_NOW,
   PRODUCT_IDS,
   type Product,
   packSlices,
@@ -501,6 +502,36 @@ describe("the check refuses, of slices (stage 86 Part B, ADR 1080)", () => {
       for (const object of Object.values(facts.objects)) delete object.role;
     }
     expect(messages(p, before)).toEqual([]);
+  });
+
+  it("a part of its parent held as a settings list, but for the one stopgap (spec 86 Part A)", () => {
+    const p = copy(gym);
+    // An item's variants are edited on the item.
+    const shop = sliceOf(p, "shop");
+    shop.settings = { ...shop.settings, lists: [...(shop.settings?.lists ?? []), "shop.variant"] };
+    const issues = messages(p).filter((m) => m.includes("part of its parent"));
+    expect(issues).toEqual([
+      "slices.shop.settings: shop.variant is part of its parent: it is edited on its parent, never as a settings list (spec 86 Part A)",
+    ]);
+    // The gym's Events settings hold ticket types until the event editor does (the stopgap).
+    expect(sliceOf(gym, "events").settings?.lists).toContain("ticketing.tickettype");
+    expect(messages(gym)).toEqual([]);
+  });
+
+  it("keeps the stopgap list to children a shipped product still holds in settings", () => {
+    const held = new Set(
+      PRODUCT_IDS.flatMap((id) => {
+        const menu = productById(id)?.menu;
+        return [menu?.settings, ...(menu?.slices.map((s) => s.settings) ?? [])].flatMap(
+          (settings) => settings?.lists ?? [],
+        );
+      }),
+    );
+    for (const ref of PART_OF_IN_SETTINGS_FOR_NOW) {
+      const [pack, object] = ref.split(".") as [string, string];
+      expect(catalog.packs[pack]?.objects[object]?.partOf, `${ref} is partOf`).toBeTruthy();
+      expect(held.has(ref), `a product still holds ${ref} in settings`).toBe(true);
+    }
   });
 
   it("a host Today item that does not exist, or placed in no slice", () => {

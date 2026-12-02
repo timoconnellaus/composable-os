@@ -17,6 +17,7 @@
 
 import { z } from "zod";
 import { formatClock, formatDay, formatMinor, isTimeZone } from "./display.ts";
+import { formatMessage, type Glossary, type MessageParams } from "./messages.ts";
 
 /** The host module that sends routine mail, in an automation of a shipped pack only. */
 export const ROUTINE_MAIL_MODULE = "routine-mail";
@@ -171,6 +172,14 @@ export interface RoutinePushWords {
 }
 
 export interface RoutineMessageSpec {
+  /**
+   * The words' key in the pack's message file (stage 86 Part H): `<key>.subject`, `<key>.text`,
+   * and, when the file has them, `<key>.textMessage`, `<key>.push.title`, `<key>.push.body` and
+   * `<key>.guardian.*` the same way. The host renders them in the client's product glossary when
+   * it sends; the words written here (as `routineMessage(en, key)` writes them, in the neutral
+   * terms) are what the checks read and what is sent when the file lacks a key.
+   */
+  key?: string;
   subject: string;
   /** Lines of words with `{slot}` and optional parts `[...]`. */
   text: string;
@@ -360,6 +369,11 @@ const textMessageSchema = z.string().min(1).max(600);
 
 const messageSchema = z
   .object({
+    key: z
+      .string()
+      .regex(/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)*$/)
+      .max(100)
+      .optional(),
     subject: z.string().min(1).max(200),
     text: z.string().min(1).max(4000),
     textMessage: textMessageSchema.optional(),
@@ -400,6 +414,7 @@ export type RoutineFieldSlotManifest = RoutineFieldSlot;
 export type RoutineSlotManifest = RoutineSlotSpec;
 export type RoutineCalendarManifest = RoutineCalendarSpec;
 export interface RoutineMessageManifest {
+  key?: string | undefined;
   subject: string;
   text: string;
   textMessage?: string | undefined;
@@ -442,6 +457,113 @@ export function channelsOf(kind: Pick<RoutineMailKindManifest, "channels">): Rou
 /** Whether a person may not turn the kind's email off (decision 9; follow-ups never are). */
 export function essentialOf(kind: Pick<RoutineMailKindManifest, "essential" | "purpose">): boolean {
   return kind.essential ?? (kind.purpose ?? "account") === "account";
+}
+
+// ---------------------------------------------------------------------------------------------
+// Words by key (stage 86 Part H): a message's words from the pack's message file
+
+/** The parts of a routine message that are words, by their key's suffix. */
+const WORD_SUFFIXES = [
+  "subject",
+  "text",
+  "textMessage",
+  "push.title",
+  "push.body",
+  "guardian.subject",
+  "guardian.text",
+  "guardian.textMessage",
+  "guardian.push.title",
+  "guardian.push.body",
+] as const;
+
+type WordsOf = Partial<Record<(typeof WORD_SUFFIXES)[number], string>>;
+
+function wordsOf(
+  messages: Readonly<Record<string, string>> | undefined,
+  key: string,
+  format: (template: string) => string,
+): WordsOf {
+  const out: WordsOf = {};
+  for (const suffix of WORD_SUFFIXES) {
+    const template = messages?.[`${key}.${suffix}`];
+    if (template !== undefined) out[suffix] = format(template);
+  }
+  return out;
+}
+
+function withWords<M extends RoutineMessageSpec | RoutineMessageManifest>(
+  message: M,
+  words: WordsOf,
+): M {
+  const push = (title?: string, body?: string, was?: RoutinePushWords) =>
+    title !== undefined || body !== undefined
+      ? { title: title ?? was?.title ?? "", body: body ?? was?.body ?? "" }
+      : was;
+  const g = message.guardian;
+  const guardianSubject = words["guardian.subject"] ?? g?.subject;
+  const guardianText = words["guardian.text"] ?? g?.text;
+  const guardianPush = push(words["guardian.push.title"], words["guardian.push.body"], g?.push);
+  const guardianTextMessage = words["guardian.textMessage"] ?? g?.textMessage;
+  const ownPush = push(words["push.title"], words["push.body"], message.push);
+  const textMessage = words.textMessage ?? message.textMessage;
+  return {
+    ...message,
+    subject: words.subject ?? message.subject,
+    text: words.text ?? message.text,
+    ...(textMessage === undefined ? {} : { textMessage }),
+    ...(ownPush ? { push: ownPush } : {}),
+    ...(guardianSubject !== undefined && guardianText !== undefined
+      ? {
+          guardian: {
+            subject: guardianSubject,
+            text: guardianText,
+            ...(guardianTextMessage === undefined ? {} : { textMessage: guardianTextMessage }),
+            ...(guardianPush ? { push: guardianPush } : {}),
+          },
+        }
+      : {}),
+  };
+}
+
+/**
+ * A routine message whose words are the pack's message file's (stage 86 Part H):
+ * `booked: routineMessage(en, "mail.booked", { calendar: CALENDAR })`. The file holds
+ * `mail.booked.subject` and `mail.booked.text` (and, when the kind has them, `.textMessage`,
+ * `.push.title`, `.push.body` and `.guardian.*`), written with `{slot}`s, `[optional parts]`,
+ * glossary terms (`{term:person}`) and plurals over a count the automation passes. The declaration
+ * holds them in the platform's neutral terms, for the checks; the host renders the file's words
+ * in the client's product glossary when it sends.
+ */
+export function routineMessage<M extends Record<string, string>>(
+  messages: M,
+  key: string,
+  rest: Omit<RoutineMessageSpec, "key" | "subject" | "text"> = {},
+): RoutineMessageSpec {
+  const words = wordsOf(messages, key, (t) => formatMessage(t));
+  if (words.subject === undefined || words.text === undefined) {
+    throw new Error(`routineMessage: the message file has no "${key}.subject" or "${key}.text"`);
+  }
+  return withWords({ ...rest, key, subject: words.subject, text: words.text }, words);
+}
+
+/**
+ * The words the host sends for a routine message (stage 86 Part H): a message declared by key
+ * reads the pack's file (`messages`, from the manifest) in the client's product `glossary`, with
+ * `params` (the counts and choices the automation passed) filling its plurals and selects; slots
+ * the host fills (`{class}`) stay for it. A message with no key, or a key the file lacks, keeps
+ * the words it declares.
+ */
+export function routineWords<M extends RoutineMessageManifest>(
+  message: M,
+  messages: Readonly<Record<string, string>> | undefined,
+  options: { glossary?: Glossary; params?: MessageParams; locale?: string } = {},
+): M {
+  if (!message.key || !messages) return message;
+  const format = { glossary: options.glossary, locale: options.locale };
+  return withWords(
+    message,
+    wordsOf(messages, message.key, (t) => formatMessage(t, options.params ?? {}, format)),
+  );
 }
 
 /** A kind's messages' calendar events, as a list. */
@@ -807,6 +929,7 @@ interface CheckManifest {
   settings: Record<string, { type: string; personApproves?: boolean | undefined }>;
   permissions: { modules: readonly string[] };
   routineMail?: Record<string, RoutineMailKindManifest> | undefined;
+  messages?: Readonly<Record<string, string>> | undefined;
 }
 
 /**
@@ -860,6 +983,18 @@ export function routineMailIssues(manifest: CheckManifest): { path: string; mess
   if (names.length > 12) contract("routineMail", "At most 12 kinds of routine mail");
   for (const [kindName, kind] of Object.entries(kinds)) {
     const base = `routineMail.${kindName}`;
+    // Words by key (stage 86 Part H): the pack's message file holds the key's subject and text.
+    for (const [messageName, message] of Object.entries(kind.messages)) {
+      if (!message.key) continue;
+      for (const suffix of ["subject", "text"]) {
+        if (manifest.messages?.[`${message.key}.${suffix}`] === undefined) {
+          contract(
+            `${base}.messages.${messageName}.key`,
+            `The extension's messages have no "${message.key}.${suffix}" (messages: en in defineExtension)`,
+          );
+        }
+      }
+    }
     const about = kind.about;
     if (about !== ROUTINE_ABOUT_ORDER && !manifest.objects[about]) {
       contract(`${base}.about`, `"${about}" is not an object of this extension, nor order`);

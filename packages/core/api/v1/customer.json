@@ -994,6 +994,44 @@
       "invalidates": []
     },
     {
+      "name": "glossary.get",
+      "description": "The business's words for the terms its screens name neutrally: each term (person, class, coach, session, pass) with its one and other forms, the product's over the platform's defaults (a gym says member and members). The same for every caller. Read-only.",
+      "risk": "read",
+      "audiences": ["customer"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "glossary": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "one": {
+                  "type": "string"
+                },
+                "other": {
+                  "type": "string"
+                }
+              },
+              "required": ["one", "other"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["glossary"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "me.agreements.accept",
       "description": "Agree to a version of a document, as a signed-in customer: for yourself, or with forPersonId for a child linked to you. Give the name you type, a signature for a document agreed to by drawing, and every answer for a health form. Recorded for good and never changed. Refused for yourself when a parent or guardian agrees for you.",
       "risk": "write",

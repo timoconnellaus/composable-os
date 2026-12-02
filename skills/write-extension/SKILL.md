@@ -47,6 +47,12 @@ Read these before writing. They are the source of truth; this skill only gives t
    its own `packs` too, and must list it if its menu names it (step 8). Keep `composableOs.optional: true` in `package.json` unless the
    request says everyone gets it: an optional extension does nothing until an admin installs it,
    so say that when you report the work.
+   Give it a message file (`messages/en.ts`, `export default defineMessages({ ... })`, ADR
+   1083) for every word a person reads outside the manifest's labels: its screens' and blocks',
+   its refusals' (`throw refusal(en, "errors.full", { class })`), its mail's (`routineMessage(en,
+   "mail.booked")`) and its notifications' (`ctx.notify(to, { key: "notices.x" })`). Write a
+   glossary term as `{term:person}`, never the word. Pass the file to `defineExtension` as
+   `messages: en`, so the host renders the mail and notifications in the product's glossary.
 4. **Declare the objects** in `index.ts` with `defineExtension`. For each: its `role` (what it
    is, which decides its screens: "What each object is", below), `label`, `plural`,
    `icon`, `titleField`, `description`, `fields`. Use the field type that says what the value is
@@ -148,11 +154,11 @@ these records?" and pick the first that fits:
 - **`sold`**: something a customer buys (an event, a shop item, a plan). It, or a child that is
   `partOf` it, declares `sellable`. It is made in the sell editor and shown in a catalogue, never
   the generic form.
-- **`scheduled`**: something that happens at a time and people come to (a class, an
-  appointment, a shift, an event on its day). It declares `calendar` (the field that says when
-  each one is). Its screen is a week calendar opening on today, with its roll: who is coming,
-  checked in in place. Bookings' class is the example (`bookings-staff-timetable`, built from
-  the shared `WeekCalendar`, `WorkRow` and `Tick`).
+- **`scheduled`**: something that happens at a time (a class, an appointment, a shift). It
+  declares `calendar` (the field its time is in) and no `queue`. Its list opens on a week
+  calendar, on today; its pack designs the roll (who is coming, with check-in). Bookings' class is
+  the example (`bookings-staff-timetable`, built from the shared `WeekCalendar`, `WorkRow` and
+  `Tick`).
 - **`work`**: something someone works through until it is done (an order to send, a fault, a
   new lead). It declares `states` (or `stages`) and a `queue: { waiting, order? }` naming the
   states that wait, none of them final (for stages, stage types such as `open`; for neither, the
@@ -170,6 +176,12 @@ these records?" and pick the first that fits:
   never asks ("Add a guest" on an event: `on: "event"`).
 
 A role is a floor: a pack may design a screen beyond it, never fall back below it.
+
+- **`heldBy: "<relation>"`** marks a thing a person holds (a membership, a pass): a relation
+  (one record) to `person`. Its role is `log`, it has no place, and a `recordTabs` or
+  `recordPanels` entry shows it on the person. It may declare a `queue` naming the states that
+  mean trouble (a membership past due): those show on Today and its slice's home, each row named
+  by the person, and a product names it as a slice's `home.queue`.
 
 - **`partOf: "<relation>"`** marks a child edited only inside its parent (an item's variants, an
   event's ticket types): a required (or read-only) relation to another object of your pack. It

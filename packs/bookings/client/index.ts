@@ -13,12 +13,15 @@ import {
   formatClock,
   formatClockRange,
   formatDay,
+  type GlossaryOperations,
   type PackClient,
   packHooks,
   type UseMutation,
   type UseQuery,
+  wordsHook,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
+import en from "../messages/en.ts";
 import type {
   book,
   bookFor,
@@ -105,7 +108,7 @@ export type BookingsOperations = {
   "x.bookings.markAll": { kind: "mutation" } & Io<typeof markAll>;
   "x.bookings.move": { kind: "mutation" } & Io<typeof move>;
   "x.bookings.cancelClass": { kind: "mutation" } & Io<typeof cancelClass>;
-};
+} & GlossaryOperations;
 
 type Name = keyof BookingsOperations & string;
 type In<N extends Name> = BookingsOperations[N]["input"];
@@ -316,6 +319,9 @@ export const BOOKINGS_HOOKS_CALL = {
   useMarkAll: ["x.bookings.markAll"],
   useMove: ["x.bookings.move"],
   useCancelClass: ["x.bookings.cancelClass"],
+  // The pack's words (stage 86 Part H): there for every client; the product's glossary is read
+  // from `glossary.get` when the client holds it, else the neutral words are used.
+  useWords: [],
 } as const;
 
 /**
@@ -327,17 +333,23 @@ export function createBookingsHooks<C extends ClientHolding>(
   react: { useQuery: UseQuery; useMutation: UseMutation },
   client: C,
 ) {
-  return packHooks(client, BOOKINGS_HOOKS_CALL, (api: BookingsClient) =>
-    allBookingsHooks(react, api),
+  return packHooks(client, BOOKINGS_HOOKS_CALL, (api: BookingsClient, holds) =>
+    allBookingsHooks(react, api, holds),
   );
 }
 
 function allBookingsHooks(
   react: { useQuery: UseQuery; useMutation: UseMutation },
   api: BookingsClient,
+  holds: (operation: keyof BookingsOperations & string) => boolean = () => false,
 ) {
   const { useQuery, useMutation } = react;
   return {
+    /**
+     * The pack's words in the product's glossary, the app's own words over them:
+     * `const { t, errorText } = bookings.useWords(own)`, `own` from `../../messages/bookings.ts`.
+     */
+    useWords: wordsHook("bookings", en, useQuery, api, holds),
     /** The timetable between two times (default: the next 7 days). */
     useTimetable(input: In<"x.bookings.timetable"> = {}) {
       return useQuery(api.query("x.bookings.timetable", input));

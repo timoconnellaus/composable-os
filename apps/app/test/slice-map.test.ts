@@ -265,6 +265,79 @@ describe("where a search hit opens", () => {
     expect(pageOf("shop.item", "itm 1")).toBe("/x/shop.item/itm%201");
   });
 
+  /** The roles of the objects a log relates to, as `schema.objects` answers them. */
+  const ROLES = new Map(
+    Object.entries({
+      "bookings.class": "scheduled",
+      "bookings.classtype": "setup",
+      "programs.session": "log",
+      "programs.assignment": "log",
+      "programs.exercise": "library",
+      person: null,
+    }).map(([name, role]) => [name, { role }]),
+  );
+
+  it("opens a booking, a log with no declared parent, on its class", () => {
+    const booking: HitObject = {
+      name: "bookings.booking",
+      label: "Booking",
+      role: "log",
+      partOf: null,
+      queue: null,
+      states: { field: "state" },
+      byHand: null,
+      // Named after its person, but it is a place in a class: the class's roll lists it.
+      titleDefaultFrom: ["person"],
+      fields: [
+        { name: "title", type: "text", options: null },
+        { ...relation("class", "bookings.class"), required: true },
+        relation("person", "person"),
+        relation("classType", "bookings.classtype"),
+      ],
+    };
+    expect(parentField(booking, ROLES)).toEqual({ field: "class", to: "bookings.class" });
+    expect(needsRecord(booking, ROLES)).toBe(true);
+    // Without the roles of what it relates to, nothing names a parent.
+    expect(parentField(booking)).toBeNull();
+    expect(needsRecord(booking)).toBe(false);
+  });
+
+  it("opens a logged set on the person who did it, past its session, assignment and exercise", () => {
+    const logged: HitObject = {
+      name: "programs.log",
+      label: "Logged set",
+      role: "log",
+      partOf: null,
+      queue: null,
+      states: null,
+      byHand: null,
+      fields: [
+        { name: "label", type: "text", options: null },
+        { ...relation("person", "person"), required: true },
+        { ...relation("session", "programs.session"), required: true },
+        relation("assignment", "programs.assignment"),
+        { ...relation("exercise", "programs.exercise"), required: true },
+      ],
+    };
+    expect(parentField(logged, ROLES)).toEqual({ field: "person", to: "person" });
+  });
+
+  it("never takes a list of many, nor a relation of an object that is not a log", () => {
+    const tagged: HitObject = {
+      name: "x.note",
+      label: "Note",
+      role: "log",
+      partOf: null,
+      queue: null,
+      states: null,
+      byHand: null,
+      fields: [{ ...relation("classes", "bookings.class"), multi: true }],
+    };
+    expect(parentField(tagged, ROLES)).toBeNull();
+    const work: HitObject = { ...tagged, role: "work", fields: [relation("person", "person")] };
+    expect(parentField(work, ROLES)).toBeNull();
+  });
+
   it("lists five of a slice's places and puts the rest under More (U29, per role)", () => {
     expect(MAX_MENU_PLACES).toBe(5);
     expect(menuPlaces(["a", "b", "c", "d", "e"])).toEqual({
