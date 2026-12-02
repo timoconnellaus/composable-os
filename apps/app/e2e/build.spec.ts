@@ -78,7 +78,10 @@ test("an admin points at something in the preview and asks about it", async ({ p
   await page.goto("/build");
   await expect(page.getByTestId("build-page")).toBeVisible();
   await expect(page.getByTestId("build-preview-frame")).toBeVisible();
-  const frame = page.frames().find((f) => f.url().includes("preview.localhost"));
+  // The frame shows before its first page has loaded: wait for the preview hostname.
+  const onPreview = () => page.frames().find((f) => f.url().includes("preview.localhost"));
+  await expect.poll(() => Boolean(onPreview())).toBe(true);
+  const frame = onPreview();
   if (!frame) throw new Error("the preview frame is not on the preview hostname");
   await frame.goto(new URL("/people", frame.url()).toString());
   const row = frame.getByTestId("data-table").locator("tbody tr[data-point]").first();
