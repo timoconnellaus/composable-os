@@ -926,7 +926,12 @@ Proposed (from the owner's interview of 2026-12-02). Each build step changes its
   gym on main — The foundations: roles, slices and the frame, Today and search, the parts, the
   queue and library, words and the lint
 
-- **Step 2** — not built — needs: step 1, stage 84 step 5 — The Shop, end to end (the pilot)
+- **Step 2** — built — PR #649 — The coach's hour, with "orders to send" proving the queue (the
+  build order's row 2): Bookings' timetable as a week calendar, a class's roll in a sheet, today's
+  classes by Now, Next and Earlier, booking someone in by name with what they hold; Today with
+  what is up next first, checklists as tickable rows and takings as one line; the Shop's orders
+  to send on the shared queue part; the shared parts `WorkRow`, `Tick`, `WeekCalendar` and
+  `Thumbs`; `person.basics` says of how many uses; no migration; ADR 1082 amended
 
 - **Step 3** — not built — needs: step 2 — Gym
 
