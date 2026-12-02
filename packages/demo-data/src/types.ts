@@ -19,7 +19,11 @@ export interface Ref {
  * `key` once found so a re-run and Clear know it. `where` values may themselves be refs.
  */
 export interface Find {
-  $find: { key: string; object: string; where: Record<string, unknown> };
+  /**
+   * `kept`: a record the demo only uses, never made (a delivery option the pack seeded): Clear
+   * leaves it.
+   */
+  $find: { key: string; object: string; where: Record<string, unknown>; kept?: true };
 }
 
 /** The id of the staff account that pressed Load (a coach profile that is theirs). */
@@ -53,7 +57,27 @@ export interface DemoStep {
   tolerate?: string[];
   /** Why the change is wanted: what an assistant's waiting change says to the person. */
   reason?: string;
+  /**
+   * A paid part (a subscription, an order): run only when the demo's payments are the pretend
+   * provider (`PAYMENTS_STEP`); skipped, and said in the result, when a real provider is connected.
+   */
+  paid?: true;
+  /**
+   * After the call, pay the checkout it opened (its output's `url`) through the pretend provider,
+   * as the page's Pay does: the provider's verified events then make what a payment makes.
+   */
+  pay?: true;
 }
+
+/**
+ * The step that readies the demo's payments: connects the pretend (fake) provider when the client
+ * has no payments connection, and sets the order settings a sale needs when they are unset; or,
+ * when a real provider is connected, notes that the paid parts are skipped. Run by the demo job.
+ */
+export const PAYMENTS_STEP = "demo:payments";
+
+/** A step that has the pretend provider fail a person's next charge (a failing payment). */
+export const FAIL_CHARGE_STEP = "demo:fail-charge";
 
 export interface DemoDataset {
   key: string;
@@ -62,6 +86,8 @@ export interface DemoDataset {
   summary: string;
   /** What it leaves empty and why, in words the admin reads once it is loaded. */
   gaps: string[];
+  /** Said too when its paid parts were skipped (a real payment provider is connected). */
+  paidGap?: string;
   /**
    * How Clear frees a record that still holds something before deleting it, by object, as staff
    * would: while `field` holds one of `from`, either move it `to` a state (a booking still booked
