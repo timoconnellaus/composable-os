@@ -107,6 +107,7 @@ test("an admin points at something in the preview and asks about it", async ({ p
   await expect(page.getByTestId("build-message").last().getByTestId("build-pointed")).toContainText(
     "People table ·",
   );
+});
 
 test("an admin adds a new kind of record through the builder and publishes it", async ({
   page,
