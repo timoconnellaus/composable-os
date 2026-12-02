@@ -91,7 +91,7 @@ test("an admin enrols a tablet at the desk origin, sees it in Settings, Devices,
 }) => {
   const name = unique("Front desk tablet ");
   await open(page, "/settings/devices");
-  await page.getByRole("button", { name: "Enrol a device" }).click();
+  await page.getByRole("button", { name: "Enrol a device" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Name").fill(name);
   await dialog.getByRole("button", { name: "Enrol" }).click();

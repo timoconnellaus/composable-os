@@ -65,6 +65,15 @@ export async function pickDay(trigger: Locator, date: string): Promise<void> {
   await day.click();
 }
 
+/** Picks a day and a time in a day-and-time picker: the day in its month, then the time typed. */
+export async function pickMoment(trigger: Locator, date: string, time: string): Promise<void> {
+  await pickDay(trigger, date);
+  const box = trigger.page().getByRole("textbox", { name: /: type a time$/ });
+  await box.fill(time);
+  await box.press("Enter");
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+}
+
 /** Picks a time in a time picker: typed as a person writes one ("13:00", "6pm"), then Enter. */
 export async function pickTime(trigger: Locator, time: string): Promise<void> {
   await trigger.click();
