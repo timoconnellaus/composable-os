@@ -85,6 +85,7 @@ export function HistorySheet({
             <EmptyState
               icon={HistoryIcon}
               title="Nothing published yet"
+              noFirstStep="made-elsewhere"
               description="Each time someone presses Publish, the version is kept here."
             />
           ) : null}

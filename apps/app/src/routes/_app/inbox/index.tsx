@@ -153,6 +153,15 @@ function InboxPage() {
         status={STATUS_FILTERS[status].status}
         channel={channel === ANY ? null : channel}
         category={category === ANY ? null : category}
+        onClearFilters={
+          status !== "active" || channel !== ANY || category !== ANY
+            ? () => {
+                setStatus("active");
+                setChannel(ANY);
+                setCategory(ANY);
+              }
+            : undefined
+        }
       />
     </PageLayout>
   );
@@ -168,22 +177,19 @@ function Loading() {
   );
 }
 
-const EMPTY: Record<InboxView, string> = {
-  mine: "You have no conversations here",
-  unassigned: "Every conversation here has someone",
-  all: "No conversations here",
-};
-
 function ConversationList({
   view,
   status,
   channel,
   category,
+  onClearFilters,
 }: {
   view: InboxView;
   status: ConversationStatus[];
   channel: ConversationChannel | null;
   category: string | null;
+  /** Set when a filter is narrowing the list: puts every filter back. */
+  onClearFilters?: () => void;
 }) {
   const input = {
     view,
@@ -206,11 +212,40 @@ function ConversationList({
     );
   }
   if (!items.length) {
+    if (onClearFilters) {
+      return (
+        <EmptyState
+          icon={InboxIcon}
+          title="No conversations match"
+          description="None of the conversations here match these filters."
+          action={
+            <Button variant="outline" size="sm" onClick={onClearFilters}>
+              Clear filters
+            </Button>
+          }
+        />
+      );
+    }
+    if (view === "unassigned") {
+      return (
+        <EmptyState
+          icon={InboxIcon}
+          title="Every conversation has someone"
+          noFirstStep="all-done"
+          description="Nobody is waiting for someone to take their conversation."
+        />
+      );
+    }
     return (
       <EmptyState
         icon={InboxIcon}
-        title={EMPTY[view]}
-        description="Messages arrive here as people write to you."
+        title={view === "mine" ? "No conversations for you" : "No conversations yet"}
+        noFirstStep="customers-fill-it"
+        description={
+          view === "mine"
+            ? "Conversations you take or are given show here."
+            : "Email and chat arrive here as people write to you."
+        }
       />
     );
   }

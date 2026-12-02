@@ -88,7 +88,12 @@ function AuditPage() {
   if (!isAdmin) {
     return (
       <PageLayout title="Audit log" width="xl" back={{ to: "/settings", label: "Settings" }}>
-        <EmptyState icon={LockIcon} title="Admins only" description="Ask an admin for access." />
+        <EmptyState
+          icon={LockIcon}
+          title="Admins only"
+          noFirstStep="someone-else-adds"
+          description="Only admins can read the audit log. Ask an admin for access."
+        />
       </PageLayout>
     );
   }
@@ -105,6 +110,10 @@ function AuditLog() {
     if (pendingActionId) setFilters((f) => ({ ...f, pendingActionId }));
   }, [pendingActionId]);
   const set = (key: keyof Filters, value: string) => setFilters((f) => ({ ...f, [key]: value }));
+  const clearFilters = () => {
+    setFilters(EMPTY);
+    if (pendingActionId) navigate({ search: {}, replace: true });
+  };
   const showPending = (id: string) => {
     navigate({ search: { pendingActionId: id } });
     set("pendingActionId", id);
@@ -297,10 +306,7 @@ function AuditLog() {
                 variant="ghost"
                 size="sm"
                 className="col-span-2 justify-self-start sm:col-span-4"
-                onClick={() => {
-                  setFilters(EMPTY);
-                  if (pendingActionId) navigate({ search: {}, replace: true });
-                }}
+                onClick={clearFilters}
               >
                 Clear filters
               </Button>
@@ -322,10 +328,25 @@ function AuditLog() {
           onRetry={() => void log.refetch()}
         />
       ) : !entries.length ? (
-        <EmptyState
-          icon={ScrollTextIcon}
-          title={filtered ? "No matching entries" : "No entries yet"}
-        />
+        filtered ? (
+          <EmptyState
+            icon={ScrollTextIcon}
+            title="No matching entries"
+            description="Nothing in the log matches these filters."
+            action={
+              <Button variant="outline" size="sm" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={ScrollTextIcon}
+            title="No entries yet"
+            noFirstStep="made-elsewhere"
+            description="Every change made in the app is written here as it happens."
+          />
+        )
       ) : (
         <VirtualFeed
           label="Audit entries"

@@ -37,6 +37,7 @@ import {
 } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
+import { EmptyState } from "#/components/empty-state";
 import { formatDateTime, formatRelative } from "#/lib/format";
 import { errorMessage, useOpMutation } from "#/lib/query";
 import { AddResourceDialog } from "./add-resource-dialog.tsx";
@@ -290,9 +291,26 @@ function Resources({ connection, canAdd }: { connection: Connection; canAdd: boo
         )}
       </div>
       {connection.resources.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          No resources yet. Agents and sync can use only the resources added here.
-        </p>
+        canAdd ? (
+          <EmptyState
+            title="No resources yet"
+            description="The assistant and syncing reach only the resources added here."
+            action={
+              <Button size="sm" variant="outline" onClick={() => setAdding(true)}>
+                <PlusIcon />
+                Add a resource
+              </Button>
+            }
+            className="p-4 md:p-4"
+          />
+        ) : (
+          <EmptyState
+            title="No resources yet"
+            noFirstStep="someone-else-adds"
+            description="The assistant and syncing reach only the resources added here. An admin adds them."
+            className="p-4 md:p-4"
+          />
+        )
       ) : (
         <ul className="grid divide-y rounded-md border" aria-label="Resources">
           {connection.resources.map((resource) => (

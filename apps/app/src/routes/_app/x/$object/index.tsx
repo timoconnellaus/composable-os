@@ -63,7 +63,12 @@ function ExtensionListPage() {
         <EmptyState
           icon={BoxIcon}
           title="This page isn’t here"
-          description="What it listed may belong to an extension that was removed. Choose another page from the menu."
+          description="What it listed may have been removed from your app."
+          action={
+            <Button asChild variant="outline">
+              <Link to="/">Go home</Link>
+            </Button>
+          }
         />
       </PageLayout>
     );
@@ -261,19 +266,37 @@ function ObjectList({ info }: { info: ObjectInfo }) {
           }
           renderCell={renderCell}
           empty={
-            <EmptyState
-              icon={BoxIcon}
-              title={`No ${plural.toLowerCase()} yet`}
-              description={info.byHand?.help ?? undefined}
-              action={
-                info.byHand ? (
+            view.state.filter ? (
+              <EmptyState
+                icon={BoxIcon}
+                title={`No ${plural.toLowerCase()} match`}
+                description={`No ${plural.toLowerCase()} match these filters.`}
+                action={
+                  <Button variant="outline" onClick={() => view.setFilter(undefined)}>
+                    Clear filters
+                  </Button>
+                }
+              />
+            ) : info.byHand ? (
+              <EmptyState
+                icon={BoxIcon}
+                title={`No ${plural.toLowerCase()} yet`}
+                description={info.byHand.help ?? info.description ?? undefined}
+                action={
                   <Button onClick={() => setCreating(true)}>
                     <PlusIcon />
                     {info.byHand.label}
                   </Button>
-                ) : undefined
-              }
-            />
+                }
+              />
+            ) : (
+              <EmptyState
+                icon={BoxIcon}
+                title={`No ${plural.toLowerCase()} yet`}
+                noFirstStep="made-elsewhere"
+                description={`${plural} are added as things happen in your business, not by hand on this list.`}
+              />
+            )
           }
         />
       )}

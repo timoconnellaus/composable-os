@@ -64,7 +64,15 @@ export function Passes({
   useForgetOnLeave(() => setAgreed(null));
   if (isPending) return <p aria-busy="true">Loading the passes…</p>;
   if (error || !data) return <FieldError>We could not load the passes.</FieldError>;
-  if (!data.passTypes.length) return <EmptyState title="No passes are on sale yet." />;
+  if (!data.passTypes.length) {
+    return (
+      <EmptyState
+        title="No passes are on sale yet"
+        noFirstStep="someone-else-adds"
+        description="Passes you can buy show here once the gym puts one on sale."
+      />
+    );
+  }
 
   async function onBuy(
     passTypeId: string,

@@ -18,6 +18,7 @@ import { cn } from "@composable-os/ui/lib/utils";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { RefreshCwIcon, SparklesIcon } from "lucide-react";
 import { useEffect } from "react";
+import { EmptyState } from "#/components/empty-state";
 import { formatDateTime } from "#/lib/format";
 import { callOp } from "#/lib/operations";
 import { errorMessage, opKey, useOp } from "#/lib/query";
@@ -125,7 +126,17 @@ export function SummaryBody({
       ) : generate.isPending ? (
         <Skeleton className="h-16 w-full" />
       ) : unavailable ? null : (
-        <p className="text-sm text-muted-foreground">No summary yet.</p>
+        <EmptyState
+          title="No summary yet"
+          description="A few lines on what is kept here, written for you when you ask."
+          action={
+            <Button variant="outline" size="sm" onClick={() => generate.mutate()}>
+              <SparklesIcon />
+              {generateLabel}
+            </Button>
+          }
+          className="border-0 p-2 md:p-2"
+        />
       )}
       {summary?.status === "stale" && (
         <p className="text-xs text-amber-700 dark:text-amber-400" data-testid="summary-stale">
@@ -136,7 +147,7 @@ export function SummaryBody({
         <p className="text-sm text-muted-foreground" data-testid="summary-unavailable">
           AI is not configured for this workspace.
         </p>
-      ) : (
+      ) : text || generate.isPending ? (
         <div>
           <Button
             variant="outline"
@@ -148,7 +159,7 @@ export function SummaryBody({
             {generate.isPending ? "Writing…" : text ? "Refresh" : generateLabel}
           </Button>
         </div>
-      )}
+      ) : null}
       {generate.isError && <FieldError>{errorMessage(generate.error)}</FieldError>}
     </div>
   );

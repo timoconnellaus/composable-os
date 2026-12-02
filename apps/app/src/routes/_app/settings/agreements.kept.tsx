@@ -12,6 +12,7 @@ import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
+import { EmptyState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { formatDateTime } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
@@ -224,7 +225,12 @@ function Find() {
             ))}
           </ul>
         ) : (
-          <p className="text-muted-foreground">Nothing kept matches.</p>
+          <EmptyState
+            title="Nothing kept matches"
+            noFirstStep="nothing-matched"
+            description="No kept agreement went to that address or was signed with that name."
+            className="border-0 p-4 md:p-4"
+          />
         )}
       </CardContent>
     </Card>

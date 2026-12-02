@@ -60,7 +60,11 @@ export function ClassToday({
       </div>
       {classes.isPending ? <p aria-busy="true">Loading the class…</p> : null}
       {classes.data && !classes.data.sessions.length ? (
-        <EmptyState title="No class session on this day." />
+        <EmptyState
+          title="No class session on this day"
+          noFirstStep="made-elsewhere"
+          description="The class's plan shows here on each day its program has a session."
+        />
       ) : null}
       {(classes.data?.sessions ?? []).map((s) => (
         <SessionView key={s.id} programs={programs} sessionId={s.id} />

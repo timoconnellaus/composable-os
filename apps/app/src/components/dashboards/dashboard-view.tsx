@@ -47,12 +47,14 @@ import {
   ExpandIcon,
   MoreHorizontalIcon,
   PencilIcon,
+  PlusIcon,
   RefreshCwIcon,
   ShrinkIcon,
   Trash2Icon,
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { EmptyState } from "#/components/empty-state";
 import { downloadText } from "#/components/list/export-csv";
 import { callOp } from "#/lib/operations";
 import { pointAt } from "#/lib/point";
@@ -548,6 +550,7 @@ export function DashboardGrid({
   editing = false,
   onWidgetsChange,
   onEditWidget,
+  onAddWidget,
 }: {
   dashboard: DashboardLike;
   values: FilterValues;
@@ -556,14 +559,29 @@ export function DashboardGrid({
   editing?: boolean;
   onWidgetsChange?: (widgets: WidgetSpec[]) => void;
   onEditWidget?: (widget: WidgetSpec) => void;
+  /** Opens the widget editor for a new one: the empty dashboard's first step. */
+  onAddWidget?: () => void;
 }) {
   const widgets = dashboard.widgets;
   const change = (next: WidgetSpec[]) => onWidgetsChange?.(next);
   if (!widgets.length) {
-    return (
-      <p className="py-12 text-center text-sm text-muted-foreground">
-        No widgets yet.{dashboard.canEdit ? " Add one to get started." : ""}
-      </p>
+    return dashboard.canEdit && onAddWidget ? (
+      <EmptyState
+        title="No widgets yet"
+        description="A widget is a chart, a number or a list from your records."
+        action={
+          <Button variant="outline" size="sm" onClick={() => onAddWidget()}>
+            <PlusIcon />
+            Add a widget
+          </Button>
+        }
+      />
+    ) : (
+      <EmptyState
+        title="No widgets yet"
+        noFirstStep="someone-else-adds"
+        description="Whoever made this dashboard adds its charts and numbers."
+      />
     );
   }
   return (

@@ -101,7 +101,11 @@ function PersonAgreements({
           ))}
         </ul>
       ) : (
-        <EmptyState title="Nothing to agree to." />
+        <EmptyState
+          title="Nothing to agree to"
+          noFirstStep="all-done"
+          description="A document you are asked to agree to shows here, and again when it changes."
+        />
       )}
       {items.length ? (
         <ul className="grid gap-2" aria-label="Agreed">

@@ -4,13 +4,12 @@
 import type { Filter, Sort } from "@composable-os/core/client";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { LayoutGridIcon } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
-import { EmptyState, ErrorState } from "#/components/empty-state";
+import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ErrorState } from "#/components/empty-state";
 import { VirtualFeed } from "#/components/layout/infinite";
 import { pointAt } from "#/lib/point";
 import type { ObjectInfo } from "#/lib/schema";
-import { fetchRecords, RecordCard, type ViewRecord, viewKey } from "./records.tsx";
+import { fetchRecords, RecordCard, ViewEmpty, type ViewRecord, viewKey } from "./records.tsx";
 
 export interface GallerySpec {
   imageField?: string | undefined;
@@ -26,7 +25,19 @@ function imageOf(record: ViewRecord, field: string | undefined): string | true {
   return typeof value === "string" && /^https?:\/\//.test(value) ? value : true;
 }
 
-export function GalleryView({ info, spec }: { info: ObjectInfo; spec: GallerySpec }) {
+export function GalleryView({
+  info,
+  spec,
+  empty,
+  filtered = Boolean(spec.filter),
+}: {
+  info: ObjectInfo;
+  spec: GallerySpec;
+  /** The list page's empty state (its "New …" action), shown when there are none and no filter. */
+  empty?: ReactNode;
+  /** Whether the viewer filtered it (a record's own view is filtered to it, not by them). */
+  filtered?: boolean;
+}) {
   const fields = [...(spec.imageField ? [spec.imageField] : []), ...spec.cardFields];
   const query = useInfiniteQuery({
     queryKey: viewKey(info.name, "gallery", spec.filter ?? null, spec.sort ?? null, fields),
@@ -89,7 +100,7 @@ export function GalleryView({ info, spec }: { info: ObjectInfo; spec: GallerySpe
           onRetry={() => void query.refetch()}
         />
       ) : !rows.length ? (
-        <EmptyState icon={LayoutGridIcon} title="Nothing to show here" />
+        <ViewEmpty info={info} filtered={filtered} empty={empty} />
       ) : (
         <VirtualFeed
           items={rows}

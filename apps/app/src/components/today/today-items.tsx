@@ -120,6 +120,7 @@ function RowsSheet({ item, onClose }: { item: TodayItem; onClose: () => void }) 
             <EmptyState
               icon={ListIcon}
               title="Nothing behind this number"
+              noFirstStep="all-done"
               description="When it counts something, each one is listed here."
             />
           ) : (
@@ -168,6 +169,7 @@ export function TodayItems({ items }: { items: readonly TodayItem[] }) {
       <EmptyState
         icon={SunIcon}
         title="No numbers for today yet"
+        noFirstStep="made-elsewhere"
         description="The day's numbers, such as takings and what needs you, show here as soon as there is one you can see."
         className="py-8"
       />

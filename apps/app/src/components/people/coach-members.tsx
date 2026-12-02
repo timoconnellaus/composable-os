@@ -54,7 +54,8 @@ export function CoachMemberFinder() {
         <EmptyState
           icon={SearchIcon}
           title="Find a member"
-          description="Type at least two letters of their name or email to see what they hold and their bookings."
+          noFirstStep="someone-else-adds"
+          description="Type at least two letters of their name or email to see what they hold and their bookings. Staff add new members."
         />
       ) : found.isPending ? (
         <Skeleton className="h-24" />
@@ -64,6 +65,7 @@ export function CoachMemberFinder() {
         <EmptyState
           icon={UsersIcon}
           title="Nobody found"
+          noFirstStep="nothing-matched"
           description={`No one on file has a name or email with "${text}".`}
         />
       ) : (
@@ -155,7 +157,12 @@ export function CoachPersonBasics({ id }: { id: string }) {
           What they hold
         </h2>
         {person.holds.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No membership or pass now.</p>
+          <EmptyState
+            title="No membership or pass now"
+            noFirstStep="someone-else-adds"
+            description="Staff sell memberships and passes. What they hold shows here."
+            className="py-4 md:py-4"
+          />
         ) : (
           <ItemGroup className="gap-2" data-testid="basics-holds">
             {person.holds.map((h) => (
@@ -179,7 +186,12 @@ export function CoachPersonBasics({ id }: { id: string }) {
           Bookings
         </h2>
         {person.bookings.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No bookings this last month or coming up.</p>
+          <EmptyState
+            title="No bookings this last month or coming up"
+            noFirstStep="made-elsewhere"
+            description="Book them into a class from Classes, where the class is chosen."
+            className="py-4 md:py-4"
+          />
         ) : (
           <ItemGroup className="gap-2" data-testid="basics-bookings">
             {[...coming, ...past].map((b) => (
@@ -203,7 +215,12 @@ export function CoachPersonBasics({ id }: { id: string }) {
             Notes
           </h2>
           {person.notes.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No notes about them yet.</p>
+            <EmptyState
+              title="No notes about them yet"
+              noFirstStep="made-elsewhere"
+              description="Notes staff keep about them show here."
+              className="py-4 md:py-4"
+            />
           ) : (
             <ItemGroup className="gap-2" data-testid="basics-notes">
               {person.notes.map((n) => (

@@ -46,7 +46,13 @@ export function CourseCatalogue({
           ))}
         </nav>
       ) : null}
-      {data.courses.length ? null : <EmptyState title="No courses yet." />}
+      {data.courses.length ? null : (
+        <EmptyState
+          title="No courses yet"
+          noFirstStep="someone-else-adds"
+          description="Courses show here once they are published."
+        />
+      )}
       <ul className="grid gap-4 sm:grid-cols-2">
         {data.courses.map((course) => (
           <li key={course.id}>

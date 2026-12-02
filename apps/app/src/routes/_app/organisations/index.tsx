@@ -212,19 +212,37 @@ function OrganisationsPage() {
             />
           )}
           empty={
-            <EmptyState
-              icon={Building2Icon}
-              title="No organisations yet"
-              description="Add an organisation, or import a CSV of companies."
-              action={
-                mayCreate && (
+            view.state.filter ? (
+              <EmptyState
+                icon={Building2Icon}
+                title="No organisations match"
+                description="No organisation matches these filters."
+                action={
+                  <Button variant="outline" onClick={() => view.setFilter(undefined)}>
+                    Clear filters
+                  </Button>
+                }
+              />
+            ) : mayCreate ? (
+              <EmptyState
+                icon={Building2Icon}
+                title="No organisations yet"
+                description="The companies your people work for. Add one, or import a CSV of companies."
+                action={
                   <Button onClick={() => create("organisation")}>
                     <PlusIcon />
                     {newLabel}
                   </Button>
-                )
-              }
-            />
+                }
+              />
+            ) : (
+              <EmptyState
+                icon={Building2Icon}
+                title="No organisations yet"
+                noFirstStep="made-elsewhere"
+                description="Organisations are added from the people who work for them."
+              />
+            )
           }
         />
       )}

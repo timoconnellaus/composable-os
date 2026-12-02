@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/comp
 import { FieldError } from "@composable-os/ui/components/field";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { EmptyState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { formatDateTime } from "#/lib/format";
 import { errorMessage, useOp } from "#/lib/query";
@@ -50,7 +51,12 @@ function HealthFormsPage() {
               ))}
             </ul>
           ) : (
-            <p className="text-muted-foreground text-sm">No health form has a yes.</p>
+            <EmptyState
+              title="No health answers to look at"
+              noFirstStep="all-done"
+              description="Nobody has answered yes on a health form."
+              className="border-0 p-4 md:p-4"
+            />
           )}
         </CardContent>
       </Card>

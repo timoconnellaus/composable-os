@@ -77,7 +77,12 @@ export function ChecklistHistory({
         </FieldError>
       ) : null}
       {data && !data.days.length ? (
-        <EmptyState data-empty="history" title="No checklist was due in these days." />
+        <EmptyState
+          data-empty="history"
+          title="No checklist was due in these days"
+          noFirstStep="nothing-matched"
+          description="Each day a checklist was due shows here. Look at earlier days."
+        />
       ) : null}
       {data?.days.length ? (
         <Table className="w-full text-sm">

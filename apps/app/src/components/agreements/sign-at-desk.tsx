@@ -17,6 +17,7 @@ import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-g
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { useState } from "react";
 import { toast } from "sonner";
+import { EmptyState } from "#/components/empty-state";
 import { formatDateTime } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
@@ -122,10 +123,12 @@ export function SignAtDeskScreen() {
           ))}
         </ul>
         {found.data && found.data.people.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            Nobody with exactly that name or address. Check the spelling, or ask for their email
-            address.
-          </p>
+          <EmptyState
+            title="Nobody with exactly that name or address"
+            noFirstStep="nothing-matched"
+            description="Check the spelling, or ask for their email address."
+            className="border-0 p-2 md:p-2"
+          />
         )}
       </CardContent>
     </Card>
@@ -165,7 +168,12 @@ function Prepare({
               ))}
             </ul>
           ) : (
-            <p className="text-muted-foreground">Nothing due.</p>
+            <EmptyState
+              title="Nothing due"
+              noFirstStep="all-done"
+              description={`${p.name} has agreed to everything they need to.`}
+              className="border-0 p-2 md:p-2"
+            />
           )}
         </div>
         {p.dependants.length > 0 && (

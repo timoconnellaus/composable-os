@@ -91,7 +91,7 @@ function OrdersPage() {
       ) : view === "paid-late" ? (
         <PaidLate />
       ) : (
-        <AllOrders state={state === ANY ? null : state} />
+        <AllOrders state={state === ANY ? null : state} onAnyState={() => setState(ANY)} />
       )}
     </PageLayout>
   );
@@ -119,7 +119,13 @@ function OrderLink({ id }: { id: string }) {
   );
 }
 
-function AllOrders({ state }: { state: OrderStateName | null }) {
+function AllOrders({
+  state,
+  onAnyState,
+}: {
+  state: OrderStateName | null;
+  onAnyState: () => void;
+}) {
   const input = {
     ...(state ? { filter: { field: "state", op: "eq" as const, value: state } } : {}),
     sort: { field: "createdAt", direction: "desc" as const },
@@ -139,10 +145,23 @@ function AllOrders({ state }: { state: OrderStateName | null }) {
     );
   }
   if (!items.length) {
-    return (
+    return state ? (
       <EmptyState
         icon={ShoppingBagIcon}
-        title={state ? `No ${ORDER_STATE_LABELS[state].toLowerCase()} orders` : "No orders yet"}
+        title={`No ${ORDER_STATE_LABELS[state].toLowerCase()} orders`}
+        description="No order is in this state."
+        action={
+          <Button variant="outline" size="sm" onClick={onAnyState}>
+            Show every order
+          </Button>
+        }
+      />
+    ) : (
+      <EmptyState
+        icon={ShoppingBagIcon}
+        title="No orders yet"
+        noFirstStep="customers-fill-it"
+        description="Orders show here as buyers check out and pay."
       />
     );
   }
@@ -217,7 +236,14 @@ function OverdueOrders() {
     );
   }
   if (!overdue.data.items.length) {
-    return <EmptyState icon={ShoppingBagIcon} title="No balances are overdue" />;
+    return (
+      <EmptyState
+        icon={ShoppingBagIcon}
+        title="No balances are overdue"
+        noFirstStep="all-done"
+        description="Every part-paid order is paid up on time."
+      />
+    );
   }
   return (
     <div className="rounded-md border">
@@ -284,7 +310,14 @@ function PaidLate() {
     );
   }
   if (!late.data.items.length) {
-    return <EmptyState icon={ShoppingBagIcon} title="No late payments to decide on" />;
+    return (
+      <EmptyState
+        icon={ShoppingBagIcon}
+        title="No late payments to decide on"
+        noFirstStep="all-done"
+        description="A payment that arrives after its order closed waits here for you to keep or refund."
+      />
+    );
   }
   return (
     <>

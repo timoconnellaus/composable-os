@@ -54,7 +54,12 @@ export function Progress({
               ))}
             </ul>
           ) : (
-            <EmptyState title="No program yet." />
+            <EmptyState
+              title="No program yet"
+              noFirstStep="made-elsewhere"
+              description="Each program shows here, with sessions done against planned, once one is assigned."
+              className="border-0 p-4 md:p-4"
+            />
           )}
         </CardContent>
       </Card>

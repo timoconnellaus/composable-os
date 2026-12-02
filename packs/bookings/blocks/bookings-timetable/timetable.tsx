@@ -113,7 +113,11 @@ export function Timetable({
       ) : null}
       {message ? <p role="status">{message}</p> : null}
       {timetable.data.classes.length === 0 ? (
-        <EmptyState title="No classes in these days." />
+        <EmptyState
+          title="No classes in these days"
+          noFirstStep="someone-else-adds"
+          description="Classes show here once the gym puts them on its timetable."
+        />
       ) : null}
       <ul className="grid gap-2">
         {timetable.data.classes.map((klass) => (

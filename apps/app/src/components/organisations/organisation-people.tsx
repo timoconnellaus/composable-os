@@ -63,7 +63,8 @@ export function OrganisationPeopleList({
       <EmptyState
         icon={UsersIcon}
         title="No people yet"
-        description="People appear here when they are affiliated with this organisation, for example by a job change or an import."
+        noFirstStep="made-elsewhere"
+        description="Someone shows here once this organisation is added in the Organisations card on their page, or by an import."
       />
     );
   }
@@ -82,7 +83,12 @@ export function OrganisationPeopleList({
             ))}
           </ul>
         ) : (
-          <p className="py-2 text-sm text-muted-foreground">Nobody currently.</p>
+          <EmptyState
+            title="Nobody currently"
+            noFirstStep="made-elsewhere"
+            description="Add this organisation in the Organisations card on a person's page."
+            className="border-0 p-2 md:p-2"
+          />
         )}
       </section>
       {past.length > 0 && (
@@ -141,7 +147,12 @@ export function OrganisationPeopleCard({
             )}
           </>
         ) : (
-          <p className="text-sm text-muted-foreground">No current people.</p>
+          <EmptyState
+            title="No current people"
+            noFirstStep="made-elsewhere"
+            description="Add this organisation in the Organisations card on a person's page."
+            className="border-0 p-2 md:p-2"
+          />
         )}
       </CardContent>
     </Card>

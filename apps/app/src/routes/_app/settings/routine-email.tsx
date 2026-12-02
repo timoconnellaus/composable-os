@@ -20,7 +20,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { LockIcon } from "lucide-react";
 import type { FormEvent } from "react";
 import { toast } from "sonner";
-import { ErrorState } from "#/components/empty-state";
+import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { formatDateTime } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
@@ -113,7 +113,12 @@ function KindsCard() {
           {POLICY[sendsOnItsOwn]}
         </p>
         {kinds.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No installed pack sends routine email.</p>
+          <EmptyState
+            title="No routine emails to send"
+            noFirstStep="made-elsewhere"
+            description="Emails like a booking confirmation or a class reminder show here once a feature that sends them is installed."
+            className="border-0 p-4 md:p-4"
+          />
         ) : (
           <ul className="grid gap-3">
             {kinds.map((kind) => (
@@ -345,7 +350,12 @@ function LogCard() {
         ) : log.isError ? (
           <FieldError>{errorMessage(log.error)}</FieldError>
         ) : log.data.items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nothing yet.</p>
+          <EmptyState
+            title="No routine emails yet"
+            noFirstStep="made-elsewhere"
+            description="Each routine email, like a booking confirmation, is listed here when one is due, with what became of it."
+            className="border-0 p-4 md:p-4"
+          />
         ) : (
           <ul className="grid gap-2 text-sm" data-testid="routine-log">
             {log.data.items.map((item) => (

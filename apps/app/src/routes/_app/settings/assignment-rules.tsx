@@ -23,6 +23,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ArrowDownIcon, ArrowUpIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { EmptyState } from "#/components/empty-state";
 import { FieldEditor } from "#/components/fields/field-widgets";
 import { PageLayout } from "#/components/layout/page-layout";
 import {
@@ -141,11 +142,27 @@ function ObjectRules({
           )}
         </CardHeader>
         <CardContent className="grid gap-2">
-          {rules.length === 0 && (
-            <p className="text-sm text-muted-foreground">
-              No rules yet. The fallback owner applies.
-            </p>
-          )}
+          {rules.length === 0 &&
+            (canEdit ? (
+              <EmptyState
+                title="No rules yet"
+                description="Rules say who looks after each new record. Until there is one, the fallback owner gets each."
+                action={
+                  <Button variant="outline" size="sm" onClick={() => setEditing("new")}>
+                    <PlusIcon />
+                    Add rule
+                  </Button>
+                }
+                className="border-0 p-4 md:p-4"
+              />
+            ) : (
+              <EmptyState
+                title="No rules yet"
+                noFirstStep="someone-else-adds"
+                description="Admins write the rules. Until there is one, the fallback owner gets each new record."
+                className="border-0 p-4 md:p-4"
+              />
+            ))}
           {rules.map((rule, index) => (
             <div
               key={rule.id}

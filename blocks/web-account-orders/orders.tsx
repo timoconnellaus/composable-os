@@ -27,6 +27,7 @@ import {
 } from "@composable-os/client";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 
 type Hooks = Pick<AccountHooks, "useOrders"> & Partial<Pick<AccountHooks, "useCheckoutOrder">>;
@@ -78,7 +79,13 @@ function OrdersPage({
   if (page.error || !page.data) return <FieldError>We could not load your orders.</FieldError>;
   const { orders, nextCursor } = page.data;
   if (first && !orders.length) {
-    return <p className="text-muted-foreground text-sm">You have no orders yet.</p>;
+    return (
+      <EmptyState
+        title="You have no orders yet"
+        noFirstStep="made-elsewhere"
+        description="Orders you place show here, newest first, with what is paid and what is left to pay."
+      />
+    );
   }
   return (
     <>

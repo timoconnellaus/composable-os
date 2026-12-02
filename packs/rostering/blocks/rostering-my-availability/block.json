@@ -16,7 +16,8 @@
     "ui-radio-group",
     "ui-field",
     "ui-toggle-group",
-    "ui-hooks"
+    "ui-hooks",
+    "ui-empty-state"
   ],
   "packages": {
     "@composable-os/pack-rostering": "*"

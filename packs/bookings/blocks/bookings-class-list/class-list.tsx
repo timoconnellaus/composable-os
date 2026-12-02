@@ -50,7 +50,16 @@ function TodayClasses({
   const day = bookings.useDay({ date: todayIn(timeZone), timeZone });
   if (day.isPending) return <p aria-busy="true">Loading today's classes…</p>;
   if (day.error || !day.data) return <FieldError>We could not load today's classes.</FieldError>;
-  if (!day.data.classes.length) return <EmptyState role="status" title="No classes today." />;
+  if (!day.data.classes.length) {
+    return (
+      <EmptyState
+        role="status"
+        title="No classes today"
+        noFirstStep="made-elsewhere"
+        description="Today's classes show here once they are on the timetable."
+      />
+    );
+  }
   return (
     <ul className="grid gap-2" aria-label="Today's classes">
       {day.data.classes.map((klass) => (

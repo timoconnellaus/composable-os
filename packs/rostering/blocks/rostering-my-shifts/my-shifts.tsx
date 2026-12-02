@@ -22,6 +22,7 @@ import {
 } from "@composable-os/pack-rostering/client";
 import { type ReactNode, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { MyHours, type MyHoursHooks } from "./my-hours.tsx";
 
@@ -103,7 +104,13 @@ export function MyShifts({
           You have more shifts than one screen shows: the first ones are shown.
         </p>
       ) : null}
-      {mine.data && !shifts.length ? <p>You have no shifts in the next {days} days.</p> : null}
+      {mine.data && !shifts.length ? (
+        <EmptyState
+          title={`You have no shifts in the next ${days} days`}
+          noFirstStep="someone-else-adds"
+          description="Shifts whoever rosters gives you show here, day by day."
+        />
+      ) : null}
       <ol className="grid gap-3" aria-label="Days">
         {[...byDate.entries()].map(([date, list]) => (
           <li key={date} className="grid gap-2">

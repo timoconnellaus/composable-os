@@ -24,7 +24,15 @@ export function EventList({
   const { data, isPending, error } = ticketing.useEventsOnSale();
   if (isPending) return <p aria-busy="true">Loading events…</p>;
   if (error) return <FieldError>We could not load the events. Try again in a moment.</FieldError>;
-  if (!data?.events.length) return <EmptyState title="Nothing is on sale right now." />;
+  if (!data?.events.length) {
+    return (
+      <EmptyState
+        title="Nothing is on sale right now"
+        noFirstStep="someone-else-adds"
+        description="Events show here, with their tickets, once they go on sale."
+      />
+    );
+  }
   return (
     <ul className="grid gap-4">
       {data.events.map((event) => (

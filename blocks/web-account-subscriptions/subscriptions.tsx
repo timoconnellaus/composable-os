@@ -23,6 +23,7 @@ import {
 import { type ReactNode, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 
 /** The words a section may give its buttons (a membership's, a course subscription's). */
@@ -43,7 +44,7 @@ export function MySubscriptions<S extends AccountSubscription>({
   cancellable,
   status = subscriptionStatus,
   words = {},
-  empty = "You have no subscription.",
+  empty = "You have no subscription",
   label = "Your subscriptions",
 }: {
   account: SubscriptionsPartHooks<S>;
@@ -73,7 +74,13 @@ export function MySubscriptions<S extends AccountSubscription>({
   }
   const live = subscriptions.data.items.filter((sub) => isLive(sub) && (!only || only(sub)));
   if (!live.length) {
-    return empty === null ? null : <p className="text-muted-foreground text-sm">{empty}</p>;
+    return empty === null ? null : (
+      <EmptyState
+        title={empty}
+        noFirstStep="made-elsewhere"
+        description="A subscription you start shows here, with when it renews and what you can do with it."
+      />
+    );
   }
 
   async function act(run: () => Promise<unknown>, done: string) {

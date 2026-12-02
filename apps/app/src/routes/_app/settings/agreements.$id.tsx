@@ -39,6 +39,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { EmptyState } from "#/components/empty-state";
 import { RichTextEditor } from "#/components/fields/rich-text-editor";
 import { PageLayout } from "#/components/layout/page-layout";
 import { AgreementBody } from "#/components/settings/agreement-body";
@@ -639,7 +640,12 @@ function Points({ doc }: { doc: Doc }) {
           <p className="text-muted-foreground text-sm">Publish the document first.</p>
         )}
         {items.length === 0 && (
-          <p className="text-muted-foreground text-sm">No installed pack marks a place yet.</p>
+          <EmptyState
+            title="No places to ask for it yet"
+            noFirstStep="made-elsewhere"
+            description="Places that can ask for an agreement, like booking a class, show here once a feature that has them is installed."
+            className="border-0 p-4 md:p-4"
+          />
         )}
         {items.map((point) => (
           <FieldLabel key={point.point} className="flex items-center gap-2">

@@ -64,7 +64,16 @@ export function HistoryList({
     );
   }
   if (error) return <ErrorState title="Could not load history" error={error} />;
-  if (!entries.length) return <EmptyState icon={HistoryIcon} title="No changes yet" />;
+  if (!entries.length) {
+    return (
+      <EmptyState
+        icon={HistoryIcon}
+        title="No changes yet"
+        noFirstStep="made-elsewhere"
+        description="Each time someone changes this record, who changed what shows here."
+      />
+    );
+  }
   return (
     <div className="grid gap-3">
       <ol className="grid gap-4" aria-label="Change history">

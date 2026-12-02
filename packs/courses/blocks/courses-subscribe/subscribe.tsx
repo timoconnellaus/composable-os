@@ -131,7 +131,15 @@ export function Subscribe({
     return <p aria-busy="true">Loading the plans…</p>;
   }
   if (error || !data) return <FieldError>We could not load the plans.</FieldError>;
-  if (!data.plans.length) return <EmptyState title="No plans are offered yet." />;
+  if (!data.plans.length) {
+    return (
+      <EmptyState
+        title="No plans are offered yet"
+        noFirstStep="someone-else-adds"
+        description="Plans to subscribe to every course show here once one is on sale."
+      />
+    );
+  }
   // Only offers on the course plan object matter here (another pack's plans are its own).
   const onPlans = (list: readonly ContinuationOffer[] | undefined) =>
     (list ?? []).filter((o) => o.planObject === PLAN);

@@ -90,7 +90,11 @@ export function NeedsAttention({
           })}
         </ul>
       ) : (
-        <EmptyState title="Nothing needs your attention." />
+        <EmptyState
+          title="Nothing needs your attention"
+          noFirstStep="all-done"
+          description="Anything you need to deal with, such as a payment to fix or a document to agree to, shows here."
+        />
       )}
     </section>
   );

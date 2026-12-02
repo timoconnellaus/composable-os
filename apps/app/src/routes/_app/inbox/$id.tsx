@@ -110,6 +110,11 @@ function ConversationPage() {
             icon={InboxIcon}
             title="Conversation not found"
             description="It may have been removed, or it is private."
+            action={
+              <Button asChild variant="outline">
+                <Link to="/inbox">Back to the inbox</Link>
+              </Button>
+            }
           />
         ) : (
           <ErrorState
@@ -225,7 +230,15 @@ function Thread({
           {loading ? "Loading…" : "Show earlier messages"}
         </Button>
       )}
-      {all.length === 0 && <p className="text-sm text-muted-foreground">No messages yet.</p>}
+      {all.length === 0 && (
+        <EmptyState
+          icon={InboxIcon}
+          title="No messages yet"
+          noFirstStep="made-elsewhere"
+          description="Messages with them show here. Write the first one in the reply box below."
+          className="border-0 p-4 md:p-4"
+        />
+      )}
       <ol className="grid gap-3">
         {all.map((m) => (
           <MessageItem key={m.id} message={m} them={them} />

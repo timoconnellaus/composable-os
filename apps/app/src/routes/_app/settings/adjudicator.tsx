@@ -32,6 +32,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { AlertTriangleIcon, LockIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { EmptyState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { formatDateTime } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
@@ -351,10 +352,12 @@ function AgreementCard() {
         ) : agreement.isError ? (
           <FieldError>{errorMessage(agreement.error)}</FieldError>
         ) : agreement.data.count === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            No verdicts in this period. Switch the adjudicator to shadow mode to start collecting
-            them.
-          </p>
+          <EmptyState
+            title="No verdicts in this period"
+            noFirstStep="made-elsewhere"
+            description="Switch the adjudicator to shadow mode above to start collecting them."
+            className="border-0 p-4 md:p-4"
+          />
         ) : (
           <>
             <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">

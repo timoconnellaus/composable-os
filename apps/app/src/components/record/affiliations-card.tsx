@@ -18,6 +18,7 @@ import {
 import { FieldError } from "@composable-os/ui/components/field";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { BriefcaseIcon, Building2Icon, EllipsisIcon, PlusIcon, UserIcon } from "lucide-react";
+import { EmptyState } from "#/components/empty-state";
 import { formatDate } from "#/lib/format";
 import { errorMessage } from "#/lib/query";
 import type { AffiliationItem, RecordObject } from "./adapters.ts";
@@ -151,10 +152,29 @@ export function AffiliationsCard({
                   <Row key={a.id} affiliation={a} object={object} onEnd={onEnd} />
                 ))}
               </ul>
+            ) : onAdd ? (
+              <EmptyState
+                title={object === "person" ? "No current organisation" : "No current people"}
+                description={
+                  object === "person"
+                    ? "Where they work, or a club or school they belong to."
+                    : "The people who work here or belong to it."
+                }
+                action={
+                  <Button variant="outline" size="sm" onClick={() => onAdd()}>
+                    <PlusIcon />
+                    {`Add ${object === "person" ? "an organisation" : "a person"}`}
+                  </Button>
+                }
+                className="border-0 p-2 md:p-2"
+              />
             ) : (
-              <p className="text-sm text-muted-foreground">
-                {object === "person" ? "No current organisation." : "No current people."}
-              </p>
+              <EmptyState
+                title={object === "person" ? "No current organisation" : "No current people"}
+                noFirstStep="someone-else-adds"
+                description="Staff who may change this record add them."
+                className="border-0 p-2 md:p-2"
+              />
             )}
             {past.length > 0 && (
               <div className="grid gap-2">

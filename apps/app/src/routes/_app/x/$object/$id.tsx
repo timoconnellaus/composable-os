@@ -55,7 +55,12 @@ function ExtensionRecordPage() {
       <EmptyState
         icon={BoxIcon}
         title="This page isn’t here"
-        description="What it showed may belong to an extension that was removed. Choose another page from the menu."
+        description="What it showed may have been removed from your app."
+        action={
+          <Button asChild variant="outline">
+            <Link to="/">Go home</Link>
+          </Button>
+        }
         className="mx-4 my-6 sm:mx-auto sm:max-w-xl"
       />
     );

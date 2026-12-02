@@ -79,6 +79,7 @@ export function FixedRoleHome() {
       <EmptyState
         icon={SmartphoneIcon}
         title="Your work is in the app"
+        noFirstStep="made-elsewhere"
         description="There is nothing for your account to open here. Sign in to the staff app on your phone."
         className="mx-4 my-6 sm:mx-auto sm:max-w-xl"
       />

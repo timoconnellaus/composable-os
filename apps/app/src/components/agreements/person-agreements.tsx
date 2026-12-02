@@ -26,6 +26,7 @@ import { Textarea } from "@composable-os/ui/components/textarea";
 import { type FormEvent, useId, useState } from "react";
 import { toast } from "sonner";
 import { SignAtDesk } from "#/components/agreements/sign-at-desk";
+import { EmptyState } from "#/components/empty-state";
 import { formatDate, formatDateTime, localDay } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
@@ -153,7 +154,12 @@ export function PersonAgreements({
               ))}
             </ul>
           ) : (
-            <p className="text-muted-foreground text-sm">No document is needed anywhere yet.</p>
+            <EmptyState
+              title="No documents to agree to yet"
+              noFirstStep="made-elsewhere"
+              description="Documents people agree to, such as a waiver, are written in Settings, under Agreements."
+              className="border-0 p-2 md:p-2"
+            />
           )}
         </CardContent>
       </Card>
@@ -195,7 +201,12 @@ export function PersonAgreements({
               ))}
             </ul>
           ) : (
-            <p className="text-muted-foreground text-sm">Nothing agreed yet.</p>
+            <EmptyState
+              title="Nothing agreed yet"
+              noFirstStep="customers-fill-it"
+              description="Each time they agree to a document, online or at the desk, it is kept here."
+              className="border-0 p-2 md:p-2"
+            />
           )}
         </CardContent>
       </Card>

@@ -26,7 +26,7 @@ import {
   Settings2Icon,
   TableIcon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import type { FieldInfo, ObjectInfo } from "#/lib/schema";
 import { BoardView } from "./board-view.tsx";
 import { type CalendarMode, CalendarView } from "./calendar-view.tsx";
@@ -297,7 +297,16 @@ function LayoutSettings({ info, view }: { info: ObjectInfo; view: ViewStateApi }
 }
 
 /** The non-table body of a list page: board, calendar or gallery of the view state. */
-export function ObjectViewBody({ info, view }: { info: ObjectInfo; view: ViewStateApi }) {
+export function ObjectViewBody({
+  info,
+  view,
+  empty,
+}: {
+  info: ObjectInfo;
+  view: ViewStateApi;
+  /** The list page's empty state (its "New …" action), for a gallery with none and no filter. */
+  empty?: ReactNode;
+}) {
   const { type, layout, filter, sort } = view.state;
   const cardFields = layout.cardFields ?? [];
   if (type === "board") {
@@ -330,7 +339,11 @@ export function ObjectViewBody({ info, view }: { info: ObjectInfo; view: ViewSta
     );
   }
   return (
-    <GalleryView info={info} spec={{ imageField: layout.imageField, cardFields, filter, sort }} />
+    <GalleryView
+      info={info}
+      spec={{ imageField: layout.imageField, cardFields, filter, sort }}
+      empty={empty}
+    />
   );
 }
 

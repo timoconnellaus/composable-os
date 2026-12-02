@@ -22,6 +22,7 @@ import {
 } from "@composable-os/pack-rostering/client";
 import { type FormEvent, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
@@ -329,7 +330,12 @@ export function MyAvailability({
         {list.isPending || hidden ? <p aria-busy="true">Loading…</p> : null}
         {list.error ? <FieldError>{rosterRefusal(list.error).message}</FieldError> : null}
         {list.data && !hidden && !list.data.items.length ? (
-          <p className="text-sm">None from today on.</p>
+          <EmptyState
+            title="No time off from today on"
+            noFirstStep="all-done"
+            description="Time off you add above shows here."
+            className="py-4 md:py-4"
+          />
         ) : null}
         {!hidden ? (
           <ul className="grid gap-2">

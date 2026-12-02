@@ -92,7 +92,14 @@ function SavedRepliesPage() {
         </div>
       }
     >
-      <SavedReplyList scope={scope} archived={archived} onEdit={setEditing} />
+      <SavedReplyList
+        scope={scope}
+        archived={archived}
+        isAdmin={isAdmin}
+        onEdit={setEditing}
+        onNew={() => setEditing("new")}
+        onHideArchived={() => setArchived(false)}
+      />
       {editing && (
         <SavedReplyDialog
           reply={editing === "new" ? null : editing}
@@ -107,11 +114,17 @@ function SavedRepliesPage() {
 function SavedReplyList({
   scope,
   archived,
+  isAdmin,
   onEdit,
+  onNew,
+  onHideArchived,
 }: {
   scope: Scope;
   archived: boolean;
+  isAdmin: boolean;
   onEdit: (reply: SavedReply) => void;
+  onNew: () => void;
+  onHideArchived: () => void;
 }) {
   const list = useInfiniteOp("savedReply.list", { scope, archived, limit: 50 });
   const archive = useOpMutation("savedReply.archive");
@@ -144,11 +157,35 @@ function SavedReplyList({
     );
   }
   if (!items.length) {
-    return (
+    return archived ? (
       <EmptyState
         icon={MessageSquareTextIcon}
-        title={archived ? "No archived saved replies" : "No saved replies yet"}
-        description={archived ? undefined : "Save the words you write again and again."}
+        title="No archived saved replies"
+        description="Saved replies you archive are kept here, out of the reply box."
+        action={
+          <Button variant="outline" size="sm" onClick={onHideArchived}>
+            Show current replies
+          </Button>
+        }
+      />
+    ) : scope === "shared" && !isAdmin ? (
+      <EmptyState
+        icon={MessageSquareTextIcon}
+        title="No shared saved replies yet"
+        noFirstStep="someone-else-adds"
+        description="Admins write the replies everyone on the inbox can use."
+      />
+    ) : (
+      <EmptyState
+        icon={MessageSquareTextIcon}
+        title="No saved replies yet"
+        description="Save the words you write again and again, ready for any reply."
+        action={
+          <Button variant="outline" size="sm" onClick={onNew}>
+            <PlusIcon />
+            New saved reply
+          </Button>
+        }
       />
     );
   }

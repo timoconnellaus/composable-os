@@ -75,7 +75,12 @@ export function TodaysChecklists({
         </FieldError>
       ) : null}
       {data && !data.items.length ? (
-        <EmptyState data-empty="today" title="Nothing is due for you today." />
+        <EmptyState
+          data-empty="today"
+          title="Nothing is due for you today"
+          noFirstStep="all-done"
+          description="Checklists due today that you may do show here."
+        />
       ) : null}
       {data?.items.map((item) => (
         <DayChecklist

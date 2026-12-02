@@ -35,7 +35,11 @@ export function Today({
       {today.isPending ? <p aria-busy="true">Loading your day…</p> : null}
       {today.error ? <FieldError>We could not load your sessions.</FieldError> : null}
       {today.data && !today.data.sessions.length ? (
-        <EmptyState title="Nothing planned for this day." />
+        <EmptyState
+          title="Nothing planned for this day"
+          noFirstStep="someone-else-adds"
+          description="Sessions your coach plans for you show here on their day."
+        />
       ) : null}
       <ul className="grid gap-2">
         {(today.data?.sessions ?? []).map((s) => (
