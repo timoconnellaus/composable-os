@@ -96,6 +96,9 @@ describe("default closed (criterion 1)", () => {
       // Stage 34 step 4 (ADR 0693): whether a promo code applies to a basket; one answer for
       // every reason it does not.
       "discount.check",
+      // Stage 86 step 1 (ADR 1083): the business's words for the terms a block names neutrally
+      // (member, class). The same for every caller; it reads no record.
+      "glossary.get",
       // Stage 44 step 2 (ADR 0642): a customer's own agreements and their live dependants'.
       "me.agreements.accept",
       "me.agreements.due",
@@ -189,6 +192,8 @@ describe("default closed (criterion 1)", () => {
       // Stage 34 step 4 (ADR 0693): a promo code checked against a basket, and put on or taken
       // off a guest's pending order by its token.
       "discount.check",
+      // Stage 86 step 1 (ADR 1083): the business's words, the same for every caller.
+      "glossary.get",
       "media.play",
       "media.serve",
       "order.applyCode",

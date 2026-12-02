@@ -499,8 +499,8 @@ describe("only someone allowed ticks, for every writer", () => {
       );
     // A viewer, for themselves.
     expect(await finish(viewer.id, viewer.id, null)).toMatch(/core_checklist_not_allowed/);
-    // An admin for themselves, on a checklist for members (they manage it but may not do it).
-    expect(await finish(admin.id, admin.id, null)).toMatch(/core_checklist_not_allowed/);
+    // (An admin finishes a checklist for members as themselves since migration 1750: they manage
+    // it. "those who manage checklists" below covers their own tick.)
     // A member who does not manage checklists, for another member, with why.
     expect(await finish(member.id, other.id, "covering")).toMatch(/core_checklist_not_allowed/);
     // Someone who may do it, for themselves: done.
