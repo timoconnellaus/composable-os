@@ -922,9 +922,10 @@ What ADR 1080 left open, decided here:
 Proposed (from the owner's interview of 2026-12-02). Each build step changes its own line here
 (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — needs: the owner's agreement to this spec, stage 81 step 3, the demo
-  gym on main — The foundations: roles, slices and the frame, Today and search, the parts, the
-  queue and library, words and the lint
+- **Step 1** — built — PR #650 — The foundations: six roles and their checks (`scheduled` and
+  `heldBy` from the amendments of 2026-12-02), slices and the frame with the menu cap per role,
+  Today and search, the act depths, the queue and library parts (`ui-queue`, `ui-library`), words
+  in files and the lint
 
 - **Step 2** — not built — needs: step 1, stage 84 step 5 — The Shop, end to end (the pilot)
 
