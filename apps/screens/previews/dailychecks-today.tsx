@@ -15,7 +15,9 @@ const dailychecks = createDailyChecksHooks(
 );
 
 export const width = 720;
+// The rare way: "Not done" on a step opens the one note box, under that step.
+export const click = { role: "button", name: "Mark Mop Studio 1 not done" };
 
 export default function Preview() {
-  return <TodaysChecklists dailychecks={dailychecks} locale="en-GB" />;
+  return <TodaysChecklists dailychecks={dailychecks} />;
 }

@@ -216,6 +216,7 @@ describe("what a live link gives, and only that", () => {
         error: {
           code: "not_found",
           message: `No person with id ${forPersonId}`,
+          key: "errors.notFound",
           details: { object: "person", id: forPersonId },
         },
       });

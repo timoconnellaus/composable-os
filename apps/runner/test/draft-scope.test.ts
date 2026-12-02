@@ -29,7 +29,7 @@ export default defineExtension({
   contractVersion: 1,
   label: "Draft sends",
   objects: {
-    item: { label: "Item", plural: "Items", titleField: "name", fields: { name: { type: "text", label: "Name" } } },
+    item: { label: "Item", plural: "Items", role: "setup", titleField: "name", fields: { name: { type: "text", label: "Name" } } },
   },
   permissions: { read: ["person"], write: [], modules: ["ops", "fake"] },
   automations: {

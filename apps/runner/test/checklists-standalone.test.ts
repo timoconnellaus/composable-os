@@ -499,8 +499,8 @@ describe("only someone allowed ticks, for every writer", () => {
       );
     // A viewer, for themselves.
     expect(await finish(viewer.id, viewer.id, null)).toMatch(/core_checklist_not_allowed/);
-    // An admin for themselves, on a checklist for members (they manage it but may not do it).
-    expect(await finish(admin.id, admin.id, null)).toMatch(/core_checklist_not_allowed/);
+    // (An admin finishes a checklist for members as themselves since migration 1750: they manage
+    // it. "those who manage checklists" below covers their own tick.)
     // A member who does not manage checklists, for another member, with why.
     expect(await finish(member.id, other.id, "covering")).toMatch(/core_checklist_not_allowed/);
     // Someone who may do it, for themselves: done.
@@ -582,14 +582,19 @@ describe("only someone allowed ticks, for every writer", () => {
 
 describe("those who manage checklists", () => {
   it("tick for someone who may do it, with why, kept as ticked by them for that person", async () => {
-    const id = await scheduled([{ text: "Restock towels" }, { text: "Empty the bins" }], {
-      kind: "role",
-      role: "member",
-    });
+    const id = await scheduled(
+      [{ text: "Restock towels" }, { text: "Empty the bins" }, { text: "Wipe the mirrors" }],
+      { kind: "role", role: "member" },
+    );
     const person = await account(unique("Absent Ab"));
-    // The admin manages checklists but is not a member: they tick only for someone.
+    // The admin manages checklists but is not a member: a step they tick is ticked as themselves
+    // (the owner, 2026-12-02), or for someone who may do it, with why.
     expect((await itemOf(admin, id))?.mayDo).toBe(false);
-    expect(await rule(tick(admin, id, 0))).toBe("checklist_for_whom");
+    await tick(admin, id, 2);
+    expect((await itemOf(admin, id))?.run?.steps[2]?.tick).toMatchObject({
+      by: admin.id,
+      onBehalf: false,
+    });
     expect(await rule(tick(admin, id, 0, { for: person.id }))).toBe("checklist_for_why");
     const doers = (await dayOf(admin, id)).doers?.map((d) => d.id);
     expect(doers).toContain(person.id);

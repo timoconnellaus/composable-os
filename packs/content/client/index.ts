@@ -373,3 +373,7 @@ function allContentHooks(
 
 /** Every hook of this entry. A block takes the ones it calls: `Pick<ContentHooks, "usePost">`. */
 export type ContentHooks = ReturnType<typeof allContentHooks>;
+
+// The pack's words (stage 86 Part H): a block reads them as `translator(messages, { overrides })`
+// (`@composable-os/client`), the app's own words over them from `../../messages/content.ts`.
+export { default as messages } from "../messages/en.ts";

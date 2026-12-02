@@ -1,5 +1,6 @@
 // Today's numbers (`today.get`, ADR 0874): one tile per item the host lists for the person, in the
-// host's order (what needs attention first). The host decides which items a person sees, their
+// host's order (what needs attention first), grouped by slice on Today and a slice's home (stage
+// 86 Part D). The host decides which items a person sees, their
 // values and what a tap opens; this shows its answer and holds no rule. A tile opens the rows
 // behind its number (`today.rows`) in a sheet, the changes waiting further down the page, the
 // notice inbox, or the pack screen the host names.
@@ -18,6 +19,7 @@ import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Link } from "@tanstack/react-router";
 import { ListIcon, SunIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
+import { useMessages } from "#/lib/messages";
 import { useOp } from "#/lib/query";
 import { recordHref } from "#/lib/schema";
 import { EmptyState, ErrorState } from "../empty-state.tsx";
@@ -32,6 +34,7 @@ const TILE =
 export const WAITING_SECTION_ID = "today-waiting";
 
 function TileWords({ item }: { item: TodayItem }) {
+  const t = useMessages("app");
   const compare = todayCompareWords(item);
   return (
     <>
@@ -45,16 +48,43 @@ function TileWords({ item }: { item: TodayItem }) {
       {compare && <span className="text-xs font-normal text-muted-foreground">{compare}</span>}
       {item.state === "attention" && (
         <Badge variant="destructive" className="mt-1">
-          Needs attention
+          {t("today.needsAttention")}
         </Badge>
       )}
     </>
   );
 }
 
-function Tile({ item, onRows }: { item: TodayItem; onRows: (item: TodayItem) => void }) {
-  const words = <TileWords item={item} />;
-  const shared = { variant: "outline" as const, className: TILE, "data-today-item": item.key };
+/** A figure as one quiet line: "Takings today  $420.00 · $380.00 last week". */
+const LINE =
+  "h-auto min-h-11 w-full justify-start gap-x-2 gap-y-0 px-2 py-2 text-left text-sm font-normal whitespace-normal text-muted-foreground flex-wrap";
+
+function LineWords({ item }: { item: TodayItem }) {
+  const compare = todayCompareWords(item);
+  return (
+    <>
+      <span>{item.label}</span>
+      <span className="font-medium text-foreground tabular-nums" data-today-value>
+        {todayValueWords(item)}
+      </span>
+      {compare && <span>{compare}</span>}
+    </>
+  );
+}
+
+function Tile({
+  item,
+  onRows,
+  line = false,
+}: {
+  item: TodayItem;
+  onRows: (item: TodayItem) => void;
+  line?: boolean;
+}) {
+  const words = line ? <LineWords item={item} /> : <TileWords item={item} />;
+  const shared = line
+    ? { variant: "ghost" as const, className: LINE, "data-today-item": item.key }
+    : { variant: "outline" as const, className: TILE, "data-today-item": item.key };
   const { target } = item;
   let tile: ReactNode;
   if (target.kind === "screen") {
@@ -78,7 +108,7 @@ function Tile({ item, onRows }: { item: TodayItem; onRows: (item: TodayItem) => 
         onClick={() => {
           const section = document.getElementById(WAITING_SECTION_ID);
           section?.scrollIntoView({ block: "start" });
-          section?.querySelector<HTMLElement>("h2")?.focus();
+          section?.querySelector<HTMLElement>("h2, h3")?.focus();
         }}
       >
         {words}
@@ -96,6 +126,7 @@ function Tile({ item, onRows }: { item: TodayItem; onRows: (item: TodayItem) => 
 
 /** The rows behind one item, read while its sheet is open and kept no longer (they name people). */
 function RowsSheet({ item, onClose }: { item: TodayItem; onClose: () => void }) {
+  const t = useMessages("app");
   const rows = useOp("today.rows", { key: item.key }, { staleTime: 0, gcTime: 0 });
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
@@ -112,15 +143,15 @@ function RowsSheet({ item, onClose }: { item: TodayItem; onClose: () => void }) 
             <Skeleton className="h-24" />
           ) : rows.isError ? (
             <ErrorState
-              title="Could not load what is behind this number"
+              title={t("today.rowsError")}
               error={rows.error}
               onRetry={() => void rows.refetch()}
             />
           ) : !rows.data.items.length ? (
             <EmptyState
               icon={ListIcon}
-              title="Nothing behind this number"
-              description="When it counts something, each one is listed here."
+              title={t("today.noRows")}
+              description={t("today.noRowsHelp")}
             />
           ) : (
             <ul className="grid gap-1" aria-label={item.label}>
@@ -161,23 +192,48 @@ function RowsSheet({ item, onClose }: { item: TodayItem; onClose: () => void }) 
   );
 }
 
-export function TodayItems({ items }: { items: readonly TodayItem[] }) {
+const COLUMNS = {
+  3: "grid grid-cols-2 gap-3 lg:grid-cols-3",
+  4: "grid grid-cols-2 gap-3 lg:grid-cols-4",
+} as const;
+
+/**
+ * The tiles of `items`. With none: the empty state, or nothing when `empty` is false (a slice's
+ * group on Today, which says what waits in its own words).
+ */
+export function TodayItems({
+  items,
+  columns = 4,
+  empty = true,
+  lines = false,
+}: {
+  items: readonly TodayItem[];
+  columns?: keyof typeof COLUMNS;
+  empty?: boolean;
+  /** One quiet line a figure instead of a tile: the day's takings on Today (stage 86 step 2). */
+  lines?: boolean;
+}) {
+  const t = useMessages("app");
   const [open, setOpen] = useState<TodayItem | null>(null);
   if (!items.length) {
+    if (!empty) return null;
     return (
       <EmptyState
         icon={SunIcon}
-        title="No numbers for today yet"
-        description="The day's numbers, such as takings and what needs you, show here as soon as there is one you can see."
+        title={t("today.noNumbers")}
+        description={t("today.noNumbersHelp")}
         className="py-8"
       />
     );
   }
   return (
     <>
-      <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="today-items">
+      <ul
+        className={lines ? "grid" : COLUMNS[columns]}
+        data-testid={lines ? "today-lines" : "today-items"}
+      >
         {items.map((item) => (
-          <Tile key={item.key} item={item} onRows={setOpen} />
+          <Tile key={item.key} item={item} onRows={setOpen} line={lines} />
         ))}
       </ul>
       {open && <RowsSheet item={open} onClose={() => setOpen(null)} />}

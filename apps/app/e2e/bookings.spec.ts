@@ -22,6 +22,7 @@ import {
 import {
   choose,
   daytimeZone,
+  myMenu,
   open,
   openPlace,
   openScreen,
@@ -68,7 +69,7 @@ export default defineExtension({
   permissions: { modules: [] },
   objects: {
     pass: {
-      label: "Pass", plural: "Passes", titleField: "name",
+      role: "setup", label: "Pass", plural: "Passes", titleField: "name",
       fields: {
         name: { type: "text", label: "Name" },
         person: { type: "relation", label: "Person", to: "person", required: true },
@@ -119,6 +120,43 @@ async function oneOff(
     },
   });
   return { id: klass.id, name, startsAt };
+}
+
+/** The place and tab that hold the screen at `route` for the person signed in on `page`. */
+async function screenAt(page: Page, route: string): Promise<{ place: string; tab: string }> {
+  const mine = await myMenu(page);
+  for (const place of mine.places) {
+    const tab = place.tabs.find((t) => t.parts.some((x) => x.route.startsWith(route)));
+    if (tab) return { place: place.key, tab: tab.label };
+  }
+  throw new Error(`no place holds ${route}`);
+}
+
+/** The day `instant` is on where this browser is: the screens show their own zone's days. */
+async function localDate(page: Page, instant: string): Promise<string> {
+  const zone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  return new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(instant));
+}
+
+/**
+ * Books someone new into `klass` on "Book someone in" (stage 86 step 2): type the name, "Someone
+ * new" opens the name fields with it, the day, then a tap on the class books them at once.
+ */
+async function bookWalkIn(page: Page, klass: { name: string; startsAt: string }, given: string) {
+  const desk = page.getByRole("region", { name: "Book someone in" });
+  await desk.getByLabel("Who are you booking in?").fill(given);
+  await desk
+    .getByRole("list", { name: "On file" })
+    .getByRole("button", { name: /Someone new/ })
+    .click();
+  await expect(desk.getByLabel("First name")).toHaveValue(given);
+  // Someone new holds nothing to book with: paid at the desk, by itself.
+  await expect(desk.getByLabel(/Paid at the desk/)).toBeChecked();
+  await desk.getByLabel("Day").fill(await localDate(page, klass.startsAt));
+  await desk.getByRole("button", { name: new RegExp(klass.name) }).click();
+  await expect(page.getByText(`${given} is booked into ${klass.name}`)).toBeVisible();
+  // The screen is ready for the next name.
+  await expect(desk.getByLabel("Who are you booking in?")).toHaveValue("");
 }
 
 /** A member signed in by the host's code, as a client app signs one in. */
@@ -245,23 +283,10 @@ test("staff book a walk-in into a class only staff book, paid at the desk", asyn
   test.setTimeout(120_000);
   await setUp(page);
   const klass = await oneOff(page, 2 * HOUR, { staffOnly: true });
-  await openScreen(page, "bookings", "Front desk");
-  // The day the class is on, where this browser is: the desk shows its own zone's days.
-  const zone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
-  const date = new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(
-    new Date(klass.startsAt),
-  );
-  await page.getByLabel("Day").fill(date);
-  const desk = page.getByRole("region", { name: "Front desk" });
-  await expect(desk.getByText(klass.name).first()).toBeVisible();
-  await expect(desk.getByText(/booked by staff/).first()).toBeVisible();
-  const form = desk.getByRole("form", { name: "Book someone in" });
-  await choose(form.getByLabel("Class"), new RegExp(klass.name));
+  const desk = await screenAt(page, "/s/bookings/desk");
+  await openScreen(page, desk.place, desk.tab);
   const given = unique("Walk");
-  await form.getByLabel(/Given name/).fill(given);
-  await expect(form.getByLabel(/Paid at the desk/)).toBeChecked();
-  await form.getByRole("button", { name: "Book walk-in" }).click();
-  await expect(form.getByRole("status")).toHaveText("Booked in.");
+  await bookWalkIn(page, klass, given);
   const bookings = await op<{ items: { values: Record<string, unknown> }[] }>(
     page.request,
     "record.list",
@@ -275,20 +300,21 @@ test("staff book a walk-in into a class only staff book, paid at the desk", asyn
     id: klass.id,
   });
   expect(after.values.taken).toBe(1);
-  // The class's Bookings tab leads with its list, for staff who may use it (ADR 1000: the list
-  // screen and the bookings are sections of one tab).
+  // The class's Bookings tab leads with its roll, for staff who may use it (ADR 1000: the roll
+  // and the bookings are sections of one tab).
   await open(page, `/x/bookings.class/${klass.id}`);
   await page.getByRole("tab", { name: "Bookings" }).click();
-  await expect(page.getByRole("region", { name: "Class list" })).toContainText(given);
+  await expect(page.getByRole("region", { name: "Roll" })).toContainText(given);
 });
 
 // Stage 79 step 12 (the owner's decisions of 2026-11-30): a coach (the coach role, nothing else)
 // signs in to the admin's small shell and gets their places from the host (`places.mine`), with
 // nothing in them that refuses them (U3): no record lists, no Programs builder or bank yet. They
-// tick who came on today's class (a second tick is told who was first), book a member into
-// another day's class at the desk, and find that member under Members with the basics: what
+// open the week's timetable and today's class's roll, check a name in and take it back (a second
+// tick is told who was first), book a member into another day's class by name with what they hold
+// beside it, see what is up next on Today, and find that member under Members with the basics: what
 // they hold and their bookings, and no notes (the member is not one they look after).
-test("a coach's day: their places, ticking today's names, booking someone in on another day, and a member's basics", async ({
+test("a coach's hour: the timetable, a class's roll, booking someone in by name, what is up next, and a member's basics", async ({
   page,
   browser,
   baseURL,
@@ -317,6 +343,11 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
   const memberName = (
     await op<{ displayName: string }>(page.request, "person.get", { id: member.id })
   ).displayName;
+  // What the member holds: two classes a week (the fixture pass).
+  await op(page.request, "record.create", {
+    object: "bkfixture.pass",
+    values: { name: "Two a week", person: member.id, uses: 2, per: "week" },
+  });
   // With Bookings and Programs both installed (the global setup), an admin gives one Coach, not
   // one per pack (ADR 0990, UI rule U13), described by every pack's part.
   await open(page, "/settings/users");
@@ -333,19 +364,22 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
     const watch = watchRefusals(coach.page);
     await open(coach.page, "/");
     await expect(coach.page.locator('[data-shell="fixed-role"]')).toBeVisible();
-    // Its menu is the host's places for it, in order, each once.
-    const mine = await op<{
-      places: {
-        key: string;
-        label: string;
-        tabs: { label: string; parts: { route: string }[] }[];
-      }[];
-    }>(coach.page.request, "places.mine", {});
-    const entries = coach.page
-      .getByTestId("places-nav")
-      .locator('[data-testid^="place-nav-"]')
-      .getByRole("link");
-    await expect(entries).toHaveText(mine.places.map((p) => p.label));
+    // Its menu is the host's answer for it (stage 86 Part C): with one slice (the gym's coach),
+    // no links across the top and Today with the slice's places in the sidebar; with more (this
+    // server's CRM, whose added packs bring slices of their own), a link to each.
+    const mine = await myMenu(coach.page);
+    if (mine.slices.length < 2) {
+      await expect(coach.page.getByTestId("slice-links")).toHaveCount(0);
+      const entries = coach.page.getByTestId("places-nav").getByRole("link");
+      await expect(entries).toHaveText([
+        ...(mine.landing ? [mine.landing.label] : []),
+        ...(mine.slices[0]?.places.map((p) => p.label) ?? []),
+      ]);
+    } else {
+      await expect(
+        coach.page.getByTestId("slice-links").locator('[data-testid^="slice-link-"]'),
+      ).not.toHaveCount(0);
+    }
     const routes = mine.places.flatMap((p) => p.tabs.flatMap((t) => t.parts.map((x) => x.route)));
     // No record list (a small shell has none, ADR 0660). Programs holds only what a coach uses,
     // the bank and the builder (ADR 1001).
@@ -365,18 +399,24 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
     await expect(coach.page.getByTestId("open-palette")).toHaveCount(0);
     await expect(coach.page.getByTestId("open-assistant")).toHaveCount(0);
 
-    // Today's class: tick who came.
-    const classList = at("/s/bookings/classList");
-    await openScreen(coach.page, classList.place, classList.tab);
-    await coach.page
-      .getByRole("list", { name: "Today's classes" })
-      .getByRole("button", { name: new RegExp(klass.name) })
-      .click();
-    const list = coach.page.getByRole("region", { name: "Class list" });
-    await expect(list.getByText(`${name} · Booked`)).toBeVisible();
-    await list.getByRole("button", { name: `Tick ${name}` }).click();
-    await expect(list.getByRole("status")).toHaveText("Ticked: they came.");
-    await expect(list.getByRole("button", { name: `Untick ${name}` })).toBeVisible();
+    // The timetable: the week, opening on today, the class a block with how full it is.
+    const timetable = at("/s/bookings/timetable");
+    await openScreen(coach.page, timetable.place, timetable.tab);
+    const week = coach.page.getByRole("region", { name: "Timetable" });
+    const blockOf = week
+      .locator('[data-slot="week-calendar-grid"]')
+      .getByRole("button", { name: new RegExp(klass.name) });
+    await expect(blockOf).toHaveAccessibleName(/1 of 6 booked/);
+    await expect(blockOf).toContainText("1 / 6");
+    // Its roll opens beside the week: one tap checks a name in, the same tap takes it back.
+    await blockOf.click();
+    const sheet = coach.page.getByRole("dialog", { name: new RegExp(klass.name) });
+    const roll = sheet.getByRole("region", { name: "Roll" });
+    await expect(roll.getByText("0 of 1 here")).toBeVisible();
+    await roll.getByRole("checkbox", { name: `Check in ${name}` }).click();
+    const ticked = roll.getByRole("checkbox", { name: `${name} is here. Press to undo.` });
+    await expect(ticked).toBeChecked();
+    await expect(roll.getByText("1 of 1 here")).toBeVisible();
     // The same name ticked again: once, and the second is told who was first.
     const again = await op<{ result: string; message: string }>(
       page.request,
@@ -385,22 +425,34 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
     );
     expect(again.result).toBe("already");
     expect(again.message).toMatch(/^Already ticked as come by /);
+    await ticked.click();
+    await expect(roll.getByRole("checkbox", { name: `Check in ${name}` })).not.toBeChecked();
+    await expect(roll.getByText("0 of 1 here")).toBeVisible();
+    await sheet.getByRole("button", { name: "Close" }).first().click();
+    await expect(sheet).toHaveCount(0);
 
-    // Another day's class: the whole timetable, and booking a member in.
+    // Today's classes: the same class as a row, under what is next.
+    const classList = at("/s/bookings/classList");
+    await openScreen(coach.page, classList.place, classList.tab);
+    await expect(
+      coach.page.getByTestId("today-classes").getByRole("button", { name: new RegExp(klass.name) }),
+    ).toBeVisible();
+
+    // Book someone in, on another day: type the name, see what they hold, tap the class.
     const desk = at("/s/bookings/desk");
     await openScreen(coach.page, desk.place, desk.tab);
-    const date = new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(
-      new Date(later.startsAt),
-    );
-    await coach.page.getByLabel("Day").fill(date);
-    const deskRegion = coach.page.getByRole("region", { name: "Front desk" });
-    await expect(deskRegion.getByText(later.name).first()).toBeVisible();
-    const form = deskRegion.getByRole("form", { name: "Book someone in" });
-    await choose(form.getByLabel("Class"), new RegExp(later.name));
-    await form.getByLabel("Find someone on file").fill(memberName);
-    await form.getByRole("radio", { name: new RegExp(memberName) }).check();
-    await form.getByRole("button", { name: "Book them in" }).click();
-    await expect(form.getByRole("status")).toHaveText("Booked in.");
+    const deskRegion = coach.page.getByRole("region", { name: "Book someone in" });
+    await deskRegion.getByLabel("Who are you booking in?").fill(memberName);
+    const match = deskRegion.locator(`[data-person="${member.id}"]`);
+    await expect(match.locator("[data-holds]")).toHaveText("2 of 2 left this week");
+    await match.getByRole("button").click();
+    // They hold something to book with, so it is not paid at the desk.
+    await expect(deskRegion.getByLabel(/Paid at the desk/)).not.toBeChecked();
+    await deskRegion
+      .getByLabel("Day")
+      .fill(new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(later.startsAt)));
+    await deskRegion.getByRole("button", { name: new RegExp(later.name) }).click();
+    await expect(coach.page.getByText(`${memberName} is booked into ${later.name}`)).toBeVisible();
 
     // Members: find them by name, and their basics: the booking just made, no notes.
     const members = at("/people");
@@ -420,10 +472,19 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
       await expect(coach.page.getByTestId("not-found"), path).toBeVisible();
     }
     // The class's own page (a notice's link) opens the record screen the host lists for it on a
-    // class instead: its Class list, for that class (ADR 0708).
+    // class instead: its roll, for that class (ADR 0708).
     await coach.page.goto(`/x/bookings.class/${klass.id}`);
     await expect(coach.page).toHaveURL(new RegExp(`/s/bookings/classList\\?record=${klass.id}$`));
-    await expect(coach.page.getByRole("region", { name: "Class list" })).toBeVisible();
+    await expect(coach.page.getByRole("region", { name: "Roll" })).toContainText(name);
+    // Today leads with what is up next: the class, whoever takes it (this coach takes none).
+    await open(coach.page, "/");
+    const upNext = coach.page.getByTestId("up-next");
+    await expect(upNext).toBeVisible({ timeout: 30_000 });
+    const mineNext = upNext.getByRole("button", { name: new RegExp(klass.name) });
+    if ((await mineNext.count()) === 0) {
+      await upNext.getByRole("button", { name: /more today/ }).click();
+    }
+    await expect(mineNext).toBeVisible();
     await watch.settled();
     expect(watch.refused).toEqual([]);
   } finally {
@@ -670,19 +731,10 @@ test("an admin gives a coach the desk, and the coach books a walk-in", async ({
 
   // The coach books a walk-in two days ahead on the desk, opened from the admin's navigation.
   const screen = await coach.newPage();
-  await openScreen(screen, "bookings", "Front desk");
-  const zone = await screen.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
-  await screen
-    .getByLabel("Day")
-    .fill(new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(klass.startsAt)));
-  const front = screen.getByRole("region", { name: "Front desk" });
-  await expect(front.getByText(klass.name).first()).toBeVisible();
-  const form = front.getByRole("form", { name: "Book someone in" });
-  await choose(form.getByLabel("Class"), new RegExp(klass.name));
-  await form.getByLabel(/Given name/).fill(unique("Walk"));
-  await expect(form.getByLabel(/Paid at the desk/)).toBeChecked();
-  await form.getByRole("button", { name: "Book walk-in" }).click();
-  await expect(form.getByRole("status")).toHaveText("Booked in.");
+  await open(screen, "/");
+  const front = await screenAt(screen, "/s/bookings/desk");
+  await openScreen(screen, front.place, front.tab);
+  await bookWalkIn(screen, klass, unique("Walk"));
   const bookings = await op<{ items: { id: string; values: Record<string, unknown> }[] }>(
     page.request,
     "record.list",

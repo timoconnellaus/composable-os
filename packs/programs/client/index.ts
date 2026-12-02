@@ -1517,3 +1517,7 @@ const unsavedOf = (log: SessionLog) => unsaved(log.getState());
 
 /** Every hook of this entry, as a client of all its operations gets them. A block takes the ones it calls: `Pick<ProgramsHooks, "useToday">`. */
 export type ProgramsHooks = ReturnType<typeof allProgramsHooks>;
+
+// The pack's words (stage 86 Part H): a block reads them as `translator(messages, { overrides })`
+// (`@composable-os/client`), the app's own words over them from `../../messages/programs.ts`.
+export { default as messages } from "../messages/en.ts";

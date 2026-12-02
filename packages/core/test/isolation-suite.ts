@@ -475,6 +475,7 @@ export function isolationSuite(how: string, call: CallFn): void {
         error: {
           code: "not_found",
           message: `No ${ORDER} with id ${id}`,
+          key: "errors.notFound",
           details: { object: ORDER, id },
         },
       });

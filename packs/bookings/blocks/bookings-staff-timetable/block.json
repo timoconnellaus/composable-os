@@ -1,0 +1,31 @@
+{
+  "name": "bookings-staff-timetable",
+  "pack": "bookings",
+  "skin": "web",
+  "operations": [
+    "x.bookings.day",
+    "x.bookings.roster",
+    "x.bookings.markAttended",
+    "x.bookings.undoAttended",
+    "x.bookings.markNoShow",
+    "x.bookings.markAll",
+    "x.bookings.findPeople",
+    "x.bookings.bookFor",
+    "x.bookings.returnUse",
+    "person.basics"
+  ],
+  "files": ["timetable.tsx", "LICENSE"],
+  "dependsOn": [
+    "bookings-class-list",
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-skeleton",
+    "ui-week-calendar",
+    "ui-work-row"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-bookings": "*"
+  }
+}

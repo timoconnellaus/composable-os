@@ -30,6 +30,7 @@ export default defineExtension({
   permissions: { read: ["organisation"], modules: ["ops"] },
   objects: {
     project: {
+      role: "setup",
       label: "Project",
       plural: "Projects",
       icon: "folder-kanban",

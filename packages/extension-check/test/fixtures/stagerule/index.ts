@@ -11,6 +11,7 @@ export default defineExtension({
     step: {
       label: "Step",
       plural: "Steps",
+      role: "setup",
       titleField: "name",
       navigation: "settings",
       fields: {
@@ -31,6 +32,7 @@ export default defineExtension({
     application: {
       label: "Application",
       plural: "Applications",
+      role: "setup",
       titleField: "name",
       fields: {
         name: { type: "text", label: "Name", required: true },

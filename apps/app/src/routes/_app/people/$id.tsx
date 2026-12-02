@@ -39,6 +39,7 @@ import { ExtensionFieldsCards } from "#/components/fields/fields-card";
 import { useInboxAccess } from "#/components/inbox/access";
 import { PersonConversations } from "#/components/inbox/person-conversations";
 import { useEnrichAction } from "#/components/integrations/enrich-action";
+import { MadeHereButtons } from "#/components/lists/made-here";
 import { useMergeAction } from "#/components/merge/merge-action";
 import { CoachPersonBasics } from "#/components/people/coach-members";
 import { CustomerAccountCard } from "#/components/people/customer-account-card";
@@ -72,14 +73,21 @@ import {
 } from "#/components/record/record-tabs";
 import { ActivityComposer, Timeline, TimelineFilter } from "#/components/record/timeline";
 import { PersonSubscriptionsCard } from "#/components/subscriptions/person-subscriptions-card";
+import { focusParam, useFocusRecord } from "#/lib/focus-record";
 import { formatDate } from "#/lib/format";
 import { callOp, OperationCallError } from "#/lib/operations";
 import { errorMessage, opKey, useOp, useOpMutation } from "#/lib/query";
 
 export const Route = createFileRoute("/_app/people/$id")({
-  // A tab key (`payments`), or a value from before named tabs, which opens the tab holding it.
-  validateSearch: (search: Record<string, unknown>): { tab?: string } =>
-    isRecordTabValue(search.tab) ? { tab: search.tab } : {},
+  // A tab key (`payments`), or a value from before named tabs, which opens the tab holding it;
+  // and the record a search hit opened it at (`focus`, a membership on its holder: scrolled to).
+  validateSearch: (search: Record<string, unknown>): { tab?: string; focus?: string } => {
+    const focus = focusParam(search.focus);
+    return {
+      ...(isRecordTabValue(search.tab) ? { tab: search.tab } : {}),
+      ...(focus ? { focus } : {}),
+    };
+  },
   // Intent preloading: hovering a link to this record warms the record and its timeline.
   loader: ({ context, params }) => {
     // A coach reads a person's basics only (stage 79 step 12).
@@ -103,9 +111,10 @@ function PersonRoute() {
 
 function PersonPage() {
   const { id } = Route.useParams();
-  const { tab } = Route.useSearch();
+  const { tab, focus } = Route.useSearch();
   const navigate = useNavigate({ from: "/people/$id" });
   const person = useOp("person.get", { id, includeDeleted: true });
+  useFocusRecord(focus, Boolean(person.data));
 
   if (person.isPending) return <RecordLayoutSkeleton />;
   if (person.isError) {
@@ -277,6 +286,8 @@ function PersonRecord({
         subtitle={subtitle || person.emails.find((e) => e.primary)?.email}
         actions={
           <>
+            {/* A log made by hand on a person ("Give a course"; stage 86 Part A). */}
+            {!deleted && <MadeHereButtons object="person" id={person.id} />}
             {!deleted && <ManualAutomationButtons object="person" id={person.id} />}
             <AskAiButton record={{ object: "person", id: person.id, label: person.displayName }} />
             {addTask && (

@@ -18,12 +18,14 @@ const extension = defineExtension({
     thing: {
       label: "Thing",
       plural: "Things",
+      role: "setup",
       titleField: "name",
       fields: { name: { type: "text", label: "Name", required: true } },
     },
     note: {
       label: "Note",
       plural: "Notes",
+      role: "setup",
       titleField: "text",
       fields: {
         text: { type: "text", label: "Text" },

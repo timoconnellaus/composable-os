@@ -484,12 +484,19 @@ describe("a visitor's online order, posted (criteria 3, 4, 5, 8)", () => {
     expect(shipment?.values).toMatchObject({ state: "to_pack", kind: "post", option: post });
 
     // The desk account, granted shop:fulfil beside its stockroom role, packs and sends it.
-    const todo = await run<{ shipments: { id: string }[] }>(
-      "x.shop.shipmentsToSend",
-      {},
-      staff(desk),
-    );
+    const todo = await run<{
+      shipments: {
+        id: string;
+        waitingSince: string | null;
+        lines: { name: string; quantity: number }[];
+      }[];
+    }>("x.shop.shipmentsToSend", {}, staff(desk));
     expect(todo.shipments.map((s) => s.id)).toContain(shipment?.id);
+    // Each order to send says what to pack (its goods, never its postage) and since when.
+    const waiting = todo.shipments.find((s) => s.id === shipment?.id);
+    expect(waiting?.lines.map((l) => l.quantity)).toEqual([1]);
+    expect(waiting?.lines[0]?.name).toContain("Large");
+    expect(waiting?.waitingSince).toBeTruthy();
     await run("x.shop.markPacked", { shipmentId: shipment?.id }, staff(desk));
     const sent = await run<{ moved: boolean; shipment: { state: string; tracking: string } }>(
       "x.shop.markSent",

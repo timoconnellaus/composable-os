@@ -1,16 +1,13 @@
-// Signed-in layout: a viewport-high (h-dvh) shell that never scrolls itself. A fixed sidebar (a
-// drawer on phones), a header with search and the user menu, the page, which brings its own
-// fixed header and single scroll region (PageLayout), and the assistant docked on the right when
-// open (a sheet on phones). It sits outside the page, so it stays put across page changes. Plus
+// Signed-in layout: a viewport-high (h-dvh) shell that never scrolls itself. The top bar (the
+// business's name, Today, the slice links with their dots, search, Ask AI and the account menu;
+// stage 86 Part C), the open slice's menu as a sidebar under it (a drawer on phones, with the
+// links in a scrolling row under the bar), the page, which brings its own fixed header and single
+// scroll region (PageLayout), and the assistant docked on the right when open (a sheet on
+// phones). It sits outside the page, so it stays put across page changes. Plus
 // the app-wide command palette, shortcut sheet and create dialogs.
 import { Button } from "@composable-os/ui/components/button";
 import { Kbd } from "@composable-os/ui/components/kbd";
-import {
-  SidebarInset,
-  SidebarProvider,
-  SidebarTrigger,
-} from "@composable-os/ui/components/sidebar";
-import { cn } from "@composable-os/ui/lib/utils";
+import { SidebarInset, SidebarProvider } from "@composable-os/ui/components/sidebar";
 import {
   createFileRoute,
   Link,
@@ -29,16 +26,17 @@ import {
   useAppCommandsState,
 } from "../components/app-commands.tsx";
 import { AppSidebar } from "../components/app-sidebar.tsx";
+import { usePendingCount } from "../components/approvals/hooks.ts";
 import { AssistantPanel } from "../components/assistant/assistant-panel.tsx";
 import {
   AssistantProvider,
   PANEL_ID,
   useAssistant,
 } from "../components/assistant/assistant-provider.tsx";
-import { SHELL_HEADER_HEIGHT } from "../components/assistant/dock-state.ts";
 import { ThreadProvider, useThreadUnread } from "../components/assistant/thread-provider.tsx";
 import { VoiceProvider } from "../components/assistant/voice.tsx";
 import { CommandPalette } from "../components/command-palette.tsx";
+import { PhoneSliceLinks, TopBar, useTopLinks } from "../components/frame/top-bar.tsx";
 import { NotFoundPage } from "../components/not-found.tsx";
 import { NotificationBell } from "../components/notifications/notification-bell.tsx";
 import { CreateOrganisationDialog } from "../components/organisations/create-organisation-dialog.tsx";
@@ -51,6 +49,7 @@ import { CreateTaskDialog } from "../components/tasks/create-task-dialog.tsx";
 import { UserMenu } from "../components/user-menu.tsx";
 import { formatDateTime } from "../lib/format.ts";
 import { useHotkey } from "../lib/hotkeys.ts";
+import { useMessages } from "../lib/messages.ts";
 import { callOp } from "../lib/operations.ts";
 import { splitRoute } from "../lib/places.ts";
 import { getSession } from "../server/session.public.ts";
@@ -72,14 +71,18 @@ async function recordScreenFor(pathname: string): Promise<string | null> {
 }
 
 /**
- * Whether a fixed-role account's places (`places.mine`) open `pathname`: a tab's own route, or a
- * person's page under Members when Members is theirs (a coach's basics, stage 79 step 12).
+ * Whether a fixed-role account's places (`places.mine`) open `pathname`: a tab's own route, the
+ * home of one of its slices (stage 86 Part D), or a person's page under Members when Members is
+ * theirs (a coach's basics, stage 79 step 12).
  */
 async function placesOpen(pathname: string): Promise<boolean> {
   const mine = await callOp("places.mine", {}).catch(() => null);
-  const routes = (mine?.places ?? []).flatMap((p) =>
-    p.tabs.flatMap((t) => t.parts.map((part) => splitRoute(part.route).path)),
-  );
+  const routes = [
+    ...(mine?.places ?? []).flatMap((p) =>
+      p.tabs.flatMap((t) => t.parts.map((part) => splitRoute(part.route).path)),
+    ),
+    ...(mine?.slices ?? []).map((s) => s.home.route),
+  ];
   const path = pathname.replace(/\/$/, "") || "/";
   if (routes.includes(path)) return true;
   return routes.includes("/people") && /^\/people\/[A-Za-z0-9_-]{1,64}$/.test(path);
@@ -142,6 +145,13 @@ function AppLayout() {
 
 function FullLayout() {
   const { user } = Route.useRouteContext();
+  const t = useMessages("app");
+  const pending = usePendingCount();
+  const links = useTopLinks(
+    pending
+      ? { count: pending, label: t("frame.approvalsWaiting", { count: pending }) }
+      : undefined,
+  );
   useFocusOnNavigate();
   const pagePoint = usePagePoint();
   return (
@@ -153,27 +163,34 @@ function FullLayout() {
               href="#main"
               className="sr-only z-50 rounded-md bg-background px-3 py-2 text-sm shadow focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
             >
-              Skip to content
+              {t("frame.skip")}
             </a>
-            <SidebarProvider className="h-dvh overflow-hidden">
-              <AppSidebar />
-              <SidebarInset className="min-h-0 min-w-0 overflow-hidden pr-[env(safe-area-inset-right)]">
-                <SupportBanner />
-                <AppHeader />
-                <div
-                  className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto [view-transition-name:page]"
-                  id="main"
-                  tabIndex={-1}
-                  {...pagePoint}
-                >
-                  {/* A place's tabs, over the page of each (stage 79 step 6); the page fills
-                      the rest, as it filled the whole before. */}
-                  <PlaceTabs />
-                  <div className="min-h-0 min-w-0 flex-1">
-                    <Outlet />
-                  </div>
+            <SidebarProvider className="h-dvh min-h-0 overflow-hidden">
+              {/* The top bar over the sidebar and the page (stage 86 Part C); the assistant docks
+                  beside both, its header level with the bar. */}
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                <TopBar links={links} end={<HeaderEnd />} />
+                <PhoneSliceLinks links={links} />
+                <div className="flex min-h-0 min-w-0 flex-1">
+                  <AppSidebar className="md:top-14 md:h-[calc(100svh-3.5rem)]" />
+                  <SidebarInset className="min-h-0 min-w-0 overflow-hidden pr-[env(safe-area-inset-right)]">
+                    <SupportBanner />
+                    <div
+                      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto [view-transition-name:page]"
+                      id="main"
+                      tabIndex={-1}
+                      {...pagePoint}
+                    >
+                      {/* A place's tabs, over the page of each (stage 79 step 6); the page fills
+                          the rest, as it filled the whole before. */}
+                      <PlaceTabs />
+                      <div className="min-h-0 min-w-0 flex-1">
+                        <Outlet />
+                      </div>
+                    </div>
+                  </SidebarInset>
                 </div>
-              </SidebarInset>
+              </div>
               <AssistantPanel canApprove={user.role !== "viewer"} />
             </SidebarProvider>
             <AppOverlays />
@@ -206,6 +223,7 @@ function useFocusOnNavigate() {
 
 /** Opens and closes the assistant panel (Cmd-J). */
 function AssistantButton() {
+  const t = useMessages("app");
   const assistant = useAssistant();
   const { unread } = useThreadUnread();
   return (
@@ -214,15 +232,15 @@ function AssistantButton() {
       size="sm"
       className="relative"
       onClick={() => assistant.toggle()}
-      aria-label={unread ? `Ask AI, ${unread} unread` : "Ask AI"}
+      aria-label={unread ? t("frame.askAiUnread", { count: unread }) : t("frame.askAi")}
       aria-expanded={assistant.open}
       aria-controls={assistant.open ? PANEL_ID : undefined}
       aria-keyshortcuts="Meta+J Control+J"
       data-testid="open-assistant"
     >
       <SparklesIcon />
-      <span className="hidden @lg:inline">Ask AI</span>
-      <Kbd className="hidden @lg:inline-flex">⌘J</Kbd>
+      <span className="hidden @lg:inline">{t("frame.askAi")}</span>
+      <Kbd className="hidden @lg:inline-flex">{t("frame.askAiKeys")}</Kbd>
       {unread > 0 && (
         <span
           className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-primary px-1 text-[10px] leading-none font-medium text-primary-foreground tabular-nums"
@@ -239,6 +257,7 @@ function AssistantButton() {
 /** Shown on every page while the signed-in user is a support user (ADR 0212). */
 function SupportBanner() {
   const { support } = Route.useRouteContext();
+  const t = useMessages("app");
   if (!support) return null;
   return (
     <div
@@ -247,11 +266,10 @@ function SupportBanner() {
       className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 bg-amber-500 px-4 py-1.5 text-sm font-medium text-amber-950"
     >
       <span>
-        Support session ({support.staffEmail}) — access expires at{" "}
-        {formatDateTime(support.expiresAt)}
+        {t("frame.support", { email: support.staffEmail, at: formatDateTime(support.expiresAt) })}
       </span>
       <a href="/support/exit" className="underline underline-offset-2">
-        End session
+        {t("frame.endSupport")}
       </a>
     </div>
   );
@@ -263,48 +281,42 @@ function SupportBanner() {
  */
 function BuildLink() {
   const { isAdmin } = Route.useRouteContext();
+  const t = useMessages("app");
   if (!isAdmin) return null;
   return (
     <Button variant="ghost" size="sm" asChild>
-      <Link to="/build" data-testid="open-build">
+      <Link to="/build" data-testid="open-build" aria-label={t("frame.build")}>
         <HammerIcon />
-        <span className="hidden @lg:inline">Build</span>
+        <span className="hidden @lg:inline">{t("frame.build")}</span>
       </Link>
     </Button>
   );
 }
 
-function AppHeader() {
+/** The top bar's end in the full shell: search, Ask AI, notices and the account menu. */
+function HeaderEnd() {
   const { principal, signOutUrl } = Route.useRouteContext();
   const { openPalette } = useAppCommands();
+  const t = useMessages("app");
   return (
-    // A size container: the header's own width (narrower beside the docked assistant), not the
-    // viewport's, decides what fits.
-    <header
-      className={cn(
-        "@container z-10 flex shrink-0 items-center gap-2 border-b bg-background px-4 pt-[env(safe-area-inset-top)]",
-        SHELL_HEADER_HEIGHT,
-      )}
-      data-testid="app-header"
-    >
-      <SidebarTrigger aria-label="Toggle navigation" />
+    <>
       <Button
         variant="outline"
-        className="h-9 min-w-0 flex-1 justify-start gap-2 px-3 text-muted-foreground @lg:max-w-sm"
+        className="h-9 justify-start gap-2 px-3 text-muted-foreground max-md:size-11 max-md:px-0 md:w-56 lg:w-64"
         onClick={openPalette}
         data-testid="open-palette"
+        aria-label={t("frame.search")}
         aria-keyshortcuts="Meta+K Control+K"
       >
-        <SearchIcon />
-        <span className="truncate">Search or jump to…</span>
-        <Kbd className="ml-auto hidden @lg:inline-flex">⌘K</Kbd>
+        <SearchIcon className="max-md:mx-auto" />
+        <span className="hidden truncate md:inline">{t("frame.searchPlaceholder")}</span>
+        <Kbd className="ml-auto hidden lg:inline-flex">{t("frame.searchKeys")}</Kbd>
       </Button>
-      <div className="hidden flex-1 @lg:block" />
       <BuildLink />
       <AssistantButton />
       <NotificationBell />
       <UserMenu principal={principal} signOutUrl={signOutUrl} />
-    </header>
+    </>
   );
 }
 

@@ -31,7 +31,7 @@ It requires no other pack.
   address in its countries, or `*` for everywhere else), collect (where to collect it), or take it
   now (bought in person). Each has a price, which may be 0, and may be free over an amount.
 - **Shipment** (`shop.shipment`): what a paid post or collect order gives staff to do: to pack,
-  packed, then sent (with a tracking reference) or ready to collect, then collected.
+  packed, then sent (with its courier and tracking number) or ready to collect, then collected.
 - **Supplier**: an Organisation with the Shop's fields: marked a supplier, an account number, an
   email for orders, a lead time in days and notes. Its page's Supplies tab lists the variants it
   is the usual supplier of, and links another one to it ("Link a variant").
@@ -97,8 +97,17 @@ about too. Where they sit is the client's preset's (the gym's Shop), each place 
    the basket once it is paid.
 4. **Sell at the gym.** A member, or a visitor as a guest, picks an in-person item on their phone
    and pays with take it now; the stock goes down and nothing is shipped.
-5. **Send and hand over.** Staff list what is left with `shipmentsToSend`, then `markPacked`,
-   `markSent` (with the tracking reference), `markReady` and `markCollected`.
+5. **Send and hand over.** Staff open **Orders to send** (`shop/orders`, the block `shop-orders`).
+   It says how many orders wait and how long the oldest has waited, then lists them oldest first
+   in three groups: to pack, packed, and waiting to be collected. Each row shows the first
+   picture of what was bought, the buyer, the goods with their quantities, post or where to
+   collect, and how long it has waited. The next step is a button on the row: "Mark packed"
+   (taken back with Undo), then "Mark sent" for post or "Ready to collect", then "Collected".
+   Those three cannot be taken back once made, so each is held for five seconds with Undo first.
+   "Mark sent" also opens a sheet for the courier and the tracking number; pressing a row opens
+   the same sheet on the whole order. The tools behind it are `shipmentsToSend` (each shipment
+   with its order's goods, their pictures and when it started waiting), `markPacked`,
+   `undoPacked`, `markSent` (with `courier` and `tracking`), `markReady` and `markCollected`.
 6. **Watch the stock.** `stockLevels` lists every active variant's numbers, lowest first, or only
    the low ones, by category or supplier; the Shop dashboard shows what is low by supplier, what is
    waiting to be packed or collected, and what sold.
@@ -108,13 +117,14 @@ about too. Where they sit is the client's preset's (the gym's Shop), each place 
 Items, variants, delivery options with their seeds, shipments, the supplier fields, the stockroom
 role and the two grantable permissions, the `country` setting, the views (sold online, sold in
 person, stock, to pack and send, ready to collect), the variants tab on an item, shipments in a Person's `payments` tab and supplies in an organisation's `supplies` tab, the
-Shop dashboard, and the tools `stockLevels`, `shipmentsToSend`, `markPacked`, `markSent`,
-`markReady` and `markCollected`. For a business's own website: the public reads `itemsOnSale` and
+Shop dashboard, the tools `stockLevels`, `shipmentsToSend`, `markPacked`, `undoPacked`, `markSent`,
+`markReady` and `markCollected`, and the staff screen Orders to send (`shop-orders`). For a business's own website: the public reads `itemsOnSale` and
 `deliveryOptions`, the shaping function `toItemOnSale`, the hooks (`createShopHooks` in
 `@composable-os/pack-shop/client`) and the web blocks `shop-items`, `shop-item`, `shop-basket` and
 `shop-checkout`.
 
 Not in the code yet: purchase orders, receipts, quick stock-in, counts and write-offs; returns
 recorded by staff and the buyer's emails; the native blocks, the "At the gym" page, my orders and
-the staff screens; the item editor; the import from a spreadsheet; postage by weight; a tax
-setting per item; carriers.
+the other staff screens (the catalogue, stock); the item editor; the import from a spreadsheet; postage by weight; a tax
+setting per item; a list of couriers to pick from (the courier is typed); the buyer's postal
+address on the order to send.

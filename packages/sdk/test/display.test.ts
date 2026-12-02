@@ -9,13 +9,16 @@ import {
   formatClock,
   formatClockValue,
   formatDay,
+  formatDayRange,
   formatDayTime,
   formatMajor,
   formatMinor,
   formatMinuteOfDay,
   formatMinutes,
   formatMonth,
+  minuteOfDayIn,
   sameWallClock,
+  weekdayName,
   weekOf,
 } from "../src/display.ts";
 
@@ -167,5 +170,26 @@ describe("durations", () => {
     expect(formatMinutes(90)).toBe("1 h 30 min");
     expect(formatMinutes(0)).toBe("");
     expect(formatMinutes(null)).toBe("");
+  });
+});
+
+describe("a calendar's days and minutes", () => {
+  it("places a moment at its minute of the day in the zone it is given", () => {
+    expect(minuteOfDayIn("2026-03-02T19:30:00Z", "Australia/Sydney")).toBe(6 * 60 + 30);
+    expect(minuteOfDayIn("2026-03-02T19:30:00Z", "UTC")).toBe(19 * 60 + 30);
+    expect(minuteOfDayIn(null)).toBeNull();
+  });
+
+  it("names a date's weekday", () => {
+    expect(weekdayName("2026-12-03")).toBe("Thu");
+    expect(weekdayName("2026-12-03", { long: true })).toBe("Thursday");
+    expect(weekdayName("")).toBe("");
+  });
+
+  it("writes a week as one run of days", () => {
+    expect(formatDayRange("2026-12-07", "2026-12-13")).toBe("7–13 December 2026");
+    expect(formatDayRange("2026-11-30", "2026-12-06")).toBe("30 Nov – 6 Dec 2026");
+    expect(formatDayRange("2026-12-28", "2027-01-03")).toBe("28 Dec 2026 – 3 Jan 2027");
+    expect(formatDayRange("", "2026-12-06")).toBe("");
   });
 });

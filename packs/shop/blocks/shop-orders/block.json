@@ -1,0 +1,29 @@
+{
+  "name": "shop-orders",
+  "pack": "shop",
+  "skin": "web",
+  "operations": [
+    "x.shop.shipmentsToSend",
+    "x.shop.markPacked",
+    "x.shop.undoPacked",
+    "x.shop.markSent",
+    "x.shop.markReady",
+    "x.shop.markCollected"
+  ],
+  "files": ["orders.tsx", "LICENSE"],
+  "dependsOn": [
+    "ui-button",
+    "ui-empty-state",
+    "ui-field",
+    "ui-input",
+    "ui-item-sheet",
+    "ui-queue",
+    "ui-row-action",
+    "ui-skeleton",
+    "ui-thumbs"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "@composable-os/pack-shop": "*"
+  }
+}

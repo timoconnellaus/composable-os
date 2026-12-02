@@ -14,6 +14,7 @@ function gym(released: string, hostFrom: string[]) {
       visit: {
         label: "Visit",
         plural: "Visits",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name", required: true },

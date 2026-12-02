@@ -1,7 +1,8 @@
 // Settings (stage 79 step 11, ADR 1000 decision 7, U15, U25): three sections, in this order.
-// - Your business: what the business runs on, grouped like the menu. Each group is a place of the
-//   menu (Classes, Members) holding its packs' settings and set-up lists, exactly as `places.mine`
-//   files them; a group opens on its own page (`/settings/business/<place>`).
+// - Your business: what the business runs on, grouped like the menu: General first, then each
+//   slice (Gym, Shop; stage 86 Part B), then the places across the business (People, Payments),
+//   each holding its packs' settings and set-up lists, exactly as `places.mine` files them; a
+//   group opens on its own page (`/settings/business/<slice>`).
 // - People and access: who signs in, their roles, what AI may do without review, devices.
 // - Platform: the machinery, for admins only (U14): Installed features, Automations, Trash, System
 //   status, integrations, AI, storage, updates and the rest. The business's own rules the host
@@ -237,7 +238,11 @@ function YourBusiness() {
   const places = useMyPlaces();
   if (places.isPending) return <Skeleton className="h-24" />;
   const groups = places.data?.settings ?? [];
-  const icons = new Map((places.data?.places ?? []).map((p) => [p.key, p.icon]));
+  // A slice's group shows the slice's icon, a place across its place's (stage 86 Part B).
+  const icons = new Map([
+    ...(places.data?.places ?? []).map((p): [string, string | null] => [p.key, p.icon]),
+    ...(places.data?.slices ?? []).map((s): [string, string | null] => [s.key, s.icon]),
+  ]);
   if (!groups.length) {
     return (
       <EmptyState

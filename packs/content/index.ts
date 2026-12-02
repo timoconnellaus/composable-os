@@ -27,6 +27,7 @@ export default defineExtension({
   },
   objects: {
     post: {
+      role: "library",
       label: "Post",
       plural: "Posts",
       icon: "newspaper",
@@ -115,13 +116,13 @@ export default defineExtension({
       },
     },
     category: {
+      role: "setup",
       label: "Category",
       plural: "Categories",
       icon: "tags",
       titleField: "name",
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New category", fields: ["name"] },
-      navigation: "settings",
       place: { key: "website" },
       fields: {
         name: { type: "text", label: "Name", required: true },

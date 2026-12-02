@@ -16,7 +16,7 @@ What courses are grouped by in the catalogue: handstands, mobility.
 | --- | --- |
 | Plural | Themes |
 | Title field | `name` |
-| Listed in | Settings (a set-up list) |
+| Listed in | the menu, in its suggested place |
 | Suggested place | `courses` |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand), [`public`](/reference/behaviours/#public) |
 
@@ -377,8 +377,7 @@ A student's access to a course or a bundle: bought (granted by a paid order), gi
 | --- | --- |
 | Plural | Enrolments |
 | Title field | `title` |
-| Listed in | the menu, in its suggested place |
-| Suggested place | `courses`, position 17 |
+| Listed in | no menu: reached by links and search |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`agreements`](/reference/behaviours/#agreements), [`customer`](/reference/behaviours/#customer) |
 | Indexes | `holder`; `course`; `bundle`; `order` |
 
@@ -415,8 +414,8 @@ A student's access to a course or a bundle: bought (granted by a paid order), gi
   "byHand": {
     "label": "Give a course",
     "help": "Gives someone a course or a bundle without paying, recorded as given by staff.",
+    "on": "holder",
     "fields": [
-      "holder",
       "course",
       "bundle",
       "until",
@@ -496,8 +495,7 @@ One student's progress on one lesson: started or done, and where a video was lef
 | --- | --- |
 | Plural | Progress |
 | Title field | `lessonKey` |
-| Listed in | Settings (a set-up list) |
-| Suggested place | `courses` |
+| Listed in | no menu: reached by links and search |
 | Behaviours | [`customer`](/reference/behaviours/#customer) |
 | Indexes | `holder, course`; `course, lessonKey` |
 

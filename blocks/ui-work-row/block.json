@@ -1,0 +1,14 @@
+{
+  "name": "ui-work-row",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "work-row.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-utils"
+  ],
+  "packages": {}
+}

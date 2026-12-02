@@ -33,6 +33,6 @@ Native. Today's checklists in the app (ADR 0651): the same as the web's, over th
 
 ### dailychecks-today
 
-Web. Today's checklists (ADR 0651): the checklists done on their own (opening, closing, cleaning) that are due today and that the viewer may do, each with when it is due by and its steps. [The block](/reference/blocks/dailychecks-today/).
+Web. Today's checklists (ADR 0651; rebuilt in stage 86 step 2 as a day's-work screen): the checklists done on their own (opening, closing, cleaning) that are due today and that the viewer may do. [The block](/reference/blocks/dailychecks-today/).
 
-<img class="cos-screen" src="/screens/dailychecks-today.png" alt="dailychecks-today, drawn with dummy data" width="720" height="1412" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/dailychecks-today.png" alt="dailychecks-today, drawn with dummy data" width="720" height="1027" loading="lazy" decoding="async" />

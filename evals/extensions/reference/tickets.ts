@@ -32,6 +32,7 @@ export default defineExtension({
       label: "Ticket",
       plural: "Tickets",
       icon: "ticket",
+      role: "library",
       titleField: "subject",
       fields: {
         subject: { type: "text", label: "Subject", required: true },

@@ -14,6 +14,7 @@ import {
 } from "../notifications/types.ts";
 import { defineOperation } from "../operation.ts";
 import { jsonList } from "../records/common.ts";
+import { extensionMessages, packWords } from "../words.ts";
 
 const S = NOTIFICATION_OPERATION_SCHEMAS;
 
@@ -151,13 +152,21 @@ export const notificationSend = defineOperation({
         { field: "type" },
       );
     }
+    // A pack's words by key (stage 86 Part H): its message file's, in the product's glossary.
+    let title = input.title;
+    let body = input.body ?? null;
+    if (input.key && ctx.extension) {
+      const messages = await extensionMessages(ctx.db, ctx.extension.id);
+      title = (packWords(messages, `${input.key}.title`, input.params) ?? title).slice(0, 200);
+      body = packWords(messages, `${input.key}.body`, input.params)?.slice(0, 2000) ?? body;
+    }
     const plan = await notifyStatements(
       ctx.db,
       {
         to: input.to,
         type,
-        title: input.title,
-        body: input.body ?? null,
+        title,
+        body,
         link: input.link ?? null,
         ...(input.dedupeKey ? { dedupeKey: input.dedupeKey } : {}),
         source: {

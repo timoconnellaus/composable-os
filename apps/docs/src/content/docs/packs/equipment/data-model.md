@@ -143,7 +143,7 @@ A report that something is wrong with an item: what is wrong and how bad. Report
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `equipment`, position 71 |
-| Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
+| Behaviours | [`queue`](/reference/behaviours/#queue), [`act`](/reference/behaviours/#act), [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
 | Indexes | `item, state`; `state, severity` |
 
 ### Fields
@@ -172,6 +172,43 @@ A report that something is wrong with an item: what is wrong and how bad. Report
 
 ```json
 {
+  "queue": {
+    "waiting": [
+      "reported",
+      "acknowledged"
+    ]
+  },
+  "act": {
+    "inPlace": [
+      {
+        "tool": "triage",
+        "with": {
+          "action": "acknowledge"
+        },
+        "label": "Acknowledge",
+        "when": {
+          "state": "reported"
+        }
+      }
+    ],
+    "sheet": {
+      "tool": "triage",
+      "with": {
+        "action": "fixed"
+      },
+      "label": "Fixed",
+      "when": {
+        "state": "acknowledged"
+      },
+      "fields": [
+        "closedWhy"
+      ],
+      "input": {
+        "closedWhy": "why"
+      },
+      "final": true
+    }
+  },
   "unique": [
     {
       "fields": [

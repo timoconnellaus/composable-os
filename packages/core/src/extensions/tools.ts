@@ -8,6 +8,7 @@ import type { Kysely } from "kysely";
 import { z } from "zod";
 import { TOOL_OPERATION_RE } from "../approvals/describe.ts";
 import {
+  type ErrorWords,
   ForbiddenError,
   OperationError,
   RunsOnApprovalError,
@@ -226,14 +227,19 @@ export function toolOperation(
             typeof uses === "string" ? uses : `the extension tool ${manifest.id}.${name}`,
           );
         }
-        throw new OperationError("extension_error", result.error.message, {
-          extension: manifest.id,
-          tool: name,
-          code: result.error.code,
-          runId: result.runId,
-          quarantined: result.quarantined,
-          ...(result.error.details === undefined ? {} : { details: result.error.details }),
-        });
+        throw new OperationError(
+          "extension_error",
+          result.error.message,
+          {
+            extension: manifest.id,
+            tool: name,
+            code: result.error.code,
+            runId: result.runId,
+            quarantined: result.quarantined,
+            ...(result.error.details === undefined ? {} : { details: result.error.details }),
+          },
+          refusalWords(manifest.id, result.error),
+        );
       }
       // What a live read watched, held to the objects' declared live fields (ADR 1030).
       for (const [object, field, value] of result.live?.watched ?? []) {
@@ -253,6 +259,28 @@ export function toolOperation(
   markHostTool(op);
   cache.set(key, op);
   return op;
+}
+
+/**
+ * A tool's refusal's words (stage 86 Part H): the key it gave in its pack's message file, named
+ * on the wire with the pack's id (`bookings.errors.full`) so a screen finds that pack's file, and
+ * its parameters (strings and numbers only).
+ */
+export function refusalWords(
+  extensionId: string,
+  error: { key?: unknown; params?: unknown },
+): ErrorWords | undefined {
+  if (typeof error.key !== "string" || !/^[a-zA-Z][\w.]{0,119}$/.test(error.key)) return undefined;
+  const params: Record<string, string | number> = {};
+  if (error.params && typeof error.params === "object") {
+    for (const [name, value] of Object.entries(error.params as Record<string, unknown>)) {
+      if (typeof value === "string" || typeof value === "number") params[name] = value;
+    }
+  }
+  return {
+    key: `${extensionId}.${error.key}`,
+    ...(Object.keys(params).length ? { params } : {}),
+  };
 }
 
 type Installed = { manifest: ExtensionManifest; source: "shipped" | "runtime" };

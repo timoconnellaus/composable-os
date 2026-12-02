@@ -10,6 +10,7 @@ import type { CoreDatabase } from "@composable-os/db";
 import { host } from "@composable-os/hosts/active";
 import { productName } from "@composable-os/product";
 import type { Kysely } from "kysely";
+import { coreWords } from "../words.ts";
 import type {
   DeliveryOutcome,
   ExternalChannelId,
@@ -98,7 +99,7 @@ export function notificationText(
 ): string {
   const parts = [notification.title];
   if (notification.body) parts.push(notification.body);
-  if (url) parts.push(`Open in ${productName(host)}: ${url}`);
+  if (url) parts.push(coreWords()("notifications.openIn", { product: productName(host), url }));
   return clip(parts.join("\n\n"), TEXT_MAX);
 }
 

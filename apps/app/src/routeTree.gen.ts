@@ -37,6 +37,7 @@ import { Route as AppAutomationsIndexRouteImport } from './routes/_app/automatio
 import { Route as AppAutomationsIdRouteImport } from './routes/_app/automations/$id'
 import { Route as AppDashboardsIndexRouteImport } from './routes/_app/dashboards/index'
 import { Route as AppDashboardsIdRouteImport } from './routes/_app/dashboards/$id'
+import { Route as AppHomeSliceRouteImport } from './routes/_app/home.$slice'
 import { Route as AppInboxIndexRouteImport } from './routes/_app/inbox/index'
 import { Route as AppInboxIdRouteImport } from './routes/_app/inbox/$id'
 import { Route as AppInboxSavedRepliesRouteImport } from './routes/_app/inbox/saved-replies'
@@ -234,6 +235,11 @@ const AppDashboardsIndexRoute = AppDashboardsIndexRouteImport.update({
 const AppDashboardsIdRoute = AppDashboardsIdRouteImport.update({
   id: '/dashboards/$id',
   path: '/dashboards/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppHomeSliceRoute = AppHomeSliceRouteImport.update({
+  id: '/home/$slice',
+  path: '/home/$slice',
   getParentRoute: () => AppRoute,
 } as any)
 const AppInboxIndexRoute = AppInboxIndexRouteImport.update({
@@ -573,6 +579,7 @@ export interface FileRoutesByFullPath {
   '/assistant/cards': typeof AppAssistantCardsRoute
   '/automations/$id': typeof AppAutomationsIdRoute
   '/dashboards/$id': typeof AppDashboardsIdRoute
+  '/home/$slice': typeof AppHomeSliceRoute
   '/inbox/$id': typeof AppInboxIdRoute
   '/inbox/saved-replies': typeof AppInboxSavedRepliesRoute
   '/orders/$id': typeof AppOrdersIdRoute
@@ -661,6 +668,7 @@ export interface FileRoutesByTo {
   '/assistant/cards': typeof AppAssistantCardsRoute
   '/automations/$id': typeof AppAutomationsIdRoute
   '/dashboards/$id': typeof AppDashboardsIdRoute
+  '/home/$slice': typeof AppHomeSliceRoute
   '/inbox/$id': typeof AppInboxIdRoute
   '/inbox/saved-replies': typeof AppInboxSavedRepliesRoute
   '/orders/$id': typeof AppOrdersIdRoute
@@ -751,6 +759,7 @@ export interface FileRoutesById {
   '/_app/assistant_/cards': typeof AppAssistantCardsRoute
   '/_app/automations/$id': typeof AppAutomationsIdRoute
   '/_app/dashboards/$id': typeof AppDashboardsIdRoute
+  '/_app/home/$slice': typeof AppHomeSliceRoute
   '/_app/inbox/$id': typeof AppInboxIdRoute
   '/_app/inbox/saved-replies': typeof AppInboxSavedRepliesRoute
   '/_app/orders/$id': typeof AppOrdersIdRoute
@@ -841,6 +850,7 @@ export interface FileRouteTypes {
     | '/assistant/cards'
     | '/automations/$id'
     | '/dashboards/$id'
+    | '/home/$slice'
     | '/inbox/$id'
     | '/inbox/saved-replies'
     | '/orders/$id'
@@ -929,6 +939,7 @@ export interface FileRouteTypes {
     | '/assistant/cards'
     | '/automations/$id'
     | '/dashboards/$id'
+    | '/home/$slice'
     | '/inbox/$id'
     | '/inbox/saved-replies'
     | '/orders/$id'
@@ -1018,6 +1029,7 @@ export interface FileRouteTypes {
     | '/_app/assistant_/cards'
     | '/_app/automations/$id'
     | '/_app/dashboards/$id'
+    | '/_app/home/$slice'
     | '/_app/inbox/$id'
     | '/_app/inbox/saved-replies'
     | '/_app/orders/$id'
@@ -1296,6 +1308,13 @@ declare module '@tanstack/react-router' {
       path: '/dashboards/$id'
       fullPath: '/dashboards/$id'
       preLoaderRoute: typeof AppDashboardsIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/home/$slice': {
+      id: '/_app/home/$slice'
+      path: '/home/$slice'
+      fullPath: '/home/$slice'
+      preLoaderRoute: typeof AppHomeSliceRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/inbox/': {
@@ -1730,6 +1749,7 @@ interface AppRouteChildren {
   AppAssistantCardsRoute: typeof AppAssistantCardsRoute
   AppAutomationsIdRoute: typeof AppAutomationsIdRoute
   AppDashboardsIdRoute: typeof AppDashboardsIdRoute
+  AppHomeSliceRoute: typeof AppHomeSliceRoute
   AppInboxIdRoute: typeof AppInboxIdRoute
   AppInboxSavedRepliesRoute: typeof AppInboxSavedRepliesRoute
   AppOrdersIdRoute: typeof AppOrdersIdRoute
@@ -1800,6 +1820,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppAssistantCardsRoute: AppAssistantCardsRoute,
   AppAutomationsIdRoute: AppAutomationsIdRoute,
   AppDashboardsIdRoute: AppDashboardsIdRoute,
+  AppHomeSliceRoute: AppHomeSliceRoute,
   AppInboxIdRoute: AppInboxIdRoute,
   AppInboxSavedRepliesRoute: AppInboxSavedRepliesRoute,
   AppOrdersIdRoute: AppOrdersIdRoute,

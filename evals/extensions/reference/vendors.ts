@@ -11,6 +11,7 @@ export default defineExtension({
       label: "Vendor",
       plural: "Vendors",
       icon: "truck",
+      role: "library",
       titleField: "name",
       fields: {
         name: { type: "text", label: "Name", required: true },

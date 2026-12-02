@@ -25,12 +25,14 @@ function shop(sellable: Partial<SellableManifest> | undefined, objects: Objects 
       event: {
         label: "Event",
         plural: "Events",
+        role: "setup",
         titleField: "name",
         fields: { name: { type: "text", label: "Name", required: true } },
       },
       kind: {
         label: "Ticket type",
         plural: "Ticket types",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name", required: true },
@@ -49,6 +51,7 @@ function shop(sellable: Partial<SellableManifest> | undefined, objects: Objects 
       ticket: {
         label: "Ticket",
         plural: "Tickets",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name", required: true },

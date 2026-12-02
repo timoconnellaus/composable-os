@@ -126,8 +126,10 @@ const CORE_LISTS: Record<string, [string, Record<string, unknown>, string]> = {
 };
 /** What a pack screen shows, by the list of records behind it. */
 const SCREEN_LISTS: Record<string, string> = {
+  "bookings/timetable": "bookings.class",
   "bookings/classList": "bookings.class",
   "bookings/desk": "bookings.class",
+  "shop/orders": "shop.shipment",
   "programs/bank": "programs.exercise",
   "programs/builder": "programs.program",
   "rostering/roster": "rostering.shift",
@@ -180,13 +182,18 @@ async function emptyParts(): Promise<string[]> {
   return empty;
 }
 
-/** The tabs the demo leaves empty, as its result says (the paid parts and the inbox). */
 /**
- * The tabs the demo leaves empty, as its result says: only what comes from email the business
- * receives. Its paid parts (memberships, orders, tickets, shipments, recurring payments) are
+ * The tabs the demo leaves empty, as its result says: what comes from email the business
+ * receives, and Online's course plans (stage 86: a sold object's list in its slice; the demo
+ * sells none). Its paid parts (memberships, orders, tickets, shipments, recurring payments) are
  * paid through the pretend provider, which this client gets when it has no payments connection.
  */
-const EMPTY_BY_DESIGN = ["members / To review / suggestedContacts", "inbox / Inbox / inbox"];
+const EMPTY_BY_DESIGN = [
+  "people / To review / suggestedContacts",
+  // Online's course plans (stage 86: a sold object's list in its slice): the demo sells none.
+  "courses / Course plans / courses.plan",
+  "inbox / Inbox / inbox",
+];
 
 const count = async (sql: string) =>
   Number((await env.DB.prepare(sql).first<{ n: number }>())?.n ?? 0);
@@ -396,7 +403,7 @@ describe("a carried clock from extension code", () => {
       source(
         "stampers",
         `label: "Stampers (fixture)",
-  objects: { note: { label: "Note", plural: "Notes", titleField: "name", fields: { name: { type: "text", label: "Name" } } } },
+  objects: { note: { role: "setup", label: "Note", plural: "Notes", titleField: "name", fields: { name: { type: "text", label: "Name" } } } },
   permissions: { write: ["stampers.note"], modules: ["ops"] },
   tools: {
     stamp: defineTool({

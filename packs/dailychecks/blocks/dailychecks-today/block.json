@@ -2,15 +2,20 @@
   "name": "dailychecks-today",
   "pack": "dailychecks",
   "skin": "web",
-  "operations": [
-    "x.dailychecks.today",
-    "x.dailychecks.day",
-    "x.dailychecks.tick",
-    "x.dailychecks.done"
-  ],
+  "operations": ["x.dailychecks.today", "x.dailychecks.tick", "x.dailychecks.done"],
   "files": ["today.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-select", "ui-input", "ui-hooks", "ui-field", "ui-empty-state"],
+  "dependsOn": [
+    "ui-button",
+    "ui-card",
+    "ui-input",
+    "ui-hooks",
+    "ui-field",
+    "ui-empty-state",
+    "ui-tick",
+    "ui-work-row"
+  ],
   "packages": {
+    "@composable-os/client": "*",
     "@composable-os/pack-dailychecks": "*"
   }
 }

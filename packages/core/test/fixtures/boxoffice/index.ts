@@ -25,6 +25,7 @@ export default defineExtension({
       label: "Event",
       plural: "Events",
       icon: "calendar",
+      role: "setup",
       titleField: "name",
       fields: {
         name: { type: "text", label: "Name", required: true },
@@ -37,6 +38,7 @@ export default defineExtension({
       label: "Ticket type",
       plural: "Ticket types",
       icon: "ticket",
+      role: "setup",
       titleField: "name",
       fields: {
         name: { type: "text", label: "Name", required: true },
@@ -76,6 +78,7 @@ export default defineExtension({
       label: "Ticket",
       plural: "Tickets",
       icon: "ticket-check",
+      role: "setup",
       titleField: "name",
       fields: {
         name: { type: "text", label: "Name", required: true },

@@ -443,10 +443,14 @@ async function loadExtensionCaller(db: CrmDb, userId: string): Promise<Extension
 
 /** What an account with a pack role is told when the role does not allow a call. */
 function packRoleRefusal(role: HeldPackRole, op: AnyOperation): ForbiddenError {
-  return new ForbiddenError(`The ${role.label} role cannot ${op.name}`, {
-    packRole: role.name,
-    ...(op.packPermissions ? { permission: op.packPermissions.join(" or ") } : {}),
-  });
+  return new ForbiddenError(
+    `The ${role.label} role cannot ${op.name}`,
+    {
+      packRole: role.name,
+      ...(op.packPermissions ? { permission: op.packPermissions.join(" or ") } : {}),
+    },
+    { key: "errors.forbidden" },
+  );
 }
 
 /** The object an operation reads or writes, for extension permission checks. */
@@ -957,7 +961,11 @@ async function invokeOnce<O extends AnyOperation>(
     throw error;
   }
   if (!parsed.success) {
-    throw new ValidationError(`Invalid input for ${op.name}`, { issues: parsed.error.issues });
+    throw new ValidationError(
+      `Invalid input for ${op.name}`,
+      { issues: parsed.error.issues },
+      { key: "errors.invalidInput" },
+    );
   }
   // Relative filter values ({ $relative: "me" }, "startOfMonth", …) resolve per call (ADR 0103).
   const input: unknown = resolveInputFilter(op.name, parsed.data, ctx.user.id, now);
@@ -1098,10 +1106,11 @@ async function invokeOnce<O extends AnyOperation>(
               restricted: true,
             },
           )
-        : new ForbiddenError(`Your role (${ctx.user.role}) cannot ${op.name}`, {
-            role: ctx.user.role,
-            permission: op.permission,
-          });
+        : new ForbiddenError(
+            `Your role (${ctx.user.role}) cannot ${op.name}`,
+            { role: ctx.user.role, permission: op.permission },
+            { key: "errors.forbidden" },
+          );
     await auditAlone({ ...base, gate: decision, outcome: "forbidden", error });
     throw error;
   }
@@ -2660,7 +2669,11 @@ async function invokeOutside<O extends AnyOperation>(
   }
   const parsed = op.input.safeParse(rawInput);
   if (!parsed.success) {
-    throw new ValidationError(`Invalid input for ${op.name}`, { issues: parsed.error.issues });
+    throw new ValidationError(
+      `Invalid input for ${op.name}`,
+      { issues: parsed.error.issues },
+      { key: "errors.invalidInput" },
+    );
   }
   if (ctx.tool && tool) {
     // And only within the extension's own declared permissions, as for any of its calls.

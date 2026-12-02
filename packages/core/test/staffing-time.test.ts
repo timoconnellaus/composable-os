@@ -23,12 +23,14 @@ const objects = {
   kind: {
     label: "Kind",
     plural: "Kinds",
+    role: "setup",
     titleField: "name",
     fields: { name: { type: "text", label: "Name", required: true } },
   },
   duty: {
     label: "Duty shift",
     plural: "Duty shifts",
+    role: "setup",
     titleField: "name",
     fields: {
       name: { type: "text", label: "Name" },
@@ -61,6 +63,7 @@ const objects = {
   job: {
     label: "Job",
     plural: "Jobs",
+    role: "setup",
     titleField: "name",
     fields: {
       name: { type: "text", label: "Name", required: true },
@@ -87,6 +90,7 @@ const objects = {
   note: {
     label: "Note",
     plural: "Notes",
+    role: "setup",
     titleField: "name",
     fields: { name: { type: "text", label: "Name" } },
   },

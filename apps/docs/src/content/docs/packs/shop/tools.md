@@ -50,7 +50,7 @@ The stock of the shop's active variants: on hand, held by orders being paid for,
 
 ### shipmentsToSend
 
-What paid online orders have left to do: shipments to pack, packed ones to send or have ready, and those waiting to be collected, oldest first, with the buyer's name, the kind (post or collect), where to collect and the tracking reference. Read-only.
+What paid online orders have left to do: shipments to pack, packed ones to send or have ready, and those waiting to be collected, oldest first, with the buyer's name, the kind (post or collect), where to collect, the courier and tracking reference, when each started waiting, and the goods in its order to pack (name, quantity and the item's picture). Read-only.
 
 |  |  |
 | --- | --- |
@@ -74,11 +74,19 @@ What paid online orders have left to do: shipments to pack, packed ones to send 
 | `shipments[].orderId` | string or null | yes |   |   |
 | `shipments[].kind` | string or null | yes |   | post or collect |
 | `shipments[].state` | string or null | yes |   |   |
+| `shipments[].courier` | string or null | yes |   | Who carries it, once sent |
 | `shipments[].tracking` | string or null | yes |   |   |
 | `shipments[].collectAt` | string or null | yes |   |   |
 | `shipments[].buyerId` | string or null | yes |   |   |
 | `shipments[].buyer` | string or null | yes |   | The buyer's name, if they are a Person |
 | `shipments[].createdAt` | string or null | yes |   |   |
+| `shipments[].waitingSince` | string or null | yes |   | When it started waiting: when the order was paid and the shipment made |
+| `shipments[].lines` | array of object | yes |   | The goods in its order, to pack: empty when the order cannot be read |
+| `shipments[].lines[].name` | string | yes |   | What was bought, as the order line reads |
+| `shipments[].lines[].quantity` | number | yes |   |   |
+| `shipments[].lines[].picture` | object or null | yes |   | The item's first picture (the media library's id), if it has one |
+| `shipments[].lines[].picture.media` | string | yes |   |   |
+| `shipments[].lines[].picture.alt` | string | yes |   |   |
 
 ### markPacked
 
@@ -109,15 +117,65 @@ Mark a shipment packed: its goods are boxed and waiting to be sent or collected.
 | `shipment.orderId` | string or null | yes |   |   |
 | `shipment.kind` | string or null | yes |   | post or collect |
 | `shipment.state` | string or null | yes |   |   |
+| `shipment.courier` | string or null | yes |   | Who carries it, once sent |
 | `shipment.tracking` | string or null | yes |   |   |
 | `shipment.collectAt` | string or null | yes |   |   |
 | `shipment.buyerId` | string or null | yes |   |   |
 | `shipment.buyer` | string or null | yes |   | The buyer's name, if they are a Person |
 | `shipment.createdAt` | string or null | yes |   |   |
+| `shipment.waitingSince` | string or null | yes |   | When it started waiting: when the order was paid and the shipment made |
+| `shipment.lines` | array of object | yes |   | The goods in its order, to pack: empty when the order cannot be read |
+| `shipment.lines[].name` | string | yes |   | What was bought, as the order line reads |
+| `shipment.lines[].quantity` | number | yes |   |   |
+| `shipment.lines[].picture` | object or null | yes |   | The item's first picture (the media library's id), if it has one |
+| `shipment.lines[].picture.media` | string | yes |   |   |
+| `shipment.lines[].picture.alt` | string | yes |   |   |
+
+### undoPacked
+
+Take back 'packed' on a shipment marked packed by mistake: it is to pack again. Only a packed shipment; one already sent, ready or collected is not changed, and the answer says what it is now.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `shop:fulfil` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `shipmentId` | string | yes | min length 1, max length 64 | The shipment's id |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `moved` | boolean | yes |   |   |
+| `message` | string | yes |   |   |
+| `shipment` | object | yes |   |   |
+| `shipment.id` | string | yes |   |   |
+| `shipment.name` | string or null | yes |   |   |
+| `shipment.orderId` | string or null | yes |   |   |
+| `shipment.kind` | string or null | yes |   | post or collect |
+| `shipment.state` | string or null | yes |   |   |
+| `shipment.courier` | string or null | yes |   | Who carries it, once sent |
+| `shipment.tracking` | string or null | yes |   |   |
+| `shipment.collectAt` | string or null | yes |   |   |
+| `shipment.buyerId` | string or null | yes |   |   |
+| `shipment.buyer` | string or null | yes |   | The buyer's name, if they are a Person |
+| `shipment.createdAt` | string or null | yes |   |   |
+| `shipment.waitingSince` | string or null | yes |   | When it started waiting: when the order was paid and the shipment made |
+| `shipment.lines` | array of object | yes |   | The goods in its order, to pack: empty when the order cannot be read |
+| `shipment.lines[].name` | string | yes |   | What was bought, as the order line reads |
+| `shipment.lines[].quantity` | number | yes |   |   |
+| `shipment.lines[].picture` | object or null | yes |   | The item's first picture (the media library's id), if it has one |
+| `shipment.lines[].picture.media` | string | yes |   |   |
+| `shipment.lines[].picture.alt` | string | yes |   |   |
 
 ### markSent
 
-Mark a posted shipment sent, with the carrier's tracking reference if there is one. It cannot be undone. The buyer sees the state and the reference on their own shipments.
+Mark a posted shipment sent, with the courier and the tracking reference if there are any. It cannot be undone. The buyer sees the state, the courier and the reference on their own shipments.
 
 |  |  |
 | --- | --- |
@@ -131,6 +189,7 @@ Mark a posted shipment sent, with the carrier's tracking reference if there is o
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `shipmentId` | string | yes | min length 1, max length 64 | The shipment's id |
+| `courier` | string |   | max length 80 | Who carries it: Australia Post |
 | `tracking` | string |   | max length 200 | The carrier's tracking reference |
 
 #### Output
@@ -145,11 +204,19 @@ Mark a posted shipment sent, with the carrier's tracking reference if there is o
 | `shipment.orderId` | string or null | yes |   |   |
 | `shipment.kind` | string or null | yes |   | post or collect |
 | `shipment.state` | string or null | yes |   |   |
+| `shipment.courier` | string or null | yes |   | Who carries it, once sent |
 | `shipment.tracking` | string or null | yes |   |   |
 | `shipment.collectAt` | string or null | yes |   |   |
 | `shipment.buyerId` | string or null | yes |   |   |
 | `shipment.buyer` | string or null | yes |   | The buyer's name, if they are a Person |
 | `shipment.createdAt` | string or null | yes |   |   |
+| `shipment.waitingSince` | string or null | yes |   | When it started waiting: when the order was paid and the shipment made |
+| `shipment.lines` | array of object | yes |   | The goods in its order, to pack: empty when the order cannot be read |
+| `shipment.lines[].name` | string | yes |   | What was bought, as the order line reads |
+| `shipment.lines[].quantity` | number | yes |   |   |
+| `shipment.lines[].picture` | object or null | yes |   | The item's first picture (the media library's id), if it has one |
+| `shipment.lines[].picture.media` | string | yes |   |   |
+| `shipment.lines[].picture.alt` | string | yes |   |   |
 
 ### markReady
 
@@ -180,11 +247,19 @@ Mark a shipment to collect as ready: its goods are waiting where the buyer colle
 | `shipment.orderId` | string or null | yes |   |   |
 | `shipment.kind` | string or null | yes |   | post or collect |
 | `shipment.state` | string or null | yes |   |   |
+| `shipment.courier` | string or null | yes |   | Who carries it, once sent |
 | `shipment.tracking` | string or null | yes |   |   |
 | `shipment.collectAt` | string or null | yes |   |   |
 | `shipment.buyerId` | string or null | yes |   |   |
 | `shipment.buyer` | string or null | yes |   | The buyer's name, if they are a Person |
 | `shipment.createdAt` | string or null | yes |   |   |
+| `shipment.waitingSince` | string or null | yes |   | When it started waiting: when the order was paid and the shipment made |
+| `shipment.lines` | array of object | yes |   | The goods in its order, to pack: empty when the order cannot be read |
+| `shipment.lines[].name` | string | yes |   | What was bought, as the order line reads |
+| `shipment.lines[].quantity` | number | yes |   |   |
+| `shipment.lines[].picture` | object or null | yes |   | The item's first picture (the media library's id), if it has one |
+| `shipment.lines[].picture.media` | string | yes |   |   |
+| `shipment.lines[].picture.alt` | string | yes |   |   |
 
 ### markCollected
 
@@ -215,11 +290,19 @@ Mark a ready shipment collected: the buyer has picked it up. It cannot be undone
 | `shipment.orderId` | string or null | yes |   |   |
 | `shipment.kind` | string or null | yes |   | post or collect |
 | `shipment.state` | string or null | yes |   |   |
+| `shipment.courier` | string or null | yes |   | Who carries it, once sent |
 | `shipment.tracking` | string or null | yes |   |   |
 | `shipment.collectAt` | string or null | yes |   |   |
 | `shipment.buyerId` | string or null | yes |   |   |
 | `shipment.buyer` | string or null | yes |   | The buyer's name, if they are a Person |
 | `shipment.createdAt` | string or null | yes |   |   |
+| `shipment.waitingSince` | string or null | yes |   | When it started waiting: when the order was paid and the shipment made |
+| `shipment.lines` | array of object | yes |   | The goods in its order, to pack: empty when the order cannot be read |
+| `shipment.lines[].name` | string | yes |   | What was bought, as the order line reads |
+| `shipment.lines[].quantity` | number | yes |   |   |
+| `shipment.lines[].picture` | object or null | yes |   | The item's first picture (the media library's id), if it has one |
+| `shipment.lines[].picture.media` | string | yes |   |   |
+| `shipment.lines[].picture.alt` | string | yes |   |   |
 
 ### itemsOnSale
 
@@ -320,5 +403,6 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`query.sql`](/reference/operations/query/#querysql)
 - [`public.list`](/reference/operations/public/#publiclist)
 - [`stock.get`](/reference/operations/stock/#stockget)
+- [`order.get`](/reference/operations/order/#orderget)
 
 Host modules it asks for: `ops`.

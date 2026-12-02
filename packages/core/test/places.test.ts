@@ -1,7 +1,9 @@
-// Stage 79 step 5 (ADR 1000): `places.mine`, the caller's menu, with the first client's twelve
-// packs installed and the gym preset. An admin, a member, a coach and a door account each get
-// their places; an uninstalled pack's tabs are absent; an organisation's own extension's list
-// lands where it suggests; and the read is two statements whatever is installed.
+// Stage 79 step 5 (ADR 1000) and stage 86 step 1 (ADR 1080): `places.mine`, the caller's menu,
+// with the first client's twelve packs installed and the gym product. An admin, a member, a coach
+// and a door account each get their slices and places; settings are by slice; an uninstalled
+// pack's tabs are absent and a slice left empty is dropped; an organisation's own extension's list
+// lands where it suggests, or in a new slice; and the read is two statements whatever is
+// installed.
 import { env } from "cloudflare:workers";
 import { createCrmDb } from "@composable-os/db";
 import { gym } from "@composable-os/products";
@@ -114,6 +116,9 @@ const tabsOf = (answer: MyPlaces, key: string) =>
   answer.places.find((p) => p.key === key)?.tabs.map((t) => t.label) ?? [];
 const refs = (answer: MyPlaces) =>
   answer.places.flatMap((p) => p.tabs.flatMap((t) => t.parts.map((part) => part.ref)));
+/** Each slice's name with its places' names. */
+const sliceMenu = (answer: MyPlaces) =>
+  answer.slices.map((s) => [s.label, s.places.map((p) => p.label)]);
 
 let owner: ActingUser;
 
@@ -129,136 +134,197 @@ afterAll(() => {
   setDeployedProduct(null);
 });
 
-describe("places.mine with the gym preset and the first client's twelve packs", () => {
-  it("gives an admin the owner's 14 places in order, each entry once, and no machinery", async () => {
+describe("places.mine with the gym product and the first client's twelve packs", () => {
+  it("gives an admin Today, the seven slices and four places across, each entry once", async () => {
     const answer = await placesOf(await account("admin"));
     expect(answer.preset).toBe("gym");
     expect(answer.role).toBe("admin");
-    expect(labels(answer)).toEqual([
-      "Today",
-      "Classes",
-      "Members",
-      "Programs",
-      "Courses",
-      "Events",
-      "Shop",
-      "Inbox",
-      "Payments",
-      "Team",
-      "Equipment",
-      "Website",
-      "Reports",
-      "Settings",
-    ]);
-    expect(tabsOf(answer, "today")).toEqual([
+    // Stage 86 Part B: Today lands; the slices across the top; People, Payments, Reports and
+    // Settings across every slice.
+    expect(answer.landing?.label).toBe("Today");
+    expect(answer.landing?.tabs.map((t) => t.label)).toEqual([
       "Today",
       "Tasks",
       "Waiting for you",
       "Sign at the desk",
+      "To read",
     ]);
-    expect(tabsOf(answer, "members")).toEqual([
-      "Everyone",
-      "Memberships",
-      "Passes",
-      "To review",
-      "Recent activity",
+    expect(sliceMenu(answer)).toEqual([
+      ["Gym", ["Classes", "Members", "Programs", "Inbox"]],
+      ["Events", ["Events"]],
+      ["Shop", ["Orders", "Catalogue", "Stock"]],
+      ["Online", ["Courses"]],
+      ["Memberships", ["Plans and passes"]],
+      ["Team", ["Roster", "Time off", "Pay", "Procedures"]],
+      ["Website", ["Posts", "Help pages", "Forms", "Answers"]],
     ]);
-    expect(tabsOf(answer, "shop")).toEqual(["To send", "Items", "Stock", "Suppliers"]);
+    expect(answer.across.map((p) => p.label)).toEqual([
+      "People",
+      "Payments",
+      "Reports",
+      "Settings",
+    ]);
+    // The flat places, for callers that read them: Today, the slices' places, then across.
+    expect(labels(answer)).toEqual([
+      "Today",
+      ...answer.slices.flatMap((s) => s.places.map((p) => p.label)),
+      "People",
+      "Payments",
+      "Reports",
+      "Settings",
+    ]);
+    const shop = answer.slices.find((s) => s.key === "shop");
+    expect(shop).toMatchObject({
+      label: "Shop",
+      icon: "shopping-bag",
+      home: { route: "/home/shop", numbers: [], queue: "shop.shipment", screen: null },
+      settingsRoute: "/settings/business/shop",
+    });
+    expect(answer.slices.find((s) => s.key === "gym")?.home.queue).toBe("equipment.fault");
+    expect(tabsOf(answer, "classes")).toEqual([
+      "Timetable",
+      "Today",
+      "Book someone in",
+      "Appointments",
+    ]);
+    expect(tabsOf(answer, "people")).toEqual(["To review", "Recent activity", "Suppliers"]);
     // Today's own tab shows today's checklists in it (step 8).
-    expect(answer.places[0]?.tabs[0]?.parts.map((p) => p.ref)).toEqual([
+    expect(answer.landing?.tabs[0]?.parts.map((p) => p.ref)).toEqual([
       "today",
       "dailychecks/today",
     ]);
     // Routes are today's: links and bookmarks keep working.
-    const shop = answer.places.find((p) => p.key === "shop");
-    expect(shop?.tabs.map((t) => t.parts[0]?.route)).toEqual([
-      "/x/shop.shipment?view=vw_x_shop_toPack",
+    expect(shop?.places.map((p) => p.tabs[0]?.parts[0]?.route)).toEqual([
+      // Orders is the Shop's own queue of orders to send (stage 86 step 2).
+      "/s/shop/orders",
       "/x/shop.item",
       "/x/shop.variant?view=vw_x_shop_stock",
-      "/organisations",
     ]);
     // Search finds a tab by the name it had before (U16).
-    expect(answer.places.find((p) => p.key === "classes")?.tabs[0]).toMatchObject({
-      label: "Timetable",
-      keywords: ["Classes"],
+    expect(answer.places.find((p) => p.key === "classes")?.tabs[1]).toMatchObject({
+      label: "Today",
+      keywords: ["Today's classes"],
     });
-    // Nothing twice (U2); no Assistant, Automations, Trash or System status (U14).
+    // Nothing twice (U2); no Assistant, Automations, Trash or System status (U14); no log as a
+    // tab (U31).
     const all = refs(answer);
     expect(new Set(all).size).toBe(all.length);
-    for (const machinery of ["assistant", "automations", "trash", "status"]) {
-      expect(all).not.toContain(machinery);
+    for (const hidden of [
+      "assistant",
+      "automations",
+      "trash",
+      "status",
+      "bookings.booking",
+      "ticketing.ticket",
+      "memberships.membership",
+      "courses.enrolment",
+      "programs.assignment",
+    ]) {
+      expect(all).not.toContain(hidden);
     }
-    // Settings → Your business, by place: Bookings' settings and set-up lists under Classes.
-    const classes = answer.settings.find((s) => s.place === "classes");
-    expect(classes?.label).toBe("Classes");
-    expect(classes?.entries.map((e) => e.ref)).toEqual([
-      "bookings",
-      "bookings.classtype",
-      "bookings.closure",
-      "bookings.coach",
-      "bookings.room",
-      "bookings.service",
-    ]);
-    expect(classes?.entries.every((e) => e.mayChange)).toBe(true);
-    // Bookings' own settings (the booking window) are edited on Your business → Classes, never
-    // under the list of what is installed (step 11).
-    expect(classes?.entries.find((e) => e.ref === "bookings")?.route).toBe(
-      "/settings/business/classes#bookings",
-    );
-    expect(answer.settings.find((s) => s.place === "members")?.entries.map((e) => e.ref)).toEqual([
+    // The product's words and terms come with the menu (Part H).
+    expect(answer.glossary.person).toEqual({ one: "member", other: "members" });
+    expect(answer.glossary.class).toEqual({ one: "class", other: "classes" });
+    expect(answer.messages["slice.shop"]).toBe("Shop");
+    // Each object's slice, for opening a record in its slice (Part E).
+    expect(answer.objectSlices).toMatchObject({
+      "shop.shipment": "shop",
+      "ticketing.ticket": "events",
+      "equipment.fault": "gym",
+      "bookings.booking": "gym",
+      "courses.enrolment": "online",
+      "rostering.shift": "team",
+    });
+  });
+
+  it("puts Settings → Your business by slice: General first, set-up lists in their slice", async () => {
+    const answer = await placesOf(await account("admin"));
+    expect(answer.settings[0]).toMatchObject({ place: "settings", label: "General" });
+    expect(answer.settings[0]?.entries.map((e) => e.ref)).toEqual(["general", "routineEmail"]);
+    expect(answer.settings.map((s) => s.place)).toEqual([
+      "settings",
+      "gym",
+      "events",
+      "shop",
+      "online",
       "memberships",
+      "team",
+      "website",
+      "people",
+      "payments",
+    ]);
+    const gymSettings = answer.settings.find((s) => s.place === "gym");
+    expect(gymSettings?.label).toBe("Gym");
+    expect(gymSettings?.entries.map((e) => e.ref).sort()).toEqual(
+      [
+        "bookings",
+        "inbox",
+        "bookings.classtype",
+        "bookings.room",
+        "bookings.coach",
+        "bookings.closure",
+        "bookings.service",
+        "bookings.series",
+        "equipment.item",
+      ].sort(),
+    );
+    expect(gymSettings?.entries[0]?.ref).toBe("bookings");
+    expect(gymSettings?.entries.every((e) => e.mayChange)).toBe(true);
+    // Bookings' own settings are edited on Your business → Gym (step 11).
+    expect(gymSettings?.entries.find((e) => e.ref === "bookings")?.route).toBe(
+      "/settings/business/gym#bookings",
+    );
+    // Team's set-up screens sit in Team settings (Part J).
+    const team = answer.settings.find((s) => s.place === "team");
+    expect(team?.entries.filter((e) => e.kind === "screen").map((e) => e.ref)).toEqual([
+      "rostering/checklists",
+      "rostering/patterns",
+      "rostering/qualifications",
+    ]);
+    expect(team?.entries.filter((e) => e.kind === "core").map((e) => e.ref)).toEqual([
+      "checklists",
+    ]);
+    // A log leaves Settings (Online's progress); core's rules about people sit under People.
+    expect(answer.settings.flatMap((s) => s.entries.map((e) => e.ref))).not.toContain(
+      "courses.progress",
+    );
+    expect(answer.settings.find((s) => s.place === "people")?.entries.map((e) => e.ref)).toEqual([
       "agreements",
       "duplicates",
       "notes",
-      "memberships.plan",
-      "memberships.passtype",
     ]);
-    // Core's own set-up pages are the business's rules, under the place each is about: the
-    // business as a whole first (General), checklists under Team, orders under Payments, the
-    // inbox's categories under Inbox (ADR 1000 decision 7). None is machinery.
-    expect(answer.settings[0]).toMatchObject({ place: "settings", label: "General" });
-    expect(answer.settings[0]?.entries.map((e) => e.ref)).toEqual(["general", "routineEmail"]);
-    const core = (place: string) =>
-      answer.settings
-        .find((s) => s.place === place)
-        ?.entries.filter((e) => e.kind === "core")
-        .map((e) => e.ref);
-    expect(core("team")).toEqual(["checklists"]);
-    expect(core("payments")).toEqual(["orders"]);
-    expect(core("inbox")).toEqual(["inbox"]);
+    expect(answer.settings.find((s) => s.place === "payments")?.entries.map((e) => e.ref)).toEqual([
+      "orders",
+    ]);
+    expect(answer.slices.map((s) => s.settingsRoute)).toEqual(
+      answer.slices.map((s) => `/settings/business/${s.key}`),
+    );
   });
 
-  it("gives a member the owner's places cut down to what a member may open", async () => {
+  it("gives a member the owner's slices cut down to what a member may open", async () => {
     const answer = await placesOf(await account("member"));
     expect(answer.role).toBe("member");
-    expect(labels(answer)).toEqual([
-      "Today",
-      "Classes",
-      "Members",
-      "Programs",
-      "Courses",
-      "Events",
-      "Shop",
-      "Inbox",
-      "Payments",
-      "Team",
-      "Equipment",
-      "Website",
-      "Reports",
-      "Settings",
+    expect(answer.slices.map((s) => s.key)).toEqual([
+      "gym",
+      "events",
+      "shop",
+      "online",
+      "memberships",
+      "team",
+      "website",
     ]);
     // Pay is a restricted permission: not a member's.
-    expect(tabsOf(answer, "team")).not.toContain("Pay");
+    expect(labels(answer)).not.toContain("Pay");
     // A member reads Settings but changes no pack's settings.
-    const classes = answer.settings.find((s) => s.place === "classes");
-    expect(classes?.entries.find((e) => e.ref === "bookings")?.mayChange).toBe(false);
+    const gymSettings = answer.settings.find((s) => s.place === "gym");
+    expect(gymSettings?.entries.find((e) => e.ref === "bookings")?.mayChange).toBe(false);
     // A member still reaches the business's own rules from Settings, to read: agreements, kinds
     // of note, checklists; not the inbox's categories or routine email, which they may not open.
     const refs = answer.settings.flatMap((p) =>
       p.entries.map((e) => [p.place, e.ref, e.mayChange]),
     );
-    expect(refs).toContainEqual(["members", "agreements", false]);
-    expect(refs).toContainEqual(["members", "notes", false]);
+    expect(refs).toContainEqual(["people", "agreements", false]);
+    expect(refs).toContainEqual(["people", "notes", false]);
     expect(refs).toContainEqual(["team", "checklists", false]);
     expect(refs.map(([, ref]) => ref)).not.toContain("inbox");
     expect(refs.map(([, ref]) => ref)).not.toContain("routineEmail");
@@ -269,49 +335,50 @@ describe("places.mine with the gym preset and the first client's twelve packs", 
     expect(answer.role).toBe("viewer");
     expect(answer.settings.some((p) => p.entries.some((e) => e.mayChange))).toBe(false);
     expect(labels(answer)).not.toContain("Settings");
+    expect(answer.across.map((p) => p.label)).not.toContain("Settings");
     // A member, who may set up the business's lists, keeps it.
     expect(labels(await placesOf(await account("member")))).toContain("Settings");
   });
 
-  it("gives a coach the preset's coach menu, cut down to what the coach may open", async () => {
+  it("gives a coach one slice, Gym, and nothing across: no links (stage 86 Part C)", async () => {
     const answer = await placesOf(await account("viewer", "bookings.coach"));
     expect(answer.role).toBe("coach");
-    // Step 12: the coach's places, and nothing that would refuse them (U3): the preset's coach
-    // menu whole. Programs holds the bank and the builder (ADR 1001), no record list.
-    expect(labels(answer)).toEqual([
-      "Today",
-      "Classes",
-      "Members",
-      "Programs",
-      "My shifts",
-      "To read",
-    ]);
+    expect(answer.landing?.label).toBe("Today");
+    // Step 12: the coach's places, and nothing that would refuse them (U3). Programs holds the
+    // bank and the builder (ADR 1001), no record list.
+    expect(sliceMenu(answer)).toEqual([["Gym", ["Classes", "Members", "Programs", "My shifts"]]]);
+    expect(answer.across).toEqual([]);
+    expect(labels(answer)).toEqual(["Today", "Classes", "Members", "Programs", "My shifts"]);
     expect(tabsOf(answer, "programs")).toEqual(["Exercise bank", "Program builder"]);
     // The desk's day view is the whole timetable and booking someone in; a small shell has no
-    // record lists (ADR 0660).
-    expect(tabsOf(answer, "classes")).toEqual(["Class list", "Book someone in"]);
+    // record lists (ADR 0660), so no home queue either.
+    expect(tabsOf(answer, "classes")).toEqual(["Timetable", "Today", "Book someone in"]);
+    expect(answer.slices[0]?.home.queue).toBeNull();
     // Members: anyone by name with the basics (`person.find`).
     expect(tabsOf(answer, "members")).toEqual(["Everyone"]);
+    // Procedures to read are on Today (Part J).
+    expect(answer.landing?.tabs.map((t) => t.label)).toContain("To read");
     expect(answer.settings).toEqual([]);
+    expect(answer.slices[0]?.settingsRoute).toBeNull();
   });
 
-  it("gives a door account, which the preset gives no menu, the places holding what it passes", async () => {
+  it("gives a door account, which the product gives no menu, only what it passes", async () => {
     const answer = await placesOf(await account("viewer", "ticketing.door"));
     expect(answer.role).toBe("door");
-    // Every staff account reads the procedures it must (Knowledge's To read, ADR 0706).
-    // A small shell has no record lists (ADR 0660, stage 79 step 12): the door's work is its
-    // scanner.
-    expect(labels(answer)).toEqual(["Today", "To read"]);
+    // Every staff account reads the procedures it must (Knowledge's To read, ADR 0706), on Today.
+    // A small shell has no record lists (ADR 0660, stage 79 step 12): every slice is dropped.
+    expect(labels(answer)).toEqual(["Today"]);
+    expect(answer.landing?.tabs.map((t) => t.label)).toContain("To read");
+    expect(answer.slices).toEqual([]);
     expect(answer.settings).toEqual([]);
   });
 
-  it("drops an uninstalled pack's tabs, and a place left with none", async () => {
+  it("drops an uninstalled pack's tabs, a place left with none, and a slice left with none", async () => {
     await env.DB.prepare("DELETE FROM core_extensions WHERE id IN ('shop', 'equipment')").run();
     try {
       const answer = await placesOf(await account("admin"));
-      expect(labels(answer)).not.toContain("Equipment");
-      // Shop keeps its one core tab, the suppliers.
-      expect(tabsOf(answer, "shop")).toEqual(["Suppliers"]);
+      expect(answer.slices.map((s) => s.key)).not.toContain("shop");
+      expect(answer.slices.find((s) => s.key === "gym")?.home.queue).toBeNull();
       expect(
         refs(answer).filter((r) => r.startsWith("shop.") || r.startsWith("equipment.")),
       ).toEqual([]);
@@ -325,27 +392,31 @@ describe("places.mine with the gym preset and the first client's twelve packs", 
     await install(manifestOf("offers"));
     try {
       const answer = await placesOf(await account("admin"));
-      // The gym's places are the gym's, in its order: the addition adds and moves nothing.
-      const owner = gym.menu.menus.admin.map(
-        (key) => gym.menu.places.find((p) => p.key === key)?.label,
-      );
-      expect(labels(answer)).toEqual(owner);
+      // The gym's slices are the gym's, in its order: the addition adds and moves nothing.
+      expect(answer.slices.map((s) => s.key)).toEqual(gym.menu.slices.map((s) => s.key));
       expect(answer.places.map((p) => p.key)).not.toContain("offers");
       expect(tabsOf(answer, "payments")).toContain("Discounts");
       expect(tabsOf(answer, "payments").slice(0, 2)).toEqual(["Orders", "Recurring payments"]);
+      expect(answer.objectSlices["offers.discount"]).toBe("across");
     } finally {
       await env.DB.prepare("DELETE FROM core_extensions WHERE id = 'offers'").run();
     }
   });
 
-  it("puts an organisation's own extension's list where it suggests", async () => {
+  it("puts an organisation's own extension's list where it suggests, or in a new slice after the product's", async () => {
     await install(OWN, "runtime");
     try {
       const answer = await placesOf(await account("admin"));
-      // `bookings` is the gym's Classes; `garden` is no place of the preset's, so it is appended.
+      // `bookings` is the gym's Classes; `garden` is no place or slice of the product's, so it is
+      // a new slice after the product's.
       expect(tabsOf(answer, "classes").at(-1)).toBe("Private lessons");
       expect(answer.places.at(-1)).toMatchObject({ key: "garden", label: "Garden" });
+      expect(answer.slices.at(-1)).toMatchObject({ key: "garden", label: "Garden" });
+      expect(answer.slices.slice(0, 7).map((s) => s.key)).toEqual(
+        gym.menu.slices.map((s) => s.key),
+      );
       expect(tabsOf(answer, "garden")).toEqual(["Garden plots"]);
+      expect(answer.objectSlices).toMatchObject({ "studio.lesson": "gym" });
     } finally {
       await env.DB.prepare("DELETE FROM core_extensions WHERE id = 'studio'").run();
     }
@@ -371,7 +442,7 @@ describe("places.mine with the gym preset and the first client's twelve packs", 
   });
 });
 
-describe("places.mine with no preset", () => {
+describe("places.mine with no product", () => {
   afterEach(() => setDeployedProduct({ [PRODUCT_VAR]: "gym" }));
 
   it("builds the menu from the packs' suggestions, core's pages first and Settings last", async () => {
@@ -381,6 +452,19 @@ describe("places.mine with no preset", () => {
     const keys = answer.places.map((p) => p.key);
     expect(keys.slice(0, 3)).toEqual(["today", "inbox", "people"]);
     expect(keys.slice(-3)).toEqual(["payments", "reports", "settings"]);
+    // Today lands; People, Organisations, Payments, Reports and Settings are across; every other
+    // place is a slice of its own.
+    expect(answer.landing?.key).toBe("today");
+    expect(answer.across.map((p) => p.key)).toEqual([
+      "people",
+      "organisations",
+      "payments",
+      "reports",
+      "settings",
+    ]);
+    expect(answer.slices.map((s) => s.key)).toEqual(
+      expect.arrayContaining(["inbox", "bookings", "shop"]),
+    );
     expect(keys).toEqual(expect.arrayContaining(["bookings", "team", "website", "shop"]));
     // A suggested place is named by its key's words.
     expect(answer.places.find((p) => p.key === "bookings")?.label).toBe("Bookings");
@@ -404,6 +488,7 @@ describe("who reaches places.mine", () => {
   it("answers anyone but a person with no places", async () => {
     const answer = await placesOf(await account("admin"), { actor: "assistant" });
     expect(answer.places).toEqual([]);
+    expect(answer.slices).toEqual([]);
   });
 });
 

@@ -37,6 +37,8 @@ export default defineExtension({
   },
   objects: {
     lead: {
+      role: "work",
+      queue: { waiting: ["new"], field: "status" },
       label: "Lead",
       plural: "Leads",
       icon: "target",

@@ -25,6 +25,7 @@ function gym(over: { sellable?: object; booking?: object; createIn?: object; mov
       class: {
         label: "Class",
         plural: "Classes",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name", required: true },
@@ -37,6 +38,7 @@ function gym(over: { sellable?: object; booking?: object; createIn?: object; mov
       booking: {
         label: "Booking",
         plural: "Bookings",
+        role: "setup",
         titleField: "title",
         fields: {
           title: { type: "text", label: "Title" },

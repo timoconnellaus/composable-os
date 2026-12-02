@@ -29,6 +29,7 @@ function mailer(id: string) {
       visit: {
         label: "Visit",
         plural: "Visits",
+        role: "setup",
         titleField: "title",
         fields: {
           title: { type: "text", label: "Title" },

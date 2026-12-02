@@ -15,6 +15,7 @@ export default defineExtension({
       label: "Plan",
       plural: "Plans",
       icon: "book",
+      role: "setup",
       titleField: "name",
       fields: {
         name: { type: "text", label: "Name", required: true },

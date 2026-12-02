@@ -64,6 +64,7 @@ function shopManifest(id: string): ExtensionManifest {
       variant: {
         label: "Variant",
         plural: "Variants",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name", required: true },
@@ -78,6 +79,7 @@ function shopManifest(id: string): ExtensionManifest {
       drink: {
         label: "Drink",
         plural: "Drinks",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name", required: true },
@@ -90,6 +92,7 @@ function shopManifest(id: string): ExtensionManifest {
       delivery: {
         label: "Delivery",
         plural: "Deliveries",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name", required: true },
@@ -111,6 +114,7 @@ function shopManifest(id: string): ExtensionManifest {
       pass: {
         label: "Pass",
         plural: "Passes",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name", required: true },
@@ -191,6 +195,7 @@ describe("the stock declaration", () => {
   const base = {
     label: "Thing",
     plural: "Things",
+    role: "setup",
     titleField: "name",
     fields: {
       name: { type: "text", label: "Name" },
@@ -272,6 +277,7 @@ describe("stock on an object that already has records", () => {
   const thing = (behaviour: Record<string, unknown>) => ({
     label: "Thing",
     plural: "Things",
+    role: "setup" as const,
     titleField: "name",
     fields: {
       name: { type: "text" as const, label: "Name", required: true },

@@ -38,8 +38,9 @@ test("an admin lands on Today, ticks a task and approves a waiting change", asyn
   await expect(page.getByTestId("dashboard")).toHaveCount(0);
   const today = page.getByTestId("today");
 
-  // What is on: the host's numbers for this person, each a target a thumb can hit.
-  const numbers = today.getByRole("region", { name: "On today" });
+  // The numbers across the business: the host's own for this person, each a target a thumb can
+  // hit (a slice's numbers are in its group, stage 86 Part D).
+  const numbers = today.getByRole("region", { name: "Across the business" });
   const waitingTile = numbers.locator('[data-today-item="host.approvals"]');
   await expect(waitingTile).toContainText("Waiting for you");
   await expectTarget(waitingTile);
@@ -48,7 +49,9 @@ test("an admin lands on Today, ticks a task and approves a waiting change", asyn
   await expect(notices).toBeVisible();
 
   // Tasks: the one due today is ticked in one tap, counted as done, and Undo brings it back.
-  const tasks = today.getByRole("region", { name: "Your tasks" });
+  // Tasks and approvals first (stage 86 Part D), each its own section.
+  await expect(today.getByRole("region", { name: "Your tasks and approvals" })).toBeVisible();
+  const tasks = today.getByRole("region", { name: "Your tasks", exact: true });
   const task = tasks.getByRole("listitem").filter({ hasText: title });
   await expect(task).toHaveAttribute("data-task-status", "open");
   await expectTarget(task);
@@ -66,7 +69,7 @@ test("an admin lands on Today, ticks a task and approves a waiting change", asyn
   // high risk, so the button takes two presses (ADR 0345).
   await waitingTile.click();
   const waiting = today.getByRole("region", { name: "Waiting for you", exact: true });
-  await expect(waiting.getByRole("heading", { level: 2 })).toBeFocused();
+  await expect(waiting.getByRole("heading", { level: 3 })).toBeFocused();
   const set = waiting.getByRole("region", { name: new RegExp(seeded.title) });
   await expect(set).toContainText("2 need review");
   await set.getByRole("button", { name: "Approve 2 changes" }).click();

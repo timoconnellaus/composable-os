@@ -76,7 +76,7 @@ async function mine(
   return out.screens.map((s) => `${s.pack}/${s.key}`).sort();
 }
 
-const BOOKINGS = ["bookings/classList", "bookings/desk"];
+const BOOKINGS = ["bookings/classList", "bookings/desk", "bookings/timetable", "bookings/today"];
 const TEAM = [
   "rostering/myCalendar",
   "rostering/myShifts",
@@ -136,7 +136,7 @@ describe("screens.mine (ADR 0660)", () => {
     expect(screens.find((s) => s.pack === "bookings" && s.key === "desk")).toEqual({
       pack: "bookings",
       key: "desk",
-      label: "Front desk",
+      label: "Book someone in",
       place: { key: "bookings", order: 10 },
       nav: { group: "Bookings", order: 10 },
       route: "/s/bookings/desk",
@@ -157,7 +157,12 @@ describe("screens.mine (ADR 0660)", () => {
 
   it("a viewer sees only what reads: no desk, no ticking, no pass given", async () => {
     const viewer = await createUser("viewer");
-    expect(await mine(viewer)).toEqual(["rostering/roster"]);
+    // The timetable and what is up next only read (stage 86 step 2).
+    expect(await mine(viewer)).toEqual([
+      "bookings/timetable",
+      "bookings/today",
+      "rostering/roster",
+    ]);
   });
 
   it("a granted rosterer sees the rosterers' screens; only a pay holder sees Pay", async () => {

@@ -1,9 +1,10 @@
 // Generic record page for an extension object: RecordLayout with Overview (its fields, from the
-// field registry, edited with the field widgets), Timeline and History tabs, and Trash.
+// field registry, edited with the field widgets), Timeline and History tabs, and Trash. A log
+// made by hand on this kind of record is made here (stage 86 Part A, `byHand.on`: "Add a guest"
+// on an event). Words from the app's message file (U32).
 import { Button } from "@composable-os/ui/components/button";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { BoxIcon, Trash2Icon } from "lucide-react";
-import { useMemo } from "react";
 import { toast } from "sonner";
 import { SimilarRecordsCard } from "#/components/ai/similar-records";
 import { RecordSummaryCard } from "#/components/ai/summary";
@@ -13,40 +14,41 @@ import {
   RecordAutomationsCard,
 } from "#/components/automations/record-automations";
 import { EmptyState } from "#/components/empty-state";
-import { FieldsCard } from "#/components/fields/fields-card";
-import { useRecordHistory, useTimeline } from "#/components/record/adapters";
+import { MadeHereButtons } from "#/components/lists/made-here";
+import { useCoreSections } from "#/components/lists/record-sections";
 import { CapacityCard } from "#/components/record/capacity-card";
-import { HistoryList } from "#/components/record/history";
 import { PublishCard } from "#/components/record/publish-card";
 import { RecordActionButtons } from "#/components/record/record-actions";
 import { RecordLayout, RecordLayoutSkeleton } from "#/components/record/record-layout";
 import { useRecordName } from "#/components/record/record-name";
-import {
-  type CoreSections,
-  isRecordTabValue,
-  useRecordTabs,
-} from "#/components/record/record-tabs";
-import { Timeline } from "#/components/record/timeline";
+import { isRecordTabValue, useRecordTabs } from "#/components/record/record-tabs";
+import { focusParam, useFocusRecord } from "#/lib/focus-record";
 import { formatDateTime } from "#/lib/format";
+import { useMessages } from "#/lib/messages";
 import { OperationCallError } from "#/lib/operations";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 import {
-  fieldsByExtension,
   type ObjectInfo,
   recordErrorMessage,
-  toObjectDefinition,
   useExtensionLabel,
   useObjectInfo,
 } from "#/lib/schema";
 
 export const Route = createFileRoute("/_app/x/$object/$id")({
-  // A tab key (`bookings`), or a value from before named tabs, which opens the tab holding it.
-  validateSearch: (search: Record<string, unknown>): { tab?: string } =>
-    isRecordTabValue(search.tab) ? { tab: search.tab } : {},
+  // A tab key (`bookings`), or a value from before named tabs, which opens the tab holding it;
+  // and the record a search hit opened it at (`focus`, a ticket on its event: scrolled to).
+  validateSearch: (search: Record<string, unknown>): { tab?: string; focus?: string } => {
+    const focus = focusParam(search.focus);
+    return {
+      ...(isRecordTabValue(search.tab) ? { tab: search.tab } : {}),
+      ...(focus ? { focus } : {}),
+    };
+  },
   component: ExtensionRecordPage,
 });
 
 function ExtensionRecordPage() {
+  const t = useMessages("app");
   const { object: name, id } = Route.useParams();
   const { object, isPending } = useObjectInfo(name);
   if (isPending) return <RecordLayoutSkeleton />;
@@ -54,8 +56,8 @@ function ExtensionRecordPage() {
     return (
       <EmptyState
         icon={BoxIcon}
-        title="This page isn’t here"
-        description="What it showed may belong to an extension that was removed. Choose another page from the menu."
+        title={t("list.notFound")}
+        description={t("list.notFoundHelp")}
         className="mx-4 my-6 sm:mx-auto sm:max-w-xl"
       />
     );
@@ -64,80 +66,16 @@ function ExtensionRecordPage() {
 }
 
 function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
-  const { tab } = Route.useSearch();
+  const t = useMessages("app");
+  const { tab, focus } = Route.useSearch();
   const navigate = useNavigate({ from: "/x/$object/$id" });
   const record = useOp("record.get", { object: info.name, id });
-  const timeline = useTimeline(info.name, id);
-  const history = useRecordHistory(info.name, id);
-  const definition = useMemo(() => toObjectDefinition(info), [info]);
+  useFocusRecord(focus, Boolean(record.data));
   const remove = useOpMutation("record.delete", { invalidates: ["record."] });
   const name = useRecordName(info, record.data ?? { values: {} });
   const extensionLabel = useExtensionLabel();
-  const data = record.data;
-  const groups = fieldsByExtension(info);
-  const own = groups.find(([ext]) => ext === info.extension)?.[1] ?? [];
-  const others = groups.filter(
-    ([ext, fields]) => ext !== info.extension && fields.some((f) => !f.internal),
-  );
   // Core's own sections, by the id the host places in a tab (CORE_RECORD_SECTIONS).
-  const core: CoreSections = {
-    fields: data
-      ? {
-          content: (
-            <>
-              <FieldsCard
-                title="Details"
-                object={info.name}
-                id={id}
-                fields={own}
-                values={data.values}
-                testId="record-fields"
-              />
-              {others.map(([extension, fields]) => (
-                <FieldsCard
-                  key={extension}
-                  title={extensionLabel(extension)}
-                  object={info.name}
-                  id={id}
-                  fields={fields}
-                  values={data.values}
-                  testId={`extension-fields-${extension}`}
-                />
-              ))}
-            </>
-          ),
-          titled: true,
-        }
-      : null,
-    timeline: {
-      content: (
-        <Timeline
-          items={timeline.data}
-          isPending={timeline.isPending}
-          error={timeline.error}
-          hasMore={timeline.hasMore}
-          onLoadMore={timeline.loadMore}
-          isLoadingMore={timeline.isLoadingMore}
-          loadMoreFailed={timeline.loadMoreFailed}
-        />
-      ),
-    },
-    history: {
-      content: (
-        <HistoryList
-          object={definition}
-          info={info}
-          entries={history.data}
-          isPending={history.isPending}
-          error={history.error}
-          hasMore={history.hasMore}
-          onLoadMore={history.loadMore}
-          isLoadingMore={history.isLoadingMore}
-          loadMoreFailed={history.loadMoreFailed}
-        />
-      ),
-    },
-  };
+  const core = useCoreSections(info, id, record.data?.values ?? null);
   const page = useRecordTabs(info.name, id, core);
 
   if (record.isPending) return <RecordLayoutSkeleton />;
@@ -150,17 +88,15 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
       <EmptyState
         icon={BoxIcon}
         title={
-          notFound ? `${info.label} not found` : `Could not open this ${info.label.toLowerCase()}`
-        }
-        description={
           notFound
-            ? "It may have been deleted. Look in Trash to restore it, or go back to the list."
-            : errorMessage(record.error)
+            ? t("list.record.notFound", { object: info.label })
+            : t("list.record.cannotOpen", { object: info.label.toLowerCase() })
         }
+        description={notFound ? t("list.record.notFoundHelp") : errorMessage(record.error)}
         action={
           <Button asChild variant="outline">
             <Link to="/x/$object" params={{ object: info.name }}>
-              Back to {(info.plural ?? info.label).toLowerCase()}
+              {t("list.record.back", { things: (info.plural ?? info.label).toLowerCase() })}
             </Link>
           </Button>
         }
@@ -175,7 +111,7 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
   async function onDelete() {
     try {
       await remove.mutateAsync({ object: info.name, id });
-      toast.success(`${info.label} moved to Trash`);
+      toast.success(t("list.record.trashed", { object: info.label }));
       navigate({ to: "/x/$object", params: { object: info.name } });
     } catch (error) {
       toast.error(recordErrorMessage(error, info));
@@ -195,12 +131,13 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
       }
       actions={
         <>
+          <MadeHereButtons object={info.name} id={id} />
           <RecordActionButtons object={info.name} id={id} values={values} />
           <ManualAutomationButtons object={info.name} id={id} />
           <AskAiButton record={{ object: info.name, id, label: name }} />
           <Button variant="outline" onClick={onDelete} disabled={remove.isPending}>
             <Trash2Icon />
-            Delete
+            {t("list.record.delete")}
           </Button>
         </>
       }
@@ -227,11 +164,11 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
           {page.panels}
           <RecordAutomationsCard object={info.name} id={id} />
           <dl className="grid gap-1 rounded-lg border p-4 text-sm">
-            <dt className="text-muted-foreground">Created</dt>
+            <dt className="text-muted-foreground">{t("list.record.created")}</dt>
             <dd>{formatDateTime(createdAt)}</dd>
-            <dt className="text-muted-foreground">Updated</dt>
+            <dt className="text-muted-foreground">{t("list.record.updated")}</dt>
             <dd>{formatDateTime(updatedAt)}</dd>
-            <dt className="text-muted-foreground">Extension</dt>
+            <dt className="text-muted-foreground">{t("list.record.extension")}</dt>
             <dd>{extensionLabel(info.extension)}</dd>
           </dl>
           {info.name === "deals.deal" && <SimilarRecordsCard object="deals.deal" id={id} />}

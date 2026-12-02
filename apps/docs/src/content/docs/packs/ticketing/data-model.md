@@ -141,8 +141,7 @@ One kind of ticket for an event, with its own price and places: a package, a roo
 | --- | --- |
 | Plural | Ticket types |
 | Title field | `name` |
-| Listed in | Settings (a set-up list) |
-| Suggested place | `events` |
+| Listed in | no menu: reached by links and search |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand), [`capacity`](/reference/behaviours/#capacity), [`agreements`](/reference/behaviours/#agreements), [`sellable`](/reference/behaviours/#sellable), [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia) |
 | Indexes | `event` |
 
@@ -278,8 +277,7 @@ One person's ticket, granted by the host when its order was paid, with a code th
 | --- | --- |
 | Plural | Tickets |
 | Title field | `name` |
-| Listed in | the menu, in its suggested place |
-| Suggested place | `events`, position 11 |
+| Listed in | no menu: reached by links and search |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`agreements`](/reference/behaviours/#agreements), [`customer`](/reference/behaviours/#customer) |
 | Indexes | `code`; `event, state`; `holder`; `order` |
 
@@ -312,10 +310,10 @@ One person's ticket, granted by the host when its order was paid, with a code th
 ```json
 {
   "byHand": {
-    "label": "Give a ticket",
+    "label": "Add a guest",
     "help": "A complimentary ticket, given by hand. Its holder is asked to agree to the event's terms, as a buyer is.",
+    "on": "event",
     "fields": [
-      "event",
       "tickettype",
       "holder"
     ],

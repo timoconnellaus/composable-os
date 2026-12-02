@@ -13,12 +13,15 @@ import {
   formatClock,
   formatClockRange,
   formatDay,
+  type GlossaryOperations,
   type PackClient,
   packHooks,
   type UseMutation,
   type UseQuery,
+  wordsHook,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
+import en from "../messages/en.ts";
 import type {
   book,
   bookFor,
@@ -73,6 +76,24 @@ export type BookingsOperations = {
   "x.bookings.cancelFor": { kind: "mutation" } & Io<typeof cancelFor>;
   "x.bookings.returnUse": { kind: "mutation" } & Io<typeof returnUse>;
   "x.bookings.findPeople": { kind: "query" } & Io<typeof findPeople>;
+  // What one person holds, beside their name when staff book them in (the host's own read, as a
+  // coach has under Members: each pass or membership, the uses left and of how many; no price).
+  "person.basics": {
+    kind: "query";
+    input: { id: string };
+    output: {
+      id: string;
+      name: string | null;
+      holds: {
+        id: string;
+        kind: string;
+        title: string | null;
+        left: number | null;
+        uses: number | null;
+        per: "total" | "week" | "month" | null;
+      }[];
+    };
+  };
   // A drop-in (ADR 0560): the booking held with its order, then the provider's page (web only).
   "x.bookings.buy": { kind: "mutation" } & Io<typeof buy>;
   "order.checkout": {
@@ -87,7 +108,7 @@ export type BookingsOperations = {
   "x.bookings.markAll": { kind: "mutation" } & Io<typeof markAll>;
   "x.bookings.move": { kind: "mutation" } & Io<typeof move>;
   "x.bookings.cancelClass": { kind: "mutation" } & Io<typeof cancelClass>;
-};
+} & GlossaryOperations;
 
 type Name = keyof BookingsOperations & string;
 type In<N extends Name> = BookingsOperations[N]["input"];
@@ -108,6 +129,9 @@ export type MarkResult = Out<"x.bookings.markAttended">;
 export type BookForResult = Out<"x.bookings.bookFor">;
 export type BuyResult = Out<"x.bookings.buy">;
 export type FoundPeople = Out<"x.bookings.findPeople">;
+export type StaffClass = DayView["classes"][number];
+export type RosterBooking = RosterView["bookings"][number];
+export type Holding = Out<"person.basics">["holds"][number];
 
 /** The client of every operation this entry calls (ADR 0453). */
 export type BookingsClient = PackClient<BookingsOperations>;
@@ -151,6 +175,106 @@ export function refusalMessage(
   return result.message;
 }
 
+/** Where a class is in the day, by this device's clock: on now, still to come, or over. */
+export type ClassPhase = "now" | "next" | "earlier";
+
+/**
+ * Whether a class is on now, still to come or over (display only: how a day's list is grouped).
+ * A class with no end is on for an hour.
+ */
+export function classPhase(
+  klass: { startsAt: string | null; endsAt: string | null },
+  now: number = Date.now(),
+): ClassPhase {
+  const start = klass.startsAt ? Date.parse(klass.startsAt) : Number.NaN;
+  if (Number.isNaN(start)) return "earlier";
+  const end = klass.endsAt ? Date.parse(klass.endsAt) : start + 3_600_000;
+  return now < start ? "next" : now < end ? "now" : "earlier";
+}
+
+/** A day's classes in the three parts a coach reads them in: on now, next, and earlier today. */
+export function groupClasses<C extends { startsAt: string | null; endsAt: string | null }>(
+  classes: readonly C[],
+  now: number = Date.now(),
+): Record<ClassPhase, C[]> {
+  const groups: Record<ClassPhase, C[]> = { now: [], next: [], earlier: [] };
+  for (const klass of classes) groups[classPhase(klass, now)].push(klass);
+  return groups;
+}
+
+/**
+ * The roll of a class from its bookings (display only): who is coming (booked, here, or marked
+ * as not come), in the order they booked, and the waitlist in the order they joined. Cancelled
+ * and moved bookings are not on a roll.
+ */
+export function rollOf<B extends { state: string | null }>(
+  bookings: readonly B[],
+): { coming: B[]; waiting: B[]; here: number } {
+  const coming = bookings.filter(
+    (b) => b.state === "booked" || b.state === "attended" || b.state === "no_show",
+  );
+  return {
+    coming,
+    waiting: bookings.filter((b) => b.state === "waiting"),
+    here: coming.filter((b) => b.state === "attended").length,
+  };
+}
+
+/**
+ * The holding a person would most likely book with (display only: what is shown beside their
+ * name): one with uses left first, an unlimited one before a counted one. Undefined when they
+ * hold nothing. What a booking spends is the host's.
+ */
+export function mainHolding<H extends { left: number | null }>(holds: readonly H[]): H | undefined {
+  return holds.find((h) => h.left === null) ?? holds.find((h) => (h.left ?? 0) > 0) ?? holds[0];
+}
+
+/** How full a class is, as the host counted it (display only: which words say it). */
+export type ClassFill =
+  | { kind: "limited"; booked: number; places: number }
+  | { kind: "open"; booked: number };
+
+/** "12 of 16" where places are limited, else how many are booked. The numbers are the host's. */
+export function classFill(klass: { booked: number; places: number | null }): ClassFill {
+  return klass.places === null
+    ? { kind: "open", booked: klass.booked }
+    : { kind: "limited", booked: klass.booked, places: klass.places };
+}
+
+/**
+ * What to say someone holds, beside their name (display only): nothing; unlimited; or the uses
+ * left of how many, this week, this month or in all (`left` alone when the host gave no total).
+ * `empty` marks a holding with nothing left now; `more` is how many other things they hold.
+ */
+export type HoldingCount =
+  | { kind: "none" }
+  | { kind: "unlimited"; more: number }
+  | {
+      kind: "week" | "month" | "total" | "left";
+      left: number;
+      uses: number;
+      more: number;
+      empty: boolean;
+    };
+
+export function holdingCount(
+  holds: readonly Pick<Holding, "left" | "uses" | "per">[],
+): HoldingCount {
+  const main = mainHolding(holds);
+  if (!main) return { kind: "none" };
+  const more = holds.length - 1;
+  if (main.left === null) return { kind: "unlimited", more };
+  const kind =
+    main.uses === null
+      ? "left"
+      : main.per === "week"
+        ? "week"
+        : main.per === "month"
+          ? "month"
+          : "total";
+  return { kind, left: main.left, uses: main.uses ?? main.left, more, empty: main.left === 0 };
+}
+
 /** An amount the host gave in the minor unit, as a buyer reads it: `$25.00`. Display only. */
 export { formatMinor as formatAmount } from "@composable-os/client";
 
@@ -185,6 +309,7 @@ export const BOOKINGS_HOOKS_CALL = {
   useCancelFor: ["x.bookings.cancelFor"],
   useReturnUse: ["x.bookings.returnUse"],
   useFindPeople: ["x.bookings.findPeople"],
+  useHolds: ["person.basics"],
   // Paying for one class (a drop-in): a purchase, so web only (native blocks are noPurchase).
   useBuy: ["x.bookings.buy", "order.checkout"],
   useRoster: ["x.bookings.roster"],
@@ -194,6 +319,9 @@ export const BOOKINGS_HOOKS_CALL = {
   useMarkAll: ["x.bookings.markAll"],
   useMove: ["x.bookings.move"],
   useCancelClass: ["x.bookings.cancelClass"],
+  // The pack's words (stage 86 Part H): there for every client; the product's glossary is read
+  // from `glossary.get` when the client holds it, else the neutral words are used.
+  useWords: [],
 } as const;
 
 /**
@@ -205,17 +333,23 @@ export function createBookingsHooks<C extends ClientHolding>(
   react: { useQuery: UseQuery; useMutation: UseMutation },
   client: C,
 ) {
-  return packHooks(client, BOOKINGS_HOOKS_CALL, (api: BookingsClient) =>
-    allBookingsHooks(react, api),
+  return packHooks(client, BOOKINGS_HOOKS_CALL, (api: BookingsClient, holds) =>
+    allBookingsHooks(react, api, holds),
   );
 }
 
 function allBookingsHooks(
   react: { useQuery: UseQuery; useMutation: UseMutation },
   api: BookingsClient,
+  holds: (operation: keyof BookingsOperations & string) => boolean = () => false,
 ) {
   const { useQuery, useMutation } = react;
   return {
+    /**
+     * The pack's words in the product's glossary, the app's own words over them:
+     * `const { t, errorText } = bookings.useWords(own)`, `own` from `../../messages/bookings.ts`.
+     */
+    useWords: wordsHook("bookings", en, useQuery, api, holds),
     /** The timetable between two times (default: the next 7 days). */
     useTimetable(input: In<"x.bookings.timetable"> = {}) {
       return useQuery(api.query("x.bookings.timetable", input));
@@ -299,6 +433,13 @@ function allBookingsHooks(
         enabled: input.query.trim().length >= 2,
       });
     },
+    /** Staff: what one person holds (each pass or membership, the uses left; never a price). */
+    useHolds(input: In<"person.basics"> | null) {
+      return useQuery({
+        ...api.query("person.basics", input ?? { id: "" }),
+        enabled: input !== null,
+      });
+    },
     /** A coach or staff: a class's list with names and marks (nothing of what anyone paid). */
     useRoster(input: In<"x.bookings.roster">) {
       return useQuery(api.query("x.bookings.roster", input));
@@ -332,3 +473,7 @@ function allBookingsHooks(
 
 /** Every hook of this entry. A block takes the ones it calls: `Pick<BookingsHooks, "useBook">`. */
 export type BookingsHooks = ReturnType<typeof allBookingsHooks>;
+
+// The pack's words (stage 86 Part H): a block reads them as `translator(messages, { overrides })`
+// (`@composable-os/client`), the app's own words over them from `../../messages/bookings.ts`.
+export { default as messages } from "../messages/en.ts";

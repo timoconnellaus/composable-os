@@ -16,6 +16,7 @@ function pack(live: readonly string[] | undefined, tools: Record<string, unknown
       session: {
         label: "Session",
         plural: "Sessions",
+        role: "setup",
         titleField: "title",
         fields: {
           title: { type: "text", label: "Title" },

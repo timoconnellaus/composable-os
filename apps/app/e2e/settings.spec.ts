@@ -33,6 +33,7 @@ test("Settings: your business by place, people and access, the platform, and you
   await expect(business.getByTestId("settings-place-people")).toContainText("Agreements");
   await expect(sections.nth(2).getByRole("link", { name: /^Agreements/ })).toHaveCount(0);
   await business.getByTestId("settings-place-settings").click();
+  await page.getByTestId("settings-section-general").click();
   await page.getByTestId("settings-list-general").click();
   await expect(page).toHaveURL(/\/settings\/general$/);
   await open(page, "/settings");
@@ -40,10 +41,13 @@ test("Settings: your business by place, people and access, the platform, and you
   // Your business → Sales holds Deals' settings, edited there, and its set-up lists.
   await main.getByTestId("settings-place-sales").click();
   await expect(page).toHaveURL(/\/settings\/business\/sales$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Sales" })).toBeVisible();
+  // A slice's settings (stage 86 Part B): one section at a time, Deals' own first.
+  await expect(page.getByRole("heading", { level: 1, name: "Sales settings" })).toBeVisible();
   const deals = page.getByTestId("extension-settings-deals");
   await expect(deals.getByLabel("Default pipeline")).toHaveValue("New business");
+  await page.getByTestId("settings-section-deals.stage").click();
   await expect(page.getByTestId("settings-list-deals.stage")).toBeVisible();
+  await page.getByTestId("settings-section-deals.pipeline").click();
   await expect(page.getByTestId("settings-list-deals.pipeline")).toBeVisible();
 
   // Platform: what is installed, by its new name; its old URL still opens it.

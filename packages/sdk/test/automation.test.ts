@@ -21,6 +21,7 @@ const base = {
     deal: {
       label: "Deal",
       plural: "Deals",
+      role: "setup",
       titleField: "name",
       fields: {
         name: { type: "text", label: "Name" },

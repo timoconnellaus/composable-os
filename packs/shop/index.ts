@@ -40,6 +40,7 @@ import {
   markSent,
   shipmentsToSend,
   stockLevels,
+  undoPacked,
 } from "./tools.ts";
 
 const WHERE_SOLD = [
@@ -75,9 +76,10 @@ export default defineExtension({
     // person.get (read person): the buyer's name on a shipment, for the staff list of what to
     // send. query.sql: the stock levels and the dashboard's lists over the rec_* views.
     // public.list and stock.get: a shop page's items, variants and delivery options, and what a
-    // buyer is told of stock (stage 84 step 1), as the public reads them.
+    // buyer is told of stock (stage 84 step 1), as the public reads them. order.get: the goods
+    // in a shipment's order, for the list of orders to send (stage 86 step 2).
     read: ["person"],
-    operations: ["query.sql", "public.list", "stock.get"],
+    operations: ["query.sql", "public.list", "stock.get", "order.get"],
     modules: ["ops"],
   },
   // A supplier is an Organisation with the Shop's fields (no second address book). Purchase
@@ -107,6 +109,7 @@ export default defineExtension({
   },
   objects: {
     item: {
+      role: "sold",
       label: "Item",
       plural: "Items",
       icon: "shopping-bag",
@@ -194,6 +197,8 @@ export default defineExtension({
       indexes: [["category"], ["whereSold"]],
     },
     variant: {
+      role: "sold",
+      partOf: "item",
       label: "Variant",
       plural: "Variants",
       icon: "tag",
@@ -203,7 +208,6 @@ export default defineExtension({
       description:
         "One version of an item that is bought and counted (large, black), with its price, " +
         "stock, reorder level and usual supplier.",
-      place: { key: "shop", order: 11 },
       fields: {
         // Pointing a variant at another item changes where it is sold and whether the public
         // sees it (its item's published state), so an AI's change of it waits for a person.
@@ -311,6 +315,7 @@ export default defineExtension({
       indexes: [["item"], ["sku"], ["barcode"], ["supplier"], ["state"]],
     },
     delivery: {
+      role: "setup",
       label: "Delivery option",
       plural: "Delivery options",
       icon: "truck",
@@ -320,7 +325,6 @@ export default defineExtension({
       description:
         "A way an order's goods reach the buyer: posted, collected, or taken now at the gym. Its " +
         "price is the host's postage; a paid post or collect order gets a shipment to pack.",
-      navigation: "settings",
       place: { key: "shop" },
       fields: {
         name: { type: "text", label: "Name", required: true },
@@ -414,6 +418,20 @@ export default defineExtension({
       },
     },
     shipment: {
+      role: "work",
+      queue: { waiting: ["to_pack", "packed", "ready"] },
+      // Handled where it is listed (ADR 1080, U30): packed, then sent or ready, then collected,
+      // each in place with undo; a parcel with a tracking reference on a sheet.
+      act: {
+        inPlace: [
+          { tool: "markPacked", when: { state: "to_pack" }, undo: { move: "to_pack" } },
+          { tool: "markSent", when: { kind: "post", state: "packed" }, final: true },
+          // No move leads back from ready, so it is held with Undo as a final one is (U20).
+          { tool: "markReady", when: { kind: "collect", state: "packed" }, final: true },
+          { tool: "markCollected", when: { state: "ready" }, final: true },
+        ],
+        sheet: { tool: "markSent", fields: ["courier", "tracking"], final: true },
+      },
       label: "Shipment",
       plural: "Shipments",
       icon: "package",
@@ -449,7 +467,12 @@ export default defineExtension({
           ],
         },
         collectAt: { type: "text", label: "Where to collect", readOnly: true },
-        tracking: { type: "text", label: "Tracking reference" },
+        courier: {
+          type: "text",
+          label: "Courier",
+          description: "Who carries it, set when it is marked sent: Australia Post.",
+        },
+        tracking: { type: "text", label: "Tracking number" },
         state: {
           type: "select",
           label: "State",
@@ -490,6 +513,7 @@ export default defineExtension({
           "option",
           "kind",
           "collectAt",
+          "courier",
           "tracking",
           "state",
           "sentAt",
@@ -583,6 +607,17 @@ export default defineExtension({
       order: 40,
     },
   },
+  // The staff's screen in the admin (stage 86 step 2, the queue pattern, U35): the orders to
+  // pack, send and hand over, each handled on its row. Shown to whoever may fulfil orders.
+  screens: {
+    orders: {
+      label: "Orders to send",
+      block: "shop-orders",
+      export: "OrdersToSend",
+      place: { key: "shop", order: 5, slice: "shop" },
+      opens: ["shipmentsToSend", "markPacked"],
+    },
+  },
   settingsPlace: "shop",
   settings: {
     // The host keeps no home country (ADR 0682): a new post option posts to this one.
@@ -618,6 +653,7 @@ export default defineExtension({
     stockLevels,
     shipmentsToSend,
     markPacked,
+    undoPacked,
     markSent,
     markReady,
     markCollected,

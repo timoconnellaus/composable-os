@@ -19,6 +19,7 @@ function pack(booking: Obj = {}, entry: Obj = {}, more: Record<string, Obj> = {}
       kind: {
         label: "Class type",
         plural: "Class types",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name", required: true },
@@ -29,6 +30,7 @@ function pack(booking: Obj = {}, entry: Obj = {}, more: Record<string, Obj> = {}
       room: {
         label: "Room",
         plural: "Rooms",
+        role: "setup",
         titleField: "name",
         fields: { name: { type: "text", label: "Name", required: true } },
         public: { read: ["name"] },
@@ -36,6 +38,7 @@ function pack(booking: Obj = {}, entry: Obj = {}, more: Record<string, Obj> = {}
       klass: {
         label: "Class",
         plural: "Classes",
+        role: "setup",
         titleField: "title",
         fields: {
           title: { type: "text", label: "Title" },
@@ -56,6 +59,7 @@ function pack(booking: Obj = {}, entry: Obj = {}, more: Record<string, Obj> = {}
       booking: {
         label: "Booking",
         plural: "Bookings",
+        role: "setup",
         titleField: "title",
         fields: {
           title: { type: "text", label: "Title" },
@@ -190,6 +194,7 @@ describe("calendarEntry in one pack", () => {
         pass: {
           label: "Pass",
           plural: "Passes",
+          role: "setup",
           titleField: "name",
           fields: {
             name: { type: "text", label: "Name" },

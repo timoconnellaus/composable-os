@@ -57,6 +57,7 @@ export default defineExtension({
   },
   objects: {
     discount: {
+      role: "library",
       label: "Discount",
       plural: "Discounts",
       icon: "percent",
@@ -223,6 +224,8 @@ export default defineExtension({
       indexes: [["state"], ["automatic", "state"]],
     },
     code: {
+      role: "log",
+      partOf: "discount",
       label: "Single-use code",
       plural: "Single-use codes",
       icon: "ticket",

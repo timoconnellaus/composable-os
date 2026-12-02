@@ -80,7 +80,7 @@ beforeAll(async () => {
       `permissions: { modules: ["ops"] },
   objects: {
     visit: {
-      label: "Visit", plural: "Visits", titleField: "title",
+      role: "setup", label: "Visit", plural: "Visits", titleField: "title",
       fields: {
         title: { type: "text", label: "Title", required: true },
         by: { type: "text", label: "Ticked by" },

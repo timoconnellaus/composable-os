@@ -10,7 +10,9 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 
 ## Staff screens
 
-This pack declares no staff screens.
+| Screen | Label | Block | Suggested place | Opens | On a record |
+| --- | --- | --- | --- | --- | --- |
+| `orders` | Orders to send | [shop-orders](/reference/blocks/shop-orders/) (`OrdersToSend`) | `shop`, 5 | [shipmentsToSend](/packs/shop/tools/#shipmentstosend), [markPacked](/packs/shop/tools/#markpacked) |   |
 
 ## Blocks
 
@@ -39,3 +41,9 @@ Web. An item's page for a site (stage 84 step 1): its pictures, name, price and 
 Web. The shop page for a site (stage 84 step 1): the items on sale online as tiles, a picture, the name, the price and whether it has sold out, with a filter by category. [The block](/reference/blocks/shop-items/).
 
 <img class="cos-screen" src="/screens/shop-items.png" alt="shop-items, drawn with dummy data" width="900" height="467" loading="lazy" decoding="async" />
+
+### shop-orders
+
+Web. Orders to send, for staff (stage 86 step 2; the queue pattern, U35): the paid orders left to pack, post or hand over, oldest first. [The block](/reference/blocks/shop-orders/).
+
+<img class="cos-screen" src="/screens/shop-orders.png" alt="shop-orders, drawn with dummy data" width="760" height="649" loading="lazy" decoding="async" />

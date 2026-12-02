@@ -38,6 +38,7 @@ const pack = defineExtension({
     procedure: {
       label: "Procedure",
       plural: "Procedures",
+      role: "setup",
       titleField: "title",
       fields: {
         title: { type: "text", label: "Title", required: true },

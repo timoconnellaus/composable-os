@@ -134,3 +134,21 @@ on the website (stage 84), and it was entirely generic. Events follows, reusing 
   what a designed screen is built from. They are no longer what every object gets by default.
 - **New UI rules:** U28 to U32 in `docs/ui-rules.md` record these as rules a review can cite. The
   screen standards map each role to its kind of screen.
+
+## Amended 2026-12-02: the second review
+
+A clean-room second review of every staff screen reached the same verdicts as the first audit and
+pushed back on parts of this decision. The owner agreed, in an interview that day (plan in
+`.kim/plans/`):
+
+- **A sixth role, `scheduled`,** for things that happen at a time: a class, an appointment, a
+  shift, an event on its day. It gets a week calendar and a roll with check-in. A **held** thing (a
+  membership, a pass someone holds) lives on the person, with a queue on Today for the ones in
+  trouble; it is not a log and gets no tab.
+- **The menu cap is five items per role** (what one person sees), not per slice. Overflow says
+  where it goes: the slice's settings, or "More".
+- **The coach's hour is rebuilt first:** Today, the class list and booking someone in, with
+  "orders to send" built alongside only to prove the queue pattern. The rest of the Shop follows.
+- **"Remove" is a fourth audit verdict.** Screens that exist only because a table does
+  (Bookings, Tickets, Passes, Memberships, Students, Who has what, Recent activity, and their
+  record pages) are deleted, not redesigned.

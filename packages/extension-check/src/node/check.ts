@@ -25,9 +25,11 @@ export interface LocatedIssue extends CheckIssue {
   line?: number;
 }
 
-export interface DirCheckResult extends Omit<CheckResult, "issues"> {
+export interface DirCheckResult extends Omit<CheckResult, "issues" | "warnings"> {
   id: string;
   issues: LocatedIssue[];
+  /** What still works but is retired (ADR 1080): printed, never a failure. */
+  warnings: LocatedIssue[];
   /**
    * Packs beside it that its manifest names but the check left out, and why (one that requires a
    * pack still being installed, as a deployment installs it later): said, never silent.
@@ -307,6 +309,7 @@ export async function checkExtensionDir(
         .map(([sibling, why]) => ({ id: sibling, why })),
       ok: issues.length === 0,
       issues: issues.map((issue) => located(files, issue)),
+      warnings: (result.warnings ?? []).map((issue) => located(files, issue)),
     };
   } finally {
     local.close();

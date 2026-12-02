@@ -128,6 +128,7 @@ async function writeChecklist(page: Page, name: string): Promise<string> {
   // group), then the checklists' set-up page.
   await open(page, "/settings");
   await page.getByTestId("settings-place-team").click();
+  await page.getByTestId("settings-section-checklists").click();
   await page.getByTestId("settings-list-checklists").click();
   await expect(page.getByRole("heading", { name: "Checklists" }).first()).toBeVisible();
   await page.getByTestId("checklist-new").click();

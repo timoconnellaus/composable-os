@@ -16,7 +16,7 @@ A kind of class (Strength, Yoga, Kids): what a series and its classes are of, wi
 | --- | --- |
 | Plural | Class types |
 | Title field | `name` |
-| Listed in | Settings (a set-up list) |
+| Listed in | the menu, in its suggested place |
 | Suggested place | `bookings` |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand), [`signedIn`](/reference/behaviours/#signedin) |
 
@@ -70,7 +70,7 @@ Where classes are held.
 | --- | --- |
 | Plural | Rooms |
 | Title field | `name` |
-| Listed in | Settings (a set-up list) |
+| Listed in | the menu, in its suggested place |
 | Suggested place | `bookings` |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand), [`public`](/reference/behaviours/#public) |
 
@@ -116,7 +116,7 @@ Who teaches classes. Name, photo and bio are shown on the timetable.
 | --- | --- |
 | Plural | Coaches |
 | Title field | `name` |
-| Listed in | Settings (a set-up list) |
+| Listed in | the menu, in its suggested place |
 | Suggested place | `bookings` |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand), [`unique`](/reference/behaviours/#unique), [`public`](/reference/behaviours/#public) |
 
@@ -461,7 +461,7 @@ Dates the gym is closed (holidays): no classes are made on them, and classes alr
 | --- | --- |
 | Plural | Closures |
 | Title field | `name` |
-| Listed in | Settings (a set-up list) |
+| Listed in | the menu, in its suggested place |
 | Suggested place | `bookings` |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand) |
 
@@ -502,8 +502,7 @@ One person's place in one class.
 | --- | --- |
 | Plural | Bookings |
 | Title field | `title` |
-| Listed in | the menu, in its suggested place |
-| Suggested place | `bookings`, position 32 |
+| Listed in | no menu: reached by links and search |
 | Behaviours | [`states`](/reference/behaviours/#states), [`healthNotes`](/reference/behaviours/#healthnotes), [`agreements`](/reference/behaviours/#agreements), [`claims`](/reference/behaviours/#claims), [`unique`](/reference/behaviours/#unique), [`sellable`](/reference/behaviours/#sellable), [`allowance`](/reference/behaviours/#allowance), [`customer`](/reference/behaviours/#customer) |
 | Indexes | `class, state`; `person, state`; `state` |
 
@@ -951,7 +950,7 @@ A kind of one-to-one session the business offers (personal training, 60 minutes)
 | --- | --- |
 | Plural | Services |
 | Title field | `title` |
-| Listed in | Settings (a set-up list) |
+| Listed in | the menu, in its suggested place |
 | Suggested place | `bookings` |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand) |
 | Indexes | `active` |

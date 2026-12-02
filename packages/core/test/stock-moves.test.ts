@@ -96,6 +96,7 @@ function shop(id: string): ExtensionManifest {
         variant: {
           label: "Variant",
           plural: "Variants",
+          role: "setup",
           titleField: "name",
           fields: {
             name: { type: "text", label: "Name", required: true },
@@ -110,6 +111,7 @@ function shop(id: string): ExtensionManifest {
         delivery: {
           label: "Delivery",
           plural: "Deliveries",
+          role: "setup",
           titleField: "name",
           fields: {
             name: { type: "text", label: "Name", required: true },
@@ -123,6 +125,7 @@ function shop(id: string): ExtensionManifest {
         receipt: {
           label: "Receipt",
           plural: "Receipts",
+          role: "setup",
           titleField: "name",
           fields: {
             name: { type: "text", label: "Name" },
@@ -152,6 +155,7 @@ function shop(id: string): ExtensionManifest {
         writeoff: {
           label: "Write-off",
           plural: "Write-offs",
+          role: "setup",
           titleField: "name",
           fields: {
             name: { type: "text", label: "Name" },
@@ -169,6 +173,7 @@ function shop(id: string): ExtensionManifest {
         count: {
           label: "Count",
           plural: "Counts",
+          role: "setup",
           titleField: "name",
           fields: {
             name: { type: "text", label: "Name" },
@@ -183,6 +188,7 @@ function shop(id: string): ExtensionManifest {
         countline: {
           label: "Count line",
           plural: "Count lines",
+          role: "setup",
           titleField: "name",
           fields: {
             name: { type: "text", label: "Name" },
@@ -428,6 +434,7 @@ describe("the stockMoves declaration", () => {
         objects(m).part = {
           label: "Part",
           plural: "Parts",
+          role: "setup",
           titleField: "name",
           fields: { name: { type: "text", label: "Name" } },
           stock: {},

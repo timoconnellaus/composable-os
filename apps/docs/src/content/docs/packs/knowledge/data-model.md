@@ -110,7 +110,7 @@ A group of procedures (opening and closing, safety, the front desk). Staff only.
 | --- | --- |
 | Plural | Sections |
 | Title field | `name` |
-| Listed in | Settings (a set-up list) |
+| Listed in | the menu, in its suggested place |
 | Suggested place | `team` |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand) |
 | Indexes | `order` |
@@ -229,7 +229,7 @@ A group of help pages, as the help centre's menu shows them.
 | --- | --- |
 | Plural | Help topics |
 | Title field | `name` |
-| Listed in | Settings (a set-up list) |
+| Listed in | the menu, in its suggested place |
 | Suggested place | `website` |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand), [`public`](/reference/behaviours/#public) |
 | Indexes | `order` |

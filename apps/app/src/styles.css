@@ -23,3 +23,17 @@
     animation: none;
   }
 }
+
+/* A record's row a search hit opened its parent at (`?focus=`, stage 86 Part E): marked for a
+   moment with a quiet background, then fading; no fade with reduced motion. */
+[data-record-id] {
+  transition: background-color 600ms ease-out;
+}
+[data-record-id][data-focused] {
+  background-color: var(--accent);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-record-id] {
+    transition: none;
+  }
+}

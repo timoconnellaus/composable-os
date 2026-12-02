@@ -41,6 +41,13 @@ export interface ViewState {
 export interface ViewDefaults {
   sort: Sort;
   columns: readonly string[];
+  /**
+   * The view type the list opens on when the URL names none (the table when left out), with its
+   * settings: a `scheduled` object's list opens on its week calendar (ADR 1080, amended
+   * 2026-12-02). The table is then asked for by name (`vt=table`).
+   */
+  type?: Exclude<ObjectViewType, "table">;
+  layout?: LayoutConfig;
 }
 
 /** The search params a list route owns. */
@@ -50,13 +57,13 @@ export interface ViewSearch {
   cols?: string;
   /** Id of the saved view the state came from, if any. */
   view?: string;
-  /** View type when not a table. */
-  vt?: "board" | "calendar" | "gallery";
+  /** View type when not the list's default (the table, unless its defaults name another). */
+  vt?: "table" | "board" | "calendar" | "gallery";
   /** Board, calendar or gallery settings. */
   layout?: LayoutConfig;
 }
 
-const VIEW_TYPES_IN_URL = ["board", "calendar", "gallery"] as const;
+const VIEW_TYPES_IN_URL = ["table", "board", "calendar", "gallery"] as const;
 const LAYOUT_STRINGS = ["groupBy", "sumField", "dateField", "imageField"] as const;
 
 /** Keeps the well-formed keys of a layout (a JSON string or an object). */
@@ -168,12 +175,13 @@ export function searchToViewState(
   search: ViewSearch,
   defaults: ViewDefaults,
 ): ViewState {
+  const type = search.vt ?? defaults.type ?? "table";
   return {
-    type: search.vt ?? "table",
+    type,
     filter: search.filter,
     sort: parseSort(object, search.sort) ?? defaults.sort,
     columns: parseColumns(object, search.cols) ?? [...defaults.columns],
-    layout: search.layout ?? {},
+    layout: search.layout ?? (type === defaults.type ? (defaults.layout ?? {}) : {}),
   };
 }
 
@@ -189,8 +197,14 @@ export function viewStateToSearch(state: ViewState, defaults: ViewDefaults): Vie
     search.sort = `${state.sort.field}.${state.sort.direction}`;
   }
   if (!sameColumns(state.columns, defaults.columns)) search.cols = state.columns.join(",");
-  if (state.type !== "table") search.vt = state.type;
-  if (state.type !== "table" && Object.keys(state.layout).length) search.layout = state.layout;
+  const opensOn = defaults.type ?? "table";
+  if (state.type !== opensOn) search.vt = state.type;
+  const ownLayout =
+    state.type === defaults.type &&
+    JSON.stringify(state.layout) === JSON.stringify(defaults.layout ?? {});
+  if (state.type !== "table" && Object.keys(state.layout).length && !ownLayout) {
+    search.layout = state.layout;
+  }
   return search;
 }
 
@@ -286,11 +300,11 @@ export function useViewState<S extends ViewSearch>({
     reset: () =>
       write(
         () => ({
-          type: "table",
+          type: defaults.type ?? "table",
           filter: undefined,
           sort: defaults.sort,
           columns: [...defaults.columns],
-          layout: {},
+          layout: defaults.layout ?? {},
         }),
         () => undefined,
       ),

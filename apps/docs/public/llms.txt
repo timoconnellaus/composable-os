@@ -225,11 +225,12 @@
 ## Reference
 
 - [Behaviours](https://docs.composableos.dev/reference/behaviours/): What an object may declare, enforced by the host in the write's own batch.
-- [bookings-class-list](https://docs.composableos.dev/reference/blocks/bookings-class-list/): A class's list, for its coach (stage 31a step 7): who is booked, ticked, not come and waiting, and a button to tick each name.
-- [bookings-desk](https://docs.composableos.dev/reference/blocks/bookings-desk/): The front desk, for staff (stage 31a): one day's classes, and booking someone into one, a member on file or a walk-in.
+- [bookings-class-list](https://docs.composableos.dev/reference/blocks/bookings-class-list/): Today's classes, for a coach and the front desk (stage 86 step 2; a day's-work screen, D1 to D5): how many are on and how many are still to come, then the classes in the order a person needs them: on now, next, and earlier today.
+- [bookings-desk](https://docs.composableos.dev/reference/blocks/bookings-desk/): Book someone in, as a screen of its own (stage 86 step 2): the front desk's and a coach's way to put a name into a class.
 - [bookings-drop-in](https://docs.composableos.dev/reference/blocks/bookings-drop-in/): Paying for one class on a gym's site (stage 31a step 8, a drop-in): the week's classes for a visitor, each with \"Pay for this class\".
 - [bookings-native-class-list](https://docs.composableos.dev/reference/blocks/bookings-native-class-list/): The coach's class list in the gym's app (stage 31a step 9, decision 10): today's classes, and for the one picked, who is booked, ticked, not come and waiting, with a button to tick each name, untick it, or mark them as not come.
 - [bookings-native-timetable](https://docs.composableos.dev/reference/blocks/bookings-native-timetable/): The timetable in the gym's app (stage 31a, decision 9): book and cancel with the membership or pass a member already holds.
+- [bookings-staff-timetable](https://docs.composableos.dev/reference/blocks/bookings-staff-timetable/): The timetable, for staff (stage 86 step 2, U35: the calendar with its roll): a week of classes opening on today, each class a block at its time showing who takes it, where, and how many are booked against its places (\"12 / 16\").
 - [bookings-timetable](https://docs.composableos.dev/reference/blocks/bookings-timetable/): The timetable for a gym's site (stage 31a): the week's classes, and for a signed-in member a Book or Cancel button on each.
 - [content-native-post](https://docs.composableos.dev/reference/blocks/content-native-post/): One post, for the mobile app (stage 28): its title, date, cover and body as the public reads it (`usePost`: the published version only).
 - [content-native-rich-text](https://docs.composableos.dev/reference/blocks/content-native-rich-text/): Rich text for the mobile app (stage 28, ADR 0440): a post's body drawn block by block with React Native's own components, from the same structured data the web block draws.
@@ -250,7 +251,7 @@
 - [courses-subscription](https://docs.composableos.dev/reference/blocks/courses-subscription/): A member's own course subscription on the studio's site (stage 32a), through My account's one subscriptions part (`web-account-subscriptions`, stage 48): its state in words, the next charge or when it ends, and what they can do: cancel at the period's end, keep it going, confirm a payment that waits on them.
 - [dailychecks-history](https://docs.composableos.dev/reference/blocks/dailychecks-history/): How each day went (ADR 0651), for those who manage checklists: every checklist done on its own, day by day, done (by whom, for whom, when, and whether after its due time) or missed (with the steps nobody ticked).
 - [dailychecks-native-today](https://docs.composableos.dev/reference/blocks/dailychecks-native-today/): Today's checklists in the app (ADR 0651): the same as the web's, over the native base.
-- [dailychecks-today](https://docs.composableos.dev/reference/blocks/dailychecks-today/): Today's checklists (ADR 0651): the checklists done on their own (opening, closing, cleaning) that are due today and that the viewer may do, each with when it is due by and its steps.
+- [dailychecks-today](https://docs.composableos.dev/reference/blocks/dailychecks-today/): Today's checklists (ADR 0651; rebuilt in stage 86 step 2 as a day's-work screen): the checklists done on their own (opening, closing, cleaning) that are due today and that the viewer may do.
 - [forms-form](https://docs.composableos.dev/reference/blocks/forms-form/): A form to fill in, for the business's own website (stage 29 step 4): any published form, with every question kind the question schema has, then its thank-you.
 - [forms-native-form](https://docs.composableos.dev/reference/blocks/forms-native-form/): A form to fill in, for the mobile app (stage 29 step 4): the native skin over the same headless entry as the web block, with every question kind the question schema has, then its thank-you.
 - [Blocks](https://docs.composableos.dev/reference/blocks/)
@@ -319,6 +320,7 @@
 - [shop-checkout](https://docs.composableos.dev/reference/blocks/shop-checkout/): Checkout for a site (stage 84 step 1): how the basket gets to the buyer (posted or collected), the address for post, their email when they are not signed in, what must be agreed to first, then the payment provider's page and back.
 - [shop-item](https://docs.composableos.dev/reference/blocks/shop-item/): An item's page for a site (stage 84 step 1): its pictures, name, price and description, a choice for each of its options (Size, Colour), how many, whether the version chosen is low or sold out, and \"Add to basket\".
 - [shop-items](https://docs.composableos.dev/reference/blocks/shop-items/): The shop page for a site (stage 84 step 1): the items on sale online as tiles, a picture, the name, the price and whether it has sold out, with a filter by category.
+- [shop-orders](https://docs.composableos.dev/reference/blocks/shop-orders/): Orders to send, for staff (stage 86 step 2; the queue pattern, U35): the paid orders left to pack, post or hand over, oldest first.
 - [ticketing-checkout](https://docs.composableos.dev/reference/blocks/ticketing-checkout/): Choosing tickets and paying, for a site (stage 27): quantities per ticket type, pay in full or by deposit when every chosen type offers one, then the payment provider's page.
 - [ticketing-events](https://docs.composableos.dev/reference/blocks/ticketing-events/): The events on sale, and one event's details, for a site's events page (stage 27).
 - [ticketing-my-tickets](https://docs.composableos.dev/reference/blocks/ticketing-my-tickets/): A signed-in customer's tickets, for a site (stage 27).
@@ -332,25 +334,36 @@
 - [ui-button](https://docs.composableos.dev/reference/blocks/ui-button/)
 - [ui-card](https://docs.composableos.dev/reference/blocks/ui-card/)
 - [ui-checkbox](https://docs.composableos.dev/reference/blocks/ui-checkbox/)
+- [ui-dropdown-menu](https://docs.composableos.dev/reference/blocks/ui-dropdown-menu/)
 - [ui-empty-state](https://docs.composableos.dev/reference/blocks/ui-empty-state/)
 - [ui-empty](https://docs.composableos.dev/reference/blocks/ui-empty/)
 - [ui-field](https://docs.composableos.dev/reference/blocks/ui-field/)
 - [ui-hooks](https://docs.composableos.dev/reference/blocks/ui-hooks/)
 - [ui-input](https://docs.composableos.dev/reference/blocks/ui-input/)
+- [ui-item-sheet](https://docs.composableos.dev/reference/blocks/ui-item-sheet/): An item's sheet (stage 86 Part F, U30): what one action needs and its button, nothing more.
 - [ui-item](https://docs.composableos.dev/reference/blocks/ui-item/)
 - [ui-label](https://docs.composableos.dev/reference/blocks/ui-label/)
+- [ui-library](https://docs.composableos.dev/reference/blocks/ui-library/): A library, and a catalogue (stage 86 Part G; the \"library\" and \"catalogue\" patterns of U35; L1 to L3, L6): things kept and picked from.
 - [ui-picker](https://docs.composableos.dev/reference/blocks/ui-picker/)
+- [ui-queue](https://docs.composableos.dev/reference/blocks/ui-queue/): A queue (stage 86 Parts F and G; the \"queue\" pattern of U35; D1 to D4): what waits, in its order, each row with its action in place.
 - [ui-radio-group](https://docs.composableos.dev/reference/blocks/ui-radio-group/)
+- [ui-row-action](https://docs.composableos.dev/reference/blocks/ui-row-action/): An item's action in place, on its row (stage 86 Part F, U20, U30): one button, one tap, with undo.
 - [ui-select](https://docs.composableos.dev/reference/blocks/ui-select/)
 - [ui-separator](https://docs.composableos.dev/reference/blocks/ui-separator/)
+- [ui-sheet](https://docs.composableos.dev/reference/blocks/ui-sheet/)
 - [ui-skeleton](https://docs.composableos.dev/reference/blocks/ui-skeleton/)
+- [ui-sonner](https://docs.composableos.dev/reference/blocks/ui-sonner/)
 - [ui-switch](https://docs.composableos.dev/reference/blocks/ui-switch/)
 - [ui-table](https://docs.composableos.dev/reference/blocks/ui-table/)
 - [ui-tabs](https://docs.composableos.dev/reference/blocks/ui-tabs/)
 - [ui-textarea](https://docs.composableos.dev/reference/blocks/ui-textarea/)
+- [ui-thumbs](https://docs.composableos.dev/reference/blocks/ui-thumbs/): The pictures of what a row is about (stage 86 step 2, U34.1): an order's items, shown as people know them.
+- [ui-tick](https://docs.composableos.dev/reference/blocks/ui-tick/): A tick on a row (stage 86 step 2, U20, U35): a name checked in on a roll, a step of a checklist done.
 - [ui-toggle-group](https://docs.composableos.dev/reference/blocks/ui-toggle-group/)
 - [ui-toggle](https://docs.composableos.dev/reference/blocks/ui-toggle/)
 - [ui-utils](https://docs.composableos.dev/reference/blocks/ui-utils/)
+- [ui-week-calendar](https://docs.composableos.dev/reference/blocks/ui-week-calendar/): The calendar of scheduled things (stage 86 step 2, U35: the calendar with its roll): a week of classes, appointments, shifts or an event's sessions, each a block at its time, opening on today.
+- [ui-work-row](https://docs.composableos.dev/reference/blocks/ui-work-row/): The row of a day's-work screen (stage 86 step 2, U34, U35): one row for a class, a name on a roll, an order to send, a thing waiting on Today.
 - [web-account-attention](https://docs.composableos.dev/reference/blocks/web-account-attention/): Needs your attention (stage 48), for the web: the top of My account.
 - [web-account-contact](https://docs.composableos.dev/reference/blocks/web-account-contact/): Contact preferences (stage 30, ADR 0675), for the web: each kind of message the signed-in customer may get, on each channel it goes by, and the same for each child they act for.
 - [web-account-delete](https://docs.composableos.dev/reference/blocks/web-account-delete/): Delete my account (stage 48), for the web.
@@ -434,6 +447,7 @@
 - [fieldOptions.* operations](https://docs.composableos.dev/reference/operations/fieldoptions/): The core operations named fieldOptions.*
 - [file.* operations](https://docs.composableos.dev/reference/operations/file/): The core operations named file.*
 - [finance.* operations](https://docs.composableos.dev/reference/operations/finance/): The core operations named finance.*
+- [glossary.* operations](https://docs.composableos.dev/reference/operations/glossary/): The core operations named glossary.*
 - [import.* operations](https://docs.composableos.dev/reference/operations/import/): The core operations named import.*
 - [inbox.* operations](https://docs.composableos.dev/reference/operations/inbox/): The core operations named inbox.*
 - [Core operations](https://docs.composableos.dev/reference/operations/)

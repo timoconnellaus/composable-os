@@ -8,7 +8,7 @@ editUrl: false
 
 ## today.get
 
-Today at a glance, for the business's current local day in its own time zone: the items you may see, attention first, each with its key, label, value (a count, a percent, or money in the currency's minor unit), a comparison with the same time yesterday or last week, whether it needs attention, and what it opens. Items include takings (for those who may read the finance reports), the changes waiting for your approval, shifts with nobody on them and checklists missed (for those who roster), unread notices, and the numbers installed packs add (such as classes today and who came). An assistant or MCP client gets only the packs' items and the money its user may see. today.rows gives an item's rows. Read-only.
+Today at a glance, for the business's current local day in its own time zone: the items you may see, attention first, each with its key, label, value (a count, a percent, or money in the currency's minor unit), a comparison with the same time yesterday or last week, whether it needs attention, what it opens and the slice of the business it belongs to; and how much waits in each slice. Items include takings (for those who may read the finance reports), the changes waiting for your approval, shifts with nobody on them and checklists missed (for those who roster), unread notices, and the numbers installed packs add (such as classes today and who came). An assistant or MCP client gets only the packs' items and the money its user may see. today.rows gives an item's rows. Read-only.
 
 |  |  |
 | --- | --- |
@@ -38,6 +38,10 @@ No fields.
 | `items[].compare.value` | number | yes |   |   |
 | `items[].state` | `"ok"`, `"attention"` | yes |   |   |
 | `items[].target` | object | yes |   |   |
+| `items[].slice` | string or null | yes |   | The slice of the business it belongs to (shop, team), or null: across them all |
+| `slices` | array of object | yes |   | How much waits in each slice of the business, in its order: its home queue's records waiting that you may list, else its items needing attention |
+| `slices[].key` | string | yes |   |   |
+| `slices[].waiting` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 
 ## today.rows
 

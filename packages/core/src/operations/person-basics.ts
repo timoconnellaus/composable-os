@@ -1,7 +1,8 @@
 // Anyone's basics (stage 79 step 12, the owner's decisions of 2026-11-30): what a coach sees under
 // Members. `person.find` looks anyone on file up by name or email; `person.basics` answers one
 // person's name, email and primary phone (the owner, 2026-12-01), what they hold (each pass or
-// membership: its state and the uses left, never a price) and their bookings, and their notes only
+// membership: its state, the uses left and of how many, in all or each week or month, never a
+// price) and their bookings, and their notes only
 // when the caller looks after them.
 //
 // Every staff account may call both (they read every record anyway). A pack role reaches them
@@ -83,7 +84,13 @@ const holding = z.object({
   state: z.string().nullable(),
   /** Uses that can be spent now in the current period; null when unlimited. */
   left: z.number().nullable(),
+  /** Uses it gives in each period, so a screen can say "2 of 3 left"; null when unlimited. */
+  uses: z.number().nullable(),
+  /** What `left` and `uses` are counted over: in all (a pass), this week or this month. */
+  per: z.enum(["total", "week", "month"]).nullable(),
 });
+
+const PERS = ["total", "week", "month"] as const;
 
 const booking = z.object({
   object: z.string(),
@@ -145,6 +152,8 @@ async function holdingsOf(ctx: HandlerContext, id: string): Promise<z.infer<type
       // Ended, used up or void: not something they hold now.
       if (def.live && (state === null || !def.live.includes(state))) continue;
       const left = record.values.left;
+      const uses = record.values[def.uses];
+      const per = "fixed" in def.per ? def.per.fixed : record.values[def.per.field];
       out.push({
         object: object.name,
         kind: object.label,
@@ -152,6 +161,8 @@ async function holdingsOf(ctx: HandlerContext, id: string): Promise<z.infer<type
         title: record.title,
         state,
         left: typeof left === "number" ? left : null,
+        uses: typeof uses === "number" ? uses : null,
+        per: PERS.find((p) => p === per) ?? null,
       });
     }
   }

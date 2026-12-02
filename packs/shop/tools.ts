@@ -15,6 +15,7 @@ export interface HostRecord {
   id: string;
   title: string | null;
   values: Record<string, unknown>;
+  createdAt?: string | null;
 }
 
 const text = (value: unknown): string | null =>
@@ -113,17 +114,35 @@ export const stockLevels = defineTool({
 
 // --- Shipments -----------------------------------------------------------------------------------
 
+const shipmentLine = z.object({
+  name: z.string().describe("What was bought, as the order line reads"),
+  quantity: z.number(),
+  picture: z
+    .object({ media: z.string(), alt: z.string() })
+    .nullable()
+    .describe("The item's first picture (the media library's id), if it has one"),
+});
+type ShipmentLine = z.infer<typeof shipmentLine>;
+
 const shipmentOutput = z.object({
   id: z.string(),
   name: z.string().nullable(),
   orderId: z.string().nullable(),
   kind: z.string().nullable().describe("post or collect"),
   state: z.string().nullable(),
+  courier: z.string().nullable().describe("Who carries it, once sent"),
   tracking: z.string().nullable(),
   collectAt: z.string().nullable(),
   buyerId: z.string().nullable(),
   buyer: z.string().nullable().describe("The buyer's name, if they are a Person"),
   createdAt: z.string().nullable(),
+  waitingSince: z
+    .string()
+    .nullable()
+    .describe("When it started waiting: when the order was paid and the shipment made"),
+  lines: z
+    .array(shipmentLine)
+    .describe("The goods in its order, to pack: empty when the order cannot be read"),
 });
 type ShipmentOut = z.infer<typeof shipmentOutput>;
 
@@ -141,20 +160,105 @@ async function personName(ctx: ExtensionContext, id: string | null): Promise<str
   }
 }
 
-function describe(record: HostRecord, buyer: string | null): ShipmentOut {
+function describe(
+  record: HostRecord,
+  buyer: string | null,
+  lines: ShipmentLine[] = [],
+): ShipmentOut {
   const v = record.values;
+  const made = text(record.createdAt) ?? text(v.createdAt);
   return {
     id: record.id,
     name: text(v.name) ?? record.title,
     orderId: text(v.order),
     kind: text(v.kind),
     state: text(v.state),
+    courier: text(v.courier),
     tracking: text(v.tracking),
     collectAt: text(v.collectAt),
     buyerId: text(v.buyer),
     buyer,
-    createdAt: text(v.createdAt),
+    createdAt: made,
+    waitingSince: made,
+    lines,
   };
+}
+
+/** A read the caller may not make, or of something gone: the list is shown without it. */
+const unreadable = (error: unknown) =>
+  error instanceof OpsCallError && ["not_found", "forbidden"].includes(error.code);
+
+/** An order's line, as order.get gives it (the parts read here). */
+interface OrderLine {
+  object: string;
+  recordId: string;
+  title: string;
+  quantity: number;
+  position?: number;
+}
+
+/**
+ * The goods of each shipment's order, to pack: the order's lines of the shop's variants (never
+ * its postage), each with its item's first picture. Read from the host as the caller: an order,
+ * a variant or an item the caller may not read leaves the lines, or the picture, out.
+ */
+async function linesOf(
+  ctx: ExtensionContext,
+  shipments: readonly HostRecord[],
+): Promise<Map<string, ShipmentLine[]>> {
+  const goods = new Map<string, OrderLine[]>();
+  for (const orderId of new Set(shipments.map((s) => text(s.values.order)))) {
+    if (!orderId) continue;
+    try {
+      const order = await ctx.ops.call<{ lines: OrderLine[] }>("order.get", { id: orderId });
+      goods.set(
+        orderId,
+        order.lines
+          .filter((line) => line.object === VARIANT)
+          .sort((a, b) => (a.position ?? 0) - (b.position ?? 0)),
+      );
+    } catch (error) {
+      if (!unreadable(error)) throw error;
+    }
+  }
+  const byId = async (object: string, ids: string[]) => {
+    const found = new Map<string, HostRecord>();
+    if (!ids.length) return found;
+    try {
+      const page = await ctx.ops.call<{ items: HostRecord[] }>("record.list", {
+        object,
+        filter: { field: "id", op: "in", value: ids },
+        limit: 200,
+      });
+      for (const record of page.items) found.set(record.id, record);
+    } catch (error) {
+      if (!unreadable(error)) throw error;
+    }
+    return found;
+  };
+  const all = [...goods.values()].flat();
+  const variants = await byId(
+    VARIANT,
+    [...new Set(all.map((line) => line.recordId))].slice(0, 200),
+  );
+  const items = await byId(
+    ITEM,
+    [...new Set([...variants.values()].map((v) => text(v.values.item)))]
+      .filter((id): id is string => Boolean(id))
+      .slice(0, 200),
+  );
+  const out = new Map<string, ShipmentLine[]>();
+  for (const [orderId, lines] of goods) {
+    out.set(
+      orderId,
+      lines.map((line) => {
+        const item = items.get(text(variants.get(line.recordId)?.values.item) ?? "");
+        const [picture] = item ? toItemOnSale(item, []).pictures : [];
+        return { name: line.title, quantity: line.quantity, picture: picture ?? null };
+      }),
+    );
+  }
+  return out;
 }
 
 /** The most shipments one call lists. */
@@ -164,7 +268,9 @@ export const shipmentsToSend = defineTool({
   description:
     "What paid online orders have left to do: shipments to pack, packed ones to send or have " +
     "ready, and those waiting to be collected, oldest first, with the buyer's name, the kind " +
-    "(post or collect), where to collect and the tracking reference. Read-only.",
+    "(post or collect), where to collect, the courier and tracking reference, when each " +
+    "started waiting, and the goods in its order to pack (name, quantity and the item's " +
+    "picture). Read-only.",
   input: z.object({
     state: z
       .enum(["to_pack", "packed", "ready"])
@@ -187,10 +293,15 @@ export const shipmentsToSend = defineTool({
       const buyer = text(record.values.buyer);
       if (buyer && !names.has(buyer)) names.set(buyer, await personName(ctx, buyer));
     }
+    const lines = await linesOf(ctx, page.items);
     return {
       shipments: page.items.map((record) => {
         const buyer = text(record.values.buyer);
-        return describe(record, buyer ? (names.get(buyer) ?? null) : null);
+        return describe(
+          record,
+          buyer ? (names.get(buyer) ?? null) : null,
+          lines.get(text(record.values.order) ?? "") ?? [],
+        );
       }),
     };
   },
@@ -281,12 +392,27 @@ export const markPacked = defineTool({
     move(ctx, input.shipmentId, "packed", { packedAt: new Date().toISOString() }, "Packed."),
 });
 
+export const undoPacked = defineTool({
+  description:
+    "Take back 'packed' on a shipment marked packed by mistake: it is to pack again. Only a " +
+    "packed shipment; one already sent, ready or collected is not changed, and the answer says " +
+    "what it is now.",
+  input: z.object({ shipmentId }),
+  output: moveOutput,
+  risk: "write",
+  permission: "shop:fulfil",
+  handler: (input, ctx) =>
+    move(ctx, input.shipmentId, "to_pack", { packedAt: null }, "To pack again."),
+});
+
 export const markSent = defineTool({
   description:
-    "Mark a posted shipment sent, with the carrier's tracking reference if there is one. It " +
-    "cannot be undone. The buyer sees the state and the reference on their own shipments.",
+    "Mark a posted shipment sent, with the courier and the tracking reference if there are " +
+    "any. It cannot be undone. The buyer sees the state, the courier and the reference on their " +
+    "own shipments.",
   input: z.object({
     shipmentId,
+    courier: z.string().trim().max(80).optional().describe("Who carries it: Australia Post"),
     tracking: z.string().max(200).optional().describe("The carrier's tracking reference"),
   }),
   output: moveOutput,
@@ -305,6 +431,7 @@ export const markSent = defineTool({
       "sent",
       {
         sentAt: new Date().toISOString(),
+        ...(input.courier ? { courier: input.courier } : {}),
         ...(input.tracking ? { tracking: input.tracking } : {}),
       },
       "Sent.",

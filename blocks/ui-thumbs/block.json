@@ -1,0 +1,14 @@
+{
+  "name": "ui-thumbs",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "thumbs.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-utils"
+  ],
+  "packages": {}
+}

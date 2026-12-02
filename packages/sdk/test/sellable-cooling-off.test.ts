@@ -15,6 +15,7 @@ function gym(setting: Record<string, unknown> | undefined, name = "coolingOffDay
       plan: {
         label: "Plan",
         plural: "Plans",
+        role: "setup",
         titleField: "title",
         fields: {
           title: { type: "text", label: "Title", required: true },

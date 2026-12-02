@@ -1,4 +1,4 @@
-// Making a record by hand (ADR 1050): an object's `byHand` names the job ("Give a ticket"), a line
+// Making a record by hand (ADR 1050): an object's `byHand` names the job ("Add a guest"), a line
 // for the person doing it, and the few fields they are asked. An object without it has no New
 // button. The checks here keep a form from asking what a person cannot set: the state a record
 // starts in, a stage, a field the host keeps or a move fills, and from leaving out a required
@@ -99,6 +99,7 @@ export function checkObjectByHand(
     if (
       spec.required &&
       !asked.has(field) &&
+      field !== form.on &&
       !(field in set) &&
       !never.has(field) &&
       !filledWithout(object, field)
@@ -152,7 +153,11 @@ export function checkObjectByHand(
     }
     for (const [theirs, ours] of Object.entries(by)) {
       if (!target.fields[theirs]) contract(path, `"${theirs}" is not a field of ${relation.to}`);
-      if (!asked.has(ours)) contract(path, `"${ours}" is not a field the form asks`);
+      // The relation the form is opened from (`on`) narrows as an asked one does: a guest's
+      // ticket types are the event's.
+      if (!asked.has(ours) && ours !== form.on) {
+        contract(path, `"${ours}" is not a field the form asks`);
+      }
     }
   }
 }

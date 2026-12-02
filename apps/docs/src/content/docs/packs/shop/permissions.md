@@ -14,7 +14,7 @@ A tool with no permission of its own is held by admins and members as any tool i
 | --- | --- | --- | --- | --- | --- |
 | `shop:read` | [stockLevels](/packs/shop/tools/#stocklevels) |   | yes |   | Shop stock: see every variant's stock, what is held by orders being paid and what is low. |
 | `shop:stock` | [stockLevels](/packs/shop/tools/#stocklevels) |   |   | `shop.stockroom` |   |
-| `shop:fulfil` | [shipmentsToSend](/packs/shop/tools/#shipmentstosend), [markPacked](/packs/shop/tools/#markpacked), [markSent](/packs/shop/tools/#marksent), [markReady](/packs/shop/tools/#markready), [markCollected](/packs/shop/tools/#markcollected) |   | yes |   | Shop orders: see what is to pack, send or hand over, and mark it packed, sent, ready or collected. |
+| `shop:fulfil` | [shipmentsToSend](/packs/shop/tools/#shipmentstosend), [markPacked](/packs/shop/tools/#markpacked), [undoPacked](/packs/shop/tools/#undopacked), [markSent](/packs/shop/tools/#marksent), [markReady](/packs/shop/tools/#markready), [markCollected](/packs/shop/tools/#markcollected) |   | yes |   | Shop orders: see what is to pack, send or hand over, and mark it packed, sent, ready or collected. |
 
 ## Roles
 

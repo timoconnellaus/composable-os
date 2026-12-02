@@ -16,12 +16,14 @@ function gym(when: Condition[], copy: Record<string, string> = { serviceId: "ser
       service: {
         label: "Service",
         plural: "Services",
+        role: "setup",
         titleField: "name",
         fields: { name: { type: "text", label: "Name", required: true } },
       },
       session: {
         label: "Session",
         plural: "Sessions",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name", required: true },
@@ -53,6 +55,7 @@ function gym(when: Condition[], copy: Record<string, string> = { serviceId: "ser
       pass: {
         label: "Pass",
         plural: "Passes",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name", required: true },

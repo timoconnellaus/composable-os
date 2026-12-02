@@ -55,6 +55,7 @@ const pack = defineExtension({
     procedure: {
       label: "Procedure",
       plural: "Procedures",
+      role: "setup",
       titleField: "title",
       fields: {
         title: { type: "text", label: "Title", required: true },
@@ -71,6 +72,7 @@ const pack = defineExtension({
     post: {
       label: "Post",
       plural: "Posts",
+      role: "setup",
       titleField: "title",
       fields: { title: { type: "text", label: "Title" } },
       publishable: { content: ["title"] },
@@ -599,6 +601,7 @@ describe("the review of PR #340", () => {
           procedure: {
             label: "Procedure",
             plural: "Procedures",
+            role: "setup",
             titleField: "title",
             fields: {
               title: { type: "text", label: "Title", required: true },

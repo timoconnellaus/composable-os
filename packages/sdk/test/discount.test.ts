@@ -47,6 +47,7 @@ function offers(over: Over = {}) {
       discount: {
         label: "Discount",
         plural: "Discounts",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name", required: true },
@@ -103,6 +104,7 @@ function offers(over: Over = {}) {
       code: {
         label: "Promo code",
         plural: "Promo codes",
+        role: "setup",
         titleField: "word",
         fields: {
           word: { type: "text", label: "Code", required: true },

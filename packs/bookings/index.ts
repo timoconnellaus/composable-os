@@ -268,6 +268,7 @@ export default defineExtension({
     // it by Bookings; it is Bookings' own so that Bookings installs without Programs. Programs,
     // a domain pack, relates its class programs to it.
     classtype: {
+      role: "setup",
       label: "Class type",
       plural: "Class types",
       icon: "users",
@@ -277,7 +278,6 @@ export default defineExtension({
       description:
         "A kind of class (Strength, Yoga, Kids): what a series and its classes are of, with its " +
         "booking rules when they differ from the organisation's.",
-      navigation: "settings",
       place: { key: "bookings" },
       // Every signed-in member reads a class type's name and order (a class program assigned to
       // it, a member's timetable); its rules are read through the class by the host.
@@ -369,6 +369,7 @@ export default defineExtension({
       },
     },
     room: {
+      role: "setup",
       label: "Room",
       plural: "Rooms",
       icon: "door-open",
@@ -376,7 +377,6 @@ export default defineExtension({
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New room", fields: ["name", "places", "exclusive"] },
       description: "Where classes are held.",
-      navigation: "settings",
       place: { key: "bookings" },
       fields: {
         name: { type: "text", label: "Name", required: true },
@@ -402,6 +402,7 @@ export default defineExtension({
       public: { read: ["name"] },
     },
     coach: {
+      role: "setup",
       label: "Coach",
       plural: "Coaches",
       icon: "user-round",
@@ -409,7 +410,6 @@ export default defineExtension({
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New coach", fields: ["name", "user"] },
       description: "Who teaches classes. Name, photo and bio are shown on the timetable.",
-      navigation: "settings",
       place: { key: "bookings" },
       fields: {
         name: { type: "text", label: "Name", required: true },
@@ -428,6 +428,7 @@ export default defineExtension({
       public: { read: ["name", "photo", "bio"] },
     },
     series: {
+      role: "setup",
       label: "Series",
       plural: "Series",
       icon: "calendar-sync",
@@ -520,6 +521,8 @@ export default defineExtension({
       indexes: [["state"], ["classType"]],
     },
     class: {
+      // It happens at a time (ADR 1080, amended 2026-12-02): a week calendar and its roll.
+      role: "scheduled",
       label: "Class",
       plural: "Classes",
       icon: "calendar-clock",
@@ -669,6 +672,7 @@ export default defineExtension({
       ],
     },
     closure: {
+      role: "setup",
       label: "Closure",
       plural: "Closures",
       icon: "calendar-x",
@@ -684,7 +688,6 @@ export default defineExtension({
       description:
         "Dates the gym is closed (holidays): no classes are made on them, and classes already " +
         "made are cancelled (a person confirms when any have bookings).",
-      navigation: "settings",
       place: { key: "bookings" },
       fields: {
         name: { type: "text", label: "Reason", required: true },
@@ -693,13 +696,13 @@ export default defineExtension({
       },
     },
     booking: {
+      role: "log",
       label: "Booking",
       plural: "Bookings",
       icon: "calendar-check",
       titleField: "title",
       titleDefault: { from: ["person"] },
       description: "One person's place in one class.",
-      place: { key: "bookings", order: 32 },
       fields: {
         title: { type: "text", label: "Title" },
         class: { type: "relation", label: "Class", to: "bookings.class", required: true },
@@ -1055,6 +1058,7 @@ export default defineExtension({
       indexes: [["class", "state"], ["person", "state"], ["state"]],
     },
     service: {
+      role: "setup",
       label: "Service",
       plural: "Services",
       icon: "user-check",
@@ -1065,7 +1069,6 @@ export default defineExtension({
         "A kind of one-to-one session the business offers (personal training, 60 minutes): its " +
         "length, buffers, the rooms it may use and its booking rules. Who gives it is a " +
         "qualification, not a list here.",
-      navigation: "settings",
       place: { key: "bookings" },
       fields: {
         title: { type: "text", label: "Title", required: true },
@@ -1168,6 +1171,7 @@ export default defineExtension({
       indexes: [["active"]],
     },
     appointment: {
+      role: "scheduled",
       label: "Appointment",
       plural: "Appointments",
       icon: "calendar-heart",
@@ -1948,20 +1952,36 @@ export default defineExtension({
   // host refuses the rest): the desk, any member of staff or a coach granted `bookings:desk`; the
   // list, the coach role or any member (a viewer cannot tick). Never a customer's tool.
   screens: {
+    // The week's classes as a calendar, each opening its roll (stage 86 step 2, U35).
+    timetable: {
+      label: "Timetable",
+      block: "bookings-staff-timetable",
+      export: "StaffTimetable",
+      place: { key: "bookings", order: 5, slice: "gym" },
+      opens: ["day", "roster"],
+    },
     desk: {
-      label: "Front desk",
+      label: "Book someone in",
       block: "bookings-desk",
       export: "FrontDesk",
-      place: { key: "bookings", order: 10 },
+      place: { key: "bookings", order: 10, slice: "gym" },
       opens: ["findPeople", "bookFor"],
     },
     classList: {
-      label: "Class list",
+      label: "Today's classes",
       block: "bookings-class-list",
       export: "TodayClassList",
-      place: { key: "bookings", order: 20 },
+      place: { key: "bookings", order: 20, slice: "gym" },
       opens: ["roster", "markAttended"],
       record: { object: "bookings.class", as: "classId", tab: "bookings" },
+    },
+    // The top of Today (stage 86 step 2): what this person is on now and next, each class
+    // opening its roll. Reached from Today, not the menu.
+    today: {
+      label: "Up next",
+      block: "bookings-class-list",
+      export: "UpNext",
+      opens: ["day", "roster"],
     },
   },
   // Its section of My account (stage 48, ADR 0710): shown to a member with a booking, or whose child

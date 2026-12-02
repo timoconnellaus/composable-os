@@ -9,7 +9,7 @@
 // choice; a release product's own deployments install the packs its product lists
 // (`productPacks`, the runner's default), exactly as before (ADR 0420, amended 2026-11-21).
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { basename, join, relative } from "node:path";
 import type { HostDefinition } from "./index.ts";
 
 /** One pack's extension as source, in the form cos-runner's SHIPPED_EXTENSIONS holds it. */
@@ -37,7 +37,11 @@ function sourceFiles(dir: string, base: string, files: Record<string, string>) {
       if (dir === base && PACK_CLIENT_FOLDERS.includes(entry.name)) continue;
       sourceFiles(path, base, files);
     } else if (/\.(ts|js)$/.test(entry.name) && !/\.(test|config)\.(ts|js)$/.test(entry.name)) {
-      files[relative(base, path).split("\\").join("/")] = readFileSync(path, "utf8");
+      const file = relative(base, path).split("\\").join("/");
+      // `messages/<pack>.ts` is a client app's own words over the pack's (ADR 1083): client
+      // code, as `client/` is. The pack's English (`messages/en.ts`) goes with the extension.
+      if (file === `messages/${basename(base)}.ts`) continue;
+      files[file] = readFileSync(path, "utf8");
     }
   }
 }

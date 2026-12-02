@@ -1,0 +1,14 @@
+{
+  "packs/courses/blocks/courses-builder/course-builder.tsx": 16,
+  "packs/courses/blocks/courses-catalogue/catalogue.tsx": 11,
+  "packs/courses/blocks/courses-course/course-page.tsx": 7,
+  "packs/courses/blocks/courses-my-courses/my-courses.tsx": 5,
+  "packs/courses/blocks/courses-native-catalogue/catalogue-screen.tsx": 4,
+  "packs/courses/blocks/courses-native-course/course-screen.tsx": 4,
+  "packs/courses/blocks/courses-native-my-courses/my-courses-screen.tsx": 5,
+  "packs/courses/blocks/courses-native-player/lesson-screen.tsx": 6,
+  "packs/courses/blocks/courses-native-subscription/subscription-screen.tsx": 5,
+  "packs/courses/blocks/courses-player/player.tsx": 5,
+  "packs/courses/blocks/courses-subscribe/subscribe.tsx": 18,
+  "packs/courses/blocks/courses-subscription/my-subscription.tsx": 2
+}

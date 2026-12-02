@@ -31,6 +31,7 @@ export default defineExtension({
     renewal: {
       label: "Renewal",
       plural: "Renewals",
+      role: "setup",
       titleField: "name",
       fields: {
         name: { type: "text", label: "Name", required: true },

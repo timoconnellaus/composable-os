@@ -1,0 +1,10 @@
+{
+  "packs/knowledge/blocks/knowledge-help-centre/help-centre.tsx": 16,
+  "packs/knowledge/blocks/knowledge-help-page/help-page.tsx": 6,
+  "packs/knowledge/blocks/knowledge-native-help/help-screen.tsx": 16,
+  "packs/knowledge/blocks/knowledge-native-procedures/procedures-screen.tsx": 22,
+  "packs/knowledge/blocks/knowledge-native-to-read/to-read-screen.tsx": 7,
+  "packs/knowledge/blocks/knowledge-procedures/procedures.tsx": 29,
+  "packs/knowledge/blocks/knowledge-read-status/read-status.tsx": 16,
+  "packs/knowledge/blocks/knowledge-to-read/to-read.tsx": 12
+}

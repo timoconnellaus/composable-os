@@ -174,6 +174,8 @@ Send an in-app notification (the bell and inbox) to users: by id ({ userId }), e
 | `body` | string |   | max length 2000 |   |
 | `link` | object |   |   |   |
 | `dedupeKey` | string |   | max length 200 |   |
+| `key` | string |   | max length 120 |   |
+| `params` | map of string or number |   |   |   |
 
 ### Output
 

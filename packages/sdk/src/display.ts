@@ -175,6 +175,20 @@ export function dateIn(iso: string | Date | null | undefined, zone?: string | nu
   return wallClock(at, zone)?.date ?? at.toISOString().slice(0, 10);
 }
 
+/**
+ * A moment's minutes after midnight in a zone (`390` at 6:30 am): where a calendar draws it in
+ * its day. The device's zone when none is named. Null for no moment.
+ */
+export function minuteOfDayIn(
+  iso: string | Date | null | undefined,
+  zone?: string | null,
+): number | null {
+  const at = instant(iso);
+  if (!at) return null;
+  const wall = wallClock(at, zone) ?? wallClock(at, "UTC");
+  return wall ? wall.hour * 60 + wall.minute : null;
+}
+
 /** Today's date (`YYYY-MM-DD`) in a zone, by this device's clock; the device's zone when none. */
 export function todayIn(zone?: string | null): string {
   return dateIn(new Date(), zone);
@@ -306,6 +320,36 @@ export function formatDay(
   ]
     .filter(Boolean)
     .join(" ");
+}
+
+/** A calendar date's weekday by name: `Tue`, or `Tuesday` when `long`. Empty for none. */
+export function weekdayName(
+  date: string | null | undefined,
+  options: { long?: boolean; locale?: string } = {},
+): string {
+  if (!date || !CALENDAR_DATE.test(date)) return "";
+  const at = new Date(`${date}T12:00:00Z`);
+  if (Number.isNaN(at.getTime())) return "";
+  return dayNames(at, { weekday: options.long ? "long" : "short", locale: options.locale }).weekday;
+}
+
+/**
+ * A run of calendar dates as a heading reads it: `1–7 December 2026`, across two months
+ * `30 Nov – 6 Dec 2026`, across two years `28 Dec 2026 – 3 Jan 2027`. Empty for none.
+ */
+export function formatDayRange(
+  from: string | null | undefined,
+  to: string | null | undefined,
+  options: { locale?: string } = {},
+): string {
+  if (!from || !to || !CALENDAR_DATE.test(from) || !CALENDAR_DATE.test(to)) return "";
+  const [fy, fm] = from.split("-");
+  const [ty, tm] = to.split("-");
+  if (fy === ty && fm === tm) {
+    return `${Number(from.slice(8))}–${formatDay(to, { month: "long", locale: options.locale })}`;
+  }
+  const start = formatDay(from, { year: fy !== ty, locale: options.locale });
+  return `${start} – ${formatDay(to, { locale: options.locale })}`;
 }
 
 const MONTHS = [
