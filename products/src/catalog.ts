@@ -20,10 +20,11 @@ export interface PackFacts {
   /**
    * Its objects by name: `settings` for a set-up list (Settings → Your business: a `setup`
    * object, or one written before roles that says `navigation: "settings"`), the place a list
-   * suggests, and its role (ADR 1080; none from a pack written before roles). An object with
-   * neither a place nor settings is reached by links and search only.
+   * suggests, its role (ADR 1080; none from a pack written before roles) and `held` for a thing
+   * a person holds that has a queue for the ones in trouble (`heldBy` with a `queue`). An object
+   * with neither a place nor settings is reached by links and search only.
    */
-  objects: Record<string, { settings: boolean; place?: string; role?: string }>;
+  objects: Record<string, { settings: boolean; place?: string; role?: string; held?: boolean }>;
   /** The keys of its Today items (`todayItems`), without the pack's id. */
   todayItems: string[];
   /** Its saved views by key, with the object (`<pack>.<object>` or a core one) each lists. */
@@ -67,6 +68,7 @@ export function packFacts(manifest: ExtensionManifest): PackFacts {
       settings: role === undefined ? object.navigation === "settings" : role === "setup",
       ...(object.place ? { place: object.place.key } : {}),
       ...(role === undefined ? {} : { role }),
+      ...(object.heldBy && object.queue ? { held: true } : {}),
     };
   }
   const screens: PackFacts["screens"] = {};

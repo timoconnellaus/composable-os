@@ -33,29 +33,33 @@ export function QueueCard({ slice, queue }: { slice: MySlice; queue: string }) {
   const list = listRoute(mine.data ?? { places: [] }, queue);
   const things = (info?.plural ?? info?.label ?? "").toLowerCase();
   const oldest = info?.queue?.order.direction !== "desc";
+  // A thing a person holds queues the ones in trouble: it has no list of its own to see all of
+  // (it lives on each person), and its order is the soonest to stop, not an age.
+  const held = Boolean(info?.heldBy);
+  const title = (count: number) => t(held ? "queue.heldTitle" : "queue.title", { count, things });
   return (
     <Card className="gap-0 py-0" data-testid="slice-queue">
       <div className="flex min-h-14 flex-wrap items-center gap-x-2 gap-y-1 border-b px-4 py-2">
         <h2 className="font-semibold" id={`queue-${slice.key}`}>
-          {waiting === undefined ? things : t("queue.title", { count: waiting, things })}
+          {waiting === undefined ? things : title(waiting)}
         </h2>
-        <span className="text-sm text-muted-foreground">
-          {oldest ? t("queue.oldestFirst") : t("queue.newestFirst")}
-        </span>
-        <RouteLink
-          route={list.route}
-          className="ml-auto inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm hover:bg-accent"
-          data-testid="slice-queue-all"
-        >
-          {t("queue.seeAll", { things })}
-          <ArrowRightIcon className="size-4" aria-hidden />
-        </RouteLink>
+        {!held && (
+          <>
+            <span className="text-sm text-muted-foreground">
+              {oldest ? t("queue.oldestFirst") : t("queue.newestFirst")}
+            </span>
+            <RouteLink
+              route={list.route}
+              className="ml-auto inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm hover:bg-accent"
+              data-testid="slice-queue-all"
+            >
+              {t("queue.seeAll", { things })}
+              <ArrowRightIcon className="size-4" aria-hidden />
+            </RouteLink>
+          </>
+        )}
       </div>
-      <QueueRows
-        queue={queue}
-        limit={HOME_ROWS}
-        label={t("queue.title", { count: waiting ?? 0, things })}
-      />
+      <QueueRows queue={queue} limit={HOME_ROWS} label={title(waiting ?? 0)} />
     </Card>
   );
 }

@@ -38,7 +38,7 @@ function sourceFiles(dir: string, base: string, files: Record<string, string>) {
       sourceFiles(path, base, files);
     } else if (/\.(ts|js)$/.test(entry.name) && !/\.(test|config)\.(ts|js)$/.test(entry.name)) {
       const file = relative(base, path).split("\\").join("/");
-      // `messages/<pack>.ts` is a client app's own words over the pack's (ADR 1081): client
+      // `messages/<pack>.ts` is a client app's own words over the pack's (ADR 1083): client
       // code, as `client/` is. The pack's English (`messages/en.ts`) goes with the extension.
       if (file === `messages/${basename(base)}.ts`) continue;
       files[file] = readFileSync(path, "utf8");

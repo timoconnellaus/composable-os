@@ -345,7 +345,12 @@ export default defineExtension({
       agreements: { ...BUYING, inlineStep: true },
     },
     membership: {
+      // A thing a member holds (ADR 1080, amended 2026-12-02): it lives on the person, and the
+      // ones in trouble (a payment failing, or unpaid) are a queue on Today and Memberships' home,
+      // the soonest to stop first.
       role: "log",
+      heldBy: "person",
+      queue: { waiting: ["past_due", "unpaid"], order: { field: "until" } },
       label: "Membership",
       plural: "Memberships",
       icon: "id-card",
@@ -522,6 +527,7 @@ export default defineExtension({
     },
     pass: {
       role: "log",
+      heldBy: "person",
       label: "Pass",
       plural: "Passes",
       icon: "ticket-check",

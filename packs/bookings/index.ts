@@ -521,8 +521,8 @@ export default defineExtension({
       indexes: [["state"], ["classType"]],
     },
     class: {
-      role: "work",
-      queue: { waiting: ["scheduled"], order: { field: "startsAt" } },
+      // It happens at a time (ADR 1080, amended 2026-12-02): a week calendar and its roll.
+      role: "scheduled",
       label: "Class",
       plural: "Classes",
       icon: "calendar-clock",
@@ -1171,8 +1171,7 @@ export default defineExtension({
       indexes: [["active"]],
     },
     appointment: {
-      role: "work",
-      queue: { waiting: ["booked", "pending", "unpaid"], order: { field: "startsAt" } },
+      role: "scheduled",
       label: "Appointment",
       plural: "Appointments",
       icon: "calendar-heart",

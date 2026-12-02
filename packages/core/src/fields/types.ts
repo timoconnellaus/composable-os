@@ -171,6 +171,8 @@ export interface ObjectDefinition {
   role?: ObjectRole;
   /** Extension objects: the relation to the parent it is edited inside (spec 86 Part A). */
   partOf?: string;
+  /** Extension objects: the relation to the person who holds it (ADR 1080, amended 2026-12-02). */
+  heldBy?: string;
   /** Extension objects: what a `work` object's queue opens on (spec 86 Part G). */
   queue?: QueueSpec;
   /** Extension objects: the depths it is handled at (spec 86 Part F). */

@@ -484,7 +484,7 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
 - **Products** (stage 81, ADR 1002; the menu is stage 79's preset, ADR 1000): what one kind of
   business runs, as a typed value in `products/<id>/product.ts` (`defineProduct`,
   `@composable-os/products`): its `packs`, its `menu`, its `glossary` and its message file
-  (`products/<id>/messages/en.ts`, ADR 1081). Since stage 86 (ADR 1080) the menu groups its places
+  (`products/<id>/messages/en.ts`, ADR 1083). Since stage 86 (ADR 1080) the menu groups its places
   into **slices** (`slices`: each a home, at most five places and its settings, the gym's split one
   file per slice in `products/gym/slices/`), with `across` (People, Payments, Reports, Settings),
   a `landing` place (Today), each role's menu by slice (`menus[role] = { slices, across }`; a coach

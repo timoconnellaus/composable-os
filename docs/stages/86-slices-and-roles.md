@@ -832,7 +832,8 @@ Block CQ: migrations 1710 to 1729, ADRs 1080 to 1089. Blocks CO and CP are claim
 batch (#609 and #616), so this takes the next.
 
 - ADR **1080** is written (the owner's decisions).
-- ADR **1081**, message files and the glossary as built (format, keys, formatter, how a block
+- ADR **1081** is written (tailored screens, with U33 and U34).
+- ADR **1083**, message files and the glossary as built (format, keys, formatter, how a block
   carries them), and ADR **1082**, the `act` depths and the queue and library parts as built,
   both with step 1.
 - **No migration is expected.** Roles, slices and messages are code. `archivedAt` and

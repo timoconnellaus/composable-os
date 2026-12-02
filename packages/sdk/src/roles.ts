@@ -1,15 +1,20 @@
 // What an object is (ADR 1080, U28 to U31, spec 86 Part A): its role decides its screens. `sold`
-// is made in the sell editor and shown in a catalogue; `work` is a queue that opens on what waits;
-// `library` has search, filters and archive; `setup` is a plain table in its slice's settings; a
-// `log` has no tab and no New button and shows on its parent and on the person. The checks here
-// hold each object to what its role needs, and an object's `act` (spec 86 Part F) to the tools and
-// moves it names.
+// is made in the sell editor and shown in a catalogue; `scheduled` happens at a time and is drawn
+// on a week calendar with its roll; `work` is a queue that opens on what waits; `library` has
+// search, filters and archive; `setup` is a plain table in its slice's settings; a `log` has no
+// tab and no New button and shows on its parent and on the person. A thing a person holds (a
+// membership, a pass) is marked `heldBy`: it lives on the person, with a queue for the ones in
+// trouble. The checks here hold each object to what its role needs, and an object's `act` (spec
+// 86 Part F) to the tools and moves it names.
 
 import { STAGE_TYPES } from "./contract.ts";
 import type { ExtensionManifest, ObjectManifest } from "./manifest.ts";
 
-/** The five things an object can be (ADR 1080 decision 1). */
-export const OBJECT_ROLES = ["sold", "work", "library", "setup", "log"] as const;
+/**
+ * The six things an object can be (ADR 1080 decision 1; `scheduled` added by its amendment of
+ * 2026-12-02: a class, an appointment, a shift, an event on its day).
+ */
+export const OBJECT_ROLES = ["sold", "scheduled", "work", "library", "setup", "log"] as const;
 export type ObjectRole = (typeof OBJECT_ROLES)[number];
 
 /**
@@ -36,7 +41,10 @@ export const SOLD_WAITING_FOR_EDITOR: readonly string[] = [
   "ticketing.event",
 ];
 
-/** What a `work` object's queue opens on (spec 86 Part G). */
+/**
+ * What a `work` object's queue opens on (spec 86 Part G). A held object (`heldBy`) declares one
+ * for the ones in trouble (a membership whose payment failed).
+ */
 export interface QueueSpec {
   /**
    * The states that wait for someone, none of them final. For an object with stages instead of
@@ -126,6 +134,14 @@ function shownOnAPage(m: ExtensionManifest, name: string, object: ObjectManifest
   const parents = new Set(["person", ...oneRelations(object).values()]);
   return [...Object.values(m.recordTabs), ...Object.values(m.recordPanels)].some(
     (entry) => entry.view.object === ref && parents.has(entry.on),
+  );
+}
+
+/** Whether a record tab or panel of `m` shows `name`'s records on `on`'s page. */
+function shownOn(m: ExtensionManifest, name: string, on: string): boolean {
+  const ref = `${m.id}.${name}`;
+  return [...Object.values(m.recordTabs), ...Object.values(m.recordPanels)].some(
+    (entry) => entry.view.object === ref && entry.on === on,
   );
 }
 
@@ -289,6 +305,22 @@ export function checkObjectRole(
       // sold object waits for it (SOLD_WAITING_FOR_EDITOR).
       break;
     }
+    case "scheduled": {
+      // It happens at a time, so it is drawn by week: the calendar says which field the time is.
+      if (!object.calendar) {
+        contract(
+          `${at}.calendar`,
+          `${name} is scheduled: it happens at a time, so it declares calendar, the field its time is in`,
+        );
+      }
+      if (object.queue) {
+        contract(
+          `${at}.queue`,
+          `${name} is scheduled: it is drawn on a week calendar with its roll, not worked as a queue`,
+        );
+      }
+      break;
+    }
     case "work": {
       if (!object.states && !object.stages && !object.queue?.field) {
         contract(
@@ -348,6 +380,35 @@ export function checkObjectRole(
       }
       break;
     }
+  }
+
+  // heldBy: a thing a person holds lives on the person (ADR 1080, amended 2026-12-02).
+  if (object.heldBy !== undefined) {
+    const field = object.fields[object.heldBy];
+    const toPerson = field?.type === "relation" && !field.many && field.to === "person";
+    if (!toPerson) {
+      contract(
+        `${at}.heldBy`,
+        `${name}.heldBy names "${object.heldBy}": it must be a relation (one record) of ${name} to person, the person who holds it`,
+      );
+    }
+    if (role !== undefined && role !== "log") {
+      contract(
+        `${at}.heldBy`,
+        `${name} is held by a person: it has no screen of its own, so its role is log (it is ${role})`,
+      );
+    }
+    if (toPerson && !shownOn(m, name, "person")) {
+      contract(
+        `${at}.heldBy`,
+        `${name} is held by a person: a record tab or panel shows it on the person`,
+      );
+    }
+  } else if (object.queue && role === "log") {
+    contract(
+      `${at}.queue`,
+      `${name} is a log: nothing waits in it. Only a work object, or a thing a person holds (heldBy), declares a queue`,
+    );
   }
 
   if (archivable(object) && object.fields[ARCHIVED_FIELD]) {

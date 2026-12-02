@@ -7,6 +7,10 @@
 // too, and its ⤢ the expanded sheet. A row held to be made is drawn struck through. Today shows
 // the first three of each slice's queue, a slice's home all it reads. Words from the app's
 // message file (U32).
+//
+// A thing a person holds (`heldBy`: a membership, a pass; ADR 1080, amended 2026-12-02) queues the
+// ones in trouble. Its row is named by the person who holds it, with what they hold and its state
+// under, and no age: how long ago it started says nothing about the trouble.
 import { Button } from "@composable-os/ui/components/button";
 import { useHeldAction } from "@composable-os/ui/components/row-action";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
@@ -20,6 +24,7 @@ import { type ObjectInfo, useObjectInfo } from "#/lib/schema";
 import { actionFor, actOf, choiceLabel, queueField, sheetFor } from "#/lib/slice-map";
 import { EmptyState, ErrorState } from "../empty-state.tsx";
 import { ActSheet, QueueRowAction, type SheetRecord } from "./act-sheet.tsx";
+import { useHolderName } from "./holder.ts";
 
 /** Whole days from `iso` to now. */
 function daysSince(iso: string | null, now = Date.now()): number | null {
@@ -70,9 +75,10 @@ function Row({
         record.values[field],
       )
     : "";
-  const days = daysSince(record.createdAt);
+  const holder = useHolderName(info, record);
+  const days = info.heldBy ? null : daysSince(record.createdAt);
   const age = days === null ? "" : t("queue.age", { days });
-  const detail = [state, age].filter(Boolean).join(" · ");
+  const detail = [holder ? record.title : "", state, age].filter(Boolean).join(" · ");
   const struck = held?.state === "held" || held?.state === "sending";
   return (
     <li
@@ -92,7 +98,7 @@ function Row({
       >
         <span className="grid min-w-0 gap-0.5">
           <span className={cn("text-sm break-words", struck && "line-through")}>
-            {record.title}
+            {holder ?? record.title}
           </span>
           {detail && <span className="text-xs text-muted-foreground">{detail}</span>}
         </span>

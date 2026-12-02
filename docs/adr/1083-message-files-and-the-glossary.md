@@ -1,4 +1,4 @@
-# ADR 1081: Message files and the glossary, as built
+# ADR 1083: Message files and the glossary, as built
 
 Status: accepted, 2026-12-02. Built in stage 86 step 1 (the foundations,
 [spec](../stages/86-slices-and-roles.md) Part H). Carries out [ADR 1080](1080-slices-object-roles-and-words-in-files.md)

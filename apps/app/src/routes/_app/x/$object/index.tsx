@@ -144,7 +144,7 @@ function ObjectListByRole({ info }: { info: ObjectInfo }) {
       </>
     );
   }
-  return <ObjectList info={info} readOnly={part === "log"} />;
+  return <ObjectList info={info} readOnly={part === "log"} byWeek={part === "calendar"} />;
 }
 
 /** Where a log's records are made and shown, said over its read-only list (U31). */
@@ -170,7 +170,16 @@ function LogNote({ info }: { info: ObjectInfo }) {
   );
 }
 
-function ObjectList({ info, readOnly = false }: { info: ObjectInfo; readOnly?: boolean }) {
+function ObjectList({
+  info,
+  readOnly = false,
+  byWeek = false,
+}: {
+  info: ObjectInfo;
+  readOnly?: boolean;
+  /** Opens on the week calendar, on today: a `scheduled` object's list (ADR 1080, amended). */
+  byWeek?: boolean;
+}) {
   const t = useMessages("app");
   const definition: ObjectDefinition = useMemo(() => toObjectDefinition(info), [info]);
   const search = Route.useSearch();
@@ -190,10 +199,24 @@ function ObjectList({ info, readOnly = false }: { info: ObjectInfo; readOnly?: b
     ],
     [info],
   );
-  const defaults: ViewDefaults = useMemo(
-    () => ({ sort: definition.defaultSort, columns: available.slice(0, 6) }),
-    [definition, available],
-  );
+  const defaults: ViewDefaults = useMemo(() => {
+    const columns = available.slice(0, 6);
+    const date = byWeek ? info.layouts.calendar?.date : undefined;
+    return {
+      sort: definition.defaultSort,
+      columns,
+      ...(date
+        ? {
+            type: "calendar" as const,
+            layout: {
+              dateField: date,
+              mode: "week" as const,
+              cardFields: columns.filter((c) => c !== info.titleField && c !== date).slice(0, 2),
+            },
+          }
+        : {}),
+    };
+  }, [definition, available, byWeek, info]);
   const view = useViewState({ object: definition, defaults, search, setSearch });
   const [creating, setCreating] = useState(false);
   const newButton = !readOnly && hasNewButton(info);

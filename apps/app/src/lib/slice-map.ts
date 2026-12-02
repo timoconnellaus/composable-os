@@ -20,6 +20,19 @@ export type SliceWhere =
   | { kind: "slice"; slice: MySlice; at: "home" | "settings" | "page"; place: Place | null }
   | { kind: "across"; place: Place | null };
 
+/**
+ * At most this many places of a slice in the sidebar, besides its home and its settings link
+ * (U29; five per role, what one person sees, since the amendment of 2026-12-02). The product's
+ * check holds each role's menu to it; anything over at run time (a place an addition adds, a pack
+ * role with no menu of its own) goes under "More", so the menu says where it went.
+ */
+export const MAX_MENU_PLACES = 5;
+
+/** A slice's places as its menu lists them: the first five, and the rest for "More". */
+export function menuPlaces<T>(places: readonly T[]): { shown: T[]; more: T[] } {
+  return { shown: places.slice(0, MAX_MENU_PLACES), more: places.slice(MAX_MENU_PLACES) };
+}
+
 /** The value an object maps to when it belongs to no one slice (`objectSlices`). */
 export const ACROSS = "across";
 
@@ -197,6 +210,8 @@ export interface HitObject {
   label: string;
   role: string | null;
   partOf: string | null;
+  /** The relation to the person who holds it (a membership, a pass), if it is held. */
+  heldBy?: string | null;
   queue: { waiting: string[]; field: string | null } | null;
   states: Record<string, unknown> | null;
   byHand: { on: string | null } | null;
@@ -221,10 +236,22 @@ export interface OpenedHit {
   hint: { key: string; params: Record<string, string> } | null;
 }
 
-/** The relation a `log` or `partOf` record's parent is named by, if it has one. */
+/** A record's page: a person's and an organisation's are core pages, any other the generic one. */
+export function pageOf(object: string, id: string): string {
+  const at = encodeURIComponent(id);
+  if (object === "person") return `/people/${at}`;
+  if (object === "organisation") return `/organisations/${at}`;
+  return `/x/${object}/${at}`;
+}
+
+/**
+ * The relation a `log` or `partOf` record's parent is named by, if it has one: the parent it is
+ * part of, the person who holds it (`heldBy`: a membership, a pass), else the record its form is
+ * opened on.
+ */
 export function parentField(object: HitObject): { field: string; to: string } | null {
   const byHand = object.role === "log" ? (object.byHand?.on ?? null) : null;
-  const name = object.partOf ?? byHand;
+  const name = object.partOf ?? object.heldBy ?? byHand;
   const field = name ? object.fields.find((f) => f.name === name) : undefined;
   const to = field?.type === "relation" ? String(field.options?.to ?? "") : "";
   return name && to ? { field: name, to } : null;
@@ -237,6 +264,18 @@ export function queueField(object: Pick<HitObject, "queue" | "states">): string 
   );
 }
 
+/**
+ * The person who holds a record of a held object (`heldBy`: a membership, a pass), by id, or null
+ * when the object is not held or the record names nobody.
+ */
+export function holderOf(
+  object: { heldBy?: string | null | undefined },
+  values: Record<string, unknown>,
+): string | null {
+  const id = object.heldBy ? values[object.heldBy] : null;
+  return typeof id === "string" && id ? id : null;
+}
+
 /** Whether a hit needs its record read to know where it opens (a parent, or a queue's state). */
 export function needsRecord(object: HitObject | undefined): boolean {
   if (!object) return false;
@@ -246,7 +285,8 @@ export function needsRecord(object: HitObject | undefined): boolean {
 /**
  * Where a search hit opens, in its slice (Part E). A person or an organisation opens their page,
  * listed first under People. A `log` or `partOf` record opens its parent's page at the tab that
- * lists it, scrolled to it (`focus`): a ticket, its event at Who's coming. A `work` record still
+ * lists it, scrolled to it (`focus`): a ticket, its event at Who's coming; a membership or a pass,
+ * the person who holds it. A `work` record still
  * waiting opens on its queue with its sheet open (`open`): an order to send, on Orders. Anything
  * else opens its page, listed under its slice.
  */
@@ -264,7 +304,7 @@ export function openHit(
   if (!object) return { href: hit.href, group: sliceKey(hit.object), hint: null };
 
   if (parent) {
-    const base = `/x/${parent.object}/${encodeURIComponent(parent.id)}`;
+    const base = pageOf(parent.object, parent.id);
     const href = withParam(
       parent.tab ? withParam(base, "tab", parent.tab.key) : base,
       "focus",
@@ -273,9 +313,18 @@ export function openHit(
     return {
       href,
       group: sliceKey(parent.object) === ACROSS ? sliceKey(hit.object) : sliceKey(parent.object),
-      hint: parent.tab
-        ? { key: "search.opensParentAt", params: { parent: parent.label, tab: parent.tab.label } }
-        : { key: "search.opensParent", params: { parent: parent.label } },
+      // A person is named by the product's own word for one (the glossary's term).
+      hint:
+        parent.object === "person"
+          ? parent.tab
+            ? { key: "search.opensPersonAt", params: { tab: parent.tab.label } }
+            : { key: "search.opensPerson", params: {} }
+          : parent.tab
+            ? {
+                key: "search.opensParentAt",
+                params: { parent: parent.label, tab: parent.tab.label },
+              }
+            : { key: "search.opensParent", params: { parent: parent.label } },
     };
   }
 

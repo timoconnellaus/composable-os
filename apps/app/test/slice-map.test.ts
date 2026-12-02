@@ -8,12 +8,16 @@ import type { Place } from "../src/lib/places.ts";
 import {
   actionFor,
   type HitObject,
+  holderOf,
   keyWords,
   listRoute,
+  MAX_MENU_PLACES,
   type MySlice,
   matchesWhen,
+  menuPlaces,
   needsRecord,
   openHit,
+  pageOf,
   parentField,
   type SliceMenu,
   sliceAt,
@@ -224,6 +228,52 @@ describe("where a search hit opens", () => {
       href: "/x/ticketing.event/evt_9?tab=guests&focus=tkt_1",
       group: "events",
       hint: { key: "search.opensParentAt", params: { parent: "event", tab: "Who's coming" } },
+    });
+  });
+
+  it("opens a membership on the person who holds it, in the product's word for a person", () => {
+    const membership: HitObject = {
+      name: "memberships.membership",
+      label: "Membership",
+      role: "log",
+      partOf: null,
+      heldBy: "person",
+      queue: { waiting: ["past_due"], field: null },
+      states: { field: "status" },
+      byHand: null,
+      fields: [{ name: "person", type: "relation", options: { to: "person" } }],
+    };
+    expect(parentField(membership)).toEqual({ field: "person", to: "person" });
+    expect(holderOf(membership, { person: "per_7" })).toBe("per_7");
+    expect(holderOf(membership, {})).toBeNull();
+    expect(holderOf(ticket, { person: "per_7" })).toBeNull();
+    const opened = openHit(
+      { object: "memberships.membership", id: "mem_1", href: "/x/memberships.membership/mem_1" },
+      MENU,
+      membership,
+      { person: "per_7", status: "past_due" },
+      {
+        object: "person",
+        id: "per_7",
+        label: "person",
+        tab: { key: "payments", label: "Payments" },
+      },
+    );
+    expect(opened.href).toBe("/people/per_7?tab=payments&focus=mem_1");
+    expect(opened.hint).toEqual({ key: "search.opensPersonAt", params: { tab: "Payments" } });
+    expect(pageOf("organisation", "org_1")).toBe("/organisations/org_1");
+    expect(pageOf("shop.item", "itm 1")).toBe("/x/shop.item/itm%201");
+  });
+
+  it("lists five of a slice's places and puts the rest under More (U29, per role)", () => {
+    expect(MAX_MENU_PLACES).toBe(5);
+    expect(menuPlaces(["a", "b", "c", "d", "e"])).toEqual({
+      shown: ["a", "b", "c", "d", "e"],
+      more: [],
+    });
+    expect(menuPlaces(["a", "b", "c", "d", "e", "f", "g"])).toEqual({
+      shown: ["a", "b", "c", "d", "e"],
+      more: ["f", "g"],
     });
   });
 

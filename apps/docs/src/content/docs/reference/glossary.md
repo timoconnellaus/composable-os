@@ -1750,7 +1750,7 @@ _Avoid_: object type, kind (in this sense), pack role
 ### Message file
 
 A pack's, a product's, core's or the app's words, keyed, one file per language
-(`messages/en.ts`, ADR 1081): every word a person reads comes from one. A product's **glossary**
+(`messages/en.ts`, ADR 1083): every word a person reads comes from one. A product's **glossary**
 sets its terms once (the gym's "member", the CRM's "client"), and messages name a term
 (`{term:person}`) rather than spelling it out. A lint fails on inline text.
 _Avoid_: strings file, locale file, copy

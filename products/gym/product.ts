@@ -135,7 +135,7 @@ export const gym = defineProduct({
       // Logs (U31): on their parent and the person, never a tab.
       "bookings.booking",
       "ticketing.ticket",
-      "memberships.membership",
+      // A pass a member holds; the memberships in trouble are Memberships' home queue.
       "memberships.pass",
       "courses.enrolment",
       "courses.progress",

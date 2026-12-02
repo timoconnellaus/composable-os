@@ -416,13 +416,9 @@ async function prepareDayTick(
       );
     }
     ticker = input.for as string;
-  } else if (!s.mayDo) {
-    // Someone who manages checklists but may not do this one ticks it for someone who may.
-    throw new ValidationError("Say whom you are ticking this for: it is not yours to do.", {
-      field: "for",
-      rule: "checklist_for_whom",
-    });
   }
+  // Whoever ticks a step ticks it as themselves (the owner, 2026-12-02, stage 86): someone who
+  // manages checklists but is not in the checklist's group ticks it as themselves too.
   let make: ReturnType<typeof makeDayRunsStatements> | null = null;
   let runId = s.run?.id ?? "";
   let steps = s.run ? stepsOf(s.run.steps) : [];
