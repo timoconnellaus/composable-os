@@ -86,7 +86,8 @@ export function ItemSheet({
   className,
 }: ItemSheetProps) {
   const canExpand = Boolean(sections?.length && onExpandedChange && expandLabel);
-  const wide = expanded && canExpand;
+  // Expanded with sections and no way back (an item with no action to hold): wide, no ⤢.
+  const wide = Boolean(expanded && sections?.length);
   const first = sections?.[0]?.key;
   return (
     <Sheet open={open} onOpenChange={onOpenChange} modal={modal}>

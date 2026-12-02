@@ -19,6 +19,7 @@ import { Card } from "@composable-os/ui/components/card";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Link } from "@tanstack/react-router";
 import { ArrowRightIcon, CheckCheckIcon } from "lucide-react";
+import type { ReactNode } from "react";
 import { useMessages } from "#/lib/messages";
 import { useMyPlaces } from "#/lib/places";
 import { listRoute, type MySlice } from "#/lib/slice-map";
@@ -28,11 +29,12 @@ import { EmptyState, ErrorState } from "../empty-state.tsx";
 import { PageLayout } from "../layout/page-layout.tsx";
 import { RouteLink } from "../places/route-link.tsx";
 import { FixedRoleHome } from "../screens/fixed-role-shell.tsx";
-import { isBuiltScreen, ScreenView, useMyScreens } from "../screens/screens.tsx";
+import { isBuiltScreen, useMyScreens } from "../screens/screens.tsx";
 import { QueueRows } from "../slices/queue-rows.tsx";
 import { type TodayItem, TodayItems, WAITING_SECTION_ID } from "./today-items.tsx";
 import { TodaySection } from "./today-section.tsx";
 import { TodayTasks } from "./today-tasks.tsx";
+import { TodaysChecklists } from "./todays-checklists.tsx";
 
 /**
  * The pack screens that are part of Today, shown in it for whoever the host lists them for.
@@ -84,6 +86,14 @@ export function TodayPage({ isAdmin, fixedRole }: { isAdmin: boolean; fixedRole:
   // Across the business: the host's own figures, and an item of a slice this person does not see.
   const across = items.filter((i) => !i.slice || !mineKeys.has(i.slice));
   const total = [...waiting.values()].reduce((sum, n) => sum + n, 0);
+  // Today's checklists sit in the group of the slice the host files them under (the gym's Team),
+  // as short rows opening the checklist in a sheet; a person who sees no such group gets them
+  // as a section of their own.
+  const checklistScreen = screens[0];
+  const checklistSlice =
+    items.find((i) => i.key === "host.checklists")?.slice ??
+    (slices.some((s) => s.key === "team") ? "team" : null);
+  const checklistsInGroup = Boolean(checklistSlice && shownKeys.has(checklistSlice));
 
   return (
     <PageLayout
@@ -124,6 +134,11 @@ export function TodayPage({ isAdmin, fixedRole }: { isAdmin: boolean; fixedRole:
                 waiting={waiting.get(slice.key) ?? 0}
                 items={itemsOf(slice.key)}
                 single={single}
+                extra={
+                  slice.key === checklistSlice ? (
+                    <TodaysChecklists screen={checklistScreen} />
+                  ) : undefined
+                }
               />
             ))}
             {quiet.length > 0 && (
@@ -138,10 +153,13 @@ export function TodayPage({ isAdmin, fixedRole }: { isAdmin: boolean; fixedRole:
             )}
           </>
         )}
-        {screens.map((screen) => (
-          // The screen brings its own heading, loading line and empty state.
-          <ScreenView key={`${screen.pack}/${screen.key}`} screen={screen} />
-        ))}
+        {checklistScreen && !checklistsInGroup && (
+          <TodaySection id="today-checklists" title={t("today.checklists.title")}>
+            <Card className="gap-0 py-0 [&_li:first-child]:border-t-0">
+              <TodaysChecklists screen={checklistScreen} />
+            </Card>
+          </TodaySection>
+        )}
       </div>
     </PageLayout>
   );
@@ -156,11 +174,14 @@ function SliceGroup({
   waiting,
   items,
   single,
+  extra,
 }: {
   slice: MySlice;
   waiting: number;
   items: readonly TodayItem[];
   single: boolean;
+  /** More of the slice's work drawn after its queue: today's checklists in Team's. */
+  extra?: ReactNode;
 }) {
   const t = useMessages("app");
   const mine = useMyPlaces();
@@ -213,6 +234,7 @@ function SliceGroup({
             </RouteLink>
           </div>
         )}
+        {extra}
         {items.length > 0 && (
           <div className="border-t p-4">
             <TodayItems items={items} empty={false} />
