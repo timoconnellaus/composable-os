@@ -37,7 +37,6 @@ import {
   CheckCircle2Icon,
   FileUpIcon,
   InfoIcon,
-  Loader2Icon,
   ShieldAlertIcon,
 } from "lucide-react";
 import { type ChangeEvent, type ReactNode, useMemo, useState } from "react";
@@ -365,8 +364,7 @@ function SourceStep({
           </p>
         )}
         <div className="flex justify-end">
-          <Button onClick={onNext} disabled={!csv.trim() || tooBig || pending}>
-            {pending && <Loader2Icon className="animate-spin" />}
+          <Button onClick={onNext} disabled={!csv.trim() || tooBig} busy={pending}>
             {pending ? "Reading…" : "Continue"}
           </Button>
         </div>
@@ -478,8 +476,7 @@ function MappingStep({
             <ArrowLeftIcon />
             Back
           </Button>
-          <Button onClick={onNext} disabled={pending || clash.length > 0 || mapped === 0}>
-            {pending && <Loader2Icon className="animate-spin" />}
+          <Button onClick={onNext} disabled={clash.length > 0 || mapped === 0} busy={pending}>
             {pending ? "Checking rows…" : "Review rows"}
           </Button>
         </div>
@@ -750,8 +747,7 @@ function ReviewStep({
             <ArrowLeftIcon />
             Back
           </Button>
-          <Button onClick={onCommit} disabled={pending || writes === 0}>
-            {pending && <Loader2Icon className="animate-spin" />}
+          <Button onClick={onCommit} disabled={writes === 0} busy={pending}>
             {pending ? "Importing…" : `Import ${writes} ${writes === 1 ? "row" : "rows"}`}
           </Button>
         </div>

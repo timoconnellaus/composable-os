@@ -463,10 +463,11 @@ function SyncControls({
         <Button
           size="sm"
           variant="outline"
-          disabled={!configured || dirty || syncNow.isPending || connection.status !== "active"}
+          disabled={!configured || dirty || connection.status !== "active"}
+          busy={syncNow.isPending}
           onClick={() => void runNow()}
         >
-          <RefreshCwIcon className={cn(syncNow.isPending && "animate-spin")} />
+          <RefreshCwIcon />
           {syncNow.isPending ? "Syncing…" : "Sync now"}
         </Button>
       </div>

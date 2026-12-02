@@ -17,7 +17,6 @@ import { cn } from "@composable-os/ui/lib/utils";
 import {
   CalendarClockIcon,
   CheckIcon,
-  LoaderCircleIcon,
   MailIcon,
   MessageSquareIcon,
   PhoneIcon,
@@ -336,12 +335,13 @@ export function EmailDraftComponent({ props }: RendererProps<"emailDraft">) {
         <Button
           size="xs"
           className="max-md:h-8"
-          disabled={sending || sent}
+          disabled={sent}
+          busy={sending}
           onClick={() =>
             void state.run({ [props.send.subjectField]: subject, [props.send.bodyField]: body })
           }
         >
-          {sending ? <LoaderCircleIcon className="animate-spin" /> : <SendIcon />}
+          <SendIcon />
           Send
         </Button>
         {!sent && (

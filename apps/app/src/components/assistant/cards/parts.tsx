@@ -6,7 +6,7 @@ import { useA2uiAction } from "@composable-os/agent-a2ui/react";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { cn } from "@composable-os/ui/lib/utils";
-import { CheckIcon, LoaderCircleIcon } from "lucide-react";
+import { CheckIcon } from "lucide-react";
 import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react";
 import { initials } from "#/lib/format";
 import { recordHref } from "#/lib/schema";
@@ -345,10 +345,10 @@ export function ActionButton({
         size="xs"
         variant={variant}
         className="max-w-full max-md:h-8"
-        disabled={disabled || busy || finished}
+        disabled={disabled || finished}
+        busy={busy}
         onClick={run}
       >
-        {busy && <LoaderCircleIcon className="animate-spin" />}
         {finished && <CheckIcon />}
         <span className="truncate">{action.label}</span>
       </Button>
