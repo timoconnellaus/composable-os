@@ -47,7 +47,7 @@ default, and the thinking counts against `max_tokens`.
 ### Credentials file (shared by every worktree)
 
 Instead of exporting variables, put them in `.env.evals` at the root of the **main checkout**
-(gitignored by `.env*`). Every runner (`evals/{mcp,extensions,dashboards,automations}`) loads it
+(gitignored by `.env*`). Every runner (`evals/{mcp,dashboards}`) loads it
 from any worktree, because it finds the main checkout through git's common dir. Variables already
 set in the shell win; `EVAL_ENV_FILE=/path/to/file` points at a different file.
 
@@ -102,12 +102,11 @@ tool conversion, and every task's fixture setup and outcome check against the un
 
 ## Through the in-app assistant (stage 7 AC 5)
 
-Every eval set (`evals/{mcp,extensions,dashboards,automations}`) can run through the
-deployment's own **in-app assistant** instead of an external MCP client. Set `EVAL_VIA=assistant`:
+Every eval set (`evals/{mcp,dashboards}`) can run through the deployment's own **in-app
+assistant** instead of an external MCP client. Set `EVAL_VIA=assistant`:
 
 ```sh
 EVAL_VIA=assistant node evals/mcp/runner.ts --base-url http://localhost:5173
-EVAL_VIA=assistant node evals/automations/runner.ts --base-url http://localhost:5173
 ```
 
 The runner signs in as the eval user as usual (fixtures and checks still use their own MCP
@@ -192,5 +191,4 @@ A task passes only when every check holds:
   client against a fake `fetch`, and the task file against the tool names generated from
   `@composable-os/core`'s registry.
 
-`lib/*` is exported (`@composable-os/evals-mcp/lib/agent.ts` and so on) for the other eval packages;
-`evals/extensions` reuses the OAuth, MCP, model, conversion and loop modules.
+`lib/*` is exported (`@composable-os/evals-mcp/lib/agent.ts` and so on) for the other eval packages.

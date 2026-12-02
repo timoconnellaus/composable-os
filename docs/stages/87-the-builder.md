@@ -575,6 +575,8 @@ what else could:
 6. A check that fails puts its issues in the chat, and Publish stays disabled until it passes.
 7. `cos client export` carries the client's extension workspace, and `cos client import` brings it
    back.
+8. The extension and automation evals run again, driving the builder (`build.extension`) instead of
+   MCP authoring.
 
 **Step 4, the checks sandbox.**
 1. A container image is built for each release from the checkout; `cos ext test` and the screen

@@ -1,36 +1,30 @@
-// Stage 3, AC6, end to end via MCP: an MCP client writes a "Projects" extension (an object linked
-// to Organisations, a status select, a budget currency and a formula field), checks and proposes
-// it; a person approves it in the Approvals inbox; records are created over MCP and in the UI; v2
-// adds a field and is approved; rolling back to v1 in Settings → Extensions keeps the data.
+// Stage 3, AC6, end to end: an admin installs a "Projects" extension (an object linked to
+// Organisations, a status select, a budget currency and a formula field); records are created
+// over MCP and in the UI; v2 adds a field; rolling back to v1 in Settings → Installed features
+// keeps the data. (Writing and proposing over MCP is gone: the builder writes a business's
+// extensions, stage 87 step 10.)
 import { expect, test } from "@playwright/test";
 import {
   connectAdminApp,
   extensionId,
+  installExtension,
   projectsSource,
-  writeCheckPropose,
 } from "./extension-authoring.ts";
 import { isPhone, open, unique } from "./helpers.ts";
 import { call } from "./mcp.ts";
 
-test("write, check, propose, approve, use, extend and roll back a Projects extension", async ({
-  page,
-  baseURL,
-}) => {
+test("install, use, extend and roll back a Projects extension", async ({ page, baseURL }) => {
   test.skip(
     isPhone(page),
-    "One end-to-end run is enough; the phone layout is covered by AC7's spec",
+    "One end-to-end run is enough; Settings → Installed features has no phone-only layout",
   );
   test.setTimeout(180_000);
   const app = await connectAdminApp(page, baseURL ?? "");
   const id = extensionId("prj");
   const object = `${id}.project`;
 
-  // v1: write, check, propose over MCP; approve in the inbox.
-  const v1 = await writeCheckPropose(app, id, { "index.ts": projectsSource(id) }, "Track projects");
-  await open(page, "/approvals");
-  const set1 = page.locator(`[data-change-set="${v1.changeSetId}"]`);
-  await set1.getByRole("button", { name: "Approve" }).click();
-  await expect(set1.getByTestId("decision-result")).toHaveText(/Applied 1 change/);
+  // v1, installed by the admin.
+  const v1 = await installExtension(page, id, { "index.ts": projectsSource(id) }, "Track projects");
 
   // Use it over MCP: a project for an organisation; the formula computes in the view.
   const org = await call(app.client, "organisation_create", {
@@ -71,8 +65,8 @@ test("write, check, propose, approve, use, extend and roll back a Projects exten
   await expect(page.getByTestId("formula-openBudget")).toContainText("3,000");
 
   // v2 adds a field.
-  const v2 = await writeCheckPropose(
-    app,
+  await installExtension(
+    page,
     id,
     {
       "index.ts": projectsSource(
@@ -83,21 +77,13 @@ test("write, check, propose, approve, use, extend and roll back a Projects exten
     },
     "Add a project code",
   );
-  await open(page, "/approvals");
-  const set2 = page.locator(`[data-change-set="${v2.changeSetId}"]`);
-  const item2 = set2.locator(`[data-action="${v2.actionId}"]`);
-  await expect(item2.getByTestId("extension-impact")).toContainText(`${object}.code`);
-  await expect(item2.getByTestId("extension-impact")).toContainText("1.0.0 → 1.1.0");
-  await expect(item2.getByTestId("extension-diff")).toContainText("+2 −1");
-  await set2.getByRole("button", { name: "Approve" }).click();
-  await expect(set2.getByTestId("decision-result")).toHaveText(/Applied 1 change/);
   await call(app.client, "call_operation", {
     name: "record.update",
     input: { object, id: projectId, values: { code: "WEB-1" } },
     reason: "Code from the client's PO",
   });
 
-  // Roll back to v1 in Settings → Extensions.
+  // Roll back to v1 in Settings → Installed features.
   await open(page, "/settings/extensions");
   const card = page.getByTestId(`extension-${id}`);
   await expect(card).toContainText("1.1.0");

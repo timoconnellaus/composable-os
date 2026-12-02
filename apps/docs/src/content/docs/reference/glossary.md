@@ -461,7 +461,8 @@ and its files (objects, fields, views, automations, tools; `defineObject`, `defi
 `defineAutomation`, `defineTool`). The unit of the contract (ADR 0023). A **shipped extension**
 ships with the platform as part of a **pack** (`packs/<id>/`, stage 24; an org's
 own extensions in its client repo are shipped extensions of its product). A **runtime extension**
-is written by AI in a deployment, approved there and stored in the extension workspace.
+is written by the builder in a deployment, published there and stored in the extension workspace
+(ADR 1090).
 _Avoid_: package (that means a pnpm workspace package), plugin, app
 
 ### Extension workspace
@@ -501,7 +502,8 @@ proposal and always waits for an admin.
 
 An extension's files in the extension workspace as they are now, including edits not yet
 committed. `extension.write` changes it; `extension.check` checks it; `extension.propose` commits
-it. Nothing in a working copy is live.
+it. Nothing in a working copy is live. Authoring is the builder's alone: the authoring operations
+are not exposed over MCP or offered to the Assistant (stage 87 step 10, ADR 1090).
 _Avoid_: draft (in the approval sense), branch
 
 ### Extension proposal
@@ -509,7 +511,9 @@ _Avoid_: draft (in the approval sense), branch
 A committed version of an extension waiting for approval: one pending action (`extension.apply`)
 in the proposer's change set, with the diff from the installed version, the host-computed impact
 (schema changes, permissions requested or widened, host modules, tools, triggers), the check
-result and an AI-written summary. Approving it installs that commit.
+result and an AI-written summary. Approving it installs that commit. The app no longer shows or
+makes one: the builder's Publish is the review (ADR 1090); `extension.propose` stays for the
+operator.
 
 ### Eject
 
@@ -1063,7 +1067,7 @@ _Avoid_: permission (a role's), scope (an MCP token's)
 
 ### Agent profile
 
-A named kind of agent (researcher, drafter, importer, analyst, or a plugin's): instructions, a
+A named kind of agent (researcher, drafter, importer, analyst, or a pack's): instructions, a
 default grant, a budget and a model role.
 
 ### Second step
@@ -1075,8 +1079,8 @@ by the server. High risk is a destructive action, or an email to more than
 ### Routine
 
 A personal automation (`owner_user_id`, scope `personal`) that messages the person's thread: a
-trigger, plain and Jev gates, and the step "message me in my chat". "My routines" in settings and
-plugin pages; in chat the assistant offers the outcome and never says "routine" (ADR 0343). The
+trigger, plain and Jev gates, and the step "message me in my chat". "My routines" in settings;
+in chat the assistant offers the outcome and never says "routine" (ADR 0343). The
 person turns it on from a **read-back** card with a **backtest** over the last 30 days. A delivered
 message has an info dot with a **why panel**: what they asked, when, the trigger and the checks.
 _Avoid_: reminder, alert, task
@@ -1091,38 +1095,25 @@ _Avoid_: task, subagent (in UI copy), worker
 
 ### Agent profile
 
-A named kind of agent (researcher, drafter, importer, analyst, or one from a plugin): instructions,
+A named kind of agent (researcher, drafter, importer, analyst, or one from a pack): instructions,
 a default grant, a budget and a model role, never a model.
 _Avoid_: job profile, persona
 
 ### Grant
 
 What one agent may do: operations, a target set (ids or a filter), count caps and an expiry. Never
-wider than its starter (a user, routine or plugin), and checked by Jev against the brief (ADR 0344).
+wider than its starter (a user, routine or a pack's extension), and checked by Jev against the brief (ADR 0344).
 Different from a **Support grant**.
 _Avoid_: permission (that is a role's), scope
 
 ### A2UI producer
 
-A saved Code Mode script, usually shipped in a plugin, that queries the CRM and returns an A2UI card
+A saved Code Mode script, shipped in a pack, that queries the CRM and returns an A2UI card
 from the versioned catalogue with no model call, run on a stable loader id (ADR 0346). It reads as
 the viewer and can change nothing. An A2UI card is a rich message from that catalogue, stored with
 a text fallback. A button on a card the model or a producer wrote runs as the assistant, so the
 approval policy applies.
 _Avoid_: widget (that is on a dashboard), template
-
-### Plugin
-
-A bundle of assistant and CRM items (skills, saved code, A2UI producers, routines, agent profiles,
-presets, dashboards, views, extensions, connection needs) described by `plugin.json`, installed at
-personal, team or role (optionally **locked**), or org scope (ADR 0347).
-_Avoid_: extension (that is code that changes the CRM; a plugin may contain one), app, add-on
-
-### Plugin copy
-
-What installing a plugin creates in the owning scope, stamped with the source version's
-fingerprint. An unchanged copy updates by itself; an edited one is compared and merged; a detached
-one ("Stop updates") no longer updates.
 
 ### Connected assistant
 
@@ -1645,7 +1636,7 @@ the extension (`index.ts` and its files), `client/` (headless hooks) and `blocks
 release carries every pack; a product lists the packs its deployments install (`packs` in its
 `product.ts`, `COS_PACKS` on the host), and a deployment has none of a pack it does not install
 (ADR 0420 as amended).
-_Avoid_: module, plugin (a plugin is an assistant plugin, ADR 0347), app
+_Avoid_: module, plugin (plugins were withdrawn, ADR 0347), app
 
 ### General pack
 
@@ -4327,7 +4318,7 @@ Markdown, linked into `.claude/skills/` and pointed at from `AGENTS.md`), in fou
 use it, the steps, the rules, the check command. It points at code and at Deals and does not copy
 them. The two there are `write-extension` and `add-automations-tools-dashboards`. Skills carry the
 contract version they describe (`skills/CONTRACT_VERSION`), and `pnpm lint` fails when the SDK's
-differs (stage 21, ADR 0405). Not the skills a plugin bundles for the in-app assistant (ADR 0347).
+differs (stage 21, ADR 0405).
 
 ### Extension check (`cos ext check`)
 

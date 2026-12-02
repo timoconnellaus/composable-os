@@ -1,10 +1,10 @@
-// Stage 6b, AC4 (automation run-as): an automation declares a connection it needs. Its proposal
-// says so; after approving, the approver picks one of their connections, with the consent spelled
-// out ("Allow … to use … as you"), and the automation becomes active. The automation page's
-// Permissions card shows the consent (who allowed it, when); Revoke, confirmed, pauses it as
-// "Waiting for connections" and offers the picker again.
+// Stage 6b, AC4 (automation run-as): an automation declares a connection it needs. Once installed
+// it waits for connections; on its page an admin picks one of their connections, with the consent
+// spelled out ("Allow … to use … as you"), and the automation becomes active. The Permissions card
+// shows the consent (who allowed it, when); Revoke, confirmed, pauses it as "Waiting for
+// connections" and offers the picker again.
 import { expect, test } from "@playwright/test";
-import { connectAdminApp, extensionId, writeCheckPropose } from "./extension-authoring.ts";
+import { extensionId, installExtension } from "./extension-authoring.ts";
 import { expectNoHorizontalScroll, open, unique } from "./helpers.ts";
 import { connectFake, FAKE_TITLE, fakeAddress, openIntegrations } from "./integration-helpers.ts";
 
@@ -14,7 +14,7 @@ const LABEL = "Welcome email";
 function runAsSource(id: string, endpoint: string): string {
   return `import { defineAutomation, defineExtension } from "@composable-os/sdk";
 
-// Written over MCP by the stage 6b run-as e2e spec.
+// Installed by the stage 6b run-as e2e spec.
 export default defineExtension({
   id: "${id}",
   version: "1.0.0",
@@ -38,41 +38,31 @@ export default defineExtension({
 `;
 }
 
-test("bind a connection when approving an automation, see the consent, and revoke it", async ({
-  page,
-  baseURL,
-}) => {
+test("bind a connection to an automation, see the consent, and revoke it", async ({ page }) => {
   test.setTimeout(150_000);
   const address = fakeAddress("runas");
   await openIntegrations(page);
   await connectFake(page, address);
 
-  const app = await connectAdminApp(page, baseURL ?? "");
   const id = extensionId("ras");
   const automationId = `${id}.welcome`;
-  const proposal = await writeCheckPropose(
-    app,
+  await installExtension(
+    page,
     id,
     { "index.ts": runAsSource(id, `runas-${unique()}`.toLowerCase()) },
     "Send a welcome email",
   );
 
-  // The proposal says which connection it needs and why.
-  await open(page, "/approvals");
-  const set = page.locator(`[data-change-set="${proposal.changeSetId}"]`);
-  const item = set.locator(`[data-action="${proposal.actionId}"]`);
-  await expect(item.getByTestId("declared-connection")).toContainText(
-    `Needs a ${FAKE_TITLE} connection (mailbox): Send the welcome email`,
-  );
-  await set.getByRole("button", { name: "Approve" }).click();
-  await expect(set.getByTestId("decision-result")).toHaveText(/Applied 1 change/);
+  // Installed, it waits for a connection; its page says which and why.
+  await open(page, `/automations/${automationId}`);
+  await expect(page.getByTestId("connections-banner")).toContainText("Waiting for connections");
+  const card = page.getByTestId("card-permissions");
+  const slot = card.locator('[data-testid=connection-slot][data-slot="mailbox"]');
+  await expect(slot).toContainText("Send the welcome email");
+  await expect(slot).toHaveAttribute("data-bound", "false");
 
-  // After approval: allow it to use my connection, with the consent spelled out.
-  const binding = item.locator(
-    `[data-testid=automation-binding][data-automation="${automationId}"]`,
-  );
-  await expect(binding.getByTestId("binding-state")).toHaveText("1 connection to allow");
-  const binder = binding.getByTestId("connection-binder");
+  // Allow it to use my connection, with the consent spelled out.
+  const binder = slot.getByTestId("connection-binder");
   // Pick the new connection (earlier runs left other fake connections in the shared database).
   await binder.getByRole("combobox", { name: "Connection for mailbox" }).click();
   await page.getByRole("option", { name: `${FAKE_TITLE} · ${address}` }).click();
@@ -81,15 +71,13 @@ test("bind a connection when approving an automation, see the consent, and revok
   );
   await expectNoHorizontalScroll(page);
   await binder.getByRole("button", { name: "Allow" }).click();
-  await expect(binding.getByTestId("binding-state")).toHaveText("All connections allowed · active");
+  await expect(slot).toHaveAttribute("data-bound", "true");
+  const resume = page.getByTestId("connections-banner").getByRole("button");
+  if (await resume.isVisible().catch(() => false)) await resume.click();
 
-  // The automation page: active, and the Permissions card records the consent.
-  await open(page, `/automations/${automationId}`);
+  // Active, and the Permissions card records the consent.
   await expect(page.getByTestId("automation-status")).toHaveText("Active");
   await expect(page.getByTestId("connections-banner")).toHaveCount(0);
-  const card = page.getByTestId("card-permissions");
-  const slot = card.locator('[data-testid=connection-slot][data-slot="mailbox"]');
-  await expect(slot).toHaveAttribute("data-bound", "true");
   await expect(slot.getByTestId("connection-binding")).toContainText(`Uses ${FAKE_TITLE} as you`);
   await expect(slot.getByTestId("connection-consent")).toContainText("Allowed by you");
   await expectNoHorizontalScroll(page);

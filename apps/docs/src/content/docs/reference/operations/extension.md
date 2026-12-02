@@ -192,7 +192,7 @@ Eject a shipped extension: copy its source into its working copy so it can be ed
 | Permission | `extensions:manage` |
 | Risk | `write` |
 | Audiences | `staff` |
-| Also | bookkeeping, never queued for review |
+| Also | bookkeeping, never queued for review; not offered to MCP clients (`mcp.expose: false`) |
 
 ### Input
 
@@ -414,6 +414,7 @@ The review detail of an extension proposal (a pending action of extension.apply)
 | Permission | `records:read` |
 | Risk | `read` |
 | Audiences | `staff` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
 
 ### Input
 
@@ -464,7 +465,7 @@ Send an extension's working copy for approval: commits it (a new version in the 
 | Permission | `extensions:manage` |
 | Risk | `extension` |
 | Audiences | `staff` |
-| Also | bookkeeping, never queued for review |
+| Also | bookkeeping, never queued for review; not offered to MCP clients (`mcp.expose: false`) |
 
 ### Input
 
@@ -488,6 +489,7 @@ Read an extension's source files: the working copy (your uncommitted edits, the 
 | Permission | `records:read` |
 | Risk | `read` |
 | Audiences | `staff` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
 
 ### Input
 
@@ -583,7 +585,7 @@ Write files into an extension's working copy in the extension workspace (creatin
 | Permission | `extensions:manage` |
 | Risk | `write` |
 | Audiences | `staff` |
-| Also | bookkeeping, never queued for review |
+| Also | bookkeeping, never queued for review; not offered to MCP clients (`mcp.expose: false`) |
 
 ### Input
 

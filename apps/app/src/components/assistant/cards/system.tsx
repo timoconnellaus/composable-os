@@ -1,5 +1,5 @@
 // Assistant system flows (host-rendered): only the app itself sends these. Their workstreams (W3
-// memory, W4 routines, W7 plugins, W8 connected assistants) send the documents; the cards are here.
+// memory, W4 routines, W8 connected assistants) send the documents; the cards are here.
 import type { RendererProps } from "@composable-os/agent-a2ui/react";
 import { cn } from "@composable-os/ui/lib/utils";
 import { CheckIcon, SparklesIcon, XIcon } from "lucide-react";
@@ -182,66 +182,6 @@ export function ConditionalMemoryReadBackComponent({
       <Body className="pt-2.5">
         <p className="break-words text-xs text-muted-foreground">When {props.condition}:</p>
         <p className="break-words">{props.line}</p>
-      </Body>
-      <ActionFooter actions={props.actions} />
-    </Frame>
-  );
-}
-
-export function PluginInstallComponent({ props }: RendererProps<"pluginInstall">) {
-  return (
-    <Frame type="pluginInstall">
-      <Header title={`Install ${props.name}`} subtitle={props.publisher} />
-      <Body>
-        {props.adds.length > 0 && (
-          <ul className="grid gap-0.5 text-[13px]">
-            {props.adds.map((item) => (
-              <li key={`${item.kind}:${item.label}`} className="min-w-0 break-words">
-                <span className="text-muted-foreground">{item.kind}:</span> {item.label}
-              </li>
-            ))}
-          </ul>
-        )}
-        <Facts
-          items={[
-            ...(props.scopes.length ? [{ label: "Access", value: props.scopes.join(", ") }] : []),
-            ...(props.needs.length ? [{ label: "Needs", value: props.needs.join(", ") }] : []),
-          ]}
-        />
-      </Body>
-      <ActionFooter actions={props.actions} />
-    </Frame>
-  );
-}
-
-const MERGE_STYLE = {
-  add: "bg-green-500/10 text-green-800 dark:text-green-300",
-  remove: "bg-red-500/10 text-red-800 dark:text-red-300",
-  same: "",
-};
-const MERGE_SIGN = { add: "+", remove: "-", same: " " };
-
-export function PluginUpdateComponent({ props }: RendererProps<"pluginUpdate">) {
-  return (
-    <Frame type="pluginUpdate">
-      <Header title={`Update for ${props.name}`} />
-      <Body>
-        {props.upstream.length > 0 && (
-          <Facts items={[{ label: "Upstream", value: props.upstream.join("; ") }]} />
-        )}
-        {props.yours.length > 0 && (
-          <Facts items={[{ label: "Your edits", value: props.yours.join("; ") }]} />
-        )}
-        {props.merged.length > 0 && (
-          <pre className="max-h-48 overflow-auto rounded-md bg-muted/50 p-2 font-mono text-xs">
-            {props.merged.map((line, i) => (
-              // biome-ignore lint/suspicious/noArrayIndexKey: a diff's lines may repeat.
-              <div key={i} className={MERGE_STYLE[line.kind]}>
-                {MERGE_SIGN[line.kind]} {line.text}
-              </div>
-            ))}
-          </pre>
-        )}
       </Body>
       <ActionFooter actions={props.actions} />
     </Frame>

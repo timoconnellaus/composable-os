@@ -551,6 +551,13 @@ How stage 3b added authoring ([ADR 0041](adr/0041-extension-authoring-and-propos
 - Shipped extensions can be extended from another extension but not written in place;
   `extension.eject` copies one into the working copy, and its approved proposal turns it into a
   runtime extension that releases no longer update.
+- **Authoring is the builder's alone** (stage 87 step 10, [ADR 1090](adr/1090-the-builder.md)):
+  `extension.read`, `write`, `eject`, `propose` and the proposal operations are `mcp.expose:
+  false` (`EXTENSION_AUTHORING_OPERATIONS`), so neither an MCP client nor the in-app Assistant (an
+  MCP client of the same server) sees or calls them; the builder calls them through its own tool
+  list and the operator through the app's own calls. The approval screen no longer has a proposal
+  view, and the drawing above is how stage 3b worked. `extension.list` and `extension.check` stay
+  on MCP.
 - **Code Mode** ([ADR 0042](adr/0042-code-mode.md)): the MCP `code` tool (operation `code.run`)
   runs a client model's script in a throwaway Dynamic Worker as the connected user's `mcp` actor.
   - **Calls.** Each `ops.call` goes through the pipeline with that user's role, scopes and
@@ -1046,8 +1053,6 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
  cos-runner: AutomationWorkflow ─ personal routine ─ gates (plain, Jev) ─ step "message me"
    ─► Queue cos-routine-delivery ─► cos-app queue() ─► AssistantAgent
  Connected assistants: AssistantAgent ⇄ AssistantAgent via core.agentMessage (Jev-adjudicated, logged)
- Plugins: core_plugin_* ─ install = copy into the owning scope; saved code on LOADER.get(stableId)
- Marketplace: crm-control hosts listings (reviewed); workspaces read it with a workspace token
 ```
 
   Each person has **one thread** that never resets, in one `AssistantAgent` Durable Object on the
@@ -1086,7 +1091,7 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   only a reminder alarm while changes wait. Approvals can be tapped, typed or spoken
   (`approval.decide`), with a Jev intent check on the person's own words and a second step for high
   risk that the server enforces, the two-step button or the exact phrase (ADR 0345). Rich messages are
-  **A2UI** from a versioned catalogue (ADR 0346); **plugins** install as copies (ADR 0347);
+  **A2UI** from a versioned catalogue (ADR 0346); plugins (ADR 0347) were withdrawn by ADR 1090;
   **connected assistants** in the same workspace exchange Jev-checked messages under a contract
   (ADR 0348); **voice** runs on `agents/voice` (ADR 0349): a spoken message is a normal turn in the
   thread (`via: voice`), the browser reports played milliseconds and the thread stores what was
@@ -1149,11 +1154,11 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   the `JUDGE_PLACEMENTS` deploy var, then human admins (`judge.update`). Built so far:
   `authoring.intent` asks five Choices per added or changed automation in `extension.check`
   (given a request) and `extension.propose`, adds `intent/*` warnings, stores the verdicts on
-  the proposal row (`intent_check`) and shows them on the approval screen; the assistant passes
+  the proposal row (`intent_check`); the assistant passes
   the person's own words (`personsWords`, set by its Durable Object). Thresholds come from
   labelled sets (`pnpm eval:calibrate`, `evals/judge`), and tests and CI only replay committed
-  recordings ([ADR 0231](adr/0231-judge-calibration-and-replay.md)). The automations eval grades
-  intent with the same questions. `summary.generate` checks each statement of a new summary and
+  recordings ([ADR 0231](adr/0231-judge-calibration-and-replay.md)). The automations eval graded
+  intent with the same questions (withdrawn until the builder drives it, stage 87 step 3). `summary.generate` checks each statement of a new summary and
   removes what the facts do not say, storing the verdicts with the cached row (`checks`); a
   change-set summary the judge could not read is withheld, and a change-set summary describes only
   the change, never why: the approval screen shows the "Agent's reason" on its own
@@ -1292,7 +1297,7 @@ packages/
   config/              shared tsconfig, biome and vitest presets
   pdf/                 the PDF writer, no dependencies: a safe core (standard fonts, every text a hex
                        string), a table layout, the agreement, invoice and receipt renderers (ADRs 0645, 0737)
-  agent-core/, agent-a2ui/, agent-voice/, agent-plugins/
+  agent-core/, agent-a2ui/, agent-voice/
                        the assistant's general machinery, MIT, no CRM imports (ADR 0350; agent-core is
                        real since stage 17 W1, the others are placeholders for later waves)
   release/             release bundles, manifest types, verification, the Cloudflare API deploy

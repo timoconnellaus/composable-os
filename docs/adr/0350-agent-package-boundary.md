@@ -60,3 +60,8 @@ package's dependencies (and its licence) and scans every source file for static,
 also import `vitest` and the package's own non-CRM dev dependencies. `pnpm lint` runs both, plus
 `scripts/check-agent-imports.test.mjs`, which plants forbidden imports in a temporary tree and
 expects the check to fail. `NOTICE` and the header of the root `LICENSE` name the MIT directories.
+
+## Amendment, 2026-12-02 (stage 87 step 10)
+`agent-plugins` is removed with plugins ([ADR 0347](0347-plugins.md), withdrawn by
+[ADR 1090](1090-the-builder.md)): three packages remain, `agent-core`, `agent-a2ui` and
+`agent-voice`. The boundary and its check are unchanged.
