@@ -45,6 +45,7 @@ import { runEmbeddingCron } from "./ai.ts";
 import { type AssistantHttpEnv, handleSocket, SOCKET_PATH } from "./assistant/http.ts";
 import { runAgentJobCron } from "./assistant/job-cron.ts";
 import { handleRoutineDeliveries } from "./assistant/routines.ts";
+import { type PreviewEnv, previewFetch } from "./build/preview.ts";
 import { isDeskRequest } from "./desk.ts";
 import { HOST_HEALTH_PATH, hostHealthResponse } from "./health.ts";
 import { staffCodesFor } from "./host-mail.ts";
@@ -90,10 +91,11 @@ export const EMBEDDING_CRON = "*/10 * * * *";
 /**
  * The surfaces of a client's hostnames this Worker serves on a many-client host: its staff
  * address and its desk hostname (stage 66 step 8: both on the fleet's domain, served by our code
- * only; the desk's pages and calls only, `isDeskRequest`). A client's web hostnames are cos-front's
+ * only; the desk's pages and calls only, `isDeskRequest`), and its builder's preview hostname
+ * (stage 87 step 2: the app on the draft's copy, signed in by a ticket only, `previewFetch`). A client's web hostnames are cos-front's
  * (apps/front): a request for one here is the same 404 as an unknown hostname.
  */
-export const APP_SURFACES = ["staff", "desk"] as const;
+export const APP_SURFACES = ["staff", "desk", "preview"] as const;
 
 /** TanStack Start's handler behind OAuth and /mcp (src/server/mcp/handler.ts). */
 export interface AppHandler {
@@ -237,7 +239,13 @@ export async function hostFetch(
   ctx: ExecutionContext,
   parts: AppParts,
 ): Promise<Response> {
-  if (!servesManyClients(env)) return dispatch(request, env, ctx, parts);
+  if (!servesManyClients(env)) {
+    // A single-client deployment's preview origin (stage 87 step 2): the draft scope over DRAFT_DB.
+    const single = await decideRequest(env, request, APP_SURFACES);
+    if ("response" in single) return single.response;
+    if (single.surface === "preview") return previewRequest(request, single.env, ctx, parts);
+    return dispatch(request, env, ctx, parts);
+  }
   // The deployment's callback address first: no client's, and decided before any client is.
   if (isCallbackHostname(env as never, new URL(request.url).hostname)) {
     // The host's own health (stage 66 step 7): what an update smoke-checks while clients are paused.
@@ -249,11 +257,39 @@ export async function hostFetch(
   const decided = await decideRequest(env, request, APP_SURFACES);
   if ("response" in decided) return decided.response;
   const clientEnv = decided.env;
+  // The client's preview hostname: its draft scope, signed in by a ticket only (ADR 1091).
+  if (decided.surface === "preview") return previewRequest(request, clientEnv, ctx, parts);
   // A change is made only from the client's own pages (stage 66 step 8, ADR 0619, rule (b)).
   if (writeOriginRefusal(request, clientEnv as unknown as WriteOriginEnv, env as WriteOriginHost)) {
     return writeOriginResponse();
   }
   return runInClientEnv(clientEnv, () => dispatch(request, clientEnv, ctx, parts));
+}
+
+/**
+ * A request on the preview hostname, in the draft scope `draftEnv` (stage 87 step 2, ADR 1091):
+ * the ticket's entry, or the app as the ticket's viewer, held to the preview's own origin for
+ * every change, as a staff hostname's requests are.
+ */
+function previewRequest(
+  request: Request,
+  draftEnv: Env,
+  ctx: ExecutionContext,
+  parts: AppParts,
+): Promise<Response> {
+  return runInClientEnv(draftEnv, () =>
+    previewFetch(request, draftEnv as unknown as PreviewEnv, () => {
+      if (sameOriginRefused(request)) return writeOriginResponse();
+      return dispatch(request, draftEnv, ctx, parts);
+    }),
+  );
+}
+
+/** A change from anywhere but the preview's own pages (ADR 0619's rule (b), on its hostname). */
+function sameOriginRefused(request: Request): boolean {
+  if (["GET", "HEAD", "OPTIONS"].includes(request.method)) return false;
+  const origin = request.headers.get("origin");
+  return origin !== new URL(request.url).origin;
 }
 
 /**

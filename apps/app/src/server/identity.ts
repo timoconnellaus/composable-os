@@ -2,6 +2,8 @@
 // calls `authorize()` for every route and server function; this module stays framework-free so it
 // can be tested directly in workerd.
 import { createIdentityProvider, type IdentityEnv, type Principal } from "@composable-os/auth";
+import { isDraftScope } from "@composable-os/db/client-draft";
+import { type PreviewEnv, previewPrincipal } from "./build/preview.ts";
 import { staffCookieAllowed } from "./staff-origin.ts";
 import { type SupportEnv, supportPrincipal } from "./support.ts";
 
@@ -54,9 +56,17 @@ export async function authorize(
   // Hosted support access (ADR 0212): a valid `cos_support` cookie for a grant that is still
   // approved and unexpired makes the request the grant's support user. Anything else about the
   // cookie is ignored.
+  const url = new URL(request.url);
+  // A draft scope (the builder's preview, stage 87 step 2): its ticket's viewer and nothing else.
+  // No live session, support grant or sign-in page reaches it.
+  if (isDraftScope(env)) {
+    const viewer = await previewPrincipal(request, env as unknown as PreviewEnv);
+    if (viewer) return { ok: true, principal: viewer };
+    if (kind.handlerType === "serverFn") return { ok: true, principal: null };
+    return { ok: false, response: unauthorized() };
+  }
   const support = await supportPrincipal(request, env);
   const provider = createIdentityProvider(env);
-  const url = new URL(request.url);
   let principal = support ?? (await provider.resolve(request));
   // A staff cookie is used only from the host's own pages (staff-origin.ts, stage 47): a page is
   // opened from anywhere, but a server function, an /api/* route or the socket only from here. A
