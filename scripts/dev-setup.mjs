@@ -296,6 +296,15 @@ execFileSync("pnpm", ["exec", "wrangler", "d1", "migrations", "apply", "DB", "--
       readFileSync(join(root, "packs/shop", file), "utf8"),
     ]),
   );
+  // And Equipment, the last of the gym product's packs, the same way: with it a local host run as
+  // the gym (COS_PRODUCT=gym in apps/app/.dev.vars) can install every gym pack, so the demo gym
+  // loads in full (stage 86 step 2's review stopped at its equipment).
+  const equipment = Object.fromEntries(
+    ["index.ts", "tools.ts"].map((file) => [
+      file,
+      readFileSync(join(root, "packs/equipment", file), "utf8"),
+    ]),
+  );
   // Two ways to have a pack locally, which do not mix (a pack and an org extension may not share
   // an id, shipped-list.ts):
   // - The default, the CRM's local dev: the runner's COS_PACKS is "*" (the CRM's packs), and
@@ -334,6 +343,7 @@ execFileSync("pnpm", ["exec", "wrangler", "d1", "migrations", "apply", "DB", "--
       { id: "forms", version: "0.1.0", optional: true, files: forms },
       { id: "knowledge", version: "0.1.0", optional: true, files: knowledge },
       { id: "shop", version: "0.1.0", optional: true, files: shop },
+      { id: "equipment", version: "0.1.0", optional: true, files: equipment },
     ].filter((extension) => asOrgExtension(extension.id)),
   });
   const hash = createHash("sha256").update(text).digest("hex");
