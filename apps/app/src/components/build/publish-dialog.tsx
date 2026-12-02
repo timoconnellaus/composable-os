@@ -40,6 +40,11 @@ function liveDataLine(draft: BuildDraft): string {
   return `${parts.join("; ")}. Data people wrote stays as it is.${staying}`;
 }
 
+/** New records, fields added and fields hidden, from the draft's extension changes. */
+function shapeLines(draft: BuildDraft): string[] {
+  return [...new Set(draft.changes.flatMap((c) => c.live))];
+}
+
 export function PublishDialog({
   open,
   onOpenChange,
@@ -58,6 +63,7 @@ export function PublishDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const count = draft.changes.length;
+  const shape = shapeLines(draft);
   const goingBack = draft.draft?.goingBackTo ?? null;
   const publish = async () => {
     const through = draft.changes.at(-1)?.seq;
@@ -105,7 +111,17 @@ export function PublishDialog({
         <ChecksLine draft={draft} />
         <Alert variant="warning">
           <AlertTitle>What happens to your live data</AlertTitle>
-          <AlertDescription>{liveDataLine(draft)}</AlertDescription>
+          <AlertDescription>
+            {liveDataLine(draft)}
+            {shape.length ? (
+              // What an extension change does to live data's shape (stage 87 step 3).
+              <ul className="mt-1 list-disc pl-4" data-testid="publish-live-shape">
+                {shape.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+            ) : null}
+          </AlertDescription>
         </Alert>
         {error ? (
           <Alert variant="destructive" data-testid="publish-error">

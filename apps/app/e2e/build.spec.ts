@@ -107,6 +107,42 @@ test("an admin points at something in the preview and asks about it", async ({ p
   await expect(page.getByTestId("build-message").last().getByTestId("build-pointed")).toContainText(
     "People table ·",
   );
+
+test("an admin adds a new kind of record through the builder and publishes it", async ({
+  page,
+}) => {
+  // Stage 87 step 3: the builder writes the business's own extension, checks it and records one
+  // change, installed on the preview copy at once and on live only at Publish.
+  const id = `proj${unique()}`.toLowerCase();
+  const label = id.charAt(0).toUpperCase() + id.slice(1);
+  const list = `/x/${id}.${id}`;
+  await page.goto("/build");
+  await expect(page.getByTestId("build-page")).toBeVisible();
+  await expect(page.getByTestId("build-preview-frame")).toBeVisible();
+  await page.getByTestId("build-input").fill(`Add a record called ${label}`);
+  await page.getByTestId("build-send").click();
+  const reply = page.getByTestId("build-reply").last();
+  await expect(reply).toContainText(`In the draft: New record: ${label}`);
+  await expect(reply.getByTestId("build-checklist")).toContainText(`New record: ${label}`);
+  await expect(reply.getByTestId("build-checklist")).toContainText("Record");
+
+  // On the copy at once: the new record's list in the preview, and nowhere live yet.
+  const frame = page.frames().find((f) => f.url().includes("preview.localhost"));
+  if (!frame) throw new Error("the preview frame is not on the preview hostname");
+  await frame.goto(new URL(list, frame.url()).toString());
+  await expect(frame.getByRole("heading", { name: `${label}s` }).first()).toBeVisible();
+
+  // Publish says what happens to live data: a new kind of record, empty.
+  await page.getByTestId("build-publish").click();
+  const dialog = page.getByTestId("publish-dialog");
+  await expect(dialog).toContainText(`New record: ${label}`);
+  await expect(dialog).toContainText(`${label}: a new kind of record, empty`);
+  await dialog.getByTestId("publish-confirm").click();
+  await expect(page.getByTestId("build-notice")).toContainText(/Published version \d+/);
+
+  // It is live in the app.
+  await open(page, list);
+  await expect(page.getByRole("heading", { name: `${label}s` }).first()).toBeVisible();
 });
 
 test("on a phone, the builder's Chat and Preview are two tabs, with Publish in the top bar", {

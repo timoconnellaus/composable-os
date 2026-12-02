@@ -133,7 +133,7 @@ export function scriptedBuilder(body: ChatRequestBody): ScriptedReply {
       .slice(0, 120);
     return change("settings.update", { orgName }, `Business name: ${orgName}`);
   }
-  const record = /\b(?:make|add) (?:a )?record called ([A-Za-z]+)/i.exec(text)?.[1];
+  const record = /\b(?:make|add) (?:a )?record called ([A-Za-z][A-Za-z0-9]*)/i.exec(text)?.[1];
   if (record) {
     const id = record.toLowerCase().slice(0, 30);
     return {
