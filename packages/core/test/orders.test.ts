@@ -638,6 +638,34 @@ describe("a customer's own orders (criterion 10, with the isolation suite)", () 
     });
   });
 
+  it("staff know an order by who bought what, never by its id (U14, R5)", async () => {
+    type Named = OrderOut & { title?: string; buyerName?: string | null };
+    const one = await start(outside(bob.principal), [{ id: general, quantity: 3 }]);
+    const two = await start(outside(bob.principal), [{ id: general }, { id: camp }]);
+    const person = await db.query
+      .selectFrom("core_person")
+      .select("display_name")
+      .where("id", "=", bob.principal.personId)
+      .executeTakeFirstOrThrow();
+    const ticket = one.lines[0]?.title;
+    const got = await run<Named>("order.get", { id: one.id }, staff());
+    expect(got.buyerName).toBe(person.display_name);
+    expect(got.title).toBe(`${person.display_name} · 3 × ${ticket}`);
+    expect(got.title).not.toContain(one.id);
+    const listed = await run<{ items: Named[] }>(
+      "order.list",
+      { filter: { field: "personId", op: "eq", value: bob.principal.personId }, limit: 200 },
+      staff(),
+    );
+    expect(listed.items.find((o) => o.id === two.id)?.title).toBe(
+      `${person.display_name} · 2 items`,
+    );
+    // A customer reads their own order without the staff's name for it.
+    const own = await run<Named>("order.get", { id: one.id }, outside(bob.principal));
+    expect(own).not.toHaveProperty("title");
+    expect(own).not.toHaveProperty("buyerName");
+  });
+
   it("the public have no orders to read, and no way to cancel one", async () => {
     const order = await start(outside(alice.principal), [{ id: general }]);
     for (const name of ["order.get", "order.cancel", "order.overdue", "order.settings.get"]) {

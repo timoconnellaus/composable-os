@@ -31,6 +31,7 @@ import { SUBSCRIPTION_STATES } from "../fields/subscription.ts";
 import { filterSchema } from "../filter.ts";
 import { LIST_MAX_LIMIT, sortSchema } from "../list.ts";
 import { afterCommit, defineOperation, type HandlerContext } from "../operation.ts";
+import { loadRecordTitles } from "../records/links.ts";
 import {
   requestPause,
   requestPlanChange,
@@ -83,6 +84,18 @@ export const subscriptionSchema = z.object({
   holderPersonId: z.string().nullable(),
   payerPersonId: z.string().nullable().optional(),
   email: z.string().nullable().optional(),
+  holderName: z
+    .string()
+    .nullable()
+    .optional()
+    .describe("Staff only: the holder's name, to show in place of holderPersonId; null: no holder"),
+  payerName: z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      "Staff only: the payer's name, else the address they paid with; show it, never payerPersonId",
+    ),
   endReason: z.string().nullable().optional(),
   failingSince: when.optional(),
   change: z
@@ -175,6 +188,26 @@ function fromRecord(record: VisibleRecord, staff: boolean): Subscription {
         }
       : {}),
   });
+}
+
+/** The subscriptions with their holder's and payer's names (`holderName`, `payerName`), for staff. */
+async function withNames(ctx: HandlerContext, subs: Subscription[]): Promise<Subscription[]> {
+  if (!isStaff(ctx) || !subs.length) return subs;
+  const ids = subs.flatMap((s) => [s.holderPersonId, s.payerPersonId ?? null]);
+  const titles = await loadRecordTitles(
+    ctx.db,
+    [...new Set(ids.filter((id): id is string => Boolean(id)))].map((id) => ({
+      object: "person",
+      id,
+    })),
+  );
+  const name = (id: string | null | undefined) =>
+    id ? titles.get(`person:${id}`)?.trim() || null : null;
+  return subs.map((s) => ({
+    ...s,
+    holderName: name(s.holderPersonId),
+    payerName: name(s.payerPersonId) ?? s.email ?? null,
+  }));
 }
 
 export const subscriptionStart = defineOperation({
@@ -291,7 +324,10 @@ export const subscriptionGet = defineOperation({
   audiences: ["staff", "customer"],
   mcp: { idempotent: true },
   async handler(input, ctx) {
-    return fromRecord(await ctx.records.get("subscription", input.id), isStaff(ctx));
+    const [sub] = await withNames(ctx, [
+      fromRecord(await ctx.records.get("subscription", input.id), isStaff(ctx)),
+    ]);
+    return sub as Subscription;
   },
 });
 
@@ -318,7 +354,10 @@ export const subscriptionList = defineOperation({
     const page = await ctx.records.list("subscription", input);
     const staff = isStaff(ctx);
     return {
-      items: page.items.map((record) => fromRecord(record, staff)),
+      items: await withNames(
+        ctx,
+        page.items.map((record) => fromRecord(record, staff)),
+      ),
       nextCursor: page.nextCursor,
     };
   },
