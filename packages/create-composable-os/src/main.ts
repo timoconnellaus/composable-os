@@ -55,13 +55,12 @@ import {
   locateDeployment,
   MODEL_ROLES_VAR,
   mergeSecrets,
-  neededResources,
   newRunId,
   openBundle,
   type PreflightResult,
   preflight,
   provisionAiGateway,
-  provisionResources,
+  provisionDeployment,
   type ReleaseBundle,
   type RunRecord,
   releaseAssetNames,
@@ -1200,17 +1199,22 @@ export async function install(flags: Flags, deps: Deps): Promise<number> {
     );
   }
   io.out("Resources:");
-  const resources = {
-    ...(previous?.resources ?? {}),
-    ...(await provisionResources(
-      s.api,
-      s.accountId,
-      neededResources(manifest, gatekeepers, { ai }),
-      (l) => io.out(l),
-      previous?.resourceNames ?? names?.resources,
-      { locationHint },
-    )),
-  };
+  // The same function an upgrade runs: a re-run makes what a newer release added, named as the
+  // host's other resources are.
+  const provisioned = await provisionDeployment(
+    s.api,
+    manifest,
+    {
+      accountId: s.accountId,
+      gatekeepers,
+      ai,
+      resources: previous?.resources ?? {},
+      resourceNames: previous?.resourceNames ?? names?.resources,
+      locationHint,
+    },
+    { log: (l) => io.out(l) },
+  );
+  const resources = provisioned.resources;
   const base: DeploymentState = {
     product: manifest.product,
     version,
@@ -1227,11 +1231,9 @@ export async function install(flags: Flags, deps: Deps): Promise<number> {
     ...(previous?.aiGatewayTokenId ? { aiGatewayTokenId: previous.aiGatewayTokenId } : {}),
     ...(previous?.aiGatewayTokenWorkersAi ? { aiGatewayTokenWorkersAi: true } : {}),
     workerNames: previous?.workerNames ?? names?.workers ?? {},
-    ...(previous?.resourceNames
-      ? { resourceNames: previous.resourceNames }
-      : names && Object.keys(names.resources).length
-        ? { resourceNames: names.resources }
-        : {}),
+    ...(provisioned.resourceNames && Object.keys(provisioned.resourceNames).length
+      ? { resourceNames: provisioned.resourceNames }
+      : {}),
     vars,
     ...(sendEmail && Object.keys(sendEmail).length ? { sendEmail } : {}),
     ...(locationHint ? { locationHint } : {}),

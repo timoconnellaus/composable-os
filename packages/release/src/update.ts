@@ -24,8 +24,6 @@ import {
   deployWorkers,
   type Log,
   type MigrationRunner,
-  neededResources,
-  provisionResources,
   writeDeploymentState,
 } from "./deploy.ts";
 import {
@@ -34,6 +32,7 @@ import {
   retireGatewayToken,
   suppliedGatewayToken,
 } from "./gateway.ts";
+import { provisionDeployment } from "./provision.ts";
 
 /** Pauses and resumes automations around an update. */
 export interface AutomationControl {
@@ -184,23 +183,15 @@ export async function runUpdate(input: UpdateInput): Promise<UpdateOutcome> {
     phase = "migrated";
 
     await step("switch");
-    // Resources the new release adds (a queue, an index) are created before its Workers bind
-    // them; existing ones are found by name.
-    const resources = {
-      ...state.resources,
-      ...(await provisionResources(
-        api,
-        state.accountId,
-        neededResources(target.manifest, state.gatekeepers, state).filter(
-          (r) => r.placeholder && !(r.placeholder.slice(1) in state.resources),
-        ),
-        log,
-        state.resourceNames,
-        // Only resources the new release adds are created here, with the install's hint (ADR
-        // 0580); nothing that exists is sent a hint or moved.
-        { locationHint: state.locationHint },
-      )),
-    };
+    // Resources the new release adds (a queue, an index, a database) are created before its
+    // Workers bind them, as an install makes them and named as the deployment's others are; only
+    // what the state does not record is looked for, so nothing that exists is sent a hint (ADR
+    // 0580), moved or made again.
+    const provisioned = await provisionDeployment(api, target.manifest, state, {
+      log,
+      only: "missing",
+    });
+    const resources = provisioned.resources;
     // AI Gateway (with AI on): created or checked, so an upgrade adds what an install would.
     const gateway = await provisionAiGateway({
       api,
@@ -212,6 +203,7 @@ export async function runUpdate(input: UpdateInput): Promise<UpdateOutcome> {
     const switched: DeploymentState = {
       ...state,
       resources,
+      ...(provisioned.resourceNames ? { resourceNames: provisioned.resourceNames } : {}),
       vars: gateway.vars,
       ...gateway.state,
     };

@@ -26,8 +26,8 @@ manifest and SHA256SUMS, verified against its build attestation before anything 
 deploy engine works over the Cloudflare API, with no wrangler
 ([ADR 0163](../adr/0163-deploy-engine-over-the-cloudflare-api.md),
 [ADR 0165](../adr/0165-installer-cli-and-deployment-state.md)). An upgrade runs a preflight,
-bookmarks the database, migrates, switches every Worker and smoke-checks, and rolls back on
-failure.
+bookmarks the database, migrates, creates any resource the new release adds (as an install
+does, with the same code), switches every Worker and smoke-checks, and rolls back on failure.
 
 ## Where it runs
 
@@ -48,7 +48,9 @@ the steps are in [docs/deploying.md](../deploying.md), "A host of many clients")
   the CRM's.
 - `cos fleet keys` makes the deployment's keys file once; `cos fleet install` installs the host,
   its registry and the operator's Worker; `cos fleet upgrade` takes a release across every client,
-  staging first.
+  staging first, and creates any resource the release adds before its upload. A single-client
+  deployment's preview database (`DRAFT_DB`) is not a fleet's: a client's preview copy is a second
+  `ClientDb` there.
 - `cos client add` gives a client its database and hostnames with no Worker upload, and the
   product its required `--product <id>` names (`gym`, `crm`), with any additions (`--add
   <pack>`): its packs are the product's and the additions, derived at every request; `pause`,
