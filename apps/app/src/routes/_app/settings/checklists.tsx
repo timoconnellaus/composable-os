@@ -5,11 +5,13 @@
 // A checklist may also be done on its own (ADR 0651): due on set days of the week in the business's
 // time zone, by a time, by whoever it names (everyone on staff, a role or a pack's fixed role, or
 // a grant). Each due day then gets one run, on Today's checklists.
+
 import { formatClockValue } from "@composable-os/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
+import { TimePicker } from "@composable-os/ui/components/date-time-picker";
 import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import {
@@ -308,14 +310,13 @@ function ChecklistEditor({ id, onDone }: { id: string | null; onDone: () => void
                   ))}
                 </fieldset>
                 <Field className="grid gap-1">
-                  <FieldLabel htmlFor="checklist-due-by">Due by (the business's time)</FieldLabel>
-                  <Input
+                  <FieldLabel htmlFor="checklist-due-by">Due by</FieldLabel>
+                  <TimePicker
                     id="checklist-due-by"
-                    data-testid="checklist-due-by"
-                    type="time"
                     className="max-w-40"
                     value={dueBy}
-                    onChange={(e) => setDueBy(e.target.value)}
+                    onValueChange={setDueBy}
+                    placeholder="Any time that day"
                   />
                 </Field>
                 <Field className="grid gap-1">

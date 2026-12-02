@@ -18,8 +18,8 @@ import {
 } from "@composable-os/pack-rostering/client";
 import { type FormEvent, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { DatePicker } from "../ui-date-time-picker/date-time-picker.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
-import { Input } from "../ui-input/input.tsx";
 import { ItemButton } from "../ui-item/item.tsx";
 import {
   Select,
@@ -187,12 +187,7 @@ function ChangePattern({
       </Field>
       <Field className="gap-1">
         <FieldLabel htmlFor={`${id}-from`}>From</FieldLabel>
-        <Input
-          id={`${id}-from`}
-          type="date"
-          value={from}
-          onChange={(e) => setFrom(e.target.value)}
-        />
+        <DatePicker id={`${id}-from`} value={from} onValueChange={setFrom} required />
       </Field>
       {refusal ? (
         <FieldError data-refusal={refusal.kind}>

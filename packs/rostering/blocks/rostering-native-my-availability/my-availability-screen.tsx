@@ -141,7 +141,7 @@ export function MyAvailabilityScreen({
         </Text>
       ) : null}
       {me.error ? <Text accessibilityRole="alert">{rosterRefusal(me.error).message}</Text> : null}
-      <Text>Times are in {zone}. Only you and whoever rosters see this.</Text>
+      <Text>Only you and whoever rosters see this.</Text>
       {said ? <Text accessibilityRole="alert">{said}</Text> : null}
       {refusal ? <Text accessibilityRole="alert">{refusal.message}</Text> : null}
       {answer?.count ? (

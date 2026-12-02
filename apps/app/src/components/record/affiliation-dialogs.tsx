@@ -1,7 +1,9 @@
 // Affiliation writes from a person's Organisations card: add one (affiliation.create), end one
 // (affiliation.end), and Change job (person.changeJob: ends the primary job, starts a new primary
 // one and posts a Job change on the timelines).
+
 import { Button } from "@composable-os/ui/components/button";
+import { DatePicker } from "@composable-os/ui/components/date-time-picker";
 import {
   Dialog,
   DialogContent,
@@ -169,7 +171,7 @@ export function AddAffiliationDialog({
         </Field>
       </div>
       <Field id="aff-start" label="Started on">
-        <Input id="aff-start" name="startedOn" type="date" />
+        <DatePicker id="aff-start" name="startedOn" />
       </Field>
     </FormDialog>
   );
@@ -246,11 +248,11 @@ export function ChangeJobDialog({
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id="job-start" label="Starts on">
-          <Input id="job-start" name="startedOn" type="date" defaultValue={localDay()} />
+          <DatePicker id="job-start" name="startedOn" defaultValue={localDay()} required />
         </Field>
         {current && (
           <Field id="job-end" label="Previous job ended">
-            <Input id="job-end" name="previousEndedOn" type="date" />
+            <DatePicker id="job-end" name="previousEndedOn" />
           </Field>
         )}
       </div>
@@ -296,7 +298,7 @@ export function EndAffiliationDialog({
       submitLabel="End"
     >
       <Field id="end-on" label="Ended on">
-        <Input id="end-on" name="endedOn" type="date" defaultValue={localDay()} />
+        <DatePicker id="end-on" name="endedOn" defaultValue={localDay()} required />
       </Field>
     </FormDialog>
   );

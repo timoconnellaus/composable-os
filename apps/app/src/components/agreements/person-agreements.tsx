@@ -6,9 +6,11 @@
 // or guardian staff pick, ADR 0648); the minor mark; and Sign at the desk (stage 44 step 6), with a
 // desk acceptance shown as its session records it and its marks. The host decides every one of these:
 // what the buttons show only follows what agreement.person says the caller may do.
+
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
+import { DatePicker } from "@composable-os/ui/components/date-time-picker";
 import {
   Dialog,
   DialogContent,
@@ -580,11 +582,11 @@ function PaperDialog({
           </Field>
           <Field className="grid gap-1">
             <FieldLabel htmlFor="paper-date">Date on the form</FieldLabel>
-            <Input
+            <DatePicker
               id="paper-date"
-              type="date"
               value={signedOn}
-              onChange={(e) => setSignedOn(e.target.value)}
+              onValueChange={setSignedOn}
+              max={localDay()}
               required
             />
           </Field>

@@ -5,7 +5,15 @@
 // as a client app would. In local dev Programs is the org's own extension (scripts/dev-setup.mjs),
 // installed by an admin here as a product that lists the pack would have it.
 import { type APIRequestContext, expect, type Page, type Route, test } from "@playwright/test";
-import { open, openPlace, placeTabs, staffAccount, unique, watchRefusals } from "./helpers.ts";
+import {
+  open,
+  openPlace,
+  pickDay,
+  placeTabs,
+  staffAccount,
+  unique,
+  watchRefusals,
+} from "./helpers.ts";
 import {
   addFakeResource,
   connectFake,
@@ -93,7 +101,7 @@ test("a coach builds a program, publishes it and assigns it", async ({ page }) =
   await expect(builder.getByTestId("publish-said")).toHaveText("Published as version 1.");
   await builder.getByLabel("A client").fill(clientName.slice(0, 12));
   await builder.getByRole("button", { name: clientName }).click();
-  await builder.getByLabel("Starts").fill("2028-01-03");
+  await pickDay(builder.getByLabel("Starts"), "2028-01-03");
   await builder.getByRole("button", { name: "Assign the published version" }).click();
   await expect(builder.getByTestId("assign-said")).toContainText("Assigned version 1: 2 sessions");
 
@@ -238,7 +246,7 @@ test("a coach builds a program for their client, publishes and assigns it, and a
     await expect(builder.getByLabel("Or a class type")).toHaveCount(0);
     await builder.getByLabel("A client").fill(clientName.slice(0, 12));
     await builder.getByRole("button", { name: clientName }).click();
-    await builder.getByLabel("Starts").fill("2028-02-07");
+    await pickDay(builder.getByLabel("Starts"), "2028-02-07");
     await builder.getByRole("button", { name: "Assign the published version" }).click();
     await expect(builder.getByTestId("assign-said")).toContainText(
       "Assigned version 1: 1 sessions",

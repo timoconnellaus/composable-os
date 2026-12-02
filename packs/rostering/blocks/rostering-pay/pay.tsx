@@ -25,6 +25,7 @@ import {
 } from "@composable-os/pack-rostering/client";
 import { type FormEvent, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { DatePicker } from "../ui-date-time-picker/date-time-picker.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
@@ -497,12 +498,7 @@ function Counted({
                 </Field>
                 <Field className="gap-1 w-auto">
                   <FieldLabel htmlFor={`${id}-from`}>From</FieldLabel>
-                  <Input
-                    id={`${id}-from`}
-                    type="date"
-                    value={from}
-                    onChange={(e) => setFrom(e.target.value)}
-                  />
+                  <DatePicker id={`${id}-from`} value={from} onValueChange={setFrom} required />
                 </Field>
                 <Button type="submit" size="sm" disabled={setBasis.isPending}>
                   Save

@@ -25,7 +25,14 @@ import {
   type Page,
   test,
 } from "@playwright/test";
-import { expectNoHorizontalScroll, open, openScreen, unique, waitForScreen } from "./helpers.ts";
+import {
+  expectNoHorizontalScroll,
+  open,
+  openScreen,
+  pickDay,
+  unique,
+  waitForScreen,
+} from "./helpers.ts";
 
 test.skip(
   process.env.E2E_REUSE_SERVER === "1" && process.env.E2E_ROSTERING_REUSED !== "1",
@@ -319,10 +326,9 @@ test("a person marks time away; the rosterer sees the warning and a colleague do
     // Ann says she is away that whole day, with a note only she and whoever rosters see.
     await mount(ann.page, block("rostering-my-availability", "MyAvailability"));
     const form = ann.page.getByRole("form", { name: "Add time off" });
-    await form.getByLabel("From (date)").fill(day);
-    await form.getByLabel("From (time)").fill("00:00");
-    await form.getByLabel("Until (date)").fill(localDate(at + DAY));
-    await form.getByLabel("Until (time)").fill("00:00");
+    // "All day" is ticked to begin with: the one day, picked as its first and last.
+    await pickDay(form.getByRole("button", { name: /^Away: starts/ }), day);
+    await expect(form.getByRole("button", { name: /^Away: ends/ })).not.toContainText("Pick");
     await form.getByLabel(/^Note/).fill("A family thing");
     await form.getByRole("button", { name: "Add time off" }).click();
     await expect(ann.page.getByRole("region", { name: "Your shifts then" })).toContainText(

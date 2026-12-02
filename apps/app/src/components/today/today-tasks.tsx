@@ -1,13 +1,13 @@
 // Today's tasks: the signed-in person's open tasks that are overdue or due today (`task.listMine`,
 // the Tasks page's own read), ticked off in one tap with Undo. A task ticked here stays on the
 // list, struck through, until the page is left, so the section shows what is left and what is done.
+import { displayZone } from "@composable-os/client";
 import { Button } from "@composable-os/ui/components/button";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Link } from "@tanstack/react-router";
 import { CheckSquareIcon, ListPlusIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useOp } from "#/lib/query";
-import { browserTimeZone } from "#/lib/time-zones";
 import { useAppCommands } from "../app-commands.tsx";
 import { EmptyState, ErrorState } from "../empty-state.tsx";
 import { type TaskItem, toTaskItem, useTaskActions } from "../record/adapters.ts";
@@ -15,7 +15,7 @@ import { TaskList } from "../record/tasks.tsx";
 import { TodaySection } from "./today-section.tsx";
 
 export function TodayTasks() {
-  const timezone = useMemo(browserTimeZone, []);
+  const timezone = useMemo(displayZone, []);
   const mine = useOp("task.listMine", { timezone }, { refetchOnWindowFocus: true });
   const actions = useTaskActions(null, null);
   const { create } = useAppCommands();

@@ -86,9 +86,7 @@ export function MyShiftsScreen({
       ) : null}
       {calendar}
       {me.data ? (
-        <Text>
-          Times are in {zone}. Offers close {me.data.cutoffMinutes} minutes before a shift starts.
-        </Text>
+        <Text>Offers close {me.data.cutoffMinutes} minutes before a shift starts.</Text>
       ) : null}
       {said ? <Text accessibilityRole="alert">{said}</Text> : null}
       {mine.data?.truncated ? (

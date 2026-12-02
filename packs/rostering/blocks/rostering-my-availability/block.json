@@ -16,7 +16,8 @@
     "ui-radio-group",
     "ui-field",
     "ui-toggle-group",
-    "ui-hooks"
+    "ui-hooks",
+    "ui-date-time-picker"
   ],
   "packages": {
     "@composable-os/pack-rostering": "*"

@@ -1,7 +1,7 @@
 // Tasks and activities, deals and pipeline, calendar and meetings.
 import type { A2uiAction, TaskItem } from "@composable-os/agent-a2ui";
 import { type RendererProps, useA2uiAction, useA2uiRunner } from "@composable-os/agent-a2ui/react";
-import { formatDayTime } from "@composable-os/client";
+import { addDays, dateIn, formatDayTime, momentIn, weekOf } from "@composable-os/client";
 import { Button } from "@composable-os/ui/components/button";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
 import {
@@ -47,23 +47,14 @@ import {
 
 // --- Tasks -----------------------------------------------------------------------------------
 
-const atHour = (date: Date, hour: number) => {
-  const next = new Date(date);
-  next.setHours(hour, 0, 0, 0);
-  return next;
-};
-
-/** The snooze presets, for the person's clock. */
+/** The snooze presets, by the business's clock: 9:00 am there tomorrow, and next Monday. */
 export function snoozePresets(now = new Date()): { label: string; at: Date }[] {
-  const tomorrow = new Date(now);
-  tomorrow.setDate(now.getDate() + 1);
-  const monday = new Date(now);
-  monday.setDate(now.getDate() + ((8 - now.getDay()) % 7 || 7));
+  const today = dateIn(now);
   const later = new Date(now.getTime() + 3 * 3_600_000);
   return [
     { label: "Later today", at: later },
-    { label: "Tomorrow", at: atHour(tomorrow, 9) },
-    { label: "Next week", at: atHour(monday, 9) },
+    { label: "Tomorrow", at: new Date(momentIn(addDays(today, 1), "09:00")) },
+    { label: "Next week", at: new Date(momentIn(addDays(weekOf(today), 7), "09:00")) },
   ];
 }
 

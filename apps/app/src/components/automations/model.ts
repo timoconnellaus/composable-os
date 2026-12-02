@@ -2,6 +2,7 @@
 // status labels and tones, run outcome text ("Waiting (day 1 of 3)", "Failed step 1 · retried ✓"),
 // the test-mode report as lines, the provenance line, diagram text with inline code, durations,
 // compact relative times and where a notification links to.
+import { formatClock, formatDay } from "@composable-os/client";
 import type {
   AutomationDetail,
   AutomationListItem,
@@ -153,7 +154,7 @@ export function fallbackOutcomeText(run: RunOutcomeInput, now: number = Date.now
           const day = Math.min(total, Math.max(1, Math.floor((now - start) / DAY) + 1));
           return `Waiting (day ${day} of ${total})`;
         }
-        return `Waiting until ${new Date(end).toISOString().slice(11, 16)} UTC`;
+        return `Waiting until ${formatClock(new Date(end))}`;
       }
       if (step?.kind === "waitForEvent") return "Waiting for an event";
       return "Waiting";
@@ -228,7 +229,7 @@ export function compactRelative(value: string | null | undefined, now: number = 
   if (seconds < 86_400) return `${Math.floor(seconds / 3600)}h ago`;
   if (seconds < 2 * 86_400) return "yesterday";
   if (seconds < 30 * 86_400) return `${Math.floor(seconds / 86_400)}d ago`;
-  return new Date(at).toISOString().slice(0, 10);
+  return formatDay(new Date(at));
 }
 
 /** "Deals extension · v3 · written by Claude (MCP) · approved by Tim, 2 days ago". */

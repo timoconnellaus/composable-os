@@ -2,8 +2,10 @@
 // Screens are built from the shared parts (docs/screen-standards.md, ADR 0424 as amended
 // 2026-11-30): a web block or the app never hand-writes an element a shared part holds. This
 // check, run by `pnpm lint`, reads every .tsx of the web blocks (blocks/, packs/<id>/blocks/) and
-// of the app (apps/app/src) and refuses a hand-written <select>, <textarea>, <table>, text or date
-// <input>, checkbox or radio <input>, or <button>, naming the part to use. It refuses three
+// of the app (apps/app/src) and refuses a hand-written <select>, <textarea>, <table>, text
+// <input>, checkbox or radio <input>, or <button>, naming the part to use. A date, a time or a
+// moment is picked with the pickers (UI rule U34.9): the browser's own date and time boxes are
+// refused whether written as <input> or as the shared Input with such a type. It refuses three
 // patterns above one element too (issue #577, step 4), each found by its mark: an error line
 // (role="alert", or words in the destructive colour), a hand-written label (<label> or a bare
 // Label, where Field and FieldLabel are the part) and a button with aria-pressed (picking by
@@ -31,7 +33,10 @@ export const PARTS = {
   textarea: "Textarea (ui-textarea; @composable-os/ui/components/textarea)",
   table: "Table (ui-table; @composable-os/ui/components/table)",
   "text input": "Input (ui-input; @composable-os/ui/components/input)",
-  "date input": 'Input with type="date" (ui-input; @composable-os/ui/components/input)',
+  // The browser's dd/mm/yyyy and --:-- boxes, as <input> or as Input: a day and a time are picked
+  // and read in words ("Wed 2 Dec, 6:00 pm").
+  "date input":
+    "DatePicker, TimePicker, DateTimePicker, DateRangePicker or DateTimeRangePicker (ui-date-time-picker; @composable-os/ui/components/date-time-picker)",
   checkbox: "Checkbox (ui-checkbox; @composable-os/ui/components/checkbox)",
   radio: "RadioGroup (ui-radio-group; @composable-os/ui/components/radio-group)",
   button: "Button (ui-button; @composable-os/ui/components/button)",
@@ -143,6 +148,9 @@ export function handWritten(source, fileName = "screen.tsx") {
       const intrinsic = /^[a-z]/.test(tag);
       const kind = tag === "input" ? inputKind(element, file) : ELEMENTS.has(tag) ? tag : null;
       if (kind) found.push({ line, element: kind });
+      // The shared Input asked for the browser's date or time box.
+      if (tag === "Input" && DATES.has(literal(element, "type", file) ?? ""))
+        found.push({ line, element: "date input" });
       if (
         intrinsic &&
         (literal(element, "role", file) === "alert" ||

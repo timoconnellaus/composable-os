@@ -1,10 +1,12 @@
 // How money, clock times, dates and durations read (issue #577): the two formats the owner
 // decided, and the cases each helper has to get right wherever it runs.
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   addDays,
+  addMonths,
   currencyDigits,
   dateIn,
+  displayZone,
   END_OF_DAY,
   formatClock,
   formatClockValue,
@@ -15,7 +17,12 @@ import {
   formatMinuteOfDay,
   formatMinutes,
   formatMonth,
+  momentIn,
+  parseClock,
   sameWallClock,
+  setDisplayZone,
+  timeIn,
+  viewerTimeZone,
   weekOf,
 } from "../src/display.ts";
 
@@ -167,5 +174,126 @@ describe("durations", () => {
     expect(formatMinutes(90)).toBe("1 h 30 min");
     expect(formatMinutes(0)).toBe("");
     expect(formatMinutes(null)).toBe("");
+  });
+});
+
+describe("months", () => {
+  it("moves a date by whole months, to the month's last day when it has no such day", () => {
+    expect(addMonths("2026-12-02", 1)).toBe("2027-01-02");
+    expect(addMonths("2026-12-02", -12)).toBe("2025-12-02");
+    expect(addMonths("2027-01-31", 1)).toBe("2027-02-28");
+    expect(addMonths("2028-01-31", 1)).toBe("2028-02-29");
+    expect(addMonths("2026-03-31", -1)).toBe("2026-02-28");
+    expect(addMonths("2026-12-01", 0)).toBe("2026-12-01");
+  });
+});
+
+describe("the page's zone", () => {
+  // 13:00 UTC on 21 December 2026: 1:00 pm for a business in UTC, midnight in Sydney.
+  const workshop = "2026-12-21T13:00:00Z";
+
+  afterEach(() => {
+    setDisplayZone(null);
+    vi.unstubAllGlobals();
+  });
+
+  it("is the business's once the page says so, whatever the device's is", () => {
+    vi.stubGlobal("navigator", { userAgent: "a browser" });
+    expect(displayZone()).toBe(viewerTimeZone());
+    setDisplayZone("Australia/Sydney");
+    expect(displayZone()).toBe("Australia/Sydney");
+    expect(formatClock(workshop)).toBe("12:00 am");
+    expect(formatDayTime(workshop)).toBe("22 Dec 2026, 12:00 am");
+    expect(dateIn(workshop)).toBe("2026-12-22");
+    expect(timeIn(workshop)).toBe("00:00");
+    setDisplayZone("Asia/Bangkok");
+    expect(formatDayTime(workshop)).toBe("21 Dec 2026, 8:00 pm");
+  });
+
+  it("gives way to a zone a call names: a record's own", () => {
+    vi.stubGlobal("navigator", { userAgent: "a browser" });
+    setDisplayZone("Australia/Sydney");
+    expect(formatClock(workshop, "UTC")).toBe("1:00 pm");
+    expect(formatDay(workshop, { zone: "UTC" })).toBe("21 Dec 2026");
+  });
+
+  it("goes back to the device's for no zone or one nobody knows", () => {
+    vi.stubGlobal("navigator", { userAgent: "a browser" });
+    setDisplayZone("Australia/Sydney");
+    setDisplayZone("Mars/Olympus");
+    expect(displayZone()).toBe(viewerTimeZone());
+    setDisplayZone("Australia/Sydney");
+    setDisplayZone(null);
+    expect(displayZone()).toBe(viewerTimeZone());
+  });
+
+  it("is never kept in a Worker, which serves many businesses", () => {
+    // These tests run in workerd: the call is refused there.
+    expect(navigator.userAgent).toBe("Cloudflare-Workers");
+    setDisplayZone("Australia/Sydney");
+    expect(formatClock(workshop)).toBe("1:00 pm");
+  });
+});
+
+describe("a time a person picked", () => {
+  it("is the moment that date and time name in the zone", () => {
+    expect(momentIn("2026-12-02", "18:00", "Australia/Sydney")).toBe("2026-12-02T07:00:00.000Z");
+    expect(momentIn("2026-12-02", "18:00", "UTC")).toBe("2026-12-02T18:00:00.000Z");
+    expect(momentIn("2026-03-02", "06:30", "Asia/Bangkok")).toBe("2026-03-01T23:30:00.000Z");
+    expect(momentIn("2026-07-01", "09:15", "America/New_York")).toBe("2026-07-01T13:15:00.000Z");
+  });
+
+  it("reads back as the same date and time", () => {
+    for (const zone of ["Australia/Sydney", "Asia/Kolkata", "America/St_Johns", "UTC"]) {
+      const at = momentIn("2027-01-31", "23:45", zone);
+      expect(dateIn(at, zone)).toBe("2027-01-31");
+      expect(timeIn(at, zone)).toBe("23:45");
+    }
+  });
+
+  it("holds on the days the clocks change", () => {
+    // Sydney, 4 October 2026: 2:00 am becomes 3:00 am. 1:30 am is before it, 3:30 am after.
+    expect(momentIn("2026-10-04", "01:30", "Australia/Sydney")).toBe("2026-10-03T15:30:00.000Z");
+    expect(momentIn("2026-10-04", "03:30", "Australia/Sydney")).toBe("2026-10-03T16:30:00.000Z");
+    // 2:30 am does not happen that night: the moment an hour later.
+    expect(timeIn(momentIn("2026-10-04", "02:30", "Australia/Sydney"), "Australia/Sydney")).toBe(
+      "03:30",
+    );
+    // Sydney, 5 April 2026: 3:00 am becomes 2:00 am. Either side of it is exact.
+    expect(momentIn("2026-04-05", "01:30", "Australia/Sydney")).toBe("2026-04-04T14:30:00.000Z");
+    expect(momentIn("2026-04-05", "04:00", "Australia/Sydney")).toBe("2026-04-04T18:00:00.000Z");
+    expect(timeIn(momentIn("2026-04-05", "02:30", "Australia/Sydney"), "Australia/Sydney")).toBe(
+      "02:30",
+    );
+  });
+
+  it("is the page's zone when none is named", () => {
+    vi.stubGlobal("navigator", { userAgent: "a browser" });
+    setDisplayZone("Australia/Sydney");
+    expect(momentIn("2026-12-02", "18:00")).toBe("2026-12-02T07:00:00.000Z");
+    setDisplayZone(null);
+    vi.unstubAllGlobals();
+  });
+
+  it("reads a time as people type one", () => {
+    expect(parseClock("6pm")).toBe("18:00");
+    expect(parseClock("6:30 PM")).toBe("18:30");
+    expect(parseClock("630pm")).toBe("18:30");
+    expect(parseClock("6.30 p.m.")).toBe("18:30");
+    expect(parseClock("12am")).toBe("00:00");
+    expect(parseClock("12 pm")).toBe("12:00");
+    expect(parseClock("18:30")).toBe("18:30");
+    expect(parseClock("0630")).toBe("06:30");
+    expect(parseClock("6")).toBe("06:00");
+    expect(parseClock("noon")).toBe("12:00");
+    expect(parseClock("midnight")).toBe("00:00");
+    for (const not of ["", "soon", "25:00", "13pm", "0pm", "6:75", "6:3"]) {
+      expect(parseClock(not)).toBeNull();
+    }
+  });
+
+  it("is empty for what is not a date and a time", () => {
+    expect(momentIn("2 Dec", "18:00", "UTC")).toBe("");
+    expect(momentIn("2026-12-02", "six", "UTC")).toBe("");
   });
 });

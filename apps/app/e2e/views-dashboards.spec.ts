@@ -4,19 +4,24 @@
 // board, record tab, panel and extension settings run on the Deals extension in deals.spec.ts.
 import { expect, test } from "@playwright/test";
 import {
+  businessZone,
   createPerson,
+  dayIn,
   expectNoHorizontalScroll,
   isPhone,
   open,
+  pickDay,
   pressUntil,
   unique,
 } from "./helpers.ts";
 
 const q = (value: unknown) => encodeURIComponent(JSON.stringify(value));
 
-function dayKey(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+/** A calendar date (`YYYY-MM-DD`) `days` later. */
+function addDays(day: string, days: number): string {
+  const at = new Date(`${day}T00:00:00Z`);
+  at.setUTCDate(at.getUTCDate() + days);
+  return at.toISOString().slice(0, 10);
 }
 
 test("calendar: dragging a task to another day changes its due date", { tag: "@phone" }, async ({
@@ -25,19 +30,17 @@ test("calendar: dragging a task to another day changes its due date", { tag: "@p
   const title = `Calendar ${unique()}`;
   // Both days are in this month's grid, and the task ends on today or later, because the agenda
   // lists from today on: today to tomorrow, or on the last day of a month yesterday to today.
-  const now = new Date();
-  const tomorrow = new Date(now);
-  tomorrow.setDate(now.getDate() + 1);
-  const yesterday = new Date(now);
-  yesterday.setDate(now.getDate() - 1);
-  const lastDayOfMonth = tomorrow.getMonth() !== now.getMonth();
-  const today = lastDayOfMonth ? yesterday : now;
+  // The calendar's days are the business's, whatever zone the browser is in.
+  const now = dayIn(await businessZone(page));
+  const tomorrow = addDays(now, 1);
+  const lastDayOfMonth = tomorrow.slice(0, 7) !== now.slice(0, 7);
+  const today = lastDayOfMonth ? addDays(now, -1) : now;
   const other = lastDayOfMonth ? now : tomorrow;
   await open(page, "/tasks?tab=all");
   const dialog = page.getByRole("dialog", { name: "New task" });
   await pressUntil(page, "c", dialog);
   await dialog.getByLabel("Title").fill(title);
-  await dialog.getByLabel("Due date").fill(dayKey(today));
+  await pickDay(dialog.getByLabel("Due date"), today);
   await dialog.getByRole("button", { name: /Add task|Create task|Save/ }).click();
   await expect(dialog).toHaveCount(0);
 
@@ -46,13 +49,13 @@ test("calendar: dragging a task to another day changes its due date", { tag: "@p
     page,
     `/tasks?tab=all&vt=calendar&layout=${q(layout)}&filter=${q({ field: "title", op: "eq", value: title })}`,
   );
-  const from = page.getByTestId(`calendar-day-${dayKey(today)}`);
-  const to = page.getByTestId(`calendar-day-${dayKey(other)}`);
+  const from = page.getByTestId(`calendar-day-${today}`);
+  const to = page.getByTestId(`calendar-day-${other}`);
   const event = from.getByTestId("calendar-event").filter({ hasText: title });
   await expect(event).toBeVisible();
   if (isPhone(page)) {
     await event.getByRole("button", { name: /to another date/ }).click();
-    await page.getByLabel("New date").fill(dayKey(other));
+    await pickDay(page.getByRole("button", { name: /^New date/ }), other);
     await page.getByRole("button", { name: "Move", exact: true }).click();
   } else {
     // Both days in view before the drag: scrolling while dragging drops nothing (the month's last

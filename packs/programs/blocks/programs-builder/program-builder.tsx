@@ -32,6 +32,7 @@ import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
+import { DatePicker } from "../ui-date-time-picker/date-time-picker.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import {
@@ -1439,12 +1440,7 @@ function Assign({
         ) : null}
         <Field className="gap-1">
           <FieldLabel htmlFor="assign-start">Starts</FieldLabel>
-          <Input
-            id="assign-start"
-            type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-          />
+          <DatePicker id="assign-start" value={startDate} onValueChange={setStartDate} required />
         </Field>
         <Button
           disabled={assign.isPending || !startDate || (!person && !classType)}

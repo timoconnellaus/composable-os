@@ -89,7 +89,7 @@ export function MyShifts({
       </h2>
       {calendar}
       <p className="text-sm text-muted-foreground">
-        Times are in {zone}. Offers close {me.data.cutoffMinutes} minutes before a shift starts.
+        Offers close {me.data.cutoffMinutes} minutes before a shift starts.
       </p>
       {said ? (
         <p role="status" className="text-sm">

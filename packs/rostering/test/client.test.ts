@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import {
   addDays,
+  awayTimes,
   awayWhen,
   clockChange,
   createRosteringHooks,
@@ -149,6 +150,31 @@ describe("dates and times (display only)", () => {
         endsAt: "2026-06-13T14:00:00.000Z",
       }),
     ).toBe(`${dayLabel("2026-06-10")}, 12:00 am–${dayLabel("2026-06-14")} 12:00 am`);
+  });
+
+  it("gives the host a picked time off as local times in the roster's zone", () => {
+    // Sydney is UTC+10 in June: 9:00 am to 5:30 pm on the 10th.
+    expect(
+      awayTimes(
+        { startsAt: "2026-06-09T23:00:00.000Z", endsAt: "2026-06-10T07:30:00.000Z" },
+        false,
+        "Australia/Sydney",
+      ),
+    ).toEqual({ startsAt: "2026-06-10T09:00", endsAt: "2026-06-10T17:30" });
+    // Whole days, 10 to 12 June: picked as midnight to the midnight after the last day, and
+    // kept as the first day's start to the last day's last minute.
+    expect(
+      awayTimes(
+        { startsAt: "2026-06-09T14:00:00.000Z", endsAt: "2026-06-12T14:00:00.000Z" },
+        true,
+        "Australia/Sydney",
+      ),
+    ).toEqual({ startsAt: "2026-06-10T00:00", endsAt: "2026-06-12T23:59" });
+    // Nothing picked yet: nothing to send, and the host says what is missing.
+    expect(awayTimes({ startsAt: "", endsAt: "" }, true, "Australia/Sydney")).toEqual({
+      startsAt: "",
+      endsAt: "",
+    });
   });
 });
 

@@ -11,6 +11,7 @@ import {
   type AwayAnswer,
   type AwayInput,
   awayKind,
+  awayTimes,
   awayWhen,
   forgetAfter,
   type RosteringHooks,
@@ -22,6 +23,11 @@ import {
 } from "@composable-os/pack-rostering/client";
 import { type FormEvent, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import {
+  DatePicker,
+  DateTimeRangePicker,
+  TimePicker,
+} from "../ui-date-time-picker/date-time-picker.tsx";
 import { Field, FieldError, FieldLabel, FieldLegend, FieldSet } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
@@ -32,9 +38,11 @@ type Hooks = Pick<RosteringHooks, "useMe" | "useMyAway" | "useAway" | "useBack" 
 
 interface AwayForm {
   kind: "leave" | "other" | "regular";
-  startDate: string;
+  /** A one-off time's start and end as picked (moments), whole days when `allDay`. */
+  when: { startsAt: string; endsAt: string };
+  allDay: boolean;
+  /** A regular time's hours. */
   startTime: string;
-  endDate: string;
   endTime: string;
   weekdays: Weekday[];
   fromDate: string;
@@ -44,9 +52,9 @@ interface AwayForm {
 
 const EMPTY: AwayForm = {
   kind: "leave",
-  startDate: "",
+  when: { startsAt: "", endsAt: "" },
+  allDay: true,
   startTime: "00:00",
-  endDate: "",
   endTime: "23:59",
   weekdays: [],
   fromDate: "",
@@ -55,7 +63,7 @@ const EMPTY: AwayForm = {
 };
 
 /** What the form asks the host for (the host checks it, and says what is wrong). */
-function inputOf(form: AwayForm): AwayInput {
+function inputOf(form: AwayForm, zone: string): AwayInput {
   const note = form.note.trim() ? { note: form.note.trim() } : {};
   if (form.kind === "regular") {
     return {
@@ -70,8 +78,7 @@ function inputOf(form: AwayForm): AwayInput {
   }
   return {
     kind: form.kind,
-    startsAt: `${form.startDate}T${form.startTime}`,
-    endsAt: `${form.endDate}T${form.endTime}`,
+    ...awayTimes(form.when, form.allDay, zone),
     ...note,
   };
 }
@@ -116,7 +123,7 @@ export function MyAvailability({
     setAnswer(null);
     setOffered([]);
     try {
-      const made = await forgetAfter(away, inputOf(form));
+      const made = await forgetAfter(away, inputOf(form, zone));
       setAnswer(made);
       setForm(EMPTY);
       setSaid("Saved. Only you and whoever rosters can see it.");
@@ -154,9 +161,7 @@ export function MyAvailability({
       <h2 id={f("h")} className="text-lg font-medium">
         My availability
       </h2>
-      <p className="text-sm text-muted-foreground">
-        Times are in {zone}. Only you and whoever rosters see this.
-      </p>
+      <p className="text-sm text-muted-foreground">Only you and whoever rosters see this.</p>
       {said ? (
         <p role="status" className="text-sm">
           {said}
@@ -251,67 +256,57 @@ export function MyAvailability({
               </ToggleGroup>
             </FieldSet>
             <div className="grid gap-2 sm:grid-cols-2">
-              <TextField
-                id={f("st")}
-                label="From (time)"
-                type="time"
-                value={form.startTime}
-                onChange={(v) => set({ startTime: v })}
-              />
-              <TextField
-                id={f("et")}
-                label="Until (time)"
-                type="time"
-                value={form.endTime}
-                onChange={(v) => set({ endTime: v })}
-              />
-              <TextField
-                id={f("fd")}
-                label="Starting on"
-                type="date"
-                value={form.fromDate}
-                onChange={(v) => set({ fromDate: v })}
-              />
-              <TextField
-                id={f("ud")}
-                label="Ending on (optional)"
-                type="date"
-                value={form.untilDate}
-                onChange={(v) => set({ untilDate: v })}
-              />
+              <Field className="gap-1">
+                <FieldLabel htmlFor={f("st")}>From</FieldLabel>
+                <TimePicker
+                  id={f("st")}
+                  value={form.startTime}
+                  onValueChange={(v) => set({ startTime: v })}
+                  required
+                />
+              </Field>
+              <Field className="gap-1">
+                <FieldLabel htmlFor={f("et")}>Until</FieldLabel>
+                <TimePicker
+                  id={f("et")}
+                  value={form.endTime}
+                  onValueChange={(v) => set({ endTime: v })}
+                  required
+                />
+              </Field>
+              <Field className="gap-1">
+                <FieldLabel htmlFor={f("fd")}>Starting on</FieldLabel>
+                <DatePicker
+                  id={f("fd")}
+                  value={form.fromDate}
+                  onValueChange={(v) => set({ fromDate: v })}
+                  required
+                />
+              </Field>
+              <Field className="gap-1">
+                <FieldLabel htmlFor={f("ud")}>Ending on (optional)</FieldLabel>
+                <DatePicker
+                  id={f("ud")}
+                  value={form.untilDate}
+                  onValueChange={(v) => set({ untilDate: v })}
+                  min={form.fromDate || undefined}
+                  placeholder="No end"
+                />
+              </Field>
             </div>
           </>
         ) : (
-          <div className="grid gap-2 sm:grid-cols-2">
-            <TextField
-              id={f("sd")}
-              label="From (date)"
-              type="date"
-              value={form.startDate}
-              onChange={(v) => set({ startDate: v })}
+          <Field className="gap-1">
+            <FieldLabel htmlFor={f("when")}>When</FieldLabel>
+            <DateTimeRangePicker
+              id={f("when")}
+              label="Away"
+              zone={zone}
+              value={form.when}
+              onValueChange={({ allDay, ...when }) => set({ when, allDay })}
+              defaultAllDay
             />
-            <TextField
-              id={f("st1")}
-              label="From (time)"
-              type="time"
-              value={form.startTime}
-              onChange={(v) => set({ startTime: v })}
-            />
-            <TextField
-              id={f("ed")}
-              label="Until (date)"
-              type="date"
-              value={form.endDate}
-              onChange={(v) => set({ endDate: v })}
-            />
-            <TextField
-              id={f("et1")}
-              label="Until (time)"
-              type="time"
-              value={form.endTime}
-              onChange={(v) => set({ endTime: v })}
-            />
-          </div>
+          </Field>
         )}
         <TextField
           id={f("note")}
@@ -320,7 +315,10 @@ export function MyAvailability({
           maxLength={500}
           onChange={(v) => set({ note: v })}
         />
-        <Button type="submit" disabled={away.isPending}>
+        <Button
+          type="submit"
+          disabled={away.isPending || (form.kind !== "regular" && !form.when.endsAt)}
+        >
           Add time off
         </Button>
       </form>
@@ -368,14 +366,12 @@ function TextField({
   label,
   value,
   onChange,
-  type = "text",
   maxLength,
 }: {
   id: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
-  type?: "text" | "date" | "time";
   maxLength?: number;
 }) {
   return (
@@ -383,7 +379,6 @@ function TextField({
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Input
         id={id}
-        type={type}
         value={value}
         maxLength={maxLength}
         autoComplete="off"

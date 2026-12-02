@@ -1,6 +1,7 @@
 // Settings → AI's prompt cache and compaction card (ADR 0341): the cache lifetime in use per
 // provider and model, read-only, the admin rails, and the review export for `pnpm ai:replay-cache`.
 // Admins only; the rails change through the audited ai.updateCacheRails.
+import { todayIn } from "@composable-os/client";
 import type { CoreOutput } from "@composable-os/core";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
@@ -185,7 +186,7 @@ function ReportButtons() {
     setBusy(true);
     try {
       const out = await callOp("ai.cacheReport", { format });
-      const day = new Date().toISOString().slice(0, 10);
+      const day = todayIn();
       if (out.format === "csv") {
         downloadText(`ai-cache-report-${day}.csv`, out.csv, "text/csv");
       } else {

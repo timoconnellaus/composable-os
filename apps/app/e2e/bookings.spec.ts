@@ -20,11 +20,14 @@ import {
   test,
 } from "@playwright/test";
 import {
+  businessZone,
   choose,
+  dayIn,
   daytimeZone,
   open,
   openPlace,
   openScreen,
+  pickDay,
   staffAccount,
   unique,
   watchRefusals,
@@ -93,6 +96,17 @@ async function setUp(page: Page) {
     id: "bkfixture",
     files: { "index.ts": FIXTURE_PASS },
   });
+}
+
+/** The time of day now in a zone, `HH:mm:ss` on the 24-hour clock. */
+function clockIn(zone: string): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: zone,
+    hourCycle: "h23",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).format(new Date());
 }
 
 /** A one-off class `startsIn` ms from now, of a new class type, in `timezone`. */
@@ -246,12 +260,8 @@ test("staff book a walk-in into a class only staff book, paid at the desk", asyn
   await setUp(page);
   const klass = await oneOff(page, 2 * HOUR, { staffOnly: true });
   await openScreen(page, "bookings", "Front desk");
-  // The day the class is on, where this browser is: the desk shows its own zone's days.
-  const zone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
-  const date = new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(
-    new Date(klass.startsAt),
-  );
-  await page.getByLabel("Day").fill(date);
+  // The desk's days are the business's, whatever zone the browser is in.
+  await pickDay(page.getByLabel("Day"), dayIn(await businessZone(page), klass.startsAt));
   const desk = page.getByRole("region", { name: "Front desk" });
   await expect(desk.getByText(klass.name).first()).toBeVisible();
   await expect(desk.getByText(/booked by staff/).first()).toBeVisible();
@@ -297,7 +307,13 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
   await setUp(page);
   // A zone where the class is today's whatever time this runs: the host's "today" is its zone's.
   const zone = daytimeZone();
-  const klass = await oneOff(page, 30 * 60_000, {}, zone);
+  // The coach's list is today where the business is, so the class also starts before midnight
+  // there: half an hour from now, or sooner in the day's last half hour.
+  const business = await businessZone(page);
+  const toMidnight =
+    new Date(`${dayIn(business, Date.now() + 24 * HOUR)}T00:00:00Z`).getTime() -
+    new Date(`${dayIn(business)}T${clockIn(business)}Z`).getTime();
+  const klass = await oneOff(page, Math.min(30 * 60_000, toMidnight - 2 * 60_000), {}, zone);
   const later = await oneOff(page, 2 * 24 * HOUR, {}, zone);
   const person = await op<{ id: string }>(page.request, "person.create", {
     givenName: unique("Ticked"),
@@ -389,10 +405,7 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
     // Another day's class: the whole timetable, and booking a member in.
     const desk = at("/s/bookings/desk");
     await openScreen(coach.page, desk.place, desk.tab);
-    const date = new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(
-      new Date(later.startsAt),
-    );
-    await coach.page.getByLabel("Day").fill(date);
+    await pickDay(coach.page.getByLabel("Day"), dayIn(business, later.startsAt));
     const deskRegion = coach.page.getByRole("region", { name: "Front desk" });
     await expect(deskRegion.getByText(later.name).first()).toBeVisible();
     const form = deskRegion.getByRole("form", { name: "Book someone in" });
@@ -671,10 +684,7 @@ test("an admin gives a coach the desk, and the coach books a walk-in", async ({
   // The coach books a walk-in two days ahead on the desk, opened from the admin's navigation.
   const screen = await coach.newPage();
   await openScreen(screen, "bookings", "Front desk");
-  const zone = await screen.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
-  await screen
-    .getByLabel("Day")
-    .fill(new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(klass.startsAt)));
+  await pickDay(screen.getByLabel("Day"), dayIn(await businessZone(page), klass.startsAt));
   const front = screen.getByRole("region", { name: "Front desk" });
   await expect(front.getByText(klass.name).first()).toBeVisible();
   const form = front.getByRole("form", { name: "Book someone in" });

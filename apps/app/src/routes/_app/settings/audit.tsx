@@ -2,9 +2,12 @@
 // first, in a virtualised list that loads more as you scroll, filtered by user, actor, operation,
 // outcome, record and date (the filters fold into the fixed header). Each entry expands to its
 // field diffs per record.
+
+import { addDays, momentIn, todayIn } from "@composable-os/client";
 import { getObject } from "@composable-os/core/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
+import { DateRangePicker } from "@composable-os/ui/components/date-time-picker";
 import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import {
@@ -74,13 +77,12 @@ const EMPTY: Filters = {
   to: "",
 };
 
-/** `YYYY-MM-DD` (local) → ISO start of that day; `to` is exclusive, so it takes the next day. */
-function dayStart(date: string, addDays = 0): string | undefined {
-  if (!date) return undefined;
-  const d = new Date(`${date}T00:00:00`);
-  if (Number.isNaN(d.getTime())) return undefined;
-  d.setDate(d.getDate() + addDays);
-  return d.toISOString();
+/**
+ * The start of a day (`YYYY-MM-DD`) where the business is, as ISO; `to` is exclusive, so it takes
+ * the next day.
+ */
+function dayStart(date: string, days = 0): string | undefined {
+  return (date && momentIn(addDays(date, days), "00:00")) || undefined;
 }
 
 function AuditPage() {
@@ -270,24 +272,14 @@ function AuditLog() {
               />,
             )}
             {filter(
-              "audit-from",
-              "From",
-              <Input
-                id="audit-from"
-                type="date"
-                value={filters.from}
-                onChange={(e) => set("from", e.target.value)}
-                className="h-8"
-              />,
-            )}
-            {filter(
-              "audit-to",
-              "To",
-              <Input
-                id="audit-to"
-                type="date"
-                value={filters.to}
-                onChange={(e) => set("to", e.target.value)}
+              "audit-days",
+              "Days",
+              <DateRangePicker
+                id="audit-days"
+                value={{ from: filters.from, to: filters.to }}
+                onValueChange={(range) => setFilters((f) => ({ ...f, ...range }))}
+                placeholder="Any day"
+                max={todayIn()}
                 className="h-8"
               />,
             )}

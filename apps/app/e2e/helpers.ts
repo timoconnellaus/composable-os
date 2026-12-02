@@ -48,6 +48,45 @@ export async function choose(
   await trigger.page().getByRole("option", { name: option, exact: options.exact }).click();
 }
 
+/**
+ * Picks a day (`YYYY-MM-DD`) in a date picker (the shared part, drawn by the app, so `fill` does
+ * not drive it): opens it, pages to the day's month and presses the day.
+ */
+export async function pickDay(trigger: Locator, date: string): Promise<void> {
+  await trigger.click();
+  const page = trigger.page();
+  const day = page.locator(`[data-day="${date}"]`);
+  for (let i = 0; i < 60 && !(await day.count()); i++) {
+    const shown = await page.locator("[data-day]").first().getAttribute("data-day");
+    await page
+      .getByRole("button", { name: (shown ?? "") < date ? "Next month" : "Previous month" })
+      .click();
+  }
+  await day.click();
+}
+
+/** Picks a time in a time picker: typed as a person writes one ("13:00", "6pm"), then Enter. */
+export async function pickTime(trigger: Locator, time: string): Promise<void> {
+  await trigger.click();
+  const box = trigger.page().getByRole("textbox", { name: /: type a time$/ });
+  await box.fill(time);
+  await box.press("Enter");
+}
+
+/**
+ * The business's time zone (Settings → General). Every staff page shows its days and times in
+ * it, whatever zone the browser is in, so a spec works out "today" there. Asked as an account
+ * that may read the settings (the admin's page).
+ */
+export async function businessZone(page: Page): Promise<string> {
+  return (await surface<{ timezone: string }>(page.request, "settings.get", {})).timezone;
+}
+
+/** A moment's calendar day (`YYYY-MM-DD`) in a zone. */
+export function dayIn(zone: string, at: Date | number | string = Date.now()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: zone }).format(new Date(at));
+}
+
 export function isPhone(page: Page): boolean {
   return (page.viewportSize()?.width ?? 1280) < 768;
 }

@@ -122,9 +122,9 @@ export function RosterWeek({
           </Button>
         </nav>
       </header>
-      <p className="text-sm text-muted-foreground">
-        Times are in {zone}.{rosters ? " Choose a shift to put someone on it." : ""}
-      </p>
+      {rosters ? (
+        <p className="text-sm text-muted-foreground">Choose a shift to put someone on it.</p>
+      ) : null}
       {week.isPending ? <p aria-busy="true">Loading the week…</p> : null}
       {week.error ? <FieldError>{rosterRefusal(week.error).message}</FieldError> : null}
       {week.data?.truncated ? (

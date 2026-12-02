@@ -2,11 +2,22 @@
 // month, week and agenda modes. Dragging a record (or "Move to date" on it) to another day
 // updates the field through the object's update operation, keeping a datetime's time of day.
 // Days are local to the browser; date-only values stay date-only.
-import { formatDay, formatMonth } from "@composable-os/client";
+
+import {
+  addDays,
+  addMonths,
+  dateIn,
+  formatDay,
+  formatMonth,
+  momentIn,
+  timeIn,
+  todayIn,
+  weekOf,
+} from "@composable-os/client";
 import type { Filter } from "@composable-os/core/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
-import { Input } from "@composable-os/ui/components/input";
+import { DatePicker } from "@composable-os/ui/components/date-time-picker";
 import { Popover, PopoverContent, PopoverTrigger } from "@composable-os/ui/components/popover";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
@@ -15,7 +26,6 @@ import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-quer
 import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { localDay } from "#/lib/format";
 import { pointAt } from "#/lib/point";
 import { errorMessage } from "#/lib/query";
 import type { ObjectInfo } from "#/lib/schema";
@@ -38,63 +48,49 @@ export interface CalendarSpec {
 }
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-/** The local midnight of a day key (YYYY-MM-DD, as localDay writes it). */
-function fromKey(key: string): Date {
-  const [y, m, d] = key.split("-").map(Number);
-  return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1);
-}
-function addDays(date: Date, days: number): Date {
-  const next = new Date(date);
-  next.setDate(next.getDate() + days);
-  return next;
-}
-/** Monday of the week containing `date`. */
-function startOfWeek(date: Date): Date {
-  const day = (date.getDay() + 6) % 7;
-  return addDays(new Date(date.getFullYear(), date.getMonth(), date.getDate()), -day);
-}
-/** The local day a stored value falls on. */
+
+// Days are calendar dates (`YYYY-MM-DD`) where the business is, never the device's (UI rule
+// U34.9): a class at 6:00 am in the gym's zone sits on the gym's day wherever it is looked at.
+
+/** The first day of the month `months` after (or before) the one `day` is in. */
+const monthFrom = (day: string, months: number) => addMonths(`${day.slice(0, 7)}-01`, months);
+/** The day a stored value falls on, where the business is. */
 export function valueDay(value: unknown): string | null {
   if (typeof value !== "string" || !value) return null;
   if (DATE_RE.test(value)) return value;
-  const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? null : localDay(date);
+  return dateIn(value) || null;
 }
-/** `value` moved to the local day `key`: date-only stays date-only; a datetime keeps its time. */
+/** `value` moved to the day `key`: date-only stays date-only; a datetime keeps its time of day. */
 export function moveToDay(value: unknown, key: string, fieldType: string): string {
   if (fieldType === "date" || (typeof value === "string" && DATE_RE.test(value))) return key;
-  const base = typeof value === "string" ? new Date(value) : new Date();
-  const target = fromKey(key);
-  target.setHours(base.getHours(), base.getMinutes(), base.getSeconds(), base.getMilliseconds());
-  return target.toISOString();
+  const time = (typeof value === "string" && timeIn(value)) || timeIn(new Date());
+  return momentIn(key, time);
 }
 
 /**
- * The agenda's lower bound on the field, from local day `start` on. A datetime field may hold
+ * The agenda's lower bound on the field, from the day `start` on. A datetime field may hold
  * date-only values (a task's due date): as a string "2026-11-30" sorts before
  * "2026-11-30T00:00:00.000Z", so an ISO bound alone drops today's date-only values at UTC and
  * west of it. The bound is the smaller of the two; `onOrAfterDay` then drops what it lets in early.
  */
-export function agendaBound(start: Date, fieldType: string): string {
-  const day = localDay(start);
-  if (fieldType === "date") return day;
-  const instant = start.toISOString();
-  return day < instant ? day : instant;
+export function agendaBound(start: string, fieldType: string): string {
+  if (fieldType === "date") return start;
+  const instant = momentIn(start, "00:00");
+  return start < instant ? start : instant;
 }
 
-/** Whether a stored value falls on local day `day` or later. */
+/** Whether a stored value falls on the day `day` or later. */
 export function onOrAfterDay(value: unknown, day: string): boolean {
   const key = valueDay(value);
   return key !== null && key >= day;
 }
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const monthTitle = { format: (day: Date) => formatMonth(day) };
-const dayTitle = { format: (day: Date) => formatDay(day, { weekday: "short", year: false }) };
+const dayTitle = (day: string) => formatDay(day, { weekday: "short", year: false });
 
 /** The [from, to) bound values a range filter on the field compares with. */
-function rangeFilter(field: string, type: string, from: Date, to: Date): Filter {
-  const bound = (d: Date) => (type === "date" ? localDay(d) : d.toISOString());
+function rangeFilter(field: string, type: string, from: string, to: string): Filter {
+  const bound = (day: string) => (type === "date" ? day : momentIn(day, "00:00"));
   return {
     and: [
       { field, op: "gte", value: bound(from) },
@@ -113,17 +109,16 @@ export function CalendarView({
   onModeChange: (mode: CalendarMode) => void;
 }) {
   const field = info.fields.find((f) => f.name === spec.dateField);
-  const [cursor, setCursor] = useState(() => new Date());
+  const [cursor, setCursor] = useState(() => todayIn());
   const client = useQueryClient();
   const fieldType = field?.fieldType ?? field?.type ?? "datetime";
 
   const range = useMemo(() => {
     if (spec.mode === "week") {
-      const from = startOfWeek(cursor);
+      const from = weekOf(cursor);
       return { from, to: addDays(from, 7) };
     }
-    const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
-    const from = startOfWeek(first);
+    const from = weekOf(monthFrom(cursor, 0));
     return { from, to: addDays(from, 42) };
   }, [cursor, spec.mode]);
 
@@ -133,7 +128,7 @@ export function CalendarView({
     try {
       await updateRecord(info, record.id, { [spec.dateField]: moveToDay(before, key, fieldType) });
       await client.invalidateQueries({ queryKey: viewKey(info.name) });
-      toast.success(`Moved to ${dayTitle.format(fromKey(key))}`);
+      toast.success(`Moved to ${dayTitle(key)}`);
     } catch (error) {
       toast.error(errorMessage(error));
     }
@@ -144,11 +139,7 @@ export function CalendarView({
   }
 
   const step = (direction: number) =>
-    setCursor((c) =>
-      spec.mode === "week"
-        ? addDays(c, 7 * direction)
-        : new Date(c.getFullYear(), c.getMonth() + direction, 1),
-    );
+    setCursor((c) => (spec.mode === "week" ? addDays(c, 7 * direction) : monthFrom(c, direction)));
 
   return (
     <div
@@ -165,7 +156,7 @@ export function CalendarView({
           <Button variant="ghost" size="icon" aria-label="Previous" onClick={() => step(-1)}>
             <ChevronLeftIcon />
           </Button>
-          <Button variant="outline" size="sm" onClick={() => setCursor(new Date())}>
+          <Button variant="outline" size="sm" onClick={() => setCursor(todayIn())}>
             Today
           </Button>
           <Button variant="ghost" size="icon" aria-label="Next" onClick={() => step(1)}>
@@ -174,10 +165,10 @@ export function CalendarView({
         </div>
         <h2 className="text-base font-semibold" data-testid="calendar-title">
           {spec.mode === "week"
-            ? `${dayTitle.format(range.from)} – ${dayTitle.format(addDays(range.to, -1))}`
+            ? `${dayTitle(range.from)} – ${dayTitle(addDays(range.to, -1))}`
             : spec.mode === "agenda"
-              ? `From ${dayTitle.format(cursor)}`
-              : monthTitle.format(cursor)}
+              ? `From ${dayTitle(cursor)}`
+              : formatMonth(cursor)}
         </h2>
         <Tabs
           value={spec.mode}
@@ -199,7 +190,7 @@ export function CalendarView({
           spec={spec}
           from={range.from}
           to={range.to}
-          month={spec.mode === "month" ? cursor.getMonth() : null}
+          month={spec.mode === "month" ? cursor.slice(0, 7) : null}
           fieldType={fieldType}
           onMove={moveTo}
         />
@@ -211,8 +202,8 @@ export function CalendarView({
 function useRangeRecords(
   info: ObjectInfo,
   spec: CalendarSpec,
-  from: Date,
-  to: Date,
+  from: string,
+  to: string,
   fieldType: string,
 ) {
   const filter = andFilters(spec.filter, rangeFilter(spec.dateField, fieldType, from, to));
@@ -251,9 +242,10 @@ function Grid({
 }: {
   info: ObjectInfo;
   spec: CalendarSpec;
-  from: Date;
-  to: Date;
-  month: number | null;
+  from: string;
+  to: string;
+  /** The month shown (`YYYY-MM`), whose days are not greyed; null for a week. */
+  month: string | null;
   fieldType: string;
   onMove: (record: ViewRecord, key: string) => void;
 }) {
@@ -266,9 +258,9 @@ function Grid({
     }
     return map;
   }, [records.data, spec.dateField]);
-  const days: Date[] = [];
+  const days: string[] = [];
   for (let d = from; d < to; d = addDays(d, 1)) days.push(d);
-  const today = localDay(new Date());
+  const today = todayIn();
   const week = month === null;
   const [over, setOver] = useState<string | null>(null);
 
@@ -283,15 +275,14 @@ function Grid({
             {d}
           </div>
         ))}
-        {days.map((day) => {
-          const key = localDay(day);
+        {days.map((key) => {
           const items = byDay.get(key) ?? [];
           const shown = week ? items : items.slice(0, 3);
-          const outside = month !== null && day.getMonth() !== month;
+          const outside = month !== null && key.slice(0, 7) !== month;
           return (
             <section
               key={key}
-              aria-label={dayTitle.format(day)}
+              aria-label={dayTitle(key)}
               data-testid={`calendar-day-${key}`}
               className={cn(
                 "grid min-h-24 content-start gap-1 border-r border-b p-1 last:border-r-0 [&:nth-child(7n)]:border-r-0",
@@ -319,7 +310,7 @@ function Grid({
                   key === today && "bg-primary text-primary-foreground",
                 )}
               >
-                {day.getDate()}
+                {Number(key.slice(8))}
               </span>
               {records.isPending && !records.data ? (
                 <Skeleton className="h-4" />
@@ -336,7 +327,7 @@ function Grid({
                 ))
               )}
               {!week && items.length > shown.length && (
-                <MoreEvents info={info} spec={spec} items={items} day={day} onMove={onMove} />
+                <MoreEvents info={info} spec={spec} items={items} day={key} onMove={onMove} />
               )}
             </section>
           );
@@ -388,7 +379,7 @@ function MoveToDate({
   onMove: (record: ViewRecord, key: string) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const current = valueDay(record.values[spec.dateField]) ?? localDay(new Date());
+  const current = valueDay(record.values[spec.dateField]) ?? todayIn();
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
@@ -413,7 +404,7 @@ function MoveToDate({
             }
           }}
         >
-          <Input type="date" name="day" defaultValue={current} aria-label="New date" />
+          <DatePicker name="day" defaultValue={current} aria-label="New date" required />
           <Button type="submit" size="sm">
             Move
           </Button>
@@ -433,7 +424,7 @@ function MoreEvents({
   info: ObjectInfo;
   spec: CalendarSpec;
   items: ViewRecord[];
-  day: Date;
+  day: string;
   onMove: (record: ViewRecord, key: string) => void;
 }) {
   return (
@@ -449,7 +440,7 @@ function MoreEvents({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="grid max-h-80 w-64 gap-1 overflow-y-auto">
-        <p className="text-xs font-medium">{dayTitle.format(day)}</p>
+        <p className="text-xs font-medium">{dayTitle(day)}</p>
         {items.map((record) => (
           <CalendarEvent
             key={record.id}
@@ -474,17 +465,17 @@ function Agenda({
 }: {
   info: ObjectInfo;
   spec: CalendarSpec;
-  from: Date;
+  /** The first day listed. */
+  from: string;
   fieldType: string;
   onMove: (record: ViewRecord, key: string) => void;
 }) {
-  const start = new Date(from.getFullYear(), from.getMonth(), from.getDate());
   const filter = andFilters(spec.filter, {
     field: spec.dateField,
     op: "gte",
-    value: agendaBound(start, fieldType),
+    value: agendaBound(from, fieldType),
   });
-  const today = localDay(start);
+  const today = from;
   const fields = [spec.dateField, ...spec.cardFields];
   const query = useInfiniteQuery({
     queryKey: viewKey(info.name, "agenda", filter ?? null, fields),
@@ -529,7 +520,7 @@ function Agenda({
       {groups.map(([key, items]) => (
         <section key={key} className="grid gap-2">
           <h3 className="flex items-center gap-2 text-sm font-medium">
-            {dayTitle.format(fromKey(key))}
+            {dayTitle(key)}
             <Badge variant="secondary">{items.length}</Badge>
           </h3>
           {items.map((record) => (

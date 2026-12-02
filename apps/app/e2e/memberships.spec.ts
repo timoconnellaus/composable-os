@@ -13,7 +13,7 @@ import {
   type Page,
   test,
 } from "@playwright/test";
-import { choose, open, unique } from "./helpers.ts";
+import { businessZone, choose, dayIn, open, pickDay, unique } from "./helpers.ts";
 import {
   addFakeResource,
   connectFake,
@@ -399,9 +399,9 @@ test("staff pause a membership from its subscription's page", async ({
 
     await open(page, `/subscriptions/${id}`);
     await page.getByRole("button", { name: "Pause" }).click();
-    const until = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10);
+    const until = dayIn(await businessZone(page), Date.now() + 14 * 86_400_000);
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Until").fill(until);
+    await pickDay(dialog.getByLabel("Until"), until);
     await dialog.getByLabel("Reason").fill("Injury");
     await dialog.getByRole("button", { name: "Pause" }).click();
     await expect

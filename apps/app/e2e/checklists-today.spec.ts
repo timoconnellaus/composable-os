@@ -16,6 +16,7 @@ import {
   open,
   openPlace,
   openScreen,
+  pickTime,
   placeTabs,
   unique,
 } from "./helpers.ts";
@@ -67,7 +68,7 @@ test("the owner sets a checklist's days, a member ticks today's off, and the own
   await form.getByTestId("checklist-add-step").click();
   await form.getByRole("textbox", { name: "Step 2", exact: true }).fill("Lights on");
   await form.getByTestId("checklist-on-own").click();
-  await form.getByTestId("checklist-due-by").fill("23:59");
+  await pickTime(form.getByLabel("Due by"), "23:59");
   await expect(form.getByTestId("checklist-who")).toHaveText("Everyone on staff");
   await form.getByTestId("checklist-save").click();
   const item = page.getByTestId("checklist-item").filter({ hasText: name });

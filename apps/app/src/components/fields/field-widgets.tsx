@@ -19,6 +19,11 @@ import {
 } from "@composable-os/core/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
+import {
+  DatePicker,
+  DateTimePicker,
+  TimePicker,
+} from "@composable-os/ui/components/date-time-picker";
 import { FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import {
@@ -177,14 +182,13 @@ function EndTimeEditor({
   const atEnd = value === 1440;
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <Input
+      <TimePicker
         id={id}
-        type="time"
         className="w-36"
         disabled={atEnd}
         value={typeof value === "number" && !atEnd ? timeInputOf(value) : ""}
-        onChange={(e) => {
-          const minutes = minutesOf(e.target.value);
+        onValueChange={(time) => {
+          const minutes = minutesOf(time);
           onChange(minutes === 0 ? 1440 : minutes);
         }}
       />
@@ -681,14 +685,6 @@ function ChoicePicker({
   );
 }
 
-function toLocalInput(value: unknown): string {
-  if (typeof value !== "string" || !value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const offset = date.getTimezoneOffset() * 60_000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
-}
-
 /**
  * An input for a writable field. `onChange` receives the API value (null clears). `object` is the
  * record's object: given (a record's form), an admin can add to a field's editable options from
@@ -774,11 +770,10 @@ export function FieldEditor({
     case "percent":
       if (formatOf(field) === "timeOfDay") {
         return (
-          <Input
+          <TimePicker
             id={id}
-            type="time"
             value={typeof value === "number" ? timeInputOf(value) : ""}
-            onChange={(e) => onChange(minutesOf(e.target.value))}
+            onValueChange={(time) => onChange(minutesOf(time))}
           />
         );
       }
@@ -817,20 +812,18 @@ export function FieldEditor({
       );
     case "date":
       return (
-        <Input
+        <DatePicker
           id={id}
-          type="date"
-          value={(value as string) ?? ""}
-          onChange={(e) => text(e.target.value)}
+          value={typeof value === "string" ? value.slice(0, 10) : ""}
+          onValueChange={text}
         />
       );
     case "datetime":
       return (
-        <Input
+        <DateTimePicker
           id={id}
-          type="datetime-local"
-          value={toLocalInput(value)}
-          onChange={(e) => onChange(e.target.value ? new Date(e.target.value).toISOString() : null)}
+          value={typeof value === "string" ? value : ""}
+          onValueChange={(iso) => onChange(iso || null)}
         />
       );
     case "checkbox":

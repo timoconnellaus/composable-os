@@ -9,10 +9,12 @@
 // Stage 44 step 7 (ADR 0647): whether a new member may still cool off (the host says, with the
 // last day), and a cooling off asked for: staff end it for them (subscriptions:manage, a person),
 // and ask the provider again when its answer was lost or refused. Its refunds wait in Approvals.
-import { formatDay } from "@composable-os/client";
+
+import { formatDay, momentIn, todayIn } from "@composable-os/client";
 import type { CoreOutput } from "@composable-os/core";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
+import { DatePicker } from "@composable-os/ui/components/date-time-picker";
 import {
   Dialog,
   DialogContent,
@@ -663,8 +665,9 @@ function PauseDialog({
     try {
       await pause.mutateAsync({
         id: s.id,
-        ...(from ? { from: new Date(`${from}T00:00:00`).toISOString() } : {}),
-        until: new Date(`${until}T00:00:00`).toISOString(),
+        // The start of each day where the business is.
+        ...(from ? { from: momentIn(from, "00:00") } : {}),
+        until: momentIn(until, "00:00"),
         reason: reason.trim(),
       });
       toast.success("Asked the payment provider to pause it");
@@ -689,21 +692,22 @@ function PauseDialog({
             </DialogDescription>
           </DialogHeader>
           <Field className="grid gap-2">
-            <FieldLabel htmlFor="subscription-pause-from">From (empty: now)</FieldLabel>
-            <Input
+            <FieldLabel htmlFor="subscription-pause-from">From</FieldLabel>
+            <DatePicker
               id="subscription-pause-from"
-              type="date"
               value={from}
-              onChange={(e) => setFrom(e.target.value)}
+              onValueChange={setFrom}
+              min={todayIn()}
+              placeholder="Now"
             />
           </Field>
           <Field className="grid gap-2">
             <FieldLabel htmlFor="subscription-pause-until">Until</FieldLabel>
-            <Input
+            <DatePicker
               id="subscription-pause-until"
-              type="date"
               value={until}
-              onChange={(e) => setUntil(e.target.value)}
+              onValueChange={setUntil}
+              min={from || todayIn()}
               required
             />
           </Field>

@@ -20,7 +20,7 @@ import {
   SelectValue,
 } from "@composable-os/ui/components/select";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
-import { countryName, countryOfZone } from "@composable-os/ui/lib/places";
+import { countryName, countryOfZone, zoneCity } from "@composable-os/ui/lib/places";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -114,7 +114,11 @@ function GeneralPage() {
         <CardHeader>
           <CardTitle>Organisation</CardTitle>
           <CardDescription>
-            {settings.data?.orgName ?? "No name yet"} · {settings.data?.timezone ?? "UTC"}
+            {settings.data?.orgName ?? "No name yet"}
+            {/* Where it is, as a place ("Sydney"): never a zone's id, and nothing until it is set. */}
+            {settings.data?.timezone && settings.data.timezone !== "UTC"
+              ? ` · ${zoneCity(settings.data.timezone)}`
+              : ""}
           </CardDescription>
         </CardHeader>
         {settings.data?.logo && (

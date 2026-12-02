@@ -17,6 +17,7 @@ import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent } from "@composable-os/ui/components/card";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
+import { DateTimePicker } from "@composable-os/ui/components/date-time-picker";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -601,7 +602,7 @@ export interface ActivityComposerProps {
   alsoOn?: (RecordRef & { title: string }) | null;
 }
 
-/** A `datetime-local` value to an ISO timestamp (undefined when empty or invalid). */
+/** The moment picked as an ISO timestamp (undefined when none is, or it does not parse). */
 function localToIso(value: string): string | undefined {
   if (!value) return undefined;
   const date = new Date(value);
@@ -993,11 +994,11 @@ export function ActivityComposer({ onSubmit, isPending, on, alsoOn }: ActivityCo
               {field(
                 "composer-when",
                 "When",
-                <Input
+                <DateTimePicker
                   id="composer-when"
-                  type="datetime-local"
                   value={draft.when}
-                  onChange={(e) => set("when", e.target.value)}
+                  onValueChange={(when) => set("when", when)}
+                  placeholder="Now"
                   disabled={disabled}
                 />,
               )}

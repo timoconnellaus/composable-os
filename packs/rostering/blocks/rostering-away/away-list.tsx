@@ -10,6 +10,7 @@ import {
   type AwayInput,
   addDays,
   awayKind,
+  awayTimes,
   awayWhen,
   dayLabel,
   forgetAfter,
@@ -20,6 +21,7 @@ import {
 } from "@composable-os/pack-rostering/client";
 import { type FormEvent, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { DateTimeRangePicker } from "../ui-date-time-picker/date-time-picker.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
@@ -55,8 +57,9 @@ export function TimeOff({
   const back = rostering.useBack();
   const [hidden, setHidden] = useState(false);
   const [account, setAccount] = useState("");
-  const [startsAt, setStartsAt] = useState("");
-  const [endsAt, setEndsAt] = useState("");
+  // The start and the end picked, as moments; whole days when "All day" is ticked.
+  const [when, setWhen] = useState({ startsAt: "", endsAt: "" });
+  const [allDay, setAllDay] = useState(true);
   const [note, setNote] = useState("");
   const [refusal, setRefusal] = useState<RosterRefusal | null>(null);
   const [said, setSaid] = useState<string | null>(null);
@@ -86,8 +89,7 @@ export function TimeOff({
     const input: AwayInput & { account: string } = {
       account,
       kind: "leave",
-      startsAt,
-      endsAt,
+      ...awayTimes(when, allDay, me.data?.zone),
       ...(note.trim() ? { note: note.trim() } : {}),
     };
     try {
@@ -207,23 +209,17 @@ export function TimeOff({
           </Select>
         </Field>
         <Field className="gap-2">
-          <FieldLabel htmlFor={`${id}-from`}>From</FieldLabel>
-          <Input
-            id={`${id}-from`}
-            type="datetime-local"
-            value={startsAt}
-            onChange={(e) => setStartsAt(e.target.value)}
-            required
-          />
-        </Field>
-        <Field className="gap-2">
-          <FieldLabel htmlFor={`${id}-until`}>Until</FieldLabel>
-          <Input
-            id={`${id}-until`}
-            type="datetime-local"
-            value={endsAt}
-            onChange={(e) => setEndsAt(e.target.value)}
-            required
+          <FieldLabel htmlFor={`${id}-when`}>When</FieldLabel>
+          <DateTimeRangePicker
+            id={`${id}-when`}
+            label="Away"
+            zone={me.data.zone}
+            value={when}
+            onValueChange={({ allDay, ...span }) => {
+              setWhen(span);
+              setAllDay(allDay);
+            }}
+            defaultAllDay
           />
         </Field>
         <Field className="gap-2">
@@ -236,7 +232,7 @@ export function TimeOff({
             onChange={(e) => setNote(e.target.value)}
           />
         </Field>
-        <Button type="submit" disabled={awayFor.isPending || !account}>
+        <Button type="submit" disabled={awayFor.isPending || !account || !when.endsAt}>
           Add leave
         </Button>
       </form>

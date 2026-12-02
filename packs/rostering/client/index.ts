@@ -32,6 +32,7 @@ import {
   packHooks,
   type UseMutation,
   type UseQuery,
+  timeIn as wallTimeIn,
   weekOf,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
@@ -294,6 +295,25 @@ export function awayWhen(item: AwayItem, locale = "en-AU"): string {
   }
   if (!item.startsAt || !item.endsAt) return "";
   return `${shiftTime({ startsAt: item.startsAt, endsAt: item.endsAt }, item.zone, { withDate: true, locale })}`;
+}
+
+/**
+ * A start and an end as picked (two moments) as the host takes a one-off time off: each a local
+ * date and time in the roster's zone. Whole days run from the first day's start to the last
+ * day's last minute; the moments are then midnights, the end the midnight after the last day.
+ */
+export function awayTimes(
+  span: { startsAt: string; endsAt: string },
+  allDay: boolean,
+  zone?: string | null,
+): { startsAt: string; endsAt: string } {
+  if (!span.startsAt || !span.endsAt) return { startsAt: "", endsAt: "" };
+  const local = (iso: string) => `${dateIn(iso, zone)}T${wallTimeIn(iso, zone)}`;
+  if (!allDay) return { startsAt: local(span.startsAt), endsAt: local(span.endsAt) };
+  return {
+    startsAt: `${dateIn(span.startsAt, zone)}T00:00`,
+    endsAt: `${addDays(dateIn(span.endsAt, zone), -1)}T23:59`,
+  };
 }
 
 /** A time off's kind as a person reads it. */

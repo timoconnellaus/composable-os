@@ -10,7 +10,14 @@
     "x.rostering.people"
   ],
   "files": ["away-list.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-select", "ui-input", "ui-hooks", "ui-field"],
+  "dependsOn": [
+    "ui-button",
+    "ui-select",
+    "ui-input",
+    "ui-hooks",
+    "ui-field",
+    "ui-date-time-picker"
+  ],
   "packages": {
     "@composable-os/pack-rostering": "*"
   }

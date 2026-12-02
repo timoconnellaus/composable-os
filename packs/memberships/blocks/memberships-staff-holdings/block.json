@@ -12,7 +12,7 @@
     "record.list"
   ],
   "files": ["holdings.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-card", "ui-input", "ui-select", "ui-field"],
+  "dependsOn": ["ui-button", "ui-card", "ui-input", "ui-select", "ui-field", "ui-date-time-picker"],
   "packages": {
     "@composable-os/pack-memberships": "*"
   }

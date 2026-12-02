@@ -1887,6 +1887,9 @@ importers:
 
   packages/ui:
     dependencies:
+      '@composable-os/client':
+        specifier: workspace:*
+        version: link:../client
       class-variance-authority:
         specifier: 0.7.1
         version: 0.7.1

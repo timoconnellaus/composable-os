@@ -19,9 +19,9 @@ import {
 } from "@composable-os/pack-dailychecks/client";
 import { useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { DatePicker } from "../ui-date-time-picker/date-time-picker.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
-import { Input } from "../ui-input/input.tsx";
 import {
   Table,
   TableBody,
@@ -59,12 +59,7 @@ export function ChecklistHistory({
       <div className="flex flex-wrap items-end gap-2">
         <Field className="gap-1 text-sm">
           <FieldLabel htmlFor={`${id}-to`}>Up to</FieldLabel>
-          <Input
-            id={`${id}-to`}
-            type="date"
-            value={to}
-            onChange={(e) => e.target.value && setTo(e.target.value)}
-          />
+          <DatePicker id={`${id}-to`} value={to} onValueChange={setTo} required />
         </Field>
         <Button type="button" variant="outline" onClick={() => setTo(addDays(to, -span))}>
           Earlier

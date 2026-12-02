@@ -7,15 +7,16 @@
 //
 // Every button is an operation and the host decides it: a member without the publish permission
 // is refused by the host and told so, and an AI actor never publishes (ADR 0446).
+
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
+import { DateTimePicker } from "@composable-os/ui/components/date-time-picker";
 import { FieldLabel } from "@composable-os/ui/components/field";
-import { Input } from "@composable-os/ui/components/input";
 import { ToggleGroup, ToggleGroupItem } from "@composable-os/ui/components/toggle-group";
 import { useState } from "react";
 import { toast } from "sonner";
-import { formatDateTime, localDateTimeInput } from "#/lib/format";
+import { formatDateTime, localDay } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 const STATE_LABEL: Record<string, string> = {
@@ -49,7 +50,10 @@ export function PublishCard({
   const unpublish = useOpMutation("record.unpublish", { invalidates });
   const restore = useOpMutation("record.restoreVersion", { invalidates });
   const versions = useOp("record.versions", { object, id });
-  const [at, setAt] = useState(() => localDateTimeInput(new Date(Date.now() + 3_600_000)));
+  // An hour from now, on the hour: the business's time (the picker's), kept as a moment.
+  const [at, setAt] = useState(() =>
+    new Date(Math.ceil((Date.now() + 3_600_000) / 3_600_000) * 3_600_000).toISOString(),
+  );
   const [compareWith, setCompareWith] = useState<number | null>(null);
   const [readAgain, setReadAgain] = useState<boolean | null>(null);
   const compare = useOp(
@@ -149,11 +153,13 @@ export function PublishCard({
         >
           <FieldLabel htmlFor="publish-at">Publish at</FieldLabel>
           <div className="flex gap-2">
-            <Input
+            <DateTimePicker
               id="publish-at"
-              type="datetime-local"
+              className="min-w-0 flex-1"
               value={at}
-              onChange={(e) => setAt(e.target.value)}
+              onValueChange={setAt}
+              min={localDay()}
+              required
             />
             <Button type="submit" variant="outline" disabled={schedule.isPending || waiting}>
               Schedule

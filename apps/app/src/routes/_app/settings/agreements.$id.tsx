@@ -7,6 +7,7 @@
 // drafting) is refused. Publish waits for unsaved edits, and a copy someone else saved is never
 // swapped in silently: the page says who changed it and offers to load it.
 
+import { todayIn } from "@composable-os/client";
 import type { CoreOutput } from "@composable-os/core";
 import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
 import {
@@ -23,6 +24,7 @@ import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
+import { DateTimePicker } from "@composable-os/ui/components/date-time-picker";
 import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
@@ -420,7 +422,7 @@ function Publish({
     const snapshot = reviewing;
     if (!snapshot) return;
     try {
-      const effectiveFrom = when ? new Date(when).toISOString() : undefined;
+      const effectiveFrom = when || undefined;
       const out = await publish.mutateAsync({
         documentId: doc.id,
         change,
@@ -490,13 +492,14 @@ function Publish({
               </RadioGroup>
             )}
             <Field className="grid gap-1">
-              <FieldLabel htmlFor="publish-when">Takes effect (empty: now)</FieldLabel>
-              <Input
+              <FieldLabel htmlFor="publish-when">Takes effect</FieldLabel>
+              <DateTimePicker
                 id="publish-when"
-                type="datetime-local"
                 className="max-w-64"
                 value={when}
-                onChange={(e) => setWhen(e.target.value)}
+                onValueChange={setWhen}
+                min={todayIn()}
+                placeholder="Now"
               />
             </Field>
             {blocked && (
@@ -517,8 +520,8 @@ function Publish({
             <AlertDialogDescription>
               This is exactly what will be published:{" "}
               {reviewing?.first ? CHANGE_LABELS.first : CHANGE_LABELS[change]},{" "}
-              {when ? `taking effect ${formatDateTime(new Date(when).toISOString())}` : "now"}. It
-              cannot be changed or withdrawn afterwards.
+              {when ? `taking effect ${formatDateTime(when)}` : "now"}. It cannot be changed or
+              withdrawn afterwards.
             </AlertDialogDescription>
           </AlertDialogHeader>
           {reviewing && shownRev !== null && reviewing.draftRev !== shownRev && (

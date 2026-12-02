@@ -2,7 +2,7 @@
 // sees the day's numbers, ticks off a task due today and undoes it, and approves a change that
 // was waiting for them, without leaving the page. Dashboards no longer offer "Set as Home".
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { expectNoHorizontalScroll, open, unique } from "./helpers.ts";
+import { businessZone, dayIn, expectNoHorizontalScroll, open, unique } from "./helpers.ts";
 import { seedChangeSet } from "./mcp.ts";
 
 /** The smallest target a thumb can hit (U10, D4). */
@@ -13,9 +13,9 @@ async function expectTarget(locator: Locator) {
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(TARGET);
 }
 
-/** A task of the signed-in person's, due today in the browser's zone. */
+/** A task of the signed-in person's, due today where the business is. */
 async function taskDueToday(page: Page, title: string) {
-  const today = await page.evaluate(() => new Intl.DateTimeFormat("en-CA").format(new Date()));
+  const today = dayIn(await businessZone(page));
   const response = await page.request.post("/api/v1/op/task.create", {
     data: { title, dueAt: today },
     headers: { "idempotency-key": crypto.randomUUID() },

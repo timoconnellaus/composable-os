@@ -1,0 +1,22 @@
+{
+  "name": "ui-date-time-picker",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "date-time-picker.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-button",
+    "ui-checkbox",
+    "ui-input",
+    "ui-label",
+    "ui-popover",
+    "ui-utils"
+  ],
+  "packages": {
+    "@composable-os/client": "*",
+    "lucide-react": "1.67.0"
+  }
+}

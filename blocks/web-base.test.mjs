@@ -57,13 +57,30 @@ test("every base-layer block is written whole, with what it needs", () => {
   for (const name of COMPONENTS) {
     const json = JSON.parse(out.get(`ui-${name}/block.json`));
     assert.deepEqual(json.files, [`${name}.tsx`, "LICENSE"]);
-    assert.doesNotMatch(out.get(`ui-${name}/${name}.tsx`), /@composable-os\//);
+    // Nothing of this repository but the typed client's runtime, which a client app has too.
+    assert.doesNotMatch(out.get(`ui-${name}/${name}.tsx`), /@composable-os\/(?!client")/);
     for (const dep of json.dependsOn) assert.ok(out.has(`${dep}/block.json`), `${name}: ${dep}`);
   }
   // The select is drawn with Radix and lucide's icons: `cos add` says to install both.
   const select = JSON.parse(out.get("ui-select/block.json"));
   assert.deepEqual(Object.keys(select.packages), ["lucide-react", "radix-ui"]);
   assert.deepEqual(select.dependsOn, ["ui-utils"]);
+  // The date and time pickers word a day and a time with the client's display helpers, in the
+  // page's zone: the client is whatever version the app has, as a pack's block says it.
+  const picker = JSON.parse(out.get("ui-date-time-picker/block.json"));
+  assert.equal(picker.packages["@composable-os/client"], "*");
+  assert.ok(picker.dependsOn.includes("ui-popover"));
+});
+
+test("the typed client's runtime is the one package of ours a component may import", () => {
+  const versions = { "lucide-react": "1.0.0" };
+  const made = asBlock('import { formatDay } from "@composable-os/client";', { versions });
+  assert.deepEqual(made.packages, ["@composable-os/client"]);
+  assert.match(made.text, /from "@composable-os\/client"/);
+  assert.throws(
+    () => asBlock('import { z } from "@composable-os/sdk";', { versions }),
+    /which a client app does not have/,
+  );
 });
 
 test("the parts a screen is built from are all in the base layer", () => {
@@ -78,6 +95,7 @@ test("the parts a screen is built from are all in the base layer", () => {
     "toggle-group",
     "item",
     "empty",
+    "date-time-picker",
   ]) {
     assert.ok(COMPONENTS.includes(part), part);
   }

@@ -103,6 +103,19 @@ widgets run read-only SQL over `rec_*` views with named params bound from the da
 date range ("today", "this month") is the business's, from its midnight in the organisation's time
 zone.
 
+**Page's zone**
+The time zone a page shows its times in: the business's (Settings → General), said once by the
+app (`setDisplayZone`) and read by every display helper when a call names no zone, so a 6:00 am
+class reads 6:00 am on every device. A record with a zone of its own (an event held elsewhere) is
+shown in that one. No screen names a zone to staff, and a Worker never keeps one (ADR 1082).
+_Avoid_: local time, the browser's time (the device's zone is only the setup wizard's first guess)
+
+**Date and time picker**
+The shared part a day, a time, a moment or a span of either is picked with (`date-time-picker`):
+what is picked reads in words ("Wed 2 Dec, 6:00 pm"), a span may be whole days ("All day"), and a
+moment is worked out in the page's zone. The browser's own date and time boxes are refused by the
+lint (ADR 1082).
+
 **Click-through**
 A widget's filter template: clicking a segment, KPI or row opens the matching records as a
 filtered list, exactly the records the widget counted.

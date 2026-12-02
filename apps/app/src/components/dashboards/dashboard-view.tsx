@@ -2,6 +2,8 @@
 // stacks to one column on phones. Each widget runs through widget.run (60 s server cache, manual
 // refresh), and offers its SQL (admins), a copy-ready "Ask the assistant" prompt, CSV export
 // and, for editors, edit / move / resize / remove. Clicking a segment opens the matching list.
+
+import { addDays, todayIn } from "@composable-os/client";
 import {
   DATE_PRESETS,
   type DashboardFilter,
@@ -11,6 +13,7 @@ import {
 } from "@composable-os/core/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
+import { DateRangePicker } from "@composable-os/ui/components/date-time-picker";
 import {
   Dialog,
   DialogContent,
@@ -120,10 +123,8 @@ export function DashboardFilters({
                   value={custom ? CUSTOM : String(value ?? "all_time")}
                   onValueChange={(v) => {
                     if (v === CUSTOM) {
-                      const to = new Date().toISOString().slice(0, 10);
-                      const from = new Date(Date.now() - 30 * 86_400_000)
-                        .toISOString()
-                        .slice(0, 10);
+                      const to = todayIn();
+                      const from = addDays(to, -30);
                       set(filter.id, { from, to });
                     } else set(filter.id, v as FilterValue);
                   }}
@@ -146,26 +147,13 @@ export function DashboardFilters({
                   </SelectContent>
                 </Select>
                 {custom && (
-                  <>
-                    <Input
-                      type="date"
-                      className="h-8 w-36"
-                      aria-label={`${filter.label} from`}
-                      value={custom.from}
-                      onChange={(e) =>
-                        e.target.value && set(filter.id, { ...custom, from: e.target.value })
-                      }
-                    />
-                    <Input
-                      type="date"
-                      className="h-8 w-36"
-                      aria-label={`${filter.label} to`}
-                      value={custom.to}
-                      onChange={(e) =>
-                        e.target.value && set(filter.id, { ...custom, to: e.target.value })
-                      }
-                    />
-                  </>
+                  <DateRangePicker
+                    className="h-8 w-auto"
+                    aria-label={`${filter.label}: days`}
+                    value={{ from: custom.from, to: custom.to }}
+                    onValueChange={(range) => set(filter.id, { ...custom, ...range })}
+                    required
+                  />
                 )}
               </div>
             );

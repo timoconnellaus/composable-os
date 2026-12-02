@@ -2,6 +2,7 @@
 // (order.payments): checkouts opened, payments the provider confirmed and refunds asked for. The
 // actions are the ones that apply to its state. None of them marks an order paid: only the
 // provider's confirmation does.
+
 import type { CoreOutput } from "@composable-os/core";
 import {
   AlertDialog,
@@ -15,6 +16,7 @@ import {
 } from "@composable-os/ui/components/alert-dialog";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
+import { DatePicker } from "@composable-os/ui/components/date-time-picker";
 import {
   Dialog,
   DialogContent,
@@ -24,7 +26,6 @@ import {
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
 import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
-import { Input } from "@composable-os/ui/components/input";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import {
   Table,
@@ -350,16 +351,15 @@ function ExtendDialog({
         <DialogHeader>
           <DialogTitle>Extend due date</DialogTitle>
           <DialogDescription>
-            The buyer pays the rest from their order link by the end of this day (UTC).
+            The buyer pays the rest from their order link by the end of this day.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} className="grid gap-4">
           <Field className="grid gap-2">
             <FieldLabel htmlFor="balance-due">Balance due</FieldLabel>
-            <Input
+            <DatePicker
               id="balance-due"
               name="due"
-              type="date"
               required
               defaultValue={order.balanceDueAt?.slice(0, 10)}
             />

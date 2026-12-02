@@ -5,8 +5,8 @@
 import type { ProgramsHooks } from "@composable-os/pack-programs/client";
 import { useState } from "react";
 import { SessionView } from "../programs-session/session-view.tsx";
+import { DatePicker } from "../ui-date-time-picker/date-time-picker.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { Input } from "../ui-input/input.tsx";
 import {
   Select,
   SelectContent,
@@ -50,12 +50,12 @@ export function ClassToday({
             ))}
           </SelectContent>
         </Select>
-        <Input
+        <DatePicker
           aria-label="Date"
-          type="date"
           value={day || classes.data?.date || ""}
-          onChange={(e) => setDay(e.target.value)}
+          onValueChange={setDay}
           className="w-44"
+          required
         />
       </div>
       {classes.isPending ? <p aria-busy="true">Loading the class…</p> : null}

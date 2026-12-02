@@ -4,7 +4,7 @@
 // times, and Delete on each message), "Search this chat", and the composer.
 
 import { splitSpoken } from "@composable-os/agent-voice/text";
-import { formatClock, formatDay } from "@composable-os/client";
+import { addDays, dateIn, formatClock, formatDay, todayIn } from "@composable-os/client";
 import type { AssistantContext, RoutineWhy, TranscriptItem } from "@composable-os/core/client";
 import { memorySaveOf } from "@composable-os/core/client";
 import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
@@ -197,13 +197,11 @@ function SpokenLine({
 
 /** "Today", "Yesterday", or the date, for the divider before a new day's messages. */
 function dayLabel(at: string): string {
-  const day = new Date(at);
-  const today = new Date();
-  const startOf = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const diff = Math.round((startOf(today) - startOf(day)) / 86_400_000);
-  if (diff === 0) return "Today";
-  if (diff === 1) return "Yesterday";
-  return formatDay(day, { weekday: "short", year: day.getFullYear() !== today.getFullYear() });
+  const day = dateIn(at);
+  const today = todayIn();
+  if (day === today) return "Today";
+  if (day === addDays(today, -1)) return "Yesterday";
+  return formatDay(day, { weekday: "short", year: day.slice(0, 4) !== today.slice(0, 4) });
 }
 
 function timeLabel(at: string): string {
