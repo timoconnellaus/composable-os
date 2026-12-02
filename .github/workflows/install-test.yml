@@ -192,8 +192,16 @@ jobs:
         if: always() && steps.versions.outputs.to != ''
         run: node packages/create-composable-os/dist/cli.js uninstall --yes
 
-      - uses: actions/upload-artifact@v4
+      # The report is an artifact of a public repository, and GitHub masks secrets in logs only:
+      # the account id (and anything shaped like one) is masked in every file of it, inside the
+      # traces' zips too, and nothing is uploaded unless that worked (scripts/mask-report.mjs).
+      - name: Mask the account id in the report
+        id: mask
         if: failure()
+        run: node scripts/mask-report.mjs apps/app/playwright-report apps/app/test-results upgrade.log
+
+      - uses: actions/upload-artifact@v4
+        if: failure() && steps.mask.outcome == 'success'
         with:
           name: install-test-report
           path: |
