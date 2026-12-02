@@ -1,6 +1,6 @@
 // Settings → My routines (ADR 0343 decision 8): what your assistant does on its own, each with its
-// status and last and next run, and pause, edit, delete and test. This page and plugin pages are
-// the only places the word appears; the chat talks about outcomes. Admins also set how often a
+// status and last and next run, and pause, edit, delete and test. This page is
+// the only place the word appears; the chat talks about outcomes. Admins also set how often a
 // schedule may run.
 import type { CoreOutput } from "@composable-os/core";
 import {

@@ -154,7 +154,7 @@ function ProfilesCard() {
       <CardHeader>
         <CardTitle className="text-base">Agent profiles</CardTitle>
         <CardDescription>
-          The kinds of agent your assistant, routines and plugins can start by name.
+          The kinds of agent your assistant, routines and packs can start by name.
         </CardDescription>
       </CardHeader>
       <CardContent>

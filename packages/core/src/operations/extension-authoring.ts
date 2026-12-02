@@ -155,6 +155,26 @@ const checkSummarySchema = z.object({
   ),
 });
 
+/**
+ * Extension authoring is the builder's alone (stage 87 step 10, ADR 1090's 2026-12-02 amendment):
+ * these operations are not exposed over MCP, so neither an outside MCP client nor the in-app
+ * Assistant (an MCP client of the same server) is offered them. The builder calls them through
+ * its own tool list and the operator through the app's own calls (actor `human`).
+ */
+const BUILDER_ONLY = { expose: false } as const;
+
+/** Every extension authoring operation: none is exposed over MCP or offered to the Assistant. */
+export const EXTENSION_AUTHORING_OPERATIONS = [
+  "extension.read",
+  "extension.write",
+  "extension.eject",
+  "extension.apply",
+  "extension.propose",
+  "extension.proposal",
+  "extension.approve",
+  "extension.reject",
+] as const;
+
 // --- Reading and writing the working copy ------------------------------------------------------
 
 export const extensionRead = defineOperation({
@@ -172,7 +192,7 @@ export const extensionRead = defineOperation({
   output: workingCopySchema,
   permission: "records:read",
   risk: "read",
-  mcp: { curated: true, idempotent: true, title: "Read extension files" },
+  mcp: BUILDER_ONLY,
   async handler(input, ctx) {
     const host = requireHost(ctx);
     // Read only what is asked: one file, or nothing of the working copy for a commit read; git
@@ -232,7 +252,7 @@ export const extensionWrite = defineOperation({
   // It changes only the draft in the workspace, never the live CRM, so it is never queued.
   bookkeeping: true,
   redact: ["files"],
-  mcp: { curated: true, title: "Write extension files" },
+  mcp: BUILDER_ONLY,
   async handler(input, ctx) {
     const host = requireHost(ctx);
     const refusal = await shippedRefusal(ctx, host, input.id);
@@ -259,7 +279,7 @@ export const extensionEject = defineOperation({
   permission: "extensions:manage",
   risk: "write",
   bookkeeping: true,
-  mcp: { curated: true, title: "Eject a shipped extension" },
+  mcp: BUILDER_ONLY,
   async handler(input, ctx) {
     const host = requireHost(ctx);
     const shipped = await host.shipped();
@@ -404,7 +424,7 @@ export const extensionPropose = defineOperation({
   risk: "extension",
   // The pending action it queues (extension.apply) is what gets reviewed; propose itself is not.
   bookkeeping: true,
-  mcp: { curated: true, title: "Propose an extension change", requireReason: true },
+  mcp: BUILDER_ONLY,
   async handler(input, ctx) {
     const host = requireHost(ctx);
     const wc = await host.workingCopy(input.id, { status: false });
@@ -592,7 +612,7 @@ export const extensionProposal = defineOperation({
   }),
   permission: "records:read",
   risk: "read",
-  mcp: { idempotent: true },
+  mcp: BUILDER_ONLY,
   async handler(input, ctx) {
     const row = await ctx.db
       .selectFrom("core_extension_proposals as p")

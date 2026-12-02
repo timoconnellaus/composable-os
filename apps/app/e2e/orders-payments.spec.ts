@@ -44,15 +44,13 @@ test("a guest buys, pays on the provider's page, and staff refund it through app
 }) => {
   test.setTimeout(180_000);
   const origin = new URL(baseURL ?? "").origin;
-  // Selling is a reviewed change: an extension written over MCP cannot declare `sellable`.
+  // Selling is a reviewed change: a runtime extension cannot declare `sellable`.
   const app = await connectAdminApp(page, baseURL ?? "");
   const runtimeId = extensionId("box");
-  await call(app.client, "extension_write", {
+  const checked = await call(app.client, "extension_check", {
     id: runtimeId,
     files: { "index.ts": BOX_OFFICE.replaceAll('"boxoffice', `"${runtimeId}`) },
-    reason: "A box office to sell tickets from",
   });
-  const checked = await call(app.client, "extension_check", { id: runtimeId });
   expect(checked.ok).toBe(false);
   expect(JSON.stringify(checked.issues)).toContain("objects.tickettype.sellable");
   // Something to sell: the box office, the org's own extension here (scripts/dev-setup.mjs),

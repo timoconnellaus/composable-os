@@ -575,6 +575,8 @@ what else could:
 6. A check that fails puts its issues in the chat, and Publish stays disabled until it passes.
 7. `cos client export` carries the client's extension workspace, and `cos client import` brings it
    back.
+8. The extension and automation evals run again, driving the builder (`build.extension`) instead of
+   MCP authoring.
 
 **Step 4, the checks sandbox.**
 1. A container image is built for each release from the checkout; `cos ext test` and the screen
@@ -766,8 +768,9 @@ in parallel).
 - **Step 9** — not built — needs: step 3, step 4, step 5, step 6, step 7 — Docs, e2e and the first
   business
 
-- **Step 10** — not built — Customisation only in the builder: plugins removed, extension
-  authoring the builder's alone, the proposals screen gone
+- **Step 10** — built — PR #632 — Customisation only in the builder: plugins removed, extension
+  authoring the builder's alone (`EXTENSION_AUTHORING_OPERATIONS` not on MCP), the proposals view
+  gone, the authoring evals waiting for step 3
 
 ## Questions for the owner
 

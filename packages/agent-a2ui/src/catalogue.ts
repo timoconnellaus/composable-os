@@ -1079,56 +1079,6 @@ const conditionalMemoryReadBack = define({
   fallback: (p) => `When ${p.condition}: ${p.line}`,
 });
 
-const pluginInstall = define({
-  type: "pluginInstall",
-  group: "host",
-  since: 1,
-  hostOnly: true,
-  description: "What a plugin adds, its scopes and the extensions it needs",
-  props: z.object({
-    name: line(120),
-    publisher: z.string().max(120).optional(),
-    adds: z
-      .array(z.object({ kind: line(40), label: line(200) }))
-      .max(20)
-      .default([]),
-    scopes: z.array(line(80)).max(10).default([]),
-    needs: z.array(line(120)).max(10).default([]),
-    actions: actionsSchema.optional(),
-  }),
-  fallback: (p) =>
-    joinLines(
-      `Install ${p.name}${p.publisher ? ` by ${p.publisher}` : ""}`,
-      p.adds.length ? `Adds: ${p.adds.map((a) => `${a.label} (${a.kind})`).join(", ")}` : null,
-      p.scopes.length ? `Access: ${p.scopes.join(", ")}` : null,
-      p.needs.length ? `Needs: ${p.needs.join(", ")}` : null,
-    ),
-});
-
-const pluginUpdate = define({
-  type: "pluginUpdate",
-  group: "host",
-  since: 1,
-  hostOnly: true,
-  description: "A plugin update: upstream changes, your edits and the merged proposal",
-  props: z.object({
-    name: line(120),
-    upstream: z.array(line(300)).max(10).default([]),
-    yours: z.array(line(300)).max(10).default([]),
-    merged: z
-      .array(z.object({ kind: z.enum(["add", "remove", "same"]), text: z.string().max(300) }))
-      .max(60)
-      .default([]),
-    actions: actionsSchema.optional(),
-  }),
-  fallback: (p) =>
-    joinLines(
-      `Update for ${p.name}`,
-      p.upstream.length ? `Upstream:\n${bullets(p.upstream)}` : null,
-      p.yours.length ? `Your edits:\n${bullets(p.yours)}` : null,
-    ),
-});
-
 const connectionNeeded = define({
   type: "connectionNeeded",
   group: "host",
@@ -1242,8 +1192,6 @@ export const CATALOGUE = [
   whyThis,
   memorySaved,
   conditionalMemoryReadBack,
-  pluginInstall,
-  pluginUpdate,
   connectionNeeded,
   agentConnectionRequest,
   agentRequest,
