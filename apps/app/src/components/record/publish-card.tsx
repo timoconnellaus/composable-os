@@ -30,6 +30,7 @@ export function PublishCard({
   id,
   values,
   slugField,
+  slugPath,
   hasPreview,
   acknowledged = false,
 }: {
@@ -37,6 +38,8 @@ export function PublishCard({
   id: string;
   values: Record<string, unknown>;
   slugField: string | null;
+  /** Where the slug's page is on the site (`/blog/`): a preview link is that address. */
+  slugPath?: string | undefined;
   /** Whether the public reads it: then a preview link shows its working copy. */
   hasPreview: boolean;
   /** Whether staff confirm they have read it: then a later version asks "read again?". */
@@ -228,20 +231,36 @@ export function PublishCard({
           )}
         </div>
         {hasPreview ? (
-          <PreviewLinks object={object} id={id} slug={slugField ? values[slugField] : null} />
+          <PreviewLinks
+            object={object}
+            id={id}
+            slug={slugField ? values[slugField] : null}
+            path={slugPath ?? ""}
+          />
         ) : null}
       </CardContent>
     </Card>
   );
 }
 
-function PreviewLinks({ object, id, slug }: { object: string; id: string; slug: unknown }) {
+function PreviewLinks({
+  object,
+  id,
+  slug,
+  path,
+}: {
+  object: string;
+  id: string;
+  slug: unknown;
+  path: string;
+}) {
   const links = useOp("content.previewLinks", { object, id });
   const make = useOpMutation("content.previewLink", { invalidates: ["content."] });
   const revoke = useOpMutation("content.revokePreview", { invalidates: ["content."] });
   const [made, setMade] = useState<{ token: string; expiresAt: string } | null>(null);
   const address = (token: string) =>
-    `${typeof slug === "string" ? slug : "<address>"}?preview=${encodeURIComponent(token)}`;
+    `${path}${typeof slug === "string" ? slug : "<address>"}?preview=${encodeURIComponent(token)}`;
+
   return (
     <div className="grid gap-2" data-testid="preview-links">
       <h3 className="font-medium">Preview links</h3>
