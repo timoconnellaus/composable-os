@@ -6,7 +6,7 @@
 import type { SourceIssue } from "@composable-os/core";
 import { buildExtension } from "../extensions/build.ts";
 import type { ExtensionWorkspace } from "../extensions/workspace.ts";
-import CHECKER from "../generated/checker.txt";
+import { CHECKER } from "../generated-text.ts";
 import { loadSucrase } from "../sucrase.ts";
 import { checkerWorkerId, contentHash } from "./worker-code.ts";
 

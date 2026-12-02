@@ -2666,6 +2666,9 @@ importers:
       '@composable-os/release':
         specifier: workspace:*
         version: link:../../packages/release
+      es-module-lexer:
+        specifier: 3.0.4
+        version: 3.0.4
     devDependencies:
       '@composable-os/config':
         specifier: workspace:*
