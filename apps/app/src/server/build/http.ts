@@ -8,6 +8,7 @@ import { resolveActingUser } from "@composable-os/core";
 import { createCrmDb } from "@composable-os/db";
 import { getAgentByName } from "agents";
 import { z } from "zod";
+import { MAX_POINTED, pointedSchema } from "../../lib/point.ts";
 import { BUILDER_NAME, type BuilderAgent, type BuilderEnv } from "./agent.ts";
 
 export interface BuilderHttpEnv extends BuilderEnv {
@@ -17,6 +18,8 @@ export interface BuilderHttpEnv extends BuilderEnv {
 const turnBody = z.object({
   text: z.string().trim().min(1).max(20_000),
   context: z.string().max(4_000).optional(),
+  /** What the person pointed at in the preview (step 6): names, for the turn's tail. */
+  pointed: z.array(pointedSchema).max(MAX_POINTED).optional(),
 });
 
 const SSE_HEADERS = {
@@ -63,7 +66,7 @@ export async function handleBuildTurn(
   const c = await caller(env, principal);
   if (c instanceof Response) return c;
   const parsed = turnBody.safeParse(await request.json().catch(() => null));
-  if (!parsed.success) return problem(400, "Expected { text, context? }");
+  if (!parsed.success) return problem(400, "Expected { text, context?, pointed? }");
   const start = await (await c.stub()).startTurn({ userId: c.user.id, ...parsed.data });
   if (!start.ok) return problem(start.status, start.message);
   if (!start.stream) return Response.json({ queued: true }, { status: 202 });

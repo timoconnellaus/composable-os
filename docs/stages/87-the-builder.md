@@ -766,7 +766,12 @@ in parallel).
 - **Step 5** — not built — needs: step 2, stage 86 step 1 — Starting a product, packs, menu and
   words
 
-- **Step 6** — not built — needs: step 2 — Point at something
+- **Step 6** — built — PR #642 — Point at something: the app's pages mark their parts with the
+  names they know (`pointAt`: the place and tab, a list's object and view, a board's column, a
+  record, a field, a record tab or panel, a pack block, a dashboard and its widgets); the 📍 Point
+  toggle over the preview, the frame outlining them and sending a click's names to Build only;
+  chips in the message box, sent as `pointed` with the message into the turn's tail and kept over
+  the message in the chat
 
 - **Step 7** — built — PR #630 — The monthly limit: `COS_BUILD_MONTHLY_USD` (operator) over the host's `buildMonthlyUsd` (US$20), `build.usage`, the turn refused at the limit and the notice at 80%, Build's menu; no migration
 

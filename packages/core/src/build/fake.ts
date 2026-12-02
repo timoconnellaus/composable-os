@@ -53,7 +53,19 @@ export function scriptedBuilder(body: ChatRequestBody): ScriptedReply {
     }
     return { content: "Done." };
   }
-  const text = wordsOf(textOf(last?.content));
+  const raw = textOf(last?.content);
+  const text = wordsOf(raw);
+  // Pointing (step 6): the names of what the person pointed at ride in the <context> block.
+  if (/\bwhat am i pointing at\b/i.test(text)) {
+    const pointed = /Pointed at in the preview:\n([\s\S]*?)(?:\n[A-Z][^\n]*:|\n<\/context>|$)/.exec(
+      raw,
+    )?.[1];
+    return {
+      content: pointed
+        ? `You pointed at:\n${pointed.trim()}`
+        : "You have not pointed at anything. Press Point over the preview, then click something.",
+    };
+  }
   // Running the business is not the builder's: it tries, and the refusal comes back.
   const name = /\b(?:call|rename) (?:the|my|our) business(?: to)? (.+)$/i.exec(text)?.[1];
   if (name) {

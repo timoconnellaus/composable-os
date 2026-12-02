@@ -5,6 +5,7 @@
 // inside their place), U2 (each once), U3 (only what the person may open), U10 (44px on a phone).
 import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
 import { useWhere } from "#/lib/places";
+import { pointAt } from "#/lib/point";
 import { RouteLink } from "./route-link.tsx";
 
 export function PlaceTabs() {
@@ -19,7 +20,18 @@ export function PlaceTabs() {
       <Tabs value={here.tab.key}>
         <TabsList variant="line" className="h-11 w-full justify-start gap-4 overflow-x-auto p-0">
           {here.place.tabs.map((tab) => (
-            <TabsTrigger key={tab.key} value={tab.key} asChild className="flex-none px-0">
+            <TabsTrigger
+              key={tab.key}
+              value={tab.key}
+              asChild
+              className="flex-none px-0"
+              {...pointAt({
+                kind: "tab",
+                place: here.place.key,
+                tab: tab.key,
+                label: `${tab.label} tab`,
+              })}
+            >
               <RouteLink route={tab.parts[0]?.route ?? "/"}>{tab.label}</RouteLink>
             </TabsTrigger>
           ))}

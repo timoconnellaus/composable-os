@@ -43,6 +43,7 @@ import { NotFoundPage } from "../components/not-found.tsx";
 import { NotificationBell } from "../components/notifications/notification-bell.tsx";
 import { CreateOrganisationDialog } from "../components/organisations/create-organisation-dialog.tsx";
 import { CreatePersonDialog } from "../components/people/create-person-dialog.tsx";
+import { usePagePoint } from "../components/places/page-point.ts";
 import { PlaceTabs } from "../components/places/place-tabs.tsx";
 import { FixedRoleLayout } from "../components/screens/fixed-role-shell.tsx";
 import { ShortcutSheet } from "../components/shortcut-sheet.tsx";
@@ -142,6 +143,7 @@ function AppLayout() {
 function FullLayout() {
   const { user } = Route.useRouteContext();
   useFocusOnNavigate();
+  const pagePoint = usePagePoint();
   return (
     <AppCommandsProvider>
       <AssistantProvider>
@@ -162,6 +164,7 @@ function FullLayout() {
                   className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto [view-transition-name:page]"
                   id="main"
                   tabIndex={-1}
+                  {...pagePoint}
                 >
                   {/* A place's tabs, over the page of each (stage 79 step 6); the page fills
                       the rest, as it filled the whole before. */}

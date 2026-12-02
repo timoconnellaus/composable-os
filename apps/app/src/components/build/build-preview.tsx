@@ -5,14 +5,22 @@
 // the draft replayed on it). What the draft made is outlined in the frame until it is published,
 // and what the preview would have sent is listed under it: nothing sends from a draft.
 //
+// Point (step 6, Part I): the 📍 toggle over the frame turns pointing on. The frame outlines what
+// can be pointed at, by the names the page knows, and a click there comes back here as those names
+// (`onPointed`), for a chip in the message box.
+//
 // The frame talks to this page by `postMessage` between the two known origins only: this page
-// sends the frame the ids to outline and a new ticket before the last one lapses.
+// sends the frame the ids to outline, a new ticket before the last one lapses and pointing on or
+// off, always to the frame's own origin; it takes what was pointed at only from the frame's window
+// at that origin, and only in the shape `pointedSchema` allows.
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
+import { Toggle } from "@composable-os/ui/components/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@composable-os/ui/components/toggle-group";
 import { cn } from "@composable-os/ui/lib/utils";
-import { MonitorIcon, RefreshCwIcon, SmartphoneIcon } from "lucide-react";
+import { MapPinIcon, MonitorIcon, RefreshCwIcon, SmartphoneIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { type Pointed, pointedSchema } from "#/lib/point";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 /** What the preview frame's bridge (`PreviewBridge`) accepts from Build. */
@@ -28,8 +36,40 @@ type Viewer = (typeof VIEWERS)[number]["value"];
 /** A ticket is good for 15 minutes: a new one is sent to the frame well before. */
 const RENEW_MS = 10 * 60_000;
 
-export function BuildPreview({ made }: { made: readonly string[] }) {
+/**
+ * What the frame sent, when it is from the frame's window at the frame's origin and in our shape:
+ * something pointed at, pointing ended there (Escape), or the frame's page is listening. Anything
+ * else is ignored.
+ */
+export function fromFrame(
+  event: Pick<MessageEvent, "source" | "origin" | "data">,
+  frame: MessageEventSource | null | undefined,
+  origin: string | null,
+): { pointed: Pointed } | { pointing: false } | { ready: true } | null {
+  if (!frame || !origin || event.source !== frame || event.origin !== origin) return null;
+  const data = event.data as {
+    type?: unknown;
+    pointed?: unknown;
+    pointing?: unknown;
+    ready?: unknown;
+  } | null;
+  if (data?.type !== PREVIEW_MESSAGE) return null;
+  if (data.ready === true) return { ready: true };
+  if (data.pointing === false) return { pointing: false };
+  const pointed = pointedSchema.safeParse(data.pointed);
+  return pointed.success ? { pointed: pointed.data } : null;
+}
+
+export function BuildPreview({
+  made,
+  onPointed,
+}: {
+  made: readonly string[];
+  /** Something pointed at in the frame, for a chip in the message box. */
+  onPointed: (pointed: Pointed) => void;
+}) {
   const [viewer, setViewer] = useState<Viewer>("owner");
+  const [pointing, setPointing] = useState(false);
   const [width, setWidth] = useState<"desktop" | "phone">("desktop");
   // The frame's address, kept while the viewer stays: a renewed ticket is posted to the frame,
   // which signs itself in again without leaving its page.
@@ -72,9 +112,39 @@ export function BuildPreview({ made }: { made: readonly string[] }) {
   }, [url, src, post]);
   const outline = useCallback(() => post({ outline: [...made] }), [post, made]);
   useEffect(outline, [outline]);
+  // Pointing on or off, to the frame (and again when a new page loads in it).
+  const point = useCallback(() => post({ point: pointing }), [post, pointing]);
+  useEffect(point, [point]);
+  const loaded = useCallback(() => {
+    outline();
+    point();
+  }, [outline, point]);
+  // What the frame sent: from the frame's window at its origin only. A page that has started
+  // listening is sent the outlines and pointing again.
+  useEffect(() => {
+    const listen = (event: MessageEvent) => {
+      const message = fromFrame(event, frame.current?.contentWindow, origin);
+      if (!message) return;
+      if ("ready" in message) return loaded();
+      setPointing(false);
+      if ("pointed" in message) onPointed(message.pointed);
+    };
+    window.addEventListener("message", listen);
+    return () => window.removeEventListener("message", listen);
+  }, [origin, onPointed, loaded]);
+  // Escape on this page stops pointing too (the frame hears it only when it has the focus).
+  useEffect(() => {
+    if (!pointing) return;
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setPointing(false);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [pointing]);
 
   const choose = (next: string) => {
     if (!next || next === viewer) return;
+    setPointing(false);
     setSrc(null);
     setViewer(next as Viewer);
   };
@@ -122,6 +192,18 @@ export function BuildPreview({ made }: { made: readonly string[] }) {
             <SmartphoneIcon />
           </ToggleGroupItem>
         </ToggleGroup>
+        <Toggle
+          size="sm"
+          variant="outline"
+          pressed={pointing}
+          onPressedChange={setPointing}
+          disabled={!src}
+          aria-label="Point at something"
+          title="Point at something in the preview to talk about it"
+          data-testid="build-point"
+        >
+          <MapPinIcon /> <span className="max-sm:sr-only">Point</span>
+        </Toggle>
         <div className="flex-1" />
         <Button
           variant="ghost"
@@ -134,9 +216,10 @@ export function BuildPreview({ made }: { made: readonly string[] }) {
           Refresh
         </Button>
       </div>
-      <p className="text-xs text-muted-foreground">
-        Your app on a copy of your data. New things are outlined until you publish; nothing sends
-        from here.
+      <p className="text-xs text-muted-foreground" data-testid="build-preview-hint">
+        {pointing
+          ? "Click what you want to talk about. Esc stops pointing."
+          : "Your app on a copy of your data. New things are outlined until you publish; nothing sends from here."}
       </p>
       {preview.error ? (
         <p className="text-sm text-muted-foreground" data-testid="build-preview-unavailable">
@@ -153,7 +236,7 @@ export function BuildPreview({ made }: { made: readonly string[] }) {
             key={src}
             src={src}
             title={`Your app as ${VIEWERS.find((v) => v.value === viewer)?.label}`}
-            onLoad={outline}
+            onLoad={loaded}
             className={cn(
               "h-full min-h-[24rem] bg-background",
               width === "phone" ? "w-[390px] max-w-full border-x" : "w-full",

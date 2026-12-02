@@ -4,8 +4,10 @@
 // remove it). The top bar: Build, the business, the draft with its count, History, Changes, Back
 // to the app, Publish, and Build's menu (the builder's allowance this month, step 7). The chat on
 // the left; on the right the preview, the business's app on its draft's copy (step 2,
-// `BuildPreview`). On a phone Chat and Preview are two tabs. An editor (docs/screen-standards.md): what is in the draft is
-// always shown, and nothing is live until Publish.
+// `BuildPreview`). On a phone Chat and Preview are two tabs. Pointing at something in the preview
+// (step 6) puts a chip in the message box, and on a phone goes back to the chat. An editor
+// (docs/screen-standards.md): what is in the draft is always shown, and nothing is live until
+// Publish.
 //
 // `?ask=` carries a request the Assistant handed over: it is sent as the first message.
 import { Badge } from "@composable-os/ui/components/badge";
@@ -21,7 +23,7 @@ import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
 import { cn } from "@composable-os/ui/lib/utils";
 import { createFileRoute, Link, notFound, redirect, useNavigate } from "@tanstack/react-router";
 import { ArrowLeftIcon, HistoryIcon, ListChecksIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { BuildChanges } from "#/components/build/build-changes";
 import { BuildChat, type ChangeStateOf } from "#/components/build/build-chat";
@@ -30,6 +32,7 @@ import { BuildUsageMenu } from "#/components/build/build-usage-menu";
 import { HistorySheet } from "#/components/build/history-sheet";
 import { PublishDialog } from "#/components/build/publish-dialog";
 import { useBuildChat } from "#/components/build/use-build-chat";
+import { MAX_POINTED, type Pointed } from "#/lib/point";
 import { useOp } from "#/lib/query";
 import { getSession } from "#/server/session.public";
 
@@ -61,7 +64,16 @@ function BuildPage() {
   const [changesOpen, setChangesOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [tab, setTab] = useState<"chat" | "preview">("chat");
+  const [pointed, setPointed] = useState<Pointed[]>([]);
   const asked = useRef(false);
+  const onPointed = useCallback((next: Pointed) => {
+    setPointed((current) =>
+      current.some((p) => p.label === next.label)
+        ? current
+        : [...current, next].slice(-MAX_POINTED),
+    );
+    setTab("chat");
+  }, []);
 
   const draft = draftQuery.data;
   const count = draft?.changes.length ?? 0;
@@ -150,7 +162,12 @@ function BuildPage() {
             error={chat.error}
             me={user.id}
             stateOf={stateOf}
-            onSend={(text) => void chat.send(text)}
+            pointed={pointed}
+            onUnpoint={(index) => setPointed((current) => current.filter((_, i) => i !== index))}
+            onSend={(text) => {
+              void chat.send(text, pointed);
+              setPointed([]);
+            }}
             onStop={() => void chat.stop()}
             onSeePreview={() => setTab("preview")}
           />
@@ -162,7 +179,7 @@ function BuildPage() {
           )}
           aria-label="Preview"
         >
-          <BuildPreview made={draft?.draft?.copy?.made ?? []} />
+          <BuildPreview made={draft?.draft?.copy?.made ?? []} onPointed={onPointed} />
         </section>
       </main>
       <Sheet open={changesOpen} onOpenChange={setChangesOpen}>

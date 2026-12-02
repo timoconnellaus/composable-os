@@ -23,6 +23,7 @@ import {
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { useRouterState } from "@tanstack/react-router";
 import { type Place, placeIcon, useMyPlaces, whereIs } from "#/lib/places";
+import { pointAt } from "#/lib/point";
 import { usePendingCount } from "./approvals/hooks.ts";
 import { useDuplicateCount } from "./duplicates/hooks.ts";
 import { RouteLink } from "./places/route-link.tsx";
@@ -40,7 +41,10 @@ function PlaceLink({ place, active, badge }: { place: Place; active: boolean; ba
   const Icon = placeIcon(place.icon);
   const route = place.tabs[0]?.parts[0]?.route ?? "/";
   return (
-    <SidebarMenuItem data-testid={`place-nav-${place.key}`}>
+    <SidebarMenuItem
+      data-testid={`place-nav-${place.key}`}
+      {...pointAt({ kind: "place", place: place.key, label: `${place.label} in the menu` })}
+    >
       <SidebarMenuButton
         asChild
         tooltip={place.label}

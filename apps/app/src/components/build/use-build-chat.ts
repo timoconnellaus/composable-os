@@ -1,10 +1,12 @@
 // The business's one builder chat on the Build page (stage 87, ADR 1090): read from the
 // BuilderAgent (/api/build/chat), a message sent to it as a turn whose events stream back, and the
 // chat read again every few seconds while nobody here is building, so a message another admin sent
-// (and the changes their turn recorded) shows here too.
+// (and the changes their turn recorded) shows here too. What the person pointed at in the preview
+// goes with the message as names (step 6), for the turn's tail.
 import type { AssistantEvent } from "@composable-os/core/client";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { Pointed } from "#/lib/point";
 import { invalidateOps } from "#/lib/query";
 import { problemOf, readStream } from "#/lib/sse";
 import type { BuildChatState } from "#/server/build/agent";
@@ -14,6 +16,7 @@ const POLL_MS = 4_000;
 
 export interface LiveTurn {
   text: string;
+  pointed: readonly Pointed[];
   reply: string;
   working: boolean;
 }
@@ -57,15 +60,15 @@ export function useBuildChat() {
   );
 
   const send = useCallback(
-    async (text: string) => {
+    async (text: string, pointed: readonly Pointed[] = []) => {
       setError(null);
       streaming.current = true;
-      setLive({ text, reply: "", working: true });
+      setLive({ text, pointed, reply: "", working: true });
       try {
         const response = await fetch("/api/build/turn", {
           method: "POST",
           headers: { "content-type": "application/json" },
-          body: JSON.stringify({ text }),
+          body: JSON.stringify(pointed.length ? { text, pointed } : { text }),
         });
         if (!response.ok) {
           setError(await problemOf(response, "The builder"));

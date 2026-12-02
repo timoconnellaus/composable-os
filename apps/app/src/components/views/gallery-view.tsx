@@ -8,6 +8,7 @@ import { LayoutGridIcon } from "lucide-react";
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { EmptyState, ErrorState } from "#/components/empty-state";
 import { VirtualFeed } from "#/components/layout/infinite";
+import { pointAt } from "#/lib/point";
 import type { ObjectInfo } from "#/lib/schema";
 import { fetchRecords, RecordCard, type ViewRecord, viewKey } from "./records.tsx";
 
@@ -61,7 +62,16 @@ export function GalleryView({ info, spec }: { info: ObjectInfo; spec: GallerySpe
   }, [query.data, perRow]);
 
   return (
-    <div ref={ref} className="px-4 pt-4 pb-6 sm:px-6" data-testid="gallery">
+    <div
+      ref={ref}
+      className="px-4 pt-4 pb-6 sm:px-6"
+      data-testid="gallery"
+      {...pointAt({
+        kind: "list",
+        object: info.name,
+        label: `${info.plural ?? info.label} gallery`,
+      })}
+    >
       {query.isPending ? (
         <div
           className="grid gap-3"
