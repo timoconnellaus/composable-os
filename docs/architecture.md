@@ -1087,9 +1087,15 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
          (no Vectorize, erase, sync: core_embedding_queue rows in the batch ─► onCommitted ─► drain)
                                        10-minute cron (cos-app) ─► backfill + drain retries
  drain: text per record ─► SHA-256 unchanged? skip : embed role (≤100 per call) ─► Vectorize (cos-records)
- search.hybrid: FTS5 (all words, any word) + Vectorize nearest ─► reciprocal rank fusion ─► Cmd-K, retrieval
+ search.hybrid: FTS5 (all words, any word) + Vectorize nearest ─► reciprocal rank fusion ─► retrieval
+ search.global: FTS5 prefix + name substring ─► ranked (people named as typed first, with what
+               they hold; logs and set-up last, at most 3) ─► related: meaning hits after, never alone ─► Cmd-K
  record.similar: the record's stored vector ─► Vectorize nearest ─► "Similar records"
 ```
+
+  Until objects declare a role (ADR 1080, stage 86), `search.global` reads "log or set-up" from
+  what an object declares: a set-up list, no list of its own, a use spent or a place taken, a
+  name taken from a person, and activities.
 
   Private and metadata-only synced activities are never embedded; an erase deletes vectors and
   summaries. Changed records are embedded from stage 5's record events by cos-runner's queue

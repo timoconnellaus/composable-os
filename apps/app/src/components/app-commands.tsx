@@ -17,6 +17,8 @@ export interface CreateLink {
 export interface CreateOptions {
   /** Link the new item to this record (tasks). */
   link?: CreateLink;
+  /** A name to start with (a person searched for and not found). */
+  name?: string;
 }
 
 export interface AppCommands {

@@ -355,6 +355,7 @@ function AppOverlays() {
       <CreatePersonDialog
         open={state.creating === "person"}
         onOpenChange={(open) => state.setCreating(open ? "person" : null)}
+        {...(state.createOptions.name ? { name: state.createOptions.name } : {})}
       />
       <CreateOrganisationDialog
         open={state.creating === "organisation"}

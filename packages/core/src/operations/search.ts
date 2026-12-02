@@ -198,14 +198,149 @@ export async function loadDisplays(
   return out;
 }
 
+// --- Ranking (the second screen review, 2026-12-02) ----------------------------------------------
+//
+// A hit is ranked by how its name matches what was typed, then by what it is:
+//   - how: the name has a word that is a typed word (exact), a word that starts with one
+//     (prefix), the typed letters inside it (substring), or only its other text matches (text:
+//     an email, a note's body). Meaning (semantic) hits come after every word match, and only
+//     when there is one: they never stand in for "nothing matched".
+//   - what: People whose name is or starts with the typed words come first, each with what they
+//     hold. Records that only follow from other records or set the business up (a log or set-up
+//     item, ADR 1080) come after everything else and are capped, so they never crowd people out.
+//
+// Object roles (ADR 1080, U28) are not declared yet (stage 86 owns them), so the "follows on"
+// standing is read from what objects do declare: a set-up list (`navigation: "settings"`), a
+// record with no list of its own (`navigation: "none"`), a record that spends a use or takes a
+// place (a booking), a record named after a person by default (a booking, a ticket, an
+// appointment), and notes and emails (activities).
+
+export const MATCH_KINDS = ["exact", "prefix", "substring", "text", "meaning"] as const;
+export type MatchKind = (typeof MATCH_KINDS)[number];
+
+/** People; other records; and records that follow on from others or set the business up. */
+export type SearchStanding = "person" | "record" | "follows";
+
+/** The most log and set-up hits one answer holds. */
+export const FOLLOWS_MAX = 3;
+/** The most meaning hits one answer holds, after its word matches. */
+export const MEANING_MAX = 3;
+/** Word-match candidates read before ranking: enough that a crowd of bookings cannot hide a person. */
+const CANDIDATES = 60;
+
+/** How `title` matches the typed words (folded terms). */
+export function matchKind(title: string, terms: readonly string[]): Exclude<MatchKind, "meaning"> {
+  const folded = fold(title);
+  const words: string[] = folded.match(WORD_RE) ?? [];
+  if (terms.every((term) => words.includes(term))) return "exact";
+  if (terms.every((term) => words.some((word) => word.startsWith(term)))) return "prefix";
+  if (terms.every((term) => folded.includes(term))) return "substring";
+  return "text";
+}
+
+/** Where an object's records stand in search (see above: the best signal until roles exist). */
+export function searchStanding(objectName: string): SearchStanding {
+  if (objectName === "person") return "person";
+  if (objectName === "activity") return "follows";
+  const object = getObject(objectName);
+  if (!object) return "record";
+  if (object.navigation === "settings" || object.navigation === "none") return "follows";
+  if (object.allowance?.kind === "spender" || object.claims) return "follows";
+  const namedAfterPerson = (object.titleDefault?.from ?? []).some(
+    (name) => object.fields.find((f) => f.name === name)?.options?.to === "person",
+  );
+  return namedAfterPerson ? "follows" : "record";
+}
+
+const MATCH_ORDER: Record<MatchKind, number> = {
+  exact: 0,
+  prefix: 1,
+  substring: 2,
+  text: 3,
+  meaning: 4,
+};
+
+export interface RankedHit {
+  hit: GlobalSearchHit;
+  standing: SearchStanding;
+  /** Its place in the word index's own order (bm25), then substring hits after. */
+  order: number;
+}
+
+/**
+ * The answer's order: people named as typed (exact, then prefix) first; then every other word
+ * match by how it matches, people before other records at each; log and set-up hits last, at
+ * most FOLLOWS_MAX. At most `limit` in all.
+ */
+export function rankHits(items: readonly RankedHit[], limit: number): GlobalSearchHit[] {
+  const named = (r: RankedHit) =>
+    r.standing === "person" && (r.hit.match === "exact" || r.hit.match === "prefix");
+  const byMatch = (a: RankedHit, b: RankedHit) =>
+    MATCH_ORDER[a.hit.match] - MATCH_ORDER[b.hit.match] ||
+    Number(a.standing !== "person") - Number(b.standing !== "person") ||
+    a.order - b.order;
+  const main = items
+    .filter((r) => r.standing !== "follows")
+    .sort((a, b) => Number(named(b)) - Number(named(a)) || byMatch(a, b));
+  const follows = items
+    .filter((r) => r.standing === "follows")
+    .sort(byMatch)
+    .slice(0, FOLLOWS_MAX);
+  return [...main, ...follows].slice(0, limit).map((r) => r.hit);
+}
+
+const holdingSchema = z.object({
+  object: z.string(),
+  id: z.string(),
+  /** The kind of thing it is (`Membership`, `Pass`): its object's label. */
+  kind: z.string(),
+  title: z.string().nullable(),
+});
+
+export const globalSearchHitSchema = searchHitSchema.extend({
+  match: z
+    .enum(MATCH_KINDS)
+    .describe(
+      "How it matched: a word of its name is a typed word (exact), starts with one (prefix), " +
+        "holds the typed letters (substring), only its other text matched (text), or it is " +
+        "related by meaning (only when asked for, and only after word matches)",
+    ),
+  holds: z
+    .array(holdingSchema)
+    .describe("A person's: each pass or membership they hold now. Empty for other records"),
+});
+export type GlobalSearchHit = z.infer<typeof globalSearchHitSchema>;
+
+/** Records whose name holds every term inside a word (substring), not already found. */
+async function substringMatches(
+  db: Reader["db"],
+  terms: readonly string[],
+  objects: readonly string[],
+): Promise<{ object_type: string; record_id: string }[]> {
+  // One or two letters inside a word match nearly everything: a prefix is enough then.
+  if (terms.some((term) => term.length < 3)) return [];
+  const conditions = terms.map((term) => sql`instr(lower(d.title), ${term}) > 0`);
+  const result = await sql<{ object_type: string; record_id: string }>`
+    SELECT d.object_type, d.record_id FROM core_search_docs d
+    WHERE d.object_type IN ${jsonList([...objects])} AND ${sql.join(conditions, sql` AND `)}
+    ORDER BY length(d.title), d.id
+    LIMIT ${CANDIDATES}
+  `.execute(db);
+  return result.rows;
+}
+
 export const searchGlobal = defineOperation({
   name: "search.global",
   description:
     "Search everything by name, email, domain or text: people (names, emails), organisations " +
-    "(name, domains), activities (subject, body) and tasks (title, notes). Every word must " +
-    "match the start of a word in the record, so partial input works ('ada lov', 'acme.co'). " +
-    "Best matches first, titles weighted over body text. Restrict with objects. Returns typed " +
-    "hits with title, subtitle and highlighted parts. Read-only.",
+    "(name, domains), activities (subject, body), tasks (title, notes) and every pack's records " +
+    "(by name). Every word must match the start of a word in the record, so partial input works " +
+    "('ada lov', 'acme.co'); a word of three letters or more also finds names holding it " +
+    "('ess' finds Jess). People named as typed come first, each with what they hold; then other " +
+    "matches by how well the name matches; bookings, notes and set-up items last, at most three. " +
+    "related adds up to three hits related by meaning after the word matches, never when " +
+    "nothing matched. Restrict with objects. Returns typed hits with title, subtitle, how each " +
+    "matched and highlighted parts. Read-only.",
   input: z.object({
     query: z.string().max(200).describe("What the user typed"),
     objects: z
@@ -215,8 +350,14 @@ export const searchGlobal = defineOperation({
       .optional()
       .describe("Object types to search (default all, including extension objects)"),
     limit: z.number().int().min(1).max(50).default(20),
+    related: z
+      .boolean()
+      .default(false)
+      .describe(
+        "Also hits related by meaning, after the word matches (slower: ask once typing pauses)",
+      ),
   }),
-  output: z.object({ hits: z.array(searchHitSchema) }),
+  output: z.object({ hits: z.array(globalSearchHitSchema) }),
   permission: "records:read",
   risk: "read",
   mcp: { curated: true, idempotent: true },
@@ -236,26 +377,87 @@ export const searchGlobal = defineOperation({
       WHERE core_search MATCH ${ftsQuery(terms)}
         AND d.object_type IN ${jsonList([...objects])}
       ORDER BY bm25(core_search, 10.0, 1.0), d.id
-      LIMIT ${input.limit}
+      LIMIT ${Math.max(CANDIDATES, input.limit)}
     `.execute(ctx.db);
+    const seen = new Set(matches.rows.map((m) => `${m.object_type}:${m.record_id}`));
+    const inside = (await substringMatches(ctx.db, terms, objects)).filter(
+      (m) => !seen.has(`${m.object_type}:${m.record_id}`),
+    );
+    const candidates = [
+      ...matches.rows,
+      ...inside.map((m) => ({ ...m, snip: null as string | null })),
+    ];
 
     const ids = new Map<string, string[]>();
-    for (const m of matches.rows)
+    for (const m of candidates)
       ids.set(m.object_type, [...(ids.get(m.object_type) ?? []), m.record_id]);
     const displays = await loadDisplays(ctx, ids);
 
-    const hits: SearchHit[] = [];
-    for (const m of matches.rows) {
+    const ranked: RankedHit[] = [];
+    for (const [order, m] of candidates.entries()) {
       const display = displays.get(`${m.object_type}:${m.record_id}`);
       if (!display) continue; // deleted between the index read and the view read
-      hits.push({
-        object: m.object_type,
-        id: m.record_id,
-        title: display.title,
-        subtitle: display.subtitle,
-        titleHighlight: highlight(display.title, terms),
-        snippet: snippetSegments(m.snip),
+      ranked.push({
+        hit: {
+          object: m.object_type,
+          id: m.record_id,
+          title: display.title,
+          subtitle: display.subtitle,
+          titleHighlight: highlight(display.title, terms),
+          snippet: snippetSegments(m.snip),
+          match: matchKind(display.title, terms),
+          holds: [],
+        },
+        standing: searchStanding(m.object_type),
+        order,
       });
+    }
+    const hits = rankHits(ranked, input.limit);
+
+    // Related by meaning: after word matches, and only when there are some (never a stand-in).
+    if (input.related && hits.length > 0 && hits.length < input.limit) {
+      const { hybridSearch } = await import("../ai/hybrid.ts");
+      const room = Math.min(MEANING_MAX, input.limit - hits.length);
+      const shown = new Set(hits.map((h) => `${h.object}:${h.id}`));
+      const related = await hybridSearch(
+        { db: ctx.db, principal: ctx.principal, models: ctx.models, vectors: ctx.vectors },
+        { query: input.query, objects, limit: input.limit + room },
+      );
+      if (related.semantic) {
+        let added = 0;
+        for (const r of related.hits) {
+          if (added >= room) break;
+          // A word match is already ranked above: only what words alone missed is added.
+          if (r.matchedBy.includes("text") || shown.has(`${r.object}:${r.id}`)) continue;
+          added += 1;
+          hits.push({
+            object: r.object,
+            id: r.id,
+            title: r.title,
+            subtitle: r.subtitle,
+            titleHighlight: r.titleHighlight,
+            snippet: r.snippet,
+            match: "meaning",
+            holds: [],
+          });
+        }
+      }
+    }
+
+    // What each person shown holds, read once for them all (never per row in a screen).
+    const people = hits.filter((h) => h.object === "person").map((h) => h.id);
+    if (people.length) {
+      const { holdingsOfPeople } = await import("./person-basics.ts");
+      const held = await holdingsOfPeople(ctx, people);
+      for (const hit of hits) {
+        if (hit.object !== "person") continue;
+        hit.holds = (held.get(hit.id) ?? []).map((h) => ({
+          object: h.object,
+          id: h.id,
+          kind: h.kind,
+          title: h.title,
+        }));
+      }
     }
     return { hits };
   },
