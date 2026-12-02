@@ -1432,12 +1432,14 @@ not a preset's copy kept in step.
 _Avoid_: template, theme, layout, menu configuration
 
 **Builder** (stage 87, ADR 1090)
-Where a business's admins change their own setup: the full-screen Build page, reached from a Build
-link the frame always draws for `extensions:manage`, with a chat beside the real app running on
+Where a business's admins change the design of their app, and the only place in the app that
+does: the full-screen Build page, reached from a Build link the frame always draws for `extensions:manage`, with a chat beside the real app running on
 the draft. The chat is a `BuilderAgent` (model role `build`), one per business, shared by its
-admins, acting as the admin whose message it answers. It configures anything standard and builds
-anything new (the business's own extensions, packs, menu and words), and never edits what is
-standard: a shipped pack, a block's code or a product in `products/`.
+admins, acting as the admin whose message it answers. It builds anything new (the business's own
+extensions, records, screens, views, dashboards, packs, menu and words) and never edits what is
+standard: a shipped pack, a block's code or a product in `products/`. Running the business (prices,
+classes, settings, records, rules and automations) is not the builder's: the normal screens and the
+Assistant do it.
 _Avoid_: studio, editor (for the whole page), the assistant (a person's own thread, ADR 0340)
 
 **Draft** (of a build)
