@@ -999,6 +999,19 @@ export const manifestSchema = z.object({
   grantable: z.array(z.string().max(80)).max(20).optional(),
   /** A shipped extension's routine mail (ADR 0590). */
   routineMail: routineMailManifestSchema.optional(),
+  /**
+   * The pack's English message file (stage 86 Part H): the words of routine mail and
+   * notifications declared by key, rendered by the host in the product's glossary.
+   */
+  messages: z
+    .record(
+      z
+        .string()
+        .regex(/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z0-9_]+)*$/)
+        .max(120),
+      z.string().max(4000),
+    )
+    .optional(),
   /** A shipped extension's journey signals (stage 53, ADR 0802). */
   journeySignals: journeySignalsManifestSchema.optional(),
   /** A shipped pack's measures: figures about a Person rules read (stage 82, ADR 1020). */
@@ -1382,6 +1395,9 @@ export function toManifest(extension: Extension): ExtensionManifest {
     ...(extension.requires?.length ? { requires: [...extension.requires] } : {}),
     ...(extension.routineMail && Object.keys(extension.routineMail).length
       ? { routineMail: extension.routineMail }
+      : {}),
+    ...(extension.messages && Object.keys(extension.messages).length
+      ? { messages: { ...extension.messages } }
       : {}),
     ...(extension.journeySignals && Object.keys(extension.journeySignals).length
       ? { journeySignals: extension.journeySignals }

@@ -38,4 +38,11 @@ describe("errorWords", () => {
   it("reads a pack's key in its file's words", () => {
     expect(errorWords("shop.pack.label", undefined)).toBe("Shop");
   });
+
+  it("reads core's words for a host refusal a pack's tool let escape (named with its id)", () => {
+    expect(errorWords("bookings.errors.forbidden", undefined)).toBe(
+      "You don't have permission to do that.",
+    );
+    expect(errorWords("bookings.errors.nope", undefined)).toBeNull();
+  });
 });

@@ -774,6 +774,44 @@
       "invalidates": []
     },
     {
+      "name": "glossary.get",
+      "description": "The business's words for the terms its screens name neutrally: each term (person, class, coach, session, pass) with its one and other forms, the product's over the platform's defaults (a gym says member and members). The same for every caller. Read-only.",
+      "risk": "read",
+      "audiences": ["public"],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "glossary": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "one": {
+                  "type": "string"
+                },
+                "other": {
+                  "type": "string"
+                }
+              },
+              "required": ["one", "other"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["glossary"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "media.play",
       "description": "A short-lived token to play one ready video, and where it plays (HLS, DASH, Stream's player), signed by the host: staff may play any; a customer or the public only a video that a published record they may read shows, in a part they may read (a lesson's video only for a holder of access to its course, a trailer for anyone). Anything else, and a made-up id, is not found. The token is for this video only, lives at most an hour, and never allows a download. Read-only.",
       "risk": "read",

@@ -12,7 +12,9 @@
 //     than five places (U29); a slice home naming a Today item no carried pack (or the host)
 //     declares, or a queue that is not a `work` object; a `log` object in a tab or in settings, a
 //     `setup` object in a tab or in the settings across the business (U31), judged where the
-//     object declares its role; a slice label that is not a key of the product's message file;
+//     object declares its role; a `partOf` child as a settings list (Part A; one stopgap allowed,
+//     `PART_OF_IN_SETTINGS_FOR_NOW`); a slice label that is not a key of the product's message
+//     file;
 //   - a role's menu naming a slice, a place of a slice or a place across that is not there, or out
 //     of the product's order;
 //   - a menu naming a pack the product does not list, and a listed pack whose requirements the
@@ -99,6 +101,21 @@ function roleOfList(ref: string, catalog: Catalog): string | undefined {
   const parts = splitList(ref);
   if (!parts) return undefined;
   return catalog.packs[parts[0]]?.objects[parts[1]]?.role;
+}
+
+/**
+ * `partOf` objects a product still holds as a settings list, because nothing else reaches them
+ * yet (spec 86 Part A says a child is edited on its parent and has no settings list). A stopgap
+ * that only shrinks: `ticketing.tickettype` leaves when stage 84 step 12's event editor holds
+ * ticket types as its rows (products/gym/slices/events.ts). Never add to it to get a build
+ * through; products.test.ts fails on an entry no product holds any more.
+ */
+export const PART_OF_IN_SETTINGS_FOR_NOW: readonly string[] = ["ticketing.tickettype"];
+
+/** Whether a list names a `partOf` child (edited inside its parent). */
+function partOfList(ref: string, catalog: Catalog): boolean {
+  const parts = splitList(ref);
+  return Boolean(parts && catalog.packs[parts[0]]?.objects[parts[1]]?.partOf);
 }
 
 /** Whether a list names a thing a person holds that has a queue for the ones in trouble. */
@@ -373,6 +390,12 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
       }
       if (role === "setup" && !slice) {
         issue(at, `${list} is set-up: it sits in its slice's settings (U31)`);
+      }
+      if (partOfList(list, catalog) && !PART_OF_IN_SETTINGS_FOR_NOW.includes(list)) {
+        issue(
+          at,
+          `${list} is part of its parent: it is edited on its parent, never as a settings list (spec 86 Part A)`,
+        );
       }
     }
     for (const screen of held?.screens ?? []) {

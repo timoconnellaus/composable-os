@@ -22,6 +22,7 @@ import { RecordActionButtons } from "#/components/record/record-actions";
 import { RecordLayout, RecordLayoutSkeleton } from "#/components/record/record-layout";
 import { useRecordName } from "#/components/record/record-name";
 import { isRecordTabValue, useRecordTabs } from "#/components/record/record-tabs";
+import { focusParam, useFocusRecord } from "#/lib/focus-record";
 import { formatDateTime } from "#/lib/format";
 import { useMessages } from "#/lib/messages";
 import { OperationCallError } from "#/lib/operations";
@@ -34,9 +35,15 @@ import {
 } from "#/lib/schema";
 
 export const Route = createFileRoute("/_app/x/$object/$id")({
-  // A tab key (`bookings`), or a value from before named tabs, which opens the tab holding it.
-  validateSearch: (search: Record<string, unknown>): { tab?: string } =>
-    isRecordTabValue(search.tab) ? { tab: search.tab } : {},
+  // A tab key (`bookings`), or a value from before named tabs, which opens the tab holding it;
+  // and the record a search hit opened it at (`focus`, a ticket on its event: scrolled to).
+  validateSearch: (search: Record<string, unknown>): { tab?: string; focus?: string } => {
+    const focus = focusParam(search.focus);
+    return {
+      ...(isRecordTabValue(search.tab) ? { tab: search.tab } : {}),
+      ...(focus ? { focus } : {}),
+    };
+  },
   component: ExtensionRecordPage,
 });
 
@@ -60,9 +67,10 @@ function ExtensionRecordPage() {
 
 function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
   const t = useMessages("app");
-  const { tab } = Route.useSearch();
+  const { tab, focus } = Route.useSearch();
   const navigate = useNavigate({ from: "/x/$object/$id" });
   const record = useOp("record.get", { object: info.name, id });
+  useFocusRecord(focus, Boolean(record.data));
   const remove = useOpMutation("record.delete", { invalidates: ["record."] });
   const name = useRecordName(info, record.data ?? { values: {} });
   const extensionLabel = useExtensionLabel();

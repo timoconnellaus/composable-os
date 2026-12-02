@@ -3,7 +3,8 @@
 // then one group per slice they see, in the product's order, each headed by the slice's name and
 // how much waits there, with "Open <slice>". A group shows the waiting items themselves with their
 // action in place (owner's answer 1): the first three of the slice's queue, then "N more", which
-// opens the queue. The slices where nothing waits are named in one line. Then the numbers across
+// opens the queue. A slice where nothing waits but that has numbers ("sold this week") keeps a
+// group for them, with no colour (U34.8); the slices with neither are named in one line. Then the numbers across
 // the business, and today's checklists. A day's-work screen (docs/screen-standards.md, D1 to D6).
 //
 // The host decides what each person sees. The numbers are `today.get`'s answer for the caller
@@ -25,6 +26,7 @@ import { useMyPlaces } from "#/lib/places";
 import { useObjectInfo } from "#/lib/schema";
 import { listRoute, type MySlice } from "#/lib/slice-map";
 import { useToday } from "#/lib/slices";
+import { todayGroups } from "#/lib/today-groups";
 import { AwaitingReview, useAwaitingReview } from "../approvals/awaiting-review.tsx";
 import { EmptyState, ErrorState } from "../empty-state.tsx";
 import { PageLayout } from "../layout/page-layout.tsx";
@@ -78,14 +80,11 @@ export function TodayPage({ isAdmin, fixedRole }: { isAdmin: boolean; fixedRole:
   const waiting = new Map((today.data?.slices ?? []).map((s) => [s.key, s.waiting]));
   const items = today.data?.items ?? [];
   const itemsOf = (key: string) => items.filter((i) => i.slice === key);
-  const shown = slices.filter(
-    (s) => (waiting.get(s.key) ?? 0) > 0 || (single && itemsOf(s.key).length > 0),
-  );
-  const quiet = slices.filter((s) => !shown.includes(s));
+  // A group for each slice where something waits or that has numbers of its own (a quiet slice's
+  // numbers are never dropped); the slices with neither in one line. Across the business: the
+  // host's own figures, and an item of a slice this person does not see.
+  const { shown, quiet, across } = todayGroups(slices, waiting, items);
   const shownKeys = new Set(shown.map((s) => s.key));
-  const mineKeys = new Set(slices.map((s) => s.key));
-  // Across the business: the host's own figures, and an item of a slice this person does not see.
-  const across = items.filter((i) => !i.slice || !mineKeys.has(i.slice));
   const total = [...waiting.values()].reduce((sum, n) => sum + n, 0);
   // Today's checklists sit in the group of the slice the host files them under (the gym's Team),
   // as short rows opening the checklist in a sheet; a person who sees no such group gets them

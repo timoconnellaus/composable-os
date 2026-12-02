@@ -5,7 +5,7 @@
 // home names a pack screen instead, drawn here. A day's-work screen (docs/screen-standards.md):
 // it opens on what waits now (D1), the common action is one tap with undo (D2), it says how many
 // wait (D3), and works one-handed on a phone (D4). Words from the app's message file (U32).
-import { Card } from "@composable-os/ui/components/card";
+import { Queue } from "@composable-os/ui/components/queue";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { ArrowRightIcon, CompassIcon } from "lucide-react";
 import { useMessages } from "#/lib/messages";
@@ -38,29 +38,27 @@ export function QueueCard({ slice, queue }: { slice: MySlice; queue: string }) {
   const held = Boolean(info?.heldBy);
   const title = (count: number) => t(held ? "queue.heldTitle" : "queue.title", { count, things });
   return (
-    <Card className="gap-0 py-0" data-testid="slice-queue">
-      <div className="flex min-h-14 flex-wrap items-center gap-x-2 gap-y-1 border-b px-4 py-2">
-        <h2 className="font-semibold" id={`queue-${slice.key}`}>
-          {waiting === undefined ? things : title(waiting)}
-        </h2>
-        {!held && (
-          <>
-            <span className="text-sm text-muted-foreground">
-              {oldest ? t("queue.oldestFirst") : t("queue.newestFirst")}
-            </span>
-            <RouteLink
-              route={list.route}
-              className="ml-auto inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm hover:bg-accent"
-              data-testid="slice-queue-all"
-            >
-              {t("queue.seeAll", { things })}
-              <ArrowRightIcon className="size-4" aria-hidden />
-            </RouteLink>
-          </>
-        )}
-      </div>
+    <Queue
+      data-testid="slice-queue"
+      size="lg"
+      titleId={`queue-${slice.key}`}
+      title={waiting === undefined ? things : title(waiting)}
+      note={held ? undefined : oldest ? t("queue.oldestFirst") : t("queue.newestFirst")}
+      action={
+        held ? undefined : (
+          <RouteLink
+            route={list.route}
+            className="inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-sm hover:bg-accent"
+            data-testid="slice-queue-all"
+          >
+            {t("queue.seeAll", { things })}
+            <ArrowRightIcon className="size-4" aria-hidden />
+          </RouteLink>
+        )
+      }
+    >
       <QueueRows queue={queue} limit={HOME_ROWS} label={title(waiting ?? 0)} />
-    </Card>
+    </Queue>
   );
 }
 

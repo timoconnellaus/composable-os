@@ -6,14 +6,13 @@
 // `act.inPlace` whose `when` matches it, as the shared `RowAction` with undo (U20); "▾" opens the
 // sheet's action. A row opens its sheet, ⤢ the expanded sheet, and only from there its page.
 // `?open=<id>` opens a record's sheet on load (a search hit). It refetches when the window comes
-// back and every half minute, as no live updates reach the app yet (D6, stage 83). Words from the
-// app's message file (U32).
+// back and every half minute, as no live updates reach the app yet (D6, stage 83). Drawn with the
+// shared `queue` part; words from the app's message file (U32).
 import type { Filter } from "@composable-os/core/client";
 import { Button } from "@composable-os/ui/components/button";
+import { Queue, QueueRow, QueueRows, QueueSwitch } from "@composable-os/ui/components/queue";
 import { useHeldAction } from "@composable-os/ui/components/row-action";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
-import { ToggleGroup, ToggleGroupItem } from "@composable-os/ui/components/toggle-group";
-import { cn } from "@composable-os/ui/lib/utils";
 import { CheckCheckIcon, InboxIcon, PlusIcon, TableIcon } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { HrefLink } from "#/components/href-link";
@@ -40,7 +39,7 @@ const PAGE = 200;
 
 type QueueRecord = SheetRecord & { createdAt: string | null };
 
-function QueueRow({
+function Row({
   info,
   record,
   details,
@@ -63,41 +62,29 @@ function QueueRow({
   ]
     .filter(Boolean)
     .join(" · ");
-  const struck = held?.state === "held" || held?.state === "sending";
   return (
-    <li
-      className="flex min-h-14 items-center gap-3 border-t px-4 py-2 first:border-t-0"
+    <QueueRow
       data-queue-row={record.id}
-    >
-      {/* The whole text opens the sheet: a 44px target on a phone (D4, U10). */}
-      <Button
-        variant="ghost"
-        className={cn(
-          "h-auto min-h-11 min-w-0 flex-1 justify-start px-0 py-1 text-left font-normal whitespace-normal hover:bg-transparent",
-          struck && "text-muted-foreground",
-        )}
-        onClick={onOpen}
-      >
-        <span className="grid min-w-0 gap-0.5">
-          <span className={cn("text-sm break-words", struck && "line-through")}>
-            {record.title}
-          </span>
-          {line && <span className="text-xs text-muted-foreground">{line}</span>}
-        </span>
-      </Button>
-      {action ? (
-        <QueueRowAction
-          info={info}
-          record={record}
-          action={action}
-          onSheet={sheet ? onOpen : undefined}
-        />
-      ) : sheet ? (
-        <Button variant="outline" size="sm" className="max-sm:h-11" onClick={onOpen}>
-          {runnable(sheet, info, record, () => {}).label}
-        </Button>
-      ) : null}
-    </li>
+      title={record.title}
+      detail={line}
+      held={held?.state === "held" || held?.state === "sending"}
+      // The whole text opens the sheet: a 44px target on a phone (D4, U10).
+      onOpen={onOpen}
+      action={
+        action ? (
+          <QueueRowAction
+            info={info}
+            record={record}
+            action={action}
+            onSheet={sheet ? onOpen : undefined}
+          />
+        ) : sheet ? (
+          <Button variant="outline" size="sm" className="max-sm:h-11" onClick={onOpen}>
+            {runnable(sheet, info, record, () => {}).label}
+          </Button>
+        ) : undefined
+      }
+    />
   );
 }
 
@@ -203,21 +190,15 @@ export function QueueList({
     body = (
       <div className="grid gap-4">
         {groups.map((group) => (
-          <section
+          <Queue
             key={group.value}
-            className="overflow-hidden rounded-lg border bg-card"
-            aria-labelledby={`queue-group-${group.value}`}
+            titleId={`queue-group-${group.value}`}
             data-testid={`queue-group-${group.value}`}
+            title={t("queue.list.group", { state: group.label, count: group.rows.length })}
           >
-            <h2
-              id={`queue-group-${group.value}`}
-              className="border-b px-4 py-3 text-sm font-semibold"
-            >
-              {t("queue.list.group", { state: group.label, count: group.rows.length })}
-            </h2>
-            <ul>
+            <QueueRows>
               {group.rows.map((record) => (
-                <QueueRow
+                <Row
                   key={record.id}
                   info={info}
                   record={record}
@@ -228,8 +209,8 @@ export function QueueList({
                   }}
                 />
               ))}
-            </ul>
-          </section>
+            </QueueRows>
+          </Queue>
         ))}
         {capped && (
           <p className="text-xs text-muted-foreground">{t("list.capped", { count: PAGE })}</p>
@@ -270,20 +251,13 @@ export function QueueList({
         </>
       }
       toolbar={
-        <ToggleGroup
-          type="single"
-          variant="outline"
+        <QueueSwitch
           value={mode}
-          onValueChange={(next) => next && setMode(next as QueueMode)}
-          aria-label={t("queue.list.show")}
-        >
-          <ToggleGroupItem value="waiting" className="max-sm:h-11 px-3">
-            {t("queue.list.waiting")}
-          </ToggleGroupItem>
-          <ToggleGroupItem value="done" className="max-sm:h-11 px-3">
-            {t("queue.list.done")}
-          </ToggleGroupItem>
-        </ToggleGroup>
+          onValueChange={setMode}
+          label={t("queue.list.show")}
+          waitingLabel={t("queue.list.waiting")}
+          doneLabel={t("queue.list.done")}
+        />
       }
     >
       {body}

@@ -122,7 +122,17 @@ export type RunToolResult =
   | { ok: true; value: unknown; runId: string; live?: RunToolLive }
   | {
       ok: false;
-      error: { code: string; message: string; details?: unknown };
+      /**
+       * `key` and `params` (stage 86 Part H): a refusal's words in the pack's message file,
+       * beside the English `message` the model reads.
+       */
+      error: {
+        code: string;
+        message: string;
+        details?: unknown;
+        key?: string;
+        params?: Readonly<Record<string, string | number>>;
+      };
       runId: string;
       live?: RunToolLive;
       /** True when this failure quarantined the extension. */

@@ -56,12 +56,34 @@ other words is bespoke (ADR 1002 decision 6).
   `<app>/src/messages/<pack>.en.ts` and writes `<pack>.ts` once, empty, typed as a translation:
   a key the app sets there replaces the pack's words. `cos diff` lists keys added, removed and
   reworded, and `--accept` takes the release's file.
+- **A block's glossary and `t`:** a pack's hooks give `useWords(own)`, which returns `t`,
+  `errorText` and the glossary (`wordsHook` and `packWords` in `@composable-os/client`). The
+  glossary comes from `glossary.get`, a read open to staff, customers and the public: the
+  product's terms are the same for every caller. A client without that operation gets the
+  neutral words. Bookings' client has `useWords`; another pack's gains it as one hook when its
+  blocks move their words.
 - **The host:** `coreWords()` translates core's file with the client's product glossary, server
   side, for routine mail, notification labels and the reminders the host sends.
+- **A pack's mail and notifications:** `defineExtension({ messages: en })` puts the pack's
+  English file in its manifest. A routine message may name a key (`routineMessage(en,
+  "mail.booked")` writes `key` and the neutral English). When it is sent, the host reads
+  `<key>.subject`, `.text` and the rest from the manifest's file in the client's product
+  glossary (`routineMessageWords`). The counts the automation passed choose its plurals; slots
+  stay for the host to fill and check. `ctx.notify(to, { key, params })` sends `key` and
+  `params` with `notification.send`; from a pack's automation the host writes
+  `<key>.title` and `.body` in the product's glossary. A message with no key keeps its inline
+  English, so today's mail is unchanged. The check refuses a key the file lacks.
 - **Errors:** an operation's error carries `key` and `params` beside its English `message`, which
   the model keeps reading. The HTTP envelope carries them; the app shows the key's words where a
   file has the key (`errors.notFound`, `errors.forbidden`, `errors.invalidInput` and the first
   conflicts), and a client app's `ApiError` has `.words`.
+- **A tool's refusal:** `throw refusal(en, "errors.full", { class })` (`@composable-os/sdk`) is
+  an `OpsCallError` with the key's neutral English as its `message` and `key` and `params`
+  beside it. They cross the isolate boundary and the host names the key with the pack's id
+  (`bookings.errors.full`) on the operation's error. The app's `errorWords` reads it in that
+  pack's file with the glossary, and falls back to core's file for a host refusal a tool let
+  escape. A tool that answers `{ moved: false, message }` may add `key` and `params`; the app's
+  row actions show those words. A block shows them with `errorText`.
 
 ### 5. Two lints, run by `pnpm lint`
 

@@ -6,15 +6,17 @@
 // has a sheet action the button is split, "▾" opening the sheet; the row's name opens the sheet
 // too, and its ⤢ the expanded sheet. A row held to be made is drawn struck through. Today shows
 // the first three of each slice's queue, a slice's home all it reads. Words from the app's
-// message file (U32).
+// message file (U32). The rows are the shared `queue` part's.
 //
 // A thing a person holds (`heldBy`: a membership, a pass; ADR 1080, amended 2026-12-02) queues the
 // ones in trouble. Its row is named by the person who holds it, with what they hold and its state
 // under, and no age: how long ago it started says nothing about the trouble.
+
+import { daysWaited } from "@composable-os/sdk/lists";
 import { Button } from "@composable-os/ui/components/button";
+import { QueueRows as QueueList, QueueRow } from "@composable-os/ui/components/queue";
 import { useHeldAction } from "@composable-os/ui/components/row-action";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
-import { cn } from "@composable-os/ui/lib/utils";
 import { InboxIcon } from "lucide-react";
 import { useState } from "react";
 import { runnable } from "#/lib/act";
@@ -25,14 +27,6 @@ import { actionFor, actOf, choiceLabel, queueField, sheetFor } from "#/lib/slice
 import { EmptyState, ErrorState } from "../empty-state.tsx";
 import { ActSheet, QueueRowAction, type SheetRecord } from "./act-sheet.tsx";
 import { useHolderName } from "./holder.ts";
-
-/** Whole days from `iso` to now. */
-function daysSince(iso: string | null, now = Date.now()): number | null {
-  if (!iso) return null;
-  const at = Date.parse(iso);
-  if (Number.isNaN(at)) return null;
-  return Math.max(0, Math.floor((now - at) / 86_400_000));
-}
 
 /** The queue's waiting records for this person, as many as `limit`, in its order. */
 export function useQueueRecords(info: ObjectInfo | undefined, limit: number) {
@@ -76,46 +70,34 @@ function Row({
       )
     : "";
   const holder = useHolderName(info, record);
-  const days = info.heldBy ? null : daysSince(record.createdAt);
+  const days = info.heldBy ? null : daysWaited(record.createdAt);
   const age = days === null ? "" : t("queue.age", { days });
   const detail = [holder ? record.title : "", state, age].filter(Boolean).join(" · ");
-  const struck = held?.state === "held" || held?.state === "sending";
   return (
-    <li
-      className="flex min-h-14 items-center gap-3 border-t px-2 py-2 first:border-t-0"
+    <QueueRow
       data-queue-row={record.id}
-    >
-      {/* The whole row opens it where the person is (U30): its sheet, expanded on its details
-          when there is no sheet action for it, never the page. It reads as a row, not a link:
-          only an arrow ("Open Shop →", "Open … page →") leaves the page. */}
-      <Button
-        variant="ghost"
-        className={cn(
-          "h-auto min-h-11 min-w-0 flex-1 justify-start px-2 py-1 text-left font-normal whitespace-normal",
-          struck && "text-muted-foreground",
-        )}
-        onClick={() => onOpen(!sheet)}
-      >
-        <span className="grid min-w-0 gap-0.5">
-          <span className={cn("text-sm break-words", struck && "line-through")}>
-            {holder ?? record.title}
-          </span>
-          {detail && <span className="text-xs text-muted-foreground">{detail}</span>}
-        </span>
-      </Button>
-      {action ? (
-        <QueueRowAction
-          info={info}
-          record={record}
-          action={action}
-          onSheet={sheet ? () => onOpen(false) : undefined}
-        />
-      ) : sheet ? (
-        <Button variant="outline" size="sm" className="max-sm:h-11" onClick={() => onOpen(false)}>
-          {runnable(sheet, info, record, () => {}).label}
-        </Button>
-      ) : null}
-    </li>
+      title={holder ?? record.title}
+      detail={detail}
+      held={held?.state === "held" || held?.state === "sending"}
+      // The whole row opens it where the person is (U30): its sheet, expanded on its details
+      // when there is no sheet action for it, never the page. It reads as a row, not a link:
+      // only an arrow ("Open Shop →", "Open … page →") leaves the page.
+      onOpen={() => onOpen(!sheet)}
+      action={
+        action ? (
+          <QueueRowAction
+            info={info}
+            record={record}
+            action={action}
+            onSheet={sheet ? () => onOpen(false) : undefined}
+          />
+        ) : sheet ? (
+          <Button variant="outline" size="sm" className="max-sm:h-11" onClick={() => onOpen(false)}>
+            {runnable(sheet, info, record, () => {}).label}
+          </Button>
+        ) : undefined
+      }
+    />
   );
 }
 
@@ -177,7 +159,7 @@ export function QueueRows({
   const open = opened ? rows.find((r) => r.id === opened.id) : undefined;
   return (
     <>
-      <ul aria-label={label} data-testid={`queue-${queue}`}>
+      <QueueList aria-label={label} data-testid={`queue-${queue}`}>
         {rows.map((record) => (
           <Row
             key={record.id}
@@ -186,7 +168,7 @@ export function QueueRows({
             onOpen={(expanded) => setOpened({ id: record.id, expanded })}
           />
         ))}
-      </ul>
+      </QueueList>
       {open && opened && (
         <ActSheet
           info={info}

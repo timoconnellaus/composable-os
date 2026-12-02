@@ -41,6 +41,11 @@ Each kind has its own file, wired into `defineExtension` (Deals: the last keys o
    (what it does, when to use it, its side effects), zod `input` (a `z.object`) and `output`, and
    `handler(input, ctx)`. Reach data only with `ctx.ops.call`; fail with `OpsCallError` and a
    code (Leads: `convert` throws `conflict`). See Deals: `stageMetrics`; Leads: `convert`.
+   Word a refusal a person reads in the pack's message file (`messages/en.ts`, ADR 1083) and
+   throw `refusal(en, "errors.full", { class: title })` (`@composable-os/sdk`): its `message`
+   is the key's English for the model, and the key and params travel to the app and a block,
+   which show the key's words in the product's glossary. A tool that answers `{ moved: false,
+   message }` instead adds `key` and `params` beside `message` the same way.
 2. **Choose its risk.** `risk` is one of `TOOL_RISKS` and defaults to `write`: `read` when it
    only reads, `write` for ordinary changes, `bulk-write` for many records in one call,
    `destructive` for deletes and anything that cannot be undone. The approval gate decides on
@@ -121,7 +126,11 @@ Each kind has its own file, wired into `defineExtension` (Deals: the last keys o
    entry and its module in `permissions.modules`. See Deals: `permissions` in `index.ts`.
 7. **Write `run(event, step, ctx)`.** Call `step.do`, `step.sleep` and `step.waitForEvent` only
    with declared names of the matching kind, each once. Notify with `ctx.notify` inside the step
-   that declares it. Before calling an operation, read its input schema and field descriptions
+   that declares it, its words by key from the pack's message file:
+   `ctx.notify("admins", { key: "notices.noTicks", params: { booked } })` reads
+   `notices.noTicks.title` and `.body` (`{record}` is the trigger record's title), and the host
+   writes them in the product's glossary. Give the extension its file (`messages: en` in
+   `defineExtension`). Before calling an operation, read its input schema and field descriptions
    in `packages/core/src/operations/` (`task.create`: `assigneeId: null` is unassigned, leaving
    it out assigns the caller). See Deals: `wonOnboarding.run`.
 8. **Add a dashboard** typed `DashboardDeclaration`: `title`, `description`, `filters`, `widgets`
@@ -168,7 +177,13 @@ Each kind has its own file, wired into `defineExtension` (Deals: the last keys o
    `{member}`, and calendar events), each slot a field the host reads (`class.title`, a time in
    `class.timezone`), one line per pointing record (`each`), a link to a text setting, or a
    `choice`, `at`, `count` or `flag` the automation passes; add `"routine-mail"` to `modules`; and
-   in a step call `ctx.routineMail.send({ kind, record, message, values })`. Never an address and
+   in a step call `ctx.routineMail.send({ kind, record, message, values })`. Write a new
+   message's words in the pack's message file and declare it by key:
+   `booked: routineMessage(en, "mail.booked", { calendar })` reads `mail.booked.subject`,
+   `.text` (and `.textMessage`, `.push.title`, `.push.body`, `.guardian.*` when the kind has
+   them), with `{slot}`s, `[...]`, `{term:person}` and plurals over a `count` value the
+   automation passes; the host sends them in the client's product glossary (`messages: en` in
+   `defineExtension`, or the check refuses the key). Never an address and
    never words: the host decides who it goes to and fills the rest, holds anything unusual for a
    person, and keys each email so a retried step sends nothing twice. Keep the `email-send`
    connection declared: a person binds it, which is their consent. An extension written in the

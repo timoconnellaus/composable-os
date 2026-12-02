@@ -30,7 +30,7 @@ const markSent = defineTool({
 });
 const twoIds = defineTool({
   description: "Fixture: a tool taking two record ids.",
-  input: z.object({ parcelId: shipmentId, otherId: shipmentId }),
+  input: z.object({ boxId: shipmentId, otherId: shipmentId }),
   output: z.object({ ok: z.boolean() }),
   risk: "write",
   handler: () => ({ ok: true }),
@@ -626,11 +626,11 @@ describe("an object's depths (act, spec 86 Part F)", () => {
     ]);
   });
 
-  it("asks which input takes the record when a tool has more than one id", () => {
+  it("asks which input takes the record when the tool has none named after the object", () => {
     expect(act({ inPlace: [{ tool: "twoIds" }] })).toEqual([
-      "objects.parcel.act.inPlace.0.record: twoIds does not take exactly one <record>Id input: name the one that takes parcel's id (record)",
+      'objects.parcel.act.inPlace.0.record: twoIds has no "parcelId" input: name the input that takes parcel\'s id (record)',
     ]);
-    expect(act({ inPlace: [{ tool: "twoIds", record: "parcelId" }] })).toEqual([]);
+    expect(act({ inPlace: [{ tool: "twoIds", record: "boxId" }] })).toEqual([]);
   });
 
   it("refuses a sheet field the tool does not take, unless it is mapped to an input", () => {

@@ -4,7 +4,7 @@
 // (`openHit`). All of it reads the host's answer (`places.mine`, `schema.objects`); nothing here
 // decides what a person may see. Pure, so the mapping is tested without a browser.
 import type { MyPlaces } from "@composable-os/core";
-import type { ActAction, ActSheet, ActSpec, ActWhen } from "@composable-os/sdk";
+import { choiceLabel, queueField } from "@composable-os/sdk/lists";
 import { type Place, splitRoute, whereIs } from "./places.ts";
 
 export type MySlice = MyPlaces["slices"][number];
@@ -155,51 +155,17 @@ export function listRoute(
   return found ?? { route: `/x/${object}`, place: null, tab: null };
 }
 
-/** Whether a record's values match an action's `when`: every field named, an array any of. */
-export function matchesWhen(when: ActWhen | undefined, values: Record<string, unknown>): boolean {
-  if (!when) return true;
-  return Object.entries(when).every(([field, want]) => {
-    const value = values[field];
-    const text = typeof value === "string" ? value : value == null ? "" : String(value);
-    return typeof want === "string" ? text === want : want.includes(text);
-  });
-}
-
-/** An object's depths as the host sends them (`ObjectInfo.act`), read as the SDK declares them. */
-export function actOf(act: Record<string, unknown> | null | undefined): ActSpec | null {
-  return act ? (act as ActSpec) : null;
-}
-
-/** The first in-place action a record shows (the one whose `when` matches it), if any. */
-export function actionFor(act: ActSpec | null, values: Record<string, unknown>): ActAction | null {
-  return act?.inPlace?.find((a) => matchesWhen(a.when, values)) ?? null;
-}
-
-/** The sheet's action, when it applies to the record. */
-export function sheetFor(act: ActSpec | null, values: Record<string, unknown>): ActSheet | null {
-  const sheet = act?.sheet;
-  return sheet && matchesWhen(sheet.when, values) ? sheet : null;
-}
-
-/** "markSent" → "Mark sent": a tool's or a state's key in words, when the pack names none. */
-export function keyWords(key: string): string {
-  const spaced = key
-    .replace(/[_-]+/g, " ")
-    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
-    .toLowerCase()
-    .trim();
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
-}
-
-/** The words of a select's value: its choice's label, else the value itself in words. */
-export function choiceLabel(
-  field: { options: Record<string, unknown> | null } | undefined,
-  value: unknown,
-): string {
-  if (typeof value !== "string" || !value) return "";
-  const choices = (field?.options?.choices as { value: string; label: string }[] | undefined) ?? [];
-  return choices.find((c) => c.value === value)?.label ?? keyWords(value);
-}
+// Which action a record shows, and a key's or a choice's words: the SDK's (`lists.ts`), so a
+// pack's own screen matches the same way. Named here for the app's imports.
+export {
+  actionFor,
+  actOf,
+  choiceLabel,
+  keyWords,
+  matchesWhen,
+  queueField,
+  sheetFor,
+} from "@composable-os/sdk/lists";
 
 // ---------------------------------------------------------------------------------------------
 // Search: where a hit opens (Part E).
@@ -215,8 +181,19 @@ export interface HitObject {
   queue: { waiting: string[]; field: string | null } | null;
   states: Record<string, unknown> | null;
   byHand: { on: string | null } | null;
-  fields: { name: string; type: string; options: Record<string, unknown> | null }[];
+  /** The relations an untitled record is named after (`titleDefault.from`), if any. */
+  titleDefaultFrom?: readonly string[];
+  fields: {
+    name: string;
+    type: string;
+    options: Record<string, unknown> | null;
+    multi?: boolean;
+    required?: boolean;
+  }[];
 }
+
+/** The role of each object the app knows, by name: what a log's parent may be is read from it. */
+export type ObjectRoles = ReadonlyMap<string, { role: string | null }>;
 
 /** The parent a `log` or `partOf` record opens at: its object, its id and the tab listing it. */
 export interface HitParent {
@@ -244,24 +221,48 @@ export function pageOf(object: string, id: string): string {
   return `/x/${object}/${at}`;
 }
 
+/** The roles a log's parent may have besides a person or an organisation: a record people open. */
+const PARENT_ROLES = new Set(["work", "scheduled", "sold"]);
+
 /**
  * The relation a `log` or `partOf` record's parent is named by, if it has one: the parent it is
  * part of, the person who holds it (`heldBy`: a membership, a pass), else the record its form is
- * opened on.
+ * opened on. A log with none of these (a booking, a lesson's progress, a logged set) opens the
+ * record it is of (U31: nobody visits a log's own page): its first one-record relation to a
+ * `work`, `scheduled` or `sold` object (a booking's class), else to a person or an organisation
+ * (a logged set's person), those it is named after (`titleDefaultFrom`) first, required ones next.
+ * A relation to a library, a set-up list or another log is never its parent. `objects` gives the
+ * roles of the objects it relates to (the host's `schema.objects`); without it only the declared
+ * relations count.
  */
-export function parentField(object: HitObject): { field: string; to: string } | null {
+export function parentField(
+  object: HitObject,
+  objects?: ObjectRoles,
+): { field: string; to: string } | null {
+  const targetOf = (name: string) => {
+    const field = object.fields.find((f) => f.name === name);
+    return field?.type === "relation" && !field.multi ? String(field.options?.to ?? "") : "";
+  };
   const byHand = object.role === "log" ? (object.byHand?.on ?? null) : null;
   const name = object.partOf ?? object.heldBy ?? byHand;
-  const field = name ? object.fields.find((f) => f.name === name) : undefined;
-  const to = field?.type === "relation" ? String(field.options?.to ?? "") : "";
-  return name && to ? { field: name, to } : null;
-}
-
-/** The state (or queue) field a queue's waiting values are read from. */
-export function queueField(object: Pick<HitObject, "queue" | "states">): string | null {
-  return (
-    object.queue?.field ?? ((object.states as { field?: string } | null)?.field as string) ?? null
+  if (name) {
+    const to = targetOf(name);
+    return to ? { field: name, to } : null;
+  }
+  if (object.role !== "log" || !objects) return null;
+  const named = object.titleDefaultFrom ?? [];
+  const rank = (f: HitObject["fields"][number]) =>
+    (named.includes(f.name) ? 0 : 2) + (f.required ? 0 : 1);
+  const relations = object.fields
+    .filter((f) => targetOf(f.name))
+    .map((f, i) => ({ f, i }))
+    .sort((a, b) => rank(a.f) - rank(b.f) || a.i - b.i)
+    .map(({ f }) => ({ field: f.name, to: targetOf(f.name) }));
+  const isPerson = (to: string) => to === "person" || to === "organisation";
+  const opened = relations.find(
+    (r) => !isPerson(r.to) && PARENT_ROLES.has(objects.get(r.to)?.role ?? ""),
   );
+  return opened ?? relations.find((r) => isPerson(r.to)) ?? null;
 }
 
 /**
@@ -277,9 +278,9 @@ export function holderOf(
 }
 
 /** Whether a hit needs its record read to know where it opens (a parent, or a queue's state). */
-export function needsRecord(object: HitObject | undefined): boolean {
+export function needsRecord(object: HitObject | undefined, objects?: ObjectRoles): boolean {
   if (!object) return false;
-  return Boolean(parentField(object)) || Boolean(object.queue?.waiting.length);
+  return Boolean(parentField(object, objects)) || Boolean(object.queue?.waiting.length);
 }
 
 /**

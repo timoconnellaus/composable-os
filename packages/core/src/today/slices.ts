@@ -4,12 +4,15 @@
 // settings, else most of its screens and lists), the host's own where the product's `today` puts
 // them, else across the business (null).
 //
-// A slice's waiting count is its home queue's records in their waiting states (`queue.waiting`)
-// that the caller may list, read as `record.list` reads them (the visibility scope and a pack
+// A slice's waiting count is its home queue's records in their waiting states (`queue.waiting`:
+// states, a select field's values, or a staged object's stage types and stages) that the caller
+// may list, read as `record.list` reads them (the visibility scope and a pack
 // role's limits): one count statement per slice with a queue the caller may list. A slice with
 // no queue, or whose queue the caller may not list, counts its items that need attention.
 import { ACROSS, type Menu, packSlices } from "@composable-os/products";
-import { type SqlBool, sql } from "kysely";
+import { type ExtensionManifest, STAGE_TYPES } from "@composable-os/sdk";
+import { type RawBuilder, type SqlBool, sql } from "kysely";
+import { seedRecordId } from "../extensions/seed.ts";
 import { getObject } from "../fields/index.ts";
 import type { AnyOperation } from "../operation.ts";
 import { recordList } from "../operations/record.ts";
@@ -38,24 +41,23 @@ export function sliceItems(menu: Menu | null, items: readonly TodayItem[]): Slic
 
 /**
  * How many of the queue's records wait, among those the caller may list, or null when it cannot be
- * read for them: the pack is not installed, the object has no states or no `queue`, or the caller
- * may not call `record.list` on it.
+ * read for them: the pack is not installed, the object has no `queue` or no field it waits on, or
+ * the caller may not call `record.list` on it.
  */
 export async function queueWaiting(viewer: Viewer, ref: string): Promise<number | null> {
   const [pack, name] = ref.split(".");
   const manifest = viewer.packs.find((p) => p.id === pack)?.manifest;
   const spec = name ? manifest?.objects?.[name] : undefined;
-  const waiting = (spec as { queue?: { waiting?: readonly string[] } } | undefined)?.queue?.waiting;
-  if (!spec?.states || !waiting?.length) return null;
+  if (!manifest || !spec?.queue?.waiting.length) return null;
   if (!mayCall(viewer, recordList as AnyOperation, { object: ref })) return null;
   const object = getObject(ref);
-  // The state field's column in the object's source, as `record.list`'s filters read it.
-  const column = object?.fields.find((f) => f.name === spec.states?.field)?.column;
-  if (!object || !column) return null;
-  const { ctx } = viewer;
+  if (!object) return null;
   const alias = object.source;
+  const waits = waitingWhere(manifest.id, spec, object, alias);
+  if (!waits) return null;
+  const { ctx } = viewer;
   const where = [
-    sql<SqlBool>`${sql.ref(`${alias}.${column}`)} IN (${sql.join([...waiting])})`,
+    waits,
     looksAfterWhere(ctx.roleLooksAfter, object.name, alias),
     mineWhere(ctx.roleMine, object.name, alias, Date.parse(ctx.now)),
     writesWhere(ctx.roleWrites, object.name, alias),
@@ -64,6 +66,56 @@ export async function queueWaiting(viewer: Viewer, ref: string): Promise<number 
     SELECT count(*) AS n FROM ${visibleSource(ctx, object)} WHERE ${sql.join(where, sql` AND `)}
   `.execute(ctx.db);
   return Number(result.rows[0]?.n ?? 0);
+}
+
+type ObjectSpec = NonNullable<ExtensionManifest["objects"][string]>;
+
+/**
+ * Which records wait in `spec`'s queue, as the SQL `record.list`'s filter on its field would read
+ * (the values its `queue.waiting` may name, `queueValues` in the SDK): its state field's states
+ * (`states`), its select field's values (`queue.field`, a lead's status), or for an object with
+ * stages (a deal) the stage types (`open`), read from its status field when it keeps one, else from
+ * its stage's type, and the seed keys of its stages. Null when it waits on no field it has.
+ */
+export function waitingWhere(
+  pack: string,
+  spec: ObjectSpec,
+  object: NonNullable<ReturnType<typeof getObject>>,
+  alias: string,
+) {
+  const waiting = [...(spec.queue?.waiting ?? [])];
+  const columnOf = (field: string | undefined) =>
+    field ? object.fields.find((f) => f.name === field)?.column : undefined;
+  const queueField = spec.queue?.field;
+  const stages = spec.stages;
+  if (stages && !spec.states && (!queueField || queueField === stages.field)) {
+    const stageColumn = columnOf(stages.field);
+    if (!stageColumn) return null;
+    const types = waiting.filter((v) => (STAGE_TYPES as readonly string[]).includes(v));
+    const keys = waiting.filter((v) => !types.includes(v));
+    const stageRef = spec.fields[stages.field]?.to;
+    const any: RawBuilder<SqlBool>[] = [];
+    if (types.length) {
+      const statusColumn = columnOf(stages.status);
+      const stage = stageRef ? getObject(stageRef) : undefined;
+      const typeColumn = stage?.fields.find((f) => f.name === stages.stage.type)?.column;
+      if (statusColumn) {
+        any.push(sql<SqlBool>`${sql.ref(`${alias}.${statusColumn}`)} IN (${sql.join(types)})`);
+      } else if (stage && typeColumn) {
+        any.push(
+          sql<SqlBool>`${sql.ref(`${alias}.${stageColumn}`)} IN (SELECT id FROM ${sql.table(stage.source)} WHERE ${sql.ref(typeColumn)} IN (${sql.join(types)}))`,
+        );
+      }
+    }
+    if (keys.length && stageRef?.startsWith(`${pack}.`)) {
+      const local = stageRef.slice(pack.length + 1);
+      const ids = keys.map((key) => seedRecordId(pack, local, key));
+      any.push(sql<SqlBool>`${sql.ref(`${alias}.${stageColumn}`)} IN (${sql.join(ids)})`);
+    }
+    return any.length ? sql<SqlBool>`(${sql.join(any, sql` OR `)})` : null;
+  }
+  const column = columnOf(queueField ?? spec.states?.field);
+  return column ? sql<SqlBool>`${sql.ref(`${alias}.${column}`)} IN (${sql.join(waiting)})` : null;
 }
 
 /**

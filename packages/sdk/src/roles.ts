@@ -69,7 +69,7 @@ export type ActWhen = Readonly<Record<string, string | readonly string[]>>;
 
 /**
  * One action at a depth: a tool of this pack (its input naming the record is `record`, by default
- * the tool's only `<x>Id` input) or a state move (`move` names the state it moves to, or a request
+ * the input named after the object, `<object>Id`) or a state move (`move` names the state it moves to, or a request
  * name of `states.requests`). A move's finality and undo come from `states.moves` (final; the
  * reverse move if there is one); a tool's are declared.
  */
@@ -459,10 +459,12 @@ function checkObjectAct(
     }
     if (record !== undefined) {
       if (!inputs.has(record)) contract(`${path}.record`, `"${record}" is not an input of ${tool}`);
-    } else if ([...inputs].filter((input) => /Id$/.test(input)).length !== 1) {
+    } else if (!inputs.has(`${name}Id`)) {
+      // Left out, the record goes in the input named after the object (`shipmentId`): what the
+      // admin sends. Any other name is said.
       contract(
         `${path}.record`,
-        `${tool} does not take exactly one <record>Id input: name the one that takes ${name}'s id (record)`,
+        `${tool} has no "${name}Id" input: name the input that takes ${name}'s id (record)`,
       );
     }
     return inputs;

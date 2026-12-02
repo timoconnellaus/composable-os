@@ -314,6 +314,13 @@ export const NOTIFICATION_OPERATION_SCHEMAS = {
       body: z.string().max(2000).optional(),
       link: notificationLinkSchema.optional(),
       dedupeKey: z.string().max(200).optional(),
+      /**
+       * From a pack's automation (stage 86 Part H): the key of its words in the pack's message
+       * file (`<key>.title`, `<key>.body`), which the host renders in the product's glossary in
+       * place of `title` and `body`; `params` fill them. Ignored from any other caller.
+       */
+      key: z.string().max(120).optional(),
+      params: z.record(z.string().max(60), z.union([z.string().max(500), z.number()])).optional(),
     }),
     output: z.object({
       sent: z.number(),

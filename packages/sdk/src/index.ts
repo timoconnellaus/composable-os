@@ -19,6 +19,7 @@ export * from "./field-types.ts";
 export * from "./intake.ts";
 export * from "./journey-signals.ts";
 export * from "./layouts.ts";
+export * from "./lists.ts";
 export * from "./located.ts";
 export * from "./manifest.ts";
 export * from "./measures.ts";
@@ -43,8 +44,10 @@ export {
   OpsCallError,
   type OpsReply,
   type RawHostModules,
+  type RunError,
   type RunRequest,
   type RunResponse,
+  refusal,
   runAutomation,
   runExtension,
 } from "./runtime.ts";

@@ -5,20 +5,25 @@
 // stays put (L3; a sold object opens its page, its editor's place). Each row has Duplicate and
 // Archive (or Bring back) in its menu (L4), the sheet "Used in" (L5); an empty library says what
 // it is for and offers the first one (L6). The table (`?table=1`) brings many in, exports and
-// changes many at once (L7). Counts are the host's (`record.groups`, `record.count`) under the
-// search and the other filters' choices. Words from the app's message file (U32).
+// changes many at once (L7). Drawn with the shared `library` part. Counts are the host's
+// (`record.groups`, `record.count`) under the search and the other filters' choices. Words from
+// the app's message file (U32).
 import type { Filter } from "@composable-os/core/client";
 import { ARCHIVED_FIELD } from "@composable-os/sdk";
-import { Avatar, AvatarFallback, AvatarImage } from "@composable-os/ui/components/avatar";
 import { Button } from "@composable-os/ui/components/button";
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@composable-os/ui/components/dropdown-menu";
-import { Input } from "@composable-os/ui/components/input";
+import {
+  LibraryFilter,
+  LibraryRow,
+  LibraryRows,
+  LibrarySearch,
+  LibraryToolbar,
+} from "@composable-os/ui/components/library";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@composable-os/ui/components/toggle-group";
 import { useQueries } from "@tanstack/react-query";
@@ -26,7 +31,6 @@ import { useRouter } from "@tanstack/react-router";
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
-  ChevronDownIcon,
   CopyIcon,
   EllipsisIcon,
   LibraryIcon,
@@ -157,53 +161,38 @@ function FacetMenu({
   onChange: (values: string[]) => void;
 }) {
   const t = useMessages("app");
-  if (!counts.length) return null;
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          variant={chosen.length ? "secondary" : "outline"}
-          size="sm"
-          className="max-sm:h-11"
-          data-testid={`facet-${facet.field.name}`}
-        >
-          {chosen.length
-            ? t("library.facet", { field: facet.field.label, count: chosen.length })
-            : facet.field.label}
-          <ChevronDownIcon />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="max-h-80 overflow-y-auto">
-        {counts.map(({ value, count }) => (
-          <DropdownMenuCheckboxItem
-            key={value || "none"}
-            checked={chosen.includes(value)}
-            onSelect={(event) => event.preventDefault()}
-            onCheckedChange={(on) =>
-              onChange(on ? [...chosen, value] : chosen.filter((v) => v !== value))
-            }
-          >
-            <span className="flex-1 truncate">
-              <FacetValue facet={facet} value={value} />
-            </span>
-            <span className="ml-4 text-xs text-muted-foreground tabular-nums">{count}</span>
-          </DropdownMenuCheckboxItem>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <LibraryFilter
+      data-testid={`facet-${facet.field.name}`}
+      label={
+        chosen.length
+          ? t("library.facet", { field: facet.field.label, count: chosen.length })
+          : facet.field.label
+      }
+      options={counts.map(({ value, count }) => ({
+        value,
+        count,
+        label: <FacetValue facet={facet} value={value} />,
+      }))}
+      chosen={chosen}
+      onChange={onChange}
+    />
   );
 }
 
-function LibraryRow({
+function Row({
   info,
   facets,
   record,
+  selected,
   onOpen,
   onDuplicated,
 }: {
   info: ObjectInfo;
   facets: readonly Facet[];
   record: LibraryRecord;
+  /** It is the one open beside the list (L3). */
+  selected: boolean;
   onOpen: () => void;
   onDuplicated: (id: string) => void;
 }) {
@@ -219,74 +208,65 @@ function LibraryRow({
     .slice(0, 3);
   const archived = isArchived(record);
   return (
-    <li className="flex min-h-14 items-center gap-2 border-t px-2 first:border-t-0 sm:px-3">
-      <Button
-        variant="ghost"
-        className="h-auto min-h-11 min-w-0 flex-1 justify-start gap-3 px-1 py-2 text-left font-normal whitespace-normal hover:bg-transparent"
-        onClick={onOpen}
-        data-testid="library-row"
-      >
-        {picture && (
-          <Avatar className="size-10 shrink-0 rounded-md">
-            {thumbnail && <AvatarImage src={thumbnail} alt="" className="object-cover" />}
-            <AvatarFallback className="rounded-md text-xs">
-              {record.title.slice(0, 1).toUpperCase()}
-            </AvatarFallback>
-          </Avatar>
-        )}
-        <span className="grid min-w-0 gap-0.5">
-          <span className="text-sm font-medium break-words">{record.title}</span>
-          {shown.length > 0 && (
-            <span className="flex flex-wrap gap-x-1.5 text-xs text-muted-foreground">
-              {shown.map((facet, i) => (
-                <span key={facet.field.name}>
-                  {i > 0 && "· "}
-                  {facet.kind === "boolean" ? (
-                    facet.field.label
-                  ) : (
-                    <FacetValue facet={facet} value={String(record.values[facet.field.name])} />
-                  )}
-                </span>
-              ))}
-            </span>
-          )}
-        </span>
-      </Button>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="max-sm:size-11"
-            aria-label={t("library.more", { title: record.title })}
-          >
-            <EllipsisIcon />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem
-            onSelect={async () => {
-              const id = await actions.duplicate(record);
-              if (id) onDuplicated(id);
-            }}
-          >
-            <CopyIcon />
-            {t("library.duplicate")}
-          </DropdownMenuItem>
-          {archived ? (
-            <DropdownMenuItem onSelect={() => void actions.unarchive(record)}>
-              <ArchiveRestoreIcon />
-              {t("library.unarchive")}
+    <LibraryRow
+      title={record.title}
+      picture={picture ? thumbnail : undefined}
+      selected={selected}
+      onOpen={onOpen}
+      openProps={{ "data-testid": "library-row" }}
+      line={
+        shown.length > 0 ? (
+          <span className="flex flex-wrap gap-x-1.5">
+            {shown.map((facet, i) => (
+              <span key={facet.field.name}>
+                {i > 0 && "· "}
+                {facet.kind === "boolean" ? (
+                  facet.field.label
+                ) : (
+                  <FacetValue facet={facet} value={String(record.values[facet.field.name])} />
+                )}
+              </span>
+            ))}
+          </span>
+        ) : undefined
+      }
+      menu={
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="max-sm:size-11"
+              aria-label={t("library.more", { title: record.title })}
+            >
+              <EllipsisIcon />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem
+              onSelect={async () => {
+                const id = await actions.duplicate(record);
+                if (id) onDuplicated(id);
+              }}
+            >
+              <CopyIcon />
+              {t("library.duplicate")}
             </DropdownMenuItem>
-          ) : (
-            <DropdownMenuItem onSelect={() => void actions.archive(record)}>
-              <ArchiveIcon />
-              {t("library.archive")}
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </li>
+            {archived ? (
+              <DropdownMenuItem onSelect={() => void actions.unarchive(record)}>
+                <ArchiveRestoreIcon />
+                {t("library.unarchive")}
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem onSelect={() => void actions.archive(record)}>
+                <ArchiveIcon />
+                {t("library.archive")}
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      }
+    />
   );
 }
 
@@ -399,10 +379,11 @@ export function LibraryList({
   } else {
     body = (
       <div className="grid gap-3">
-        <ul className="rounded-lg border bg-card" aria-label={info.plural ?? info.label}>
+        <LibraryRows aria-label={info.plural ?? info.label}>
           {rows.map((record) => (
-            <LibraryRow
+            <Row
               key={record.id}
+              selected={opened?.id === record.id}
               info={info}
               facets={facets}
               record={record}
@@ -410,7 +391,7 @@ export function LibraryList({
               onDuplicated={openRecord}
             />
           ))}
-        </ul>
+        </LibraryRows>
         {listed.hasNextPage && (
           <Button
             variant="outline"
@@ -453,33 +434,16 @@ export function LibraryList({
         </>
       }
       toolbar={
-        <div className="grid w-full gap-2">
-          <div className="relative">
-            <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              type="search"
+        <LibraryToolbar
+          search={
+            <LibrarySearch
               value={typed}
-              onChange={(event) => setTyped(event.target.value)}
-              placeholder={t("library.search", { things })}
-              aria-label={t("library.search", { things })}
-              className="pl-8 max-sm:h-11"
+              onValueChange={setTyped}
+              label={t("library.search", { things })}
             />
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {facets.map((facet) => (
-              <FacetMenu
-                key={facet.field.name}
-                facet={facet}
-                chosen={chosen[facet.field.name] ?? []}
-                counts={facetCounts(
-                  facet,
-                  counts.get(facet.field.name) ?? [],
-                  chosen[facet.field.name] ?? [],
-                )}
-                onChange={(values) => setChosen((c) => ({ ...c, [facet.field.name]: values }))}
-              />
-            ))}
-            {info.fields.some((f) => f.name === ARCHIVED_FIELD) && (
+          }
+          end={
+            info.fields.some((f) => f.name === ARCHIVED_FIELD) ? (
               <ToggleGroup
                 type="single"
                 variant="outline"
@@ -487,7 +451,6 @@ export function LibraryList({
                 value={archived ? "archived" : "current"}
                 onValueChange={(next) => next && setArchived(next === "archived")}
                 aria-label={t("library.show")}
-                className="ml-auto"
               >
                 <ToggleGroupItem value="current" className="max-sm:h-11 px-3">
                   {t("library.inUse")}
@@ -496,9 +459,23 @@ export function LibraryList({
                   {t("library.archived")}
                 </ToggleGroupItem>
               </ToggleGroup>
-            )}
-          </div>
-        </div>
+            ) : undefined
+          }
+        >
+          {facets.map((facet) => (
+            <FacetMenu
+              key={facet.field.name}
+              facet={facet}
+              chosen={chosen[facet.field.name] ?? []}
+              counts={facetCounts(
+                facet,
+                counts.get(facet.field.name) ?? [],
+                chosen[facet.field.name] ?? [],
+              )}
+              onChange={(values) => setChosen((c) => ({ ...c, [facet.field.name]: values }))}
+            />
+          ))}
+        </LibraryToolbar>
       }
     >
       {body}

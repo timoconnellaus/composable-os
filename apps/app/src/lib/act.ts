@@ -6,6 +6,7 @@
 import type { ActAction } from "@composable-os/sdk";
 import type { RowActionUndo } from "@composable-os/ui/components/row-action";
 import { callOperation } from "#/server/call-operation";
+import { currentGlossary, errorWords } from "../../messages/index.ts";
 import { callOp, OperationCallError } from "./operations.ts";
 import type { ObjectInfo } from "./schema.ts";
 import { choiceLabel, keyWords, queueField } from "./slice-map.ts";
@@ -41,11 +42,30 @@ export interface Runnable {
   undo: RowActionUndo | undefined;
 }
 
-/** A tool's answer that says it did nothing (`moved: false`, the Shop's), as a refusal. */
-function refusedBy(data: unknown): Error | null {
-  const answer = data as { moved?: unknown; message?: unknown } | null;
+/**
+ * A tool's answer that says it did nothing (`moved: false`, the Shop's), as a refusal: in the
+ * pack's words when the answer names a key of its message file (`key`, `params`, stage 86 Part
+ * H), else its English `message`.
+ */
+function refusedBy(data: unknown, pack?: string): Error | null {
+  const answer = data as {
+    moved?: unknown;
+    message?: unknown;
+    key?: unknown;
+    params?: unknown;
+  } | null;
   if (answer && answer.moved === false) {
-    return new Error(typeof answer.message === "string" ? answer.message : "");
+    const words =
+      pack && typeof answer.key === "string"
+        ? errorWords(
+            `${pack}.${answer.key}`,
+            answer.params && typeof answer.params === "object"
+              ? (answer.params as Readonly<Record<string, string | number>>)
+              : undefined,
+            currentGlossary(),
+          )
+        : null;
+    return new Error(words ?? (typeof answer.message === "string" ? answer.message : ""));
   }
   return null;
 }
@@ -64,7 +84,7 @@ async function callTool(
     data: { name, input: { ...input, [recordInput ?? `${short}Id`]: id } },
   });
   if (!result.ok) throw new OperationCallError(result.error);
-  const refused = refusedBy(result.data);
+  const refused = refusedBy(result.data, pack);
   if (refused) throw refused;
 }
 

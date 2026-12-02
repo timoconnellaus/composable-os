@@ -11,6 +11,7 @@ export {
   checkHistory,
   checkProduct,
   MAX_MENU_PLACES,
+  PART_OF_IN_SETTINGS_FOR_NOW,
   type ProductIssue,
   type ReleasedPacks,
 } from "./check.ts";

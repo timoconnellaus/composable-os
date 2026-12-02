@@ -248,7 +248,10 @@ function reachedWhere(scope: ViaScope): RawBuilder<unknown> {
  * read it as shared, signed-in or public. What is their own, and what their own records point to
  * (an archived item on their order), they still read. Null: the object keeps no `archivedAt`.
  */
-function notArchived(definition: ObjectDefinition): RawBuilder<unknown> | null {
+function notArchived(given: ObjectDefinition): RawBuilder<unknown> | null {
+  // The registry's own definition: a narrowed copy (visibleObject, what a customer's list reads
+  // through) lists only the fields they may read, never `archivedAt`.
+  const definition = getObject(given.name) ?? given;
   if (!definition.extension) return null;
   const column = definition.fields.find((f) => f.name === ARCHIVED_FIELD && f.extension)?.column;
   if (!column) return null;

@@ -183,7 +183,8 @@ function RecordViewTable({
           </TableHeader>
           <TableBody>
             {rows.map((row) => (
-              <TableRow key={row.id} className="border-b last:border-0">
+              // Its id, so a search hit opening this page at it scrolls to it (`?focus=`).
+              <TableRow key={row.id} className="border-b last:border-0" data-record-id={row.id}>
                 {fields.map((f, i) => (
                   <TableCell key={f.name} className="max-w-64 truncate px-3 py-2 whitespace-normal">
                     {i === 0 || f.name === info.titleField ? (

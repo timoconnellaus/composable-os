@@ -97,5 +97,10 @@ export function errorWords(
   }
   const fromCore = MESSAGES.core as Record<string, string>;
   if (key in fromCore) return translator(fromCore, { glossary })(key, params);
+  // A pack's tool that let the host's own refusal escape: the host names it with the pack's id
+  // (`bookings.errors.notFound`), and the words are core's.
+  if (own && key.slice(dot + 1) in fromCore) {
+    return translator(fromCore, { glossary })(key.slice(dot + 1), params);
+  }
   return null;
 }

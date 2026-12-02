@@ -1,17 +1,20 @@
 // Archive (spec 86 Part G): the reconciler adds a host-kept `archivedAt` to every library and sold
 // object's table (no core migration); record.archive and record.unarchive set it; an archived
 // record is left out of pickers (record.list, unless asked for) and of what customers and the
-// public read through the visibility seam, and kept where it was used.
+// public read through the visibility seam, and kept where it was used: a customer still reads it
+// through their own record that points to it.
 import type { Kysely } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 import { getObject } from "../src/fields/index.ts";
 import {
   type ActingUser,
+  type CustomerPrincipal,
   invoke,
   type Principal,
   refreshSchemaRegistry,
   visibleSource,
 } from "../src/index.ts";
+import { call, outside } from "./customer-fixtures.ts";
 import { columns, extId, manifest, reconcile } from "./extension-helpers.ts";
 import { context, createUser, db, refusal, unique } from "./helpers.ts";
 
@@ -163,5 +166,106 @@ describe("archive (spec 86 Part G)", () => {
     expect(await publicNames()).not.toContain(name);
     await invoke("record.unarchive", { object: `${id}.exercise`, id: plank.id }, context(member));
     expect(await publicNames()).toContain(name);
+  });
+});
+
+describe("archive and a signed-in customer (spec 86 Part G)", () => {
+  const EXT = extId("archc");
+  const PLAN = `${EXT}.plan`;
+  const PASS = `${EXT}.pass`;
+  let a: CustomerPrincipal;
+  let b: CustomerPrincipal;
+  let held: string;
+  let unheld: string;
+  let pass: string;
+
+  async function customer(label: string): Promise<CustomerPrincipal> {
+    const person = await invoke(
+      "person.create",
+      { givenName: label, familyName: unique("Customer") },
+      context(member),
+    );
+    return { kind: "customer", customerId: `cus_${unique(label)}`, personId: person.id };
+  }
+  const listed = async (object: string, who: CustomerPrincipal) => {
+    const outcome = await call("fixture.myList", { object, limit: 50 }, outside(who));
+    if (!outcome.ok) throw new Error(JSON.stringify(outcome));
+    return (outcome.value as { items: { id: string; values: Record<string, unknown> }[] }).items;
+  };
+
+  beforeAll(async () => {
+    await reconcile(
+      manifest(EXT, {
+        objects: {
+          // Sold: every signed-in customer reads the plans on offer, and a holder their own.
+          plan: {
+            role: "sold",
+            label: "Plan",
+            plural: "Plans",
+            titleField: "name",
+            fields: { name: { type: "text", label: "Name", required: true } },
+            signedIn: { read: ["name"] },
+            customerVia: { from: PASS, field: "plan", read: ["name"] },
+          },
+          // A customer's own record pointing at a plan.
+          pass: {
+            role: "log",
+            label: "Pass",
+            plural: "Passes",
+            titleField: "code",
+            fields: {
+              code: { type: "text", label: "Code", required: true },
+              holder: { type: "relation", label: "Holder", to: "person" },
+              plan: { type: "relation", label: "Plan", to: PLAN },
+            },
+            customer: { field: "holder", read: ["code", "plan"], write: [] },
+          },
+        },
+      } as never),
+    );
+    a = await customer("A");
+    b = await customer("B");
+    held = (
+      await invoke(
+        "record.create",
+        { object: PLAN, values: { name: "Ten visits" } },
+        context(member),
+      )
+    ).id;
+    unheld = (
+      await invoke("record.create", { object: PLAN, values: { name: "Day pass" } }, context(member))
+    ).id;
+    pass = (
+      await invoke(
+        "record.create",
+        { object: PASS, values: { code: unique("pass"), holder: a.personId, plan: held } },
+        context(member),
+      )
+    ).id;
+  });
+
+  it("hides an archived record from customers, who still read it through their own record", async () => {
+    const ids = async (who: CustomerPrincipal) => (await listed(PLAN, who)).map((p) => p.id);
+    expect(await ids(a)).toEqual(expect.arrayContaining([held, unheld]));
+    expect(await ids(b)).toEqual(expect.arrayContaining([held, unheld]));
+
+    for (const id of [held, unheld]) {
+      await invoke("record.archive", { object: PLAN, id }, context(member));
+    }
+    // Neither is on offer any more: B, who holds neither, reads neither.
+    expect(await ids(b)).not.toContain(held);
+    expect(await ids(b)).not.toContain(unheld);
+    // A still reads the plan their pass is for, and not the other.
+    const seen = await listed(PLAN, a);
+    expect(seen.map((p) => p.id)).toContain(held);
+    expect(seen.map((p) => p.id)).not.toContain(unheld);
+    expect(seen.find((p) => p.id === held)?.values).toMatchObject({ name: "Ten visits" });
+    // And their own pass, pointing at it, is kept.
+    const passes = await listed(PASS, a);
+    expect(passes.find((p) => p.id === pass)?.values).toMatchObject({ plan: held });
+
+    // Brought back, it is on offer again.
+    await invoke("record.unarchive", { object: PLAN, id: unheld }, context(member));
+    expect(await ids(b)).toContain(unheld);
   });
 });

@@ -6,7 +6,10 @@
 import { env } from "cloudflare:workers";
 import { HOST_TODAY_ITEMS } from "@composable-os/products";
 import { defineExtension, defineTool, toManifest, z } from "@composable-os/sdk";
+import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { seedRecordId } from "../src/extensions/seed.ts";
+import { getObject } from "../src/fields/index.ts";
 import {
   type ActingUser,
   invokeByName,
@@ -15,8 +18,10 @@ import {
   setDeployedProduct,
 } from "../src/index.ts";
 import { HOST_ITEMS } from "../src/today/host.ts";
+import { waitingWhere } from "../src/today/slices.ts";
 import { reconcile } from "./extension-helpers.ts";
-import { context, createUser } from "./helpers.ts";
+import { context, createUser, db } from "./helpers.ts";
+import { releasePackExtensions } from "./release-packs.ts";
 
 type Answer = {
   items: { key: string; slice: string | null; state: string; value: number }[];
@@ -207,5 +212,105 @@ describe("today.get by slice", () => {
 describe("the host's Today items", () => {
   it("are the ones a product may name (products' HOST_TODAY_ITEMS)", () => {
     expect([...HOST_TODAY_ITEMS].sort()).toEqual(HOST_ITEMS.map((i) => i.key).sort());
+  });
+});
+
+describe("a queue's waiting records, as record.list filters them", () => {
+  const pack = (id: string) => {
+    const found = releasePackExtensions.map((e) => toManifest(e)).find((m) => m.id === id);
+    if (!found) throw new Error(`no pack ${id}`);
+    return found;
+  };
+  const LEADS = pack("leads");
+  const DEALS = pack("deals");
+
+  /** How many records `waitingWhere` counts for `ref` (null: it reads no field). */
+  async function counted(m: typeof LEADS, ref: string, spec = m.objects[ref.split(".")[1] ?? ""]) {
+    const object = getObject(ref);
+    if (!object || !spec) throw new Error(`no ${ref}`);
+    const where = waitingWhere(m.id, spec, object, object.source);
+    if (!where) return null;
+    const result = await sql<{ n: number }>`
+      SELECT count(*) AS n FROM ${sql.table(object.source)} WHERE ${where}
+    `.execute(db.query);
+    return Number(result.rows[0]?.n);
+  }
+  /** How many `record.list` lists with `filter` (its own reading of the same field). */
+  async function listed(object: string, filter: unknown) {
+    const answer = (await invokeByName(
+      "record.list",
+      { object, filter, limit: 100 },
+      context(admin),
+    )) as { items: unknown[] };
+    return answer.items.length;
+  }
+
+  beforeAll(async () => {
+    for (const m of [DEALS, LEADS]) {
+      await reconcile(m);
+      await install(m);
+    }
+  });
+
+  it("counts a lead by its status field (`queue.field`), with no states", async () => {
+    const org = (await invokeByName(
+      "organisation.create",
+      { name: "Queue Co" },
+      context(admin),
+    )) as { id: string };
+    for (const status of ["new", "new", "contacted", "qualified"]) {
+      await invokeByName(
+        "record.create",
+        { object: "leads.lead", values: { name: `Lead ${status}`, organisation: org.id, status } },
+        context(admin),
+      );
+    }
+    const n = await counted(LEADS, "leads.lead");
+    expect(n).toBe(await listed("leads.lead", { field: "status", op: "in", value: ["new"] }));
+    expect(n).toBeGreaterThanOrEqual(2);
+  });
+
+  it("counts a deal by its stage's type (`open`) and by its stages' keys", async () => {
+    const stage = (key: string) => seedRecordId("deals", "stage", key);
+    const pipeline = seedRecordId("deals", "pipeline", "newBusiness");
+    for (const [name, at] of [
+      ["Open one", "nbLead"],
+      ["Open two", "nbProposal"],
+      ["Won one", "nbWon"],
+    ] as const) {
+      await invokeByName(
+        "record.create",
+        {
+          object: "deals.deal",
+          values: { name, pipeline, stage: stage(at), value: 100, expectedClose: "2031-01-01" },
+        },
+        context(admin),
+      );
+    }
+    const open = await listed("deals.deal", { field: "status", op: "in", value: ["open"] });
+    expect(open).toBe(2);
+    // The deal's queue waits on `open`: its status, which the host keeps as its stage's type.
+    expect(await counted(DEALS, "deals.deal")).toBe(open);
+    // A queue naming stages by their keys counts the deals at those stages.
+    const deal = DEALS.objects.deal;
+    if (!deal) throw new Error("no deal");
+    const byKeys = { ...deal, queue: { waiting: ["nbProposal", "nbWon"] } };
+    expect(await counted(DEALS, "deals.deal", byKeys)).toBe(
+      await listed("deals.deal", {
+        field: "stage",
+        op: "in",
+        value: [stage("nbProposal"), stage("nbWon")],
+      }),
+    );
+    // With no status field kept, the stage's type is read from the stage itself.
+    const noStatus = { ...deal, stages: { ...deal.stages, status: undefined } } as typeof deal;
+    expect(await counted(DEALS, "deals.deal", noStatus)).toBe(open);
+    // Both at once: an open deal, or one at a named stage.
+    const both = { ...deal, queue: { waiting: ["open", "nbWon"] } };
+    expect(await counted(DEALS, "deals.deal", both)).toBe(3);
+  });
+
+  it("counts an object with states by its state field, as before", async () => {
+    expect(await counted(SHOP, "shop.shipment")).toBe(2);
   });
 });
