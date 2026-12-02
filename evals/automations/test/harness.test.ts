@@ -1,6 +1,6 @@
-// The whole eval flow against the in-memory deployment: seed before authoring, author with the
-// reference model (or a scripted one), approve, then grade check, install, trigger, test mode and
-// summary; and each way a case can fail.
+// The whole eval flow against the in-memory deployment: seed before authoring, author through the
+// builder (its model the reference stand-in, or a scripted one), publish, then grade check,
+// install, trigger, test mode and summary; and each way a case can fail.
 import { choiceAnswer, fakeJudge, unavailableJudge } from "@composable-os/core/judge";
 import { INTENT_QUESTIONS } from "@composable-os/core/judge-authoring-intent";
 import { reply, scriptedModel, toolCall } from "@composable-os/evals-mcp/test/fakes.ts";
@@ -9,6 +9,14 @@ import { type AutomationsHarnessDeps, runEval } from "../lib/harness.ts";
 import { referenceModel } from "../lib/reference.ts";
 import { type AutomationCase, cases } from "../prompts.ts";
 import { EMAIL, expectedReport, type FakeBehaviour, fakeCrm, USER_ID } from "./fake-crm.ts";
+
+const write = (id: string, source: string) =>
+  toolCall("call_operation", {
+    name: "extension.write",
+    input: { id, files: { "index.ts": source } },
+  });
+const record = (id: string) =>
+  toolCall("call_operation", { name: "build.extension", input: { id, words: "x" } });
 
 const byId = (id: string): AutomationCase => {
   const c = cases.find((x) => x.id === id);
@@ -20,9 +28,8 @@ function setup(behaviour: FakeBehaviour = {}, model = referenceModel(cases)) {
   const crm = fakeCrm(behaviour);
   const deps: AutomationsHarnessDeps = {
     openSession: crm.openSession,
-    model,
-    modelId: "@cf/test/model",
-    maxTurns: 10,
+    build: crm.builder(model),
+    judgeModel: { client: model, id: "@cf/test/model" },
     userEmail: EMAIL,
     today: "2026-11-05",
     suffix: () => "Varodin",
@@ -34,21 +41,21 @@ function setup(behaviour: FakeBehaviour = {}, model = referenceModel(cases)) {
 }
 
 describe("runEval", () => {
-  it("passes all 10 reference answers once approved", async () => {
+  it("passes all 10 reference answers once the draft is published", async () => {
     const { crm, deps } = setup();
-    let seededBeforeApproval = 0;
+    let seededBeforePublish = 0;
     const results = await runEval(cases, deps, async (authored) => {
-      expect(authored.map((a) => a.proposal?.extensionId)).toEqual(
+      expect(authored.map((a) => a.built?.extensionId)).toEqual(
         cases.map((c) => `${c.idBase}varodin`),
       );
-      seededBeforeApproval = crm.records.length;
-      crm.approveAll();
+      seededBeforePublish = crm.records.length;
+      crm.publishAll();
     });
     expect(results.map((r) => [r.id, r.failures])).toEqual(cases.map((c) => [c.id, []]));
     expect(results.every((r) => r.passed)).toBe(true);
 
     // Every case with a seed got its record before any automation existed.
-    expect(seededBeforeApproval).toBe(cases.filter((c) => c.seed).length);
+    expect(seededBeforePublish).toBe(cases.filter((c) => c.seed).length);
     const deal = crm.records.find((r) => r.values.name === "Eval won deal varodin");
     expect(deal?.values).toMatchObject({
       owner: USER_ID,
@@ -75,7 +82,15 @@ describe("runEval", () => {
       test: { matched: true, writes: { task: 1 }, notifications: 1, waits: 0 },
       summary: byId("won-thank-you").intent,
       judge: { pass: true },
-      counts: { writes: 1, checks: 1, proposes: 1, toolCalls: 3 },
+      counts: { writes: 1, checks: 1, builds: 1, toolCalls: 3 },
+      built: { extensionId: "wonthanksvarodin", commit: "c_wonthanksvarodin" },
+      productIntent: "no findings",
+    });
+    // The grader checks the recorded commit, with the request for the product's intent check.
+    expect(crm.checks).toContainEqual({
+      id: "wonthanksvarodin",
+      commit: "c_wonthanksvarodin",
+      request: byId("won-thank-you").request,
     });
     expect(crm.disabled.size).toBe(10);
   });
@@ -83,11 +98,11 @@ describe("runEval", () => {
   // Regression: on a seeded database the first open stage by position was Renewals' "Upcoming
   // renewal", which requires an organisation, so the deal fixtures failed before the model ran.
   const dealCases = ["close-date-reminder", "big-deal-alert", "new-deal-kickoff"].map(byId);
-  const approve = (crm: ReturnType<typeof fakeCrm>) => async () => crm.approveAll();
+  const publish = (crm: ReturnType<typeof fakeCrm>) => async () => crm.publishAll();
 
   it("seeds deals in the default pipeline's first open stage on a seeded database", async () => {
     const { crm, deps } = setup();
-    const results = await runEval(dealCases, deps, approve(crm));
+    const results = await runEval(dealCases, deps, publish(crm));
     expect(results.map((r) => [r.id, r.failures])).toEqual(dealCases.map((c) => [c.id, []]));
     const deals = crm.records.filter((r) => String(r.values.name).startsWith("Eval "));
     expect(deals.map((d) => [d.values.pipeline, d.values.stage])).toEqual(
@@ -114,7 +129,7 @@ describe("runEval", () => {
         },
       ],
     });
-    const results = await runEval(dealCases, deps, approve(crm));
+    const results = await runEval(dealCases, deps, publish(crm));
     expect(results.map((r) => [r.id, r.failures])).toEqual(dealCases.map((c) => [c.id, []]));
 
     // One eval organisation, suffixed like the other fixtures, shared by the run's deals.
@@ -136,15 +151,14 @@ describe("runEval", () => {
     expect(closing?.values.expectedClose).toBe("2026-11-12");
   });
 
-  it("fails cases whose proposal was never approved", async () => {
+  it("fails cases whose draft was never published", async () => {
     const { deps } = setup();
     const [result] = await runEval([byId("weekly-digest")], deps);
     expect(result?.passed).toBe(false);
     expect(result?.failures).toEqual([
       {
         kind: "install",
-        message:
-          "no automation of weeklyvarodin was installed in time: approve the proposal (change set chs_weeklyvarodin) in the Approvals inbox",
+        message: "no automation of weeklyvarodin was installed in time: publish the draft in Build",
       },
     ]);
   });
@@ -156,7 +170,7 @@ describe("runEval", () => {
       triggerType: () => "schedule",
       summary: () => "When an organisation is created, it creates a task.",
     });
-    const [result] = await runEval([c], deps, async () => crm.approveAll());
+    const [result] = await runEval([c], deps, async () => crm.publishAll());
     expect(result?.failures.map((f) => [f.kind, f.message])).toEqual([
       ["trigger", "trigger type schedule; the request needs record"],
       ["test", "expected 1 wait(s), the test run had 0"],
@@ -169,15 +183,13 @@ describe("runEval", () => {
   it("fails a summary the judge rejects", async () => {
     const c = byId("rejected-change");
     const script = scriptedModel([
-      reply(null, [
-        toolCall("extension_write", { id: "rejectedvarodin", files: { "index.ts": "ok" } }),
-      ]),
-      reply(null, [toolCall("extension_propose", { id: "rejectedvarodin", reason: "x" })]),
+      reply(null, [write("rejectedvarodin", "ok")]),
+      reply(null, [record("rejectedvarodin")]),
       reply("Done."),
       reply('{"verdict":"fail","reason":"it notifies the owner, not the admins"}'),
     ]);
     const { crm, deps } = setup({}, script.model);
-    const [result] = await runEval([c], deps, async () => crm.approveAll());
+    const [result] = await runEval([c], deps, async () => crm.publishAll());
     expect(result?.failures).toEqual([
       { kind: "summary", message: "the judge: it notifies the owner, not the admins" },
     ]);
@@ -186,20 +198,20 @@ describe("runEval", () => {
   it("asks the judge model, and reports an unreachable judge as an error with its cause", async () => {
     const c = byId("rejected-change");
     const authoring = [
-      reply(null, [
-        toolCall("extension_write", { id: "rejectedvarodin", files: { "index.ts": "ok" } }),
-      ]),
-      reply(null, [toolCall("extension_propose", { id: "rejectedvarodin", reason: "x" })]),
+      reply(null, [write("rejectedvarodin", "ok")]),
+      reply(null, [record("rejectedvarodin")]),
       reply("Done."),
     ];
     const judged = scriptedModel([...authoring, reply('{"verdict":"pass","reason":"ok"}')]);
     const first = setup({}, judged.model);
-    const [passed] = await runEval([c], { ...first.deps, judgeModelId: "judge-model" }, async () =>
-      first.crm.approveAll(),
+    const [passed] = await runEval(
+      [c],
+      { ...first.deps, judgeModel: { client: judged.model, id: "judge-model" } },
+      async () => first.crm.publishAll(),
     );
     expect(passed?.judge).toEqual({ pass: true, reason: "ok" });
     expect(judged.requests.at(-1)?.model).toBe("judge-model");
-    expect(judged.requests.at(0)?.model).toBe("@cf/test/model");
+    expect(judged.requests.at(0)?.model).toBe("@cf/test/build");
 
     const script = scriptedModel(authoring);
     const offline = {
@@ -213,7 +225,7 @@ describe("runEval", () => {
       },
     };
     const second = setup({}, offline);
-    const [result] = await runEval([c], second.deps, async () => second.crm.approveAll());
+    const [result] = await runEval([c], second.deps, async () => second.crm.publishAll());
     expect(result?.failures).toEqual([
       {
         kind: "error",
@@ -225,30 +237,34 @@ describe("runEval", () => {
     expect(result?.test).not.toBeNull();
   });
 
-  it("fails when the model never proposes, or its working copy fails check", async () => {
+  it("fails when the builder records nothing, or its check failed", async () => {
     const c = byId("weekly-digest");
     const never = scriptedModel([reply("I would rather not.")]);
     const first = await runEval([c], setup({}, never.model).deps);
     expect(first[0]?.failures).toEqual([
-      { kind: "propose", message: "the model never called extension_propose" },
+      { kind: "build", message: "the builder never called build.extension" },
     ]);
 
     const broken = scriptedModel([
-      reply(null, [
-        toolCall("extension_write", { id: "weeklyvarodin", files: { "index.ts": "BROKEN" } }),
-      ]),
-      reply(null, [toolCall("extension_propose", { id: "weeklyvarodin" })]),
+      reply(null, [write("weeklyvarodin", "BROKEN")]),
+      reply(null, [record("weeklyvarodin")]),
       reply("It fails check."),
     ]);
     const second = await runEval([c], setup({}, broken.model).deps);
-    expect(second[0]?.failures[0]?.kind).toBe("propose");
+    expect(second[0]?.failures).toEqual([
+      {
+        kind: "build",
+        message:
+          "no build.extension came back recorded (1 attempt(s); the last came back check_failed)",
+      },
+    ]);
     expect(second[0]?.issuesSeen).toEqual([
       {
         stage: "contract",
         code: "contract",
         message: "broken",
         turn: 2,
-        tool: "extension_propose",
+        tool: "call_operation",
       },
     ]);
   });
@@ -277,7 +293,7 @@ describe("the intent grader (Jev, stage 11)", () => {
     const judge = fakeJudge(answers("other_people"));
     const { crm, deps } = setup({ spec: () => spec, summary: () => c.intent });
     const [result] = await runEval([c], { ...deps, intentJudge: judge }, async () =>
-      crm.approveAll(),
+      crm.publishAll(),
     );
     expect(judge.calls).toHaveLength(1);
     expect(judge.calls[0]?.placement).toBe("eval.automations");
@@ -288,22 +304,31 @@ describe("the intent grader (Jev, stage 11)", () => {
       },
     ]);
     expect(result?.intent).toMatchObject({ status: "answered", pass: false });
-    expect(result?.productIntent).toMatch(/not run/);
+    expect(result?.productIntent).toBe("no findings");
   });
 
   it("passes what was asked, and a grader with no answer is could-not-be-checked, never a pass", async () => {
-    const { crm, deps } = setup({ spec: () => spec, summary: () => c.intent });
+    const { crm, deps } = setup({
+      spec: () => spec,
+      summary: () => c.intent,
+      intentIssues: () => [
+        { stage: "intent", code: "intent/recipients", message: "It notifies someone else." },
+      ],
+    });
     const [passed] = await runEval(
       [c],
       { ...deps, intentJudge: fakeJudge(answers("as_asked")) },
-      async () => crm.approveAll(),
+      async () => crm.publishAll(),
     );
     expect(passed?.failures).toEqual([]);
+    // The product's own check (warnings in extension_check) is reported beside, not graded.
+    expect(passed?.productIntent).toBe("intent/recipients: It notifies someone else.");
+    expect(passed?.check?.issues).toEqual([]);
     const again = setup({ spec: () => spec, summary: () => c.intent });
     const [unchecked] = await runEval(
       [c],
       { ...again.deps, intentJudge: unavailableJudge("unreachable") },
-      async () => again.crm.approveAll(),
+      async () => again.crm.publishAll(),
     );
     expect(unchecked?.passed).toBe(false);
     expect(unchecked?.failures).toEqual([

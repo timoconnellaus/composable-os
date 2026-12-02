@@ -142,9 +142,17 @@ export interface ExportOptions {
   /**
    * What holds the database still: `clientDbHold(namespace, client)` for a client's database, or
    * `"caller-paused"` when the caller guarantees nothing writes (a single-client deployment's
-   * D1, paused by the operator's command, which this code cannot hold itself).
+   * D1, paused by the operator's command, which this code cannot hold itself). `"unheld"` when
+   * nothing holds it and the caller accepts that the export may fail its checks and be taken
+   * again: only a single-client deployment's preview copy (stage 87 step 2, ADR 1091), whose D1
+   * the host cannot hold and whose live writes must not stop.
    */
-  hold: ExportHold | "caller-paused";
+  hold: ExportHold | "caller-paused" | "unheld";
+}
+
+/** The hold an export takes itself, or null when the caller holds the database (or nothing does). */
+function ownHold(options: ExportOptions): ExportHold | null {
+  return options.hold === "caller-paused" || options.hold === "unheld" ? null : options.hold;
 }
 
 /** Refused: the export cannot be taken, or an import cannot be applied, and why. */
@@ -574,8 +582,8 @@ export async function exportPart(
   options: ExportOptions,
 ): Promise<{ part: ExportPart; next: ExportCursor | null }> {
   const maxBytes = options.maxBytes ?? DEFAULT_PART_BYTES;
-  const hold = options.hold === "caller-paused" ? null : options.hold;
-  if (!hold && options.hold !== "caller-paused") {
+  const hold = ownHold(options);
+  if (!hold && options.hold !== "caller-paused" && options.hold !== "unheld") {
     throw new SqlExportError('an export needs a hold: clientDbHold(...) or "caller-paused"');
   }
   let at: ExportCursor;
@@ -829,8 +837,9 @@ export async function* exportDatabase(
       yield part;
     } while (cursor);
   } finally {
-    if (!done && cursor?.hold && options.hold !== "caller-paused") {
-      await options.hold.end(cursor.hold).catch(() => {});
+    const hold = ownHold(options);
+    if (!done && cursor?.hold && hold) {
+      await hold.end(cursor.hold).catch(() => {});
     }
   }
 }

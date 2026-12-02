@@ -63,3 +63,8 @@ items. People also edit what they install, and a later update must not wipe thei
   it as a subset.
 - **An unreviewed open marketplace.** Rejected: plugins carry code and routines that act on
   customer data.
+
+> Withdrawn 2026-12-02 ([ADR 1090](1090-the-builder.md), stage 87 step 10): the builder is where
+> a business's app is customised, so plugins are not built. What was built (the `agent-plugins`
+> package and the Assistant's install and update cards) is removed. Saved code and A2UI producers
+> ship only in packs.

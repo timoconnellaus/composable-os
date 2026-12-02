@@ -30,7 +30,6 @@ import { MODULE_STATE } from "./module-state.mjs";
 const BUNDLED_PACKAGES = [
   "agent-a2ui",
   "agent-core",
-  "agent-plugins",
   "agent-voice",
   "auth",
   "calendar-file",

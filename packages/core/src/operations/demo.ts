@@ -23,9 +23,11 @@ import {
   type DemoDataset,
   type DemoStep,
   demoDataset,
+  FAIL_CHARGE_STEP,
   isFind,
   isMe,
   isRef,
+  PAYMENTS_STEP,
 } from "@composable-os/demo-data";
 import { z } from "zod";
 import { onTestEnvironment } from "../carried-clock.ts";
@@ -33,10 +35,12 @@ import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
+  OperationError,
   PendingApprovalError,
   ValidationError,
 } from "../errors.ts";
 import { defineOperation, type HandlerContext, type NestedInvocation } from "../operation.ts";
+import { paymentsTarget, payPretendCheckout, stepPretendSubscription } from "../orders/gateway.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { localDay } from "../time/local.ts";
 import { SYSTEM_USER } from "../users.ts";
@@ -54,6 +58,15 @@ const datasetKey = z
   .describe("The dataset (`gym`)");
 
 class MissingRef extends Error {}
+
+/**
+ * A step that waits on something arriving in its own time (a provider's events, delivered by the
+ * host after the call that paid): this call ends here, and the next takes the step again.
+ */
+class NotYet extends Error {}
+
+/** How long a step may wait for what it needs before it is passed over. */
+const WAIT_MS = 120_000;
 
 type Made = Map<string, { object: string; id: string }>;
 
@@ -124,7 +137,8 @@ async function resolve(
     )) as { items: { id: string }[] };
     const id = page.items[0]?.id;
     if (!id) throw new MissingRef(key);
-    await track(ctx, dataset, made, key, object, id);
+    // A record the demo only uses (a seeded delivery option) is kept, never removed by Clear.
+    await track(ctx, dataset, made, key, value.$find.kept ? "kept" : object, id);
     return id;
   }
   if (Array.isArray(value)) {
@@ -148,6 +162,10 @@ async function runStep(
   step: DemoStep,
 ): Promise<void> {
   if (made.has(step.key)) return;
+  // A paid part, when the demo's payments are not the pretend provider: skipped (said in the
+  // result), never paid for real.
+  if (step.paid && !made.has(PRETEND_READY)) return;
+  if (step.op === PAYMENTS_STEP) return readyPayments(ctx, dataset, made);
   let input: unknown;
   try {
     input = await resolve(ctx, dataset, made, step.input);
@@ -156,6 +174,7 @@ async function runStep(
     if (error instanceof MissingRef && step.tolerate) return;
     throw error;
   }
+  if (step.op === FAIL_CHARGE_STEP) return failCharge(ctx, input as { subscriptionId: string });
   const at = step.at;
   const nested: NestedInvocation =
     step.actor === "host"
@@ -183,6 +202,14 @@ async function runStep(
   if (typeof out?.result === "string" && out.result !== "booked" && out.result !== "waiting") {
     if (step.tolerate?.includes(out.result)) return;
   }
+  // Paid through the pretend provider, as its page's Pay does: its verified events then make
+  // what a payment makes (the membership, the shipment, the tickets).
+  if (step.pay && typeof out.url === "string") {
+    const ref = /\/fake\/pay\/([^/?#]+)/.exec(out.url)?.[1];
+    if (!ref || !(await payPretendCheckout(ctx.integrations, await paymentsTarget(ctx.db), ref))) {
+      throw new ValidationError("The pretend payment provider did not take the payment");
+    }
+  }
   if (step.op === "record.import") {
     const results = (out.results ?? []) as {
       key: string;
@@ -204,6 +231,111 @@ async function runStep(
   if (typeof id === "string") await track(ctx, dataset, made, step.key, step.makes.object, id);
 }
 
+/** Marks the demo keeps (never records): its payments are the pretend provider, or skipped. */
+const PRETEND_READY = "payments:pretend";
+const PAYMENTS_SKIPPED = "payments:skipped";
+
+/** Where a buyer would come back to (the dataset's): its origin is the return site the demo sets. */
+const DEMO_RETURN_ORIGIN = "https://demo.example.com";
+
+/**
+ * Readies the demo's payments (issue #610). A real provider connected: the paid parts are skipped.
+ * The pretend provider connected already: used as it is. None: the demo connects the pretend
+ * provider, on a host that runs it (never live), and sets the order settings a sale needs (the
+ * currency, a return site) when unset; each is kept, so Clear undoes exactly what it did.
+ */
+async function readyPayments(ctx: HandlerContext, dataset: string, made: Made): Promise<void> {
+  const nested = { actor: ctx.actor, user: ctx.user, origin: ctx.origin };
+  const invoke = <T>(op: string, input: unknown) =>
+    ctx.pipeline.invoke(op, input, nested) as Promise<T>;
+  const existing = await paymentsTarget(ctx.db).catch(() => null);
+  if (existing && existing.provider !== "fake") {
+    await track(ctx, dataset, made, PAYMENTS_SKIPPED, "marker", existing.provider);
+    return;
+  }
+  if (!existing) {
+    try {
+      await invoke("integration.setVendor", { vendor: "payments", enabled: true });
+      const created = await invoke<{ connection: { id: string } }>("connection.create", {
+        vendor: "payments",
+        scope: "org",
+        title: "Pretend payments (demo)",
+      });
+      await track(ctx, dataset, made, "payments:connection", "connection", created.connection.id);
+      await invoke("connection.bindResource", {
+        id: created.connection.id,
+        url: "payments://merchant/fake",
+      });
+    } catch {
+      // The pretend provider is not run here: the paid parts are skipped.
+      await track(ctx, dataset, made, PAYMENTS_SKIPPED, "marker", "unavailable");
+      return;
+    }
+  }
+  const settings = await invoke<{ currency: string | null; returnOrigins: string[] }>(
+    "order.settings.get",
+    {},
+  );
+  const job = await ctx.db
+    .selectFrom("core_demo_job")
+    .select("currency")
+    .where("dataset", "=", dataset)
+    .executeTakeFirst();
+  if (!settings.currency) {
+    await invoke("order.settings.update", { currency: job?.currency ?? "AUD" });
+    await track(ctx, dataset, made, "payments:currency", "orderSetting", "currency");
+  }
+  if (!settings.returnOrigins.length) {
+    await invoke("order.settings.update", { returnOrigins: [DEMO_RETURN_ORIGIN] });
+    await track(ctx, dataset, made, "payments:returnOrigins", "orderSetting", "returnOrigins");
+  }
+  await track(ctx, dataset, made, PRETEND_READY, "marker", "fake");
+}
+
+/** How long (ms) a step has waited for what it needs, from the first call it waited on. */
+async function waited(ctx: HandlerContext, dataset: string, key: string): Promise<number> {
+  const mark = `wait:${key}`;
+  await ctx.db
+    .insertInto("core_demo_records")
+    .values({
+      dataset,
+      step_key: mark,
+      object_type: "marker",
+      record_id: new Date().toISOString(),
+      position: 0,
+      created_at: ctx.now,
+    })
+    .onConflict((oc) => oc.doNothing())
+    .execute();
+  const row = await ctx.db
+    .selectFrom("core_demo_records")
+    .select("record_id")
+    .where("dataset", "=", dataset)
+    .where("step_key", "=", mark)
+    .executeTakeFirst();
+  return Date.now() - Date.parse(row?.record_id ?? new Date().toISOString());
+}
+
+/**
+ * Has the pretend provider fail a subscription's next charge: a payment that failed. The
+ * subscription exists once the provider's events for its payment have arrived: until then, the
+ * step waits.
+ */
+async function failCharge(ctx: HandlerContext, input: { subscriptionId: string }): Promise<void> {
+  const row = await ctx.db
+    .selectFrom("core_subscription")
+    .select("provider_ref")
+    .where("id", "=", input.subscriptionId)
+    .executeTakeFirst();
+  if (!row?.provider_ref) throw new NotYet();
+  await stepPretendSubscription(
+    ctx.integrations,
+    await paymentsTarget(ctx.db),
+    row.provider_ref,
+    "fail",
+  );
+}
+
 const jobOut = z.object({
   dataset: z.string(),
   label: z.string(),
@@ -218,7 +350,20 @@ const jobOut = z.object({
   error: z.string().nullable(),
   /** Once loaded: what the dataset leaves empty and why, in the admin's words. */
   gaps: z.array(z.string()),
+  /** A step waits for something arriving in its own time (a payment's events): call again shortly. */
+  waiting: z.boolean().default(false),
 });
+
+/** Whether a dataset's paid parts were skipped (a real payment provider is connected). */
+async function skipped(ctx: HandlerContext, key: string): Promise<boolean> {
+  const row = await ctx.db
+    .selectFrom("core_demo_records")
+    .select("step_key")
+    .where("dataset", "=", key)
+    .where("step_key", "=", PAYMENTS_SKIPPED)
+    .executeTakeFirst();
+  return Boolean(row);
+}
 
 async function jobState(ctx: HandlerContext, key: string): Promise<z.infer<typeof jobOut>> {
   const dataset = demoDataset(key);
@@ -240,7 +385,13 @@ async function jobState(ctx: HandlerContext, key: string): Promise<z.infer<typeo
     total: job?.total ?? 0,
     records: Number(count?.n ?? 0),
     error: job?.error ?? null,
-    gaps: job?.finished_at ? dataset.gaps : [],
+    waiting: false,
+    gaps: job?.finished_at
+      ? [
+          ...((await skipped(ctx, key)) && dataset.paidGap ? [dataset.paidGap] : []),
+          ...dataset.gaps,
+        ]
+      : [],
   };
 }
 
@@ -269,7 +420,9 @@ export const demoStatus = defineOperation({
     "The demo datasets this host can load (the demo gym) and how far each has got: none, " +
     "loading (steps done of the total) or loaded, with how many records it made. Also whether " +
     "this client may load one: never on a live client, and only with confirm on a client that " +
-    "already holds more than a handful of people. Read-only.",
+    "already holds more than a handful of people, and whether a load's paid parts go through a " +
+    "pretend payment provider (connected by the demo when none is) or are skipped (a real one " +
+    "is connected). Read-only.",
   input: z.object({}),
   output: z.object({
     datasets: z.array(jobOut),
@@ -278,6 +431,11 @@ export const demoStatus = defineOperation({
     /** People on the client that no demo made: more than DEMO_BUSY_PEOPLE asks for confirm. */
     people: z.number().int(),
     busyAt: z.number().int(),
+    /**
+     * The payments a load meets: none (it connects a pretend provider and pays through it), the
+     * pretend provider already, or a real one (its paid parts are skipped).
+     */
+    payments: z.enum(["none", "pretend", "real"]),
   }),
   permission: "settings:manage",
   risk: "read",
@@ -289,6 +447,11 @@ export const demoStatus = defineOperation({
       refused: !onTestEnvironment() ? ("live" as const) : null,
       people: await othersPeople(ctx),
       busyAt: DEMO_BUSY_PEOPLE,
+      payments: await paymentsTarget(ctx.db)
+        .catch(() => null)
+        .then((t): "none" | "pretend" | "real" =>
+          !t ? "none" : t.provider === "fake" ? "pretend" : "real",
+        ),
     };
   },
 });
@@ -357,13 +520,21 @@ export const demoStep = defineOperation({
     const until = Date.now() + STEP_BUDGET_MS;
     let cursor = job.cursor;
     let error: string | null = null;
+    let waiting = false;
     for (let n = 0; cursor < steps.length && n < STEP_MAX && Date.now() < until; n++) {
       const step = steps[cursor] as DemoStep;
       try {
         await runStep(ctx, dataset.key, made, step);
       } catch (e) {
-        error = `${step.key}: ${e instanceof Error ? e.message : String(e)}`;
-        break;
+        if (e instanceof NotYet && (await waited(ctx, dataset.key, step.key)) < WAIT_MS) {
+          waiting = true;
+          break;
+        }
+        if (!(e instanceof NotYet)) {
+          error = `${step.key}: ${e instanceof Error ? e.message : String(e)}`;
+          break;
+        }
+        // Waited long enough: passed over, as a tolerated refusal is.
       }
       cursor += 1;
       await ctx.db
@@ -377,7 +548,7 @@ export const demoStep = defineOperation({
       .set({ error, finished_at: cursor >= steps.length ? ctx.now : null })
       .where("dataset", "=", dataset.key)
       .execute();
-    return jobState(ctx, dataset.key);
+    return { ...(await jobState(ctx, dataset.key)), waiting };
   },
 });
 
@@ -412,6 +583,26 @@ async function removeOne(
         nested,
       );
     }
+  }
+  if (object === "subscription") {
+    // Ended now, as staff end one: nothing more is charged.
+    await ctx.pipeline.invoke(
+      "subscription.cancel",
+      { id, now: true, reason: "Demo data cleared" },
+      nested,
+    );
+    return;
+  }
+  if (object === "connection") {
+    await ctx.pipeline.invoke("connection.disconnect", { id }, nested);
+    return;
+  }
+  if (object === "orderSetting") {
+    // Only the return site can be unset (a currency stays with its orders, KEPT).
+    if (id === "returnOrigins") {
+      await ctx.pipeline.invoke("order.settings.update", { returnOrigins: [] }, nested);
+    }
+    return;
   }
   if (object === "person") await ctx.pipeline.invoke("person.erase", { id }, nested);
   else if (object === "organisation")
@@ -451,7 +642,11 @@ export const demoClear = defineOperation({
     "Remove a demo dataset: every record it made (and nothing else), newest first, through the " +
     "host's own deletes, a part at a time; call again until it says none. Human admins only.",
   input: z.object({ dataset: datasetKey }),
-  output: jobOut.extend({ failed: z.array(z.string()) }),
+  output: jobOut.extend({
+    failed: z.array(z.string()),
+    /** What Clear leaves, and why, in words the admin reads: paid orders stay in the books. */
+    kept: z.array(z.string()),
+  }),
   permission: "settings:manage",
   risk: "destructive",
   actors: ["human"],
@@ -459,27 +654,71 @@ export const demoClear = defineOperation({
   async handler(input, ctx) {
     const dataset = demoDataset(input.dataset);
     if (!dataset) throw new NotFoundError("demo dataset", input.dataset);
-    // Its people first: erasing a person takes what is theirs with them (their bookings, passes,
+    // The subscriptions it started are ended first, while their payers are there to end them for.
+    // Then its people: erasing a person takes what is theirs with them (their bookings, passes,
     // logged sets), which the host keeps as history and would not let go one by one. Then the
     // rest, newest first, so nothing is removed before what points at it.
     const rows = await ctx.db
       .selectFrom("core_demo_records")
       .selectAll()
       .where("dataset", "=", dataset.key)
-      .orderBy((eb) => eb.case().when("object_type", "=", "person").then(0).else(1).end())
+      .orderBy((eb) =>
+        eb
+          .case()
+          .when("object_type", "=", "subscription")
+          .then(0)
+          .when("object_type", "=", "person")
+          .then(1)
+          .else(2)
+          .end(),
+      )
       .orderBy("position", "desc")
       .limit(STEP_MAX)
       .execute();
     const until = Date.now() + STEP_BUDGET_MS;
     const failed: string[] = [];
+    const kept = new Set<string>();
+    let waiting = false;
     for (const row of rows) {
       if (Date.now() > until) break;
-      const live = await stillThere(ctx, row.object_type, row.record_id);
+      // The pretend provider's connection goes once the subscriptions it ended have ended here:
+      // disconnecting drops the provider's events still on their way. Waited for, not forever.
+      if (
+        row.object_type === "connection" &&
+        (await subscriptionsEnding(ctx)) &&
+        (await waited(ctx, dataset.key, "clear:connection")) < WAIT_MS
+      ) {
+        waiting = true;
+        continue;
+      }
+      // The wait's own mark stays while it waits.
+      if (waiting && row.step_key.startsWith("wait:")) continue;
+      // A mark, a record only used: nothing to remove. What stays is said once, below.
+      const leave = row.object_type === "marker" || row.object_type === "kept";
+      const keep =
+        KEPT[row.object_type] ??
+        (row.object_type === "orderSetting"
+          ? (KEPT[`orderSetting:${row.record_id}`] ?? null)
+          : null);
+      if (keep) kept.add(keep);
+      const live = !leave && !keep && (await stillThere(ctx, row.object_type, row.record_id));
+      if (row.object_type === "subscription" && (await endsAtPeriodEnd(ctx, row.record_id))) {
+        kept.add(ENDING);
+      }
       if (live) {
         try {
           await removeOne(ctx, dataset, row.object_type, row.record_id);
         } catch (e) {
-          failed.push(`${row.step_key}: ${e instanceof Error ? e.message : String(e)}`);
+          // A record paid orders hold places on (an event whose tickets were sold) stays with
+          // them, as the orders do: the host's own rule, said once.
+          if (
+            e instanceof OperationError &&
+            (e.details as { rule?: unknown })?.rule === "capacity"
+          ) {
+            kept.add(HELD_BY_ORDERS);
+          } else {
+            failed.push(`${row.step_key}: ${e instanceof Error ? e.message : String(e)}`);
+          }
         }
       }
       // Its import key goes with it, so a later load makes it again.
@@ -503,14 +742,65 @@ export const demoClear = defineOperation({
     if (!left) {
       await ctx.db.deleteFrom("core_demo_job").where("dataset", "=", dataset.key).execute();
     }
-    return { ...(await jobState(ctx, dataset.key)), failed };
+    return { ...(await jobState(ctx, dataset.key)), waiting, failed, kept: [...kept] };
   },
 });
+
+/**
+ * What Clear leaves where it is, and why, by kind: paid orders and their payments are the books,
+ * and the currency they are in stays with them. Its rows go from the demo's list.
+ */
+const KEPT: Readonly<Record<string, string>> = {
+  order:
+    "Orders paid through the pretend provider stay in Payments → Orders, as every paid order does: they are the books.",
+  "orderSetting:currency":
+    "The order currency the demo set stays: the orders it paid for are in it.",
+};
+
+/** What Clear says of a recurring payment already set to end (its payer's erasure ends it so). */
+const ENDING =
+  "A few recurring payments stay in Payments until their current period ends: nothing more is charged.";
+
+/** Whether a pretend provider's subscription still charges here (its ending not yet heard of). */
+async function subscriptionsEnding(ctx: HandlerContext): Promise<boolean> {
+  const row = await ctx.db
+    .selectFrom("core_subscription")
+    .select("id")
+    .where("provider", "=", "fake")
+    .where("state", "in", ["active", "trialing", "past_due"])
+    .where("cancel_at_period_end", "=", 0)
+    .limit(1)
+    .executeTakeFirst();
+  return Boolean(row);
+}
+
+/** Whether a subscription is set to end when its period does, and charges nothing more. */
+async function endsAtPeriodEnd(ctx: HandlerContext, id: string): Promise<boolean> {
+  const row = await ctx.db
+    .selectFrom("core_subscription")
+    .select(["state", "cancel_at_period_end"])
+    .where("id", "=", id)
+    .executeTakeFirst();
+  return Boolean(row && row.state !== "ended" && row.cancel_at_period_end);
+}
+
+/** What Clear says of a record paid orders hold places on. */
+const HELD_BY_ORDERS =
+  "An event whose tickets were sold stays, with its ticket types and tickets: they belong to the paid orders.";
 
 /** Whether a record is still there to remove (a person erased with another, a deleted record). */
 async function stillThere(ctx: HandlerContext, object: string, id: string): Promise<boolean> {
   // A waiting change and a checklist: their removal says itself whether there was anything.
-  if (object === "approval" || object === "checklist") return true;
+  if (["approval", "checklist", "connection", "orderSetting"].includes(object)) return true;
+  if (object === "subscription") {
+    // Gone with its payer's erasure, ended, or set to end with its period: nothing to end.
+    const row = await ctx.db
+      .selectFrom("core_subscription")
+      .select(["state", "cancel_at_period_end"])
+      .where("id", "=", id)
+      .executeTakeFirst();
+    return Boolean(row) && row?.state !== "ended" && !row?.cancel_at_period_end;
+  }
   const table =
     object === "person"
       ? "core_person"

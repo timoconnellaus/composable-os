@@ -12,7 +12,15 @@ import {
   setDeployedProduct,
   setDeployedTestEnvironment,
 } from "@composable-os/core";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { type ClientDb, type ClientDbSnapshot, clientDatabase } from "@composable-os/db/client-db";
+import {
+  copyObjectName,
+  fillCopy,
+  fillCopyFromSnapshot,
+  type SnapshotSource,
+} from "@composable-os/db/client-draft";
+import { clientDbHold } from "@composable-os/db/sql-export";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { createAdmin, db, host, install, source } from "./helpers.ts";
@@ -78,6 +86,8 @@ async function loadAll(): Promise<Job> {
     const job = await run<Job>("demo.step", { dataset: "gym" });
     if (job.error) throw new Error(`demo stopped at ${job.done}/${job.total}: ${job.error}`);
     if (job.state === "loaded") return job;
+    if ((job as Job & { waiting?: boolean }).waiting)
+      await new Promise((r) => setTimeout(r, 1_000));
   }
   throw new Error("demo never finished");
 }
@@ -170,15 +180,16 @@ async function emptyParts(): Promise<string[]> {
   return empty;
 }
 
-/** The tabs the demo leaves empty, as its result says (the paid parts and the inbox). */
+/**
+ * The tabs the demo leaves empty, as its result says: what comes from email the business
+ * receives, and Online's course plans (stage 86: a sold object's list in its slice; the demo
+ * sells none). Its paid parts (memberships, orders, tickets, shipments, recurring payments) are
+ * paid through the pretend provider, which this client gets when it has no payments connection.
+ */
 const EMPTY_BY_DESIGN = [
   "people / To review / suggestedContacts",
-  "orders / To send / shop.shipment@toPack",
-  // Online's course plans (stage 86: a sold object's list in its slice): the demo sells none.
   "courses / Course plans / courses.plan",
   "inbox / Inbox / inbox",
-  "payments / Orders / orders",
-  "payments / Recurring payments / subscriptions",
 ];
 
 const count = async (sql: string) =>
@@ -189,6 +200,22 @@ describe("the demo gym", () => {
 
   it("loads through the host's operations, a part at a time, with eight weeks of history", async () => {
     loaded = await loadAll();
+    // The pretend provider's events arrive in their own time, as a real provider's do: the
+    // memberships, shipments and tickets they make follow the load.
+    await vi.waitFor(
+      async () =>
+        expect(
+          await count("SELECT count(*) AS n FROM x_memberships_membership WHERE status = 'active'"),
+        ).toBeGreaterThan(50),
+      { timeout: 120_000, interval: 1_000 },
+    );
+    await vi.waitFor(
+      async () =>
+        expect(
+          await count("SELECT count(*) AS n FROM core_subscription WHERE state = 'past_due'"),
+        ).toBeGreaterThan(0),
+      { timeout: 120_000, interval: 1_000 },
+    );
     expect(loaded.done).toBe(loaded.total);
     expect(loaded.records).toBeGreaterThan(1000);
     // History happened on its days, through Bookings' own tools: attended, no-shows, a waitlist.
@@ -217,11 +244,72 @@ describe("the demo gym", () => {
     );
   }, 1_800_000);
 
-  it("leaves something in every place and tab of the gym's menu, but the paid parts and the inbox", async () => {
+  it("leaves something in every place and tab of the gym's menu, but the inbox, paid parts included", async () => {
     expect((await emptyParts()).sort()).toEqual([...EMPTY_BY_DESIGN].sort());
+    // Paid through the pretend provider: memberships granted by its events, a few failing.
+    expect(
+      await count("SELECT count(*) AS n FROM x_memberships_membership WHERE status = 'active'"),
+    ).toBeGreaterThan(50);
+    expect(
+      await count("SELECT count(*) AS n FROM core_subscription WHERE state = 'past_due'"),
+    ).toBeGreaterThan(0);
+    expect(await count("SELECT count(*) AS n FROM x_ticketing_ticket")).toBeGreaterThan(0);
+    expect(
+      await count("SELECT count(*) AS n FROM x_shop_shipment WHERE state = 'to_pack'"),
+    ).toBeGreaterThan(0);
+    // Its result says what stays empty, and nothing about payments (none were skipped).
     const status = await run<{ datasets: { gaps: string[] }[] }>("demo.status", {});
-    expect(status.datasets[0]?.gaps.join(" ")).toContain("Memberships");
+    expect(status.datasets[0]?.gaps.join(" ")).toContain("Inbox");
+    expect(status.datasets[0]?.gaps.join(" ")).not.toContain("Memberships");
   }, 300_000);
+
+  // Stage 87 step 2 (ADR 1091): the builder's preview copy of the demo gym, and how long it holds
+  // live writes. On D1 (the suite's default) the copy is unheld and the time is the export and
+  // import's; with COS_TEST_DB=client-db it is a ClientDb copied under the live database's hold.
+  it("is copied whole for the builder's preview, and says how long live was held", async () => {
+    const bindings = env as unknown as {
+      DB: D1Database;
+      DRAFT_DB: D1Database;
+      CLIENT_DB?: DurableObjectNamespace<ClientDb>;
+    };
+    // CLIENT_DB is bound only when the suite runs on a client's database (COS_TEST_DB=client-db),
+    // whose `env.DB` is the client `test-client` (packages/db testing/use-client-db.ts).
+    const ns = bindings.CLIENT_DB;
+    const held = Boolean(ns);
+    const TEST_CLIENT = "test-client";
+    const copy = ns ? clientDatabase(ns, copyObjectName(TEST_CLIENT)) : bindings.DRAFT_DB;
+    // Before: ADR 0614's export under live's hold (or unheld on D1). After, on a client's
+    // database: the in-object snapshot cos-client-db takes first.
+    const exported = await fillCopy(bindings.DB, copy, {
+      hold: ns ? clientDbHold(ns, TEST_CLIENT) : "unheld",
+    });
+    const stub = ns?.get(ns.idFromName(TEST_CLIENT));
+    const snapped = stub
+      ? await fillCopyFromSnapshot(copy, {
+          snapshot: () => stub.snapshot() as Promise<ClientDbSnapshot>,
+          snapshotPart: (id, index) =>
+            stub.snapshotPart(id, index) as ReturnType<SnapshotSource["snapshotPart"]>,
+        })
+      : null;
+    const filled = snapped ?? exported;
+    const bytes = ns
+      ? await ns.get(ns.idFromName(TEST_CLIENT)).size()
+      : ((await bindings.DB.prepare("SELECT 1").run()).meta.size_after ?? 0);
+    console.log(
+      `demo gym preview copy: ${held ? "ClientDb, held" : "D1, unheld"}; ${(bytes / 1_048_576).toFixed(1)} MB; ` +
+        `${filled.parts} part(s); export: live held ${exported.heldMs} ms, fill ${exported.tookMs} ms` +
+        (snapped ? `; snapshot: live waited ${snapped.heldMs} ms, fill ${snapped.tookMs} ms` : ""),
+    );
+    for (const table of ["core_person", "core_audit", "x_bookings_booking"]) {
+      const live = await count(`SELECT count(*) AS n FROM ${table}`);
+      const copied = await copy
+        .prepare(`SELECT count(*) AS n FROM ${table}`)
+        .first<{ n: number }>();
+      expect(copied?.n, table).toBe(live);
+    }
+    if (held) expect(filled.heldMs).toBeGreaterThan(0);
+    else expect(filled.heldMs).toBe(0);
+  }, 600_000);
 
   it("changes nothing when loaded again", async () => {
     const people = await count("SELECT count(*) AS n FROM core_person WHERE deleted_at IS NULL");
@@ -237,12 +325,42 @@ describe("the demo gym", () => {
       givenName: "Not",
       familyName: "Demo",
     });
+    const paidOrders = await count("SELECT count(*) AS n FROM core_order WHERE state = 'paid'");
+    expect(paidOrders).toBeGreaterThan(0);
+    const kept = new Set<string>();
     for (let i = 0; i < 200; i++) {
-      const job = await run<{ state: string; failed: string[] }>("demo.clear", { dataset: "gym" });
-      if (job.failed.length) console.log("DEMO-FAILED", JSON.stringify(job.failed.slice(0, 60)));
+      const job = await run<{ state: string; waiting: boolean; failed: string[]; kept: string[] }>(
+        "demo.clear",
+        { dataset: "gym" },
+      );
       expect(job.failed).toEqual([]);
+      for (const k of job.kept) kept.add(k);
       if (job.state === "none") break;
+      if (job.waiting) await new Promise((r) => setTimeout(r, 1_000));
     }
+    // Paid orders stay in the books, and Clear says so; the subscriptions it started are ended,
+    // and the pretend provider's connection it made is gone.
+    expect([...kept].join(" ")).toContain("Orders paid through the pretend provider stay");
+    expect([...kept].join(" ")).toContain("An event whose tickets were sold stays");
+    // A subscription set to end with its period charges nothing more, and Clear says so.
+    expect(await count("SELECT count(*) AS n FROM core_order WHERE state = 'paid'")).toBe(
+      paidOrders,
+    );
+    // Ending one goes through the provider, whose event arrives in its own time.
+    await vi.waitFor(
+      async () =>
+        expect(
+          await count(
+            "SELECT count(*) AS n FROM core_subscription WHERE state IN ('active', 'trialing', 'past_due') AND cancel_at_period_end = 0",
+          ),
+        ).toBe(0),
+      { timeout: 120_000, interval: 1_000 },
+    );
+    expect(
+      await count(
+        "SELECT count(*) AS n FROM core_integration_connection WHERE vendor = 'payments' AND status = 'active'",
+      ),
+    ).toBe(0);
     expect(await count("SELECT count(*) AS n FROM core_demo_records")).toBe(0);
     expect(
       await count(

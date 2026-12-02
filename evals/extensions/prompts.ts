@@ -38,11 +38,14 @@ export function extensionIdFor(prompt: AuthoringPrompt, slug: string): string {
   return `${prompt.idBase}${slug.toLowerCase().replace(/[^a-z0-9]/g, "")}`.slice(0, 30);
 }
 
-/** The user message: the request, plus the id to use and that it should end up proposed. */
+/**
+ * The message to the builder: the business's request, plus the id to use (so runs never collide
+ * in the workspace) and that it should end up in the draft.
+ */
 export function promptText(prompt: AuthoringPrompt, extensionId: string): string {
   return (
-    `${prompt.request}\n\nDo it with a CRM extension whose id is \`${extensionId}\`. ` +
-    "Make sure it passes check, then propose it for approval."
+    `${prompt.request}\n\nMake it an extension of our own whose id is \`${extensionId}\`, and ` +
+    "put it in the draft once it passes its check."
   );
 }
 

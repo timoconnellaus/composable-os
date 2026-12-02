@@ -24,8 +24,6 @@ import {
   deployWorkers,
   type Log,
   type MigrationRunner,
-  neededResources,
-  provisionResources,
   writeDeploymentState,
 } from "./deploy.ts";
 import {
@@ -34,6 +32,7 @@ import {
   retireGatewayToken,
   suppliedGatewayToken,
 } from "./gateway.ts";
+import { provisionDeployment } from "./provision.ts";
 
 /** Pauses and resumes automations around an update. */
 export interface AutomationControl {
@@ -184,23 +183,15 @@ export async function runUpdate(input: UpdateInput): Promise<UpdateOutcome> {
     phase = "migrated";
 
     await step("switch");
-    // Resources the new release adds (a queue, an index) are created before its Workers bind
-    // them; existing ones are found by name.
-    const resources = {
-      ...state.resources,
-      ...(await provisionResources(
-        api,
-        state.accountId,
-        neededResources(target.manifest, state.gatekeepers, state).filter(
-          (r) => r.placeholder && !(r.placeholder.slice(1) in state.resources),
-        ),
-        log,
-        state.resourceNames,
-        // Only resources the new release adds are created here, with the install's hint (ADR
-        // 0580); nothing that exists is sent a hint or moved.
-        { locationHint: state.locationHint },
-      )),
-    };
+    // Resources the new release adds (a queue, an index, a database) are created before its
+    // Workers bind them, as an install makes them and named as the deployment's others are; only
+    // what the state does not record is looked for, so nothing that exists is sent a hint (ADR
+    // 0580), moved or made again.
+    const provisioned = await provisionDeployment(api, target.manifest, state, {
+      log,
+      only: "missing",
+    });
+    const resources = provisioned.resources;
     // AI Gateway (with AI on): created or checked, so an upgrade adds what an install would.
     const gateway = await provisionAiGateway({
       api,
@@ -212,6 +203,7 @@ export async function runUpdate(input: UpdateInput): Promise<UpdateOutcome> {
     const switched: DeploymentState = {
       ...state,
       resources,
+      ...(provisioned.resourceNames ? { resourceNames: provisioned.resourceNames } : {}),
       vars: gateway.vars,
       ...gateway.state,
     };
@@ -312,37 +304,54 @@ export async function runRollback(input: {
   return { version: input.previous.manifest.version, restoredBookmark: input.bookmark };
 }
 
-/** Default smoke check: /api/health answers ok, at the expected version, schema up to date. */
+/**
+ * Default smoke check: /api/health answers ok, at the expected version, schema up to date.
+ *
+ * `settle`: how many good answers in a row it takes (default 1). A Worker's workers.dev address,
+ * just turned on, is not served everywhere at once: for a while some requests get Cloudflare's own
+ * "Page not found" while others reach the Worker. An install waits until it is answered steadily,
+ * so the address it prints works when it says Done (and the install test's first sign-in, which
+ * met that 404 on its first real run, beta.23).
+ */
 export async function healthSmoke(
   hostname: string,
   version: string,
-  options: { fetch?: typeof fetch; attempts?: number; delayMs?: number; origin?: string } = {},
+  options: {
+    fetch?: typeof fetch;
+    attempts?: number;
+    delayMs?: number;
+    origin?: string;
+    settle?: number;
+  } = {},
 ): Promise<void> {
   const doFetch = options.fetch ?? fetch;
-  const attempts = options.attempts ?? 20;
+  const settle = Math.max(1, options.settle ?? 1);
+  const attempts = Math.max(options.attempts ?? 20, settle);
   let last = "no response";
+  let inARow = 0;
   for (let i = 0; i < attempts; i++) {
+    let good = false;
     try {
       const response = await doFetch(`${options.origin ?? `https://${hostname}`}/api/health`, {
         headers: { "cache-control": "no-cache" },
       });
-      const body = (await response.json()) as {
-        status?: string;
-        version?: string;
-        migrations?: { upToDate?: boolean };
-      };
-      if (
-        response.ok &&
-        body.status === "ok" &&
-        body.version === version &&
-        body.migrations?.upToDate !== false
-      ) {
-        return;
+      if (!response.ok) {
+        last = `HTTP ${response.status}`;
+      } else {
+        const body = (await response.json()) as {
+          status?: string;
+          version?: string;
+          migrations?: { upToDate?: boolean };
+        };
+        good =
+          body.status === "ok" && body.version === version && body.migrations?.upToDate !== false;
+        if (!good) last = `status ${body.status}, version ${body.version}`;
       }
-      last = `status ${body.status}, version ${body.version}`;
     } catch (error) {
       last = (error as Error).message;
     }
+    inARow = good ? inARow + 1 : 0;
+    if (inARow >= settle) return;
     if (i < attempts - 1 && options.delayMs !== 0) {
       await new Promise((r) => setTimeout(r, options.delayMs ?? 3000));
     }

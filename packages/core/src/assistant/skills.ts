@@ -1,6 +1,5 @@
 // Skills a routine can run in its short model turn (ADR 0343): named instructions, so "prep notes
-// before a meeting" is written once. First-party ones are here; W7's plugin install registers
-// theirs with `routineSkills.register`.
+// before a meeting" is written once. They ship here, with the platform.
 export interface RoutineSkill {
   name: string;
   description: string;
@@ -30,7 +29,6 @@ function createSkillRegistry(initial: readonly RoutineSkill[]) {
   return {
     get: (name: string) => skills.get(name),
     list: () => [...skills.values()],
-    register: (skill: RoutineSkill) => void skills.set(skill.name, skill),
   };
 }
 

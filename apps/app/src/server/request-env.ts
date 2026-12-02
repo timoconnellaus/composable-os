@@ -8,8 +8,9 @@
 // This is the one module of the app that imports the module-level `env`
 // (scripts/check-module-env.mjs refuses any other).
 //
-// Single-client deployment: no store is ever set, and `requestEnv()` is the module `env` after
-// one constant check, exactly as before.
+// Single-client deployment: no store is set but for a request on its preview origin (stage 87
+// step 2, the draft scope over DRAFT_DB), and otherwise `requestEnv()` is the module `env`, exactly
+// as before.
 
 import { env as workerEnv } from "cloudflare:workers";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -78,8 +79,9 @@ export function runInClientEnv<T>(env: Env, run: () => T): T {
  * outside an entry that decided one it refuses, rather than give the host's own.
  */
 export function requestEnv(): Env {
-  if (!servesManyClients(workerEnv)) return workerEnv;
   const env = current.getStore();
+  // A single-client deployment's preview (stage 87 step 2) holds its draft scope here too.
+  if (!servesManyClients(workerEnv)) return env ?? workerEnv;
   if (env) return env;
   throw new Error(
     "No client for this code: on a many-client host it runs only inside an entry that decided one",

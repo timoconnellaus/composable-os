@@ -11,10 +11,11 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@composable-os/product": "workspace:*",
     "@composable-os/hosts": "workspace:*",
+    "@composable-os/product": "workspace:*",
     "@composable-os/products": "workspace:*",
-    "@composable-os/release": "workspace:*"
+    "@composable-os/release": "workspace:*",
+    "es-module-lexer": "3.0.4"
   },
   "devDependencies": {
     "@composable-os/config": "workspace:*",

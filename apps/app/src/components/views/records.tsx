@@ -14,6 +14,7 @@ import { useRecordName } from "#/components/record/record-name";
 import { listOperationOf } from "#/lib/count";
 import { formatDate, formatDateTime, initials } from "#/lib/format";
 import { callOp, OperationCallError } from "#/lib/operations";
+import { pointAt } from "#/lib/point";
 import type { FieldInfo, ObjectInfo } from "#/lib/schema";
 import { useUserLabel } from "#/lib/users-adapter";
 
@@ -205,6 +206,7 @@ export function RecordCard({
         className,
       )}
       data-record-id={record.id}
+      {...pointAt({ kind: "record", object: info.name, record: record.id, label: title })}
       {...rest}
     >
       <div className="flex min-w-0 items-start gap-2">

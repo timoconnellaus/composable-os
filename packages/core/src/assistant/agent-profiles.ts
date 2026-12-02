@@ -1,11 +1,10 @@
 // Agent profiles (ADR 0344): named kinds of agent, with instructions, a default grant, a budget and
-// a model role. Shipped ones are here; plugins (W7) register theirs in `agentProfiles` when they
-// install. A profile names a role, never a model.
+// a model role. They ship here, with the platform. A profile names a role, never a model.
 import type { JobBudget } from "@composable-os/agent-core";
 import type { ModelRole } from "../ai/roles.ts";
 
 export interface AgentProfile {
-  /** What it is started by: `researcher`, or `<plugin>.<name>`. */
+  /** What it is started by, e.g. `researcher`. */
   name: string;
   label: string;
   /** For the assistant and the Agent profiles page. */
@@ -19,15 +18,13 @@ export interface AgentProfile {
     expiresInHours: number;
   };
   budget: JobBudget;
-  /** Where it came from: `shipped`, or the plugin that added it. */
+  /** Where it came from: `shipped`. */
   source: string;
 }
 
 export interface AgentProfileRegistry {
   list(): AgentProfile[];
   get(name: string): AgentProfile | undefined;
-  register(profile: AgentProfile): void;
-  unregister(name: string): void;
 }
 
 export function createAgentProfileRegistry(shipped: readonly AgentProfile[]): AgentProfileRegistry {
@@ -35,12 +32,6 @@ export function createAgentProfileRegistry(shipped: readonly AgentProfile[]): Ag
   return {
     list: () => [...profiles.values()],
     get: (name) => profiles.get(name),
-    register(profile) {
-      profiles.set(profile.name, profile);
-    },
-    unregister(name) {
-      profiles.delete(name);
-    },
   };
 }
 

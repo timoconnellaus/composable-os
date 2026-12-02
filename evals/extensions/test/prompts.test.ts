@@ -39,7 +39,7 @@ describe("prompts", () => {
     const text = promptText(first, "renewalvarodin");
     expect(text).toContain(first.request);
     expect(text).toContain("`renewalvarodin`");
-    expect(text).toMatch(/propose it for approval/);
+    expect(text).toMatch(/put it in the draft/);
   });
 
   it("has a reference answer per prompt", () => {

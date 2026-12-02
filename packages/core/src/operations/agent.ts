@@ -186,7 +186,7 @@ function starterOf(ctx: HandlerContext): JobStarter {
   if (ctx.actor === "extension") {
     if (!ctx.extension) throw new ForbiddenError("Extension calls need the calling extension");
     return {
-      kind: "plugin",
+      kind: "extension",
       id: ctx.extension.id,
       actor: "extension",
       extension: ctx.extension,
@@ -864,7 +864,7 @@ export const agentProfileList = defineOperation({
   name: "agentProfile.list",
   description:
     "The kinds of agent you can start by name: what each is for, what it can do by default, its " +
-    "budget and its model role. Shipped ones and any a plugin added. Read-only.",
+    "budget and its model role. Read-only.",
   input: z.object({}),
   output: z.object({ items: z.array(profileSchema) }),
   permission: "records:read",

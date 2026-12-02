@@ -26,23 +26,44 @@
 //                                "script_name": "cos-client-db" }] }
 //                 clientDatabase(env.CLIENT_DB, client) and the operator methods on its stub
 import { WorkerEntrypoint } from "cloudflare:workers";
-import type {
-  ClientDb,
-  ClientDbAnswer,
-  ClientDbAnswerPart,
-  ClientDbOutcome,
-  ClientDbQuery,
-  ClientDbStaged,
+import {
+  type ClientDb,
+  type ClientDbAnswer,
+  type ClientDbAnswerPart,
+  type ClientDbOutcome,
+  type ClientDbQuery,
+  type ClientDbSnapshot,
+  type ClientDbStaged,
+  clientDatabase,
+  restoreClientDb,
 } from "./client-db.ts";
+import {
+  type CopyFilled,
+  type CopyService,
+  copyObjectName,
+  fillCopy,
+  fillCopyFromSnapshot,
+  isEmptyBookmark,
+  type SnapshotSource,
+} from "./client-draft.ts";
 import { CLIENT_DB_CALLERS, isPropsProof, PROOF } from "./client-proofs.ts";
 import { validateClientId } from "./registry.ts";
+import { clientDbHold } from "./sql-export.ts";
 
 /** Which client's database a call is for, and where to create it if it does not exist yet. */
 export interface ClientDbTarget {
   client: string;
   locationHint?: DurableObjectLocationHint;
-  /** The host's proof of the client (`PROOF.clientDb`), required by `ClientDbQueries`. */
+  /**
+   * The host's proof of the client (`PROOF.clientDb`), or of its copy (`PROOF.clientDbCopy`),
+   * required by `ClientDbQueries`.
+   */
   proof?: string;
+  /**
+   * The client's preview copy rather than its live database (stage 87 step 2, ADR 1091): the
+   * object `draft:<client>`, reached only with a proof of the copy.
+   */
+  copy?: true;
 }
 
 /** What `ClientDbQueries` serves: the query path only, each call for one named client. */
@@ -63,6 +84,9 @@ export interface ClientDbQueryService {
   take(target: ClientDbTarget, id: string, part: number): Promise<ClientDbAnswerPart>;
   outcome(target: ClientDbTarget, id: string): Promise<ClientDbOutcome>;
 }
+
+/** What `ClientDbQueries` serves: the query path, and a client's preview copy (stage 87). */
+export interface ClientDbService extends ClientDbQueryService, CopyService {}
 
 /** Cloudflare's location hints (Durable Objects, data location, 2026-11). */
 export const LOCATION_HINTS: readonly DurableObjectLocationHint[] = [
@@ -91,9 +115,11 @@ export function checkTarget(target: unknown): ClientDbTarget {
   ) {
     throw new RangeError("Not a client's database: an unknown location hint");
   }
-  const { proof } = target as { proof?: unknown };
+  const { proof, copy } = target as { proof?: unknown; copy?: unknown };
+  if (copy !== undefined && copy !== true) throw new RangeError("Not a client's database: copy");
   return {
     client: id,
+    ...(copy === true ? { copy: true as const } : {}),
     ...(locationHint === undefined
       ? {}
       : { locationHint: locationHint as DurableObjectLocationHint }),
@@ -124,18 +150,83 @@ export function isClientDbCaller(env: object, props: unknown): boolean {
  */
 export class ClientDbQueries
   extends WorkerEntrypoint<ClientDbQueriesEnv, { caller?: string; proof?: string }>
-  implements ClientDbQueryService
+  implements ClientDbService
 {
-  #stub(target: ClientDbTarget) {
+  /**
+   * The target checked: a host Worker's call, for a client, with the host's proof of what it
+   * names. A live proof opens only the live database and a copy's proof only the copy (stage 87).
+   */
+  #checked(target: ClientDbTarget): ClientDbTarget & { name: string } {
     if (!isClientDbCaller(this.env, this.ctx.props)) {
       throw new RangeError("Not a client's database: this caller is not one of the host's Workers");
     }
-    const { client, locationHint, proof } = checkTarget(target);
-    if (!isPropsProof(this.env, proof, PROOF.clientDb, client)) {
+    const checked = checkTarget(target);
+    const purpose = checked.copy ? PROOF.clientDbCopy : PROOF.clientDb;
+    if (!isPropsProof(this.env, checked.proof, purpose, checked.client)) {
       throw new RangeError("Not a client's database: the call carries no proof of its client");
     }
+    return { ...checked, name: checked.copy ? copyObjectName(checked.client) : checked.client };
+  }
+
+  #stub(target: ClientDbTarget) {
+    const { name, locationHint } = this.#checked(target);
     const namespace = this.env.CLIENT_DB;
-    return namespace.get(namespace.idFromName(client), locationHint ? { locationHint } : undefined);
+    return namespace.get(namespace.idFromName(name), locationHint ? { locationHint } : undefined);
+  }
+
+  /** A copy's target checked: only with the proof of the copy. */
+  #copy(target: ClientDbTarget) {
+    const checked = this.#checked(target);
+    if (!checked.copy) throw new RangeError("Not a client's copy: name the copy");
+    const options = checked.locationHint ? { locationHint: checked.locationHint } : undefined;
+    return { ...checked, options, namespace: this.env.CLIENT_DB };
+  }
+
+  /**
+   * Fills the client's preview copy from its live database (stage 87 step 2, ADR 1091): the copy
+   * emptied, then ADR 0614's export of live, under live's hold, imported part by part; then the
+   * copy's bookmark, which Undo restores. Live refuses writes while it is read (`heldMs`).
+   */
+  async fillCopy(target: ClientDbTarget): Promise<CopyFilled> {
+    const { client, name, options, namespace } = this.#copy(target);
+    const live = namespace.get(namespace.idFromName(client), options);
+    const copy = clientDatabase(namespace, name, options);
+    // The spec's in-object copy: one pass inside live's object, its other calls waiting; a
+    // database too large for a snapshot is copied by ADR 0614's export under its hold instead.
+    const filled =
+      (await fillCopyFromSnapshot(copy, {
+        snapshot: () => live.snapshot() as Promise<ClientDbSnapshot>,
+        snapshotPart: (id, index) =>
+          live.snapshotPart(id, index) as ReturnType<SnapshotSource["snapshotPart"]>,
+      })) ??
+      (await fillCopy(clientDatabase(namespace, client, options), copy, {
+        hold: clientDbHold(namespace, client),
+      }));
+    const bookmark = await namespace.get(namespace.idFromName(name), options).bookmark();
+    return { ...filled, bookmark: isEmptyBookmark(bookmark) ? null : bookmark };
+  }
+
+  /** Throws the client's copy away: every table, and the object's own records. */
+  async discardCopy(target: ClientDbTarget): Promise<void> {
+    const { name, options, namespace } = this.#copy(target);
+    const erased = await namespace.get(namespace.idFromName(name), options).erase();
+    if (!erased.ok) throw new Error(`the copy could not be thrown away: ${erased.error}`);
+  }
+
+  /**
+   * Puts the client's copy back to `bookmark`. False where point-in-time recovery is not
+   * available (local workerd): the caller fills a new copy instead.
+   */
+  async restoreCopy(target: ClientDbTarget, bookmark: string): Promise<boolean> {
+    const { name, options, namespace } = this.#copy(target);
+    if (typeof bookmark !== "string" || isEmptyBookmark(bookmark)) return false;
+    try {
+      await restoreClientDb(namespace, name, bookmark, options);
+      return true;
+    } catch (error) {
+      if (/point-in-time recovery/i.test(String(error))) return false;
+      throw error;
+    }
   }
 
   async query(target: ClientDbTarget, queries: ClientDbQuery[], id?: string) {

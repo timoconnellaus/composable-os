@@ -28,7 +28,8 @@ export default defineWorkersTestConfig({
       compatibilityDate: "2026-10-01",
       compatibilityFlags: ["nodejs_compat"],
       // DB_OTHER_CLIENT: a second client's database (test/other-client.ts, stage 66 step 5).
-      d1Databases: ["DB", "DB_OTHER_CLIENT"],
+      // DRAFT_COPY: the builder's preview copy (test/build-preview-copy.test.ts, stage 87 step 2).
+      d1Databases: ["DB", "DB_OTHER_CLIENT", "DRAFT_COPY"],
       // The media library's originals (stage 28, ADR 0444): a real local R2 bucket.
       r2Buckets: ["MEDIA_TEST"],
       bindings: {

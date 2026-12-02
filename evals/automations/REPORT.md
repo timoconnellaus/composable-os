@@ -1,5 +1,8 @@
 # Automations eval: report
 
+These runs drove an MCP client model over MCP, before stage 87 step 3. Since then the eval drives
+the deployment's builder (see README.md); its first run through the builder is not here yet.
+
 ## Real runs (2026-11-05)
 
 Model under test: DeepSeek `deepseek-flash` (V4.1 Flash) on api.deepseek.com, thinking at the

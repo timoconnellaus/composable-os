@@ -28,6 +28,7 @@ import {
 } from "react";
 import { callOp } from "#/lib/operations";
 import { invalidateOps } from "#/lib/query";
+import { problemOf, readStream } from "#/lib/sse";
 
 export interface ThreadView {
   /** The thread id (ath_…), null before the first message. */
@@ -61,34 +62,8 @@ const ThreadContext = createContext<ThreadView | null>(null);
 const UnreadContext = createContext<UnreadView>({ unread: 0 });
 const VisibleContext = createContext<((delta: number) => void) | null>(null);
 
-async function problem(response: Response): Promise<string> {
-  try {
-    const body = (await response.json()) as { error?: { message?: string } };
-    return body.error?.message ?? `The assistant answered ${response.status}`;
-  } catch {
-    return `The assistant answered ${response.status}`;
-  }
-}
-
-/** Reads server-sent events from a response body, calling `onEvent` for each. */
-async function readStream(response: Response, onEvent: (event: AssistantEvent) => void) {
-  const reader = response.body?.getReader();
-  if (!reader) return;
-  const decoder = new TextDecoder();
-  let buffer = "";
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    let index = buffer.indexOf("\n\n");
-    while (index >= 0) {
-      const frame = buffer.slice(0, index);
-      buffer = buffer.slice(index + 2);
-      const data = frame.split("\n").find((l) => l.startsWith("data: "));
-      if (data) onEvent(JSON.parse(data.slice(6)) as AssistantEvent);
-      index = buffer.indexOf("\n\n");
-    }
-  }
+function problem(response: Response): Promise<string> {
+  return problemOf(response, "The assistant");
 }
 
 export function socketUrl(): string {

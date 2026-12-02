@@ -439,18 +439,18 @@ describe("a2ui.produce", () => {
 
   it("falls back to text, without running, for a newer catalogue than the app's", async () => {
     producers.register({
-      name: "plugin.futureCard",
+      name: "tasks.futureCard",
       version: 1,
       catalogue: A2UI_CATALOGUE_VERSION + 1,
       description: "From the future. Input: none",
       source: "export default () => null;",
     });
     const before = runs.length;
-    const { part } = await produce({ producer: "plugin.futureCard" });
+    const { part } = await produce({ producer: "tasks.futureCard" });
     expect(runs.length).toBe(before);
     expect(part.document).toBeNull();
     expect(part.fallback).toBe("From the future.");
-    producers.remove("plugin.futureCard");
+    producers.remove("tasks.futureCard");
   });
 
   it("checks the producer's input", async () => {

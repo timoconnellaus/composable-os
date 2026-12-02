@@ -9,6 +9,8 @@ export default defineMessages({
   "frame.search": "Search",
   "frame.searchPlaceholder": "Search everything…",
   "frame.searchKeys": "⌘K",
+  "frame.build": "Build",
+  "frame.inTheMenu": "{place} in the menu",
   "frame.askAi": "Ask AI",
   "frame.askAiUnread": "Ask AI, {count} unread",
   "frame.askAiKeys": "⌘J",

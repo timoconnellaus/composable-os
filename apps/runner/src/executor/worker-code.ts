@@ -20,7 +20,7 @@ import {
   SDK_HASH,
   TYPESCRIPT_VERSION,
 } from "../generated/runtime-meta.ts";
-import SDK_BUNDLE from "../generated/sdk-bundle.txt";
+import { SDK_BUNDLE } from "../generated-text.ts";
 
 export { SDK_BUNDLE, SDK_SPECIFIER };
 

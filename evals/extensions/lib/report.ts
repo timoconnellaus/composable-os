@@ -1,18 +1,17 @@
 // The extensions eval report: JSON for machines, Markdown for people, both under reports/. Besides
-// pass/fail it analyses failures: which stage failed (propose, check, expectations), and every
-// check issue the model hit on the way, by stage and code, which is what feeds the SDK docs.
+// pass/fail it analyses failures: which stage failed (the builder recorded nothing, the check, the
+// expectations), and every check issue the builder hit on the way, by stage and code, which is
+// what feeds the builder's instructions and the SDK docs.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ModelParams } from "@composable-os/evals-mcp/lib/model.ts";
-import { cell, describeModel, summaryLine } from "@composable-os/evals-mcp/lib/report.ts";
+import { cell, summaryLine } from "@composable-os/evals-mcp/lib/report.ts";
 import type { FailureKind, PromptResult } from "./harness.ts";
 
 export interface ExtensionsReport {
   startedAt: string;
   finishedAt: string;
+  /** The model: the deployment's `build` role, as the operator named it (`--model-label`). */
   model: string;
-  provider: string;
-  params: ModelParams;
   baseUrl: string;
   target: number;
   total: number;
@@ -21,8 +20,8 @@ export interface ExtensionsReport {
 }
 
 const KIND_LABEL: Record<FailureKind, string> = {
-  propose: "never reached pending_approval",
-  check: "working copy fails extension_check",
+  build: "the builder recorded no change",
+  check: "the recorded commit fails extension_check",
   expectation: "manifest lacks what was asked for",
   error: "harness or connection error",
 };
@@ -61,17 +60,17 @@ export function renderMarkdown(report: ExtensionsReport): string {
     "",
     `**${summaryLine(report)}**`,
     "",
-    `- Model: ${describeModel(report.model, report.provider, report.params)}`,
+    `- Model: ${report.model} (the deployment's \`build\` role, driven through Build)`,
     `- Deployment: ${report.baseUrl}`,
     `- Started: ${report.startedAt}`,
     `- Finished: ${report.finishedAt}`,
-    `- Tokens: ${sum((r) => r.usage.inputTokens)} in, ${sum((r) => r.usage.outputTokens)} out`,
+    `- Tool calls: ${sum((r) => r.counts.toolCalls)}`,
     "",
-    "| Prompt | Result | Extension | Turns | write / check / propose | Failures |",
+    "| Prompt | Result | Extension | Steps | write / check / build | Failures |",
     "| --- | --- | --- | --- | --- | --- |",
     ...report.results.map(
       (r) =>
-        `| \`${r.id}\` | ${r.passed ? "pass" : "**fail**"} | ${r.extensionId ? `\`${r.extensionId}\`` : "none"} | ${r.turns} | ${r.counts.writes} / ${r.counts.checks} / ${r.counts.proposes} | ${cell(r.failures.map((f) => f.message).join("; "))} |`,
+        `| \`${r.id}\` | ${r.passed ? "pass" : "**fail**"} | ${r.extensionId ? `\`${r.extensionId}\`` : "none"} | ${r.turns} | ${r.counts.writes} / ${r.counts.checks} / ${r.counts.builds} | ${cell(r.failures.map((f) => f.message).join("; "))} |`,
     ),
     "",
     "## Failure analysis",
@@ -97,12 +96,12 @@ export function renderMarkdown(report: ExtensionsReport): string {
     lines.push("");
   }
   const issues = issueTable(report.results);
-  lines.push("### Check issues the model hit along the way", "");
+  lines.push("### Check issues the builder hit along the way", "");
   if (issues.length === 0) {
     lines.push("None: every check the model ran was clean.", "");
   } else {
     lines.push(
-      "Each is a check (or failed propose) result the model had to recover from: a hint about where the SDK docs or the server instructions could be clearer.",
+      "Each is a check (or failed build.extension) result the builder had to recover from: a hint about where its instructions or the SDK docs could be clearer.",
       "",
       "| Stage / code | Times | Prompts | Example |",
       "| --- | --- | --- | --- |",
@@ -118,14 +117,14 @@ export function renderMarkdown(report: ExtensionsReport): string {
     lines.push(
       `### ${r.passed ? "✓" : "✗"} ${r.id}: ${r.title}`,
       "",
-      `Covers: ${r.covers.join(", ")}. ${r.turns} model turns, ${r.counts.toolCalls} tool calls, stop reason ${r.stopReason ?? "none"}, ${(r.durationMs / 1000).toFixed(1)} s.`,
+      `Covers: ${r.covers.join(", ")}. ${r.turns} model steps, ${r.counts.toolCalls} tool calls, ended ${r.stopReason ?? "without a status"}, ${(r.durationMs / 1000).toFixed(1)} s.`,
       "",
       `> ${r.request.split("\n").join("\n> ")}`,
       "",
     );
-    if (r.proposal) {
+    if (r.built) {
       lines.push(
-        `Proposed \`${r.proposal.extensionId}\` at turn ${r.proposal.turn}${r.proposal.commit ? ` (commit ${r.proposal.commit})` : ""}${r.proposal.actionId ? `, action ${r.proposal.actionId}` : ""}.`,
+        `Recorded \`${r.built.extensionId}\` in the draft at step ${r.built.turn} (commit ${r.built.commit})${r.built.words ? `: "${r.built.words}"` : ""}.`,
         "",
       );
     }

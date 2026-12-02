@@ -9,7 +9,10 @@ import {
   fleetDeploymentNames,
   fleetDurableObjectMigration,
   installRelease,
+  neededResources,
   openBundle,
+  provisionDeployment,
+  renamedPrefix,
 } from "../src/index.ts";
 import { buildFixtureRelease, FakeCloudflare } from "../src/testing/index.ts";
 import { nodeSqliteEngine } from "../src/testing/node-sqlite.ts";
@@ -244,6 +247,75 @@ describe("a fleet deployment", () => {
     expect(cf.workflows.get("demo-automation-staging")).toMatchObject({
       script: "demo-runner-staging",
     });
+  });
+});
+
+describe("a resource a later release declares, on a fleet (the beta.25 staging upgrade)", () => {
+  const databases = [
+    { binding: "NOTES_DB", name: "demo-notes" },
+    { binding: "DRAFT_DB", name: "demo-draft" },
+  ];
+
+  it("is made under staging's name and recorded; the preview copy's database is neither made nor bound", async () => {
+    const { cf, api } = await setup();
+    const v1 = await openBundle(
+      (await buildFixtureRelease({ version: "1.0.0", fleet: true })).bundle,
+    );
+    const names = fleetDeploymentNames(v1.manifest, "staging");
+    const installed = await installRelease({
+      api,
+      bundle: v1,
+      state: state({
+        fleet: fleet("staging"),
+        workerNames: names.workers,
+        resourceNames: names.resources,
+      }),
+      secrets,
+      fleet: KEYS,
+    });
+    const v2 = (await buildFixtureRelease({ version: "1.1.0", fleet: true, databases })).bundle;
+    const manifest = (await openBundle(v2)).manifest;
+    const made = await provisionDeployment(api, manifest, installed.state, { only: "missing" });
+    expect(made.resources).toEqual({
+      ...installed.state.resources,
+      "D1_ID(demo-notes)": expect.any(String),
+    });
+    expect(made.resourceNames).toEqual({
+      ...installed.state.resourceNames,
+      "demo-notes": "demo-notes-staging",
+    });
+    // A second run (a re-run after a failure, or the next upgrade) finds it: nothing new.
+    const again = await provisionDeployment(
+      api,
+      manifest,
+      { ...installed.state, ...made },
+      { only: "missing" },
+    );
+    expect(again).toEqual(made);
+    expect([...cf.d1.values()].map((d) => d.name).sort()).toEqual([
+      "demo-notes-staging",
+      "demo-registry-staging",
+      "demo-staging",
+    ]);
+    expect(
+      neededResources(manifest, [], { fleet: fleet("staging") }).map((r) => r.name),
+    ).not.toContain("demo-draft");
+    // A single-client deployment needs both.
+    expect(neededResources(manifest, []).map((r) => r.name)).toEqual(
+      expect.arrayContaining(["demo-notes", "demo-draft"]),
+    );
+  });
+
+  it("names a client product's new resource with the prefix its others were given", () => {
+    const names = {
+      demo: "gym",
+      "demo-blobs": "gym-staging-blobs",
+      "demo-app-oauth-kv": "gym-staging-app-oauth-kv",
+      "demo-automation": "gym-staging-automation",
+    };
+    expect(renamedPrefix(names)).toEqual({ from: "demo-", to: "gym-staging-" });
+    expect(renamedPrefix({})).toBeNull();
+    expect(renamedPrefix({ demo: "gym" })).toBeNull();
   });
 });
 

@@ -708,8 +708,12 @@ Every update runs the same procedure, whether from the app or the CLI (ADR 0164)
    migrations, gatekeeper changes and new secrets. A blocker (an incompatible active extension, a
    missing required secret) stops it and says what to do.
 2. Pause automations (the automations kill switch goes on, and goes back off afterwards unless an
-   admin had already turned it on), take a **D1 Time Travel bookmark**, apply core migrations, switch all Workers
-   to the new version, smoke-check `/api/health`, resume automations.
+   admin had already turned it on), take a **D1 Time Travel bookmark**, apply core migrations, create
+   every resource the new release declares that the host does not have yet (a database, a bucket, a
+   queue, an index: found by name first, named as the host's others are, recorded in its state;
+   one it has is never made again, moved or deleted), switch all Workers to the new version,
+   smoke-check `/api/health`, resume automations. A re-run after a failure finds what the first run
+   made. `cos fleet upgrade` does the same for a host of many clients, before its one upload.
 3. If a migration, the switch or the smoke check fails, the previous release is redeployed and the
    database is restored to the bookmark.
 
@@ -1194,7 +1198,7 @@ for.
 | `/gatekeeper/payments/fake/pay/*` | test environments only | The fake provider's checkout page (`PAYMENTS_FAKE_PROVIDER=true`), never live |
 
 Behind Access: the staff app (every page), `/sign-in`, `/api/auth/*`, the assistant
-(`/api/assistant/*`), support access (`/support/*`), `/oauth/consent` (where a person signs in for
+(`/api/assistant/*`), Build (`/build`, `/api/build/*`), support access (`/support/*`), `/oauth/consent` (where a person signs in for
 MCP), `/connect/handoff`, `/api/media/*` (the media library: staff upload and view pictures; a company's
 site shows its pictures through its own `/api/media/<id>` route over the binding, and a phone asks
 `/api/v1/media/<id>`), `/api/agreements/*` (staff download a signed agreement's PDF and a
@@ -1395,7 +1399,10 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
   the account that holds `--domain` (or `--zone <name>`); without one it attaches nothing and says
   so. With `--attach custom-domains` (the default) each staff, desk and callback hostname is a
   Workers Custom Domain of the app, put by `cos client add` and removed by `cos client remove`
-  (at most 100 a zone). With `--attach wildcard` one `*.<domain>` record and route serve them all and
+  (at most 100 a zone). Every client also has its builder's preview hostname,
+  `<id>-preview.<domain>` (stage 87 step 2, ADR 1091): the app on the draft's copy of its data,
+  signed in only by Build's ticket; `cos client add` attaches it, and `cos client preview <id>`
+  gives one to a client added before. With `--attach wildcard` one `*.<domain>` record and route serve them all and
   nothing is attached per client; only when `--domain` is the zone's apex, on a zone used for
   nothing else. `cos client pause` leaves a client's hostnames attached: they answer "being
   updated". A new hostname can take minutes to answer (its DNS and certificate reach Cloudflare's
@@ -1514,9 +1521,9 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
   single-client install is as before: its installer signs up at `/setup` right after the deploy.
 - **A running client's settings** (`cos client setting list|set|unset <id> [NAME] [value]`, and
   `cos client add --setting NAME=VALUE`): only `COS_PRODUCT` (at add; later by `cos client
-  product set`), `COS_ADDITIONS`, `COS_CLIENT_NAME`, `API_ALLOWED_ORIGINS`,
-  `NATIVE_REDIRECT_URIS` and `APPROVAL_EXPIRY_DAYS`, each value checked before
-  it is written; replacing or removing one asks for the client's id (or `--yes`). Every other
+  product set`), `COS_ADDITIONS`, `COS_CLIENT_NAME`, `COS_BUILD_MONTHLY_USD`,
+  `API_ALLOWED_ORIGINS`, `NATIVE_REDIRECT_URIS` and `APPROVAL_EXPIRY_DAYS`, each value checked
+  before it is written; replacing or removing one asks for the client's id (or `--yes`). Every other
   setting is refused, at `add` too, with the reason: the deployment's value applies
   (`APPROVAL_FLOOR`, `IDENTITY_PROVIDER`, the AI settings), its own command writes it
   (`COS_FIRST_ADMIN`; `COS_ORG_EXTENSIONS`, the client repository's deploy), it is the product's
@@ -1554,6 +1561,11 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
   cos client product set gyma gym --env staging --dry-run
   cos client product set gyma gym --env staging
   ```
+- **The builder's monthly allowance** (`COS_BUILD_MONTHLY_USD`, stage 87 step 7): what a client's
+  builder (model role `build`) may cost in a calendar month (UTC), in US dollars from 0 to 10000,
+  priced at the role's model's peak rates from the client's own usage rows. None set: the host
+  definition's `buildMonthlyUsd` (20). At the limit the builder takes no turn until the 1st;
+  `build.usage` shows a business's admins where it stands, and nothing they can call changes it.
 - **A client's own name** (`COS_CLIENT_NAME`, `--name` at add or the setting; `--label`, its
   old flag, is accepted for one release, and migration 1590 renames the old `COS_PRODUCT_LABEL`
   rows): its staff screens, its sign-in page and every mail it sends name it so, never the
@@ -1975,6 +1987,7 @@ is no free-form command line:
 | `client-secret-remove` | `cos client secret remove <client> <NAME>` | `client`, `secret_name`, `confirm` |
 | `sender-add`, `sender-verify`, `sender-unverify`, `sender-remove` | `cos client sender <verb> <client> <domain>` | `client`, `sender_domain`; `confirm` for all but add |
 | `hostname-list`, `hostname-add`, `hostname-verify`, `hostname-remove` | `cos client hostname …`, never `--adopt` (a cos without the command is refused, saying so) | `client`, `hostname`; `confirm` for verify and remove |
+| `client-preview` | `cos client preview <client>`: a client added before stage 87 gets its builder's preview hostname (a cos without the command is refused, saying so) | `client` |
 | `client-product-set` | `cos client product set <client> <product>` | `client`, `product` (`gym`, `crm`); a dry run first, which prints the client's packs, menu and name before and after; for real, `confirm` = the client's id |
 | `client-setting-list`, `client-setting-set`, `client-setting-unset` | `cos client setting list <client>` (never `--show-email`), `set <client> <NAME> <value>`, `unset <client> <NAME>`; `COS_ADDITIONS` is never unset and `COS_PRODUCT` never set here (`cos client product set`, step 5) | `client`, `setting_name`, `setting_value` for set; `confirm` = the client's id, or **`<client id>:<NAME>`** for an identity or approval setting |
 | `fleet-install` | `cos fleet install --keys-file … --callback-hostname --domain --version [--ai] [--model-roles] [--location] [--zone]`, and Stream's five flags when the environment has them (below) | `version`, `domain`, `callback_hostname`, `confirm` = the domain; `zone`; `ai` (`on` on a re-run turns AI on); `model_roles` |
@@ -1985,7 +1998,7 @@ operator's session from a command that was killed) needs it too, or the environm
 command with neither.
 
 - **First, the environment.** The first step of the job that reads a secret stops the run unless the environment secret `FLEET_ENVIRONMENT` names the fleet asked for: `staging` in `fleet`, `live` in `fleet-live`. Repository secrets have no such secret, and neither has an environment GitHub makes on the fly when a run names one that does not exist (unprotected), so neither is ever used. The job runs only from `main` (`github.ref`), as well as under the environments' own branch policy.
-- **Every input is checked**: first by a job of its own with no secret, then again by the script before anything runs. The client id is checked against the registry's rule; a version is `x.y.z[-beta.n]` and a domain a hostname. A setting must be one an operator writes (`COS_PRODUCT`, `COS_ADDITIONS`, `COS_CLIENT_NAME`, `API_ALLOWED_ORIGINS`, `NATIVE_REDIRECT_URIS`, `APPROVAL_EXPIRY_DAYS`) with a plain value, and a secret name a given secret's. `client-add` needs `COS_PRODUCT`; a label (the client's name, set as `COS_CLIENT_NAME` or `label`, not both) is the registry's (1 to 60 characters, spaces allowed); an address is an email address and a token's hash 64 lowercase hex characters. An input meant for another command is refused. Inputs reach the script only through the environment, never a shell line.
+- **Every input is checked**: first by a job of its own with no secret, then again by the script before anything runs. The client id is checked against the registry's rule; a version is `x.y.z[-beta.n]` and a domain a hostname. A setting must be one an operator writes (`COS_PRODUCT`, `COS_ADDITIONS`, `COS_CLIENT_NAME`, `COS_BUILD_MONTHLY_USD`, `API_ALLOWED_ORIGINS`, `NATIVE_REDIRECT_URIS`, `APPROVAL_EXPIRY_DAYS`) with a plain value, and a secret name a given secret's. `client-add` needs `COS_PRODUCT`; a label (the client's name, set as `COS_CLIENT_NAME` or `label`, not both) is the registry's (1 to 60 characters, spaces allowed); an address is an email address and a token's hash 64 lowercase hex characters. An input meant for another command is refused. Inputs reach the script only through the environment, never a shell line.
 - **A client's first admin** is the SHA-256 of a setup token the owner made on his own machine (`cos client first-admin-token`, which the workflow never offers), an input, and an address: nothing a run holds can make a client's first account. The address is a client's personal data and the repository is public, so it is never an input (a run keeps its inputs): it is the environment secret `CLIENT_<ID>_ADMIN_EMAIL` (`CLIENT_GYMA_ADMIN_EMAIL`), read only for `client-add` and `client-first-admin` with a hash. A hash without the secret is refused before `cos`, naming it; a client id with a hyphen cannot have one (as for `client-secret-set`). The runner masks it as a secret, the script never puts it in the command line it shows, and the summary has it redacted (`o***@g***`).
 - **A hostname that does not answer yet.** `cos` prints a fixed line for each hostname it waited for that still does not answer (`cos-status: hostname-not-answering <hostname>`) and still succeeds; the run then says so first, in the log and at the top of the summary, and for `client-add` with a first admin that the setup link must not be sent until a `client-list` or `hostname-verify` run shows it answering. `cos` runs with `CI=true`, so its own refusal of anything that prints a setup link holds here too; `--print-link`, `first-admin-token`, `--show-email` and `--adopt` are never mapped.
 - **AI and model roles** (ADR 1003). `ai` is `as-installed` (nothing passed), `off` (a first

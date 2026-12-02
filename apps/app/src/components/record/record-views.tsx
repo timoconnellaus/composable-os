@@ -33,6 +33,7 @@ import {
   viewKey,
 } from "#/components/views/records";
 import { callOp } from "#/lib/operations";
+import { pointAt } from "#/lib/point";
 import { errorMessage, invalidateOps, useOp } from "#/lib/query";
 import { type ObjectInfo, useObjectInfo } from "#/lib/schema";
 
@@ -284,6 +285,7 @@ export function RecordSidePanels({ panels, recordId }: { panels: RecordView[]; r
           key={view.id}
           className="grid gap-2 rounded-lg border p-4"
           data-testid={`record-panel-${view.id}`}
+          {...pointAt({ kind: "panel", panel: view.id, label: `${view.label} panel` })}
         >
           <h2 className="text-sm font-medium">{view.label}</h2>
           <RecordViewBody view={view} recordId={recordId} compact />

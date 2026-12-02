@@ -1,6 +1,6 @@
 // A known-good answer to each case: the extension source a capable model would write. smoke.ts
-// writes them to a real deployment (and can propose them), and the unit tests use them as the
-// stand-in model's answers. Each is generated from a compact description, so the 10 stay uniform.
+// has a real deployment check them, and the unit tests use them as the stand-in builder's
+// answers. Each is generated from a compact description, so the 10 stay uniform.
 import type { ChatCompletionResponse, ModelClient } from "@composable-os/evals-mcp/lib/model.ts";
 import type { AutomationCase } from "../prompts.ts";
 
@@ -242,7 +242,8 @@ export const referenceAutomationId = (c: AutomationCase, extensionId: string) =>
   `${extensionId}.${REFERENCES[c.id]?.key ?? "unknown"}`;
 
 /**
- * A stand-in for the model in the agent loop: writes the reference, checks it, proposes it, and
+ * A stand-in for the builder's model (the harness tests run it in the agent loop against an
+ * in-memory deployment): writes the reference, checks it, records it with build.extension, and
  * answers. It reads the extension id from the prompt. As the judge (a request without tools) it
  * passes every summary.
  */
@@ -283,26 +284,27 @@ export function referenceModel(cases: AutomationCase[]): ModelClient {
         return respond('{"verdict": "pass", "reason": "reference answer"}');
       }
       const prompt = request.messages.find((m) => m.role === "user")?.content ?? "";
-      const id = /extension whose id is `([a-z0-9]+)`/.exec(String(prompt))?.[1] ?? "";
+      const id = /whose id is `([a-z0-9]+)`/.exec(String(prompt))?.[1] ?? "";
       const c = cases.find((x) => String(prompt).includes(x.request));
       const toolTurns = request.messages.filter((m) => m.role === "tool").length;
       if (!c) return respond("I do not recognise this request.");
       if (toolTurns === 0) {
         return respond(null, {
-          name: "extension_write",
+          name: "call_operation",
           args: {
-            id,
-            files: { "index.ts": referenceSource(c, id) },
-            replace: true,
-            reason: c.title,
+            name: "extension.write",
+            input: { id, files: { "index.ts": referenceSource(c, id) }, replace: true },
           },
         });
       }
       if (toolTurns === 1) return respond(null, { name: "extension_check", args: { id } });
       if (toolTurns === 2) {
-        return respond(null, { name: "extension_propose", args: { id, reason: c.title } });
+        return respond(null, {
+          name: "call_operation",
+          args: { name: "build.extension", input: { id, words: c.title } },
+        });
       }
-      return respond(`Proposed ${id}; it is waiting for approval.`);
+      return respond(`${c.title} is in the draft.`);
     },
   };
 }

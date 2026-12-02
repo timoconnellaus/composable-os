@@ -93,7 +93,7 @@ await writeFile(join(out, "sdk-bundle.txt"), sdkSource);
 await writeFile(join(out, "shipped.txt"), JSON.stringify(shipped));
 await writeFile(
   join(out, "shipped.ts"),
-  `${banner}/** The packs this release carries (every packs/<id>/), the shipped extensions, as source. */\nimport SHIPPED_TEXT from "./shipped.txt";\nexport const PRODUCT_PACKS: readonly string[] = ${JSON.stringify([...product.packs].sort())};\nexport const SHIPPED_EXTENSIONS: readonly { id: string; version: string; optional?: boolean; label?: string; description?: string; files: Record<string, string> }[] = JSON.parse(SHIPPED_TEXT);\n`,
+  `${banner}/** The packs this release carries (every packs/<id>/), the shipped extensions, as source. */\nimport { SHIPPED_TEXT } from "../generated-text.ts";\nexport const PRODUCT_PACKS: readonly string[] = ${JSON.stringify([...product.packs].sort())};\nexport const SHIPPED_EXTENSIONS: readonly { id: string; version: string; optional?: boolean; label?: string; description?: string; files: Record<string, string> }[] = JSON.parse(SHIPPED_TEXT);\n`,
 );
 
 // sucrase's transform as an ES module of its own (src/sucrase.ts loads it on first use; the rule in

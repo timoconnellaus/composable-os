@@ -55,13 +55,12 @@ import {
   locateDeployment,
   MODEL_ROLES_VAR,
   mergeSecrets,
-  neededResources,
   newRunId,
   openBundle,
   type PreflightResult,
   preflight,
   provisionAiGateway,
-  provisionResources,
+  provisionDeployment,
   type ReleaseBundle,
   type RunRecord,
   releaseAssetNames,
@@ -196,9 +195,11 @@ A host of many clients (stage 66; docs/deploying.md "A host of many clients")
                     [--location oc] [--setting NAME=VALUE]… [--dry-run]
                                          a client running a product, with what it adds: its
                                          registry rows, its database made and
-                                         migrated, its staff hostname attached (a desk one with
-                                         --desk; a web one, on its own domain and unverified,
-                                         with --web-hostname); no upload
+                                         migrated, its staff and builder preview hostnames
+                                         attached (a desk one with --desk; a web one, on its own
+                                         domain and unverified, with --web-hostname); no upload
+  cos client preview <id>                a client added before stage 87 gets its builder's
+                                         preview hostname, <id>-preview.<domain>
   cos client hostname add|verify|remove <id> <hostname>, cos client hostname list <id>
                                          a client's own web domain: added unverified with the
                                          DNS records it needs, verified once Cloudflare reports
@@ -219,7 +220,9 @@ A host of many clients (stage 66; docs/deploying.md "A host of many clients")
   cos client setting list|set|unset <id> [NAME] [value]
                                          a running client's settings: COS_ADDITIONS (only
                                          wider), API_ALLOWED_ORIGINS, NATIVE_REDIRECT_URIS,
-                                         APPROVAL_EXPIRY_DAYS, COS_CLIENT_NAME
+                                         APPROVAL_EXPIRY_DAYS, COS_CLIENT_NAME,
+                                         COS_BUILD_MONTHLY_USD (the builder's
+                                         monthly allowance, US dollars)
   cos client first-admin-token --staff-hostname <host>
                                          on your own machine, never in CI (refused there): a first
                                          admin's setup token, its link to send and its SHA-256
@@ -1196,17 +1199,22 @@ export async function install(flags: Flags, deps: Deps): Promise<number> {
     );
   }
   io.out("Resources:");
-  const resources = {
-    ...(previous?.resources ?? {}),
-    ...(await provisionResources(
-      s.api,
-      s.accountId,
-      neededResources(manifest, gatekeepers, { ai }),
-      (l) => io.out(l),
-      previous?.resourceNames ?? names?.resources,
-      { locationHint },
-    )),
-  };
+  // The same function an upgrade runs: a re-run makes what a newer release added, named as the
+  // host's other resources are.
+  const provisioned = await provisionDeployment(
+    s.api,
+    manifest,
+    {
+      accountId: s.accountId,
+      gatekeepers,
+      ai,
+      resources: previous?.resources ?? {},
+      resourceNames: previous?.resourceNames ?? names?.resources,
+      locationHint,
+    },
+    { log: (l) => io.out(l) },
+  );
+  const resources = provisioned.resources;
   const base: DeploymentState = {
     product: manifest.product,
     version,
@@ -1223,11 +1231,9 @@ export async function install(flags: Flags, deps: Deps): Promise<number> {
     ...(previous?.aiGatewayTokenId ? { aiGatewayTokenId: previous.aiGatewayTokenId } : {}),
     ...(previous?.aiGatewayTokenWorkersAi ? { aiGatewayTokenWorkersAi: true } : {}),
     workerNames: previous?.workerNames ?? names?.workers ?? {},
-    ...(previous?.resourceNames
-      ? { resourceNames: previous.resourceNames }
-      : names && Object.keys(names.resources).length
-        ? { resourceNames: names.resources }
-        : {}),
+    ...(provisioned.resourceNames && Object.keys(provisioned.resourceNames).length
+      ? { resourceNames: provisioned.resourceNames }
+      : {}),
     vars,
     ...(sendEmail && Object.keys(sendEmail).length ? { sendEmail } : {}),
     ...(locationHint ? { locationHint } : {}),
@@ -1314,6 +1320,10 @@ export async function install(flags: Flags, deps: Deps): Promise<number> {
   if (flags.wait) {
     io.out("Waiting for /api/health…");
     await healthSmoke(hostname, version, {
+      // A new workers.dev address is not served everywhere at once: wait until it answers
+      // steadily (about half a minute of good answers), for up to three minutes.
+      settle: INSTALL_HEALTH_SETTLE,
+      attempts: INSTALL_HEALTH_ATTEMPTS,
       ...(deps.fetch ? { fetch: deps.fetch } : {}),
       ...(deps.env.COS_HEALTH_ORIGIN ? { origin: deps.env.COS_HEALTH_ORIGIN } : {}),
       ...(deps.smokeDelayMs !== undefined ? { delayMs: deps.smokeDelayMs } : {}),
@@ -1328,6 +1338,10 @@ export async function install(flags: Flags, deps: Deps): Promise<number> {
   }
   return 0;
 }
+
+/** Good /api/health answers in a row an install waits for (`healthSmoke`'s settle). */
+const INSTALL_HEALTH_SETTLE = 10;
+const INSTALL_HEALTH_ATTEMPTS = 60;
 
 // ---- upgrade ------------------------------------------------------------------------------------
 

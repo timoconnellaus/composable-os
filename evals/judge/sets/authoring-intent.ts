@@ -43,7 +43,7 @@ import type { LabelledCase, PlacementSet, Side } from "../lib/calibrate.ts";
 
 const manifest = toManifest(deals);
 
-// The requests, verbatim from evals/automations/prompts.ts.
+// The requests, verbatim from the automations eval's prompts (removed in stage 87 step 10).
 export const REQUESTS = {
   wonThankYou:
     "When a deal is won, create a task for the deal's owner to send the customer a thank-you note, linked to the deal, and notify the owner.",

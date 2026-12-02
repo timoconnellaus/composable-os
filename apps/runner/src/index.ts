@@ -53,11 +53,13 @@ import {
 } from "@composable-os/core";
 import { createCrmDb } from "@composable-os/db";
 import { RUNNER_METHODS } from "@composable-os/db/client-bindings";
+import { previewCopyOf } from "@composable-os/db/client-draft";
 import {
   clientEnvironment,
   consumeByClient,
   consumeDeadLetters,
   consumeFanOut,
+  consumeLiveAndDraft,
   consumeParked,
   fanOutCron,
   isDeadLetterQueue,
@@ -338,6 +340,19 @@ async function consumeAutomationEvents(
   env: Env,
   batch: MessageBatch<AutomationQueueMessage>,
 ): Promise<void> {
+  // A draft scope's events (stage 87 step 2) run on the draft's copy, the rest on `env`.
+  await consumeLiveAndDraft<Env, AutomationQueueMessage>(env, batch, (scope, share) =>
+    scope === env
+      ? consumeOwnEvents(env, share)
+      : inClientScope(scope, () => consumeOwnEvents(scope, share)),
+  );
+}
+
+/** The automation events of one scope: live's, or a draft's. */
+async function consumeOwnEvents(
+  env: Env,
+  batch: MessageBatch<AutomationQueueMessage>,
+): Promise<void> {
   try {
     const messages = batch.messages.map((m) => m.body);
     await dispatchAutomationMessages(env, messages);
@@ -386,12 +401,52 @@ export default class Runner extends WorkerEntrypoint<Env> implements RunnerRpc {
       throw new NoClientError(`${method} is not one of the runner's methods`);
     }
     const clientEnv = await clientEnvironment(this.env, client);
-    const target = new ClientRunner(clientEnv, this.env);
+    return this.#runAs(clientEnv, method, args);
+  }
+
+  /**
+   * One of the runner's methods in `client`'s draft scope (stage 87 step 2, ADR 1091): on the
+   * client's preview copy, with every gatekeeper refused. A many-client host's only, from the
+   * app's own binding, as `callAs`.
+   */
+  async callAsDraft(client: string, method: string, args: unknown[]): Promise<unknown> {
+    if (!servesManyClients(this.env)) {
+      throw new NoClientError("A client was named on a single-client deployment");
+    }
+    if (!isRunnerCaller((this.ctx as { props?: unknown }).props, this.env)) {
+      throw new NoClientError("callAsDraft is offered only to the host's own app");
+    }
+    if (!(RUNNER_METHODS as readonly string[]).includes(method)) {
+      throw new NoClientError(`${method} is not one of the runner's methods`);
+    }
+    const clientEnv = await clientEnvironment(this.env, client);
+    const draft = previewCopyOf(clientEnv)?.environment<Env>();
+    if (!draft) throw new NoClientError("This client has no preview copy here");
+    return this.#runAs(draft, method, args);
+  }
+
+  /**
+   * One of the runner's methods in the draft scope of a single-client deployment (stage 87 step
+   * 2): on `DRAFT_DB`, with every gatekeeper refused.
+   */
+  async callDraft(method: string, args: unknown[]): Promise<unknown> {
+    if (servesManyClients(this.env)) {
+      throw new NoClientError("A many-client host's runner is called as a client: callAsDraft");
+    }
+    if (!(RUNNER_METHODS as readonly string[]).includes(method)) {
+      throw new NoClientError(`${method} is not one of the runner's methods`);
+    }
+    const draft = previewCopyOf(this.env)?.environment<Env>();
+    if (!draft) throw new NoClientError("This deployment has no preview copy (no DRAFT_DB)");
+    return this.#runAs(draft, method, args);
+  }
+
+  /** `method` of the runner's RPC on `env` (a client's, or a draft scope's), in its scope. */
+  #runAs(env: Env, method: string, args: unknown[]): unknown {
+    const target = new ClientRunner(env, this.env);
     const run = (target as unknown as Record<string, (...a: unknown[]) => unknown>)[method];
     if (typeof run !== "function") throw new NoClientError(`${method} is not offered`);
-    const result = inClientScope(clientEnv, () =>
-      run.apply(target, Array.isArray(args) ? args : []),
-    );
+    const result = inClientScope(env, () => run.apply(target, Array.isArray(args) ? args : []));
     if (method === "installShipped") this.#outlive(result);
     return result;
   }

@@ -55,6 +55,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { downloadText } from "#/components/list/export-csv";
 import { callOp } from "#/lib/operations";
+import { pointAt } from "#/lib/point";
 import { errorMessage } from "#/lib/query";
 import { useObjectInfo } from "#/lib/schema";
 import { useUsers } from "#/lib/users-adapter";
@@ -393,6 +394,7 @@ function WidgetCard({
       style={{ "--w": w, "--h": h } as React.CSSProperties}
       aria-label={widget.title}
       data-testid={`widget-${widget.id}`}
+      {...pointAt({ kind: "widget", widget: widget.id, label: widget.title })}
     >
       <header className="flex items-center gap-2 px-4 pt-3">
         <h2 className="min-w-0 flex-1 truncate text-sm font-medium">{widget.title}</h2>

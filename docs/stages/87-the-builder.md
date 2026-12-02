@@ -187,7 +187,11 @@ ADR 1090 is the record. In short:
 3. Chat left, the real app right on a copy of the business's data; History, Changes and Publish at
    the top; a plain checklist under each reply.
 4. View as Owner, Staff or Customer, on desktop or phone; new things outlined; the copy refreshable.
-5. Never modify what is standard; configure anything standard; build anything new.
+5. Never modify what is standard; build anything new. The builder is for the app's design only:
+   records, fields, screens, views and dashboards, the menu, words and packs. Running the business
+   (prices, classes, the timetable, settings, records, and stage 82's rules, automations and
+   pipelines) stays on the normal screens and the in-app Assistant (owner, 2026-12-02, amending
+   "configure anything standard").
 6. Start from a product or from nothing; choose packs, lay out the menu, set the words. A changed
    menu or words is a product of its own.
 7. One shared draft per business.
@@ -220,7 +224,7 @@ ADR 1090 is the record. In short:
 | `screen` | (step 8) a screen record or custom block | as stage 77 saves it | as stage 77 publishes it | the screen's version before |
 
 Each change has a plain-words line written by the builder ("New record: Project, linked to
-Organisation"), a kind label (Record, Screen, Menu, Setting, Automation), who asked for it, when,
+Organisation"), a kind label (Record, Screen, Menu, Words, Packs), who asked for it, when,
 and the changes it depends on.
 
 **Dependencies.** A change depends on an earlier one when it mentions something the earlier one
@@ -395,13 +399,13 @@ once live (`build: { reverse }` on `defineOperation`):
 - `setting`: the earlier value, recorded at publish;
 - the name of a reverse operation (`journey.update` reversing itself with the earlier document).
 
-The first builder tools are those a business uses to configure what is standard today:
-`settings.update`, `extensionSettings.update`, `record.create`, `record.update`, `record.delete`
-and `record.restore` on its packs' setup, sold and library objects, `view.create`/`update`/`delete`,
-`dashboard.create`/`update`/`delete`, `journey.create`/`update`/`publish`, and
-`automation.enable`/`updateSettings`. Stage 82's rules, automations and pipelines operations become
-builder tools as they are built, by declaring their reverse. A test lists every builder tool with
-its reverse, and fails on an outbound one.
+The builder changes the app's design only (owner, 2026-12-02). Step 1's builder tools are
+`view.create`/`update`/`delete` and `dashboard.create`/`update`/`delete`, labelled Screen. Step 3
+adds extensions and step 5 the product (packs, menu, words). `settings.update`,
+`extensionSettings.update`, `record.*`, `journey.*` and `automation.*` are not builder tools: they
+are running the business, on the normal screens and through the Assistant, which keeps them. A
+person still makes their own saved views and dashboards in the app as before. A test lists every
+builder tool with its reverse, and fails on an outbound one or on a running-the-business one.
 
 ### Part G: Publish and History
 
@@ -462,6 +466,7 @@ the page talk by `postMessage` between the two known origins only.
   role's model's peak rates, as agent budgets are.
 - **Set** by the operator per client, a registry setting `COS_BUILD_MONTHLY_USD` (`cos client
   setting set`), over a default in the host definition. A business cannot raise it.
+- **Default** US$20 a month (owner, 2026-12-02): the host definition's `buildMonthlyUsd`.
 - **At 80%** the builder says so once. **At the limit** it takes no turn: "The builder has used this
   month's allowance. It starts again on 1 January." The draft, the preview, Undo, Publish and
   History keep working.
@@ -484,6 +489,25 @@ under a support grant (ADR 0212), and the draft's changes, inputs and results th
 Object of the runner that the operator's Worker does not bind); step 3 adds the workspace to it, so
 a leaving business takes its own extensions' source.
 
+### Part M: customisation happens only in the builder
+
+The owner, 2026-12-02 (plan `.kim/plans/2026-12-01-the-builder-is-where-all-customisation-happens.md`):
+the builder is where the app's design changes, and nowhere else in the app does. Step 10 removes
+what else could:
+
+- **Plugins** (stage 17 W7, ADR 0347) are withdrawn. Only part was built: the
+  `packages/agent-plugins` package and the Assistant's plugin install and update cards. Both go,
+  with their tests and docs. Saved code and A2UI producers ship only in packs.
+- **Extension authoring is the builder's alone.** `extension.read`, `extension.write`,
+  `extension.eject`, `extension.propose` and the proposal operations are no longer exposed over MCP
+  or offered to the Assistant; the builder (step 3) and the operator's commands call them. The
+  extension proposals on Settings → Installed features go; the builder's Changes, Publish and
+  History replace them. A developer's client repo (`cos ext check`, `cos deploy`) is outside the app
+  and unchanged.
+- **What stays:** a person's own routines (one person's, not the business's setup), the
+  Assistant's work through operations, shipped agent profiles, and every screen for running the
+  business. Asked to change the app's design, the Assistant hands the request to Build.
+
 ## Out of scope
 
 - Self-serve sign-up on composableos.dev (a later stage, once the builder works).
@@ -492,7 +516,8 @@ a leaving business takes its own extensions' source.
 - Editing a shipped pack, a block's code or a product in `products/`.
 - Charging for model use beyond the included limit.
 - A draft per admin, scheduled publishing, or approval by a second person.
-- Rules, pipelines and the automations of stage 82 before stage 82 builds them.
+- Running the business in the builder: prices, classes, the timetable, settings, records, and
+  stage 82's rules, automations and pipelines. They stay on their screens and in the Assistant.
 
 ## Acceptance criteria
 
@@ -514,9 +539,10 @@ a leaving business takes its own extensions' source.
    with each change's reverse, and ends the draft. A change failing on live stops the publish there
    and the rest stays in the draft with the reason (a test).
 8. History lists versions; going back makes a draft of the reverses, shown in the dialog, and
-   publishing it puts back the earlier values (a test over a setting and a record).
+   publishing it puts back the earlier values (a test over a view and a dashboard).
 9. The Build link is in the frame for `extensions:manage` only and no product's menu can remove
-   it; `/build` is full screen; the Assistant hands a setup request to Build.
+   it; `/build` is full screen; the Assistant hands a design request to Build and keeps running-the-business requests (prices,
+   settings, records, rules) itself.
 
 **Step 2, the preview copy.**
 1. A draft fills a copy from live (a second `ClientDb`, or `DRAFT_DB` on a single-client
@@ -548,8 +574,8 @@ a leaving business takes its own extensions' source.
 5. A field removed in a later change is hidden on publish, never dropped; going back reinstalls the
    earlier commit and keeps the data.
 6. A check that fails puts its issues in the chat, and Publish stays disabled until it passes.
-7. `cos client export` carries the client's extension workspace, and `cos client import` brings it
-   back.
+7. The extension and automation evals run again, driving the builder (`build.extension`) instead of
+   MCP authoring.
 
 **Step 4, the checks sandbox.**
 1. A container image is built for each release from the checkout; `cos ext test` and the screen
@@ -598,13 +624,28 @@ a leaving business takes its own extensions' source.
    status, a budget panel, and Projects in the menu after Sales; published, used, and one change
    gone back. No file, command or setting outside Build was needed.
 
+**Step 10, customisation only in the builder.**
+1. `packages/agent-plugins` and the plugin cards are gone; nothing imports them; ADR 0347 has a dated
+   note saying it is withdrawn.
+2. No extension authoring operation is exposed over MCP or offered to the Assistant (a test lists
+   them and checks both); the builder and the operator still reach them.
+3. Settings → Installed features shows installed extensions without proposals; there is no other
+   place in the app that writes or proposes an extension.
+4. A person's routines, the Assistant's operations and the running-the-business screens are
+   unchanged (their tests pass).
+
+**Step 11, export and import carry the extension workspace.**
+1. `cos client export` carries the client's extension workspace, and `cos client import` brings it
+   back.
+
 ## Dependencies
 
 - **Stage 86 step 1** (roles, slices, the glossary): before step 5, which writes menus as slices
   and words as the glossary. Step 3 declares roles once it is in.
 - **Stage 77 steps 9 and 10** (custom blocks drawn, edit mode): before step 8. Pointing at a region
   follows stage 77 step 4.
-- **Stage 82**: its operations become builder tools as they are built; nothing here waits for it.
+- **Stage 82**: its rules, automations and pipelines are running the business and are not builder
+  tools; nothing here waits for it.
 - **Stage 66**: built as far as this needs (the registry, `ClientDb`, the operator's commands,
   hostnames). Step 10 (usage) is not needed: the limit counts from the client's own usage rows.
 - **Stage 75** is a client's own web app and is not needed.
@@ -630,10 +671,16 @@ is step 1's; a later step that needs one takes the next.
 | 7 | The monthly limit | `packages/core` (`build.usage`), the registry's settings, `hosts/` |
 | 8 | A business's own screens | as stage 77 builds them |
 | 9 | Docs, e2e and the first business | docs, `apps/app/e2e`, the staging fleet |
+| 10 | Customisation only in the builder | `packages/agent-plugins` (removed), `packages/core` (MCP exposure of `extension-authoring.ts`), `apps/app` (cards, Settings → Installed features) |
+| 11 | Export and import carry the extension workspace | `apps/runner` (the workspace's export and import), `ClientObject`'s admission (ADR 0615), `cos client export` / `import` |
 
-Step 1 first: it gives the owner a builder over today's configuration at once. Step 2 next. Then
+Step 1 first: the draft, Publish and History, with views and dashboards as its first changes. Step 2 next. Then
 steps 3, 6 and 7 beside one another, step 5 once stage 86 step 1 is in, and step 4 after step 3.
-Step 8 when stage 77 is ready. Step 9 last.
+Step 10 beside any of them. Step 8 when stage 77 is ready. Step 9 last. Step 11 was step 3's
+seventh criterion, split out when step 3 was built: carrying the workspace means letting the
+export and import reach the extension workspace while ADR 0615's admission holds the client as
+moving or paused, a security-sensitive change to that admission that gets its own PR and review.
+It needs step 3 and can be built beside any later step.
 
 ## Decided by this spec, open to override
 
@@ -701,26 +748,62 @@ Step 8 when stage 77 is ready. Step 9 last.
 Spec agreed (owner, 2026-12-02). Each build step changes its own line here (CONTRIBUTING.md, Working
 in parallel).
 
-- **Step 1** — not built — The draft, Publish and History, and the Build page
+- **Step 1** — built — PR #628 — The draft, Publish and History, and the Build page: migration
+  1730 (the draft, its changes, versions; erase redacts them), builder tools (`build` on
+  `defineOperation` with a reverse), `build.*` (dry-run check, Undo, Discard, Publish as the
+  publisher, History and going back), `BuilderAgent` (`BUILDER`, one chat per business, role
+  `build`), `/build` and the frame's Build link, the Assistant's hand-off. The builder is for design
+  only (owner, 2026-12-02): its builder tools are the shared screens (`view.*`, `dashboard.*`),
+  never settings, records, journeys or automations; a change to something another draft change
+  makes is checked at Publish until step 2's copy.
 
-- **Step 2** — not built — needs: step 1 — The preview copy
+- **Step 2** — built — PR #636 — The preview copy: a second ClientDb per draft (`draft:<id>`,
+  filled from a snapshot taken in one pass inside live's object: the demo gym's live calls wait
+  1.1 s, 2.8 to 5.2 s held under the export before; `DRAFT_DB` on a single client), the draft scope
+  (every store the draft's own, every gatekeeper refused and listed as would have sent), the preview
+  hostname and its ticket, the copy's sample viewers, `build.preview`, `build.refresh`,
+  `build.sample` and `build.wouldHaveSent`, each change applied to the copy, Undo, Refresh and
+  Publish replaying the draft on a new copy, the Build page's preview frame and the phone's tabs;
+  migrations 1735, 1737 and registry 1736, ADR 1091
 
-- **Step 3** — not built — needs: step 2 — Extensions through the builder
+- **Step 3** — built — PR #643 — Extensions through the builder: `build.extension` (commits the
+  working copy, checks it on the copy, records an `extension` change that installs there; a failed
+  check is a failed change that keeps Publish disabled until a passing commit replaces it), the
+  builder's authoring tools (`extension.read`/`write`/`check`, `build.extension`; never eject,
+  propose or approve; a shipped id refused), a change that uses an extension's objects checked
+  after it on the copy, Publish applying with `extension.apply` unqueued (from the Assistant or MCP
+  it still waits), going back reinstalling the earlier commit or disabling a new extension, the
+  publish dialog's lines for what live gets (a new record empty, a removed field hidden with its
+  data kept), and the extension and automation evals driving the builder (their real runs are
+  still to be made). Criterion 2 waits for stage 86 step 1; criterion 7 of the spec as agreed is
+  step 11.
 
 - **Step 4** — not built — needs: step 3 — The checks sandbox
 
 - **Step 5** — not built — needs: step 2, stage 86 step 1 — Starting a product, packs, menu and
   words
 
-- **Step 6** — not built — needs: step 2 — Point at something
+- **Step 6** — built — PR #642 — Point at something: the app's pages mark their parts with the
+  names they know (`pointAt`: the place and tab, a list's object and view, a board's column, a
+  record, a field, a record tab or panel, a pack block, a dashboard and its widgets); the 📍 Point
+  toggle over the preview, the frame outlining them and sending a click's names to Build only;
+  chips in the message box, sent as `pointed` with the message into the turn's tail and kept over
+  the message in the chat
 
-- **Step 7** — not built — needs: step 1 — The monthly limit
+- **Step 7** — built — PR #630 — The monthly limit: `COS_BUILD_MONTHLY_USD` (operator) over the host's `buildMonthlyUsd` (US$20), `build.usage`, the turn refused at the limit and the notice at 80%, Build's menu; no migration
 
 - **Step 8** — not built — needs: step 4, stage 77 step 9, stage 77 step 10 — A business's own
   screens
 
 - **Step 9** — not built — needs: step 3, step 4, step 5, step 6, step 7 — Docs, e2e and the first
   business
+
+- **Step 10** — built — PR #632 — Customisation only in the builder: plugins removed, extension
+  authoring the builder's alone (`EXTENSION_AUTHORING_OPERATIONS` not on MCP), the proposals view
+  gone, the authoring evals waiting for step 3; the plugin leftovers in PR #637 (migration
+  1740: an agent started by a pack's code is started by `extension`)
+
+- **Step 11** — not built — needs: step 3 — Export and import carry the extension workspace
 
 ## Questions for the owner
 

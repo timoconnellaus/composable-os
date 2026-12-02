@@ -13,7 +13,10 @@
 export type EnvNameUse =
   /** The host's own: never in a client's environment. */
   | { use: "host"; why: string }
-  /** The client's id (`COS_CLIENT_ID`), set by the builder: a many-client host's marker. */
+  /**
+   * Set by the builder alone, never from the host's env: the client's id (`COS_CLIENT_ID`, a
+   * many-client host's marker) and its preview copy (`COS_PREVIEW_COPY`).
+   */
   | { use: "client" }
   /** The client's database: `clientDatabase(CLIENT_DB, client)`. */
   | { use: "database" }
@@ -29,12 +32,13 @@ export type EnvNameUse =
    * The client's own address (ADR 0616), from its verified hostnames in the registry, never from
    * a request: `staff` (its staff origin, with `path` appended), `customer` (its web origin, or
    * its staff origin when it has no web hostname: where customers sign in today), `desk` (its
-   * desk hostname, a bare hostname), `all` (every verified hostname's origin, comma separated).
+   * desk hostname, a bare hostname), `preview` (its builder's preview origin, stage 87), `all`
+   * (every verified hostname's origin, comma separated).
    */
   | {
       use: "per-client";
       what: "address";
-      from: "staff" | "customer" | "desk" | "all";
+      from: "staff" | "customer" | "desk" | "preview" | "all";
       path?: string;
       why: string;
     }
@@ -66,7 +70,7 @@ const GIVEN = (why: string): EnvNameUse => ({
   why,
 });
 const ADDRESS = (
-  from: "staff" | "customer" | "desk" | "all",
+  from: "staff" | "customer" | "desk" | "preview" | "all",
   why: string,
   path?: string,
 ): EnvNameUse => ({ use: "per-client", what: "address", from, ...(path ? { path } : {}), why });
@@ -122,6 +126,12 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   DB: { use: "database" },
   // Which client the environment is for: set by the builder alone, never from the host's env.
   COS_CLIENT_ID: { use: "client" },
+  // The client's preview copy (stage 87 step 2, ADR 1091): set by the builder alone, a second
+  // `ClientDb` object reached with the host's proof of the copy, and the draft scope over it.
+  COS_PREVIEW_COPY: { use: "client" },
+  // A single-client deployment's preview copy, a second D1 database: never bound on a host of
+  // many clients, whose copies are `ClientDb` objects.
+  DRAFT_DB: HOST("a single-client deployment's preview copy; a client's is COS_PREVIEW_COPY"),
 
   // --- Secrets, per client (ADR 0616: derived, or given and stored sealed) -------------------
   BETTER_AUTH_SECRET: DERIVED("staff sessions, and the person-code keys derived from it"),
@@ -143,6 +153,7 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   APP_ORIGIN: ADDRESS("staff", "the runner's links in notifications and connect hand-backs"),
   MCP_RESOURCE: ADDRESS("staff", "the MCP resource an access token is issued for", "/mcp"),
   DESK_HOSTNAME: ADDRESS("desk", "the client's desk hostname (step 8 adds them)"),
+  COS_PREVIEW_ORIGIN: ADDRESS("preview", "where Build's preview frame opens the draft's copy"),
   STREAM_ALLOWED_ORIGINS: ADDRESS("all", "the client's own addresses play its videos"),
 
   // --- Sender domains, per client (registry migration 0796) ---------------------------------
@@ -165,6 +176,7 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   ASSISTANT: APART("the client in every object's name"),
   AGENT_JOB: APART("the client in every object's name"),
   LIVE_ROOM: APART("the client in every object's name"),
+  BUILDER: APART("the client in every object's name"),
   EXTENSION_WORKSPACE: APART("the client in every object's name"),
   CODE_MODE_GATE: APART("the client in every object's name"),
   INTEGRATION_HOST: APART("the client in every object's name"),

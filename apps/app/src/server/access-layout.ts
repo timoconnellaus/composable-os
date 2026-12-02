@@ -190,6 +190,8 @@ export const ACCESS_STAFF: readonly StaffPath[] = [
   { path: "/sign-in", why: "Better Auth's page; under Access, Access is the sign-in." },
   { path: "/api/auth/*", why: "Better Auth's routes, unused under Access." },
   { path: "/api/assistant/*", why: "The assistant, staff only (its socket too)." },
+  { path: "/build", why: "Build (stage 87): the builder's page, for the business's admins." },
+  { path: "/api/build/*", why: "The builder's chat (stage 87), admins only." },
   { path: "/support/*", why: "Hosted support access, staff side." },
   { path: "/oauth/consent", why: "MCP consent: the person signs in through Access here." },
   {

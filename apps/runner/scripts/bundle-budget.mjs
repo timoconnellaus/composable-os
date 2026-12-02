@@ -7,8 +7,9 @@
 // bundle all inside it).
 import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { extname, join, sep } from "node:path";
 import { gzipSync } from "node:zlib";
+import { MODULE_TYPES, moduleImportProblems } from "../../../scripts/release/module-imports.ts";
 import { buildRunner } from "./build.mjs";
 
 // The history below is of wrangler's unminified main module, which is no longer what is measured.
@@ -108,6 +109,20 @@ try {
     failures.push("no sdk-bundle.txt Text module");
   // sucrase is its own module, loaded on first use (src/sucrase.ts), not part of the main module.
   if (!files.some((f) => f.endsWith("sucrase.js"))) failures.push("no sucrase.js module");
+  // Every relative import names a module of the upload, as Cloudflare resolves it from the
+  // importing module (0.1.0-beta.22's upgrade was refused for "../generated/sdk-bundle.txt").
+  const uploaded = [];
+  for (const file of files) {
+    if (file.endsWith(".map") || file === "README.md") continue;
+    const type = MODULE_TYPES[extname(file)];
+    uploaded.push({
+      name: file.split(sep).join("/"),
+      type,
+      bytes: await readFile(join(out, file)),
+    });
+  }
+  for (const problem of await moduleImportProblems(uploaded))
+    failures.push(`unresolved import: ${problem}`);
   if (code.includes("isFlowEnabled")) failures.push("main module contains sucrase");
   // The source map scripts/deploy.mjs uploads: the platform takes up to 15 MiB gzipped and 60 MiB
   // uncompressed (https://developers.cloudflare.com/workers/observability/source-maps/, checked

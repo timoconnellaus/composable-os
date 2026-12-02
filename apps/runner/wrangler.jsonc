@@ -7,7 +7,8 @@
   "main": "src/index.ts",
   // sucrase is a module of its own, loaded on first use (src/sucrase.ts). Its import is kept as
   // written, so it must be made from a file at src/'s top. Wrangler then names the Text modules
-  // by path (generated/checker.txt) rather than by hash.
+  // by path (generated/checker.txt) rather than by hash, and keeps their imports as written too:
+  // they are made in src/generated-text.ts, at src/'s top, for the same reason.
   "find_additional_modules": true,
   "rules": [{ "type": "ESModule", "globs": ["*generated/sucrase.js"] }],
   "compatibility_date": "2026-10-01",
@@ -22,7 +23,12 @@
       "database_name": "cos",
       "migrations_dir": "../../packages/db/migrations",
       "migrations_table": "core_migrations"
-    }
+    },
+    // The builder's preview copy on a single-client deployment (stage 87 step 2, ADR 1091): filled
+    // from DB by the export and import of ADR 0614 while a draft lives, thrown away at Publish and
+    // Discard. Never migrated (an import goes only into an empty database). A host of many clients
+    // never reads it: each client's copy is a second ClientDb object.
+    { "binding": "DRAFT_DB", "database_name": "cos-draft" }
   ],
   "workflows": [
     {

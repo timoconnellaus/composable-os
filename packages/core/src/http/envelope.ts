@@ -32,6 +32,8 @@ const STATUS: Record<OperationErrorCode, number> = {
   extension_error: 502,
   integration_error: 502,
   runs_on_approval: 409,
+  // Refused because nothing sends from a draft (stage 87 step 2): what the preview shows.
+  would_have_sent: 409,
   internal: 500,
 };
 

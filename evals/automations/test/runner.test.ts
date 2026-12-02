@@ -1,4 +1,5 @@
-// The CLI (no credentials → exit 2, nothing written; option parsing) and the report writer.
+// The CLI (an unreachable deployment → exit 1, nothing written; the LLM judge without credentials
+// → exit 2; option parsing) and the report writer.
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,55 +14,57 @@ import { parseCli, SCOPES, TARGET } from "../runner.ts";
 const runner = fileURLToPath(new URL("../runner.ts", import.meta.url));
 const reportsDir = fileURLToPath(new URL("../reports", import.meta.url));
 
+function run(args: string[]) {
+  const {
+    CLOUDFLARE_ACCOUNT_ID: _a,
+    CLOUDFLARE_API_TOKEN: _t,
+    EVAL_BASE_URL: _b,
+    EVAL_API_KEY: _k,
+    ...env
+  } = process.env;
+  return spawnSync(
+    process.execPath,
+    ["--experimental-transform-types", "--no-warnings", runner, ...args],
+    {
+      env: { ...env, EVAL_ENV_FILE: "/nonexistent/.env.evals" },
+      encoding: "utf8",
+    },
+  );
+}
+
 describe("runner CLI", () => {
-  it("exits 2 with a clear message and writes no report when credentials are missing", () => {
+  it("exits 1 with a clear message and writes no report when the deployment is not there", () => {
     const before = existsSync(reportsDir) ? readdirSync(reportsDir).length : 0;
-    const {
-      CLOUDFLARE_ACCOUNT_ID: _a,
-      CLOUDFLARE_API_TOKEN: _t,
-      EVAL_BASE_URL: _b,
-      EVAL_API_KEY: _k,
-      ...env
-    } = process.env;
-    const result = spawnSync(
-      process.execPath,
-      [
-        "--experimental-transform-types",
-        "--no-warnings",
-        runner,
-        "--base-url",
-        "http://127.0.0.1:9",
-      ],
-      {
-        env: { ...env, EVAL_ENV_FILE: "/nonexistent/.env.evals" },
-        encoding: "utf8",
-      },
-    );
-    expect(result.status).toBe(2);
-    expect(result.stderr).toContain("No model credentials");
-    expect(result.stderr).toContain("No report was written");
+    const result = run(["--base-url", "http://127.0.0.1:9"]);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("Cannot reach http://127.0.0.1:9");
     expect(existsSync(reportsDir) ? readdirSync(reportsDir).length : 0).toBe(before);
+  });
+
+  it("needs model credentials only for the LLM summary judge", () => {
+    const result = run(["--base-url", "http://127.0.0.1:9", "--grader", "llm"]);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("--grader llm: No model credentials");
   });
 
   it("parses options with defaults", () => {
     expect(parseCli([], {})).toEqual({
       baseUrl: "http://localhost:5173",
       only: null,
-      model: DEFAULT_MODEL,
+      modelLabel: "the deployment's build role",
       judgeModel: DEFAULT_MODEL,
       grader: "jev",
       params: {},
-      maxTurns: 30,
-      approvalMinutes: 30,
+      publishMinutes: 30,
       user: { email: "mcp-eval@example.com", password: "mcp-eval-correct-horse", name: "MCP Eval" },
     });
     const parsed = parseCli(
-      ["--only", "weekly-digest,big-deal-alert", "--approval-minutes", "5", "--model", "m"],
-      { EVAL_ADMIN_EMAIL: "admin@example.com" },
+      ["--only", "weekly-digest,big-deal-alert", "--publish-minutes", "5", "--model", "m"],
+      { EVAL_ADMIN_EMAIL: "admin@example.com", EVAL_BUILD_MODEL: "deepseek" },
     );
     expect(parsed.only).toEqual(["weekly-digest", "big-deal-alert"]);
-    expect(parsed.approvalMinutes).toBe(5);
-    expect(parsed.model).toBe("m");
+    expect(parsed.publishMinutes).toBe(5);
+    expect(parsed.modelLabel).toBe("deepseek");
     expect(parsed.judgeModel).toBe("m");
     expect(parsed.user.email).toBe("admin@example.com");
     const judged = parseCli(["--model", "m"], { EVAL_JUDGE_MODEL: "j", EVAL_THINKING: "off" });
@@ -83,20 +86,23 @@ function result(id: string, extra: Partial<CaseResult> = {}): CaseResult {
     requestedId: `${id}x`,
     request: "Automate this: something",
     seeded: { object: "deals.deal", id: "rec_1" },
-    proposal: { extensionId: `${id}x`, turn: 3 },
+    built: { extensionId: `${id}x`, commit: "abc123", words: "Weekly digest", turn: 3 },
     extensionId: `${id}x`,
     automationId: `${id}x.auto`,
     passed: true,
     failures: [],
     notes: [],
     issuesSeen: [],
-    counts: { writes: 1, checks: 1, proposes: 1, toolCalls: 3 },
-    toolCalls: ["extension_write", "extension_check", "extension_propose ⏳"],
+    counts: { writes: 1, checks: 1, builds: 1, toolCalls: 3 },
+    toolCalls: [
+      "call_operation(extension.write)",
+      "extension_check",
+      "call_operation(build.extension)",
+    ],
     finalText: "Done",
     turns: 4,
     stopReason: "stop",
     durationMs: 1200,
-    usage: { inputTokens: 100, outputTokens: 20 },
     check: { ok: true, issues: [] },
     triggerType: "schedule",
     test: { matched: true, writes: { task: 2 }, notifications: 1, waits: 1 },
@@ -110,9 +116,8 @@ describe("report", () => {
   const report: AutomationsReport = {
     startedAt: "2026-11-05T10:00:00.000Z",
     finishedAt: "2026-11-05T10:30:00.000Z",
-    model: "@cf/moonshotai/kimi-k2.6",
-    provider: "Workers AI",
-    params: {},
+    model: "deepseek-v4",
+    judgeModel: "jev-1.14.0 (intent grader)",
     baseUrl: "http://localhost:5173",
     target: 8,
     total: 2,
@@ -133,6 +138,11 @@ describe("report", () => {
   it("renders a summary table, failure analysis and details", () => {
     const md = renderMarkdown(report);
     expect(md).toContain("**1/2 passed (target ≥8: below)**");
+    expect(md).toContain(
+      "- Model: deepseek-v4 (the deployment's `build` role, driven through Build)",
+    );
+    expect(md).toContain('Recorded `ax` in the draft at step 3 (commit abc123): "Weekly digest".');
+    expect(md).toContain("4 builder steps, 3 tool calls (write 1, check 1, build 1)");
     expect(md).toContain(
       "| `a` | pass | `ax.auto` | schedule | matched; writes task ×2; notify 1; waits 1 | pass |  |",
     );

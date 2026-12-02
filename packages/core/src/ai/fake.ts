@@ -1,6 +1,7 @@
 // Deterministic stand-ins for the model roles (ADR 0150): local development and e2e without an
 // `AI` binding (AI_FAKE_MODEL=true), and tests. Never used when a binding exists.
 import { fakeAssistantModel, fakeStandIn } from "../assistant/fake.ts";
+import { fakeBuilderModel } from "../build/fake.ts";
 import { fakeBuildModel } from "../dashboards/describe.ts";
 import type { FakeModels, ModelMessage } from "./client.ts";
 import type { ModelRole } from "./roles.ts";
@@ -131,8 +132,13 @@ export function fakeModels(): FakeModels {
     },
     // The scripted assistant (ADR 0200): the tool loop runs end to end without a model.
     // The front agent and its agents share it (ADR 0351).
+    // The builder (stage 87) has its own scripted stand-in on role `build`.
     chat: (role: ModelRole) =>
-      role === "assistant.core" || role === "assistant.subagent" ? fakeAssistantModel() : undefined,
+      role === "assistant.core" || role === "assistant.subagent"
+        ? fakeAssistantModel()
+        : role === "build"
+          ? fakeBuilderModel()
+          : undefined,
     chatInfo: () => ({
       pricing: fakeStandIn.pricing,
       contextTokens: fakeStandIn.contextTokens,

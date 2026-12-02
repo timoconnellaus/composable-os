@@ -17,6 +17,7 @@ import {
   websiteSteps,
 } from "./business.ts";
 import { memberSteps, members } from "./members.ts";
+import { paymentSteps } from "./payments.ts";
 import { plannedClasses, timetableSteps } from "./timetable.ts";
 import { courseSteps, trainingSteps } from "./training.ts";
 
@@ -41,6 +42,7 @@ function steps(o: DemoOptions): DemoStep[] {
     ...appointmentSteps(o, r, people),
     ...duplicateSteps(o),
     ...waitingSteps(),
+    ...paymentSteps(random(o.seed + 1), people),
   ];
 }
 
@@ -50,11 +52,13 @@ export const gym: DemoDataset = {
   summary:
     "About 180 members with memberships and passes, a weekly timetable with eight weeks of " +
     "classes and attendance and two weeks booked ahead, programs, courses, an event, a shop, " +
-    "the team's roster, equipment, procedures, a form, the inbox and tasks.",
+    "the team's roster, equipment, procedures, a form and tasks; and memberships, orders and " +
+    "tickets paid through a pretend payment provider when no real one is connected.",
   gaps: [
-    "Members → Memberships, Events → Tickets, Shop → To send, and Payments → Orders and Recurring payments are empty: the host makes them only when a payment provider confirms a payment, and the demo pays for nothing. Members hold class packs given at the desk instead, and pay for other classes at the desk.",
     "The Inbox and suggested contacts under Members → To review are empty: they come from email the business receives.",
   ],
+  paidGap:
+    "Members → Memberships, Events → Tickets, Shop → To send, and Payments → Orders and Recurring payments are empty: this business has a real payment provider connected, and the demo pays for nothing for real. Members hold class packs given at the desk instead, and pay for other classes at the desk.",
   release: {
     "bookings.booking": [
       { field: "state", from: ["booked"], to: "cancelled" },

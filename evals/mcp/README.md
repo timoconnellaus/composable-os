@@ -102,12 +102,11 @@ tool conversion, and every task's fixture setup and outcome check against the un
 
 ## Through the in-app assistant (stage 7 AC 5)
 
-Every eval set (`evals/{mcp,extensions,dashboards,automations}`) can run through the
-deployment's own **in-app assistant** instead of an external MCP client. Set `EVAL_VIA=assistant`:
+Every eval set (`evals/{mcp,dashboards}`) can run through the deployment's own **in-app
+assistant** instead of an external MCP client. Set `EVAL_VIA=assistant`:
 
 ```sh
 EVAL_VIA=assistant node evals/mcp/runner.ts --base-url http://localhost:5173
-EVAL_VIA=assistant node evals/automations/runner.ts --base-url http://localhost:5173
 ```
 
 The runner signs in as the eval user as usual (fixtures and checks still use their own MCP
@@ -193,4 +192,5 @@ A task passes only when every check holds:
   `@composable-os/core`'s registry.
 
 `lib/*` is exported (`@composable-os/evals-mcp/lib/agent.ts` and so on) for the other eval packages;
-`evals/extensions` reuses the OAuth, MCP, model, conversion and loop modules.
+`evals/extensions` and `evals/automations` drive the deployment's builder with `runViaBuilder`
+(`lib/assistant.ts`: Build's turns, recorded as the assistant's are) and grade over MCP.

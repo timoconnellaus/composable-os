@@ -10,6 +10,7 @@ import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { HrefLink } from "#/components/href-link";
 import { useEditingScreen } from "#/components/screens/screens";
+import { pointAt } from "#/lib/point";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 import {
   type FieldInfo,
@@ -129,7 +130,16 @@ export function FieldsCard({
         ) : (
           <dl className="grid gap-2 text-sm">
             {fields.map((field) => (
-              <div key={field.name} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2">
+              <div
+                key={field.name}
+                className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2"
+                {...pointAt({
+                  kind: "field",
+                  object,
+                  field: field.name,
+                  label: `field ${field.label}`,
+                })}
+              >
                 <dt className="text-muted-foreground">{field.label}</dt>
                 <dd className="min-w-0 truncate" data-field={field.name}>
                   <FieldDisplay field={field} value={values[field.name]} {...keptFor(field.name)} />

@@ -5,6 +5,7 @@ import { boundTestEnv } from "./bound-env.ts";
 
 export { AssistantAgent } from "../src/server/assistant/agent.ts";
 export { AgentJob } from "../src/server/assistant/job.ts";
+export { BuilderAgent } from "../src/server/build/agent.ts";
 export { LiveRoom } from "../src/server/live/room.ts";
 
 /**

@@ -1,6 +1,6 @@
-// The saved A2UI producers this deployment can run (ADR 0346). First-party ones are here; plugins
-// (W7) register theirs in `producers` when they install. A version's source never changes: edit a
-// script, bump its version, and it gets a new stable worker id.
+// The saved A2UI producers this deployment can run (ADR 0346). They ship here, with the platform
+// (packs ship theirs the same way). A version's source never changes: edit a script, bump its
+// version, and it gets a new stable worker id.
 import { createProducerRegistry, type SavedProducer } from "@composable-os/agent-a2ui";
 import { z } from "zod";
 
@@ -187,5 +187,5 @@ export const FIRST_PARTY_PRODUCERS: readonly SavedProducer[] = [
   },
 ];
 
-/** The registry `a2ui.produce` runs from. W7's plugin install registers into it. */
+/** The registry `a2ui.produce` runs from. */
 export const producers = createProducerRegistry(FIRST_PARTY_PRODUCERS);

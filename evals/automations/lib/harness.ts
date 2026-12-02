@@ -1,25 +1,24 @@
 // Running the automations eval in three phases, so the eval's own automations never fire on the
-// records they are tested on, and so one person can approve every proposal in one sitting:
+// records they are tested on, and so one person can publish every case in one sitting:
 //
 //   1. seed:   the grader creates each case's test record (before any automation exists);
-//   2. author: per case, the model gets a fresh MCP connection (scopes read write admin) and
-//              writes, checks and proposes an extension with an automation;
-//   3. grade:  once the proposals are approved (a person, in the Approvals inbox: installing an
-//              extension is human-only, ADR 0041), the grader checks the working copy, waits for
-//              the automation to be installed, runs automation.test on the seeded record, reads
-//              the host summary with automation.get, judges it, and disables the automation.
+//   2. author: per case, one message to the business's builder (stage 87 step 3, ADR 1090), which
+//              writes and checks an extension with an automation and records it in the draft with
+//              build.extension;
+//   3. grade:  once a person has published the draft in Build (publishing is a person's, ADR 1090),
+//              the grader checks the recorded commit, waits for the automation to be installed,
+//              runs automation.test on the seeded record, reads the host summary with
+//              automation.get, grades its intent, and disables the automation.
 
 import type { Judge } from "@composable-os/core/judge";
-import type { IntentCheck } from "@composable-os/core/judge-authoring-intent";
 import {
+  type AgentRun,
   emptyRun,
   type ModelClient,
   type RecordedCall,
-  runAgent,
 } from "@composable-os/evals-mcp/lib/agent.ts";
-import { toOpenAiTools } from "@composable-os/evals-mcp/lib/convert.ts";
 import { callLabel, callMatches } from "@composable-os/evals-mcp/lib/grading.ts";
-import { makeSuffix, systemPrompt, todayUtc } from "@composable-os/evals-mcp/lib/harness.ts";
+import { makeSuffix, todayUtc } from "@composable-os/evals-mcp/lib/harness.ts";
 import { type McpSession, parseResult } from "@composable-os/evals-mcp/lib/mcp.ts";
 import {
   clockMark,
@@ -48,9 +47,6 @@ import {
 } from "./grading.ts";
 import { gradeIntent, type IntentGrade, productLine } from "./intent.ts";
 
-/** The tools the model cannot author without. */
-export const AUTHORING_TOOLS = ["extension_write", "extension_check", "extension_propose"];
-
 export interface CheckIssue {
   stage: string;
   code: string;
@@ -60,7 +56,7 @@ export interface CheckIssue {
 
 export type FailureKind =
   | "seed"
-  | "propose"
+  | "build"
   | "check"
   | "install"
   | "trigger"
@@ -73,11 +69,12 @@ export interface Failure {
   message: string;
 }
 
-export interface Proposal {
+/** The change build.extension recorded in the draft. */
+export interface Built {
   extensionId: string;
-  changeSetId?: string;
-  actionId?: string;
-  commit?: string;
+  commit: string;
+  change?: string;
+  words?: string;
   turn: number;
 }
 
@@ -87,17 +84,16 @@ export interface Authored {
   requestedId: string;
   request: string;
   seeded: SeededRecord | null;
-  proposal: Proposal | null;
+  built: Built | null;
   failures: Failure[];
   notes: string[];
   issuesSeen: (CheckIssue & { turn: number; tool: string })[];
-  counts: { writes: number; checks: number; proposes: number; toolCalls: number };
+  counts: { writes: number; checks: number; builds: number; toolCalls: number };
   toolCalls: string[];
   finalText: string;
   turns: number;
   stopReason: string | null;
   durationMs: number;
-  usage: { inputTokens: number; outputTokens: number };
 }
 
 export interface CaseResult extends Omit<Authored, "case"> {
@@ -114,30 +110,32 @@ export interface CaseResult extends Omit<Authored, "case"> {
   judge: JudgeVerdict | null;
   /** The intent grader's verdict (Jev, stage 11), when it graded this case. */
   intent?: IntentGrade | null;
-  /** The product's own authoring.intent check, as stored on the proposal, for comparison. */
+  /**
+   * The product's own authoring.intent check, for comparison: the intent warnings of the grader's
+   * extension_check of the recorded commit, given the case's request.
+   */
   productIntent?: string | null;
 }
 
 export interface AutomationsHarnessDeps {
-  /** Opens a new MCP connection (a new OAuth client with scopes read write admin). */
+  /** Opens the grader's MCP connection (a new OAuth client with scopes read write admin). */
   openSession(clientName: string): Promise<McpSession>;
-  model: ModelClient;
-  modelId: string;
-  /** The summary judge's model; the model under test when unset (EVAL_JUDGE_MODEL). */
-  judgeModelId?: string;
+  /** Sends one message to the business's builder and records its turn. */
+  build(text: string): Promise<AgentRun>;
+  /** The LLM summary judge (`--grader llm`): its client and model. Unused with intentJudge. */
+  judgeModel?: { client: ModelClient; id: string };
   /**
    * The intent grader (stage 11): when set, Jev asks the authoring.intent questions in place of
    * the LLM summary judge. A case it cannot answer is "could not be checked" and fails.
    */
   intentJudge?: Judge;
   params?: ModelParams;
-  maxTurns: number;
   /** The eval user's email: seeded deals are theirs, and they are an admin. */
   userEmail: string;
   today?: string;
   /** The run's word generator; its output, lower-cased, is appended to each extension id. */
   suffix?: () => string;
-  /** How long to wait for an approved proposal's automation to appear. Default 30 minutes. */
+  /** How long to wait for a published case's automation to appear. Default 30 minutes. */
   installTimeoutMs?: number;
   /** Poll interval while waiting. Default 5 s. */
   pollMs?: number;
@@ -167,21 +165,34 @@ function issuesOf(value: unknown): CheckIssue[] {
   }));
 }
 
-/** Successful proposals: extension_propose calls that came back pending_approval. */
-export function proposalsOf(calls: RecordedCall[]): Proposal[] {
+/** Changes the builder recorded: build.extension calls that came back `recorded`. */
+export function builtOf(calls: RecordedCall[]): Built[] {
   return calls
-    .filter((c) => is(c, "extension.propose") && !c.isError)
-    .filter((c) => isRecord(c.result) && c.result.status === "pending_approval")
+    .filter((c) => is(c, "build.extension") && !c.isError)
+    .filter((c) => isRecord(c.result) && c.result.status === "recorded")
     .map((c) => {
       const result = c.result as Record<string, unknown>;
+      const change = isRecord(result.change) ? result.change : {};
       return {
-        extensionId: String(inputOf(c).id ?? result.id ?? ""),
+        extensionId: String(inputOf(c).id ?? ""),
+        commit: String(result.commit ?? ""),
         turn: c.turn,
-        ...(typeof result.changeSetId === "string" ? { changeSetId: result.changeSetId } : {}),
-        ...(typeof result.actionId === "string" ? { actionId: result.actionId } : {}),
-        ...(typeof result.commit === "string" ? { commit: result.commit } : {}),
+        ...(typeof change.id === "string" ? { change: change.id } : {}),
+        ...(typeof change.words === "string" ? { words: change.words } : {}),
       };
     });
+}
+
+/** Why nothing was recorded, from the last build.extension call. */
+function buildFailure(calls: RecordedCall[]): string {
+  const attempts = calls.filter((c) => is(c, "build.extension"));
+  const last = attempts.at(-1);
+  if (!last) return "the builder never called build.extension";
+  const status = isRecord(last.result) ? last.result.status : undefined;
+  const detail = last.isError
+    ? `it failed: ${last.resultText.slice(0, 300)}`
+    : `the last came back ${String(status ?? "without a status")}`;
+  return `no build.extension came back recorded (${attempts.length} attempt(s); ${detail})`;
 }
 
 const describeIssue = (i: CheckIssue) =>
@@ -229,7 +240,7 @@ export async function seedCase(
   }
 }
 
-/** Phase 2: the model writes, checks and proposes the extension. */
+/** Phase 2: the builder writes and checks the extension and records it in the draft. */
 export async function authorCase(
   c: AutomationCase,
   run: RunContext,
@@ -243,48 +254,20 @@ export async function authorCase(
   const failures: Failure[] = [];
   const notes: string[] = [];
   let agentRun = emptyRun();
-  let proposal: Proposal | null = null;
-  let session: McpSession | null = null;
+  let built: Built | null = null;
   try {
-    session = await deps.openSession(`Automations eval agent (${c.id})`);
-    const listed = await session.listTools();
-    const missing = AUTHORING_TOOLS.filter((name) => !listed.some((t) => t.name === name));
-    if (missing.length) {
-      throw new Error(
-        `the MCP server offers no ${missing.join(", ")}: the eval user must be an admin and the ` +
-          "connection needs the admin scope (extensions:manage)",
-      );
-    }
-    agentRun = await runAgent({
-      ...deps.params,
-      model: deps.model,
-      executor: session,
-      modelId: deps.modelId,
-      system: systemPrompt(session.instructions, run.today),
-      tools: toOpenAiTools(listed),
-      prompts: [request],
-      maxTurns: deps.maxTurns,
-    });
+    agentRun = await deps.build(request);
     if (agentRun.error) notes.push(agentRun.error);
-    const proposals = proposalsOf(agentRun.calls);
-    proposal =
-      proposals.filter((p) => p.extensionId === requestedId).at(-1) ?? proposals.at(-1) ?? null;
-    if (!proposal) {
-      const attempts = agentRun.calls.filter((call) => is(call, "extension.propose"));
-      failures.push({
-        kind: "propose",
-        message: attempts.length
-          ? `no extension_propose came back pending_approval (${attempts.length} attempt(s); last: ${(attempts.at(-1)?.resultText ?? "").slice(0, 300)})`
-          : "the model never called extension_propose",
-      });
-    } else if (proposal.extensionId !== requestedId) {
-      notes.push(`proposed extension ${proposal.extensionId}, not the requested ${requestedId}`);
+    const recorded = builtOf(agentRun.calls);
+    built = recorded.filter((b) => b.extensionId === requestedId).at(-1) ?? recorded.at(-1) ?? null;
+    if (!built) {
+      failures.push({ kind: "build", message: buildFailure(agentRun.calls) });
+    } else if (built.extensionId !== requestedId) {
+      notes.push(`built extension ${built.extensionId}, not the requested ${requestedId}`);
     }
   } catch (error) {
     if (deps.isFatal?.(error)) throw error;
     failures.push({ kind: "error", message: `${describeError(error)}${sleepNote(clock)}` });
-  } finally {
-    await session?.close().catch(() => {});
   }
   const count = (operation: string) => agentRun.calls.filter((call) => is(call, operation)).length;
   return {
@@ -292,18 +275,18 @@ export async function authorCase(
     requestedId,
     request,
     seeded,
-    proposal,
+    built,
     failures,
     notes,
     issuesSeen: agentRun.calls
-      .filter((call) => is(call, "extension.check") || is(call, "extension.propose"))
+      .filter((call) => is(call, "extension.check") || is(call, "build.extension"))
       .flatMap((call) =>
         issuesOf(call.result).map((issue) => ({ ...issue, turn: call.turn, tool: call.name })),
       ),
     counts: {
       writes: count("extension.write"),
       checks: count("extension.check"),
-      proposes: count("extension.propose"),
+      builds: count("build.extension"),
       toolCalls: agentRun.calls.length,
     },
     toolCalls: agentRun.calls.map(callLabel),
@@ -311,11 +294,10 @@ export async function authorCase(
     turns: agentRun.turns,
     stopReason: agentRun.stopReason,
     durationMs: Date.now() - started,
-    usage: agentRun.usage,
   };
 }
 
-/** Waits until the approved extension's automation is installed; null on timeout. */
+/** Waits until the published extension's automation is installed; null on timeout. */
 export async function waitForAutomation(
   run: RunContext,
   extensionId: string,
@@ -332,7 +314,7 @@ export async function waitForAutomation(
 }
 
 /**
- * Waits until every proposed extension has an installed automation, or `timeoutMs` passes.
+ * Waits until every recorded extension has an installed automation, or `timeoutMs` passes.
  * Returns the extension ids still not installed.
  */
 export async function waitForInstalls(
@@ -344,7 +326,7 @@ export async function waitForInstalls(
 ): Promise<string[]> {
   const sleep = deps.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
   const deadline = Date.now() + timeoutMs;
-  let pending = authored.flatMap((a) => (a.proposal ? [a.proposal.extensionId] : []));
+  let pending = authored.flatMap((a) => (a.built ? [a.built.extensionId] : []));
   for (;;) {
     const still: string[] = [];
     for (const id of pending) {
@@ -357,7 +339,7 @@ export async function waitForInstalls(
   }
 }
 
-/** Phase 3: grade an authored case after its proposal was (or should have been) approved. */
+/** Phase 3: grade an authored case after the draft was (or should have been) published. */
 export async function gradeCase(
   authored: Authored,
   run: RunContext,
@@ -367,7 +349,7 @@ export async function gradeCase(
   const clock = clockMark();
   const failures = [...authored.failures];
   const notes = [...authored.notes];
-  const extensionId = authored.proposal?.extensionId ?? null;
+  const extensionId = authored.built?.extensionId ?? null;
   let check: CaseResult["check"] = null;
   let automationId: string | null = null;
   let triggerType: string | null = null;
@@ -380,27 +362,34 @@ export async function gradeCase(
 
   if (extensionId && !failures.some((f) => f.kind === "seed")) {
     try {
-      // 1. The working copy passes check.
-      const answer = await run.grader.session.callTool("extension_check", { id: extensionId });
+      // 1. The recorded commit passes check. Given the request, the check also runs the
+      // product's own authoring.intent questions (warnings only), shown beside the grader's.
+      const answer = await run.grader.session.callTool("extension_check", {
+        id: extensionId,
+        commit: authored.built?.commit,
+        request: c.request,
+      });
       const parsed = parseResult(answer.text);
       if (answer.isError || !isRecord(parsed) || typeof parsed.ok !== "boolean") {
         fail("check", `extension_check on ${extensionId} failed: ${answer.text.slice(0, 300)}`);
       } else {
-        check = { ok: parsed.ok, issues: issuesOf(parsed) };
+        const issues = issuesOf(parsed);
+        check = { ok: parsed.ok, issues: issues.filter((i) => i.stage !== "intent") };
+        productIntent = productLine(issues.filter((i) => i.stage === "intent"));
         if (!check.ok) {
           fail(
             "check",
-            `the working copy does not pass check: ${check.issues.map(describeIssue).join("; ") || "(no issues listed)"}`,
+            `the recorded commit does not pass check: ${check.issues.map(describeIssue).join("; ") || "(no issues listed)"}`,
           );
         }
       }
 
-      // 2. Installed once approved.
+      // 2. Installed once published.
       const listing = await waitForAutomation(run, extensionId, deps);
       if (!listing) {
         fail(
           "install",
-          `no automation of ${extensionId} was installed in time: approve the proposal${authored.proposal?.changeSetId ? ` (change set ${authored.proposal.changeSetId})` : ""} in the Approvals inbox`,
+          `no automation of ${extensionId} was installed in time: publish the draft in Build`,
         );
       } else {
         automationId = listing.id;
@@ -449,21 +438,15 @@ export async function gradeCase(
             judge = { pass: intent.pass, reason: intent.reason };
             if (intent.status === "unchecked") fail("error", `the intent grader: ${intent.reason}`);
             else if (!intent.pass) fail("summary", `the intent grader: ${intent.reason}`);
-            if (authored.proposal?.actionId) {
-              const stored = await run.grader
-                .call<{ intentCheck?: IntentCheck | null }>("extension.proposal", {
-                  actionId: authored.proposal.actionId,
-                })
-                .catch(() => null);
-              productIntent = productLine(stored?.intentCheck);
-            }
+          } else if (!deps.judgeModel) {
+            fail("error", "no intent grader and no summary judge model");
           } else {
             // A judge that cannot be reached is a harness error, not a verdict; grading goes on.
             const judgeClock = clockMark();
             try {
               judge = await judgeSummary(
-                deps.model,
-                deps.judgeModelId ?? deps.modelId,
+                deps.judgeModel.client,
+                deps.judgeModel.id,
                 c,
                 summary,
                 deps.params,
@@ -503,18 +486,19 @@ export async function gradeCase(
     test,
     summary,
     judge,
-    ...(deps.intentJudge ? { intent, productIntent } : {}),
+    productIntent,
+    ...(deps.intentJudge ? { intent } : {}),
   };
 }
 
 /**
- * The whole eval: seed every case, author every case, call `awaitApprovals` with the proposals
- * (the runner tells the operator what to approve), then grade every case.
+ * The whole eval: seed every case, author every case, call `awaitPublish` with what the builder
+ * recorded (the runner asks the operator to publish the draft), then grade every case.
  */
 export async function runEval(
   selected: AutomationCase[],
   deps: AutomationsHarnessDeps,
-  awaitApprovals: (authored: Authored[], run: RunContext) => Promise<void> = async () => {},
+  awaitPublish: (authored: Authored[], run: RunContext) => Promise<void> = async () => {},
 ): Promise<CaseResult[]> {
   const run = await startRun(deps);
   try {
@@ -528,7 +512,7 @@ export async function runEval(
       if (seed.failure) result.failures.unshift(seed.failure);
       authored.push(result);
     }
-    await awaitApprovals(authored, run);
+    await awaitPublish(authored, run);
     const results: CaseResult[] = [];
     for (const a of authored) {
       deps.log?.(`grade ${a.case.id}`);

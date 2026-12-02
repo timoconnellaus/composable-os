@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// The stage 5 automations eval (docs/stages/05-automations.md, criterion 9): an MCP client model,
-// connected to a running deployment as an admin, writes an extension with an automation for each
-// of the 10 cases in prompts.ts and proposes it. A person approves the proposals in the Approvals
-// inbox (installing is human-only); the grader then checks each one, runs test mode on a seeded
-// record, checks the host summary's keywords, and grades the intent with Jev (the authoring.intent
-// questions, stage 11; --grader llm keeps the LLM summary judge). Writes a report to reports/.
-// Node >= 24:
+// The stage 5 automations eval (docs/stages/05-automations.md, criterion 9), driving the builder
+// (stage 87 step 3, ADR 1090): for each of the 10 cases in prompts.ts one message goes to the
+// business's builder in Build (POST /api/build/turn, signed in as an admin), which writes an
+// extension with an automation and records it in the draft. A person publishes the draft in Build;
+// the grader then checks each recorded commit, runs test mode on a seeded record, checks the host
+// summary's keywords, and grades the intent with Jev (the authoring.intent questions, stage 11;
+// --grader llm keeps the LLM summary judge, which needs model credentials). The builder's model is
+// the deployment's `build` role. Writes a report to reports/. Node >= 24:
 //
-//   node --experimental-transform-types evals/automations/runner.ts --base-url http://localhost:5173
+//   node evals/automations/runner.ts --base-url http://localhost:5173 --model-label "<model>"
 //
 // See README.md.
 import { dirname, join } from "node:path";
@@ -21,7 +22,7 @@ import {
   spend,
   withRun,
 } from "@composable-os/evals-judge/lib/recorder.ts";
-import { configureVia } from "@composable-os/evals-mcp/lib/assistant.ts";
+import { runViaBuilder } from "@composable-os/evals-mcp/lib/assistant.ts";
 import {
   checkCredentials,
   modelCliOptions,
@@ -38,35 +39,31 @@ import {
 } from "@composable-os/evals-mcp/lib/model.ts";
 import { authorize, type EvalUser, signIn } from "@composable-os/evals-mcp/lib/oauth.ts";
 import { summaryLine } from "@composable-os/evals-mcp/lib/report.ts";
-import {
-  AUTHORING_TOOLS,
-  type AutomationsHarnessDeps,
-  runEval,
-  waitForInstalls,
-} from "./lib/harness.ts";
+import { type AutomationsHarnessDeps, runEval, waitForInstalls } from "./lib/harness.ts";
 import { type AutomationsReport, writeReport } from "./lib/report.ts";
 import { cases } from "./prompts.ts";
 
 export const TARGET = 8;
 
-/** Authoring needs extensions:manage, which only the admin scope grants. */
+/** The grader's connection: extension_check needs extensions:manage (the admin scope). */
 export const SCOPES = ["read", "write", "admin"];
 
 export interface CliOptions {
   baseUrl: string;
   only: string[] | null;
-  model: string;
-  /** The summary judge's model: --judge-model, else EVAL_JUDGE_MODEL, else the model under test. */
+  /** What the report names the builder's model: the deployment's `build` role. */
+  modelLabel: string;
+  /** The LLM summary judge's model (--grader llm): --judge-model, else EVAL_JUDGE_MODEL, else --model. */
   judgeModel: string;
   /**
    * Who grades the intent (stage 11): `jev` (the default) asks the authoring.intent questions of
    * Jev, recorded under evals/judge/recordings/; `llm` keeps the LLM summary judge.
    */
   grader: "jev" | "llm";
+  /** The LLM summary judge's parameters. */
   params: ModelParams;
-  maxTurns: number;
-  /** Minutes to wait for the proposals to be approved. */
-  approvalMinutes: number;
+  /** Minutes to wait for the draft to be published. */
+  publishMinutes: number;
   user: EvalUser;
 }
 
@@ -76,8 +73,8 @@ export function parseCli(argv: string[], env: NodeJS.ProcessEnv): CliOptions {
     options: {
       "base-url": { type: "string", default: "http://localhost:5173" },
       only: { type: "string" },
-      "max-turns": { type: "string", default: "30" },
-      "approval-minutes": { type: "string", default: "30" },
+      "model-label": { type: "string" },
+      "publish-minutes": { type: "string", default: "30" },
       email: { type: "string" },
       password: { type: "string" },
       "judge-model": { type: "string" },
@@ -92,13 +89,15 @@ export function parseCli(argv: string[], env: NodeJS.ProcessEnv): CliOptions {
       values.only,
       cases.map((c) => c.id),
     ),
-    model,
+    modelLabel:
+      (values["model-label"] as string | undefined) ??
+      env.EVAL_BUILD_MODEL ??
+      "the deployment's build role",
     judgeModel:
       (values["judge-model"] as string | undefined) || env.EVAL_JUDGE_MODEL?.trim() || model,
     grader: parseGrader(values.grader as string),
     params,
-    maxTurns: parsePositiveInt(values["max-turns"] as string, "--max-turns"),
-    approvalMinutes: parsePositiveInt(values["approval-minutes"] as string, "--approval-minutes"),
+    publishMinutes: parsePositiveInt(values["publish-minutes"] as string, "--publish-minutes"),
     user: {
       email: values.email ?? env.EVAL_ADMIN_EMAIL ?? env.MCP_EVAL_EMAIL ?? "mcp-eval@example.com",
       password:
@@ -153,19 +152,41 @@ function intentGrader(env: NodeJS.ProcessEnv): { judge: Judge; flush(): void } |
   return { judge: scoped, flush: () => file.flush() };
 }
 
+/** Whether the eval user may build: Build's chat answers for admins only. */
+export async function preflight(baseUrl: string, cookie: string): Promise<string | null> {
+  const response = await fetch(new URL("/api/build/chat", baseUrl), { headers: { cookie } });
+  if (response.ok) return null;
+  return `Build answered HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`;
+}
+
 async function main(): Promise<number> {
   loadEvalEnvFile(process.env);
-  const credentials = checkCredentials(process.env);
-  if ("code" in credentials) {
-    console.error(credentials.message);
-    return credentials.code;
-  }
-  const { provider } = credentials;
   const options = parseCli(process.argv.slice(2), process.env);
   const selected = options.only ? cases.filter((c) => options.only?.includes(c.id)) : cases;
 
+  // The LLM summary judge is the only model this process calls itself.
+  let judgeModel: AutomationsHarnessDeps["judgeModel"];
+  let provider: string | null = null;
+  if (options.grader === "llm") {
+    const credentials = checkCredentials(process.env);
+    if ("code" in credentials) {
+      console.error(`--grader llm: ${credentials.message}`);
+      return credentials.code;
+    }
+    provider = credentials.provider.label;
+    judgeModel = {
+      client: chatCompletionsModel(credentials.provider, {
+        onRetry: ({ attempt, delayMs, reason }) =>
+          console.error(
+            `judge request failed (${reason}); retry ${attempt} in ${Math.round(delayMs / 1000)} s`,
+          ),
+      }),
+      id: options.judgeModel,
+    };
+  }
+
   try {
-    await fetch(new URL("/.well-known/oauth-authorization-server", options.baseUrl));
+    await fetch(new URL("/api/health", options.baseUrl));
   } catch {
     console.error(
       `Cannot reach ${options.baseUrl}. Start the app with \`pnpm dev\`, or pass --base-url.`,
@@ -174,24 +195,11 @@ async function main(): Promise<number> {
   }
 
   const cookie = await signIn(options.baseUrl, options.user);
-  if (configureVia(options.baseUrl, cookie)) {
-    console.log("EVAL_VIA=assistant: tasks run through the deployment's in-app assistant");
-  }
-  const openSession = async (clientName: string) =>
-    openMcpSession(
-      options.baseUrl,
-      await authorize(options.baseUrl, cookie, clientName, SCOPES),
-      clientName,
-    );
-
-  // Fail fast, before spending tokens, when the user cannot author extensions.
-  const probe = await openSession("Automations eval preflight");
-  const names = new Set((await probe.listTools()).map((t) => t.name));
-  await probe.close();
-  const missing = AUTHORING_TOOLS.filter((name) => !names.has(name));
-  if (missing.length) {
+  // Fail fast, before the builder spends tokens, when the user cannot use Build.
+  const refused = await preflight(options.baseUrl, cookie);
+  if (refused) {
     console.error(
-      `${options.user.email} gets no ${missing.join(", ")} over MCP. Authoring needs an admin ` +
+      `${options.user.email} cannot use Build (${refused}). The builder is for admins ` +
         "(extensions:manage); pass --email/--password (or EVAL_ADMIN_EMAIL/EVAL_ADMIN_PASSWORD) " +
         "of an admin. No report was written.",
     );
@@ -205,20 +213,18 @@ async function main(): Promise<number> {
   }
 
   const deps: AutomationsHarnessDeps = {
-    openSession,
-    model: chatCompletionsModel(provider, {
-      onRetry: ({ attempt, delayMs, reason }) =>
-        console.error(
-          `model request failed (${reason}); retry ${attempt} in ${Math.round(delayMs / 1000)} s`,
-        ),
-    }),
-    modelId: options.model,
-    judgeModelId: options.judgeModel,
+    openSession: async (clientName: string) =>
+      openMcpSession(
+        options.baseUrl,
+        await authorize(options.baseUrl, cookie, clientName, SCOPES),
+        clientName,
+      ),
+    build: (text) => runViaBuilder({ baseUrl: options.baseUrl, cookie }, [text]),
+    ...(judgeModel ? { judgeModel } : {}),
     ...(grader ? { intentJudge: grader.judge } : {}),
     params: options.params,
-    maxTurns: options.maxTurns,
     userEmail: options.user.email,
-    // The runner waits for every approval up front; grading then only re-checks briefly.
+    // The runner waits for the publish up front; grading then only re-checks briefly.
     installTimeoutMs: 15_000,
     log: (line) => console.error(line),
     isFatal: isFatalModelError,
@@ -226,30 +232,28 @@ async function main(): Promise<number> {
 
   const startedAt = new Date().toISOString();
   const results = await runEval(selected, deps, async (authored, run) => {
-    const proposed = authored.filter((a) => a.proposal);
-    if (proposed.length === 0) return;
-    const inbox = new URL("/approvals", options.baseUrl).href;
+    const built = authored.filter((a) => a.built);
+    if (built.length === 0) return;
+    const build = new URL("/build", options.baseUrl).href;
     console.error(
-      `\nACTION NEEDED: the run is paused until a person approves these ${proposed.length} ` +
-        `proposal(s).\nSign in to ${inbox} as an approver (an admin) and approve each one. ` +
-        "Installing an extension is human-only (ADR 0041), so nothing approves them for you.\n" +
-        `Waiting up to ${options.approvalMinutes} min (--approval-minutes); proposals still ` +
-        "unapproved then fail their case as `install`.\n" +
-        proposed
-          .map(
-            (a) =>
-              `  ${a.proposal?.extensionId}${a.proposal?.changeSetId ? ` (change set ${a.proposal.changeSetId})` : ""}`,
-          )
+      `\nACTION NEEDED: the run is paused until a person publishes the draft with these ` +
+        `${built.length} change(s).\nSign in to ${build} as an admin, undo any change whose ` +
+        "check failed (Publish waits until every change passes), and publish. Publishing is a " +
+        "person's (ADR 1090), so nothing publishes it for you.\n" +
+        `Waiting up to ${options.publishMinutes} min (--publish-minutes); cases still not ` +
+        "installed then fail as `install`.\n" +
+        built
+          .map((a) => `  ${a.built?.extensionId}${a.built?.words ? `: ${a.built.words}` : ""}`)
           .join("\n"),
     );
     const pending = await waitForInstalls(
       authored,
       run,
       deps,
-      options.approvalMinutes * 60_000,
-      (still) => process.stderr.write(`\rwaiting for ${still.length} approval(s)…   `),
+      options.publishMinutes * 60_000,
+      (still) => process.stderr.write(`\rwaiting for ${still.length} install(s)…   `),
     );
-    console.error(pending.length ? `\nnot approved: ${pending.join(", ")}` : "\nall approved");
+    console.error(pending.length ? `\nnot installed: ${pending.join(", ")}` : "\nall installed");
   });
   grader?.flush();
   for (const r of results) {
@@ -260,10 +264,11 @@ async function main(): Promise<number> {
   const report: AutomationsReport = {
     startedAt,
     finishedAt: new Date().toISOString(),
-    model: options.model,
-    judgeModel: options.grader === "jev" ? "jev-1.14.0 (intent grader)" : options.judgeModel,
-    provider: provider.label,
-    params: options.params,
+    model: options.modelLabel,
+    judgeModel:
+      options.grader === "jev"
+        ? "jev-1.14.0 (intent grader)"
+        : `${options.judgeModel}${provider ? ` (${provider})` : ""}`,
     baseUrl: options.baseUrl,
     target: options.only ? results.length : TARGET,
     total: results.length,

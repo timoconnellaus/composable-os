@@ -95,13 +95,18 @@ gatekeepers.
   the day it is loaded, with references to what earlier steps made. `demo.step` runs a budget of
   them through the pipeline as the admin who pressed Load (Settings → Your business → General),
   keeping what each made in `core_demo_records` (migration 1670), so a re-run makes nothing twice
-  and `demo.clear` removes exactly those (people first: erasing a person takes their bookings and
-  passes with them). History runs at a **carried clock** ([ADR 1060](adr/1060-a-clock-an-invocation-carries-into-a-tool-run.md),
+  and `demo.clear` removes exactly those (the subscriptions it started first, then people: erasing a
+  person takes their bookings and passes with them). History runs at a **carried clock** ([ADR 1060](adr/1060-a-clock-an-invocation-carries-into-a-tool-run.md),
   `carried-clock.ts`): a past instant carried into every nested call and tool run, honoured only on
   a host known not to be live (a `staging:` client, or `COS_TEST_ENVIRONMENT` in local
   development), set by the demo job only, and recorded beside the real time on every audit row.
   Refused on a live client; asks for confirmation on a client holding more than 20 people. The
-  paid parts (memberships, orders, tickets, shipments) and the inbox are not made yet.
+  paid parts (memberships, orders, tickets, shipments) go through the payments gatekeeper's pretend
+  provider, which the demo connects when no payments are (with the order currency and return site,
+  only where unset), paying through its own pretend Pay (`payPretendCheckout`,
+  `stepPretendSubscription` in `orders/gateway.ts`); beside a real provider they are skipped.
+  Clear undoes what it set, except paid orders and their currency, which it says it leaves. The
+  inbox is not made yet.
 - **No telemetry** ([ADR 0166](adr/0166-no-telemetry.md)). Real-account CI:
   [ADR 0168](adr/0168-real-account-install-test.md).
 
@@ -166,8 +171,8 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
   `-staging`. `cos` writes the registry over D1's REST API (`@composable-os/db/registry-writes`)
   and reaches clients' databases through the operator's Worker (`apps/operator`, the only binder of
   the raw `ClientDb` namespace, answering a token set per command): `cos client add`, `cos fleet
-  upgrade` (pause, bookmark and migrate each client, upload once, smoke, resume; a failed migration
-  restores and uploads nothing), `cos client export`/`import`/`remove`, and `cos install --import`
+  upgrade` (pause, bookmark and migrate each client, create what the release declares that the
+  fleet lacks, upload once, smoke, resume; a failed migration restores and uploads nothing), `cos client export`/`import`/`remove`, and `cos install --import`
   for a client leaving to its own account. Each records its progress in `registry_operations`.
   For a client's first day (stage 66 step 9, ADR 0618 "The first client's day one"): `cos client
   setting` changes a fixed list of a running client's settings over the registry alone (each value
@@ -205,7 +210,10 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
   domain is on; `cos` attaches every hostname the registry records. A client's staff and desk
   hostnames and the callback hostname, on the fleet's domain, reach cos-app (a Workers Custom
   Domain each, or one wildcard route at a zone's apex); cos-app serves the staff and desk
-  surfaces. A client's own web domain is a Cloudflare for SaaS custom hostname on the fleet's
+  surfaces, and the builder's preview hostname (`<id>-preview.<domain>`, stage 87 step 2,
+  [ADR 1091](adr/1091-the-draft-scope-and-the-preview-copy.md)): the client's draft scope, its
+  preview copy as the database (a second `ClientDb`, `draft:<id>`, filled by cos-client-db's
+  `fillCopy` from a snapshot taken in one pass inside live's object), signed in by a preview ticket only, every gatekeeper refused. A client's own web domain is a Cloudflare for SaaS custom hostname on the fleet's
   zone, proved by the client's CNAME and named by its `_cos-client` TXT record, verified in the
   registry only once Cloudflare reports it active and the record names the client,
   then routed to **cos-front** (`apps/front`, `@composable-os/db/front`): a fleet Worker with the
@@ -559,6 +567,22 @@ How stage 3b added authoring ([ADR 0041](adr/0041-extension-authoring-and-propos
 - Shipped extensions can be extended from another extension but not written in place;
   `extension.eject` copies one into the working copy, and its approved proposal turns it into a
   runtime extension that releases no longer update.
+- **Authoring is the builder's alone** (stage 87 step 10, [ADR 1090](adr/1090-the-builder.md)):
+  `extension.read`, `write`, `eject`, `propose` and the proposal operations are `mcp.expose:
+  false` (`EXTENSION_AUTHORING_OPERATIONS`), so neither an MCP client nor the in-app Assistant (an
+  MCP client of the same server) sees or calls them; the builder calls them through its own tool
+  list and the operator through the app's own calls. The approval screen no longer has a proposal
+  view, and the drawing above is how stage 3b worked. `extension.list` and `extension.check` stay
+  on MCP.
+- **Extensions through the builder** (stage 87 step 3): the builder's tools add `extension.read`,
+  `write` and `check` and `build.extension`, which commits the working copy, checks the commit on
+  the preview copy and records an `extension` change (kind Record) that installs there; a failed
+  check is recorded as a failed change, so Publish stays disabled. A shipped id is refused on the
+  builder's surface, and eject is not the builder's. Publish applies the change with
+  `extension.apply` as the person publishing, origin surface `build`, which the gate never queues
+  (the call from the Assistant or MCP still is); its reverse reinstalls the earlier commit or
+  disables a new extension. A change that names an extension's objects is checked after it on the
+  copy, not by the dry run on live.
 - **Code Mode** ([ADR 0042](adr/0042-code-mode.md)): the MCP `code` tool (operation `code.run`)
   runs a client model's script in a throwaway Dynamic Worker as the connected user's `mcp` actor.
   - **Calls.** Each `ops.call` goes through the pipeline with that user's role, scopes and
@@ -887,6 +911,50 @@ stateless Streamable HTTP handler with an MCP SDK v2 server per request
 `{ surface: "mcp", clientId, clientName, sessionId }`, rate-limited per connected app. See
 [`docs/mcp.md`](mcp.md).
 
+### The builder (stage 87)
+
+Build ([ADR 1090](adr/1090-the-builder.md), [spec](stages/87-the-builder.md)): a business's owner
+and admins change its app's design by talking to the builder at `/build`, a full-screen page outside the
+app's frame, reached from a Build link the frame draws for `extensions:manage`.
+
+- **The agent.** `BuilderAgent` (`apps/app/src/server/build/agent.ts`), one per client: `BUILDER`,
+  named `build` in the client's namer (ADR 0615's table), on the Agents SDK. One chat the admins
+  share (each message says who wrote it), one turn at a time (a message sent meanwhile waits), model
+  role `build`, agent-core's store, assembly and tool loop. `/api/build/turn`, `/api/build/chat`,
+  `/chat/stream` and `/chat/stop` reach it; it checks `extensions:manage` itself.
+- **Its tools.** An in-process MCP client of `createCrmMcpServer` in the builder's mode
+  (`McpCaller.build`), actor `assistant`, origin surface `build`: every read, and the **builder
+  tools** (operations declaring `build`: a label, plain words and a reverse,
+  `packages/core/src/build/reverse.ts`; today the shared screens, `view.*` and `dashboard.*`, and
+  never settings, records, journeys or automations). A builder tool's call is recorded through `build.change`
+  instead of being applied; anything else is refused (`builderCall`, `NEVER_BUILDER_TOOLS`).
+- **The draft** (`core_build_draft`, `core_build_change`, migration 1730): one per business, a list
+  of changes in order, each with its input, its dry-run answer, words, label, who asked, what it
+  uses (`depends_on`, from the ids earlier changes made) and its state. `build.change` dry-runs the
+  whole list and then the new call in one simulation (`packages/core/src/build/draft.ts`, test
+  mode's path, carrying each change's ids from its recorded run to this one) and records the
+  change only if it would apply. The gate never queues a call on the `build` surface made by a
+  person or a dry run (Publish is the review); the deploy floor and a deny still apply.
+- **Publish and History** (`build.publish`, `build.history`, `build.goBack`,
+  `core_build_version`): Publish takes the lock (`build.lock`), dry-runs the list again, replays it
+  on live as the publisher with `origin: { surface: "build", change, askedBy }`, rewriting draft
+  ids to live ones, reads each change's earlier value first and records its reverse. A change
+  failing on live stops there: what applied is a version, the rest stays in the draft with the
+  reason. Going back drafts the reverses of every later change, newest first. Erase redacts the
+  build tables (`build/erase.ts`).
+- **The preview copy and draft scope** (step 2,
+  [ADR 1091](adr/1091-the-draft-scope-and-the-preview-copy.md)): a second database per draft (a
+  second `ClientDb`, `draft:<id>`, filled from a snapshot taken inside live's object; `DRAFT_DB` on
+  a single client), reached by the operations as `ctx.buildPreview`
+  (`apps/app/src/server/build/preview-port.ts`). `build.change` applies each change to it; Undo,
+  `build.refresh` and Publish fill it again and replay the draft and its sample rows
+  (`build.sample`); Publish and Discard throw it away. `build.preview` answers a ticket for the
+  preview hostname, where the app runs in the client's draft scope (every store the draft's own,
+  every gatekeeper refused and recorded). Build shows it in a frame (`BuildPreview`, with
+  `PreviewBridge` inside the frame for outlines and renewed tickets).
+- **Not yet** (later steps): extensions through the builder, the checks sandbox, starting a
+  product, pointing, the monthly limit.
+
 ### 7. Identity
 
 A deploy-time **identity adapter** ([ADR 0008](adr/0008-identity-adapters.md)): Better Auth (the
@@ -1007,7 +1075,11 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   through the control plane over the signed deployment channel
   ([ADR 0250](adr/0250-deployment-to-control-plane-channel.md)), called directly (or through
   their own connected gateway), never billed. Usage is counted in `core_ai_usage` and shown in
-  Settings → Platform → AI, split into billed and own-key.
+  Settings → Platform → AI, split into billed and own-key. The builder's role `build` is limited
+  per client per calendar month (stage 87 step 7, `packages/core/src/build/monthly-limit.ts`):
+  its rows in `core_ai_usage` priced at the role's model's peak rates, against the operator's
+  `COS_BUILD_MONTHLY_USD` registry setting or the host definition's `buildMonthlyUsd`;
+  `build.usage` answers the month's use, and at the limit a builder turn is refused.
 - **Summaries** (`summary.*`, [ADR 0153](adr/0153-ai-summaries.md)): record summaries (people,
   organisations, deals), meeting prep, one-liners for long emails and notes, and change-set
   summaries for approvers. Cached in `core_ai_summary` by a SHA-256 of their facts and the model,
@@ -1054,8 +1126,6 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
  cos-runner: AutomationWorkflow ─ personal routine ─ gates (plain, Jev) ─ step "message me"
    ─► Queue cos-routine-delivery ─► cos-app queue() ─► AssistantAgent
  Connected assistants: AssistantAgent ⇄ AssistantAgent via core.agentMessage (Jev-adjudicated, logged)
- Plugins: core_plugin_* ─ install = copy into the owning scope; saved code on LOADER.get(stableId)
- Marketplace: crm-control hosts listings (reviewed); workspaces read it with a workspace token
 ```
 
   Each person has **one thread** that never resets, in one `AssistantAgent` Durable Object on the
@@ -1094,7 +1164,7 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   only a reminder alarm while changes wait. Approvals can be tapped, typed or spoken
   (`approval.decide`), with a Jev intent check on the person's own words and a second step for high
   risk that the server enforces, the two-step button or the exact phrase (ADR 0345). Rich messages are
-  **A2UI** from a versioned catalogue (ADR 0346); **plugins** install as copies (ADR 0347);
+  **A2UI** from a versioned catalogue (ADR 0346); plugins (ADR 0347) were withdrawn by ADR 1090;
   **connected assistants** in the same workspace exchange Jev-checked messages under a contract
   (ADR 0348); **voice** runs on `agents/voice` (ADR 0349): a spoken message is a normal turn in the
   thread (`via: voice`), the browser reports played milliseconds and the thread stores what was
@@ -1157,11 +1227,11 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   the `JUDGE_PLACEMENTS` deploy var, then human admins (`judge.update`). Built so far:
   `authoring.intent` asks five Choices per added or changed automation in `extension.check`
   (given a request) and `extension.propose`, adds `intent/*` warnings, stores the verdicts on
-  the proposal row (`intent_check`) and shows them on the approval screen; the assistant passes
+  the proposal row (`intent_check`); the assistant passes
   the person's own words (`personsWords`, set by its Durable Object). Thresholds come from
   labelled sets (`pnpm eval:calibrate`, `evals/judge`), and tests and CI only replay committed
-  recordings ([ADR 0231](adr/0231-judge-calibration-and-replay.md)). The automations eval grades
-  intent with the same questions. `summary.generate` checks each statement of a new summary and
+  recordings ([ADR 0231](adr/0231-judge-calibration-and-replay.md)). The automations eval graded
+  intent with the same questions (withdrawn until the builder drives it, stage 87 step 3). `summary.generate` checks each statement of a new summary and
   removes what the facts do not say, storing the verdicts with the cached row (`checks`); a
   change-set summary the judge could not read is withheld, and a change-set summary describes only
   the change, never why: the approval screen shows the "Agent's reason" on its own
@@ -1300,7 +1370,7 @@ packages/
   config/              shared tsconfig, biome and vitest presets
   pdf/                 the PDF writer, no dependencies: a safe core (standard fonts, every text a hex
                        string), a table layout, the agreement, invoice and receipt renderers (ADRs 0645, 0737)
-  agent-core/, agent-a2ui/, agent-voice/, agent-plugins/
+  agent-core/, agent-a2ui/, agent-voice/
                        the assistant's general machinery, MIT, no CRM imports (ADR 0350; agent-core is
                        real since stage 17 W1, the others are placeholders for later waves)
   release/             release bundles, manifest types, verification, the Cloudflare API deploy

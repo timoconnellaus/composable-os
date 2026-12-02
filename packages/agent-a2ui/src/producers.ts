@@ -44,10 +44,7 @@ export function producerSupported(
   return producer.catalogue <= supportedVersion;
 }
 
-/**
- * The producers a host can run. First-party ones are registered at start-up; plugins add theirs
- * when they install and remove them when they uninstall.
- */
+/** The producers a host can run, registered at start-up. */
 export interface ProducerRegistry {
   /** Adds a producer version. A version's source cannot change, so a different one throws. */
   register(producer: SavedProducer): void;

@@ -7,6 +7,7 @@ import {
   OperationError,
   vendorBinding,
 } from "@composable-os/core";
+import { WouldHaveSentError } from "@composable-os/db/client-draft";
 import { gatekeeperOffered } from "@composable-os/db/client-entries";
 import { hostMail } from "./host-mail.ts";
 
@@ -36,6 +37,10 @@ function typed<A extends unknown[], R>(fn: (...args: A) => Promise<R>): (...args
     } catch (error) {
       if (error instanceof OperationError) throw error;
       const message = error instanceof Error ? error.message : String(error);
+      // Refused in a draft scope (stage 87 step 2): said as what it is, never as a failure.
+      if (error instanceof WouldHaveSentError) {
+        throw new OperationError("would_have_sent", message.slice(0, 2000));
+      }
       throw new OperationError("integration_error", message.slice(0, 2000));
     }
   };

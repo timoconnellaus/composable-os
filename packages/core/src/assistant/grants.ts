@@ -64,7 +64,7 @@ export const EMPTY_GRANT_USAGE: GrantUsage = { changes: 0, notes: 0, tasks: 0 };
 export type JobStarter =
   | { kind: "user"; id: string; actor: Actor }
   | { kind: "routine"; id: string; actor: Actor }
-  | { kind: "plugin"; id: string; actor: Actor; extension: ExtensionCaller };
+  | { kind: "extension"; id: string; actor: Actor; extension: ExtensionCaller };
 
 /** What every agent can do, whatever its grant: report progress and see its own pending changes. */
 export const BASE_OPERATIONS: readonly string[] = ["agent.progress", "approval.status"];
@@ -110,7 +110,7 @@ export interface StarterCheck {
 /**
  * A grant can never exceed what its starter may do (ADR 0344). Checked here, in code, for every
  * operation: it exists, an agent may hold it, the agent's actor may call it, and the starter's
- * role, credential, policy and (for a plugin) declared permissions allow it. The first problem
+ * role, credential, policy and (for an extension) declared permissions allow it. The first problem
  * throws, naming the operation.
  */
 export async function assertWithinStarter(grant: Grant, check: StarterCheck): Promise<void> {
@@ -133,7 +133,7 @@ export async function assertWithinStarter(grant: Grant, check: StarterCheck): Pr
       const gate = evaluateGate({ actor, risk: op.risk }, policy, check.floor);
       if (gate.decision === "deny") throw beyond("the approval policy does not allow it");
     }
-    if (check.starter.kind === "plugin") {
+    if (check.starter.kind === "extension") {
       const allowed = checkGrant(check.starter.extension.id, check.starter.extension.permissions, {
         operation: name,
         risk: op.risk,

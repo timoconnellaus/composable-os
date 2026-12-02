@@ -28,6 +28,7 @@ import { cn } from "@composable-os/ui/lib/utils";
 import { HouseIcon, type LucideIcon, SettingsIcon } from "lucide-react";
 import { useMessages } from "#/lib/messages";
 import { type Place, placeIcon, useMyPlaces } from "#/lib/places";
+import { pointAt } from "#/lib/point";
 import type { MySlice, SliceMenu, SliceWhere } from "#/lib/slice-map";
 import { useSliceWhere } from "#/lib/slices";
 import { usePendingCount } from "./approvals/hooks.ts";
@@ -50,12 +51,24 @@ interface Entry {
   active: boolean;
   testId: string;
   badge?: Badge | undefined;
+  /** The place's key when the entry is a place: what Build's preview points at (stage 87). */
+  place?: string | undefined;
 }
 
 function EntryLink({ entry }: { entry: Entry }) {
   const { setOpenMobile } = useSidebar();
+  const t = useMessages("app");
   return (
-    <SidebarMenuItem data-testid={entry.testId}>
+    <SidebarMenuItem
+      data-testid={entry.testId}
+      {...(entry.place
+        ? pointAt({
+            kind: "place",
+            place: entry.place,
+            label: t("frame.inTheMenu", { place: entry.label }),
+          })
+        : {})}
+    >
       <SidebarMenuButton
         asChild
         tooltip={entry.label}
@@ -114,6 +127,7 @@ export function sidebarModel(
     active,
     testId: `place-nav-${place.key}`,
     badge: badgeOf(place),
+    place: place.key,
   });
   const placeActive = (place: Place) => where?.place?.key === place.key;
   const settingsEntry = (slice: MySlice): Entry[] =>

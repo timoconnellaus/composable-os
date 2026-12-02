@@ -47,20 +47,25 @@ The entry file is `index.ts`; it may import its own files (`./tools.ts`) and `@c
 else (no `node:*`, other packages, `import()` or `require`). It never imports host modules: tools
 get them as `ctx`.
 
-## Writing one over MCP (stage 3b)
+## Writing one in a deployment
 
-An MCP client model with the `admin` scope authors runtime extensions with these tools (ADR 0041):
+A developer writes extensions in a client repository and checks them with `cos ext check`. Inside
+a deployment, the builder writes a business's own (stage 87, ADR 1090) with the authoring
+operations (ADR 0041); they are not exposed over MCP or offered to the Assistant:
 
-1. `extension_list` shows what is installed, what is in the workspace and the shipped ids;
-   `extension_read { id: "deals" }` shows a complete, working extension to copy from.
-2. `extension_write { id, files: { "index.ts": "…" } }` writes the **working copy**. Nothing is live.
-3. `extension_check { id }` runs every check and returns `{ ok, issues, manifest, plan }`. Each
+1. `extension.list` shows what is installed, what is in the workspace and the shipped ids;
+   `extension.read { id: "deals" }` shows a complete, working extension to copy from.
+2. `extension.write { id, files: { "index.ts": "…" } }` writes the **working copy**. Nothing is live.
+3. `extension.check { id }` runs every check and returns `{ ok, issues, manifest, plan }`. Each
    issue has a `stage` (`typecheck`, `contract`, `formula`, `reconcile`), a `code`, a `path` (a
    file for source issues, a manifest path such as `objects.project.titleField` otherwise), a
    `message` and often a `suggestion`. Fix them all; check again until `ok` is true.
-4. `extension_propose { id, reason }` commits and queues it for a person to approve, with the
-   diff and the impact the CRM computes. It returns `pending_approval` (tell the user) or
-   `check_failed` with the issues. Bump `version` for every change you propose.
+   `extension.check` with `files` stays on MCP (`extension_check`): it changes nothing.
+4. `build.extension { id }` (the builder's) commits the working copy, checks the commit and records
+   it in the draft, installed on the preview copy; Publish installs it on live.
+   `extension.propose` (the operator's) commits and queues it for a person to approve. Bump
+   `version` for every change. Tests (`*.test.ts`) may sit beside the source: the check leaves
+   them out of the build.
 
 Rules worth knowing before the first check:
 
@@ -80,7 +85,7 @@ Rules worth knowing before the first check:
   join text with `&`, move dates with `dateAdd`, compare with null via `isBlank`.
 - **Shipped extensions** (`deals`) can be extended from your own extension (fields on
   `deals.deal`, views over it, tools that write it with `permissions.write`), but not edited in
-  place unless an admin's `extension_eject` hands it over (it then stops receiving upstream
+  place unless an admin's `extension.eject` hands it over (it then stops receiving upstream
   updates).
 - Removing a field hides it (data kept 30 days); renaming needs `renamedFrom`.
 

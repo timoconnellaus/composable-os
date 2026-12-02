@@ -13,6 +13,7 @@ import {
   ROLES,
   type Role,
 } from "@composable-os/core";
+import { WouldHaveSentError } from "@composable-os/db/client-draft";
 import { integrationRuntime } from "./runtime.ts";
 
 export interface GatekeeperCall {
@@ -119,6 +120,9 @@ export async function gatekeeperCall(env: Env, call: GatekeeperCall): Promise<un
   }
 }
 
+/** The code of a gatekeeper call refused in a draft scope (stage 87 step 2, ADR 1091). */
+export const WOULD_HAVE_SENT = "would_have_sent";
+
 /**
  * A gatekeeper's refusal as a code (ADR 0573). Its approval queue full (`Too many pending
  * actions`: sends waiting for a person) is back-pressure, not the caller's fault: `rate_limited`,
@@ -128,6 +132,8 @@ export async function gatekeeperCall(env: Env, call: GatekeeperCall): Promise<un
 export function gatekeeperErrorCode(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   if (/Too many pending actions/.test(message)) return "rate_limited";
+  // Refused in a draft scope (stage 87 step 2): nothing sends from a draft.
+  if (error instanceof WouldHaveSentError) return WOULD_HAVE_SENT;
   return (error as { code?: string }).code ?? "integration_error";
 }
 

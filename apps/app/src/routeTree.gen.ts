@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as BlocksRouteImport } from './routes/blocks'
+import { Route as BuildRouteImport } from './routes/build'
 import { Route as BuyRouteImport } from './routes/buy'
 import { Route as DeskRouteImport } from './routes/desk'
 import { Route as EnrolRouteImport } from './routes/enrol'
@@ -81,6 +82,8 @@ import { Route as AppSubscriptionsIdRouteImport } from './routes/_app/subscripti
 import { Route as ApiAssistantThreadRouteImport } from './routes/api/assistant/thread'
 import { Route as ApiAssistantTurnRouteImport } from './routes/api/assistant/turn'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
+import { Route as ApiBuildChatRouteImport } from './routes/api/build/chat'
+import { Route as ApiBuildTurnRouteImport } from './routes/api/build/turn'
 import { Route as AppSPackScreenRouteImport } from './routes/_app/s.$pack.$screen'
 import { Route as AppSettingsAgreementsIndexRouteImport } from './routes/_app/settings/agreements.index'
 import { Route as AppSettingsAgreementsIdRouteImport } from './routes/_app/settings/agreements.$id'
@@ -92,6 +95,8 @@ import { Route as AppXObjectIndexRouteImport } from './routes/_app/x/$object/ind
 import { Route as AppXObjectIdRouteImport } from './routes/_app/x/$object/$id'
 import { Route as ApiAssistantThreadStopRouteImport } from './routes/api/assistant/thread.stop'
 import { Route as ApiAssistantThreadStreamRouteImport } from './routes/api/assistant/thread.stream'
+import { Route as ApiBuildChatStopRouteImport } from './routes/api/build/chat.stop'
+import { Route as ApiBuildChatStreamRouteImport } from './routes/api/build/chat.stream'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -100,6 +105,11 @@ const AppRoute = AppRouteImport.update({
 const BlocksRoute = BlocksRouteImport.update({
   id: '/blocks',
   path: '/blocks',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BuildRoute = BuildRouteImport.update({
+  id: '/build',
+  path: '/build',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BuyRoute = BuyRouteImport.update({
@@ -461,6 +471,16 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiBuildChatRoute = ApiBuildChatRouteImport.update({
+  id: '/api/build/chat',
+  path: '/api/build/chat',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBuildTurnRoute = ApiBuildTurnRouteImport.update({
+  id: '/api/build/turn',
+  path: '/api/build/turn',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AppSPackScreenRoute = AppSPackScreenRouteImport.update({
   id: '/s/$pack/$screen',
   path: '/s/$pack/$screen',
@@ -522,10 +542,21 @@ const ApiAssistantThreadStreamRoute =
     path: '/stream',
     getParentRoute: () => ApiAssistantThreadRoute,
   } as any)
+const ApiBuildChatStopRoute = ApiBuildChatStopRouteImport.update({
+  id: '/stop',
+  path: '/stop',
+  getParentRoute: () => ApiBuildChatRoute,
+} as any)
+const ApiBuildChatStreamRoute = ApiBuildChatStreamRouteImport.update({
+  id: '/stream',
+  path: '/stream',
+  getParentRoute: () => ApiBuildChatRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/blocks': typeof BlocksRoute
+  '/build': typeof BuildRoute
   '/buy': typeof BuyRoute
   '/desk': typeof DeskRoute
   '/enrol': typeof EnrolRoute
@@ -587,6 +618,8 @@ export interface FileRoutesByFullPath {
   '/api/assistant/thread': typeof ApiAssistantThreadRouteWithChildren
   '/api/assistant/turn': typeof ApiAssistantTurnRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/build/chat': typeof ApiBuildChatRouteWithChildren
+  '/api/build/turn': typeof ApiBuildTurnRoute
   '/automations/': typeof AppAutomationsIndexRoute
   '/dashboards/': typeof AppDashboardsIndexRoute
   '/inbox/': typeof AppInboxIndexRoute
@@ -604,11 +637,14 @@ export interface FileRoutesByFullPath {
   '/x/$object/$id': typeof AppXObjectIdRoute
   '/api/assistant/thread/stop': typeof ApiAssistantThreadStopRoute
   '/api/assistant/thread/stream': typeof ApiAssistantThreadStreamRoute
+  '/api/build/chat/stop': typeof ApiBuildChatStopRoute
+  '/api/build/chat/stream': typeof ApiBuildChatStreamRoute
   '/settings/agreements/': typeof AppSettingsAgreementsIndexRoute
   '/x/$object/': typeof AppXObjectIndexRoute
 }
 export interface FileRoutesByTo {
   '/blocks': typeof BlocksRoute
+  '/build': typeof BuildRoute
   '/buy': typeof BuyRoute
   '/desk': typeof DeskRoute
   '/enrol': typeof EnrolRoute
@@ -671,6 +707,8 @@ export interface FileRoutesByTo {
   '/api/assistant/thread': typeof ApiAssistantThreadRouteWithChildren
   '/api/assistant/turn': typeof ApiAssistantTurnRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/build/chat': typeof ApiBuildChatRouteWithChildren
+  '/api/build/turn': typeof ApiBuildTurnRoute
   '/automations': typeof AppAutomationsIndexRoute
   '/dashboards': typeof AppDashboardsIndexRoute
   '/inbox': typeof AppInboxIndexRoute
@@ -688,6 +726,8 @@ export interface FileRoutesByTo {
   '/x/$object/$id': typeof AppXObjectIdRoute
   '/api/assistant/thread/stop': typeof ApiAssistantThreadStopRoute
   '/api/assistant/thread/stream': typeof ApiAssistantThreadStreamRoute
+  '/api/build/chat/stop': typeof ApiBuildChatStopRoute
+  '/api/build/chat/stream': typeof ApiBuildChatStreamRoute
   '/settings/agreements': typeof AppSettingsAgreementsIndexRoute
   '/x/$object': typeof AppXObjectIndexRoute
 }
@@ -695,6 +735,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
   '/blocks': typeof BlocksRoute
+  '/build': typeof BuildRoute
   '/buy': typeof BuyRoute
   '/desk': typeof DeskRoute
   '/enrol': typeof EnrolRoute
@@ -757,6 +798,8 @@ export interface FileRoutesById {
   '/api/assistant/thread': typeof ApiAssistantThreadRouteWithChildren
   '/api/assistant/turn': typeof ApiAssistantTurnRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/build/chat': typeof ApiBuildChatRouteWithChildren
+  '/api/build/turn': typeof ApiBuildTurnRoute
   '/_app/automations/': typeof AppAutomationsIndexRoute
   '/_app/dashboards/': typeof AppDashboardsIndexRoute
   '/_app/inbox/': typeof AppInboxIndexRoute
@@ -774,6 +817,8 @@ export interface FileRoutesById {
   '/_app/x/$object/$id': typeof AppXObjectIdRoute
   '/api/assistant/thread/stop': typeof ApiAssistantThreadStopRoute
   '/api/assistant/thread/stream': typeof ApiAssistantThreadStreamRoute
+  '/api/build/chat/stop': typeof ApiBuildChatStopRoute
+  '/api/build/chat/stream': typeof ApiBuildChatStreamRoute
   '/_app/settings/agreements/': typeof AppSettingsAgreementsIndexRoute
   '/_app/x/$object/': typeof AppXObjectIndexRoute
 }
@@ -782,6 +827,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/blocks'
+    | '/build'
     | '/buy'
     | '/desk'
     | '/enrol'
@@ -843,6 +889,8 @@ export interface FileRouteTypes {
     | '/api/assistant/thread'
     | '/api/assistant/turn'
     | '/api/auth/$'
+    | '/api/build/chat'
+    | '/api/build/turn'
     | '/automations/'
     | '/dashboards/'
     | '/inbox/'
@@ -860,11 +908,14 @@ export interface FileRouteTypes {
     | '/x/$object/$id'
     | '/api/assistant/thread/stop'
     | '/api/assistant/thread/stream'
+    | '/api/build/chat/stop'
+    | '/api/build/chat/stream'
     | '/settings/agreements/'
     | '/x/$object/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/blocks'
+    | '/build'
     | '/buy'
     | '/desk'
     | '/enrol'
@@ -927,6 +978,8 @@ export interface FileRouteTypes {
     | '/api/assistant/thread'
     | '/api/assistant/turn'
     | '/api/auth/$'
+    | '/api/build/chat'
+    | '/api/build/turn'
     | '/automations'
     | '/dashboards'
     | '/inbox'
@@ -944,12 +997,15 @@ export interface FileRouteTypes {
     | '/x/$object/$id'
     | '/api/assistant/thread/stop'
     | '/api/assistant/thread/stream'
+    | '/api/build/chat/stop'
+    | '/api/build/chat/stream'
     | '/settings/agreements'
     | '/x/$object'
   id:
     | '__root__'
     | '/_app'
     | '/blocks'
+    | '/build'
     | '/buy'
     | '/desk'
     | '/enrol'
@@ -1012,6 +1068,8 @@ export interface FileRouteTypes {
     | '/api/assistant/thread'
     | '/api/assistant/turn'
     | '/api/auth/$'
+    | '/api/build/chat'
+    | '/api/build/turn'
     | '/_app/automations/'
     | '/_app/dashboards/'
     | '/_app/inbox/'
@@ -1029,6 +1087,8 @@ export interface FileRouteTypes {
     | '/_app/x/$object/$id'
     | '/api/assistant/thread/stop'
     | '/api/assistant/thread/stream'
+    | '/api/build/chat/stop'
+    | '/api/build/chat/stream'
     | '/_app/settings/agreements/'
     | '/_app/x/$object/'
   fileRoutesById: FileRoutesById
@@ -1036,6 +1096,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   BlocksRoute: typeof BlocksRoute
+  BuildRoute: typeof BuildRoute
   BuyRoute: typeof BuyRoute
   DeskRoute: typeof DeskRoute
   EnrolRoute: typeof EnrolRoute
@@ -1047,6 +1108,8 @@ export interface RootRouteChildren {
   ApiAssistantThreadRoute: typeof ApiAssistantThreadRouteWithChildren
   ApiAssistantTurnRoute: typeof ApiAssistantTurnRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiBuildChatRoute: typeof ApiBuildChatRouteWithChildren
+  ApiBuildTurnRoute: typeof ApiBuildTurnRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -1063,6 +1126,13 @@ declare module '@tanstack/react-router' {
       path: '/blocks'
       fullPath: '/blocks'
       preLoaderRoute: typeof BlocksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/build': {
+      id: '/build'
+      path: '/build'
+      fullPath: '/build'
+      preLoaderRoute: typeof BuildRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/buy': {
@@ -1555,6 +1625,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/build/chat': {
+      id: '/api/build/chat'
+      path: '/api/build/chat'
+      fullPath: '/api/build/chat'
+      preLoaderRoute: typeof ApiBuildChatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/build/turn': {
+      id: '/api/build/turn'
+      path: '/api/build/turn'
+      fullPath: '/api/build/turn'
+      preLoaderRoute: typeof ApiBuildTurnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_app/s/$pack/$screen': {
       id: '/_app/s/$pack/$screen'
       path: '/s/$pack/$screen'
@@ -1631,6 +1715,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/api/assistant/thread/stream'
       preLoaderRoute: typeof ApiAssistantThreadStreamRouteImport
       parentRoute: typeof ApiAssistantThreadRoute
+    }
+    '/api/build/chat/stop': {
+      id: '/api/build/chat/stop'
+      path: '/stop'
+      fullPath: '/api/build/chat/stop'
+      preLoaderRoute: typeof ApiBuildChatStopRouteImport
+      parentRoute: typeof ApiBuildChatRoute
+    }
+    '/api/build/chat/stream': {
+      id: '/api/build/chat/stream'
+      path: '/stream'
+      fullPath: '/api/build/chat/stream'
+      preLoaderRoute: typeof ApiBuildChatStreamRouteImport
+      parentRoute: typeof ApiBuildChatRoute
     }
   }
 }
@@ -1792,9 +1890,24 @@ const ApiAssistantThreadRouteChildren: ApiAssistantThreadRouteChildren = {
 const ApiAssistantThreadRouteWithChildren =
   ApiAssistantThreadRoute._addFileChildren(ApiAssistantThreadRouteChildren)
 
+interface ApiBuildChatRouteChildren {
+  ApiBuildChatStopRoute: typeof ApiBuildChatStopRoute
+  ApiBuildChatStreamRoute: typeof ApiBuildChatStreamRoute
+}
+
+const ApiBuildChatRouteChildren: ApiBuildChatRouteChildren = {
+  ApiBuildChatStopRoute: ApiBuildChatStopRoute,
+  ApiBuildChatStreamRoute: ApiBuildChatStreamRoute,
+}
+
+const ApiBuildChatRouteWithChildren = ApiBuildChatRoute._addFileChildren(
+  ApiBuildChatRouteChildren,
+)
+
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   BlocksRoute: BlocksRoute,
+  BuildRoute: BuildRoute,
   BuyRoute: BuyRoute,
   DeskRoute: DeskRoute,
   EnrolRoute: EnrolRoute,
@@ -1806,6 +1919,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAssistantThreadRoute: ApiAssistantThreadRouteWithChildren,
   ApiAssistantTurnRoute: ApiAssistantTurnRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiBuildChatRoute: ApiBuildChatRouteWithChildren,
+  ApiBuildTurnRoute: ApiBuildTurnRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

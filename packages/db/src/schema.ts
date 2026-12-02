@@ -812,7 +812,8 @@ export type AgentJobState =
 export interface CoreAgentJobTable {
   id: string;
   user_id: string;
-  starter_kind: "user" | "routine" | "plugin";
+  /** `extension`: a pack's own code (migration 1740; `plugin` before). */
+  starter_kind: "user" | "routine" | "extension";
   starter_id: string;
   profile: string | null;
   role: string;
@@ -4145,6 +4146,72 @@ export interface CoreSampleRecordsTable {
   created_at: Timestamp;
 }
 
+/** The builder's one draft (migration 1730, stage 87, ADR 1090). */
+export interface CoreBuildDraftTable {
+  id: string;
+  started_at: Timestamp;
+  started_by: string;
+  copy_state: Generated<string>;
+  copy_filled_at: Timestamp | null;
+  copy_bookmark: string | null;
+  checks: string | null;
+  publish_lock: string | null;
+  publish_locked_at: Timestamp | null;
+  going_back_to: number | null;
+  /** Migration 1737: each recorded id's id on the preview copy (JSON). */
+  copy_ids: Generated<string>;
+  /** Migration 1737: the sample rows made on the copy, replayed on every new one (JSON). */
+  samples: Generated<string>;
+}
+
+export type BuildChangeKind = "start" | "operation" | "extension" | "product" | "screen";
+export type BuildChangeState = "draft" | "published" | "undone" | "failed";
+
+/** One change in the draft, or published in a version (migration 1730). */
+export interface CoreBuildChangeTable {
+  id: string;
+  draft_id: string | null;
+  seq: number;
+  kind: BuildChangeKind;
+  operation: string | null;
+  extension_id: string | null;
+  extension_commit: string | null;
+  product_version: number | null;
+  input: Generated<string>;
+  result: string | null;
+  words: string;
+  label: string;
+  asked_by: string;
+  made_at: Timestamp;
+  depends_on: Generated<string>;
+  state: Generated<BuildChangeState>;
+  error: string | null;
+  version_id: number | null;
+  reverse: string | null;
+}
+
+/** A published version of the business's setup (migration 1730). */
+export interface CoreBuildVersionTable {
+  number: number;
+  published_by: string;
+  published_at: Timestamp;
+  changes: number;
+  product: Generated<string>;
+  went_back_to: number | null;
+}
+
+/**
+ * A gatekeeper call refused in a draft scope (migration 1735, stage 87 step 2): written only in the
+ * preview copy's own database, never on live.
+ */
+export interface CoreBuildWouldSendTable {
+  id: string;
+  at: Timestamp;
+  target: string;
+  method: string;
+  words: string;
+}
+
 /** Why the gate routed a pending action to review (migration 0205, ADR 0204). */
 export type ReviewSource = "policy" | "floor" | "always" | "dependency";
 
@@ -4736,8 +4803,12 @@ export interface CoreDatabase {
   core_release_cache: CoreReleaseCacheTable;
   core_setup: CoreSetupTable;
   core_sample_records: CoreSampleRecordsTable;
+  core_build_would_send: CoreBuildWouldSendTable;
   core_demo_job: CoreDemoJobTable;
   core_demo_records: CoreDemoRecordsTable;
+  core_build_draft: CoreBuildDraftTable;
+  core_build_change: CoreBuildChangeTable;
+  core_build_version: CoreBuildVersionTable;
   core_ai_summary: CoreAiSummaryTable;
   core_written_policy: CoreWrittenPolicyTable;
   core_adjudication: CoreAdjudicationTable;

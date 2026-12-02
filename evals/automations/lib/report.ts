@@ -1,10 +1,9 @@
 // The automations eval report: JSON for machines, Markdown for people, both under reports/. Besides
-// pass/fail it says which gate each failure hit (propose, check, install, trigger, test mode,
+// pass/fail it says which gate each failure hit (build, check, install, trigger, test mode,
 // summary), what the test run did against what was expected, and the judge's reasons.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { ModelParams } from "@composable-os/evals-mcp/lib/model.ts";
-import { cell, describeModel, summaryLine } from "@composable-os/evals-mcp/lib/report.ts";
+import { cell, summaryLine } from "@composable-os/evals-mcp/lib/report.ts";
 import type { AutomationCase } from "../prompts.ts";
 import type { TestOutcome } from "./grading.ts";
 import type { CaseResult, FailureKind } from "./harness.ts";
@@ -12,11 +11,10 @@ import type { CaseResult, FailureKind } from "./harness.ts";
 export interface AutomationsReport {
   startedAt: string;
   finishedAt: string;
+  /** What the run names the builder's model: the deployment's `build` role (--model-label). */
   model: string;
-  /** The summary judge's model (the model under test unless --judge-model / EVAL_JUDGE_MODEL). */
+  /** The intent grader (`jev-…`) or the LLM summary judge's model (--grader llm). */
   judgeModel?: string;
-  provider: string;
-  params: ModelParams;
   baseUrl: string;
   target: number;
   total: number;
@@ -26,9 +24,9 @@ export interface AutomationsReport {
 
 export const KIND_LABEL: Record<FailureKind, string> = {
   seed: "could not seed the test record",
-  propose: "never reached pending_approval",
-  check: "working copy fails extension_check",
-  install: "not installed (proposal not approved in time)",
+  build: "the builder recorded no change",
+  check: "the recorded commit fails extension_check",
+  install: "not installed (the draft not published in time)",
   trigger: "wrong trigger type",
   test: "test-mode output differs from what was asked",
   summary: "host summary does not state the intent",
@@ -50,7 +48,7 @@ export function describeExpected(c: Pick<AutomationCase, "expect">): string {
   return `writes ${writes || "none"}; notify ${c.expect.notifications}${c.expect.notify ? ` (${c.expect.notify})` : ""}; waits ${c.expect.waits}`;
 }
 
-/** Which model judged the summaries, and whether that is the model under test. */
+/** Who judged the summaries, and whether that is the model under test. */
 export function judgeLine(report: Pick<AutomationsReport, "model" | "judgeModel">): string {
   const judge = report.judgeModel ?? report.model;
   if (judge.startsWith("jev-")) {
@@ -62,18 +60,16 @@ export function judgeLine(report: Pick<AutomationsReport, "model" | "judgeModel"
 }
 
 export function renderMarkdown(report: AutomationsReport): string {
-  const sum = (pick: (r: CaseResult) => number) => report.results.reduce((n, r) => n + pick(r), 0);
   const lines = [
     "# Automations eval report",
     "",
     `**${summaryLine(report)}**`,
     "",
-    `- Model: ${describeModel(report.model, report.provider, report.params)}`,
+    `- Model: ${report.model} (the deployment's \`build\` role, driven through Build)`,
     `- Summary judge: ${judgeLine(report)}`,
     `- Deployment: ${report.baseUrl}`,
     `- Started: ${report.startedAt}`,
     `- Finished: ${report.finishedAt}`,
-    `- Tokens (authoring): ${sum((r) => r.usage.inputTokens)} in, ${sum((r) => r.usage.outputTokens)} out`,
     "",
     "| Case | Result | Automation | Trigger | Test mode | Judge | Failures |",
     "| --- | --- | --- | --- | --- | --- | --- |",
@@ -104,11 +100,17 @@ export function renderMarkdown(report: AutomationsReport): string {
     lines.push(
       `### ${r.passed ? "✓" : "✗"} ${r.id}: ${r.title}`,
       "",
-      `Covers: ${r.covers.join(", ")}. ${r.turns} model turns, ${r.counts.toolCalls} tool calls (write ${r.counts.writes}, check ${r.counts.checks}, propose ${r.counts.proposes}), ${(r.durationMs / 1000).toFixed(1)} s.`,
+      `Covers: ${r.covers.join(", ")}. ${r.turns} builder steps, ${r.counts.toolCalls} tool calls (write ${r.counts.writes}, check ${r.counts.checks}, build ${r.counts.builds}), ${(r.durationMs / 1000).toFixed(1)} s.`,
       "",
       `> ${r.request.split("\n").join("\n> ")}`,
       "",
     );
+    if (r.built) {
+      lines.push(
+        `Recorded \`${r.built.extensionId}\` in the draft at step ${r.built.turn} (commit ${r.built.commit})${r.built.words ? `: "${r.built.words}"` : ""}.`,
+        "",
+      );
+    }
     if (r.seeded) lines.push(`Tested on ${r.seeded.object} \`${r.seeded.id}\`.`, "");
     if (r.test) lines.push(`Test mode: ${describeOutcome(r.test)}.`, "");
     if (r.summary) lines.push(`Host summary: “${r.summary}”`, "");
@@ -121,7 +123,7 @@ export function renderMarkdown(report: AutomationsReport): string {
       lines.push(
         `Intent grader (Jev): ${r.intent.pass ? "pass" : "fail"}: ${r.intent.reason} (P(fault): ${faults})`,
         "",
-        `Product check (authoring.intent on the proposal): ${r.productIntent ?? "not read"}`,
+        `Product check (authoring.intent in extension_check): ${r.productIntent ?? "not read"}`,
         "",
       );
     } else if (r.judge) {
@@ -132,7 +134,7 @@ export function renderMarkdown(report: AutomationsReport): string {
     if (r.notes.length) lines.push(...r.notes.map((n) => `- note: ${n}`), "");
     if (r.issuesSeen.length) {
       lines.push(
-        "Check issues the model hit:",
+        "Check issues the builder hit:",
         "",
         ...r.issuesSeen.map(
           (i) =>

@@ -29,6 +29,41 @@ export const FLEET_PACKAGES = Object.freeze({
   front: "apps/front",
 });
 
+/**
+ * Bindings a release declares for a single-client deployment only, left out of a fleet's
+ * uploads, with any resource only they name never provisioned on a fleet. `DRAFT_DB` (stage 87
+ * step 2, ADR 1091): a single-client deployment's preview copy; on a host of many clients each
+ * client's copy is a second `ClientDb` (`COS_PREVIEW_COPY`), and nothing there reads `DRAFT_DB`.
+ */
+export const SINGLE_CLIENT_BINDINGS: ReadonlySet<string> = new Set(["DRAFT_DB"]);
+
+/** Whether a deployment uploads `binding`: on a fleet, never a single-client one's. */
+export function boundHere(
+  binding: { name: string },
+  state: Pick<DeploymentState, "fleet">,
+): boolean {
+  return !(state.fleet && SINGLE_CLIENT_BINDINGS.has(binding.name));
+}
+
+/**
+ * The placeholders (`$D1_ID(cos-draft)`) that only single-client bindings name, so a fleet needs
+ * none of their resources.
+ */
+export function singleClientPlaceholders(manifest: ReleaseManifest): Set<string> {
+  const named = (b: ManifestBinding) =>
+    Object.values(b).filter((v): v is string => typeof v === "string" && v.startsWith("$"));
+  const kept = new Set<string>();
+  const left = new Set<string>();
+  for (const worker of manifest.workers) {
+    for (const binding of worker.bindings ?? []) {
+      for (const p of named(binding as ManifestBinding)) {
+        (SINGLE_CLIENT_BINDINGS.has(binding.name) ? left : kept).add(p);
+      }
+    }
+  }
+  return new Set([...left].filter((p) => !kept.has(p)));
+}
+
 export type FleetEnvironment = "live" | "staging";
 
 /** What a fleet deployment chose, kept in its state. No key is here. */
@@ -493,22 +528,28 @@ export const EXPORTS_KEPT_DAYS = 90;
 /**
  * Finds or creates what a fleet adds (the registry, the exports bucket with its 90-day expiry, the
  * fan-out and parking queues and their dead-letter queues). Returns the resolved placeholders.
+ * With `only: "missing"` (an upgrade), only what the state does not record yet.
  */
 export async function provisionFleet(
   api: CloudflareClient,
   manifest: ReleaseManifest,
-  state: DeploymentState,
+  state: Pick<DeploymentState, "accountId" | "fleet" | "locationHint" | "resources">,
   log: Log = () => {},
+  options: { only?: "all" | "missing" } = {},
 ): Promise<Record<string, string>> {
+  const wanted = fleetResources(manifest, state).filter(
+    (r) => options.only !== "missing" || !((r.placeholder ?? "").slice(1) in state.resources),
+  );
   const resources = await provisionResources(
     api,
     state.accountId,
-    fleetResources(manifest, state),
+    wanted,
     log,
     {},
     { locationHint: state.locationHint },
   );
   const exportsBucket = fleetNames(manifest, state).exportsBucket;
+  if (!wanted.some((r) => r.name === exportsBucket)) return resources;
   await api.putR2ExpiryRule(
     state.accountId,
     exportsBucket,

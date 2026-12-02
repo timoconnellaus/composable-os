@@ -37,11 +37,13 @@ Remove a demo dataset: every record it made (and nothing else), newest first, th
 | `records` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `error` | string or null | yes |   |   |
 | `gaps` | array of string | yes |   |   |
+| `waiting` | boolean | yes | default `false` |   |
 | `failed` | array of string | yes |   |   |
+| `kept` | array of string | yes |   |   |
 
 ## demo.status
 
-The demo datasets this host can load (the demo gym) and how far each has got: none, loading (steps done of the total) or loaded, with how many records it made. Also whether this client may load one: never on a live client, and only with confirm on a client that already holds more than a handful of people. Read-only.
+The demo datasets this host can load (the demo gym) and how far each has got: none, loading (steps done of the total) or loaded, with how many records it made. Also whether this client may load one: never on a live client, and only with confirm on a client that already holds more than a handful of people, and whether a load's paid parts go through a pretend payment provider (connected by the demo when none is) or are skipped (a real one is connected). Read-only.
 
 |  |  |
 | --- | --- |
@@ -69,9 +71,11 @@ No fields.
 | `datasets[].records` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `datasets[].error` | string or null | yes |   |   |
 | `datasets[].gaps` | array of string | yes |   |   |
+| `datasets[].waiting` | boolean | yes | default `false` |   |
 | `refused` | `"live"` or null | yes |   |   |
 | `people` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `busyAt` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `payments` | `"none"`, `"pretend"`, `"real"` | yes |   |   |
 
 ## demo.step
 
@@ -105,3 +109,4 @@ Load a demo dataset (the demo gym) a part at a time: runs its next steps through
 | `records` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `error` | string or null | yes |   |   |
 | `gaps` | array of string | yes |   |   |
+| `waiting` | boolean | yes | default `false` |   |
