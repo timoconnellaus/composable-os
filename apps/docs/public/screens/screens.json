@@ -350,8 +350,8 @@
   "programs-bank": {
     "skin": "web",
     "width": 880,
-    "height": 1519,
-    "fingerprint": "927178ce9564870e"
+    "height": 1439,
+    "fingerprint": "d3a68bd6411406fd"
   },
   "programs-builder": {
     "skin": "web",
@@ -635,6 +635,18 @@
     "height": 160,
     "fingerprint": "eb1e641622ffc178"
   },
+  "ui-command": {
+    "skin": "web",
+    "width": 480,
+    "height": 314,
+    "fingerprint": "2367ba98c7dd6262"
+  },
+  "ui-dialog": {
+    "skin": "web",
+    "width": 640,
+    "height": 432,
+    "fingerprint": "47f7f68de7b88898"
+  },
   "ui-empty": {
     "skin": "web",
     "width": 560,
@@ -674,8 +686,14 @@
   "ui-picker": {
     "skin": "web",
     "width": 480,
-    "height": 232,
-    "fingerprint": "d14676d2b4c39e8b"
+    "height": 506,
+    "fingerprint": "f224da95e800057d"
+  },
+  "ui-popover": {
+    "skin": "web",
+    "width": 480,
+    "height": 272,
+    "fingerprint": "ea06ef7b383b86cc"
   },
   "ui-radio-group": {
     "skin": "web",
@@ -694,6 +712,12 @@
     "width": 480,
     "height": 174,
     "fingerprint": "39ee09df2ea6959b"
+  },
+  "ui-sheet": {
+    "skin": "web",
+    "width": 640,
+    "height": 432,
+    "fingerprint": "0a3a9450ba1e46b8"
   },
   "ui-skeleton": {
     "skin": "web",

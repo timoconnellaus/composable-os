@@ -24,7 +24,7 @@ Each drawn with dummy data.
 
 Web. The exercise bank (stage 41): browse and search the gym's exercises, add one, and edit one with its easier and harder versions. [The block](/reference/blocks/programs-bank/).
 
-<img class="cos-screen" src="/screens/programs-bank.png" alt="programs-bank, drawn with dummy data" width="880" height="1519" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/programs-bank.png" alt="programs-bank, drawn with dummy data" width="880" height="1439" loading="lazy" decoding="async" />
 
 ### programs-builder
 

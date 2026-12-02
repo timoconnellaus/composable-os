@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Add it | `cos add ui-button` |
 | Files | `button.tsx`, `LICENSE` |
 | Depends on | [ui-utils](/reference/blocks/ui-utils/) |
-| Packages | `class-variance-authority`, `radix-ui` |
+| Packages | `class-variance-authority`, `lucide-react`, `radix-ui` |
 
 ## Operations it calls
 
