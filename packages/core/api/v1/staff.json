@@ -47347,6 +47347,124 @@
       ]
     },
     {
+      "name": "intake.answers",
+      "description": "One submission's answers as a person reads them (an answer's record page, stage 29): each question the person was shown, in the order and the words of the version of the form they answered, with what they answered in words (choices by their words, a date as a day, yes or no; null when left blank), and the form's headings between them. For any object that keeps a form's answers (an intake `submission`, e.g. forms.submission). Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81,
+            "description": "The submission object, e.g. forms.submission"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "object",
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "heading"
+                    },
+                    "key": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "key",
+                    "text"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "text",
+                        "email",
+                        "phone",
+                        "number",
+                        "choice",
+                        "date",
+                        "rating",
+                        "yesNo",
+                        "consent"
+                      ]
+                    },
+                    "key": {
+                      "type": "string"
+                    },
+                    "question": {
+                      "type": "string"
+                    },
+                    "answer": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "key",
+                    "question",
+                    "answer"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "version",
+          "lines"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "integration.call",
       "description": "Call a method on a connected gatekeeper's session, e.g. Gmail `searchMessages('from:ada')` or email sending `send({...})`. Find connections and resources with connection.list and the session's TypeScript API with integration.types. Reads are recorded as observations. Side effects (sending, posting) are NOT applied at once: each becomes an outbound action that a person approves in the Approvals inbox (unless an admin let that kind auto-apply), returned in `pending`; until then the gatekeeper simulates it. Cursor results return the first page. For several steps or nested objects (a message's thread, replies), use the Code Mode tool with `import { connect } from \"codemode:<gatekeeper>\"`.",
       "risk": "read",
@@ -94056,6 +94174,12 @@
                     }
                   ]
                 },
+                "answersField": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "timelineLinks": {
                   "type": "array",
                   "items": {
@@ -94241,6 +94365,7 @@
                 "sellable",
                 "states",
                 "publishable",
+                "answersField",
                 "timelineLinks",
                 "ownerField",
                 "navigationOrder",
