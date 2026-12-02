@@ -1302,7 +1302,8 @@ ADR 0167.
 ### Demo data
 
 A business's worth of fictional records (the demo gym: members, a timetable with weeks of
-attendance, programs, a shop, a roster), loaded on a staging client or in local development from
+attendance, programs, a shop, a roster, and, with no payments connected, memberships and orders
+paid through a pretend payment provider the demo connects), loaded on a staging client or in local development from
 Settings → Your business → General, as the admin who pressed Load, through the host's own
 operations (`demo.step`, a part at a time), and removed by Clear (`demo.clear`), exactly what it
 made. The datasets are in `packages/demo-data`. Never on a live client.
