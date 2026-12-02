@@ -766,7 +766,7 @@ in parallel).
   Publish replaying the draft on a new copy, the Build page's preview frame and the phone's tabs;
   migrations 1735, 1737 and registry 1736, ADR 1091
 
-- **Step 3** — built — PR #PRNUM — Extensions through the builder: `build.extension` (commits the
+- **Step 3** — built — PR #643 — Extensions through the builder: `build.extension` (commits the
   working copy, checks it on the copy, records an `extension` change that installs there; a failed
   check is a failed change that keeps Publish disabled until a passing commit replaces it), the
   builder's authoring tools (`extension.read`/`write`/`check`, `build.extension`; never eject,
