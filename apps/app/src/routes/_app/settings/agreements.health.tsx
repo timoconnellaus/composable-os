@@ -41,7 +41,7 @@ function HealthFormsPage() {
                     search={{ tab: "agreements" }}
                     className="font-medium hover:underline"
                   >
-                    {item.name ?? item.personId}
+                    {item.name ?? "A person"}
                   </Link>
                   <span className="text-muted-foreground text-sm">
                     {item.title}, {formatDateTime(item.acceptedAt)}

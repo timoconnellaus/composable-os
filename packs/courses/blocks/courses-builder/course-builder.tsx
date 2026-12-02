@@ -189,7 +189,7 @@ export function CourseBuilder({
                       <SelectContent>
                         {(videos.data?.items ?? []).map((v) => (
                           <SelectItem key={v.id} value={v.id}>
-                            {String(v.values.name ?? v.id)}
+                            {String(v.values.name ?? "A video")}
                           </SelectItem>
                         ))}
                       </SelectContent>
@@ -219,7 +219,7 @@ export function CourseBuilder({
                       <SelectContent>
                         {(programs.data?.items ?? []).map((p) => (
                           <SelectItem key={p.id} value={p.id}>
-                            {String(p.values.title ?? p.title ?? p.id)}
+                            {String(p.values.title ?? p.title ?? "A program")}
                           </SelectItem>
                         ))}
                       </SelectContent>

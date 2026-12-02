@@ -322,7 +322,7 @@ function MergeChooser({
                   </Badge>
                 </span>
                 <span className="truncate text-xs text-muted-foreground">
-                  {record.subtitle ?? record.id}
+                  {record.subtitle ?? ""}
                 </span>
               </ItemButton>
             );

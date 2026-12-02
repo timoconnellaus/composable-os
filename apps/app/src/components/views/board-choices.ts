@@ -4,6 +4,7 @@
 // Lead → Qualified → … → Won, Lost.
 import type { Filter } from "@composable-os/core/client";
 import { useQuery } from "@tanstack/react-query";
+import { untitled } from "#/components/record-picker";
 import { callOp } from "#/lib/operations";
 import type { FieldInfo, ObjectInfo } from "#/lib/schema";
 
@@ -89,7 +90,7 @@ export function useBoardChoices(
   if (!to) return selectChoices(field);
   const items = related.data?.items ?? [];
   if (!groupObject || !stages?.stage.group) {
-    return items.map((r) => ({ value: r.id, label: r.title ?? r.id }));
+    return items.map((r) => ({ value: r.id, label: r.title ?? untitled(to) }));
   }
   const order = new Map((groups.data?.items ?? []).map((g, i) => [g.id, i] as const));
   const titles = new Map((groups.data?.items ?? []).map((g) => [g.id, g.title] as const));
@@ -99,6 +100,9 @@ export function useBoardChoices(
     .sort((a, b) => (order.get(a.g) ?? 999) - (order.get(b.g) ?? 999) || a.i - b.i)
     .map(({ r, g }) => ({
       value: r.id,
-      label: titles.size > 1 && titles.get(g) ? `${titles.get(g)}: ${r.title}` : (r.title ?? r.id),
+      label:
+        titles.size > 1 && titles.get(g)
+          ? `${titles.get(g)}: ${r.title}`
+          : (r.title ?? untitled(to)),
     }));
 }

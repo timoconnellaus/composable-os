@@ -229,7 +229,7 @@ export function RunDetail({
                 href={recordHref(run.record.object, run.record.id)}
                 className="hover:underline"
               >
-                {run.record.title ?? run.record.id}
+                {run.record.title ?? "A record"}
               </HrefLink>
             ) : (
               runLabel(run)

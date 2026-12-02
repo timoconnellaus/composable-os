@@ -160,11 +160,17 @@ export function isProvisional(id: string): boolean {
   return id.includes("_pending_");
 }
 
-/** A short form of an id for display: `per_01JB…`. */
-export function shortId(id: string): string {
-  const [prefix, rest = ""] = id.split(/_(.*)/s);
-  if (isProvisional(id)) return `new ${noun(objectOfPrefix(prefix ?? ""))}`;
-  return `${prefix}_${rest.slice(0, 4)}…`;
+/**
+ * A record with no name to hand, in words: "a person", or "new person" for one a pending action
+ * would create. Never its id, nor a piece of it (U14).
+ */
+export function unnamedRecord(id: string, object = ""): string {
+  const [prefix] = id.split("_");
+  const kind = object || PREFIXES[prefix ?? ""] || "";
+  const word = Object.values(PREFIXES).includes(kind)
+    ? noun(kind)
+    : (getObject(kind)?.label.toLowerCase() ?? "record");
+  return isProvisional(id) ? `new ${word}` : `a ${word}`;
 }
 
 const PREFIXES: Record<string, string> = {

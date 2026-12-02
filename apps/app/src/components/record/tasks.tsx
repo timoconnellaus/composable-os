@@ -18,7 +18,7 @@ import { formatDate, formatDateTime, localDay } from "#/lib/format";
 import { errorMessage } from "#/lib/query";
 import { EmptyState, ErrorState } from "../empty-state.tsx";
 import type { TaskItem } from "./adapters.ts";
-import { RecordLink } from "./timeline.tsx";
+import { linkName, RecordLink } from "./timeline.tsx";
 
 export function isOverdue(task: Pick<TaskItem, "status" | "dueAt">): boolean {
   if (task.status === "done" || !task.dueAt) return false;
@@ -128,7 +128,7 @@ export function TaskList({
                   .filter((l) => l.object === "person" || l.object === "organisation")
                   .map((link) => (
                     <RecordLink key={`${link.object}:${link.id}`} object={link.object} id={link.id}>
-                      {link.title ?? link.id}
+                      {linkName(link)}
                     </RecordLink>
                   ))}
             </span>

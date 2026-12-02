@@ -198,7 +198,7 @@ function AppRow({ app, showUser }: { app: App; showUser: boolean }) {
           )}
         </div>
         <span className="text-xs text-muted-foreground">
-          {showUser && `${app.userName ?? app.userEmail ?? app.userId} · `}
+          {showUser && `${app.userName ?? app.userEmail ?? "A former staff member"} · `}
           Connected <time dateTime={app.createdAt}>{formatDate(app.createdAt)}</time> · last used{" "}
           {app.lastUsedAt ? (
             <time dateTime={app.lastUsedAt} title={formatDateTime(app.lastUsedAt)}>

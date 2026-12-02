@@ -196,7 +196,7 @@ function OrganisationsPage() {
                   params={{ id: row.parentId }}
                   className="hover:underline"
                 >
-                  {row.parentName ?? row.parentId}
+                  {row.parentName ?? "An organisation"}
                 </Link>
               ) : (
                 <span className="text-muted-foreground">—</span>

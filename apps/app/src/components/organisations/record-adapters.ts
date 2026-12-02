@@ -32,7 +32,7 @@ export function useChildOrganisations(id: string): AdapterResult<ChildOrganisati
   return {
     data: (query.data?.items ?? []).map((o) => ({
       id: o.id,
-      name: o.name ?? o.id,
+      name: o.name ?? "An organisation",
       primaryDomain: o.primaryDomain ?? null,
     })),
     isPending: query.isPending,

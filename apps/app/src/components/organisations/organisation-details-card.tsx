@@ -176,7 +176,7 @@ function DetailsView({ organisation: org }: { organisation: Organisation }) {
             className="hover:underline"
             data-testid="parent-link"
           >
-            {org.parentName ?? org.parentId}
+            {org.parentName ?? "An organisation"}
           </Link>
         ) : (
           <Empty />

@@ -302,7 +302,7 @@ function BulkOutcome({
         <ul className="grid gap-1">
           {failed.map((f) => (
             <li key={f.id}>
-              <span className="font-medium">{titles.get(f.id) ?? f.id}</span>: {f.message}
+              <span className="font-medium">{titles.get(f.id) ?? "A record"}</span>: {f.message}
             </li>
           ))}
         </ul>

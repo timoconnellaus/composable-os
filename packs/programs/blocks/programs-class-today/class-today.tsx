@@ -45,7 +45,7 @@ export function ClassToday({
           <SelectContent>
             {(types.data?.items ?? []).map((t) => (
               <SelectItem key={t.id} value={t.id}>
-                {String(t.values.name ?? t.id)}
+                {String(t.values.name ?? "A class type")}
               </SelectItem>
             ))}
           </SelectContent>

@@ -403,7 +403,7 @@ function UserList() {
     <>
       <ul className="grid divide-y rounded-md border" aria-label="Users">
         {users.data.items.map((u) => {
-          const name = u.name ?? u.email ?? u.id;
+          const name = u.name ?? u.email ?? "A staff member";
           const role = u.role ?? "member";
           return (
             <li
@@ -523,7 +523,7 @@ function FixedRoleGrants({ user }: { user: ListedUser }) {
   const save = useOpMutation("user.setPermissions", { invalidates: ["user.list"] });
   const choices = grantable.filter((g) => g.forFixedRole);
   const allowed = choices.map((g) => g.permission);
-  const name = user.name ?? user.email ?? user.id;
+  const name = user.name ?? user.email ?? "A staff member";
   // Only what the account may hold is sent; a stored grant that no longer applies (its pack was
   // removed) is shown so an admin can take it away, and never makes a tick fail.
   const stored = user.permissions ?? [];
@@ -590,7 +590,7 @@ function GrantsDialog({ user, onClose }: { user: ListedUser; onClose: () => void
   const save = useOpMutation("user.setPermissions", { invalidates: ["user.list"] });
   const { grantable } = useAccessChoices();
   const [value, setValue] = useState<string[]>(user.permissions ?? []);
-  const name = user.name ?? user.email ?? user.id;
+  const name = user.name ?? user.email ?? "A staff member";
   // A stored grant that is no longer grantable is shown and dropped on save (ADR 0600).
   const split = splitGrants(
     value,

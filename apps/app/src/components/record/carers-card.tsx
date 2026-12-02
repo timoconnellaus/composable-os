@@ -98,7 +98,9 @@ export function CarersCard({
             {items.map((carer) => (
               <li key={carer.id} className="flex items-center gap-2 text-sm">
                 <UserRoundCheckIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                <span className="min-w-0 flex-1 truncate">{carer.user.name ?? carer.user.id}</span>
+                <span className="min-w-0 flex-1 truncate">
+                  {carer.user.name ?? "A former staff member"}
+                </span>
                 {!readOnly && (
                   <Button
                     variant="ghost"

@@ -198,7 +198,6 @@ function Find() {
                     kept until {formatDateTime(item.until)}
                   </span>
                 ) : null}
-                <code className="text-xs">{item.id}</code>
                 <Button
                   size="sm"
                   variant="ghost"

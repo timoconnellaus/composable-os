@@ -31,7 +31,7 @@ import { FilterBuilder } from "#/components/filter-builder/filter-builder";
 import { PageCount, PageLayout } from "#/components/layout/page-layout";
 import { toTaskItem, useTaskActions } from "#/components/record/adapters";
 import { formatDue, isOverdue, TaskList } from "#/components/record/tasks";
-import { RecordLink } from "#/components/record/timeline";
+import { linkName, RecordLink } from "#/components/record/timeline";
 import { ObjectViewBody, scrollFor, ViewTypeSwitcher } from "#/components/views/object-views";
 import { SavedViewsMenu } from "#/components/views/saved-views-menu";
 import {
@@ -389,7 +389,7 @@ function AllTasks({
                     .filter((l) => l.object === "person" || l.object === "organisation")
                     .map((l) => (
                       <RecordLink key={l.id} object={l.object} id={l.id}>
-                        {l.title ?? l.id}
+                        {linkName(l)}
                       </RecordLink>
                     ))}
                 </span>

@@ -11,7 +11,7 @@ import {
   noun,
   objectOfPrefix,
   type PreviewGroup,
-  shortId,
+  unnamedRecord,
 } from "./describe.ts";
 
 const RISK_STYLE: Record<string, string> = {
@@ -62,7 +62,7 @@ export function StatusBadge({ status }: { status: string }) {
   );
 }
 
-/** A record's name (or short id) linking to its page; provisional records are not links yet. */
+/** A record's name (or its kind) linking to its page; provisional records are not links yet. */
 export function RecordLink({
   object,
   id,
@@ -74,34 +74,26 @@ export function RecordLink({
 }) {
   const kind = object || objectOfPrefix(id.split("_")[0] ?? "");
   const name = names.get(id);
-  const label = name ?? shortId(id);
+  const label = name ?? unnamedRecord(id, object);
   if (isProvisional(id)) {
-    return (
-      <span className="font-medium" title={id}>
-        {name ? `${name} (new)` : label}
-      </span>
-    );
+    return <span className="font-medium">{name ? `${name} (new)` : label}</span>;
   }
   const className = "font-medium underline-offset-2 hover:underline";
   if (kind === "person") {
     return (
-      <Link to="/people/$id" params={{ id }} className={className} title={id}>
+      <Link to="/people/$id" params={{ id }} className={className}>
         {label}
       </Link>
     );
   }
   if (kind === "organisation") {
     return (
-      <Link to="/organisations/$id" params={{ id }} className={className} title={id}>
+      <Link to="/organisations/$id" params={{ id }} className={className}>
         {label}
       </Link>
     );
   }
-  return (
-    <span className="font-medium" title={id}>
-      {label}
-    </span>
-  );
+  return <span className="font-medium">{label}</span>;
 }
 
 function Line({ line }: { line: DiffLine }) {
