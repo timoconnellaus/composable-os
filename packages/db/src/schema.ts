@@ -812,7 +812,8 @@ export type AgentJobState =
 export interface CoreAgentJobTable {
   id: string;
   user_id: string;
-  starter_kind: "user" | "routine" | "plugin";
+  /** `extension`: a pack's own code (migration 1740; `plugin` before). */
+  starter_kind: "user" | "routine" | "extension";
   starter_id: string;
   profile: string | null;
   role: string;

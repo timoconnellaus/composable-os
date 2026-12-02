@@ -218,6 +218,53 @@ describe("agents", () => {
       ),
     ).rejects.toThrow(/cannot be granted/);
   });
+
+  it("stores a pack's agent as started by `extension`, within what the pack declared", async () => {
+    const m = await member();
+    const org = await orgIn(m, "Pack Started Ltd");
+    // A pack's own code (actor extension) that may read organisations, and nothing else.
+    const pack = {
+      ...human(m.user),
+      actor: "extension" as const,
+      extension: {
+        id: "packagent",
+        permissions: {
+          read: ["organisation"],
+          write: [],
+          operations: ["agent.start"],
+          modules: ["ops"],
+        } as never,
+      },
+    };
+    const brief = {
+      title: "Look them up",
+      brief: "Read this organisation and report what its record says about it.",
+      records: [{ object: "organisation", id: org.id }],
+    };
+    await expect(
+      invokeByName(
+        "agent.start",
+        { ...brief, operations: ["organisation.get", "organisation.update"] },
+        pack,
+      ),
+    ).rejects.toThrow(/organisation\.update.*may not write organisation/);
+    const start = (await invokeByName(
+      "agent.start",
+      { ...brief, operations: ["organisation.get"] },
+      pack,
+    )) as { jobId: string };
+    const row = await env.DB.prepare(
+      "SELECT starter_kind, starter_id FROM core_agent_job WHERE id = ?",
+    )
+      .bind(start.jobId)
+      .first<{ starter_kind: string; starter_id: string }>();
+    expect(row).toEqual({ starter_kind: "extension", starter_id: "packagent" });
+    expect((await status(m, start.jobId)).startedBy).toEqual({
+      kind: "extension",
+      id: "packagent",
+    });
+    await invokeByName("agent.stop", { jobId: start.jobId }, human(m.user)).catch(() => {});
+  });
 });
 
 describe("what an agent is told and may do", () => {
