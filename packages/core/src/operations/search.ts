@@ -227,6 +227,8 @@ export const FOLLOWS_MAX = 3;
 export const MEANING_MAX = 3;
 /** Word-match candidates read before ranking: enough that a crowd of bookings cannot hide a person. */
 const CANDIDATES = 60;
+/** People's names are scanned for the letters inside a word when fewer word matches than this. */
+const SUBSTRING_BELOW = 5;
 
 /** How `title` matches the typed words (folded terms). */
 export function matchKind(title: string, terms: readonly string[]): Exclude<MatchKind, "meaning"> {
@@ -311,18 +313,22 @@ export const globalSearchHitSchema = searchHitSchema.extend({
 });
 export type GlobalSearchHit = z.infer<typeof globalSearchHitSchema>;
 
-/** Records whose name holds every term inside a word (substring), not already found. */
+/**
+ * People whose name holds every term inside a word (substring: "ess" finds Jess). People only: the
+ * name a person is looked up by is often half remembered, and the index's object type key keeps
+ * the scan to people's rows, never every record's.
+ */
 async function substringMatches(
   db: Reader["db"],
   terms: readonly string[],
   objects: readonly string[],
 ): Promise<{ object_type: string; record_id: string }[]> {
   // One or two letters inside a word match nearly everything: a prefix is enough then.
-  if (terms.some((term) => term.length < 3)) return [];
+  if (terms.some((term) => term.length < 3) || !objects.includes("person")) return [];
   const conditions = terms.map((term) => sql`instr(lower(d.title), ${term}) > 0`);
   const result = await sql<{ object_type: string; record_id: string }>`
     SELECT d.object_type, d.record_id FROM core_search_docs d
-    WHERE d.object_type IN ${jsonList([...objects])} AND ${sql.join(conditions, sql` AND `)}
+    WHERE d.object_type = 'person' AND ${sql.join(conditions, sql` AND `)}
     ORDER BY length(d.title), d.id
     LIMIT ${CANDIDATES}
   `.execute(db);
@@ -335,7 +341,7 @@ export const searchGlobal = defineOperation({
     "Search everything by name, email, domain or text: people (names, emails), organisations " +
     "(name, domains), activities (subject, body), tasks (title, notes) and every pack's records " +
     "(by name). Every word must match the start of a word in the record, so partial input works " +
-    "('ada lov', 'acme.co'); a word of three letters or more also finds names holding it " +
+    "('ada lov', 'acme.co'); a word of three letters or more also finds people whose name holds it " +
     "('ess' finds Jess). People named as typed come first, each with what they hold; then other " +
     "matches by how well the name matches; bookings, notes and set-up items last, at most three. " +
     "related adds up to three hits related by meaning after the word matches, never when " +
@@ -380,9 +386,16 @@ export const searchGlobal = defineOperation({
       LIMIT ${Math.max(CANDIDATES, input.limit)}
     `.execute(ctx.db);
     const seen = new Set(matches.rows.map((m) => `${m.object_type}:${m.record_id}`));
-    const inside = (await substringMatches(ctx.db, terms, objects)).filter(
-      (m) => !seen.has(`${m.object_type}:${m.record_id}`),
-    );
+    // Names holding the letters inside a word rank below every prefix match, so they are looked
+    // for (a scan of people's names, a row each) only when the words found next to nothing
+    // besides logs and set-up: what was typed is then likely the middle of a name.
+    const ahead = matches.rows.filter((m) => searchStanding(m.object_type) !== "follows").length;
+    const inside =
+      ahead < Math.min(SUBSTRING_BELOW, input.limit)
+        ? (await substringMatches(ctx.db, terms, objects)).filter(
+            (m) => !seen.has(`${m.object_type}:${m.record_id}`),
+          )
+        : [];
     const candidates = [
       ...matches.rows,
       ...inside.map((m) => ({ ...m, snip: null as string | null })),
