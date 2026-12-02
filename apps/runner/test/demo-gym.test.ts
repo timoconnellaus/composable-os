@@ -172,10 +172,10 @@ async function emptyParts(): Promise<string[]> {
 
 /** The tabs the demo leaves empty, as its result says (the paid parts and the inbox). */
 const EMPTY_BY_DESIGN = [
-  "members / Memberships / memberships.membership",
-  "members / To review / suggestedContacts",
-  "events / Tickets / ticketing.ticket",
-  "shop / To send / shop.shipment@toPack",
+  "people / To review / suggestedContacts",
+  "orders / To send / shop.shipment@toPack",
+  // Online's course plans (stage 86: a sold object's list in its slice): the demo sells none.
+  "courses / Course plans / courses.plan",
   "inbox / Inbox / inbox",
   "payments / Orders / orders",
   "payments / Recurring payments / subscriptions",
