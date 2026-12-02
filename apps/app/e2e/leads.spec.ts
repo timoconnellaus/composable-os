@@ -5,10 +5,10 @@
 //   timeline who assigned it.
 // - Convert to deal opens the new deal, linked to the lead; a converted lead offers no Convert.
 // - Disqualify asks for a reason.
-// - Leads comes before Deals in the Sales place; Lifecycle stage installs from Settings → Extensions.
+// - Leads comes before Deals in the Sales slice; Lifecycle stage installs from Settings → Extensions.
 
 import { expect, type Page, test } from "@playwright/test";
-import { expectNoHorizontalScroll, open, openPlace, placeTabs, unique } from "./helpers.ts";
+import { expectNoHorizontalScroll, open, openPlace, unique } from "./helpers.ts";
 import { createOrganisation } from "./org-helpers.ts";
 import { TEST_USER } from "./test-user.ts";
 
@@ -124,11 +124,13 @@ test("a lead needs a person or an organisation", async ({ page }) => {
 
 test("Leads comes before Deals, and Lifecycle stage installs from Settings", async ({ page }) => {
   await open(page, "/");
-  // Both are tabs of the CRM's Sales place, Leads first (stage 79 step 6).
-  await openPlace(page, "sales");
-  const tabs = await placeTabs(page).allTextContents();
-  expect(tabs.indexOf("Leads")).toBeGreaterThanOrEqual(0);
-  expect(tabs.indexOf("Leads")).toBeLessThan(tabs.indexOf("Deals"));
+  // Both are places of the CRM's Sales slice, Leads first (stage 86: a place each, where stage 79
+  // made them tabs of one place).
+  await openPlace(page, "leads");
+  const places = await page
+    .locator('[data-testid="place-nav-leads"], [data-testid="place-nav-deals"]')
+    .evaluateAll((items) => items.map((item) => item.getAttribute("data-testid")));
+  expect(places).toEqual(["place-nav-leads", "place-nav-deals"]);
 
   await open(page, "/settings/extensions");
   // Wait for the list: it shows one or the other, depending on an earlier run.

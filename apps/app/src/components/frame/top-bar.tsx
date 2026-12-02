@@ -179,7 +179,7 @@ function WideLinks({ links }: { links: TopLink[] }) {
   return (
     <div
       ref={room}
-      className="relative hidden min-w-0 flex-1 self-stretch overflow-hidden md:block"
+      className="relative hidden min-w-24 flex-1 self-stretch overflow-hidden md:block"
     >
       {/* An unseen copy of every link and of More, only to measure what fits. */}
       <div

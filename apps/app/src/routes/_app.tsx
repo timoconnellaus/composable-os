@@ -302,15 +302,17 @@ function HeaderEnd() {
     <>
       <Button
         variant="outline"
-        className="h-9 justify-start gap-2 px-3 text-muted-foreground max-md:size-11 max-md:px-0 md:w-56 lg:w-64"
+        className="size-11 gap-2 px-0 text-muted-foreground md:size-9 @5xl:h-9 @5xl:w-56 @5xl:justify-start @5xl:px-3 @6xl:w-64"
         onClick={openPalette}
         data-testid="open-palette"
         aria-label={t("frame.search")}
         aria-keyshortcuts="Meta+K Control+K"
       >
-        <SearchIcon className="max-md:mx-auto" />
-        <span className="hidden truncate md:inline">{t("frame.searchPlaceholder")}</span>
-        <Kbd className="ml-auto hidden lg:inline-flex">{t("frame.searchKeys")}</Kbd>
+        {/* In a narrow bar (a tablet, the assistant docked beside) search is its icon, so the
+            links across the top keep their room. */}
+        <SearchIcon />
+        <span className="hidden truncate @5xl:inline">{t("frame.searchPlaceholder")}</span>
+        <Kbd className="ml-auto hidden @6xl:inline-flex">{t("frame.searchKeys")}</Kbd>
       </Button>
       <BuildLink />
       <AssistantButton />

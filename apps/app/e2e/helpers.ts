@@ -123,6 +123,14 @@ export async function openPlace(page: Page, place: string, tab?: string): Promis
   if (isPhone(page)) await page.getByRole("button", { name: "Toggle navigation" }).click();
   // Both shells draw the sidebar (a fixed-role account's too, stage 79 step 12).
   const entry = page.getByTestId(`place-nav-${place}`).getByRole("link");
+  // A slice lists five places; the rest are under "More" (the menu cap per role), which opens
+  // in place. The e2e host installs more packs than a product ships, so a place may be there.
+  const over = slice ? slice.places.findIndex((p) => p.key === place) >= 5 : false;
+  if (over && slice) {
+    const more = page.getByTestId(`slice-more-${slice.key}`).getByRole("button").first();
+    await expect(more).toBeVisible({ timeout: 30_000 });
+    if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
+  }
   await expect(entry).toBeVisible({ timeout: 30_000 });
   await entry.click();
   // The entry is current once its place's page is open; its strip draws with it.
