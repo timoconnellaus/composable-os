@@ -927,6 +927,76 @@ describe("bookings pack (test host)", () => {
     );
   });
 
+  it("day says how many wait, which classes are the caller's, and their other shifts (stage 86 step 2)", async () => {
+    const asked: Record<string, unknown>[] = [];
+    const h = createTestHost(bookings, {
+      records: {
+        "bookings.class": [CLASS],
+        "bookings.coach": [{ id: "coach_1", name: "Robin", photo: null, user: "usr_desk" }],
+        "bookings.room": [{ id: "room_1", name: "Main room" }],
+        "bookings.classtype": [{ id: "ct_1", name: "Strength", staffOnly: false }],
+        "bookings.booking": [
+          { id: "bkg_1", class: "cls_1", person: "per_ann", state: "booked" },
+          { id: "bkg_2", class: "cls_1", person: "per_bo", state: "waiting" },
+          { id: "bkg_3", class: "cls_1", person: "per_cy", state: "waiting" },
+        ],
+      },
+      operations: {
+        // The roster's own read (Bookings may call it): the caller's shifts, classes among them.
+        "staffing.week": (input) => {
+          asked.push(input);
+          return {
+            zone: "Australia/Sydney",
+            shifts: [
+              {
+                id: "cls_1",
+                object: "bookings.class",
+                title: "Strength",
+                startsAt: CLASS.startsAt,
+                endsAt: CLASS.endsAt,
+                place: "Main room",
+              },
+              {
+                id: "shf_1",
+                object: "rostering.shift",
+                title: "Front desk",
+                startsAt: "2026-12-02T03:00:00.000Z",
+                endsAt: "2026-12-02T06:00:00.000Z",
+                place: null,
+              },
+            ],
+          };
+        },
+      },
+    });
+    const out = await h.runTool<{
+      classes: Record<string, unknown>[];
+      shifts: Record<string, unknown>[];
+    }>("day", { date: "2026-12-02", timeZone: "Australia/Sydney", days: 7 }, { caller: STAFF });
+    expect(out.classes).toEqual([expect.objectContaining({ id: "cls_1", waiting: 2, mine: true })]);
+    // A class is not listed twice: the shifts are what else they are on.
+    expect(out.shifts).toEqual([
+      {
+        id: "shf_1",
+        title: "Front desk",
+        startsAt: "2026-12-02T03:00:00.000Z",
+        endsAt: "2026-12-02T06:00:00.000Z",
+        timeZone: "Australia/Sydney",
+        place: null,
+      },
+    ]);
+    // The week asked of the roster is the same seven local days.
+    expect(asked).toEqual([{ from: "2026-12-02", to: "2026-12-08", mine: true }]);
+    // Without a roster (Team's pack not installed) the day still answers, with no shifts.
+    const alone = await host().runTool<{ classes: Record<string, unknown>[]; shifts: unknown[] }>(
+      "day",
+      { date: "2026-12-02", timeZone: "Australia/Sydney" },
+      { caller: STAFF },
+    );
+    expect(alone.shifts).toEqual([]);
+    expect(alone.classes[0]).toMatchObject({ waiting: 0, mine: false });
+  });
+
   it("classList shows staff the class's bookings with names", async () => {
     const h = host();
     const out = await h.runTool<{ bookings: unknown[] }>(

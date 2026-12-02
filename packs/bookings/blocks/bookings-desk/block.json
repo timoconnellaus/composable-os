@@ -2,9 +2,15 @@
   "name": "bookings-desk",
   "pack": "bookings",
   "skin": "web",
-  "operations": ["x.bookings.day", "x.bookings.bookFor", "x.bookings.findPeople"],
+  "operations": [
+    "x.bookings.day",
+    "x.bookings.findPeople",
+    "x.bookings.bookFor",
+    "x.bookings.returnUse",
+    "person.basics"
+  ],
   "files": ["desk.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-input", "ui-select", "ui-radio-group", "ui-checkbox", "ui-field"],
+  "dependsOn": ["bookings-class-list"],
   "packages": {
     "@composable-os/pack-bookings": "*"
   }

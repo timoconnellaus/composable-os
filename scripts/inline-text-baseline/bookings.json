@@ -1,6 +1,4 @@
 {
-  "packs/bookings/blocks/bookings-class-list/class-list.tsx": 12,
-  "packs/bookings/blocks/bookings-desk/desk.tsx": 16,
   "packs/bookings/blocks/bookings-drop-in/drop-in.tsx": 11,
   "packs/bookings/blocks/bookings-native-class-list/class-list-screen.tsx": 12,
   "packs/bookings/blocks/bookings-native-timetable/timetable-screen.tsx": 9,

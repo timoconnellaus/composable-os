@@ -6,11 +6,30 @@
     "x.bookings.day",
     "x.bookings.roster",
     "x.bookings.markAttended",
-    "x.bookings.undoAttended"
+    "x.bookings.undoAttended",
+    "x.bookings.markNoShow",
+    "x.bookings.markAll",
+    "x.bookings.findPeople",
+    "x.bookings.bookFor",
+    "x.bookings.returnUse",
+    "person.basics"
   ],
-  "files": ["class-list.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-field", "ui-empty-state"],
+  "files": ["class-list.tsx", "class-row.tsx", "roll.tsx", "book-in.tsx", "words.ts", "LICENSE"],
+  "dependsOn": [
+    "ui-button",
+    "ui-card",
+    "ui-empty-state",
+    "ui-field",
+    "ui-input",
+    "ui-item-sheet",
+    "ui-row-action",
+    "ui-skeleton",
+    "ui-switch",
+    "ui-tick",
+    "ui-work-row"
+  ],
   "packages": {
+    "@composable-os/client": "*",
     "@composable-os/pack-bookings": "*"
   }
 }

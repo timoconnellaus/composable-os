@@ -1232,7 +1232,42 @@ const staffClass = z.object({
   available: z.number().nullable(),
   state: z.string().nullable(),
   staffOnly: z.boolean().describe("Its class type is booked by staff only"),
+  waiting: z.number().describe("How many are on its waitlist"),
+  mine: z.boolean().describe("The caller is its coach (their coach profile is on it)"),
 });
+
+/** The coach profile of the member of staff who called the tool, if they have one. */
+async function ownCoachId(ctx: Ctx): Promise<string | null> {
+  const userId = ctx.caller?.kind === "staff" ? ctx.caller.userId : null;
+  if (!userId) return null;
+  const page = await ctx.ops.call<ListShape>("record.list", {
+    object: COACH,
+    filter: { field: "user", op: "eq", value: userId },
+    limit: 1,
+  });
+  return page.items[0]?.id ?? null;
+}
+
+/** How many wait for each of `classIds` (a booking in `waiting`), by class. */
+async function waitingBy(ctx: Ctx, classIds: string[]): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  if (!classIds.length) return counts;
+  const page = await ctx.ops.call<ListShape>("record.list", {
+    object: BOOKING,
+    filter: {
+      and: [
+        { field: "class", op: "in", value: classIds },
+        { field: "state", op: "eq", value: "waiting" },
+      ],
+    },
+    limit: 200,
+  });
+  for (const booking of page.items) {
+    const id = text(booking.values.class);
+    if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return counts;
+}
 
 async function staffClasses(ctx: Ctx, classes: RecordShape[]) {
   const of = (object: string, field: string) =>
@@ -1247,6 +1282,13 @@ async function staffClasses(ctx: Ctx, classes: RecordShape[]) {
   const rooms = await of(ROOM, "room");
   const name = (found: Map<string, Record<string, unknown>>, id: unknown) =>
     text(found.get(text(id) ?? "")?.name);
+  const [own, waiting] = await Promise.all([
+    ownCoachId(ctx),
+    waitingBy(
+      ctx,
+      classes.map((c) => c.id),
+    ),
+  ]);
   return classes.map((klass) => {
     const v = klass.values;
     const typeId = text(v.classType);
@@ -1266,15 +1308,45 @@ async function staffClasses(ctx: Ctx, classes: RecordShape[]) {
       available: num(v.available),
       state: text(v.state),
       staffOnly: flag(type?.staffOnly),
+      waiting: waiting.get(klass.id) ?? 0,
+      mine: own !== null && text(v.coach) === own,
     };
   });
+}
+
+/**
+ * The caller's own shifts that are not classes, from the roster (ADR 0626), between two local
+ * dates. None for a caller the roster does not answer (no shifts of their own, or no roster).
+ */
+async function ownShifts(ctx: Ctx, from: string, to: string) {
+  try {
+    const roster = await ctx.ops.call<{
+      shifts: (RosterShift & { zone?: string | null })[];
+      zone: string;
+    }>("staffing.week", { from, to, mine: true });
+    return roster.shifts
+      .filter((shift) => shift.object !== CLASS)
+      .map((shift) => ({
+        id: shift.id,
+        title: shift.title,
+        startsAt: shift.startsAt,
+        endsAt: shift.endsAt,
+        timeZone: shift.zone ?? roster.zone,
+        place: shift.place,
+      }));
+  } catch (error) {
+    if (error instanceof OpsCallError) return [];
+    throw error;
+  }
 }
 
 export const day = defineTool({
   description:
     "Staff's day view: every class on one local date (scheduled, cancelled or done), in start " +
-    "order, with its class type, coach, room, places, how many are booked and held, and whether " +
-    "its class type is booked by staff only. For the front desk and coaches. Read-only.",
+    "order, with its class type, coach, room, places, how many are booked, held and waiting, " +
+    "whether its class type is booked by staff only and whether the caller is its coach. With " +
+    "`days`, that many days from the date (a week's timetable: 7). For the front desk and " +
+    "coaches. Read-only.",
   input: z.object({
     date: z
       .string()
@@ -1286,8 +1358,33 @@ export const day = defineTool({
       .max(64)
       .default("UTC")
       .describe("The zone the date is in (the gym's, e.g. Australia/Sydney)"),
+    days: z
+      .number()
+      .int()
+      .min(1)
+      .max(14)
+      .default(1)
+      .describe("How many days from the date: 1 for the day, 7 for a week's timetable"),
   }),
-  output: z.object({ date: z.string(), classes: z.array(staffClass) }),
+  output: z.object({
+    date: z.string(),
+    classes: z.array(staffClass),
+    shifts: z
+      .array(
+        z.object({
+          id: z.string(),
+          title: z.string(),
+          startsAt: z.string(),
+          endsAt: z.string().nullable(),
+          timeZone,
+          place: z.string().nullable(),
+        }),
+      )
+      .describe(
+        "The caller's own shifts on those days that are not classes (a duty, a one-to-one " +
+          "session), from the roster, in start order: what else they are on today",
+      ),
+  }),
   risk: "read",
   // The coach role holds it (ADR 0436), today's only; the desk any day, so a coach granted the
   // desk reaches it through the grant (ADR 0600); staff hold it as any read tool.
@@ -1296,7 +1393,9 @@ export const day = defineTool({
   grantLiftsRoleLimits: true,
   async handler(input, ctx) {
     const from = localMidnight(input.date, input.timeZone);
-    const next = new Date(Date.parse(`${input.date}T00:00:00Z`) + DAY).toISOString().slice(0, 10);
+    const next = new Date(Date.parse(`${input.date}T00:00:00Z`) + input.days * DAY)
+      .toISOString()
+      .slice(0, 10);
     const to = localMidnight(next, input.timeZone);
     const page = await ctx.ops.call<ListShape>("record.list", {
       object: CLASS,
@@ -1309,7 +1408,14 @@ export const day = defineTool({
       sort: { field: "startsAt", direction: "asc" },
       limit: 200,
     });
-    return { date: input.date, classes: await staffClasses(ctx, page.items) };
+    const last = new Date(Date.parse(`${input.date}T00:00:00Z`) + (input.days - 1) * DAY)
+      .toISOString()
+      .slice(0, 10);
+    return {
+      date: input.date,
+      classes: await staffClasses(ctx, page.items),
+      shifts: await ownShifts(ctx, input.date, last),
+    };
   },
 });
 

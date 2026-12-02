@@ -521,7 +521,8 @@ export default defineExtension({
       indexes: [["state"], ["classType"]],
     },
     class: {
-      role: "work",
+      // On the timetable by week, with its roll (ADR 1080 as amended 2026-12-02; U28, U35).
+      role: "scheduled",
       queue: { waiting: ["scheduled"], order: { field: "startsAt" } },
       label: "Class",
       plural: "Classes",
@@ -1171,7 +1172,7 @@ export default defineExtension({
       indexes: [["active"]],
     },
     appointment: {
-      role: "work",
+      role: "scheduled",
       queue: { waiting: ["booked", "pending", "unpaid"], order: { field: "startsAt" } },
       label: "Appointment",
       plural: "Appointments",
@@ -1953,20 +1954,36 @@ export default defineExtension({
   // host refuses the rest): the desk, any member of staff or a coach granted `bookings:desk`; the
   // list, the coach role or any member (a viewer cannot tick). Never a customer's tool.
   screens: {
+    // The week's classes as a calendar, each opening its roll (stage 86 step 2, U35).
+    timetable: {
+      label: "Timetable",
+      block: "bookings-staff-timetable",
+      export: "StaffTimetable",
+      place: { key: "bookings", order: 5, slice: "gym" },
+      opens: ["day", "roster"],
+    },
     desk: {
-      label: "Front desk",
+      label: "Book someone in",
       block: "bookings-desk",
       export: "FrontDesk",
-      place: { key: "bookings", order: 10 },
+      place: { key: "bookings", order: 10, slice: "gym" },
       opens: ["findPeople", "bookFor"],
     },
     classList: {
-      label: "Class list",
+      label: "Today's classes",
       block: "bookings-class-list",
       export: "TodayClassList",
-      place: { key: "bookings", order: 20 },
+      place: { key: "bookings", order: 20, slice: "gym" },
       opens: ["roster", "markAttended"],
       record: { object: "bookings.class", as: "classId", tab: "bookings" },
+    },
+    // The top of Today (stage 86 step 2): what this person is on now and next, each class
+    // opening its roll. Reached from Today, not the menu.
+    today: {
+      label: "Up next",
+      block: "bookings-class-list",
+      export: "UpNext",
+      opens: ["day", "roster"],
     },
   },
   // Its section of My account (stage 48, ADR 0710): shown to a member with a booking, or whose child
