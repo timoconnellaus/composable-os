@@ -154,6 +154,8 @@ describe("a client's preview copy (stage 87 step 2, ADR 1091)", () => {
       proof: copyProof("gym-copy"),
     });
     expect(filled.parts).toBeGreaterThan(0);
+    // Taken in one pass inside live's object (stage 87 step 2), not under a hold.
+    expect(filled.method).toBe("snapshot");
     const copy = clientDatabaseService(queries, "gym-copy", {
       copy: true,
       proof: copyProof("gym-copy"),

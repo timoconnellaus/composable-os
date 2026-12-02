@@ -5,7 +5,7 @@
 import { env } from "cloudflare:workers";
 import { beforeAll, describe, expect, it } from "vitest";
 import { keepBucketApart, keepKeyValueApart } from "../src/client-bindings.ts";
-import type { ClientDb } from "../src/client-db.ts";
+import { type ClientDb, type ClientDbSnapshot, clientDatabase } from "../src/client-db.ts";
 import type { ClientDbService } from "../src/client-db-service.ts";
 import {
   buildDraftEnvironment,
@@ -17,8 +17,10 @@ import {
   draftQueue,
   draftVectors,
   draftWorkflow,
+  fillCopyFromSnapshot,
   isDraftScope,
   previewCopyOf,
+  type SnapshotSource,
   WouldHaveSentError,
   wouldHaveSent,
 } from "../src/client-draft.ts";
@@ -133,6 +135,43 @@ describe("a client's preview copy on a host of many clients", () => {
 
   it("names the copy's object apart from every client's", () => {
     expect(copyObjectName(gym.id)).toBe(`draft:${gym.id}`);
+  });
+});
+
+describe("the in-object snapshot (the spec's copy taken inside the object)", () => {
+  it("makes other calls wait while it reads, never refuses them, and falls back when refused", async () => {
+    const ns = real.CLIENT_DB;
+    const stub = ns.get(ns.idFromName(gym.id));
+    const live = clientDatabase(ns, gym.id);
+    await note(live, "snap", "before");
+    const copy = clientDatabase(ns, copyObjectName(gym.id));
+    // A write sent while the snapshot is taken waits for it and goes in after: the copy has the
+    // value from before, live the one after, and nothing was refused.
+    const [filled] = await Promise.all([
+      fillCopyFromSnapshot(copy, {
+        snapshot: () => stub.snapshot() as Promise<ClientDbSnapshot>,
+        snapshotPart: (id, index) =>
+          stub.snapshotPart(id, index) as ReturnType<SnapshotSource["snapshotPart"]>,
+      }),
+      note(live, "snap", "after"),
+    ]);
+    expect(filled?.method).toBe("snapshot");
+    expect(await noteOf(live, "snap")).toBe("after");
+    expect(["before", "after"]).toContain(await noteOf(copy, "snap"));
+    // Each part once; then the snapshot is gone.
+    const taken = (await stub.snapshot()) as ClientDbSnapshot;
+    if (!taken.ok) throw new Error(taken.error);
+    for (let i = 0; i < taken.parts; i += 1) {
+      expect((await stub.snapshotPart(taken.id, i)).ok).toBe(true);
+    }
+    expect((await stub.snapshotPart(taken.id, 0)).ok).toBe(false);
+    // A database too large for a snapshot: null, and the caller takes the export under a hold.
+    expect(
+      await fillCopyFromSnapshot(copy, {
+        snapshot: async () => ({ ok: false, error: "too large" }),
+        snapshotPart: async () => ({ ok: false, error: "none" }),
+      }),
+    ).toBeNull();
   });
 });
 

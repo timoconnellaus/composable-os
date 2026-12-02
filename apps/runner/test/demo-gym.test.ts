@@ -12,8 +12,13 @@ import {
   setDeployedProduct,
   setDeployedTestEnvironment,
 } from "@composable-os/core";
-import { type ClientDb, clientDatabase } from "@composable-os/db/client-db";
-import { copyObjectName, fillCopy } from "@composable-os/db/client-draft";
+import { type ClientDb, type ClientDbSnapshot, clientDatabase } from "@composable-os/db/client-db";
+import {
+  copyObjectName,
+  fillCopy,
+  fillCopyFromSnapshot,
+  type SnapshotSource,
+} from "@composable-os/db/client-draft";
 import { clientDbHold } from "@composable-os/db/sql-export";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
@@ -269,15 +274,27 @@ describe("the demo gym", () => {
     const held = Boolean(ns);
     const TEST_CLIENT = "test-client";
     const copy = ns ? clientDatabase(ns, copyObjectName(TEST_CLIENT)) : bindings.DRAFT_DB;
-    const filled = await fillCopy(bindings.DB, copy, {
+    // Before: ADR 0614's export under live's hold (or unheld on D1). After, on a client's
+    // database: the in-object snapshot cos-client-db takes first.
+    const exported = await fillCopy(bindings.DB, copy, {
       hold: ns ? clientDbHold(ns, TEST_CLIENT) : "unheld",
     });
+    const stub = ns?.get(ns.idFromName(TEST_CLIENT));
+    const snapped = stub
+      ? await fillCopyFromSnapshot(copy, {
+          snapshot: () => stub.snapshot() as Promise<ClientDbSnapshot>,
+          snapshotPart: (id, index) =>
+            stub.snapshotPart(id, index) as ReturnType<SnapshotSource["snapshotPart"]>,
+        })
+      : null;
+    const filled = snapped ?? exported;
     const bytes = ns
       ? await ns.get(ns.idFromName(TEST_CLIENT)).size()
       : ((await bindings.DB.prepare("SELECT 1").run()).meta.size_after ?? 0);
     console.log(
       `demo gym preview copy: ${held ? "ClientDb, held" : "D1, unheld"}; ${(bytes / 1_048_576).toFixed(1)} MB; ` +
-        `${filled.parts} part(s); live held ${filled.heldMs} ms; whole fill ${filled.tookMs} ms`,
+        `${filled.parts} part(s); export: live held ${exported.heldMs} ms, fill ${exported.tookMs} ms` +
+        (snapped ? `; snapshot: live waited ${snapped.heldMs} ms, fill ${snapped.tookMs} ms` : ""),
     );
     for (const table of ["core_person", "core_audit", "x_bookings_booking"]) {
       const live = await count(`SELECT count(*) AS n FROM ${table}`);

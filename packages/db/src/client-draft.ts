@@ -4,8 +4,10 @@
 // host of many clients a second `ClientDb` object for the client, named apart from its live one
 // (`draft:<client>`), opened only through cos-client-db's `ClientDbQueries` with a proof of the
 // copy; on a single-client deployment a second D1 database bound as `DRAFT_DB`. Either way it is
-// filled from live by ADR 0614's export and import, under the live database's hold where one can
-// be taken, and thrown away at Publish and Discard.
+// filled from live by ADR 0614's export and import, and thrown away at Publish and Discard. On a
+// host of many clients the export is a snapshot taken in one pass inside live's object
+// (`ClientDb.snapshot`, `fillCopyFromSnapshot`: live's calls wait only for the read), or for a
+// database too large for one, the export under live's hold (`fillCopy`).
 //
 // A **draft scope** is the client's environment with the copy as its `DB` and every other store
 // the scope reaches given the draft's own part:
@@ -26,11 +28,13 @@
 //
 // Exported as `@composable-os/db/client-draft`.
 import { keepVectorsApart, RUNNER_METHODS } from "./client-bindings.ts";
+import type { ClientDbSnapshot } from "./client-db.ts";
 import type { ClientDbTarget } from "./client-db-service.ts";
 import { ENV_NAME_PATTERNS, ENV_NAMES } from "./client-env-names.ts";
 import { type ClientId, validateClientId } from "./registry.ts";
 import {
   type ExportHold,
+  type ExportPart,
   emptyDatabase,
   exportDatabase,
   importDatabase,
@@ -60,6 +64,12 @@ export interface CopyFilled {
   parts: number;
   /** How many times it was taken (a fill whose import failed its checks is taken again). */
   attempts: number;
+  /**
+   * How live was read: `snapshot`, in one pass inside its object while its other calls wait
+   * (`ClientDb.snapshot`); `export`, ADR 0614's export under its hold (a database too large for a
+   * snapshot); `unheld`, a single-client deployment's D1.
+   */
+  method: "snapshot" | "export" | "unheld";
   /** The copy's bookmark once filled (Undo restores it), or null where there is none. */
   bookmark: string | null;
 }
@@ -125,6 +135,7 @@ export async function fillCopy(
         tookMs: now() - started,
         parts,
         attempts: attempt,
+        method: options.hold === "unheld" ? "unheld" : "export",
       };
     } catch (error) {
       last = error;
@@ -133,6 +144,56 @@ export async function fillCopy(
   }
   await emptyDatabase(copy).catch(() => {});
   throw last instanceof Error ? last : new Error(String(last));
+}
+
+/** What a live client database offers a copy's fill: a snapshot, a part at a time. */
+export interface SnapshotSource {
+  snapshot(): Promise<ClientDbSnapshot>;
+  snapshotPart(
+    id: string,
+    index: number,
+  ): Promise<{ ok: true; part: ExportPart } | { ok: false; error: string }>;
+}
+
+/**
+ * Fills `copy` from a snapshot of live taken in one pass inside its object (`ClientDb.snapshot`,
+ * the spec's in-object copy): live's other calls wait only while it is read, and the copy is
+ * written afterwards, a part at a time. Null when live refuses a snapshot (its export is larger
+ * than a snapshot holds): the caller then fills it with ADR 0614's export under a hold. The
+ * schema the import must arrive at is live's, read in the same pass.
+ */
+export async function fillCopyFromSnapshot(
+  copy: D1Database,
+  source: SnapshotSource,
+  now: () => number = Date.now,
+): Promise<Omit<CopyFilled, "bookmark"> | null> {
+  const started = now();
+  await emptyDatabase(copy);
+  const snapshot = await source.snapshot();
+  if (!snapshot.ok) return null;
+  async function* parts(id: string, count: number) {
+    for (let index = 0; index < count; index += 1) {
+      const got = await source.snapshotPart(id, index);
+      if (!got.ok) throw new SqlExportError(got.error);
+      yield got.part;
+    }
+  }
+  try {
+    await importDatabase(copy, parts(snapshot.id, snapshot.parts), {
+      expectedSchema: async () => snapshot.schema,
+    });
+  } catch (error) {
+    await emptyDatabase(copy).catch(() => {});
+    throw error;
+  }
+  return {
+    filledAt: new Date(now()).toISOString(),
+    heldMs: snapshot.heldMs,
+    tookMs: now() - started,
+    parts: snapshot.parts,
+    attempts: 1,
+    method: "snapshot",
+  };
 }
 
 /** `hold`, with when it was taken and when it was let go written to `held`. */

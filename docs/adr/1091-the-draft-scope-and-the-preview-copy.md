@@ -31,14 +31,20 @@ writes, for the demo gym and a database of 50 MB.
 - **On a single-client deployment, `DRAFT_DB`**, a second D1 database in both Workers' config
   (`cos-draft`, never migrated: an import goes only into an empty database). A release provisions
   it as it does `DB`; a fleet has it too and never reads it.
-- **Filling** (`fillCopy`, `packages/db/src/client-draft.ts`): the copy emptied, then live exported
-  and each part imported as it comes, so no more than one part (about 4 MiB of SQL) is held in
-  memory. The schema the import must arrive at is live's own (`schemaRows(live)`, read once the
-  export is in): a migration between the two refuses the import. On a host of many clients, under
-  live's hold (`clientDbHold`), for the whole fill: live takes no write from the first part to the
-  last. On D1, which the host cannot hold, the export is taken `"unheld"` (a new hold value of
-  `ExportOptions`, honest about what `"caller-paused"` is not) and a fill whose import fails its
-  checks is taken again, three times at most.
+- **Filling: the spec's in-object copy** (its rule: over two seconds for a typical business, the
+  copy is taken inside the object; the demo gym measured 2.8 to 5.2 s with the export, below).
+  `ClientDb.snapshot()` runs ADR 0614's export inside live's own object, in one pass under
+  `blockConcurrencyWhile`, reading in-process with no call crossing to the object per page. Live's
+  other calls **wait** for it (they are not refused), and only for the read: the parts are kept in
+  the object (at most `SNAPSHOT_MAX_BYTES`, 48 MiB of SQL, forgotten a minute untouched) and taken
+  one by one (`snapshotPart`) by cos-client-db, which imports them into the emptied copy
+  (`fillCopyFromSnapshot`) after live is free again. The schema the import must arrive at is
+  live's, read in the same pass. A database whose export is larger than a snapshot holds is
+  copied the first way instead: ADR 0614's export under live's hold, each part imported as it
+  comes (`fillCopy`), live refusing writes from the first part to the last. On D1, which the host
+  cannot hold or snapshot, that export is taken `"unheld"` (a new hold value of `ExportOptions`)
+  and a fill whose import fails its checks is taken again, three times at most. `CopyFilled.method`
+  says which way a copy was filled.
 - **Bookmarks.** After a fill the copy's bookmark is taken (`ClientDb.bookmark()`); Undo restores
   it. Local workerd answers a bookmark of zeros and refuses restore, and D1's point-in-time
   recovery is its REST API's, not the binding's: there `bookmark` is null and `restore` answers
@@ -106,33 +112,29 @@ the extension's. Scheduled work never visits a copy: it is not a client in the r
 ### How long the copy holds live writes
 
 Measured on 2026-12-02 in local workerd (Apple silicon, the test suites' runtime), ClientDb to
-ClientDb under the live database's hold, the fill as cos-client-db runs it:
+ClientDb. "Before" is ADR 0614's export under live's hold (writes refused); "after" is the
+in-object snapshot (writes wait):
 
-| Database | Size | Parts | Live held | Whole fill |
+| Database | Size | Before: live held | After: live waits | Whole fill, after |
 | --- | --- | --- | --- | --- |
-| A small business (the dev seed: 2,000 people, 600 organisations) | 4.1 MB | 1 | 117 ms | 349 ms |
-| The demo gym (packages/demo-data's, eight weeks of history, loaded through the host's operations) | 37.9 MB | 9 | 5.2 s | 5.6 s |
-| The dev seed to 50 MB | 51.9 MB | 12 | 9.7 s | 10.3 s |
+| A small business (the dev seed: 2,000 people, 600 organisations) | 4.1 MB | 71 to 117 ms | 27 ms | 0.2 s |
+| The demo gym (packages/demo-data's, eight weeks of history, loaded through the host's operations) | 37.8 MB | 2.8 s (5.2 s with the other suites running) | 1.1 s | 2.9 s |
+| The dev seed to 50 MB | 51.8 MB | 5.8 s (9.7 s loaded) | 1.4 s | 6.1 s |
 
 (`packages/db/test/client-draft-measure.test.ts`, `MEASURE_COPY=1` for 50 MB;
-`apps/runner/test/demo-gym.test.ts` with `COS_TEST_DB=client-db`: on D1, unheld, the same gym
-copies in 8.1 s.) The hold grows with the size, about 0.14 to 0.19 s a megabyte, and it is the
-export's: the export alone of a 41 MB database takes 4.6 s, so importing after the hold ends would
-not shorten it much.
-
-**The demo gym is over the spec's line.** The spec decided that if the hold is more than two
-seconds for a typical business, the copy is taken inside the object instead (one read of every
-table in a single synchronous pass, then written to the copy in parts). The demo gym, with eight
-weeks of a gym's history, holds live writes for 5.2 s; a small business without that history, for
-0.1 s. As built here the copy is ADR 0614's export and import; whether the in-object copy is built
-before the builder ships (step 2's second part) is put to the owner with this measurement. Not
-measured: Cloudflare's own numbers, where each part crosses from cos-client-db to two objects; the
-proof Worker can add them as it did for ADR 0614.
+`apps/runner/test/demo-gym.test.ts` with `COS_TEST_DB=client-db`. On D1, unheld, the same gym
+copies in 8.1 s.) Before, the hold was the export's (the export alone of a 41 MB database took
+4.6 s through the object's calls), so importing after it would not have helped; read in-process
+the same export takes about a quarter of the time. After, the demo gym and a 50 MB database are
+under the spec's two seconds, and a write meanwhile waits rather than failing. Not measured:
+Cloudflare's own numbers; the proof Worker can add them as it did for ADR 0614.
 
 ## Considered and rejected
 
-- **Exporting every part before importing any, to shorten the hold.** The hold would cover only the
-  reading, but a 50 MB database's export is about 60 MB of SQL, held in one isolate of 128 MB.
+- **Exporting every part through the object's calls before importing any.** It shortens the hold
+  by the import's share only; the reading through calls is most of it (4.6 s of 5.8 s at 50 MB).
+- **A snapshot of any size.** A snapshot is held in the object's memory; past 48 MiB of SQL the
+  export under a hold is the safer way, and the object never risks its own memory.
 - **The copy's fill in the app.** Only cos-client-db holds the namespace (ADR 0614's "the host
   binds the query path only"), and the hold is an operator's method.
 - **A preview cookie on the staff hostname.** The address alone chooses the draft scope, so no
@@ -144,9 +146,9 @@ proof Worker can add them as it did for ADR 0614.
 
 ## Consequences
 
-- Every draft costs a second database for as long as it lives. Each fill holds live still for
-  about 0.14 to 0.19 s a megabyte (locally): five seconds for the demo gym, ten for 50 MB, each
-  time Build fills or refreshes its copy, until the in-object copy is built.
+- Every draft costs a second database for as long as it lives. Each fill makes live's calls wait
+  for about 0.03 s a megabyte (locally): a second for the demo gym. A database whose export is over
+  48 MiB of SQL is copied under the hold, refusing writes for about 0.1 s a megabyte.
 - A store added to the host later reaches a draft scope only once it is given a draft's part in
   `buildDraftEnvironment`: until then it is left out, and code reaching it there fails.
 - A file deleted in a draft that only live has is not hidden: live's shows through. Drafts make

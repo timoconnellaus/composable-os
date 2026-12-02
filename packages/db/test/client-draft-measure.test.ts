@@ -5,8 +5,13 @@
 // The times are workerd's on the machine that runs it, printed for ADR 1091.
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
-import { type ClientDb, clientDatabase } from "../src/client-db.ts";
-import { copyObjectName, fillCopy } from "../src/client-draft.ts";
+import { type ClientDb, type ClientDbSnapshot, clientDatabase } from "../src/client-db.ts";
+import {
+  copyObjectName,
+  fillCopy,
+  fillCopyFromSnapshot,
+  type SnapshotSource,
+} from "../src/client-draft.ts";
 import { seedDatabase } from "../src/seed.ts";
 import { clientDbHold } from "../src/sql-export.ts";
 
@@ -31,13 +36,21 @@ async function measure(client: string, targetBytes: number) {
     });
   }
   const bytes = await stub.size();
-  const filled = await fillCopy(live, clientDatabase(ns, copyObjectName(client)), {
-    hold: clientDbHold(ns, client),
+  const copy = clientDatabase(ns, copyObjectName(client));
+  // Before: ADR 0614's export under live's hold, imported part by part.
+  const exported = await fillCopy(live, copy, { hold: clientDbHold(ns, client) });
+  // After: the in-object snapshot (what cos-client-db's fillCopy takes first).
+  const filled = await fillCopyFromSnapshot(copy, {
+    snapshot: () => stub.snapshot() as Promise<ClientDbSnapshot>,
+    snapshotPart: (id, index) =>
+      stub.snapshotPart(id, index) as ReturnType<SnapshotSource["snapshotPart"]>,
   });
+  if (!filled) throw new Error("the snapshot was refused");
   console.log(
-    `preview copy of ${client}: ${(bytes / 1_048_576).toFixed(1)} MB; ${filled.parts} part(s); ` +
-      `live held ${filled.heldMs} ms; whole fill ${filled.tookMs} ms`,
+    `preview copy of ${client}: ${(bytes / 1_048_576).toFixed(1)} MB; export under the hold: live held ${exported.heldMs} ms, fill ${exported.tookMs} ms; ` +
+      `snapshot: live waited ${filled.heldMs} ms, fill ${filled.tookMs} ms (${filled.parts} parts)`,
   );
+  expect(filled.method).toBe("snapshot");
   const people = (db: D1Database) =>
     db.prepare("SELECT count(*) AS n FROM core_person").first<{ n: number }>();
   expect(await people(clientDatabase(ns, copyObjectName(client)))).toEqual(await people(live));

@@ -213,7 +213,7 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
   surfaces, and the builder's preview hostname (`<id>-preview.<domain>`, stage 87 step 2,
   [ADR 1091](adr/1091-the-draft-scope-and-the-preview-copy.md)): the client's draft scope, its
   preview copy as the database (a second `ClientDb`, `draft:<id>`, filled by cos-client-db's
-  `fillCopy` under live's hold), signed in by a preview ticket only, every gatekeeper refused. A client's own web domain is a Cloudflare for SaaS custom hostname on the fleet's
+  `fillCopy` from a snapshot taken in one pass inside live's object), signed in by a preview ticket only, every gatekeeper refused. A client's own web domain is a Cloudflare for SaaS custom hostname on the fleet's
   zone, proved by the client's CNAME and named by its `_cos-client` TXT record, verified in the
   registry only once Cloudflare reports it active and the record names the client,
   then routed to **cos-front** (`apps/front`, `@composable-os/db/front`): a fleet Worker with the

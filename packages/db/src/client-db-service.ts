@@ -32,6 +32,7 @@ import {
   type ClientDbAnswerPart,
   type ClientDbOutcome,
   type ClientDbQuery,
+  type ClientDbSnapshot,
   type ClientDbStaged,
   clientDatabase,
   restoreClientDb,
@@ -41,7 +42,9 @@ import {
   type CopyService,
   copyObjectName,
   fillCopy,
+  fillCopyFromSnapshot,
   isEmptyBookmark,
+  type SnapshotSource,
 } from "./client-draft.ts";
 import { CLIENT_DB_CALLERS, isPropsProof, PROOF } from "./client-proofs.ts";
 import { validateClientId } from "./registry.ts";
@@ -186,11 +189,19 @@ export class ClientDbQueries
    */
   async fillCopy(target: ClientDbTarget): Promise<CopyFilled> {
     const { client, name, options, namespace } = this.#copy(target);
-    const filled = await fillCopy(
-      clientDatabase(namespace, client, options),
-      clientDatabase(namespace, name, options),
-      { hold: clientDbHold(namespace, client) },
-    );
+    const live = namespace.get(namespace.idFromName(client), options);
+    const copy = clientDatabase(namespace, name, options);
+    // The spec's in-object copy: one pass inside live's object, its other calls waiting; a
+    // database too large for a snapshot is copied by ADR 0614's export under its hold instead.
+    const filled =
+      (await fillCopyFromSnapshot(copy, {
+        snapshot: () => live.snapshot() as Promise<ClientDbSnapshot>,
+        snapshotPart: (id, index) =>
+          live.snapshotPart(id, index) as ReturnType<SnapshotSource["snapshotPart"]>,
+      })) ??
+      (await fillCopy(clientDatabase(namespace, client, options), copy, {
+        hold: clientDbHold(namespace, client),
+      }));
     const bookmark = await namespace.get(namespace.idFromName(name), options).bookmark();
     return { ...filled, bookmark: isEmptyBookmark(bookmark) ? null : bookmark };
   }
