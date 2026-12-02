@@ -149,7 +149,7 @@ jobs:
           rm packages/db/migrations/9998_install_test_wipe.sql packages/db/migrations/9999_install_test_fail.sql
           node packages/db/scripts/schema-version.mjs
           set +e
-          node packages/create-composable-os/dist/cli.js upgrade --yes --version "$broken" --bundle-dir broken-release --unverified | tee upgrade.log
+          node packages/create-composable-os/dist/cli.js upgrade --yes --version "$broken" --bundle-dir broken-release --unverified 2>&1 | tee upgrade.log
           code=${PIPESTATUS[0]}
           set -e
           if [[ "$code" == "0" ]]; then echo "::error::the broken release was not refused"; exit 1; fi

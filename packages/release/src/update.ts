@@ -312,37 +312,54 @@ export async function runRollback(input: {
   return { version: input.previous.manifest.version, restoredBookmark: input.bookmark };
 }
 
-/** Default smoke check: /api/health answers ok, at the expected version, schema up to date. */
+/**
+ * Default smoke check: /api/health answers ok, at the expected version, schema up to date.
+ *
+ * `settle`: how many good answers in a row it takes (default 1). A Worker's workers.dev address,
+ * just turned on, is not served everywhere at once: for a while some requests get Cloudflare's own
+ * "Page not found" while others reach the Worker. An install waits until it is answered steadily,
+ * so the address it prints works when it says Done (and the install test's first sign-in, which
+ * met that 404 on its first real run, beta.23).
+ */
 export async function healthSmoke(
   hostname: string,
   version: string,
-  options: { fetch?: typeof fetch; attempts?: number; delayMs?: number; origin?: string } = {},
+  options: {
+    fetch?: typeof fetch;
+    attempts?: number;
+    delayMs?: number;
+    origin?: string;
+    settle?: number;
+  } = {},
 ): Promise<void> {
   const doFetch = options.fetch ?? fetch;
-  const attempts = options.attempts ?? 20;
+  const settle = Math.max(1, options.settle ?? 1);
+  const attempts = Math.max(options.attempts ?? 20, settle);
   let last = "no response";
+  let inARow = 0;
   for (let i = 0; i < attempts; i++) {
+    let good = false;
     try {
       const response = await doFetch(`${options.origin ?? `https://${hostname}`}/api/health`, {
         headers: { "cache-control": "no-cache" },
       });
-      const body = (await response.json()) as {
-        status?: string;
-        version?: string;
-        migrations?: { upToDate?: boolean };
-      };
-      if (
-        response.ok &&
-        body.status === "ok" &&
-        body.version === version &&
-        body.migrations?.upToDate !== false
-      ) {
-        return;
+      if (!response.ok) {
+        last = `HTTP ${response.status}`;
+      } else {
+        const body = (await response.json()) as {
+          status?: string;
+          version?: string;
+          migrations?: { upToDate?: boolean };
+        };
+        good =
+          body.status === "ok" && body.version === version && body.migrations?.upToDate !== false;
+        if (!good) last = `status ${body.status}, version ${body.version}`;
       }
-      last = `status ${body.status}, version ${body.version}`;
     } catch (error) {
       last = (error as Error).message;
     }
+    inARow = good ? inARow + 1 : 0;
+    if (inARow >= settle) return;
     if (i < attempts - 1 && options.delayMs !== 0) {
       await new Promise((r) => setTimeout(r, options.delayMs ?? 3000));
     }

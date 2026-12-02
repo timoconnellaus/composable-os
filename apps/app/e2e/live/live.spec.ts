@@ -33,13 +33,21 @@ interface LiveState {
   password: string;
 }
 
+/** A failed call as the log needs it: where it ended up, what answered and what it said. */
+async function described(response: Response): Promise<string> {
+  const headers = [...response.headers].map(([name, value]) => `${name}: ${value}`).join("; ");
+  const body = (await response.clone().text()).slice(0, 500);
+  const where = response.redirected ? ` (redirected to ${response.url})` : "";
+  return `${response.status}${where} [${headers}] ${body}`;
+}
+
 async function signIn(context: BrowserContext, baseURL: string, password: string) {
   const response = await fetch(`${baseURL}/api/auth/sign-in/email`, {
     method: "POST",
     headers: { "content-type": "application/json", origin: baseURL },
     body: JSON.stringify({ email: ADMIN.email, password }),
   });
-  expect(response.ok, `sign-in: ${response.status}`).toBe(true);
+  expect(response.ok, `sign-in: ${await described(response)}`).toBe(true);
   const { hostname } = new URL(baseURL);
   await context.addCookies(
     response.headers.getSetCookie().map((header) => {
@@ -72,7 +80,7 @@ test("live deployment", async ({ page, context, baseURL }) => {
       headers: { "content-type": "application/json", origin: baseURL },
       body: JSON.stringify(ADMIN),
     });
-    expect(signup.ok, `sign-up: ${signup.status} ${await signup.clone().text()}`).toBe(true);
+    expect(signup.ok, `sign-up: ${await described(signup)}`).toBe(true);
     await signIn(context, baseURL, ADMIN.password);
 
     // The first visit opens the setup wizard; skip it.
