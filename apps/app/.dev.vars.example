@@ -43,6 +43,9 @@ CUSTOMER_AUTH_SECRET=
 # fills the secret in; locally the desk is http://desk.localhost:<port>.
 DESK_SECRET=
 DESK_HOSTNAME=desk.localhost
+# The builder's preview (stage 87 step 2): the app on the draft's copy (DRAFT_DB), locally at
+# http://preview.localhost:<port>, signed in by Build's ticket only.
+COS_PREVIEW_ORIGIN=http://preview.localhost
 # Local only, never in production: "true" sends videos to the fake Stream (stage 42, ADR 0475).
 # `pnpm dev` adds it. A deployment sets STREAM_* vars and secrets instead (docs/stream-runbook.md).
 # STREAM_FAKE=

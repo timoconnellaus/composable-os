@@ -25,6 +25,7 @@ import {
   listClientsCommand,
   NOT_ANSWERING_MARKER,
   pauseClient,
+  previewHostnameCommand,
   registrableDomain,
   removeClient,
   resumeClient,
@@ -1089,7 +1090,10 @@ describe("hostnames on Cloudflare, two clients (stage 66 step 8)", () => {
     expect(cf.domains.map((d) => [d.hostname, d.service, d.zone_id])).toEqual([
       ["gym-a-admin.fleet.example", "demo-app", ZONE],
       ["gym-a-desk.fleet.example", "demo-app", ZONE],
+      // Every client's builder preview (stage 87 step 2), served by the app as its staff hostname.
+      ["gym-a-preview.fleet.example", "demo-app", ZONE],
       ["gym-b-admin.fleet.example", "demo-app", ZONE],
+      ["gym-b-preview.fleet.example", "demo-app", ZONE],
     ]);
     expect(cf.customHostnames.map((h) => [h.hostname, h.status, h.ssl?.method])).toEqual([
       // Validated in real time once its CNAME exists, its certificate by HTTP: what works for a
@@ -1102,6 +1106,7 @@ describe("hostnames on Cloudflare, two clients (stage 66 step 8)", () => {
     expect(snapshot.addresses.get(id("gym-a"))).toMatchObject({
       staff: "gym-a-admin.fleet.example",
       desk: "gym-a-desk.fleet.example",
+      preview: "gym-a-preview.fleet.example",
       web: null,
     });
     // What the client adds to its DNS is printed.
@@ -1113,13 +1118,44 @@ describe("hostnames on Cloudflare, two clients (stage 66 step 8)", () => {
     expect(text).toContain("cos client hostname verify gym-a www.gym-a.example");
   });
 
+  it("gives a client added before stage 87 its builder preview hostname, attached, and converges on a re-run", async () => {
+    await addClient(edged(), { id: "gym-a" });
+    // As a client added before stage 87 stands: no preview hostname.
+    await registry
+      .prepare("DELETE FROM registry_hostnames WHERE client = 'gym-a' AND surface = 'preview'")
+      .run();
+    cf.domains = cf.domains.filter((d) => d.hostname !== "gym-a-preview.fleet.example");
+    expect((await readRegistry(registry)).addresses.get(id("gym-a"))?.preview).toBeNull();
+    expect(await previewHostnameCommand(edged({ dryRun: true }), "gym-a")).toBe(0);
+    expect((await readRegistry(registry)).addresses.get(id("gym-a"))?.preview).toBeNull();
+    expect(await previewHostnameCommand(edged(), "gym-a")).toBe(0);
+    expect((await readRegistry(registry)).addresses.get(id("gym-a"))?.preview).toBe(
+      "gym-a-preview.fleet.example",
+    );
+    expect(cf.domains.map((d) => d.hostname)).toContain("gym-a-preview.fleet.example");
+    // A re-run attaches the same one again; another name is refused once it has one.
+    expect(await previewHostnameCommand(edged(), "gym-a")).toBe(0);
+    expect(cf.domains.filter((d) => d.hostname === "gym-a-preview.fleet.example").length).toBe(1);
+    await expect(
+      previewHostnameCommand(edged(), "gym-a", "other-preview.fleet.example"),
+    ).rejects.toThrow(/preview hostname is gym-a-preview.fleet.example already/);
+    // Never off the fleet's own domain.
+    await addClient(edged(), { id: "gym-b" });
+    await registry
+      .prepare("DELETE FROM registry_hostnames WHERE client = 'gym-b' AND surface = 'preview'")
+      .run();
+    await expect(previewHostnameCommand(edged(), "gym-b", "preview.gym-b.example")).rejects.toThrow(
+      /on the fleet's domain/,
+    );
+  });
+
   it("is idempotent: an add a crash stopped attaches nothing twice on its re-run", async () => {
     operator.throwOn = "gym-a";
     await expect(
       addClient(edged(), { id: "gym-a", webHostname: "www.gym-a.example" }),
     ).rejects.toThrow(/connection lost/);
     expect(await addClient(edged(), { id: "gym-a", webHostname: "www.gym-a.example" })).toBe(0);
-    expect(cf.domains.length).toBe(1);
+    expect(cf.domains.length).toBe(2);
     expect(cf.customHostnames.length).toBe(1);
   });
 
@@ -1223,7 +1259,11 @@ describe("hostnames on Cloudflare, two clients (stage 66 step 8)", () => {
       },
     });
     expect(await addClient(slow, { id: "gym-a", desk: true })).toBe(0);
-    expect(asked).toEqual(["gym-a-admin.fleet.example", "gym-a-desk.fleet.example"]);
+    expect(asked).toEqual([
+      "gym-a-admin.fleet.example",
+      "gym-a-desk.fleet.example",
+      "gym-a-preview.fleet.example",
+    ]);
     const text = out.lines.join("\n");
     expect(text).toContain("https://gym-a-admin.fleet.example answers (after 42 s)");
     expect(text).toContain(
@@ -1231,7 +1271,10 @@ describe("hostnames on Cloudflare, two clients (stage 66 step 8)", () => {
     );
     // And a fixed line a program can read (the operator's workflow), for that hostname only.
     const marked = out.lines.filter((l) => l.startsWith(NOT_ANSWERING_MARKER));
-    expect(marked).toEqual([`${NOT_ANSWERING_MARKER} gym-a-desk.fleet.example`]);
+    expect(marked).toEqual([
+      `${NOT_ANSWERING_MARKER} gym-a-desk.fleet.example`,
+      `${NOT_ANSWERING_MARKER} gym-a-preview.fleet.example`,
+    ]);
     expect(await readClient(registry, id("gym-a"))).toMatchObject({ status: "active" });
     // Without a way to ask (--no-wait), it only says a new hostname can take minutes.
     await addClient(edged(), { id: "gym-b" });
@@ -1395,7 +1438,10 @@ describe("hostnames on Cloudflare, two clients (stage 66 step 8)", () => {
     expect(await removeClient(staging({ yes: true }), "gym-a")).toBe(0);
     expect(cf.routes.map((r) => r.script)).toEqual(["demo-front"]);
     expect(cf.customHostnames.map((h) => h.hostname)).toEqual(["www.gym-a.example"]);
-    expect(cf.domains.map((d) => d.hostname)).toEqual(["gym-a-admin.fleet.example"]);
+    expect(cf.domains.map((d) => d.hostname)).toEqual([
+      "gym-a-admin.fleet.example",
+      "gym-a-preview.fleet.example",
+    ]);
     // Live itself still removes its own.
     expect(await removeClient(live({ yes: true }), "gym-a")).toBe(0);
     expect(cf.routes).toEqual([]);
@@ -1482,11 +1528,14 @@ describe("hostnames on Cloudflare, two clients (stage 66 step 8)", () => {
     prove("www.gym-b.example", "gym-b");
     await hostnameCommand(edged(), "verify", "gym-b", "www.gym-b.example");
     await pauseClient(edged(), "gym-a");
-    expect(cf.domains.length).toBe(3);
+    expect(cf.domains.length).toBe(5);
     expect(cf.routes.length).toBe(2);
     await resumeClient(edged(), "gym-a");
     expect(await removeClient(edged({ yes: true }), "gym-a")).toBe(0);
-    expect(cf.domains.map((d) => d.hostname)).toEqual(["gym-b-admin.fleet.example"]);
+    expect(cf.domains.map((d) => d.hostname)).toEqual([
+      "gym-b-admin.fleet.example",
+      "gym-b-preview.fleet.example",
+    ]);
     expect(cf.routes.map((r) => r.pattern)).toEqual(["www.gym-b.example/*"]);
     expect(cf.customHostnames.map((h) => h.hostname)).toEqual(["www.gym-b.example"]);
   });
@@ -1694,6 +1743,7 @@ describe("hostnames on Cloudflare, two clients (stage 66 step 8)", () => {
       "callback.fleet.example",
       "gym-a-admin.fleet.example",
       "gym-a-desk.fleet.example",
+      "gym-a-preview.fleet.example",
     ]);
     // A client's own domain: refused before anything is written, naming the dashboard step.
     await expect(

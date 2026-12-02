@@ -148,13 +148,14 @@ export async function decideRequest<E extends HostBindings>(
 
 /**
  * Whether a single-client deployment's request is for its preview origin (`COS_PREVIEW_ORIGIN`,
- * stage 87 step 2): the host and port it names, exactly. None set, none is.
+ * stage 87 step 2): the hostname it names, exactly (locally `preview.localhost`, on whatever port
+ * the dev server has, as the desk's `desk.localhost`). None set, none is.
  */
 export function isSingleClientPreview(env: object, request: Request): boolean {
   const origin = (env as { COS_PREVIEW_ORIGIN?: unknown }).COS_PREVIEW_ORIGIN;
   if (typeof origin !== "string" || !origin) return false;
   try {
-    return new URL(origin).host === new URL(request.url).host;
+    return new URL(origin).hostname === new URL(request.url).hostname;
   } catch {
     return false;
   }
