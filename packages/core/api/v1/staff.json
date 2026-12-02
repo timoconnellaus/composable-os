@@ -22619,6 +22619,854 @@
       ]
     },
     {
+      "name": "build.change",
+      "description": "Record one change in the builder's draft: a builder tool's call (an operation whose definition says how it is undone), checked now by a dry run of the whole draft and applied to live data only when a person publishes. `words` is the plain-words line people see (\"Business name: Acme Studio\"). Called by the builder's turns only.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "operation": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 100
+          },
+          "input": {
+            "default": {},
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "words": {
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "operation"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "change": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "seq": {
+                "type": "number"
+              },
+              "kind": {
+                "type": "string"
+              },
+              "operation": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "words": {
+                "type": "string"
+              },
+              "label": {
+                "type": "string"
+              },
+              "askedBy": {
+                "type": "string"
+              },
+              "askedByName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "madeAt": {
+                "type": "string"
+              },
+              "dependsOn": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "state": {
+                "type": "string"
+              },
+              "error": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "touches": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "id",
+              "seq",
+              "kind",
+              "operation",
+              "words",
+              "label",
+              "askedBy",
+              "askedByName",
+              "madeAt",
+              "dependsOn",
+              "state",
+              "error",
+              "touches"
+            ],
+            "additionalProperties": false
+          },
+          "output": {},
+          "checks": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "enum": [
+                  "passed",
+                  "failed"
+                ]
+              },
+              "seq": {
+                "type": "number"
+              },
+              "issues": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "change": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "words": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "message": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "change",
+                    "words",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "at": {
+                "type": "string"
+              },
+              "testsRan": {
+                "type": "boolean",
+                "const": false
+              }
+            },
+            "required": [
+              "state",
+              "seq",
+              "issues",
+              "at",
+              "testsRan"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "change",
+          "output",
+          "checks"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "build.draft",
+        "build.history"
+      ]
+    },
+    {
+      "name": "build.check",
+      "description": "Run the builder draft's checks again (admins): the whole list is dry-run in order, a change that no longer applies is marked failed with the reason, and Publish is enabled only when every change passes. Changes nothing live.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "checks": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "passed",
+                      "failed"
+                    ]
+                  },
+                  "seq": {
+                    "type": "number"
+                  },
+                  "issues": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "change": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "words": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "change",
+                        "words",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "at": {
+                    "type": "string"
+                  },
+                  "testsRan": {
+                    "type": "boolean",
+                    "const": false
+                  }
+                },
+                "required": [
+                  "state",
+                  "seq",
+                  "issues",
+                  "at",
+                  "testsRan"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "checks"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "build.draft",
+        "build.history"
+      ]
+    },
+    {
+      "name": "build.discard",
+      "description": "Discard the builder's draft: every change in it is thrown away and nothing reaches live data. The chat stays. Published versions are not touched.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "discarded": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "discarded"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "build.draft",
+        "build.history"
+      ]
+    },
+    {
+      "name": "build.draft",
+      "description": "The business's one builder draft (admins): its changes in order, each in plain words with its kind, who asked for it, when, what it depends on and its state; the checks' state; and whether Publish is enabled. Null when nothing is waiting to publish. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "draft": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "startedAt": {
+                    "type": "string"
+                  },
+                  "startedBy": {
+                    "type": "string"
+                  },
+                  "goingBackTo": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "publishing": {
+                    "type": "boolean"
+                  },
+                  "checks": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "state": {
+                            "type": "string",
+                            "enum": [
+                              "passed",
+                              "failed"
+                            ]
+                          },
+                          "seq": {
+                            "type": "number"
+                          },
+                          "issues": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "change": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "words": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "message": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "change",
+                                "words",
+                                "message"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "at": {
+                            "type": "string"
+                          },
+                          "testsRan": {
+                            "type": "boolean",
+                            "const": false
+                          }
+                        },
+                        "required": [
+                          "state",
+                          "seq",
+                          "issues",
+                          "at",
+                          "testsRan"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "id",
+                  "startedAt",
+                  "startedBy",
+                  "goingBackTo",
+                  "publishing",
+                  "checks"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "seq": {
+                  "type": "number"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "operation": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "words": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "askedBy": {
+                  "type": "string"
+                },
+                "askedByName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "madeAt": {
+                  "type": "string"
+                },
+                "dependsOn": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "state": {
+                  "type": "string"
+                },
+                "error": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "touches": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "seq",
+                "kind",
+                "operation",
+                "words",
+                "label",
+                "askedBy",
+                "askedByName",
+                "madeAt",
+                "dependsOn",
+                "state",
+                "error",
+                "touches"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "canPublish": {
+            "type": "boolean"
+          },
+          "versions": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "draft",
+          "changes",
+          "canPublish",
+          "versions"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "build.goBack",
+      "description": "Go back to an earlier published version (a person with extensions:manage): makes a draft of the reverses of every change published after it, newest first, for the person to see in the publish dialog and publish. Needs an empty draft: discard: true throws the current one away first. Data people wrote since stays; nothing is dropped.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "discard": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "version"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "changes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "changes"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "build.draft",
+        "build.history"
+      ]
+    },
+    {
+      "name": "build.history",
+      "description": "The business's published builder versions, newest first (admins): number, who published it, when, and its changes in plain words, each saying whether it can be undone. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "default": 50,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "versions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "number": {
+                  "type": "number"
+                },
+                "publishedBy": {
+                  "type": "string"
+                },
+                "publishedByName": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "publishedAt": {
+                  "type": "string"
+                },
+                "wentBackTo": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "changes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "words": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "undoable": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "words",
+                      "label",
+                      "undoable"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "number",
+                "publishedBy",
+                "publishedByName",
+                "publishedAt",
+                "wentBackTo",
+                "changes"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "versions"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "build.lock",
+      "description": "Take or let go of the builder draft's publish lock (used by build.publish, so two people never publish the same draft at once, and the builder records nothing while it runs).",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "take": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "token",
+          "take"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "held": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "held"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "build.draft",
+        "build.history"
+      ]
+    },
+    {
+      "name": "build.publish",
+      "description": "Publish the builder's draft (a person with extensions:manage only): runs the checks over the list again, then replays each change on live data in order as the person publishing, records the version with what undoes each change, and ends the draft. `through` is the last change the person saw in the dialog: a change made since waits in the draft. A change that fails on live stops the publish there: what applied is a version, and the rest stays in the draft with the reason.",
+      "risk": "extension",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "through": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "through"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "published": {
+            "type": "number"
+          },
+          "failed": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "change": {
+                    "type": "string"
+                  },
+                  "words": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "change",
+                  "words",
+                  "message"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "left": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "version",
+          "published",
+          "failed",
+          "left"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "build.draft",
+        "build.history"
+      ]
+    },
+    {
+      "name": "build.undo",
+      "description": "Undo one change in the builder's draft, with every later change that uses what it made. Without confirm, a change others depend on is not undone: the answer lists them so the page can ask first (\"Undo this and the 2 changes that use it?\"). Live data is not touched.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "change": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "confirm": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "change"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "undone": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "words"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "needsConfirm": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "words"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "undone",
+          "needsConfirm"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "build.draft",
+        "build.history"
+      ]
+    },
+    {
       "name": "capacity.get",
       "description": "How many places a record of an object with a capacity has left (a ticket type, a class). Staff get places, held (while someone pays), taken (paid), available, and the pool's numbers when the record draws on a parent's places. Customers and the public get only what the object shows: the number left, a low-stock warning, or available / sold out. Read-only; claims nothing.",
       "risk": "read",
@@ -37116,7 +37964,17 @@
               "type": "string"
             }
           },
+          "waiting": {
+            "default": false,
+            "type": "boolean"
+          },
           "failed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "kept": {
             "type": "array",
             "items": {
               "type": "string"
@@ -37133,7 +37991,9 @@
           "records",
           "error",
           "gaps",
-          "failed"
+          "waiting",
+          "failed",
+          "kept"
         ],
         "additionalProperties": false
       },
@@ -37143,7 +38003,7 @@
     },
     {
       "name": "demo.status",
-      "description": "The demo datasets this host can load (the demo gym) and how far each has got: none, loading (steps done of the total) or loaded, with how many records it made. Also whether this client may load one: never on a live client, and only with confirm on a client that already holds more than a handful of people. Read-only.",
+      "description": "The demo datasets this host can load (the demo gym) and how far each has got: none, loading (steps done of the total) or loaded, with how many records it made. Also whether this client may load one: never on a live client, and only with confirm on a client that already holds more than a handful of people, and whether a load's paid parts go through a pretend payment provider (connected by the demo when none is) or are skipped (a real one is connected). Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -37204,6 +38064,10 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "waiting": {
+                  "default": false,
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -37215,7 +38079,8 @@
                 "total",
                 "records",
                 "error",
-                "gaps"
+                "gaps",
+                "waiting"
               ],
               "additionalProperties": false
             }
@@ -37242,13 +38107,22 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "payments": {
+            "type": "string",
+            "enum": [
+              "none",
+              "pretend",
+              "real"
+            ]
           }
         },
         "required": [
           "datasets",
           "refused",
           "people",
-          "busyAt"
+          "busyAt",
+          "payments"
         ],
         "additionalProperties": false
       },
@@ -37326,6 +38200,10 @@
             "items": {
               "type": "string"
             }
+          },
+          "waiting": {
+            "default": false,
+            "type": "boolean"
           }
         },
         "required": [
@@ -37337,7 +38215,8 @@
           "total",
           "records",
           "error",
-          "gaps"
+          "gaps",
+          "waiting"
         ],
         "additionalProperties": false
       },

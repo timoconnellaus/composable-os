@@ -1194,7 +1194,7 @@ for.
 | `/gatekeeper/payments/fake/pay/*` | test environments only | The fake provider's checkout page (`PAYMENTS_FAKE_PROVIDER=true`), never live |
 
 Behind Access: the staff app (every page), `/sign-in`, `/api/auth/*`, the assistant
-(`/api/assistant/*`), support access (`/support/*`), `/oauth/consent` (where a person signs in for
+(`/api/assistant/*`), Build (`/build`, `/api/build/*`), support access (`/support/*`), `/oauth/consent` (where a person signs in for
 MCP), `/connect/handoff`, `/api/media/*` (the media library: staff upload and view pictures; a company's
 site shows its pictures through its own `/api/media/<id>` route over the binding, and a phone asks
 `/api/v1/media/<id>`), `/api/agreements/*` (staff download a signed agreement's PDF and a

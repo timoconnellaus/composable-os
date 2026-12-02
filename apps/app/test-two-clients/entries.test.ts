@@ -40,6 +40,7 @@ import {
 } from "@composable-os/db/testing/two-clients";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { threadStub } from "../src/server/assistant/http.ts";
+import { builderStub } from "../src/server/build/http.ts";
 import { type AppParts, hostFetch, hostQueue, hostScheduled } from "../src/server/entry.ts";
 import { createAppHandler } from "../src/server/mcp/handler.ts";
 import { requestEnv } from "../src/server/request-env.ts";
@@ -305,6 +306,26 @@ describe("each client's staff, at their own address (criterion 3)", () => {
     // The raw namespace with a name that carries no client refuses.
     const raw = host.ASSISTANT.get(host.ASSISTANT.idFromName("user:1"));
     await expect((async () => await raw.threadState("user-1", {}))()).rejects.toThrow();
+  });
+});
+
+describe("the builder (stage 87, ADR 1090): one per client", () => {
+  it("each client has its own builder chat, and the raw namespace refuses a name with no proof", async () => {
+    const aEnv = await clientEnv(a.id);
+    const bEnv = await clientEnv(b.id);
+    const aBuilder = await builderStub(aEnv.BUILDER as never);
+    const bBuilder = await builderStub(bEnv.BUILDER as never);
+    // A's admin builds in A's chat; B's builder reads B's database, which has no such person.
+    // (The RPC stub's type cannot spell the chat's state: it is read as plain data.)
+    const chat = (await aBuilder.chatState(A.userId)) as unknown as { items: unknown[] };
+    expect(chat.items).toEqual([]);
+    await expect((async () => await bBuilder.chatState(A.userId))()).rejects.toThrow(
+      /cannot sign in/,
+    );
+    const raw = host.BUILDER.get(host.BUILDER.idFromName("build"));
+    await expect((async () => await raw.chatState("usr_nobody"))()).rejects.toThrow();
+    const forged = host.BUILDER.get(host.BUILDER.idFromName(`${b.id}:${"0".repeat(32)}:build`));
+    await expect((async () => await forged.chatState("usr_nobody"))()).rejects.toThrow();
   });
 });
 

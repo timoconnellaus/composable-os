@@ -50,6 +50,7 @@ import { formatMinor } from "./money.js";
 import {
   assertProviderAvailable,
   baseUrl,
+  fakeEnabled,
   fakeWebhookSecret,
   type PaymentProvider,
   PROVIDER_TITLES,
@@ -59,7 +60,12 @@ import {
   stripeWebhookSecret,
   unavailableReason,
 } from "./provider.js";
-import { deliverFakeEvent, handleRequest } from "./routes.js";
+import {
+  deliverFakeEvent,
+  handleRequest,
+  payFakeCheckout,
+  stepFakeSubscription,
+} from "./routes.js";
 import { StripeProvider, type TaxLocationCache } from "./stripe.js";
 import type {
   PaymentsCancelSubscriptionInput,
@@ -635,7 +641,19 @@ type SessionBackend = {
   submitRemoveReader(queue: RpcStub<ApprovalQueue>, change: StoredRemoveReader): Promise<number>;
   wasApplied(id: number): boolean;
   subscribe(queue: RpcStub<ApprovalQueue>, hook: RpcStub<PaymentsHookTarget>): Promise<void>;
+  /**
+   * The fake provider's own Pay and schedule, for the host's pretend payments (the demo's): set
+   * only while the provider is the fake one and the fake provider is on; else null.
+   */
+  pretend: {
+    pay(ref: string): Promise<boolean>;
+    step(ref: string, step: PretendSubscriptionStep): Promise<boolean>;
+  } | null;
 };
+
+/** What a pretend subscription's schedule may do next (the fake provider's own steps). */
+const PRETEND_STEPS = ["renew", "fail", "retry_fail", "recover", "give_up"] as const;
+type PretendSubscriptionStep = (typeof PRETEND_STEPS)[number];
 
 /**
  * Whether the session's approval queue is the host's own orders call (`callAsHost`, purpose
@@ -895,6 +913,34 @@ class PaymentsSessionImpl extends RpcTarget implements PaymentsSession {
       input: parsed,
     });
     return { status: this.#backend.wasApplied(id) ? "sent" : "pending", id };
+  }
+
+  /**
+   * The host's pretend payment (the demo's): pays one of the fake provider's checkouts as its
+   * page's Pay does, and delivers what the provider sends. Refused unless the host asks and the
+   * provider is the fake one, on.
+   */
+  async payPretendCheckout(ref: string): Promise<{ paid: boolean }> {
+    await requireHostQueue(this.#queue);
+    const pretend = this.#backend.pretend;
+    if (!pretend) throw new Error("Only the fake provider's checkouts are paid by the host.");
+    return { paid: await pretend.pay(assertProviderRef(ref)) };
+  }
+
+  /**
+   * Moves one of the fake provider's subscriptions on by a step (renew, a failed charge, a retry
+   * that fails or recovers, the provider giving up), and delivers its events. The host's only, on
+   * the fake provider only.
+   */
+  async stepPretendSubscription(ref: string, step: string): Promise<{ ok: boolean }> {
+    await requireHostQueue(this.#queue);
+    const pretend = this.#backend.pretend;
+    if (!pretend)
+      throw new Error("Only the fake provider's subscriptions are stepped by the host.");
+    if (!(PRETEND_STEPS as readonly string[]).includes(step)) {
+      throw new Error(`A pretend subscription's step is one of ${PRETEND_STEPS.join(", ")}`);
+    }
+    return { ok: await pretend.step(assertProviderRef(ref), step as PretendSubscriptionStep) };
   }
 
   async voidPendingUpdate(
@@ -1177,6 +1223,20 @@ export class PaymentsGatekeeper
       submitRemoveReader: (queue, change) => this.#actions().submit(queue, "remove_reader", change),
       wasApplied: (id) => this.#journal.wasApplied(id),
       subscribe: (queue, hook) => this.#subscribe(queue, hook),
+      pretend:
+        provider === "fake" && fakeEnabled(this.env)
+          ? {
+              pay: async (ref) => {
+                // A pretend checkout is paid as from Australia when the provider asks where.
+                const paid = await payFakeCheckout(this.env, ref, null);
+                if (paid === "needs_address") {
+                  return typeof (await payFakeCheckout(this.env, ref, "AU")) === "object";
+                }
+                return typeof paid === "object";
+              },
+              step: (ref, step) => stepFakeSubscription(this.env, ref, step),
+            }
+          : null,
     };
     // The queue is disposed when this call returns, so the session keeps its own copy.
     return new PaymentsSessionImpl(backend, approvalQueue.dup());

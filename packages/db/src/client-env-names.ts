@@ -165,6 +165,7 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   ASSISTANT: APART("the client in every object's name"),
   AGENT_JOB: APART("the client in every object's name"),
   LIVE_ROOM: APART("the client in every object's name"),
+  BUILDER: APART("the client in every object's name"),
   EXTENSION_WORKSPACE: APART("the client in every object's name"),
   CODE_MODE_GATE: APART("the client in every object's name"),
   INTEGRATION_HOST: APART("the client in every object's name"),

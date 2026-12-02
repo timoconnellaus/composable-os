@@ -572,6 +572,30 @@
         ]
       },
       {
+        "label": "The builder",
+        "collapsed": true,
+        "items": [
+          {
+            "slug": "capabilities/build"
+          },
+          {
+            "slug": "capabilities/build/operations"
+          },
+          {
+            "slug": "capabilities/build/permissions"
+          },
+          {
+            "slug": "capabilities/build/behaviours"
+          },
+          {
+            "slug": "capabilities/build/screens"
+          },
+          {
+            "slug": "capabilities/build/decisions"
+          }
+        ]
+      },
+      {
         "label": "Consent to be contacted",
         "collapsed": true,
         "items": [
@@ -808,6 +832,9 @@
           },
           {
             "slug": "reference/operations/automation"
+          },
+          {
+            "slug": "reference/operations/build"
           },
           {
             "slug": "reference/operations/capacity"

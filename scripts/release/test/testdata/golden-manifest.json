@@ -202,6 +202,15 @@
     },
     {
       "implicit": true,
+      "name": "crm-app:BuilderAgent",
+      "optional": false,
+      "type": "durable_object",
+      "usedBy": [
+        "crm-app"
+      ]
+    },
+    {
+      "implicit": true,
       "name": "crm-app:LiveRoom",
       "optional": false,
       "type": "durable_object",
@@ -462,6 +471,11 @@
         {
           "class_name": "LiveRoom",
           "name": "LIVE_ROOM",
+          "type": "durable_object_namespace"
+        },
+        {
+          "class_name": "BuilderAgent",
+          "name": "BUILDER",
           "type": "durable_object_namespace"
         },
         {
@@ -897,6 +911,12 @@
             "LiveRoom"
           ],
           "tag": "v4"
+        },
+        {
+          "new_sqlite_classes": [
+            "BuilderAgent"
+          ],
+          "tag": "v5"
         }
       ],
       "mainModule": "index.js",
@@ -1007,7 +1027,7 @@
           "source": "user"
         }
       ],
-      "sha256": "a21d1a277ed9d2e5f4b1a6861ec02e9657e96d4d6e6900e88b80322f3d02719f"
+      "sha256": "a4a74d33e8c80b11c9d1cb558ef734fb9448bdd2d5dbd9009e34b4c53ba44d1e"
     },
     {
       "bindings": [

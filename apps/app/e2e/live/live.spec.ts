@@ -3,7 +3,7 @@
 //
 //   install      sign up the first admin, skip the wizard, create a person, connect an MCP client
 //                (dynamic registration, consent, token, tools/list) and install a runtime extension
-//                through an MCP proposal approved in the inbox
+//                as the admin
 //   verify       the person and the extension are still there, at LIVE_EXPECT_VERSION
 //   self-update  Settings → Updates: preflight, then Update to LIVE_TARGET_VERSION, then verify
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -13,8 +13,8 @@ import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 import {
   connectAdminApp,
   extensionId,
+  installExtension,
   projectsSource,
-  writeCheckPropose,
 } from "../extension-authoring.ts";
 import { createPerson, open, unique } from "../helpers.ts";
 import { call } from "../mcp.ts";
@@ -85,23 +85,14 @@ test("live deployment", async ({ page, context, baseURL }) => {
     const family = unique("Live");
     await createPerson(page, { given: "Grace", family });
 
-    // MCP handshake and a runtime extension, approved in the inbox.
+    // MCP handshake, and a runtime extension installed by the admin.
     const app = await connectAdminApp(page, baseURL);
     const tools = await app.client.listTools();
     expect(tools.tools.length).toBeGreaterThan(5);
     const found = await call(app.client, "search_global", { query: family });
     expect(JSON.stringify(found)).toContain(family);
     const id = extensionId("live");
-    const proposal = await writeCheckPropose(
-      app,
-      id,
-      { "index.ts": projectsSource(id) },
-      "Live test extension",
-    );
-    await open(page, "/approvals");
-    const set = page.locator(`[data-change-set="${proposal.changeSetId}"]`);
-    await set.getByRole("button", { name: "Approve" }).click();
-    await expect(set.getByTestId("decision-result")).toHaveText(/Applied 1 change/);
+    await installExtension(page, id, { "index.ts": projectsSource(id) }, "Live test extension");
     await open(page, `/x/${id}.project`);
     await expect(page.getByRole("heading", { level: 1, name: "Projects" })).toBeVisible();
 

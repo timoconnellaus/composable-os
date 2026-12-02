@@ -166,6 +166,12 @@
 - [Agreements: operations](https://docs.composableos.dev/capabilities/agreements/operations/)
 - [Agreements: permissions](https://docs.composableos.dev/capabilities/agreements/permissions/)
 - [Agreements: screens](https://docs.composableos.dev/capabilities/agreements/screens/)
+- [The builder: behaviours](https://docs.composableos.dev/capabilities/build/behaviours/)
+- [The builder: decisions](https://docs.composableos.dev/capabilities/build/decisions/)
+- [The builder](https://docs.composableos.dev/capabilities/build/): A business's owner and admins change how their app is designed by talking to the builder in Build; each change waits in one shared draft, checked as it is made, until someone presses Publish, and History goes back.
+- [The builder: operations](https://docs.composableos.dev/capabilities/build/operations/)
+- [The builder: permissions](https://docs.composableos.dev/capabilities/build/permissions/)
+- [The builder: screens](https://docs.composableos.dev/capabilities/build/screens/)
 - [Consent to be contacted: behaviours](https://docs.composableos.dev/capabilities/contact/behaviours/)
 - [Consent to be contacted: decisions](https://docs.composableos.dev/capabilities/contact/decisions/)
 - [Consent to be contacted](https://docs.composableos.dev/capabilities/contact/): One register of a person's contact choices, one suppression list, the one-tap stop, and one check every message to people passes before it leaves, whoever sends it.
@@ -398,6 +404,7 @@
 - [assignment.* operations](https://docs.composableos.dev/reference/operations/assignment/): The core operations named assignment.*
 - [audit.* operations](https://docs.composableos.dev/reference/operations/audit/): The core operations named audit.*
 - [automation.* operations](https://docs.composableos.dev/reference/operations/automation/): The core operations named automation.*
+- [build.* operations](https://docs.composableos.dev/reference/operations/build/): The core operations named build.*
 - [capacity.* operations](https://docs.composableos.dev/reference/operations/capacity/): The core operations named capacity.*
 - [carer.* operations](https://docs.composableos.dev/reference/operations/carer/): The core operations named carer.*
 - [changeset.* operations](https://docs.composableos.dev/reference/operations/changeset/): The core operations named changeset.*

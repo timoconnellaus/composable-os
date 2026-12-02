@@ -95,13 +95,18 @@ gatekeepers.
   the day it is loaded, with references to what earlier steps made. `demo.step` runs a budget of
   them through the pipeline as the admin who pressed Load (Settings → Your business → General),
   keeping what each made in `core_demo_records` (migration 1670), so a re-run makes nothing twice
-  and `demo.clear` removes exactly those (people first: erasing a person takes their bookings and
-  passes with them). History runs at a **carried clock** ([ADR 1060](adr/1060-a-clock-an-invocation-carries-into-a-tool-run.md),
+  and `demo.clear` removes exactly those (the subscriptions it started first, then people: erasing a
+  person takes their bookings and passes with them). History runs at a **carried clock** ([ADR 1060](adr/1060-a-clock-an-invocation-carries-into-a-tool-run.md),
   `carried-clock.ts`): a past instant carried into every nested call and tool run, honoured only on
   a host known not to be live (a `staging:` client, or `COS_TEST_ENVIRONMENT` in local
   development), set by the demo job only, and recorded beside the real time on every audit row.
   Refused on a live client; asks for confirmation on a client holding more than 20 people. The
-  paid parts (memberships, orders, tickets, shipments) and the inbox are not made yet.
+  paid parts (memberships, orders, tickets, shipments) go through the payments gatekeeper's pretend
+  provider, which the demo connects when no payments are (with the order currency and return site,
+  only where unset), paying through its own pretend Pay (`payPretendCheckout`,
+  `stepPretendSubscription` in `orders/gateway.ts`); beside a real provider they are skipped.
+  Clear undoes what it set, except paid orders and their currency, which it says it leaves. The
+  inbox is not made yet.
 - **No telemetry** ([ADR 0166](adr/0166-no-telemetry.md)). Real-account CI:
   [ADR 0168](adr/0168-real-account-install-test.md).
 
@@ -551,6 +556,13 @@ How stage 3b added authoring ([ADR 0041](adr/0041-extension-authoring-and-propos
 - Shipped extensions can be extended from another extension but not written in place;
   `extension.eject` copies one into the working copy, and its approved proposal turns it into a
   runtime extension that releases no longer update.
+- **Authoring is the builder's alone** (stage 87 step 10, [ADR 1090](adr/1090-the-builder.md)):
+  `extension.read`, `write`, `eject`, `propose` and the proposal operations are `mcp.expose:
+  false` (`EXTENSION_AUTHORING_OPERATIONS`), so neither an MCP client nor the in-app Assistant (an
+  MCP client of the same server) sees or calls them; the builder calls them through its own tool
+  list and the operator through the app's own calls. The approval screen no longer has a proposal
+  view, and the drawing above is how stage 3b worked. `extension.list` and `extension.check` stay
+  on MCP.
 - **Code Mode** ([ADR 0042](adr/0042-code-mode.md)): the MCP `code` tool (operation `code.run`)
   runs a client model's script in a throwaway Dynamic Worker as the connected user's `mcp` actor.
   - **Calls.** Each `ops.call` goes through the pipeline with that user's role, scopes and
@@ -879,6 +891,40 @@ stateless Streamable HTTP handler with an MCP SDK v2 server per request
 `{ surface: "mcp", clientId, clientName, sessionId }`, rate-limited per connected app. See
 [`docs/mcp.md`](mcp.md).
 
+### The builder (stage 87)
+
+Build ([ADR 1090](adr/1090-the-builder.md), [spec](stages/87-the-builder.md)): a business's owner
+and admins change its app's design by talking to the builder at `/build`, a full-screen page outside the
+app's frame, reached from a Build link the frame draws for `extensions:manage`.
+
+- **The agent.** `BuilderAgent` (`apps/app/src/server/build/agent.ts`), one per client: `BUILDER`,
+  named `build` in the client's namer (ADR 0615's table), on the Agents SDK. One chat the admins
+  share (each message says who wrote it), one turn at a time (a message sent meanwhile waits), model
+  role `build`, agent-core's store, assembly and tool loop. `/api/build/turn`, `/api/build/chat`,
+  `/chat/stream` and `/chat/stop` reach it; it checks `extensions:manage` itself.
+- **Its tools.** An in-process MCP client of `createCrmMcpServer` in the builder's mode
+  (`McpCaller.build`), actor `assistant`, origin surface `build`: every read, and the **builder
+  tools** (operations declaring `build`: a label, plain words and a reverse,
+  `packages/core/src/build/reverse.ts`; today the shared screens, `view.*` and `dashboard.*`, and
+  never settings, records, journeys or automations). A builder tool's call is recorded through `build.change`
+  instead of being applied; anything else is refused (`builderCall`, `NEVER_BUILDER_TOOLS`).
+- **The draft** (`core_build_draft`, `core_build_change`, migration 1730): one per business, a list
+  of changes in order, each with its input, its dry-run answer, words, label, who asked, what it
+  uses (`depends_on`, from the ids earlier changes made) and its state. `build.change` dry-runs the
+  whole list and then the new call in one simulation (`packages/core/src/build/draft.ts`, test
+  mode's path, carrying each change's ids from its recorded run to this one) and records the
+  change only if it would apply. The gate never queues a call on the `build` surface made by a
+  person or a dry run (Publish is the review); the deploy floor and a deny still apply.
+- **Publish and History** (`build.publish`, `build.history`, `build.goBack`,
+  `core_build_version`): Publish takes the lock (`build.lock`), dry-runs the list again, replays it
+  on live as the publisher with `origin: { surface: "build", change, askedBy }`, rewriting draft
+  ids to live ones, reads each change's earlier value first and records its reverse. A change
+  failing on live stops there: what applied is a version, the rest stays in the draft with the
+  reason. Going back drafts the reverses of every later change, newest first. Erase redacts the
+  build tables (`build/erase.ts`).
+- **Not yet** (later steps): the preview copy and draft scope, extensions through the builder, the
+  checks sandbox, starting a product, pointing, the monthly limit.
+
 ### 7. Identity
 
 A deploy-time **identity adapter** ([ADR 0008](adr/0008-identity-adapters.md)): Better Auth (the
@@ -1046,8 +1092,6 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
  cos-runner: AutomationWorkflow ─ personal routine ─ gates (plain, Jev) ─ step "message me"
    ─► Queue cos-routine-delivery ─► cos-app queue() ─► AssistantAgent
  Connected assistants: AssistantAgent ⇄ AssistantAgent via core.agentMessage (Jev-adjudicated, logged)
- Plugins: core_plugin_* ─ install = copy into the owning scope; saved code on LOADER.get(stableId)
- Marketplace: crm-control hosts listings (reviewed); workspaces read it with a workspace token
 ```
 
   Each person has **one thread** that never resets, in one `AssistantAgent` Durable Object on the
@@ -1086,7 +1130,7 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   only a reminder alarm while changes wait. Approvals can be tapped, typed or spoken
   (`approval.decide`), with a Jev intent check on the person's own words and a second step for high
   risk that the server enforces, the two-step button or the exact phrase (ADR 0345). Rich messages are
-  **A2UI** from a versioned catalogue (ADR 0346); **plugins** install as copies (ADR 0347);
+  **A2UI** from a versioned catalogue (ADR 0346); plugins (ADR 0347) were withdrawn by ADR 1090;
   **connected assistants** in the same workspace exchange Jev-checked messages under a contract
   (ADR 0348); **voice** runs on `agents/voice` (ADR 0349): a spoken message is a normal turn in the
   thread (`via: voice`), the browser reports played milliseconds and the thread stores what was
@@ -1149,11 +1193,11 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   the `JUDGE_PLACEMENTS` deploy var, then human admins (`judge.update`). Built so far:
   `authoring.intent` asks five Choices per added or changed automation in `extension.check`
   (given a request) and `extension.propose`, adds `intent/*` warnings, stores the verdicts on
-  the proposal row (`intent_check`) and shows them on the approval screen; the assistant passes
+  the proposal row (`intent_check`); the assistant passes
   the person's own words (`personsWords`, set by its Durable Object). Thresholds come from
   labelled sets (`pnpm eval:calibrate`, `evals/judge`), and tests and CI only replay committed
-  recordings ([ADR 0231](adr/0231-judge-calibration-and-replay.md)). The automations eval grades
-  intent with the same questions. `summary.generate` checks each statement of a new summary and
+  recordings ([ADR 0231](adr/0231-judge-calibration-and-replay.md)). The automations eval graded
+  intent with the same questions (withdrawn until the builder drives it, stage 87 step 3). `summary.generate` checks each statement of a new summary and
   removes what the facts do not say, storing the verdicts with the cached row (`checks`); a
   change-set summary the judge could not read is withheld, and a change-set summary describes only
   the change, never why: the approval screen shows the "Agent's reason" on its own
@@ -1292,7 +1336,7 @@ packages/
   config/              shared tsconfig, biome and vitest presets
   pdf/                 the PDF writer, no dependencies: a safe core (standard fonts, every text a hex
                        string), a table layout, the agreement, invoice and receipt renderers (ADRs 0645, 0737)
-  agent-core/, agent-a2ui/, agent-voice/, agent-plugins/
+  agent-core/, agent-a2ui/, agent-voice/
                        the assistant's general machinery, MIT, no CRM imports (ADR 0350; agent-core is
                        real since stage 17 W1, the others are placeholders for later waves)
   release/             release bundles, manifest types, verification, the Cloudflare API deploy

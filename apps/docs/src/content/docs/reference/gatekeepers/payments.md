@@ -687,6 +687,10 @@ export interface PaymentsSession {
   createCheckout(input: PaymentsCheckoutInput): Promise<PaymentsCheckout>;
   /** Reads one checkout. Records an observation first. */
   getPayment(ref: string): Promise<PaymentsPayment>;
+  /** The host's only, on the fake provider only: pays a checkout as the fake page's Pay does (pretend payments, the demo's). */
+  payPretendCheckout(ref: string): Promise<{ paid: boolean }>;
+  /** The host's only, on the fake provider only: moves a subscription on by a step ("renew", "fail", "retry_fail", "recover", "give_up"). */
+  stepPretendSubscription(ref: string, step: string): Promise<{ ok: boolean }>;
   /** Submits a refund as an outbound action `payments.refund` (never auto-approvable). Nothing is sent until the host applies it. */
   refund(input: PaymentsRefundInput): Promise<PaymentsRefundReceipt>;
   /**

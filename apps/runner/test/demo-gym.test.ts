@@ -12,7 +12,7 @@ import {
   setDeployedProduct,
   setDeployedTestEnvironment,
 } from "@composable-os/core";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
 import { createAdmin, db, host, install, source } from "./helpers.ts";
@@ -78,6 +78,8 @@ async function loadAll(): Promise<Job> {
     const job = await run<Job>("demo.step", { dataset: "gym" });
     if (job.error) throw new Error(`demo stopped at ${job.done}/${job.total}: ${job.error}`);
     if (job.state === "loaded") return job;
+    if ((job as Job & { waiting?: boolean }).waiting)
+      await new Promise((r) => setTimeout(r, 1_000));
   }
   throw new Error("demo never finished");
 }
@@ -171,15 +173,12 @@ async function emptyParts(): Promise<string[]> {
 }
 
 /** The tabs the demo leaves empty, as its result says (the paid parts and the inbox). */
-const EMPTY_BY_DESIGN = [
-  "members / Memberships / memberships.membership",
-  "members / To review / suggestedContacts",
-  "events / Tickets / ticketing.ticket",
-  "shop / To send / shop.shipment@toPack",
-  "inbox / Inbox / inbox",
-  "payments / Orders / orders",
-  "payments / Recurring payments / subscriptions",
-];
+/**
+ * The tabs the demo leaves empty, as its result says: only what comes from email the business
+ * receives. Its paid parts (memberships, orders, tickets, shipments, recurring payments) are
+ * paid through the pretend provider, which this client gets when it has no payments connection.
+ */
+const EMPTY_BY_DESIGN = ["members / To review / suggestedContacts", "inbox / Inbox / inbox"];
 
 const count = async (sql: string) =>
   Number((await env.DB.prepare(sql).first<{ n: number }>())?.n ?? 0);
@@ -189,6 +188,22 @@ describe("the demo gym", () => {
 
   it("loads through the host's operations, a part at a time, with eight weeks of history", async () => {
     loaded = await loadAll();
+    // The pretend provider's events arrive in their own time, as a real provider's do: the
+    // memberships, shipments and tickets they make follow the load.
+    await vi.waitFor(
+      async () =>
+        expect(
+          await count("SELECT count(*) AS n FROM x_memberships_membership WHERE status = 'active'"),
+        ).toBeGreaterThan(50),
+      { timeout: 120_000, interval: 1_000 },
+    );
+    await vi.waitFor(
+      async () =>
+        expect(
+          await count("SELECT count(*) AS n FROM core_subscription WHERE state = 'past_due'"),
+        ).toBeGreaterThan(0),
+      { timeout: 120_000, interval: 1_000 },
+    );
     expect(loaded.done).toBe(loaded.total);
     expect(loaded.records).toBeGreaterThan(1000);
     // History happened on its days, through Bookings' own tools: attended, no-shows, a waitlist.
@@ -217,10 +232,23 @@ describe("the demo gym", () => {
     );
   }, 1_800_000);
 
-  it("leaves something in every place and tab of the gym's menu, but the paid parts and the inbox", async () => {
+  it("leaves something in every place and tab of the gym's menu, but the inbox, paid parts included", async () => {
     expect((await emptyParts()).sort()).toEqual([...EMPTY_BY_DESIGN].sort());
+    // Paid through the pretend provider: memberships granted by its events, a few failing.
+    expect(
+      await count("SELECT count(*) AS n FROM x_memberships_membership WHERE status = 'active'"),
+    ).toBeGreaterThan(50);
+    expect(
+      await count("SELECT count(*) AS n FROM core_subscription WHERE state = 'past_due'"),
+    ).toBeGreaterThan(0);
+    expect(await count("SELECT count(*) AS n FROM x_ticketing_ticket")).toBeGreaterThan(0);
+    expect(
+      await count("SELECT count(*) AS n FROM x_shop_shipment WHERE state = 'to_pack'"),
+    ).toBeGreaterThan(0);
+    // Its result says what stays empty, and nothing about payments (none were skipped).
     const status = await run<{ datasets: { gaps: string[] }[] }>("demo.status", {});
-    expect(status.datasets[0]?.gaps.join(" ")).toContain("Memberships");
+    expect(status.datasets[0]?.gaps.join(" ")).toContain("Inbox");
+    expect(status.datasets[0]?.gaps.join(" ")).not.toContain("Memberships");
   }, 300_000);
 
   it("changes nothing when loaded again", async () => {
@@ -237,12 +265,42 @@ describe("the demo gym", () => {
       givenName: "Not",
       familyName: "Demo",
     });
+    const paidOrders = await count("SELECT count(*) AS n FROM core_order WHERE state = 'paid'");
+    expect(paidOrders).toBeGreaterThan(0);
+    const kept = new Set<string>();
     for (let i = 0; i < 200; i++) {
-      const job = await run<{ state: string; failed: string[] }>("demo.clear", { dataset: "gym" });
-      if (job.failed.length) console.log("DEMO-FAILED", JSON.stringify(job.failed.slice(0, 60)));
+      const job = await run<{ state: string; waiting: boolean; failed: string[]; kept: string[] }>(
+        "demo.clear",
+        { dataset: "gym" },
+      );
       expect(job.failed).toEqual([]);
+      for (const k of job.kept) kept.add(k);
       if (job.state === "none") break;
+      if (job.waiting) await new Promise((r) => setTimeout(r, 1_000));
     }
+    // Paid orders stay in the books, and Clear says so; the subscriptions it started are ended,
+    // and the pretend provider's connection it made is gone.
+    expect([...kept].join(" ")).toContain("Orders paid through the pretend provider stay");
+    expect([...kept].join(" ")).toContain("An event whose tickets were sold stays");
+    // A subscription set to end with its period charges nothing more, and Clear says so.
+    expect(await count("SELECT count(*) AS n FROM core_order WHERE state = 'paid'")).toBe(
+      paidOrders,
+    );
+    // Ending one goes through the provider, whose event arrives in its own time.
+    await vi.waitFor(
+      async () =>
+        expect(
+          await count(
+            "SELECT count(*) AS n FROM core_subscription WHERE state IN ('active', 'trialing', 'past_due') AND cancel_at_period_end = 0",
+          ),
+        ).toBe(0),
+      { timeout: 120_000, interval: 1_000 },
+    );
+    expect(
+      await count(
+        "SELECT count(*) AS n FROM core_integration_connection WHERE vendor = 'payments' AND status = 'active'",
+      ),
+    ).toBe(0);
     expect(await count("SELECT count(*) AS n FROM core_demo_records")).toBe(0);
     expect(
       await count(

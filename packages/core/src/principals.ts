@@ -28,7 +28,18 @@ export const originSchema = z.object({
   carried: z.object({ at: z.string(), realAt: z.string() }).optional(),
   // `client`: a client app or site: a customer or the public (stage 22), or any caller of the
   // HTTP surface (stage 23).
-  surface: z.enum(["ui", "mcp", "automation", "system", "extension", "assistant", "client"]),
+  // `build`: the builder (stage 87, ADR 1090): a turn's calls on the draft, and Publish replaying
+  // a change on live as the person publishing. Publish is the review, so the gate never queues it.
+  surface: z.enum([
+    "ui",
+    "mcp",
+    "automation",
+    "system",
+    "extension",
+    "assistant",
+    "client",
+    "build",
+  ]),
   /** The MCP client id (OAuth client_id). */
   clientId: z.string().optional(),
   /** The MCP client's display name, as registered (self-asserted). */
@@ -60,6 +71,10 @@ export const originSchema = z.object({
    * recorded in the audit row. A setup change is never made or approved from it (stage 60, ADR 0872).
    */
   staffDevice: z.boolean().optional(),
+  /** Surface `build`, at Publish: the draft's change (bch_…) this call replays (ADR 1090). */
+  change: z.string().optional(),
+  /** Surface `build`, at Publish: who asked the builder for the change. */
+  askedBy: z.string().optional(),
 });
 export type Origin = z.infer<typeof originSchema>;
 
