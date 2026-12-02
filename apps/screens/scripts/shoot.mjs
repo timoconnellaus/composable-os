@@ -152,6 +152,8 @@ try {
         const byLabel = page.getByLabel(label, { exact: false });
         const field = (await byLabel.count()) ? byLabel : page.getByPlaceholder(label);
         await field.first().fill(text);
+        // What was typed may ask the host (a search): give the ask a moment to start.
+        await page.waitForTimeout(50);
         await settle();
       }
       // No caret or focus ring in the picture.
