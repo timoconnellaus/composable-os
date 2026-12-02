@@ -770,7 +770,7 @@ in parallel).
 
 - **Step 10** — built — PR #632 — Customisation only in the builder: plugins removed, extension
   authoring the builder's alone (`EXTENSION_AUTHORING_OPERATIONS` not on MCP), the proposals view
-  gone, the authoring evals waiting for step 3; the plugin leftovers in a follow-up PR (migration
+  gone, the authoring evals waiting for step 3; the plugin leftovers in PR #637 (migration
   1740: an agent started by a pack's code is started by `extension`)
 
 ## Questions for the owner
