@@ -708,8 +708,12 @@ Every update runs the same procedure, whether from the app or the CLI (ADR 0164)
    migrations, gatekeeper changes and new secrets. A blocker (an incompatible active extension, a
    missing required secret) stops it and says what to do.
 2. Pause automations (the automations kill switch goes on, and goes back off afterwards unless an
-   admin had already turned it on), take a **D1 Time Travel bookmark**, apply core migrations, switch all Workers
-   to the new version, smoke-check `/api/health`, resume automations.
+   admin had already turned it on), take a **D1 Time Travel bookmark**, apply core migrations, create
+   every resource the new release declares that the host does not have yet (a database, a bucket, a
+   queue, an index: found by name first, named as the host's others are, recorded in its state;
+   one it has is never made again, moved or deleted), switch all Workers to the new version,
+   smoke-check `/api/health`, resume automations. A re-run after a failure finds what the first run
+   made. `cos fleet upgrade` does the same for a host of many clients, before its one upload.
 3. If a migration, the switch or the smoke check fails, the previous release is redeployed and the
    database is restored to the bookmark.
 

@@ -17,6 +17,7 @@ import {
   type ModulePart,
 } from "./cloudflare.ts";
 import {
+  boundHere,
   FLEET_PACKAGES,
   type FleetDeployInput,
   type FleetState,
@@ -25,6 +26,7 @@ import {
   fleetDurableObjectMigration,
   fleetSecrets,
   isFleetWorker,
+  singleClientPlaceholders,
 } from "./fleet.ts";
 import { toBase64 } from "./hash.ts";
 import {
@@ -261,10 +263,13 @@ export function neededResources(
   if (features.fleet) {
     for (const w of manifest.workers) if (isFleetWorker(w)) installed.add(w.name);
   }
+  // A resource only single-client bindings name (DRAFT_DB's) is not a fleet's.
+  const singleClientOnly = features.fleet ? singleClientPlaceholders(manifest) : new Set<string>();
   return manifest.resources.filter(
     (r) =>
       (!r.optional || r.usedBy.some((worker) => installed.has(worker))) &&
-      (!r.feature || featureOn(features, r.feature)),
+      (!r.feature || featureOn(features, r.feature)) &&
+      !(r.placeholder && singleClientOnly.has(r.placeholder)),
   );
 }
 
@@ -490,7 +495,7 @@ export function workerBindings(
   const values = placeholderValues(state, secrets);
   const overrides = state.vars[worker.name] ?? {};
   const wanted = worker.bindings
-    .filter((b) => !b.feature || featureOn(state, b.feature))
+    .filter((b) => (!b.feature || featureOn(state, b.feature)) && boundHere(b, state))
     .map(({ feature: _feature, ...binding }) => binding as ManifestBinding);
   const deployedNames = state.resourceNames ?? {};
   const bindings = renderBindings(wanted, values).map((binding) => {

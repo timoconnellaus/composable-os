@@ -171,8 +171,8 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
   `-staging`. `cos` writes the registry over D1's REST API (`@composable-os/db/registry-writes`)
   and reaches clients' databases through the operator's Worker (`apps/operator`, the only binder of
   the raw `ClientDb` namespace, answering a token set per command): `cos client add`, `cos fleet
-  upgrade` (pause, bookmark and migrate each client, upload once, smoke, resume; a failed migration
-  restores and uploads nothing), `cos client export`/`import`/`remove`, and `cos install --import`
+  upgrade` (pause, bookmark and migrate each client, create what the release declares that the
+  fleet lacks, upload once, smoke, resume; a failed migration restores and uploads nothing), `cos client export`/`import`/`remove`, and `cos install --import`
   for a client leaving to its own account. Each records its progress in `registry_operations`.
   For a client's first day (stage 66 step 9, ADR 0618 "The first client's day one"): `cos client
   setting` changes a fixed list of a running client's settings over the registry alone (each value

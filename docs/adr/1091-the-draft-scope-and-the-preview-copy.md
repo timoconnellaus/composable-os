@@ -30,7 +30,7 @@ writes, for the demo gym and a database of 50 MB.
   copy as `COS_PREVIEW_COPY` (`previewCopyOf(env)`): the host's own, like `COS_CLIENT_ID`.
 - **On a single-client deployment, `DRAFT_DB`**, a second D1 database in both Workers' config
   (`cos-draft`, never migrated: an import goes only into an empty database). A release provisions
-  it as it does `DB`; a fleet has it too and never reads it.
+  it as it does `DB`; a fleet does not have it (amended 2026-12-02, below).
 - **Filling: the spec's in-object copy** (its rule: over two seconds for a typical business, the
   copy is taken inside the object; the demo gym measured 2.8 to 5.2 s with the export, below).
   `ClientDb.snapshot()` runs ADR 0614's export inside live's own object, in one pass under
@@ -172,3 +172,12 @@ Cloudflare's own numbers; the proof Worker can add them as it did for ADR 0614.
   two tabs), as Owner, Staff or Customer, at desktop or phone width, with Refresh, the would-have-
   sent list, and what the draft made outlined in the frame (ids sent by `postMessage` from Build to
   `PreviewBridge`, which takes messages only from the window that framed it, at its origin).
+
+## Amended 2026-12-02: no `DRAFT_DB` on a fleet
+
+A fleet is no longer given `DRAFT_DB`: its uploads leave the binding out and `cos-draft` is never
+made on one (`SINGLE_CLIENT_BINDINGS` in `packages/release/src/fleet.ts`), since nothing there
+reads it (a client's copy is a second `ClientDb`, `COS_PREVIEW_COPY`). The first upgrade of the
+staging fleet to the release that added it (v0.1.0-beta.25) failed because the fleet's upgrade
+made no resource a later release declared; an upgrade, single-client or fleet, now makes each
+such resource as an install does (`provisionDeployment`, `packages/release/src/provision.ts`).

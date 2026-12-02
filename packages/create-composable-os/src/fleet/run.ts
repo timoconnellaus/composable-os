@@ -34,6 +34,7 @@ import {
   installRelease,
   locateDeployment,
   MODEL_ROLES_VAR,
+  provisionDeployment,
   provisionFleet,
   type ReleaseBundle,
   withDeploymentVar,
@@ -529,7 +530,7 @@ async function fleetUpgrade(flags: Flags, deps: Deps): Promise<number> {
   }
   const target = await verified(s, to, deps);
   // The new release's fleet gatekeepers (ADR 0618): a fleet installed before them gains them here.
-  const upgraded = {
+  const upgraded: DeploymentState = {
     ...state,
     product: target.bundle.manifest.product,
     gatekeepers: fleetGatekeepers(target.bundle.manifest),
@@ -556,6 +557,15 @@ async function fleetUpgrade(flags: Flags, deps: Deps): Promise<number> {
       supportedContracts: target.bundle.manifest.extensionContract.supported,
       carries: releaseCarries(target.bundle.clientFiles),
       upload: async () => {
+        // What the new release declares that this fleet lacks (stage 87's preview database was
+        // the first: beta.25's upgrade failed on it), made as an install makes it, named as the
+        // fleet's others and kept in the state recordVersion writes. A re-run finds it by name.
+        const provisioned = await provisionDeployment(s.api, target.bundle.manifest, upgraded, {
+          log: (l) => deps.io.out(l),
+          only: "missing",
+        });
+        upgraded.resources = provisioned.resources;
+        if (provisioned.resourceNames) upgraded.resourceNames = provisioned.resourceNames;
         await deployWorkers({
           api: s.api,
           bundle: target.bundle,
