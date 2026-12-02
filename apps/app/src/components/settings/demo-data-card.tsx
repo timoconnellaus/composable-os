@@ -2,7 +2,9 @@
 // business's worth of fictional records made through the host's own operations as you, and clear
 // it again. A load is thousands of calls, so the page steps the job (`demo.step`) until it says
 // loaded, showing how far it has got; Clear steps `demo.clear` the same way. The host refuses a
-// load on a live client and asks for confirmation on a client that already holds people.
+// load on a live client and asks for confirmation on a client that already holds people. With no
+// payments connected, a load connects a pretend payment provider and pays through it, and the
+// confirmation says so; Clear says what it leaves (paid orders stay in the books).
 
 import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
 import {
@@ -40,8 +42,9 @@ export function DemoDataCard() {
     total: number;
   }>(null);
   const [asking, setAsking] = useState<null | "load" | "clear">(null);
+  const [kept, setKept] = useState<string[]>([]);
   if (!status.data) return null;
-  const { datasets, refused, people, busyAt } = status.data;
+  const { datasets, refused, people, busyAt, payments } = status.data;
   const busy = people > busyAt;
 
   async function load(dataset: Dataset) {
@@ -52,6 +55,8 @@ export function DemoDataCard() {
         setRunning({ verb: "load", done: job.done, total: job.total });
         if (job.error) throw new Error(job.error);
         if (job.state === "loaded") break;
+        // Waiting on the payment provider's events: a moment between calls.
+        if (job.waiting) await pause();
       }
       toast.success(`${dataset.label} loaded`);
     } catch (error) {
@@ -64,11 +69,16 @@ export function DemoDataCard() {
 
   async function clear(dataset: Dataset) {
     setRunning({ verb: "clear", done: 0, total: dataset.records });
+    setKept([]);
+    const said = new Set<string>();
     try {
       for (;;) {
         const job = await callOp("demo.clear", { dataset: dataset.dataset });
         setRunning({ verb: "clear", done: dataset.records - job.records, total: dataset.records });
+        for (const k of job.kept) said.add(k);
+        setKept([...said]);
         if (job.state === "none") break;
+        if (job.waiting) await pause();
         if (job.failed.length && job.records === dataset.records) {
           throw new Error(`Could not remove: ${job.failed[0]}`);
         }
@@ -105,6 +115,13 @@ export function DemoDataCard() {
                     {running.verb === "load" ? "Loading" : "Clearing"}: {running.done} of{" "}
                     {running.total}
                   </p>
+                )}
+                {kept.length > 0 && (
+                  <div className="grid gap-1 text-sm text-muted-foreground" data-testid="demo-kept">
+                    {kept.map((k) => (
+                      <p key={k}>{k}</p>
+                    ))}
+                  </div>
                 )}
                 {!running && dataset.state === "loading" && (
                   <p className="text-sm text-muted-foreground">
@@ -164,8 +181,8 @@ export function DemoDataCard() {
                 </AlertDialogTitle>
                 <AlertDialogDescription>
                   {asking === "clear"
-                    ? "Every record the demo made is removed, and nothing else."
-                    : `${dataset.summary} Everything is made as you, with fictional people at example.com addresses, and its history is dated over the last weeks. It takes a few minutes; keep this page open.${busy ? ` This business already has ${people} people: the demo is added beside them, and Clear removes only what it made.` : ""}`}
+                    ? "Every record the demo made is removed, and nothing else. Orders it paid for stay in the books, and it says which."
+                    : `${dataset.summary} Everything is made as you, with fictional people at example.com addresses, and its history is dated over the last weeks. ${PAYMENTS_SAID[payments]} It takes a few minutes; keep this page open.${busy ? ` This business already has ${people} people: the demo is added beside them, and Clear removes only what it made.` : ""}`}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -188,4 +205,17 @@ export function DemoDataCard() {
       ))}
     </>
   );
+}
+
+/** What the load's confirmation says of payments, by what is connected. */
+const PAYMENTS_SAID = {
+  none: "It connects a pretend payment provider and pays through it: no real money moves, and Clear disconnects it again.",
+  pretend:
+    "Its payments go through the pretend payment provider already connected: no real money moves.",
+  real: "A real payment provider is connected, so the parts that are paid for are skipped.",
+} as const;
+
+/** A moment between calls while the job waits on the payment provider. */
+function pause(): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, 2_000));
 }

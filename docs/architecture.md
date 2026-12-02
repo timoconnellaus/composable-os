@@ -95,13 +95,18 @@ gatekeepers.
   the day it is loaded, with references to what earlier steps made. `demo.step` runs a budget of
   them through the pipeline as the admin who pressed Load (Settings → Your business → General),
   keeping what each made in `core_demo_records` (migration 1670), so a re-run makes nothing twice
-  and `demo.clear` removes exactly those (people first: erasing a person takes their bookings and
-  passes with them). History runs at a **carried clock** ([ADR 1060](adr/1060-a-clock-an-invocation-carries-into-a-tool-run.md),
+  and `demo.clear` removes exactly those (the subscriptions it started first, then people: erasing a
+  person takes their bookings and passes with them). History runs at a **carried clock** ([ADR 1060](adr/1060-a-clock-an-invocation-carries-into-a-tool-run.md),
   `carried-clock.ts`): a past instant carried into every nested call and tool run, honoured only on
   a host known not to be live (a `staging:` client, or `COS_TEST_ENVIRONMENT` in local
   development), set by the demo job only, and recorded beside the real time on every audit row.
   Refused on a live client; asks for confirmation on a client holding more than 20 people. The
-  paid parts (memberships, orders, tickets, shipments) and the inbox are not made yet.
+  paid parts (memberships, orders, tickets, shipments) go through the payments gatekeeper's pretend
+  provider, which the demo connects when no payments are (with the order currency and return site,
+  only where unset), paying through its own pretend Pay (`payPretendCheckout`,
+  `stepPretendSubscription` in `orders/gateway.ts`); beside a real provider they are skipped.
+  Clear undoes what it set, except paid orders and their currency, which it says it leaves. The
+  inbox is not made yet.
 - **No telemetry** ([ADR 0166](adr/0166-no-telemetry.md)). Real-account CI:
   [ADR 0168](adr/0168-real-account-install-test.md).
 

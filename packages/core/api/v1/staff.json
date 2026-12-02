@@ -37116,7 +37116,17 @@
               "type": "string"
             }
           },
+          "waiting": {
+            "default": false,
+            "type": "boolean"
+          },
           "failed": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "kept": {
             "type": "array",
             "items": {
               "type": "string"
@@ -37133,7 +37143,9 @@
           "records",
           "error",
           "gaps",
-          "failed"
+          "waiting",
+          "failed",
+          "kept"
         ],
         "additionalProperties": false
       },
@@ -37143,7 +37155,7 @@
     },
     {
       "name": "demo.status",
-      "description": "The demo datasets this host can load (the demo gym) and how far each has got: none, loading (steps done of the total) or loaded, with how many records it made. Also whether this client may load one: never on a live client, and only with confirm on a client that already holds more than a handful of people. Read-only.",
+      "description": "The demo datasets this host can load (the demo gym) and how far each has got: none, loading (steps done of the total) or loaded, with how many records it made. Also whether this client may load one: never on a live client, and only with confirm on a client that already holds more than a handful of people, and whether a load's paid parts go through a pretend payment provider (connected by the demo when none is) or are skipped (a real one is connected). Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -37204,6 +37216,10 @@
                   "items": {
                     "type": "string"
                   }
+                },
+                "waiting": {
+                  "default": false,
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -37215,7 +37231,8 @@
                 "total",
                 "records",
                 "error",
-                "gaps"
+                "gaps",
+                "waiting"
               ],
               "additionalProperties": false
             }
@@ -37242,13 +37259,22 @@
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "payments": {
+            "type": "string",
+            "enum": [
+              "none",
+              "pretend",
+              "real"
+            ]
           }
         },
         "required": [
           "datasets",
           "refused",
           "people",
-          "busyAt"
+          "busyAt",
+          "payments"
         ],
         "additionalProperties": false
       },
@@ -37326,6 +37352,10 @@
             "items": {
               "type": "string"
             }
+          },
+          "waiting": {
+            "default": false,
+            "type": "boolean"
           }
         },
         "required": [
@@ -37337,7 +37367,8 @@
           "total",
           "records",
           "error",
-          "gaps"
+          "gaps",
+          "waiting"
         ],
         "additionalProperties": false
       },
