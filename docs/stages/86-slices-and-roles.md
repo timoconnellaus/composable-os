@@ -545,6 +545,12 @@ a kim interview with mockups first. Each row is that interview's starting draft.
 | **Team** | Roster, Time off, Pay, Procedures (with read status) | Patterns, qualifications, checklists, duties, sections, Rostering's settings | Patterns, Qualifications, Checklists, Read status and Check history as tabs; check history moves to Home |
 | **Website** | Posts, Help pages, Forms (with their answers) | Categories, help topics, Forms' settings | Answers as its own tab; new answers are a queue on Home and Today |
 
+- **Team's daily checklists** (the owner, 2026-12-02, in the foundations' review and its
+  interview): a day's checklist stays given to a group (all staff, or a role), done by whoever
+  gets to it first. Whoever ticks a step ticks it as themselves: the "Ticking as" picker and its
+  "why you are ticking it for them" go. On Today, each checklist is a short row in Team's group
+  opening the checklist in a sheet (built in the foundations); the Team step redesigns the
+  checklist itself.
 - **Across the business:** People (everyone; To review; recent activity), Payments (orders,
   refunds, failed payments, recurring payments, and payouts once the platform reads them), Reports
   and Settings.
