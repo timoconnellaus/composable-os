@@ -21,9 +21,9 @@ import {
 import { createCrmDb } from "@composable-os/db";
 import { beforeEach, describe, expect, it } from "vitest";
 import { aiContextFor } from "../src/server/ai.ts";
-import { buildPreviewFor } from "../src/server/build/preview-port.ts";
 import type { BuildChatState } from "../src/server/build/agent.ts";
 import { type BuilderHttpEnv, handleBuildChat, handleBuildTurn } from "../src/server/build/http.ts";
+import { buildPreviewFor } from "../src/server/build/preview-port.ts";
 import { callForMcp, type McpCaller } from "../src/server/mcp/tools.ts";
 
 const ORIGIN = "https://crm.test";
