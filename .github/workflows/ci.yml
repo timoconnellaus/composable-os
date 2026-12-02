@@ -274,7 +274,8 @@ jobs:
       - run: pnpm --filter @composable-os/app test:e2e --shard=${{ matrix.shard }}/4
       # Every server function of a production build (`vite build`, run by `vite preview`), called
       # with no session: `*.public.ts` answers 200, every other one 401. The suite above runs the
-      # dev server, and the sign-in page renders its functions in-process (release beta.16).
+      # dev server, and the sign-in page renders its functions in-process (release beta.16). Then
+      # the same build holds none of local dev's one-click sign-in (check-dev-only-absent.mjs).
       - if: matrix.shard == 1
         run: pnpm --filter @composable-os/app test:built
       - uses: actions/upload-artifact@v4
