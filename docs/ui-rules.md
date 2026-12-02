@@ -554,3 +554,46 @@ holds is never written out in a message.
 A button labelled "Book class" in a component breaks it.
 
 **Source:** ADR 1080.
+
+### U33. A screen is designed as a mockup before it is built
+
+**Rule:** every screen, new or rebuilt, is drawn as a mockup and agreed with the owner before it
+is built. The build matches the mockup. The mockup chooses the patterns, and a generic screen
+appears only where it chose one.
+
+**Why:** the first gym's admin reached staging with screens whose design was whatever the generic
+parts produced. Nobody chose them, and many "suck" (the owner, 2026-12-02). A mockup makes the
+design a decision that is seen before code exists.
+
+**Check:** the PR links the agreed mockup (an interview's, under `.kim/mockups/`). The built
+screen matches it, or the PR says where it differs and the owner agreed. The owner passes the
+built screen in a `kim review`.
+
+**Example:** "orders to send" drawn as a queue with each order's picture, buyer, what to pack and
+"Mark sent", agreed, then built. A list that appears because the shipment object exists breaks it.
+
+**Source:** ADR 1081.
+
+### U34. A screen is cut for its job
+
+**Rule:** every screen passes seven tests:
+1. It shows things as people know them: pictures, names, prices, and dates and states in words,
+   never ids or raw field values.
+2. It answers the job's question (what's waiting, what's on, what sold) before any list.
+3. It has one obvious main action, placed where the work is.
+4. It shows only the fields this job needs, never one shown because the object happens to have it.
+5. Its density suits the job: roomy for a front-desk tablet, compact for a back-office list.
+6. Its empty state is written for this screen and offers the first step.
+7. It reads well on a phone wherever staff use it on one.
+
+**Why:** generic components used by default make the product look like enterprise software. The
+aim is a well-tailored suit. The bar is Linear for the look and restraint, Stripe and Shopify for
+the business screens, and Things for the day's work. The look of the booking systems gyms use today is the one to avoid.
+
+**Check:** a review names each test a screen fails ("fails U34.4: shows Created and Updated").
+
+**Example:** the shop's "orders to send": a count and the oldest wait, then each order as a
+picture, the buyer, what to pack and "Mark sent". The same work as a table of ID, Order, Status,
+Carrier, Tracking, Created and Updated breaks tests 1, 2, 3 and 4.
+
+**Source:** ADR 1081; the owner's interview of 2026-12-02.
