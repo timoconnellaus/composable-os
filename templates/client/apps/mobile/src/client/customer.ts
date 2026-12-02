@@ -85,6 +85,14 @@ export type Operations = {
     output: { valid: boolean; message: (string) | (null); title: (string) | (null); amount: number; lines: { position: number; discount: number }[]; better: boolean; reason?: string };
   };
   /**
+   * The business's words for the terms its screens name neutrally: each term (person, class, coach, session, pass) with its one and other forms, the product's over the platform's defaults (a gym says member and members). The same for every caller. Read-only.
+   */
+  "glossary.get": {
+    kind: "query";
+    input: Record<string, unknown>;
+    output: { glossary: Record<string, { one: string; other: string }> };
+  };
+  /**
    * Agree to a version of a document, as a signed-in customer: for yourself, or with forPersonId for a child linked to you. Give the name you type, a signature for a document agreed to by drawing, and every answer for a health form. Recorded for good and never changed. Refused for yourself when a parent or guardian agrees for you.
    */
   "me.agreements.accept": {
@@ -522,6 +530,7 @@ export const operations = {
   "content.preview": { kind: "query", invalidates: [] },
   "content.search": { kind: "query", invalidates: [] },
   "discount.check": { kind: "query", invalidates: [] },
+  "glossary.get": { kind: "query", invalidates: [] },
   "me.agreements.accept": { kind: "mutation", invalidates: ["me.agreements.due","me.agreements.get","me.agreements.list","me.agreements.pdf","me.attention","me.birthday.get","me.calendarFeed.status","me.contact.choices","me.family","me.get","me.portal","me.sessions.list","my.get","my.list"] },
   "me.agreements.due": { kind: "query", invalidates: [] },
   "me.agreements.get": { kind: "query", invalidates: [] },

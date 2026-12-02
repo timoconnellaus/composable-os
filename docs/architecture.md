@@ -478,14 +478,16 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   searches more, chosen ones as chips; on a record form an admin adds to a field with
   `editableOptions` from its picker with `fieldOptions.add`; `docs/ui-rules.md` U4, U5), extension
   fields on core record pages, Settings → Platform → Installed features, set-up objects
-  (`role: "setup"`, e.g. pipelines; ADR 1080) under their slice's settings, an object's list in the menu only when it suggests a place
+  (`role: "setup"`, e.g. pipelines; an object's role is `sold`, `scheduled`, `work`, `library`,
+  `setup` or `log`, and a log may be `heldBy` the person: ADRs 1080 and 1082) under their slice's settings, an object's list in the menu only when it suggests a place
   (`place`, ADR 1000), and Settings → Your business → General (the
   base currency, [ADR 0101](adr/0101-base-currency.md)).
 - **Products** (stage 81, ADR 1002; the menu is stage 79's preset, ADR 1000): what one kind of
   business runs, as a typed value in `products/<id>/product.ts` (`defineProduct`,
   `@composable-os/products`): its `packs`, its `menu`, its `glossary` and its message file
   (`products/<id>/messages/en.ts`, ADR 1083). Since stage 86 (ADR 1080) the menu groups its places
-  into **slices** (`slices`: each a home, at most five places and its settings, the gym's split one
+  into **slices** (`slices`: each a home, its places and its settings; no role's menu names more
+  than five places of one slice, and the sidebar puts anything over under "More"; the gym's split one
   file per slice in `products/gym/slices/`), with `across` (People, Payments, Reports, Settings),
   a `landing` place (Today), each role's menu by slice (`menus[role] = { slices, across }`; a coach
   sees part of Gym) and where the host's own Today items sit (`today`). The menu holds its places in

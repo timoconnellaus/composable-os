@@ -113,7 +113,8 @@ Built in the same step, after ADR 1080's amendment of that day:
   adds, or a pack role that has no menu of its own.
 - **Every tick is yours** (the owner's review, pin 3): a day's checklist stays with its group,
   and someone who manages checklists ticks as themselves. The "Ticking as" picker and its reason
-  are gone from the screen; `checklist.dayTick` still takes `for` until the Team step.
+  are gone from the screen, and migration 1750 lets the database take a manager's own tick
+  (ADR 0651, amended); `checklist.dayTick` still takes `for` until the Team step.
 
 ## Amended 2026-12-02: the calendar with its roll, and a queue's own screen (step 2)
 
@@ -123,6 +124,6 @@ Stage 86 step 2 (the coach's hour) builds the `scheduled` role's screen:
   `WeekCalendar`, `WorkRow`, `WorkGroup`, `WorkSummary` and `Tick` (`packages/ui`, blocks
   `ui-week-calendar`, `ui-work-row`, `ui-tick`). Bookings' classes are the worked example
   (`bookings/timetable`, `bookings/classList`).
-- A queue's own screen (the Shop's orders to send, `shop/orders`) is built from `WorkRow`,
+- A queue's own screen (the Shop's orders to send, `shop/orders`) is built from the `Queue` part,
   `RowAction`, `Thumbs` and `ItemSheet`. Where a slice's home lists a queue and one of its places
   holds a screen of the queue's pack, "See all" and Today's "N more" open that screen.

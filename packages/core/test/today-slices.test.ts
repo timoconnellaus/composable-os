@@ -228,7 +228,7 @@ describe("a queue's waiting records, as record.list filters them", () => {
   async function counted(m: typeof LEADS, ref: string, spec = m.objects[ref.split(".")[1] ?? ""]) {
     const object = getObject(ref);
     if (!object || !spec) throw new Error(`no ${ref}`);
-    const where = waitingWhere(m.id, spec, object, object.source);
+    const where = waitingWhere(m.id, spec, object, object.source, (o) => sql.table(o.source));
     if (!where) return null;
     const result = await sql<{ n: number }>`
       SELECT count(*) AS n FROM ${sql.table(object.source)} WHERE ${where}

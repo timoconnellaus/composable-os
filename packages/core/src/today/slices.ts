@@ -53,9 +53,9 @@ export async function queueWaiting(viewer: Viewer, ref: string): Promise<number 
   const object = getObject(ref);
   if (!object) return null;
   const alias = object.source;
-  const waits = waitingWhere(manifest.id, spec, object, alias);
-  if (!waits) return null;
   const { ctx } = viewer;
+  const waits = waitingWhere(manifest.id, spec, object, alias, (o) => visibleSource(ctx, o));
+  if (!waits) return null;
   const where = [
     waits,
     looksAfterWhere(ctx.roleLooksAfter, object.name, alias),
@@ -75,13 +75,15 @@ type ObjectSpec = NonNullable<ExtensionManifest["objects"][string]>;
  * (the values its `queue.waiting` may name, `queueValues` in the SDK): its state field's states
  * (`states`), its select field's values (`queue.field`, a lead's status), or for an object with
  * stages (a deal) the stage types (`open`), read from its status field when it keeps one, else from
- * its stage's type, and the seed keys of its stages. Null when it waits on no field it has.
+ * its stage's type (the stages read through `source`, the visibility seam's for the caller), and
+ * the seed keys of its stages. Null when it waits on no field it has.
  */
 export function waitingWhere(
   pack: string,
   spec: ObjectSpec,
   object: NonNullable<ReturnType<typeof getObject>>,
   alias: string,
+  source: (object: NonNullable<ReturnType<typeof getObject>>) => unknown,
 ) {
   const waiting = [...(spec.queue?.waiting ?? [])];
   const columnOf = (field: string | undefined) =>
@@ -103,7 +105,7 @@ export function waitingWhere(
         any.push(sql<SqlBool>`${sql.ref(`${alias}.${statusColumn}`)} IN (${sql.join(types)})`);
       } else if (stage && typeColumn) {
         any.push(
-          sql<SqlBool>`${sql.ref(`${alias}.${stageColumn}`)} IN (SELECT id FROM ${sql.table(stage.source)} WHERE ${sql.ref(typeColumn)} IN (${sql.join(types)}))`,
+          sql<SqlBool>`${sql.ref(`${alias}.${stageColumn}`)} IN (SELECT id FROM ${source(stage)} WHERE ${sql.ref(typeColumn)} IN (${sql.join(types)}))`,
         );
       }
     }
