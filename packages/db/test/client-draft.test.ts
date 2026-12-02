@@ -72,8 +72,12 @@ function hostEnv() {
 const note = async (db: D1Database, key: string, value: string) =>
   db.prepare("INSERT OR REPLACE INTO core_meta (key, value) VALUES (?, ?)").bind(key, value).run();
 const noteOf = async (db: D1Database, key: string) =>
-  (await db.prepare("SELECT value FROM core_meta WHERE key = ?").bind(key).first<{ value: string }>())
-    ?.value ?? null;
+  (
+    await db
+      .prepare("SELECT value FROM core_meta WHERE key = ?")
+      .bind(key)
+      .first<{ value: string }>()
+  )?.value ?? null;
 
 beforeAll(async () => {
   // The client's live database, migrated as `cos client add` migrates it.
@@ -237,7 +241,8 @@ function memoryIndex() {
       for (const id of ids) stored.delete(id);
       return { mutationId: "m" };
     },
-    getByIds: async (ids: string[]) => ids.flatMap((id) => (stored.has(id) ? [stored.get(id)] : [])),
+    getByIds: async (ids: string[]) =>
+      ids.flatMap((id) => (stored.has(id) ? [stored.get(id)] : [])),
     query: async (vector: number[], options?: VectorizeQueryOptions) => {
       const matches = [...stored.values()]
         .filter((v) => (options?.namespace ? v.namespace === options.namespace : true))
@@ -303,8 +308,14 @@ describe("a draft's queues, Workflows and objects", () => {
 
     const names: string[] = [];
     const rooms = {
-      idFromName: (name: string) => (names.push(name), { name }),
-      getByName: (name: string) => (names.push(name), { name }),
+      idFromName: (name: string) => {
+        names.push(name);
+        return { name };
+      },
+      getByName: (name: string) => {
+        names.push(name);
+        return { name };
+      },
       get: (id: unknown) => id,
     };
     const draft = buildDraftEnvironment(
@@ -324,11 +335,15 @@ describe("nothing sends from a draft", () => {
     await emptyDatabase(real.DRAFT_DB);
     await applyMigrations(real.DRAFT_DB, real.TEST_MIGRATIONS);
     let reached = 0;
-    const gatekeeper = { fetch: async () => (reached++, new Response("sent")) };
+    const send = async () => {
+      reached += 1;
+      return "sent";
+    };
+    const gatekeeper = { fetch: send };
     const hosts = {
-      getByName: () => ({ call: async () => (reached++, "sent") }),
+      getByName: () => ({ call: send }),
       idFromName: () => ({}),
-      get: () => ({ call: async () => (reached++, "sent") }),
+      get: () => ({ call: send }),
     };
     const draft = buildDraftEnvironment(
       { DB: real.DB2, GATEKEEPER_EMAIL_SEND: gatekeeper, INTEGRATION_HOST: hosts },

@@ -749,7 +749,7 @@ in parallel).
   never settings, records, journeys or automations; a change to something another draft change
   makes is checked at Publish until step 2's copy.
 
-- **Step 2** — not built — needs: step 1 — The preview copy
+- **Step 2** — in progress — branch `feat/stage-87-preview-copy` — The preview copy
 
 - **Step 3** — not built — needs: step 2 — Extensions through the builder
 

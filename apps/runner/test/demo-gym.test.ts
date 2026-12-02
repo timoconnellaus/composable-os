@@ -12,6 +12,9 @@ import {
   setDeployedProduct,
   setDeployedTestEnvironment,
 } from "@composable-os/core";
+import { type ClientDb, clientDatabase } from "@composable-os/db/client-db";
+import { copyObjectName, fillCopy } from "@composable-os/db/client-draft";
+import { clientDbHold } from "@composable-os/db/sql-export";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
@@ -250,6 +253,44 @@ describe("the demo gym", () => {
     expect(status.datasets[0]?.gaps.join(" ")).toContain("Inbox");
     expect(status.datasets[0]?.gaps.join(" ")).not.toContain("Memberships");
   }, 300_000);
+
+  // Stage 87 step 2 (ADR 1091): the builder's preview copy of the demo gym, and how long it holds
+  // live writes. On D1 (the suite's default) the copy is unheld and the time is the export and
+  // import's; with COS_TEST_DB=client-db it is a ClientDb copied under the live database's hold.
+  it("is copied whole for the builder's preview, and says how long live was held", async () => {
+    const bindings = env as unknown as {
+      DB: D1Database;
+      DRAFT_DB: D1Database;
+      CLIENT_DB?: DurableObjectNamespace<ClientDb>;
+    };
+    // CLIENT_DB is bound only when the suite runs on a client's database (COS_TEST_DB=client-db),
+    // whose `env.DB` is the client `test-client` (packages/db testing/use-client-db.ts).
+    const ns = bindings.CLIENT_DB;
+    const held = Boolean(ns);
+    const TEST_CLIENT = "test-client";
+    const copy = ns ? clientDatabase(ns, copyObjectName(TEST_CLIENT)) : bindings.DRAFT_DB;
+    const filled = await fillCopy(bindings.DB, copy, {
+      hold: ns ? clientDbHold(ns, TEST_CLIENT) : "unheld",
+    });
+    const bytes = ns
+      ? await ns.get(ns.idFromName(TEST_CLIENT)).size()
+      : await count(
+          "SELECT page_count * page_size AS n FROM pragma_page_count(), pragma_page_size()",
+        );
+    console.log(
+      `demo gym preview copy: ${held ? "ClientDb, held" : "D1, unheld"}; ${(bytes / 1_048_576).toFixed(1)} MB; ` +
+        `${filled.parts} part(s); live held ${filled.heldMs} ms; whole fill ${filled.tookMs} ms`,
+    );
+    for (const table of ["core_person", "core_audit", "x_bookings_booking"]) {
+      const live = await count(`SELECT count(*) AS n FROM ${table}`);
+      const copied = await copy
+        .prepare(`SELECT count(*) AS n FROM ${table}`)
+        .first<{ n: number }>();
+      expect(copied?.n, table).toBe(live);
+    }
+    if (held) expect(filled.heldMs).toBeGreaterThan(0);
+    else expect(filled.heldMs).toBe(0);
+  }, 600_000);
 
   it("changes nothing when loaded again", async () => {
     const people = await count("SELECT count(*) AS n FROM core_person WHERE deleted_at IS NULL");
