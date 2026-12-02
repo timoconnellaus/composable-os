@@ -64,6 +64,7 @@ import {
   type OperationsEnv,
 } from "../operations.ts";
 import { runInClientEnv } from "../request-env.ts";
+import { buildPreviewFor } from "./preview-port.ts";
 
 export interface BuilderEnv extends OperationsEnv {
   /** The builder's changes count against the same per-minute write budget as MCP (ADR 0091). */
@@ -462,6 +463,8 @@ export class BuilderAgent extends ClientDurableObject(Agent<Cloudflare.Env>) {
       ...(extensionHost ? { extensionHost } : {}),
       ...automationWiring(env),
       ...aiContextFor(env, db),
+      // The draft's preview copy (stage 87 step 2): each change is applied to it as it is made.
+      ...(buildPreviewFor(env) ? { buildPreview: buildPreviewFor(env) } : {}),
     };
   }
 

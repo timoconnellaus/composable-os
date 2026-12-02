@@ -59,6 +59,8 @@ describe("the names of the host's environment", () => {
       // Read where a client's environment is built, not by a Worker: the client's packs are
       // derived from its product and it (stage 81 step 3, `clientPacks`).
       "COS_ADDITIONS",
+      // Set by the builder alone, read through `previewCopyOf` (stage 87 step 2, ADR 1091).
+      "COS_PREVIEW_COPY",
     ]);
     const stale = [...Object.keys(ENV_NAMES), ...Object.keys(CLIENT_SETTINGS)].filter(
       (name) => !declared.has(name) && !toCome.has(name),

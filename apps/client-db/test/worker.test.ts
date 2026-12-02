@@ -2,7 +2,7 @@
 // request, and is in no single-client release (ADR 0614).
 import { env, exports } from "cloudflare:workers";
 import { clientDatabase, clientDatabaseService } from "@composable-os/db/client-db";
-import type { ClientDbQueryService } from "@composable-os/db/client-db-service";
+import type { ClientDbQueryService, ClientDbService } from "@composable-os/db/client-db-service";
 import { bindingProof, clientDbCallerProps, PROOF } from "@composable-os/db/client-proofs";
 import { describe, expect, it } from "vitest";
 
@@ -136,5 +136,71 @@ describe("ClientDbQueries checks its caller and each call's client (#515, S1)", 
         /no proof of its client/,
       );
     }
+  });
+});
+
+describe("a client's preview copy (stage 87 step 2, ADR 1091)", () => {
+  const copyProof = (client: string) => bindingProof(KEY, PROOF.clientDbCopy, "live", client);
+  const liveProof = (client: string) => bindingProof(KEY, PROOF.clientDb, "live", client);
+  const service = queries as unknown as ClientDbService;
+
+  it("is its own object, opened only with the proof of the copy", async () => {
+    const live = proven("gym-copy");
+    await live.prepare("CREATE TABLE t (v)").run();
+    await live.prepare("INSERT INTO t VALUES ('live')").run();
+    const filled = await service.fillCopy({
+      client: "gym-copy",
+      copy: true,
+      proof: copyProof("gym-copy"),
+    });
+    expect(filled.parts).toBeGreaterThan(0);
+    // Taken in one pass inside live's object (stage 87 step 2), not under a hold.
+    expect(filled.method).toBe("snapshot");
+    const copy = clientDatabaseService(queries, "gym-copy", {
+      copy: true,
+      proof: copyProof("gym-copy"),
+    });
+    expect(await copy.prepare("SELECT v FROM t").first("v")).toBe("live");
+    await copy.prepare("UPDATE t SET v = 'copy'").run();
+    expect(await live.prepare("SELECT v FROM t").first("v")).toBe("live");
+    // The object is `draft:<client>`, which no client id names.
+    const direct = clientDatabase(env.CLIENT_DB, "draft:gym-copy");
+    expect(await direct.prepare("SELECT v FROM t").first("v")).toBe("copy");
+    await service.discardCopy({ client: "gym-copy", copy: true, proof: copyProof("gym-copy") });
+    await expect(direct.prepare("SELECT v FROM t").first("v")).rejects.toThrow(/no such table/);
+    expect(await live.prepare("SELECT v FROM t").first("v")).toBe("live");
+  });
+
+  it("refuses the copy with live's proof, live with the copy's, and a fill without the copy", async () => {
+    const asCopyWithLiveProof = clientDatabaseService(queries, "gym-copy", {
+      copy: true,
+      proof: liveProof("gym-copy"),
+    });
+    await expect(asCopyWithLiveProof.prepare("SELECT 1").all()).rejects.toThrow(
+      /no proof of its client/,
+    );
+    const asLiveWithCopyProof = clientDatabaseService(queries, "gym-copy", {
+      proof: copyProof("gym-copy"),
+    });
+    await expect(asLiveWithCopyProof.prepare("SELECT 1").all()).rejects.toThrow(
+      /no proof of its client/,
+    );
+    // Through an async function: an RPC promise awaited by `expect` alone is reported unhandled.
+    const fill = async (target: Parameters<ClientDbService["fillCopy"]>[0]) => {
+      await service.fillCopy(target);
+    };
+    await expect(fill({ client: "gym-copy", proof: liveProof("gym-copy") })).rejects.toThrow(
+      /name the copy/,
+    );
+    await expect(
+      fill({ client: "gym-copy", copy: true, proof: copyProof("gym-other") }),
+    ).rejects.toThrow(/no proof of its client/);
+    // Local workerd has no point-in-time recovery: a restore says so, and Undo fills anew.
+    expect(
+      await service.restoreCopy(
+        { client: "gym-copy", copy: true, proof: copyProof("gym-copy") },
+        "0000000000000000000000000000000000000000000000000000000000000000",
+      ),
+    ).toBe(false);
   });
 });

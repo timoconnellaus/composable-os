@@ -2,8 +2,8 @@
 // app is designed (its screens) by talking to the builder. A full-screen page of its own, outside the app's frame,
 // reached from the Build link the frame draws for anyone with `extensions:manage` (so no menu can
 // remove it). The top bar: Build, the business, the draft with its count, History, Changes, Back
-// to the app, Publish. The chat on the left; on the right, until the preview copy arrives (step 2),
-// the draft's list of changes. An editor (docs/screen-standards.md): what is in the draft is
+// to the app, Publish. The chat on the left; on the right the preview, the business's app on its
+// draft's copy (step 2, `BuildPreview`). On a phone Chat and Preview are two tabs. An editor (docs/screen-standards.md): what is in the draft is
 // always shown, and nothing is live until Publish.
 //
 // `?ask=` carries a request the Assistant handed over: it is sent as the first message.
@@ -16,12 +16,15 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@composable-os/ui/components/sheet";
+import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
+import { cn } from "@composable-os/ui/lib/utils";
 import { createFileRoute, Link, notFound, redirect, useNavigate } from "@tanstack/react-router";
 import { ArrowLeftIcon, HistoryIcon, ListChecksIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { BuildChanges } from "#/components/build/build-changes";
 import { BuildChat, type ChangeStateOf } from "#/components/build/build-chat";
+import { BuildPreview } from "#/components/build/build-preview";
 import { HistorySheet } from "#/components/build/history-sheet";
 import { PublishDialog } from "#/components/build/publish-dialog";
 import { useBuildChat } from "#/components/build/use-build-chat";
@@ -55,6 +58,7 @@ function BuildPage() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [changesOpen, setChangesOpen] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [tab, setTab] = useState<"chat" | "preview">("chat");
   const asked = useRef(false);
 
   const draft = draftQuery.data;
@@ -94,7 +98,6 @@ function BuildPage() {
         <Button
           variant="ghost"
           size="sm"
-          className="lg:hidden"
           onClick={() => setChangesOpen(true)}
           data-testid="build-open-changes"
         >
@@ -119,8 +122,25 @@ function BuildPage() {
           {notice}
         </p>
       ) : null}
+      {/* On a phone, Chat and Preview are two tabs under the top bar (Publish stays in it). */}
+      <Tabs
+        value={tab}
+        onValueChange={(next) => setTab(next as "chat" | "preview")}
+        className="shrink-0 border-b px-4 py-2 lg:hidden"
+      >
+        <TabsList className="w-full">
+          <TabsTrigger value="chat" data-testid="build-tab-chat">
+            Chat
+          </TabsTrigger>
+          <TabsTrigger value="preview" data-testid="build-tab-preview">
+            Preview
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
       <main className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[420px_1fr]">
-        <div className="flex min-h-0 flex-col lg:border-r">
+        <div
+          className={cn("min-h-0 flex-col lg:flex lg:border-r", tab === "chat" ? "flex" : "hidden")}
+        >
           <BuildChat
             state={chat.state}
             live={chat.live}
@@ -129,18 +149,17 @@ function BuildPage() {
             stateOf={stateOf}
             onSend={(text) => void chat.send(text)}
             onStop={() => void chat.stop()}
+            onSeePreview={() => setTab("preview")}
           />
         </div>
         <section
-          className="hidden min-h-0 flex-col gap-3 overflow-y-auto p-4 lg:flex"
-          aria-label="Changes in the draft"
+          className={cn(
+            "min-h-0 flex-col gap-3 overflow-y-auto p-4 lg:flex",
+            tab === "preview" ? "flex" : "hidden",
+          )}
+          aria-label="Preview"
         >
-          <h2 className="font-medium">Changes in the draft</h2>
-          <p className="text-sm text-muted-foreground">
-            The preview of your app on a copy of your data comes next. Until then, each change is
-            tried against your data as it is made, and applied when you publish.
-          </p>
-          <BuildChanges draft={draft} />
+          <BuildPreview made={draft?.draft?.copy?.made ?? []} />
         </section>
       </main>
       <Sheet open={changesOpen} onOpenChange={setChangesOpen}>

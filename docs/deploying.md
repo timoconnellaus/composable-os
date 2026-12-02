@@ -1395,7 +1395,10 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
   the account that holds `--domain` (or `--zone <name>`); without one it attaches nothing and says
   so. With `--attach custom-domains` (the default) each staff, desk and callback hostname is a
   Workers Custom Domain of the app, put by `cos client add` and removed by `cos client remove`
-  (at most 100 a zone). With `--attach wildcard` one `*.<domain>` record and route serve them all and
+  (at most 100 a zone). Every client also has its builder's preview hostname,
+  `<id>-preview.<domain>` (stage 87 step 2, ADR 1091): the app on the draft's copy of its data,
+  signed in only by Build's ticket; `cos client add` attaches it, and `cos client preview <id>`
+  gives one to a client added before. With `--attach wildcard` one `*.<domain>` record and route serve them all and
   nothing is attached per client; only when `--domain` is the zone's apex, on a zone used for
   nothing else. `cos client pause` leaves a client's hostnames attached: they answer "being
   updated". A new hostname can take minutes to answer (its DNS and certificate reach Cloudflare's
@@ -1975,6 +1978,7 @@ is no free-form command line:
 | `client-secret-remove` | `cos client secret remove <client> <NAME>` | `client`, `secret_name`, `confirm` |
 | `sender-add`, `sender-verify`, `sender-unverify`, `sender-remove` | `cos client sender <verb> <client> <domain>` | `client`, `sender_domain`; `confirm` for all but add |
 | `hostname-list`, `hostname-add`, `hostname-verify`, `hostname-remove` | `cos client hostname …`, never `--adopt` (a cos without the command is refused, saying so) | `client`, `hostname`; `confirm` for verify and remove |
+| `client-preview` | `cos client preview <client>`: a client added before stage 87 gets its builder's preview hostname (a cos without the command is refused, saying so) | `client` |
 | `client-product-set` | `cos client product set <client> <product>` | `client`, `product` (`gym`, `crm`); a dry run first, which prints the client's packs, menu and name before and after; for real, `confirm` = the client's id |
 | `client-setting-list`, `client-setting-set`, `client-setting-unset` | `cos client setting list <client>` (never `--show-email`), `set <client> <NAME> <value>`, `unset <client> <NAME>`; `COS_ADDITIONS` is never unset and `COS_PRODUCT` never set here (`cos client product set`, step 5) | `client`, `setting_name`, `setting_value` for set; `confirm` = the client's id, or **`<client id>:<NAME>`** for an identity or approval setting |
 | `fleet-install` | `cos fleet install --keys-file … --callback-hostname --domain --version [--ai] [--model-roles] [--location] [--zone]`, and Stream's five flags when the environment has them (below) | `version`, `domain`, `callback_hostname`, `confirm` = the domain; `zone`; `ai` (`on` on a re-run turns AI on); `model_roles` |

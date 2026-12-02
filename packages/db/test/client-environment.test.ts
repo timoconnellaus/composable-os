@@ -193,6 +193,7 @@ describe("buildClientEnvironment", () => {
         "COS_CLIENT_ID",
         "COS_ORG_EXTENSIONS",
         "COS_PACKS",
+        "COS_PREVIEW_COPY",
         "DB",
         "GATEKEEPER_GOOGLE",
         "LOADER",

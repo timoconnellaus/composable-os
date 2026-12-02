@@ -263,4 +263,10 @@ export const PROOF = Object.freeze({
   clientDbCaller: "client-db-caller",
   /** One call on cos-client-db's query path, for one client: its target's `proof`. */
   clientDb: "client-db",
+  /**
+   * One call on a client's preview copy (stage 87 step 2, ADR 1091): its query path from the draft
+   * scope, or its fill, discard and restore from the client's own environment. A live proof never
+   * opens the copy, nor a copy's proof the live database.
+   */
+  clientDbCopy: "client-db-copy",
 });

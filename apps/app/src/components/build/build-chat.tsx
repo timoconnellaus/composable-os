@@ -46,7 +46,15 @@ function Checklist({ lines, stateOf }: { lines: ChecklistLine[]; stateOf: Change
   );
 }
 
-function ChatItem({ item, stateOf }: { item: BuildChatItem; stateOf: ChangeStateOf }) {
+function ChatItem({
+  item,
+  stateOf,
+  onSeePreview,
+}: {
+  item: BuildChatItem;
+  stateOf: ChangeStateOf;
+  onSeePreview?: (() => void) | undefined;
+}) {
   if (item.kind === "user") {
     return (
       <div className="flex flex-col items-end gap-1" data-testid="build-message">
@@ -65,6 +73,12 @@ function ChatItem({ item, stateOf }: { item: BuildChatItem; stateOf: ChangeState
       <div className="max-w-[95%]" data-testid="build-reply">
         {item.text.trim() ? <Markdown>{item.text}</Markdown> : null}
         {item.checklist?.length ? <Checklist lines={item.checklist} stateOf={stateOf} /> : null}
+        {item.checklist?.length && onSeePreview ? (
+          // On a phone the preview is the other tab (stage 87 step 2): this switches to it.
+          <Button variant="link" size="sm" className="px-0 lg:hidden" onClick={onSeePreview}>
+            See it in the preview
+          </Button>
+        ) : null}
       </div>
     );
   }
@@ -91,11 +105,14 @@ export function BuildChat({
   stateOf,
   onSend,
   onStop,
+  onSeePreview,
 }: {
   state: BuildChatState | null;
   live: LiveTurn | null;
   error: string | null;
   me: string;
+  /** Switches to the preview, where it is a tab of its own (a phone). */
+  onSeePreview?: (() => void) | undefined;
   stateOf: ChangeStateOf;
   onSend: (text: string) => void;
   onStop: () => void;
@@ -143,6 +160,7 @@ export function BuildChat({
             key={`${item.turn}-${item.kind}-${item.seq ?? i}`}
             item={item}
             stateOf={stateOf}
+            onSeePreview={onSeePreview}
           />
         ))}
         {live ? (

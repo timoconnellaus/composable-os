@@ -64,6 +64,8 @@ export const MANIFEST_TIMEOUT_MS = 10_000;
  * A crash, a timeout, a bad result and any other error still count.
  */
 export const CALLER_ERRORS: ReadonlySet<string> = new Set([
+  // Refused in a draft scope (stage 87 step 2): the draft's, never the extension's fault.
+  "would_have_sent",
   "invalid_input",
   "unknown_tool",
   "not_found",
@@ -126,6 +128,8 @@ export interface RunAutomationInput {
 
 /** Automation step failures that retrying cannot fix: the Workflow stops at once. */
 export const PERMANENT_AUTOMATION_ERRORS = new Set([
+  // A send refused in a draft scope (stage 87 step 2) is refused again on every try.
+  "would_have_sent",
   "disabled",
   "build",
   "entry",
@@ -649,15 +653,23 @@ export class Executor {
       host,
     );
     const issues = buildIssues as SourceIssue[] | null;
-    const response: RunResponse = issues
+    const answered: RunResponse = issues
       ? { ok: false, error: { code: "build", message: issues.map((i) => i.message).join("; ") } }
       : "error" in outcome
         ? { ok: false, error: outcome.error }
         : isResponse(outcome.value)
           ? outcome.value
           : { ok: false, error: { code: "crashed", message: "The worker returned no result" } };
-    // Quarantine (ADR 0025): consecutive failures of real runs count; test runs do not.
-    if (!input.automation.simulate) {
+    // A step that failed because its send was refused in a draft scope (stage 87 step 2) failed
+    // for that reason, whatever the step made of it: said so, and not the extension's failure.
+    const response: RunResponse =
+      !answered.ok && run.wouldHaveSent
+        ? { ok: false, error: { code: "would_have_sent", message: run.wouldHaveSent } }
+        : answered;
+    // Quarantine (ADR 0025): consecutive failures of real runs count; test runs do not, nor a
+    // send refused in a draft scope (stage 87 step 2), which is the draft's and not the extension's.
+    const refusedInDraft = !response.ok && response.error.code === "would_have_sent";
+    if (!input.automation.simulate && !refusedInDraft) {
       const failures = response.ok ? 0 : row.failure_count + 1;
       if (failures !== row.failure_count) {
         const quarantined = failures >= QUARANTINE_AFTER;

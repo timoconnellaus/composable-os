@@ -13,6 +13,7 @@ import type { AgentJobHost } from "./assistant/agent-jobs.ts";
 import type { AssistantThreadStore } from "./assistant/threads.ts";
 import { type Audience, audienceProblems, audiencesOf, isOpenOutside } from "./audiences.ts";
 import type { AutomationHost, EventSink } from "./automations/types.ts";
+import type { BuildPreview } from "./build/copy.ts";
 import type { CustomerSignIn } from "./customers/accounts.ts";
 import type { WidgetCache } from "./dashboards/cache.ts";
 import type { DeskHost } from "./devices/devices.ts";
@@ -342,6 +343,8 @@ export interface HandlerContext {
   readonly events?: EventSink;
   /** cos-runner's automation host, for automation.* operations. */
   readonly automationHost?: AutomationHost;
+  /** The builder's preview copy (stage 87 step 2), for the build.* operations. */
+  readonly buildPreview?: BuildPreview;
   /** The assistant threads (Durable Objects): thread.* operations and erase reach them (ADR 0340). */
   readonly assistantThreads?: AssistantThreadStore;
   /** Speech providers for voice.* operations (ADR 0349). Absent: voice is off. */

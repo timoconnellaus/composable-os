@@ -228,7 +228,9 @@ function builderOperation(name: string): AnyOperation {
 /** Every operation the builder may call: the reads MCP shows, and every builder tool. */
 async function builderOperations(db: CrmDb): Promise<AnyOperation[]> {
   const reads = (await mcpOperations(db)).filter((op) => builderCall(op) === "read");
-  const tools = coreRegistry.list().filter((op) => builderCall(op) === "change");
+  const tools = coreRegistry
+    .list()
+    .filter((op) => builderCall(op) === "change" || builderCall(op) === "preview");
   return [...reads, ...tools];
 }
 

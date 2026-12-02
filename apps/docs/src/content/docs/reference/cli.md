@@ -131,9 +131,11 @@ installing a product with no repository.
                     [--location oc] [--setting NAME=VALUE]… [--dry-run]
                                          a client running a product, with what it adds: its
                                          registry rows, its database made and
-                                         migrated, its staff hostname attached (a desk one with
-                                         --desk; a web one, on its own domain and unverified,
-                                         with --web-hostname); no upload
+                                         migrated, its staff and builder preview hostnames
+                                         attached (a desk one with --desk; a web one, on its own
+                                         domain and unverified, with --web-hostname); no upload
+  cos client preview <id>                a client added before stage 87 gets its builder's
+                                         preview hostname, <id>-preview.<domain>
   cos client hostname add|verify|remove <id> <hostname>, cos client hostname list <id>
                                          a client's own web domain: added unverified with the
                                          DNS records it needs, verified once Cloudflare reports

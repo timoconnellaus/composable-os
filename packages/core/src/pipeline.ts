@@ -51,6 +51,7 @@ import {
 } from "./automations/outbox.ts";
 import { createTestSimulation, type TestSimulation } from "./automations/simulate.ts";
 import type { AutomationHost, EventSink } from "./automations/types.ts";
+import type { BuildPreview } from "./build/copy.ts";
 import { checkCarriedClock } from "./carried-clock.ts";
 import { clientState, inDatabaseScope } from "./client-scope.ts";
 import { contentGenerationWrites } from "./content/cache.ts";
@@ -301,6 +302,11 @@ export interface InvocationContext {
   events?: EventSink;
   /** cos-runner's automation host (automation.test, run, retry, replay, cancel). */
   automationHost?: AutomationHost;
+  /**
+   * The builder's preview copy (stage 87 step 2, ADR 1091): the host's, for the build.*
+   * operations. Absent: the draft is checked by its dry run alone. Nested invocations inherit it.
+   */
+  buildPreview?: BuildPreview;
   /** The assistant threads (cos-app): thread.* operations and erase reach them (ADR 0340). */
   assistantThreads?: AssistantThreadStore;
   /** Speech providers (ADR 0349). Absent: voice is off. */
@@ -1222,6 +1228,7 @@ async function invokeOnce<O extends AnyOperation>(
     ...(ctx.aiEnv ? { aiEnv: ctx.aiEnv } : {}),
     ...(ctx.events && !ctx.simulate ? { events: ctx.events } : {}),
     ...(ctx.automationHost ? { automationHost: ctx.automationHost } : {}),
+    ...(ctx.buildPreview ? { buildPreview: ctx.buildPreview } : {}),
     ...(ctx.assistantThreads ? { assistantThreads: ctx.assistantThreads } : {}),
     ...(ctx.voice ? { voice: ctx.voice } : {}),
     ...(ctx.agentJobs ? { agentJobs: ctx.agentJobs } : {}),
@@ -1332,6 +1339,7 @@ async function invokeOnce<O extends AnyOperation>(
       ...(ctx.embedViaEvents ? { embedViaEvents: true } : {}),
       ...(ctx.events ? { events: ctx.events } : {}),
       ...(ctx.automationHost ? { automationHost: ctx.automationHost } : {}),
+      ...(ctx.buildPreview ? { buildPreview: ctx.buildPreview } : {}),
       ...(ctx.assistantThreads ? { assistantThreads: ctx.assistantThreads } : {}),
       ...(ctx.voice ? { voice: ctx.voice } : {}),
       ...(ctx.agentJobs ? { agentJobs: ctx.agentJobs } : {}),

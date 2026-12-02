@@ -78,7 +78,9 @@ import {
   ValidationError,
 } from "@composable-os/core";
 import { type CrmDb, createCrmDb } from "@composable-os/db";
+import { isDraftScope } from "@composable-os/db/client-draft";
 import { perClientMissing } from "@composable-os/db/client-entries";
+import { type PreviewEnv, previewPrincipal } from "../build/preview.ts";
 import { sendSignInCode, signInMailProblem } from "../host-mail.ts";
 import { integrationRuntimeFor } from "../integrations.ts";
 import { type LiveEnv, liveCommitHook, liveSignerFor } from "../live/index.ts";
@@ -170,6 +172,8 @@ export function practitioners(env: ApiEnv): PractitionerIdentity | null {
  * token exchange included, reads its session through this.
  */
 async function staffSession(request: Request, env: ApiEnv): Promise<Principal | null> {
+  // A draft scope (the builder's preview, stage 87 step 2): its ticket's viewer and nothing else.
+  if (isDraftScope(env)) return previewPrincipal(request, env as unknown as PreviewEnv);
   const staff =
     (await supportPrincipal(request, env as SupportEnv)) ??
     (await createIdentityProvider(env).resolve(request));

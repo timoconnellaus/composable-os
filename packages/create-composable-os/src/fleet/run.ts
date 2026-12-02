@@ -66,6 +66,7 @@ import {
   listClientsCommand,
   packCatalogue,
   pauseClient,
+  previewHostnameCommand,
   REACHABLE_WAIT_MS,
   releaseCarries,
   removeClient,
@@ -117,6 +118,7 @@ export const CLIENT_COMMANDS = [
   "first-admin",
   "first-admin-token",
   "hostname",
+  "preview",
 ] as const;
 
 export const FLEET_USAGE = `cos fleet: a host of many clients (stage 66, docs/deploying.md "A host of many clients")
@@ -136,11 +138,15 @@ export const FLEET_USAGE = `cos fleet: a host of many clients (stage 66, docs/de
 cos client: the clients of a host of many clients (each takes --env <live|staging>, default live)
   cos client add <id> --product <gym|crm> [--add <pack>]… [--name <name>]
                  [--tier standard|bespoke] [--repository o/r] [--location oc] [--staff-hostname h]
-                 [--desk | --desk-hostname h] [--web-hostname h] [--setting NAME=VALUE]… [--dry-run]
+                 [--desk | --desk-hostname h] [--web-hostname h] [--preview-hostname h]
+                 [--setting NAME=VALUE]… [--dry-run]
                  the client runs the product and what it adds; its packs are derived from both
   cos client hostname add|verify|remove <id> <hostname> | hostname list <id>
                  a client's own web domain: added unverified (the DNS records it needs are
                  printed), verified once Cloudflare reports it active, then served by cos-front
+  cos client preview <id> [--preview-hostname h]
+                 a client added before stage 87 gets its builder's preview hostname,
+                 <id>-preview.<domain>, which add gives every new client
   cos client pause <id> | resume <id> | list
   cos client secret set <id> <NAME> [--value-file <f>] | secret remove <id> <NAME>
   cos client export <id> [--out <dir>] [--leaving]
@@ -850,8 +856,16 @@ export async function runClientCommand(argv: string[], deps: Deps): Promise<numb
             ...(str(flags, "desk-hostname")
               ? { deskHostname: str(flags, "desk-hostname") as string }
               : {}),
+            ...(str(flags, "preview-hostname")
+              ? { previewHostname: str(flags, "preview-hostname") as string }
+              : {}),
             settings: settingsOf(flags),
           }).then(afterAdd(ctx, positional[0], firstAdmin));
+        case "preview": {
+          const [id] = positional;
+          if (!id) throw new CliError("cos client preview <id> [--preview-hostname h]");
+          return previewHostnameCommand(ctx, id, str(flags, "preview-hostname"));
+        }
         case "hostname": {
           const [verb, id, name] = positional;
           if (!verb || !id) {

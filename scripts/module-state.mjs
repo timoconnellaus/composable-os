@@ -177,6 +177,10 @@ export const MODULE_STATE = {
     "client",
     "keyed by the client's staff auth secret the ticket key is derived from",
   ],
+  "packages/core/src/build/preview.ts#keys": [
+    "client",
+    "keyed by the client's staff auth secret the preview ticket key is derived from",
+  ],
   "packages/core/src/errors.ts#hasStock": [
     "independent",
     "a lookup function set at load; what it reads is the client's schema",
@@ -242,6 +246,14 @@ export const MODULE_STATE = {
   "packages/db/src/client-environment-build.ts#environmentOfView": [
     "client",
     "each object's view of its client's environment, by view (#520)",
+  ],
+  "packages/db/src/client-draft.ts#liveOfDraft": [
+    "client",
+    "which client environment each draft scope was made over, keyed by the draft scope (stage 87)",
+  ],
+  "packages/db/src/client-draft.ts#singleClientCopies": [
+    "independent",
+    "a single-client deployment's preview copy, keyed by its one env; a client's is in its environment",
   ],
   "packages/db/src/client-objects.ts#insideCall": [
     "call",
