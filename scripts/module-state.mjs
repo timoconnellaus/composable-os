@@ -103,6 +103,18 @@ export const MODULE_STATE = {
   "packs/forms/client/page.ts#scriptHash": ["independent", ONCE],
 
   // --- packages/auth -------------------------------------------------------------------------
+  "packages/sdk/src/messages.ts#parsed": [
+    "independent",
+    "parsed message templates, keyed by the template's own text; no client's data",
+  ],
+  "packages/sdk/src/messages.ts#pluralRules": [
+    "independent",
+    "Intl.PluralRules by locale, from Intl",
+  ],
+  "packages/sdk/src/messages.ts#numberFormats": [
+    "independent",
+    "Intl.NumberFormat by locale, from Intl",
+  ],
   "packages/sdk/src/display.ts#digitsByCurrency": [
     "independent",
     "decimal places of a currency code, from Intl",

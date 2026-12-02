@@ -18,6 +18,7 @@ export default defineExtension({
     classtype: {
       label: "Class type",
       plural: "Class types",
+      role: "setup",
       titleField: "name",
       fields: { name: { type: "text", label: "Name", required: true } },
     },
@@ -25,12 +26,14 @@ export default defineExtension({
     service: {
       label: "Service",
       plural: "Services",
+      role: "setup",
       titleField: "name",
       fields: { name: { type: "text", label: "Name", required: true } },
     },
     class: {
       label: "Class",
       plural: "Classes",
+      role: "setup",
       titleField: "name",
       fields: {
         name: { type: "text", label: "Name", required: true },
@@ -42,6 +45,7 @@ export default defineExtension({
     booking: {
       label: "Booking",
       plural: "Bookings",
+      role: "setup",
       titleField: "name",
       fields: {
         name: { type: "text", label: "Name", required: true },

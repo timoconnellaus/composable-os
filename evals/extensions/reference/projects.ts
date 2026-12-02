@@ -11,6 +11,7 @@ export default defineExtension({
       label: "Project",
       plural: "Projects",
       icon: "folder-kanban",
+      role: "library",
       titleField: "name",
       fields: {
         name: { type: "text", label: "Name", required: true },

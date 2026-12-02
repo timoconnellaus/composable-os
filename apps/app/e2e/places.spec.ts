@@ -95,7 +95,9 @@ test("search finds every place, tab and settings page, each by the name it had b
   for (const place of mine.places) {
     await search(place.label);
     await expect(
-      palette.getByRole("option", { name: new RegExp(`^Go to ${literal(place.label)}\\b`) }).first(),
+      palette
+        .getByRole("option", { name: new RegExp(`^Go to ${literal(place.label)}\\b`) })
+        .first(),
     ).toBeVisible();
   }
   // A tab by the names its parts had: "duplicates" finds To review, held in People.
