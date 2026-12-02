@@ -34,6 +34,11 @@ pnpm lint && pnpm typecheck && pnpm test
 - Tests run in workerd. Prefer integration tests against real bindings over mocks.
 - Biome formats and lints (`pnpm format`). TypeScript is strict.
 - Never commit secrets, account IDs or `.dev.vars`.
+- **Signing in locally:** under `pnpm dev` the sign-in page offers one-click buttons, the admin
+  (the e2e suite's `e2e@example.com`) and a coach (`coach@example.com`, given the coach role by the
+  admin), making either account when it is missing. They exist only in a dev build on a local
+  hostname: `vite build` drops them, and `test:built` fails a build that holds them
+  (`apps/app/scripts/check-dev-only-absent.mjs`).
 
 ## End-to-end tests
 
