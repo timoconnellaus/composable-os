@@ -17,7 +17,7 @@ import { releasePackExtensions } from "./release-packs.ts";
  */
 const OBJECTS: Record<string, [string, string | { none: string }]> = {
   "bookings.appointment": [
-    "work",
+    "scheduled",
     "Book an appointment | person, service, startsAt, coach, room, paidOtherwise, note",
   ],
   "bookings.booking": [
@@ -25,7 +25,7 @@ const OBJECTS: Record<string, [string, string | { none: string }]> = {
     { none: "booked on the desk or by the member, within the class's rules" },
   ],
   "bookings.class": [
-    "work",
+    "scheduled",
     "Add a one-off class | classType, startsAt, endsAt, room, coach, places",
   ],
   "bookings.classtype": ["setup", "New class type | name, colour"],
@@ -156,8 +156,9 @@ describe("object roles and making a record by hand (ADRs 1080 and 1050)", () => 
     }
     // Spec 86's table (51 objects) plus Jobs' ten: a job, a visit and a variation are work, a
     // site is a library, its pipelines, stages, visit types and rates are set-up, and a crew
-    // place and a job line are logs.
-    expect(counts).toEqual({ sold: 9, work: 11, library: 9, setup: 19, log: 13 });
+    // place and a job line are logs. A class and an appointment are scheduled (ADR 1080 as
+    // amended 2026-12-02).
+    expect(counts).toEqual({ sold: 9, scheduled: 2, work: 9, library: 9, setup: 19, log: 13 });
   });
 
   it("gives no log a place or a New button it is not opened from", () => {

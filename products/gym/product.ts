@@ -130,6 +130,8 @@ export const gym = defineProduct({
       // series, a person's training to logged sets.
       "programs.exercise",
       "programs.log",
+      // The timetable screen is the way in to classes (stage 86 step 2): a week, each with its roll.
+      "bookings.class",
       "rostering.shift",
       "rostering.dutyseries",
       // Logs (U31): on their parent and the person, never a tab.

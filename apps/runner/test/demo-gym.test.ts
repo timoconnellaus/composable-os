@@ -116,8 +116,10 @@ const CORE_LISTS: Record<string, [string, Record<string, unknown>, string]> = {
 };
 /** What a pack screen shows, by the list of records behind it. */
 const SCREEN_LISTS: Record<string, string> = {
+  "bookings/timetable": "bookings.class",
   "bookings/classList": "bookings.class",
   "bookings/desk": "bookings.class",
+  "shop/orders": "shop.shipment",
   "programs/bank": "programs.exercise",
   "programs/builder": "programs.program",
   "rostering/roster": "rostering.shift",
@@ -173,7 +175,6 @@ async function emptyParts(): Promise<string[]> {
 /** The tabs the demo leaves empty, as its result says (the paid parts and the inbox). */
 const EMPTY_BY_DESIGN = [
   "people / To review / suggestedContacts",
-  "orders / To send / shop.shipment@toPack",
   // Online's course plans (stage 86: a sold object's list in its slice): the demo sells none.
   "courses / Course plans / courses.plan",
   "inbox / Inbox / inbox",

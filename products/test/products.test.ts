@@ -267,14 +267,14 @@ describe("the check refuses", () => {
     const p = copy(gym);
     p.menu.places[1]?.holds.push(
       { list: "bookings.lesson" },
-      { list: "bookings.class", view: "lateCancels" },
+      { list: "bookings.appointment", view: "lateCancels" },
       { list: "salon.chair" },
       // @ts-expect-error: not a core page
       { core: "home" },
     );
     expect(messages(p)).toEqual([
       'places.classes.holds[4]: pack bookings has no object "lesson"',
-      "places.classes.holds[5]: saved view bookings.lateCancels lists bookings.booking, not bookings.class",
+      "places.classes.holds[5]: saved view bookings.lateCancels lists bookings.booking, not bookings.appointment",
       'places.classes.holds[6]: no pack "salon" is carried (list salon.chair)',
       "places.classes.holds[6]: names pack salon, which the product does not list",
       'places.classes.holds[7]: core has no page "home"',
@@ -418,6 +418,8 @@ describe("the check refuses, of slices (stage 86 Part B, ADR 1080)", () => {
       icon: "calendar",
       holds: [{ list: "bookings.class", view: "todaysClasses" }],
     });
+    // The gym leaves the class list to its timetable screen; held here, it is no longer left.
+    p.menu.leaves = p.menu.leaves?.filter((l) => l !== "bookings.class");
     sliceOf(p, "gym").places.push("today2");
     expect(messages(p)).toEqual([
       "slices.gym: a slice holds at most 5 places besides its home and its settings (U29); this holds 6",
@@ -435,6 +437,9 @@ describe("the check refuses, of slices (stage 86 Part B, ADR 1080)", () => {
       'slices.shop.home: pack shop declares no Today item "soldThisWeek"',
       'slices.shop.home: the host has no Today item "host.weather"',
       "slices.shop.home: its queue shop.delivery is a setup object, not a work object",
+      // Orders is the Shop's own screen (stage 86 step 2), so the home's queue was the one way
+      // in to the shipments list: with another queue named, nothing holds it.
+      "packs.shop: list shop.shipment has a place and the product neither holds nor leaves it",
     ]);
     // A work queue passes.
     sliceOf(p, "shop").home = { numbers: ["shop.toSend"], queue: "shop.shipment" };

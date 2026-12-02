@@ -12,8 +12,9 @@ export const gymPlaces: MenuPlace[] = [
     label: "Classes",
     icon: "calendar-days",
     holds: [
-      { list: "bookings.class", label: "Timetable" },
-      { screen: "bookings/classList" },
+      // The week of classes, each opening its roll (stage 86 step 2, the calendar with its roll).
+      { screen: "bookings/timetable", label: "Timetable" },
+      { screen: "bookings/classList", label: "Today" },
       { screen: "bookings/desk", label: "Book someone in" },
       { list: "bookings.appointment" },
     ],

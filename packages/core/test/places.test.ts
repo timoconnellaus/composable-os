@@ -183,7 +183,7 @@ describe("places.mine with the gym product and the first client's twelve packs",
     expect(answer.slices.find((s) => s.key === "gym")?.home.queue).toBe("equipment.fault");
     expect(tabsOf(answer, "classes")).toEqual([
       "Timetable",
-      "Class list",
+      "Today",
       "Book someone in",
       "Appointments",
     ]);
@@ -195,14 +195,15 @@ describe("places.mine with the gym product and the first client's twelve packs",
     ]);
     // Routes are today's: links and bookmarks keep working.
     expect(shop?.places.map((p) => p.tabs[0]?.parts[0]?.route)).toEqual([
-      "/x/shop.shipment?view=vw_x_shop_toPack",
+      // Orders is the Shop's own queue of orders to send (stage 86 step 2).
+      "/s/shop/orders",
       "/x/shop.item",
       "/x/shop.variant?view=vw_x_shop_stock",
     ]);
     // Search finds a tab by the name it had before (U16).
-    expect(answer.places.find((p) => p.key === "classes")?.tabs[0]).toMatchObject({
-      label: "Timetable",
-      keywords: ["Classes"],
+    expect(answer.places.find((p) => p.key === "classes")?.tabs[1]).toMatchObject({
+      label: "Today",
+      keywords: ["Today's classes"],
     });
     // Nothing twice (U2); no Assistant, Automations, Trash or System status (U14); no log as a
     // tab (U31).
@@ -351,7 +352,7 @@ describe("places.mine with the gym product and the first client's twelve packs",
     expect(tabsOf(answer, "programs")).toEqual(["Exercise bank", "Program builder"]);
     // The desk's day view is the whole timetable and booking someone in; a small shell has no
     // record lists (ADR 0660), so no home queue either.
-    expect(tabsOf(answer, "classes")).toEqual(["Class list", "Book someone in"]);
+    expect(tabsOf(answer, "classes")).toEqual(["Timetable", "Today", "Book someone in"]);
     expect(answer.slices[0]?.home.queue).toBeNull();
     // Members: anyone by name with the basics (`person.find`).
     expect(tabsOf(answer, "members")).toEqual(["Everyone"]);
