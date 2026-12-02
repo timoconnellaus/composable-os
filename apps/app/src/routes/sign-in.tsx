@@ -9,12 +9,19 @@ import {
 import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, lazy, Suspense, useEffect, useState } from "react";
 import { useProductName } from "../components/product-name.ts";
 import { authClient } from "../lib/auth-client.ts";
 import { FIRST_ADMIN_HEADER, firstAdminTokenOf } from "../lib/first-admin.ts";
 import { authPost, OFFLINE_WORDS } from "../lib/staff-auth.ts";
 import { getSession, getSignInMethods } from "../server/session.public.ts";
+
+// One-click sign-in for local development (src/components/dev-quick-sign-in.tsx). `vite build`
+// replaces import.meta.env.DEV with false, so a release build holds neither this import nor the
+// module (scripts/check-dev-only-absent.mjs).
+const DevQuickSignIn = import.meta.env.DEV
+  ? lazy(() => import("../components/dev-quick-sign-in.tsx"))
+  : null;
 
 interface SignInSearch {
   redirect?: string;
@@ -264,6 +271,11 @@ function SignInPage() {
             >
               Continue with Google
             </Button>
+          )}
+          {DevQuickSignIn && hydrated && methods.email && !methods.firstAdminByLink && (
+            <Suspense fallback={null}>
+              <DevQuickSignIn callbackURL={callbackURL} />
+            </Suspense>
           )}
         </CardContent>
       </Card>
