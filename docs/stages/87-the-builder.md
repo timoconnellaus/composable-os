@@ -766,7 +766,7 @@ in parallel).
 - **Step 5** — not built — needs: step 2, stage 86 step 1 — Starting a product, packs, menu and
   words
 
-- **Step 6** — built — PR #TBD — Point at something: the app's pages mark their parts with the
+- **Step 6** — built — PR #642 — Point at something: the app's pages mark their parts with the
   names they know (`pointAt`: the place and tab, a list's object and view, a board's column, a
   record, a field, a record tab or panel, a pack block, a dashboard and its widgets); the 📍 Point
   toggle over the preview, the frame outlining them and sending a click's names to Build only;
