@@ -118,14 +118,41 @@ someone who never came), visits in the last days or weeks a rule says, their usu
 days since last booking, and whether they hold a place in a class in the next days.
 
 **In the admin's menu** the pack names no section of its own (ADR 1000). Its lists (classes, series,
-bookings, appointments) and its screens (Front desk, Class list) suggest the place `bookings`, and
+bookings, appointments) and its screens (Timetable, Today's classes, Book someone in) suggest the place `bookings`, and
 its settings and set-up lists (class types, rooms, coaches, closures, services) are about the same
 place. Where they sit is the client's preset's (the gym's Classes), each place a few tabs over the routes that exist; with no preset, the menu has one place per suggested key. Its settings and set-up lists are edited in Settings → Your business, under the same place.
 
 **On a record page** the pack adds sections to tabs packs share (ADR 1000, U26): a person's
 bookings and appointments are sections of their `bookings` tab (beside Ticketing's tickets), and a
-class's Class list screen leads that class's `bookings` tab, above its list of bookings. A series'
+class's roll leads that class's `bookings` tab, above its list of bookings. A series'
 classes and a service's appointments are tabs of their own (`classes`, `appointments`).
+
+## The staff screens
+
+A class is a scheduled thing: it is drawn on a week calendar and opened to its roll.
+
+- **Timetable** (`bookings/timetable`): the week of classes, opening on today. Each class is a
+  block at its time with its coach, its room and how many are booked against its places
+  ("12 / 16"), and "Full" with how many wait. On a phone it is a strip of the seven days and the
+  chosen day's classes as rows. Pressing a class opens its roll beside the calendar.
+- **The roll**: who is coming, each checked in with one tap and taken back with the same tap;
+  "Everyone's here" checks the rest in after five seconds unless undone; once the class has
+  started a name can be marked as not come. The waitlist follows, in the order people joined. A
+  refusal (the roll is not open yet, another day's class) shows on the row it is about.
+- **Today's classes** (`bookings/classList`): how many classes are on and how many are still to
+  come, then the classes under Now, Next and Earlier. A row is two lines (the time and the
+  class; who takes it and where) with how full it is, and opens the roll.
+- **Book someone in** (`bookings/desk`): type a name and the people on file show with what they
+  hold beside them ("2 of 2 left this week", "Unlimited", "Nothing to book with"). Choose one,
+  then tap the class: they are booked at once, with Undo. "Paid at the desk" is on by itself when
+  they hold nothing to book with. A full class offers the waitlist. "Someone new" opens the name
+  fields only then, and says when someone of that name is already on file.
+- **Up next** (`bookings/today`): the top of Today. A coach's own classes and other shifts, the
+  one on now first; someone who coaches none sees the business's next classes.
+
+What someone holds is the host's read of them (`person.basics`), so the screens work with or
+without Memberships. The day view (`day`) says how many wait for each class, which classes are
+the caller's own, and their other shifts on those days when a roster is installed.
 
 ## Main flows
 
@@ -173,7 +200,8 @@ Stage 31a's steps 3 to 9, as the code has them:
 - attendance, the coach role, no-shows, moving a booking and cancelling a class;
 - drop-ins paid on the web, and their refunds through approval;
 - the messages, the reminder with its calendar file, the dashboard, and the web and native
-  blocks; the front desk and class list as staff screens in the admin;
+  blocks; the staff screens in the admin: the timetable by week, a class's roll, today's classes
+  and booking someone in (stage 86 step 2);
 - the class as its coach's shift (stage 45) and the room it occupies (stage 49);
 - a section of the member's My account (stage 48): the timetable with their bookings and a linked
   child's, shown once they or the child have a booking, where a parent books and cancels for the

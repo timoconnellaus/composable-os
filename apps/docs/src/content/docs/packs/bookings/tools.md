@@ -307,7 +307,7 @@ No fields.
 
 ### day
 
-Staff's day view: every class on one local date (scheduled, cancelled or done), in start order, with its class type, coach, room, places, how many are booked and held, and whether its class type is booked by staff only. For the front desk and coaches. Read-only.
+Staff's day view: every class on one local date (scheduled, cancelled or done), in start order, with its class type, coach, room, places, how many are booked, held and waiting, whether its class type is booked by staff only and whether the caller is its coach. With `days`, that many days from the date (a week's timetable: 7). For the front desk and coaches. Read-only.
 
 |  |  |
 | --- | --- |
@@ -321,6 +321,7 @@ Staff's day view: every class on one local date (scheduled, cancelled or done), 
 | --- | --- | --- | --- | --- |
 | `date` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The local date, YYYY-MM-DD |
 | `timeZone` | string |   | min length 1, max length 64, default `"UTC"` | The zone the date is in (the gym's, e.g. Australia/Sydney) |
+| `days` | integer |   | ≥ 1, ≤ 14, default `1` | How many days from the date: 1 for the day, 7 for a week's timetable |
 
 #### Output
 
@@ -344,6 +345,15 @@ Staff's day view: every class on one local date (scheduled, cancelled or done), 
 | `classes[].available` | number or null | yes |   |   |
 | `classes[].state` | string or null | yes |   |   |
 | `classes[].staffOnly` | boolean | yes |   | Its class type is booked by staff only |
+| `classes[].waiting` | number | yes |   | How many are on its waitlist |
+| `classes[].mine` | boolean | yes |   | The caller is its coach (their coach profile is on it) |
+| `shifts` | array of object | yes |   | The caller's own shifts on those days that are not classes (a duty, a one-to-one session), from the roster, in start order: what else they are on today |
+| `shifts[].id` | string | yes |   |   |
+| `shifts[].title` | string | yes |   |   |
+| `shifts[].startsAt` | string | yes |   |   |
+| `shifts[].endsAt` | string or null | yes |   |   |
+| `shifts[].timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
+| `shifts[].place` | string or null | yes |   |   |
 
 ### classList
 
@@ -382,6 +392,8 @@ A class's list for staff and coaches: the class (as on the day view) and every b
 | `class.available` | number or null | yes |   |   |
 | `class.state` | string or null | yes |   |   |
 | `class.staffOnly` | boolean | yes |   | Its class type is booked by staff only |
+| `class.waiting` | number | yes |   | How many are on its waitlist |
+| `class.mine` | boolean | yes |   | The caller is its coach (their coach profile is on it) |
 | `bookings` | array of object | yes |   |   |
 | `bookings[].id` | string | yes |   |   |
 | `bookings[].person` | object or null | yes |   |   |
@@ -432,6 +444,8 @@ A class's list for its coach: the class (as on the day view) and every booking o
 | `class.available` | number or null | yes |   |   |
 | `class.state` | string or null | yes |   |   |
 | `class.staffOnly` | boolean | yes |   | Its class type is booked by staff only |
+| `class.waiting` | number | yes |   | How many are on its waitlist |
+| `class.mine` | boolean | yes |   | The caller is its coach (their coach profile is on it) |
 | `bookings` | array of object | yes |   |   |
 | `bookings[].id` | string | yes |   |   |
 | `bookings[].person` | object or null | yes |   |   |

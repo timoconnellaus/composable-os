@@ -147,12 +147,11 @@ export function StaffTimetable({
           }
           renderEvent={({ klass }) => (
             <>
-              <span className="truncate font-medium">{titleOf(t, klass)}</span>
-              <span className="truncate text-muted-foreground">
-                {[startOf(klass), klass.coach].filter(Boolean).join(" · ")}
-              </span>
-              <span className="truncate text-muted-foreground">{klass.room}</span>
-              <span className="mt-auto truncate tabular-nums">
+              {/* Three lines, never squashed: a 45-minute class holds all three. */}
+              <span className="shrink-0 truncate font-medium">{titleOf(t, klass)}</span>
+              <span className="shrink-0 truncate tabular-nums">
+                <span className="text-muted-foreground">{startOf(klass)}</span>
+                {" · "}
                 {isCancelled(klass) ? (
                   t("class.cancelled")
                 ) : (
@@ -166,6 +165,9 @@ export function StaffTimetable({
                     ) : null}
                   </>
                 )}
+              </span>
+              <span className="shrink-0 truncate text-muted-foreground">
+                {[klass.coach, klass.room].filter(Boolean).join(" · ")}
               </span>
             </>
           )}

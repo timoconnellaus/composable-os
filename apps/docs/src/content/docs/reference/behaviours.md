@@ -8,15 +8,15 @@ A behaviour is a declarative rule set an object opts into in its manifest, enfor
 
 ## queue
 
-What a `work` object's queue opens on (spec 86 Part G): the states (or, for an object with stages, the stage types or stage keys) that wait for someone, and the order they are worked in (oldest first by default). Required on a `work` object, refused on a `setup` one.
+What a `work` object's queue opens on (spec 86 Part G): the states (or, for an object with stages, the stage types or stage keys) that wait for someone, and the order they are worked in (oldest first by default). Required on a `work` object; on a held object (`heldBy`) the states that mean trouble; refused on a `setup`, a `scheduled` and any other `log` object.
 
-Declared as `queue: QueueSpec` on an object. Declared by: [`bookings.class`](/packs/bookings/data-model/), [`bookings.appointment`](/packs/bookings/data-model/), [`deals.deal`](/packs/deals/data-model/), [`equipment.fault`](/packs/equipment/data-model/), [`forms.submission`](/packs/forms/data-model/), [`jobs.job`](/packs/jobs/data-model/), [`jobs.visit`](/packs/jobs/data-model/), [`jobs.variation`](/packs/jobs/data-model/), [`leads.lead`](/packs/leads/data-model/), [`rostering.shift`](/packs/rostering/data-model/), [`shop.shipment`](/packs/shop/data-model/).
+Declared as `queue: QueueSpec` on an object. Declared by: [`deals.deal`](/packs/deals/data-model/), [`equipment.fault`](/packs/equipment/data-model/), [`forms.submission`](/packs/forms/data-model/), [`jobs.job`](/packs/jobs/data-model/), [`jobs.visit`](/packs/jobs/data-model/), [`jobs.variation`](/packs/jobs/data-model/), [`leads.lead`](/packs/leads/data-model/), [`memberships.membership`](/packs/memberships/data-model/), [`rostering.shift`](/packs/rostering/data-model/), [`shop.shipment`](/packs/shop/data-model/).
 
 ## act
 
 The depths the object is handled at (ADR 1080 decision 3, U30): actions in place on its row, the one action a sheet holds with its fields, and the sections of the expanded sheet. Left out, a row opens the record's page.
 
-Declared as `act: ActSpec` on an object. Declared by: [`shop.shipment`](/packs/shop/data-model/).
+Declared as `act: ActSpec` on an object. Declared by: [`equipment.fault`](/packs/equipment/data-model/), [`forms.submission`](/packs/forms/data-model/), [`shop.shipment`](/packs/shop/data-model/).
 
 ## stages
 

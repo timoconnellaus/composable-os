@@ -2,38 +2,44 @@
   "bookings-class-list": {
     "skin": "web",
     "width": 720,
-    "height": 476,
-    "fingerprint": "bbace300e8fb0159"
+    "height": 1486,
+    "fingerprint": "51c39e2d6dc1cb20"
   },
   "bookings-desk": {
     "skin": "web",
     "width": 720,
-    "height": 790,
-    "fingerprint": "5e4258c1446220a8"
+    "height": 354,
+    "fingerprint": "d3e7301457e4ba7b"
   },
   "bookings-drop-in": {
     "skin": "web",
     "width": 720,
     "height": 700,
-    "fingerprint": "cb040a9c2ee4107c"
+    "fingerprint": "088cb6d800a15b36"
   },
   "bookings-native-class-list": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "ad60b4596564ff46"
+    "fingerprint": "ed10d6f94885120a"
   },
   "bookings-native-timetable": {
     "skin": "native",
     "width": 390,
     "height": 844,
-    "fingerprint": "d266e96875a3994b"
+    "fingerprint": "00e1a0c7b4188f9f"
+  },
+  "bookings-staff-timetable": {
+    "skin": "web",
+    "width": 1120,
+    "height": 1255,
+    "fingerprint": "dfbe305a60a32e6c"
   },
   "bookings-timetable": {
     "skin": "web",
     "width": 720,
     "height": 775,
-    "fingerprint": "abdd2d95812c7d8b"
+    "fingerprint": "d2b58e3ac7e1627b"
   },
   "content-native-post": {
     "skin": "native",
@@ -152,8 +158,8 @@
   "dailychecks-today": {
     "skin": "web",
     "width": 720,
-    "height": 1412,
-    "fingerprint": "3ecb010f3cd803c3"
+    "height": 1027,
+    "fingerprint": "df4a3334172d2599"
   },
   "forms-form": {
     "skin": "web",
@@ -537,25 +543,31 @@
     "skin": "web",
     "width": 640,
     "height": 409,
-    "fingerprint": "9af28865cb1e668e"
+    "fingerprint": "85b3cf39641cf49b"
   },
   "shop-checkout": {
     "skin": "web",
     "width": 640,
     "height": 1099,
-    "fingerprint": "02b7de31f3a6b51e"
+    "fingerprint": "042edac3e1e6026e"
   },
   "shop-item": {
     "skin": "web",
     "width": 900,
     "height": 534,
-    "fingerprint": "b1e118c51d559164"
+    "fingerprint": "0cab6123e138d351"
   },
   "shop-items": {
     "skin": "web",
     "width": 900,
     "height": 467,
-    "fingerprint": "f7a936f97df6dd39"
+    "fingerprint": "019ad9c2e6a470fc"
+  },
+  "shop-orders": {
+    "skin": "web",
+    "width": 760,
+    "height": 550,
+    "fingerprint": "a6471a0a9eb9b6ae"
   },
   "ticketing-checkout": {
     "skin": "web",
@@ -675,7 +687,7 @@
     "skin": "web",
     "width": 1024,
     "height": 768,
-    "fingerprint": "10ea6a8035b30568"
+    "fingerprint": "7b711928fdc42257"
   },
   "ui-label": {
     "skin": "web",
@@ -755,6 +767,18 @@
     "height": 374,
     "fingerprint": "d9a8edb5a55e81fb"
   },
+  "ui-thumbs": {
+    "skin": "web",
+    "width": 480,
+    "height": 256,
+    "fingerprint": "43333e2d3b336cf4"
+  },
+  "ui-tick": {
+    "skin": "web",
+    "width": 480,
+    "height": 188,
+    "fingerprint": "c1bb567feedd350f"
+  },
   "ui-toggle": {
     "skin": "web",
     "width": 480,
@@ -766,6 +790,18 @@
     "width": 480,
     "height": 240,
     "fingerprint": "f93842e276b42c70"
+  },
+  "ui-week-calendar": {
+    "skin": "web",
+    "width": 1120,
+    "height": 1255,
+    "fingerprint": "a244b2aaf899bd31"
+  },
+  "ui-work-row": {
+    "skin": "web",
+    "width": 720,
+    "height": 646,
+    "fingerprint": "bc8a27bbaa497d0e"
   },
   "web-account": {
     "skin": "web",

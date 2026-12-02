@@ -1739,7 +1739,8 @@ _Avoid_: module, area (in code), section, workspace, switcher
 ### Object role
 
 What an object a pack declares is, which decides its screens (ADR 1080, U28): `sold` (a catalogue
-and the sell editor), `work` (a queue that opens on what waits, with its action in place), `library`
+and the sell editor), `scheduled` (a class, an appointment, a shift: a week calendar and its roll,
+who is coming with check-in), `work` (a queue that opens on what waits, with its action in place), `library`
 (search, filters with counts, duplicate, archive, where used), `setup` (a plain table in its
 slice's settings) or `log` (no tab and no New button; shown on its parent and on the person, made
 by what creates it or by its `byHand.on` form there: "Add a guest"). `partOf` marks a child edited

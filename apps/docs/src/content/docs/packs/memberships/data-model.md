@@ -160,7 +160,7 @@ A member's membership: granted by the host when their subscription to a plan sta
 | Plural | Memberships |
 | Title field | `title` |
 | Listed in | no menu: reached by links and search |
-| Behaviours | [`states`](/reference/behaviours/#states), [`customer`](/reference/behaviours/#customer), [`allowance`](/reference/behaviours/#allowance) |
+| Behaviours | [`queue`](/reference/behaviours/#queue), [`states`](/reference/behaviours/#states), [`customer`](/reference/behaviours/#customer), [`allowance`](/reference/behaviours/#allowance) |
 | Indexes | `person`; `plan`; `subscription`; `status` |
 
 ### Fields
@@ -199,6 +199,15 @@ A member's membership: granted by the host when their subscription to a plan sta
 
 ```json
 {
+  "queue": {
+    "waiting": [
+      "past_due",
+      "unpaid"
+    ],
+    "order": {
+      "field": "until"
+    }
+  },
   "states": {
     "field": "status",
     "initial": "active",

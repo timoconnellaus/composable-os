@@ -8,7 +8,7 @@
 // on now and the next ones first; an owner, who coaches none, sees the gym's.
 //
 // Which classes a person may open, when a roll opens and what a tick does are the host's.
-import { formatClock, formatClockRange, todayIn, viewerTimeZone } from "@composable-os/client";
+import { formatClock, todayIn, viewerTimeZone } from "@composable-os/client";
 import type { BookingsHooks, DayView, StaffClass } from "@composable-os/pack-bookings/client";
 import { groupClasses } from "@composable-os/pack-bookings/client";
 import { useState } from "react";
@@ -108,7 +108,9 @@ function Rows({
             }
             title={entry.shift.title}
             detail={[
-              formatClockRange(entry.shift.startsAt, entry.shift.endsAt, entry.shift.timeZone),
+              entry.shift.endsAt
+                ? t("list.until", { time: formatClock(entry.shift.endsAt, entry.shift.timeZone) })
+                : null,
               entry.shift.place,
             ]
               .filter(Boolean)

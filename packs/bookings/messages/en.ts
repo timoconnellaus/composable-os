@@ -58,6 +58,8 @@ export default defineMessages({
   "list.empty.help": "{Term:classes} on the timetable for today show here, the one on now first.",
   "list.error": "Today's {term:classes} could not be loaded.",
   "list.upNext": "Up next",
+  // A shift that is not a class, on the top of Today: "Until 5:00 pm · Reception".
+  "list.until": "Until {time}",
   "list.onNow": "On now",
 
   // --- The roll: who is coming, checked in in place ------------------------------------------------

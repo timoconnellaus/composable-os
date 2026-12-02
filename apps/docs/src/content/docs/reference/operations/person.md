@@ -39,6 +39,8 @@ One person's basics, as a coach sees them under Members: their name, email and p
 | `holds[].title` | string or null | yes |   |   |
 | `holds[].state` | string or null | yes |   |   |
 | `holds[].left` | number or null | yes |   |   |
+| `holds[].uses` | number or null | yes |   |   |
+| `holds[].per` | `"total"`, `"week"`, `"month"` or null | yes |   |   |
 | `bookings` | array of object | yes |   |   |
 | `bookings[].object` | string | yes |   |   |
 | `bookings[].kind` | string | yes |   |   |

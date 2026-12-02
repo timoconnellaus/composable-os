@@ -76145,6 +76145,27 @@
                     "number",
                     "null"
                   ]
+                },
+                "uses": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "per": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "total",
+                        "week",
+                        "month"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -76153,7 +76174,9 @@
                 "id",
                 "title",
                 "state",
-                "left"
+                "left",
+                "uses",
+                "per"
               ],
               "additionalProperties": false
             }
@@ -94295,7 +94318,7 @@
     },
     {
       "name": "schema.objects",
-      "description": "List every object in the field registry (core objects and extension objects) with their fields: name, label, type, filterability, sortability, whether computed, and type options (select choices, relation target, formula expression). Each extension object has a role (ADR 1080): sold (made and changed in its sell editor), work (a queue: its queue names the states that wait, act the actions taken on a row), library, setup (a list in settings) or log (made by what creates it, a sale or a booking, and shown on its parent and the person). Never offer to make a log with record.create: offer its byHand words from the record named by byHand.on ('Add a guest' on an event, not 'New ticket'), or say what makes it. A partOf object is changed only inside its parent. Use it before record.* and list filters. Read-only.",
+      "description": "List every object in the field registry (core objects and extension objects) with their fields: name, label, type, filterability, sortability, whether computed, and type options (select choices, relation target, formula expression). Each extension object has a role (ADR 1080): sold (made and changed in its sell editor), scheduled (it happens at a time: a class, an appointment; shown on a week calendar), work (a queue: its queue names the states that wait, act the actions taken on a row), library, setup (a list in settings) or log (made by what creates it, a sale or a booking, and shown on its parent and the person). A log with heldBy is a thing a person holds (a membership, a pass): it lives on that person's page, and its queue, if any, names the states that mean trouble. Never offer to make a log with record.create: offer its byHand words from the record named by byHand.on ('Add a guest' on an event, not 'New ticket'), or say what makes it. A partOf object is changed only inside its parent. Use it before record.* and list filters. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -94366,6 +94389,7 @@
                       "type": "string",
                       "enum": [
                         "sold",
+                        "scheduled",
                         "work",
                         "library",
                         "setup",
@@ -94378,6 +94402,12 @@
                   ]
                 },
                 "partOf": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "heldBy": {
                   "type": [
                     "string",
                     "null"
@@ -94916,6 +94946,7 @@
                 "view",
                 "role",
                 "partOf",
+                "heldBy",
                 "queue",
                 "act",
                 "fields",
@@ -115354,6 +115385,14 @@
               "staffOnly": {
                 "type": "boolean",
                 "description": "Its class type is booked by staff only"
+              },
+              "waiting": {
+                "type": "number",
+                "description": "How many are on its waitlist"
+              },
+              "mine": {
+                "type": "boolean",
+                "description": "The caller is its coach (their coach profile is on it)"
               }
             },
             "required": [
@@ -115370,7 +115409,9 @@
               "held",
               "available",
               "state",
-              "staffOnly"
+              "staffOnly",
+              "waiting",
+              "mine"
             ],
             "additionalProperties": false
           },
@@ -115646,7 +115687,7 @@
     },
     {
       "name": "x.bookings.day",
-      "description": "Staff's day view: every class on one local date (scheduled, cancelled or done), in start order, with its class type, coach, room, places, how many are booked and held, and whether its class type is booked by staff only. For the front desk and coaches. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "description": "Staff's day view: every class on one local date (scheduled, cancelled or done), in start order, with its class type, coach, room, places, how many are booked, held and waiting, whether its class type is booked by staff only and whether the caller is its coach. With `days`, that many days from the date (a week's timetable: 7). For the front desk and coaches. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -115666,6 +115707,13 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 64
+          },
+          "days": {
+            "default": 1,
+            "description": "How many days from the date: 1 for the day, 7 for a week's timetable",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 14
           }
         },
         "required": [
@@ -115778,6 +115826,14 @@
                 "staffOnly": {
                   "type": "boolean",
                   "description": "Its class type is booked by staff only"
+                },
+                "waiting": {
+                  "type": "number",
+                  "description": "How many are on its waitlist"
+                },
+                "mine": {
+                  "type": "boolean",
+                  "description": "The caller is its coach (their coach profile is on it)"
                 }
               },
               "required": [
@@ -115794,15 +115850,64 @@
                 "held",
                 "available",
                 "state",
-                "staffOnly"
+                "staffOnly",
+                "waiting",
+                "mine"
               ],
               "additionalProperties": false
             }
+          },
+          "shifts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "startsAt": {
+                  "type": "string"
+                },
+                "endsAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "timeZone": {
+                  "description": "The class's IANA time zone: show its times in this zone.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "place": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "startsAt",
+                "endsAt",
+                "timeZone",
+                "place"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The caller's own shifts on those days that are not classes (a duty, a one-to-one session), from the roster, in start order: what else they are on today"
           }
         },
         "required": [
           "date",
-          "classes"
+          "classes",
+          "shifts"
         ],
         "additionalProperties": false
       },
@@ -117394,6 +117499,14 @@
               "staffOnly": {
                 "type": "boolean",
                 "description": "Its class type is booked by staff only"
+              },
+              "waiting": {
+                "type": "number",
+                "description": "How many are on its waitlist"
+              },
+              "mine": {
+                "type": "boolean",
+                "description": "The caller is its coach (their coach profile is on it)"
               }
             },
             "required": [
@@ -117410,7 +117523,9 @@
               "held",
               "available",
               "state",
-              "staffOnly"
+              "staffOnly",
+              "waiting",
+              "mine"
             ],
             "additionalProperties": false
           },
@@ -134610,6 +134725,13 @@
                   "null"
                 ]
               },
+              "courier": {
+                "description": "Who carries it, once sent",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "tracking": {
                 "type": [
                   "string",
@@ -134640,6 +134762,59 @@
                   "string",
                   "null"
                 ]
+              },
+              "waitingSince": {
+                "description": "When it started waiting: when the order was paid and the shipment made",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "What was bought, as the order line reads"
+                    },
+                    "quantity": {
+                      "type": "number"
+                    },
+                    "picture": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "media": {
+                              "type": "string"
+                            },
+                            "alt": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "media",
+                            "alt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The item's first picture (the media library's id), if it has one"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "quantity",
+                    "picture"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The goods in its order, to pack: empty when the order cannot be read"
               }
             },
             "required": [
@@ -134648,11 +134823,14 @@
               "orderId",
               "kind",
               "state",
+              "courier",
               "tracking",
               "collectAt",
               "buyerId",
               "buyer",
-              "createdAt"
+              "createdAt",
+              "waitingSince",
+              "lines"
             ],
             "additionalProperties": false
           }
@@ -134733,6 +134911,13 @@
                   "null"
                 ]
               },
+              "courier": {
+                "description": "Who carries it, once sent",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "tracking": {
                 "type": [
                   "string",
@@ -134763,6 +134948,59 @@
                   "string",
                   "null"
                 ]
+              },
+              "waitingSince": {
+                "description": "When it started waiting: when the order was paid and the shipment made",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "What was bought, as the order line reads"
+                    },
+                    "quantity": {
+                      "type": "number"
+                    },
+                    "picture": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "media": {
+                              "type": "string"
+                            },
+                            "alt": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "media",
+                            "alt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The item's first picture (the media library's id), if it has one"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "quantity",
+                    "picture"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The goods in its order, to pack: empty when the order cannot be read"
               }
             },
             "required": [
@@ -134771,11 +135009,14 @@
               "orderId",
               "kind",
               "state",
+              "courier",
               "tracking",
               "collectAt",
               "buyerId",
               "buyer",
-              "createdAt"
+              "createdAt",
+              "waitingSince",
+              "lines"
             ],
             "additionalProperties": false
           }
@@ -134856,6 +135097,13 @@
                   "null"
                 ]
               },
+              "courier": {
+                "description": "Who carries it, once sent",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "tracking": {
                 "type": [
                   "string",
@@ -134886,6 +135134,59 @@
                   "string",
                   "null"
                 ]
+              },
+              "waitingSince": {
+                "description": "When it started waiting: when the order was paid and the shipment made",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "What was bought, as the order line reads"
+                    },
+                    "quantity": {
+                      "type": "number"
+                    },
+                    "picture": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "media": {
+                              "type": "string"
+                            },
+                            "alt": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "media",
+                            "alt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The item's first picture (the media library's id), if it has one"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "quantity",
+                    "picture"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The goods in its order, to pack: empty when the order cannot be read"
               }
             },
             "required": [
@@ -134894,11 +135195,14 @@
               "orderId",
               "kind",
               "state",
+              "courier",
               "tracking",
               "collectAt",
               "buyerId",
               "buyer",
-              "createdAt"
+              "createdAt",
+              "waitingSince",
+              "lines"
             ],
             "additionalProperties": false
           }
@@ -134918,7 +135222,7 @@
     },
     {
       "name": "x.shop.markSent",
-      "description": "Mark a posted shipment sent, with the carrier's tracking reference if there is one. It cannot be undone. The buyer sees the state and the reference on their own shipments. (Extension tool from Shop 0.1.0.)",
+      "description": "Mark a posted shipment sent, with the courier and the tracking reference if there are any. It cannot be undone. The buyer sees the state, the courier and the reference on their own shipments. (Extension tool from Shop 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"
@@ -134932,6 +135236,11 @@
             "minLength": 1,
             "maxLength": 64,
             "description": "The shipment's id"
+          },
+          "courier": {
+            "type": "string",
+            "maxLength": 80,
+            "description": "Who carries it: Australia Post"
           },
           "tracking": {
             "type": "string",
@@ -134984,6 +135293,13 @@
                   "null"
                 ]
               },
+              "courier": {
+                "description": "Who carries it, once sent",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "tracking": {
                 "type": [
                   "string",
@@ -135014,6 +135330,59 @@
                   "string",
                   "null"
                 ]
+              },
+              "waitingSince": {
+                "description": "When it started waiting: when the order was paid and the shipment made",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "What was bought, as the order line reads"
+                    },
+                    "quantity": {
+                      "type": "number"
+                    },
+                    "picture": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "media": {
+                              "type": "string"
+                            },
+                            "alt": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "media",
+                            "alt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The item's first picture (the media library's id), if it has one"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "quantity",
+                    "picture"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The goods in its order, to pack: empty when the order cannot be read"
               }
             },
             "required": [
@@ -135022,11 +135391,14 @@
               "orderId",
               "kind",
               "state",
+              "courier",
               "tracking",
               "collectAt",
               "buyerId",
               "buyer",
-              "createdAt"
+              "createdAt",
+              "waitingSince",
+              "lines"
             ],
             "additionalProperties": false
           }
@@ -135046,7 +135418,7 @@
     },
     {
       "name": "x.shop.shipmentsToSend",
-      "description": "What paid online orders have left to do: shipments to pack, packed ones to send or have ready, and those waiting to be collected, oldest first, with the buyer's name, the kind (post or collect), where to collect and the tracking reference. Read-only. (Extension tool from Shop 0.1.0.)",
+      "description": "What paid online orders have left to do: shipments to pack, packed ones to send or have ready, and those waiting to be collected, oldest first, with the buyer's name, the kind (post or collect), where to collect, the courier and tracking reference, when each started waiting, and the goods in its order to pack (name, quantity and the item's picture). Read-only. (Extension tool from Shop 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -135103,6 +135475,13 @@
                     "null"
                   ]
                 },
+                "courier": {
+                  "description": "Who carries it, once sent",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "tracking": {
                   "type": [
                     "string",
@@ -135133,6 +135512,59 @@
                     "string",
                     "null"
                   ]
+                },
+                "waitingSince": {
+                  "description": "When it started waiting: when the order was paid and the shipment made",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lines": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "description": "What was bought, as the order line reads"
+                      },
+                      "quantity": {
+                        "type": "number"
+                      },
+                      "picture": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "media": {
+                                "type": "string"
+                              },
+                              "alt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "media",
+                              "alt"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The item's first picture (the media library's id), if it has one"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "quantity",
+                      "picture"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "The goods in its order, to pack: empty when the order cannot be read"
                 }
               },
               "required": [
@@ -135141,11 +135573,14 @@
                 "orderId",
                 "kind",
                 "state",
+                "courier",
                 "tracking",
                 "collectAt",
                 "buyerId",
                 "buyer",
-                "createdAt"
+                "createdAt",
+                "waitingSince",
+                "lines"
               ],
               "additionalProperties": false
             }
@@ -135292,6 +135727,192 @@
         "additionalProperties": false
       },
       "invalidates": [],
+      "pack": "shop"
+    },
+    {
+      "name": "x.shop.undoPacked",
+      "description": "Take back 'packed' on a shipment marked packed by mistake: it is to pack again. Only a packed shipment; one already sent, ready or collected is not changed, and the answer says what it is now. (Extension tool from Shop 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "shipmentId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The shipment's id"
+          }
+        },
+        "required": [
+          "shipmentId"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "moved": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string"
+          },
+          "shipment": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "orderId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "kind": {
+                "description": "post or collect",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "state": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "courier": {
+                "description": "Who carries it, once sent",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "tracking": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "collectAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "buyerId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "buyer": {
+                "description": "The buyer's name, if they are a Person",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "createdAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "waitingSince": {
+                "description": "When it started waiting: when the order was paid and the shipment made",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "lines": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "What was bought, as the order line reads"
+                    },
+                    "quantity": {
+                      "type": "number"
+                    },
+                    "picture": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "media": {
+                              "type": "string"
+                            },
+                            "alt": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "media",
+                            "alt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The item's first picture (the media library's id), if it has one"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "quantity",
+                    "picture"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "The goods in its order, to pack: empty when the order cannot be read"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "orderId",
+              "kind",
+              "state",
+              "courier",
+              "tracking",
+              "collectAt",
+              "buyerId",
+              "buyer",
+              "createdAt",
+              "waitingSince",
+              "lines"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "moved",
+          "message",
+          "shipment"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.shop.shipmentsToSend",
+        "x.shop.stockLevels"
+      ],
       "pack": "shop"
     },
     {

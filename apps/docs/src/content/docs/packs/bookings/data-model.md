@@ -291,7 +291,7 @@ One dated class: made by a series, or a one-off. Members book its places; its re
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 30 |
-| Behaviours | [`queue`](/reference/behaviours/#queue), [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`capacity`](/reference/behaviours/#capacity), [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`capacity`](/reference/behaviours/#capacity), [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia) |
 | Indexes | `startsAt`; `state, startsAt`; `series`; `classType, startsAt`; `endsAt` |
 
 ### Fields
@@ -327,14 +327,6 @@ One dated class: made by a series, or a one-off. Members book its places; its re
 
 ```json
 {
-  "queue": {
-    "waiting": [
-      "scheduled"
-    ],
-    "order": {
-      "field": "startsAt"
-    }
-  },
   "byHand": {
     "label": "Add a one-off class",
     "help": "A class outside the weekly timetable. Classes every week come from a weekly class.",
@@ -1017,7 +1009,7 @@ One booked one-to-one session: a client, a coach, a service, a start and an end,
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 33 |
-| Behaviours | [`queue`](/reference/behaviours/#queue), [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`allowance`](/reference/behaviours/#allowance), [`agreements`](/reference/behaviours/#agreements) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`allowance`](/reference/behaviours/#allowance), [`agreements`](/reference/behaviours/#agreements) |
 | Indexes | `startsAt`; `coach, startsAt`; `person, startsAt`; `state, startsAt`; `service`; `endsAt` |
 
 ### Fields
@@ -1062,16 +1054,6 @@ One booked one-to-one session: a client, a coach, a service, a start and an end,
 
 ```json
 {
-  "queue": {
-    "waiting": [
-      "booked",
-      "pending",
-      "unpaid"
-    ],
-    "order": {
-      "field": "startsAt"
-    }
-  },
   "byHand": {
     "label": "Book an appointment",
     "help": "One session with a coach for a client. It uses a session of a pass or membership they hold, unless they paid at the desk.",

@@ -323,7 +323,8 @@ What a paid order to post or collect gives staff to do: pack it, then send it or
 | `option` | `relation` | Delivery option |   | to `shop.delivery`; read-only |   |
 | `kind` | `select` | Kind |   | one of `post`, `collect`; read-only |   |
 | `collectAt` | `text` | Where to collect |   | read-only |   |
-| `tracking` | `text` | Tracking reference |   |   |   |
+| `courier` | `text` | Courier |   |   | Who carries it, set when it is marked sent: Australia Post. |
+| `tracking` | `text` | Tracking number |   |   |   |
 | `state` | `select` | State |   | one of `to_pack`, `packed`, `sent`, `ready`, `collected`, `void` |   |
 | `packedAt` | `datetime` | Packed at |   | read-only |   |
 | `sentAt` | `datetime` | Sent at |   | read-only |   |
@@ -373,7 +374,8 @@ What a paid order to post or collect gives staff to do: pack it, then send it or
         "when": {
           "kind": "collect",
           "state": "packed"
-        }
+        },
+        "final": true
       },
       {
         "tool": "markCollected",
@@ -386,6 +388,7 @@ What a paid order to post or collect gives staff to do: pack it, then send it or
     "sheet": {
       "tool": "markSent",
       "fields": [
+        "courier",
         "tracking"
       ],
       "final": true
@@ -460,6 +463,7 @@ What a paid order to post or collect gives staff to do: pack it, then send it or
       "option",
       "kind",
       "collectAt",
+      "courier",
       "tracking",
       "state",
       "sentAt",
