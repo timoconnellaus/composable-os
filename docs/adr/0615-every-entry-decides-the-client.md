@@ -30,6 +30,7 @@ helpers are `@composable-os/db/client-entries`.
 | app | `ClientApp` (`bound.ts`), the door a client's web app binds to | The `client` in the binding's props with the host's proof (`clientAppProps`), set by the deploy when it uploads the web app (step 8). Never a hostname or header the web app sends | No client, no or a wrong proof, or a client not known: 404; not served: "being updated" |
 | app | `AssistantAgent` (Durable Object): its RPC, `fetch`, the Agents SDK's `onConnect`, `onMessage`, `onClose`, `onError`, `onRequest`, its schedule alarm (`onIdleAlarm`) and the wake from hibernation | Its own name, `<client>:<proof>:<name>`, given by the ASSISTANT wrapper and checked against the host's key (`ClientObject`) when the object is built; its admission read again before every async method it defines (`refreshOnEachCall`) | A name with no client or no valid proof, or a client the registry does not serve: the event refused |
 | app | `AgentJob` (Durable Object): its RPC and its alarm | As the assistant's | As above |
+| app | `BuilderAgent` (Durable Object, stage 87, ADR 1090): its RPC (`chatState`, `startTurn`, `stream`, `stop`) | Its own name, `<client>:<proof>:build`, given by the BUILDER wrapper and checked as the assistant's (`ClientObject`); its admission read again before every async method (`refreshOnEachCall`) | As above |
 | app | Work started with `waitUntil` | The request's: the AsyncLocalStorage store carries over (the runner passes `env` explicitly) | As the request |
 | app, runner | Module code at import (`server.ts`: the product label, the staff codes for the module `env`, the video host; the runner: the label, the packs named) | The deployment's own env (`deploymentEnv`), read once; the video host is not set on a many-client host | n/a |
 | app, runner | `exports`, `ctx.exports` | Not an entry: the way to every namespace raw and to mint any entrypoint. What they reach checks the host's proof (names, props); the lint keeps them out of code (below) | A name or props without the host's proof |
@@ -81,7 +82,7 @@ every method (`packages/db/test/client-bindings.test.ts`). The builder freezes e
   left out is made), on `create`, `createBatch` (array or `instances`; by count refused), `get`
   and `deleteBatch`; never "already prefixed, pass through": `gym-b_x` from A is `gym-a_gym-b_x`.
   Params go as `{ cosClient, params }`. Returned instances carry the caller's id.
-- **Durable Object namespaces (ASSISTANT, AGENT_JOB, EXTENSION_WORKSPACE, CODE_MODE_GATE,
+- **Durable Object namespaces (ASSISTANT, AGENT_JOB, BUILDER, EXTENSION_WORKSPACE, CODE_MODE_GATE,
   INTEGRATION_HOST, FAKE_ACCOUNT, FAKE_PROVIDER):** `idFromName` and `getByName` name
   `<client>:<proof>:<name>` (the proof the host's HMAC of the client, its secret generation and
   the name, under `COS_BINDING_KEY`; the wrapper holds only a namer for its client); `get` opens

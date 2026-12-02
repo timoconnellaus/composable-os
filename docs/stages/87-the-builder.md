@@ -738,7 +738,14 @@ Step 10 beside any of them. Step 8 when stage 77 is ready. Step 9 last.
 Spec agreed (owner, 2026-12-02). Each build step changes its own line here (CONTRIBUTING.md, Working
 in parallel).
 
-- **Step 1** — not built — The draft, Publish and History, and the Build page
+- **Step 1** — built — PR #628 — The draft, Publish and History, and the Build page: migration
+  1730 (the draft, its changes, versions; erase redacts them), builder tools (`build` on
+  `defineOperation` with a reverse), `build.*` (dry-run check, Undo, Discard, Publish as the
+  publisher, History and going back), `BuilderAgent` (`BUILDER`, one chat per business, role
+  `build`), `/build` and the frame's Build link, the Assistant's hand-off. The builder is for design
+  only (owner, 2026-12-02): its builder tools are the shared screens (`view.*`, `dashboard.*`),
+  never settings, records, journeys or automations; a change to something another draft change
+  makes is checked at Publish until step 2's copy.
 
 - **Step 2** — not built — needs: step 1 — The preview copy
 

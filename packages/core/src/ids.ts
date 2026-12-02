@@ -182,6 +182,10 @@ export const ID_PREFIXES = {
   location: "loc",
   /** A version of a client's screens: built outside the host, sealed, never changed (stage 75, ADR 0961). */
   screenVersion: "scv",
+  /** The builder's one draft (stage 87, ADR 1090). */
+  buildDraft: "bdr",
+  /** One change in the builder's draft (stage 87, ADR 1090). */
+  buildChange: "bch",
 } as const;
 
 export type IdKind = keyof typeof ID_PREFIXES;

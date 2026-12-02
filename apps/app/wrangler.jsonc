@@ -56,7 +56,10 @@
       { "name": "AGENT_JOB", "class_name": "AgentJob" },
       // One live room per client (stage 83, ADR 1030), named `live`: hibernatable sockets that
       // hear "changed" after a commit, never data.
-      { "name": "LIVE_ROOM", "class_name": "LiveRoom" }
+      { "name": "LIVE_ROOM", "class_name": "LiveRoom" },
+      // The business's builder (stage 87, ADR 1090), named `build`: the one builder chat its
+      // admins share, one turn at a time.
+      { "name": "BUILDER", "class_name": "BuilderAgent" }
     ]
   },
   // The first step is tagged with the last of the history it replaced (ADR 0352): a new account
@@ -64,7 +67,8 @@
   "migrations": [
     { "tag": "v2", "new_sqlite_classes": ["AssistantAgent"] },
     { "tag": "v3", "new_sqlite_classes": ["AgentJob"] },
-    { "tag": "v4", "new_sqlite_classes": ["LiveRoom"] }
+    { "tag": "v4", "new_sqlite_classes": ["LiveRoom"] },
+    { "tag": "v5", "new_sqlite_classes": ["BuilderAgent"] }
   ],
   // Workers Rate Limiting (ADR 0056, docs/deploying.md). Limits are per Cloudflare location and
   // approximate; change them here and redeploy. namespace_id must be an integer unique within

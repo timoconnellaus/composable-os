@@ -13,12 +13,13 @@ import {
 import { cn } from "@composable-os/ui/lib/utils";
 import {
   createFileRoute,
+  Link,
   notFound,
   Outlet,
   redirect,
   useRouterState,
 } from "@tanstack/react-router";
-import { SearchIcon, SparklesIcon } from "lucide-react";
+import { HammerIcon, SearchIcon, SparklesIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 import {
   AppCommandsProvider,
@@ -253,6 +254,23 @@ function SupportBanner() {
   );
 }
 
+/**
+ * Build (stage 87, ADR 1090): the link to the builder, for the business's owner and admins
+ * (`extensions:manage`). The frame draws it, not the product's menu, so no menu can remove it.
+ */
+function BuildLink() {
+  const { isAdmin } = Route.useRouteContext();
+  if (!isAdmin) return null;
+  return (
+    <Button variant="ghost" size="sm" asChild>
+      <Link to="/build" data-testid="open-build">
+        <HammerIcon />
+        <span className="hidden @lg:inline">Build</span>
+      </Link>
+    </Button>
+  );
+}
+
 function AppHeader() {
   const { principal, signOutUrl } = Route.useRouteContext();
   const { openPalette } = useAppCommands();
@@ -279,6 +297,7 @@ function AppHeader() {
         <Kbd className="ml-auto hidden @lg:inline-flex">⌘K</Kbd>
       </Button>
       <div className="hidden flex-1 @lg:block" />
+      <BuildLink />
       <AssistantButton />
       <NotificationBell />
       <UserMenu principal={principal} signOutUrl={signOutUrl} />

@@ -13,6 +13,7 @@ import { queueScrubConversations } from "../assistant/erase.ts";
 import { queueEraseMemory } from "../assistant/memory.ts";
 import { queueEraseRoutines } from "../assistant/routines.ts";
 import { emailRef } from "../assistant/scrub.ts";
+import { queueEraseBuild } from "../build/erase.ts";
 import { queueEraseFinance } from "../finance/erase.ts";
 import { conversationsOf, eraseConversationStatements } from "../inbox/index.ts";
 import { eraseJourneyStatements } from "../journeys/entries.ts";
@@ -366,6 +367,8 @@ export async function queueErase(ctx: HandlerContext, request: EraseRequest): Pr
   // reasons, previews and simulated records are redacted, and any still waiting are rejected
   // (they could no longer apply), with everything depending on them.
   await queueRedactPending(ctx, object, recordIds, terms);
+  // 2c. The builder's changes (stage 87): its draft and what it published name the subject too.
+  await queueEraseBuild(ctx, terms);
 
   // 3. Activities and tasks that are about only these records. A Person's conversations go
   // whole (stage 36, ADR 0740): every message and note in them, whatever else they are linked
