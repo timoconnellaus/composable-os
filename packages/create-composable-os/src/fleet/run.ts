@@ -94,6 +94,7 @@ import {
   firstAdminTokenCommand,
   fleetDomainOf,
   nameSetting,
+  productCommand,
   type SetupTokenSource,
   settingCommand,
   setupTokenSource,
@@ -112,6 +113,7 @@ export const CLIENT_COMMANDS = [
   "remove",
   "sender",
   "setting",
+  "product",
   "first-admin",
   "first-admin-token",
   "hostname",
@@ -153,6 +155,10 @@ cos client: the clients of a host of many clients (each takes --env <live|stagin
   cos client setting list <id> | setting set <id> <NAME> <value> | setting unset <id> <NAME>
                  a running client's settings: COS_ADDITIONS (only wider), API_ALLOWED_ORIGINS,
                  NATIVE_REDIRECT_URIS, APPROVAL_EXPIRY_DAYS, COS_CLIENT_NAME
+  cos client product set <id> <product> [--dry-run] [--yes]
+                 moves a client onto a product (stage 81): prints its packs, menu and name before
+                 and after and refuses when any differs; the packs it has beyond the product's
+                 become its additions; COS_PACKS and COS_PRESET removed in the same write
   cos client first-admin-token --staff-hostname <host>
                  ON YOUR OWN MACHINE, NEVER IN CI (refused there): makes a first admin's setup
                  token, prints the link to send them and the SHA-256 for the next command
@@ -895,6 +901,10 @@ export async function runClientCommand(argv: string[], deps: Deps): Promise<numb
         }
         case "remove":
           return removeClient(ctx, positional[0] as string);
+        case "product": {
+          const [verb, id, product] = positional;
+          return productCommand(ctx, verb, id, product);
+        }
         case "setting": {
           const [verb, id, name, value] = positional;
           return settingCommand(ctx, ctx.packs, verb, id, name, value, {

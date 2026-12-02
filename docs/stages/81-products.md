@@ -433,7 +433,10 @@ Spec proposed (2026-12-01). Each build step changes its own line here (CONTRIBUT
   two-client test counting each client's statements. No migration, no ADR. Runner main module
   7,642 KiB of 7,680
 
-- **Step 5** — not built — needs: step 3, step 4, the first client — The first client moves
+- **Step 5** — built — PR #627 — The first client moves: `cos client product set <id> <product>`
+  (before and after compared, refused on any difference; `setClientProduct` in one registry batch)
+  and the fleet workflow's `client-product-set`; the staging run, moving the first client, is the
+  owner's. No migration, no ADR. Runner main module 7,390 KiB of 7,680
 
 - **Step 6** — not built — needs: step 3 — Single-client hosts and a bespoke product in its own account
 

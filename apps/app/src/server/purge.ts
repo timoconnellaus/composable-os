@@ -18,6 +18,7 @@ import {
   purgeIntegrationEvents,
   purgeNotificationDeliveries,
   purgeNotifications,
+  purgeRecordFiles,
   purgeRoutineMail,
   purgeRunHistory,
   purgeWrongGuesses,
@@ -26,6 +27,7 @@ import {
   runAuditPurge,
   runOrderNotices,
   runTrashPurge,
+  sweepScreenVersions,
 } from "@composable-os/core";
 import { createCrmDb } from "@composable-os/db";
 import { blobStoreFor, integrationRuntimeFor } from "./integrations.ts";
@@ -37,6 +39,8 @@ export interface PurgeEnv {
   RUNNER?: Fetcher;
   /** Expired approvals wake the automation runs waiting on them (ADR 0130). */
   AUTOMATION_EVENTS?: Queue;
+  /** The files binding: screen version files the sweep finds no row for are deleted from it. */
+  BLOBS?: R2Bucket;
 }
 
 export async function runScheduledPurge(env: PurgeEnv, clock?: () => Date) {
@@ -114,6 +118,12 @@ export async function runScheduledMaintenance(env: PurgeEnv, clock?: () => Date)
     purgeIdempotencyKeys(db, clock?.() ?? new Date()),
   );
   if (idempotencyKeys?.deleted) console.log(`idempotency keys: ${idempotencyKeys.deleted} purged`);
+  // A note's uploads never attached to it within the day (stage 56 step 3, ADR 0834): deleted,
+  // their R2 objects queued for the 10-minute cron's drain.
+  const files = await step("unattached files", () =>
+    purgeRecordFiles(db.query, clock?.() ?? new Date()),
+  );
+  if (files?.deleted) console.log(`files: ${files.deleted} unattached upload(s) purged`);
   // Wrong guesses per client address are counted per hour, and kept no longer (ADR 0940).
   await step("wrong guesses", () => purgeWrongGuesses(db, clock?.() ?? new Date()));
   // A refresh's sealed answer a device never came back for, past its window (ADR 0419, amended
@@ -128,6 +138,16 @@ export async function runScheduledMaintenance(env: PurgeEnv, clock?: () => Date)
   if (outside?.rows) {
     console.log(
       `booking system: ${outside.rows} row(s) of a removed list deleted${outside.remaining ? ", more due" : ""}`,
+    );
+  }
+  // Screen versions (stage 75 step 3, ADR 0961): uploads never sealed, sealed versions past the
+  // retention rule (all but the ten newest, unless held), and the files no version names.
+  const screens = await step("screen versions", () =>
+    sweepScreenVersions(db, clock?.() ?? new Date(), blobStoreFor(env)),
+  );
+  if (screens && (screens.openRemoved || screens.sealedRemoved || screens.filesQueued)) {
+    console.log(
+      `screen versions: ${screens.openRemoved} unsealed and ${screens.sealedRemoved} old version(s) removed, ${screens.filesQueued} file(s) queued for deletion`,
     );
   }
   // Erase requests past their due date: admins are told once a day until staff close them.
@@ -160,6 +180,8 @@ export async function runScheduledMaintenance(env: PurgeEnv, clock?: () => Date)
     agreements,
     idempotencyKeys,
     outside,
+    screens,
+    files,
   };
 }
 

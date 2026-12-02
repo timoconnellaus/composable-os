@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The builder</title>
+<style>
+  :root { --ink:#16181d; --mute:#6b7280; --line:#e5e7eb; --bg:#f6f7f9; --card:#fff; --accent:#1f6f4a; --accent-soft:#eef5f1; --warn:#b45309; --draft:#7c3aed; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); height:100vh; display:flex; flex-direction:column; }
+  .bar { display:flex; align-items:center; gap:12px; padding:10px 16px; background:var(--card); border-bottom:1px solid var(--line); }
+  .bar .logo { font-weight:700; }
+  .bar .biz { color:var(--mute); }
+  .pill { font-size:12px; padding:2px 10px; border-radius:999px; background:#f3e8ff; color:var(--draft); font-weight:600; }
+  .bar .sp { flex:1; }
+  .btn { font:inherit; border:1px solid var(--line); background:var(--card); padding:6px 12px; border-radius:8px; cursor:pointer; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  .btn .n { background:var(--accent-soft); color:var(--accent); border-radius:999px; padding:0 7px; margin-left:4px; font-size:12px; }
+  main { flex:1; display:grid; grid-template-columns:400px 1fr; min-height:0; }
+  @media (max-width:900px) { main { grid-template-columns:1fr; } .preview { display:none; } }
+  .chat { display:flex; flex-direction:column; border-right:1px solid var(--line); background:var(--card); min-height:0; }
+  .msgs { flex:1; overflow:auto; padding:16px; display:flex; flex-direction:column; gap:12px; }
+  .me { align-self:flex-end; background:var(--accent); color:#fff; padding:8px 12px; border-radius:12px 12px 2px 12px; max-width:85%; }
+  .ai { max-width:95%; }
+  .steps { border:1px solid var(--line); border-radius:10px; margin:8px 0; overflow:hidden; }
+  .steps div { padding:7px 10px; border-top:1px solid var(--line); display:flex; gap:8px; font-size:13px; }
+  .steps div:first-child { border-top:0; }
+  .steps .ok { color:var(--accent); font-weight:700; }
+  .steps small { color:var(--mute); margin-left:auto; }
+  .chip { display:inline-flex; gap:6px; align-items:center; background:#fff7ed; border:1px solid #fed7aa; color:var(--warn); border-radius:6px; padding:2px 8px; font-size:12px; margin-bottom:4px; }
+  .compose { border-top:1px solid var(--line); padding:12px; }
+  .box { border:1px solid var(--line); border-radius:10px; padding:10px; color:var(--mute); min-height:64px; }
+  .tools { display:flex; gap:8px; margin-top:8px; align-items:center; }
+  .tools .sp { flex:1; }
+  .preview { display:flex; flex-direction:column; min-height:0; }
+  .pbar { display:flex; gap:8px; align-items:center; padding:8px 16px; border-bottom:1px solid var(--line); background:#fbfbfc; font-size:13px; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
+  .seg span { padding:4px 10px; background:var(--card); }
+  .seg span.on { background:var(--accent-soft); color:var(--accent); font-weight:600; }
+  .pbar .note { color:var(--mute); margin-left:auto; }
+  .frame { flex:1; padding:16px; overflow:auto; }
+  .app { background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; box-shadow:0 1px 3px rgba(0,0,0,.05); }
+  .top { display:flex; gap:18px; padding:10px 16px; border-bottom:1px solid var(--line); align-items:center; }
+  .top b { margin-right:12px; }
+  .top span { color:var(--mute); }
+  .top span.on { color:var(--ink); font-weight:600; border-bottom:2px solid var(--accent); padding-bottom:2px; }
+  .new { outline:2px dashed var(--draft); outline-offset:3px; border-radius:4px; }
+  .page { padding:16px; display:grid; grid-template-columns:1fr 280px; gap:16px; }
+  .page h2 { margin:0 0 4px; font-size:18px; }
+  .page .sub { color:var(--mute); margin:0 0 14px; }
+  .board { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+  .colm { background:var(--bg); border-radius:8px; padding:8px; }
+  .colm h4 { margin:0 0 8px; font-size:12px; color:var(--mute); text-transform:uppercase; letter-spacing:.05em; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px; margin-bottom:8px; font-size:13px; }
+  .card small { color:var(--mute); display:block; }
+  .side { border:1px solid var(--line); border-radius:10px; padding:12px; }
+  .side h3 { margin:0 0 8px; font-size:14px; }
+  .side .row { display:flex; justify-content:space-between; padding:4px 0; font-size:13px; }
+  .side .row span:first-child { color:var(--mute); }
+  .selected { outline:2px solid var(--warn); outline-offset:2px; }
+</style>
+</head>
+<body>
+<div class="bar" data-name="top bar">
+  <span class="logo">Build</span>
+  <span class="biz">O'Connell Consulting · started from CRM</span>
+  <span class="pill" data-name="draft status">Draft · 4 changes</span>
+  <span class="sp"></span>
+  <button class="btn" data-name="history">History</button>
+  <button class="btn" data-name="changes">Changes <span class="n">4</span></button>
+  <button class="btn" data-name="back to app">Back to the app</button>
+  <button class="btn primary" data-name="publish">Publish</button>
+</div>
+<main>
+  <section class="chat" data-name="chat">
+    <div class="msgs">
+      <div class="me">I run a small software consultancy. I need Projects: each one belongs to a client organisation, has a budget, a status and a lead from my team.</div>
+      <div class="ai" data-name="model reply">
+        <div class="steps" data-name="what it did">
+          <div><span class="ok">✓</span> New record: <b>Project</b> (5 fields) <small>extension</small></div>
+          <div><span class="ok">✓</span> Linked Project → Organisation <small>relation</small></div>
+          <div><span class="ok">✓</span> Projects board by status <small>screen</small></div>
+          <div><span class="ok">✓</span> Added <b>Projects</b> to the top menu, after Sales <small>menu</small></div>
+          <div><span class="ok">✓</span> Checks passed <small>3 of 3</small></div>
+        </div>
+        Projects is in the preview, with three made-up projects on your copy so you can see the board. Statuses are Proposed, Active and Done. Want an "On hold" too?
+      </div>
+      <div class="me"><span class="chip" data-name="pointed-at element">📍 Budget, on the project panel</span><br>Show this against what we've invoiced so far.</div>
+      <div class="ai">
+        <div class="steps">
+          <div><span class="ok">✓</span> Budget panel: budget, invoiced, left <small>screen</small></div>
+          <div><span class="ok">…</span> Running checks</div>
+        </div>
+      </div>
+    </div>
+    <div class="compose" data-name="message box">
+      <div class="box">Describe what you want…</div>
+      <div class="tools">
+        <button class="btn" data-name="point at something">📍 Point at something</button>
+        <button class="btn" data-name="attach">Attach</button>
+        <span class="sp"></span>
+        <button class="btn primary">Send</button>
+      </div>
+    </div>
+  </section>
+  <section class="preview" data-name="preview">
+    <div class="pbar">
+      <span>Viewing as</span>
+      <span class="seg" data-name="role switch"><span class="on">Owner</span><span>Staff</span><span>Customer</span></span>
+      <span class="seg" data-name="device switch"><span class="on">Desktop</span><span>Phone</span></span>
+      <span class="note">Preview · a copy of your data, made 10 min ago · <u>Refresh</u></span>
+    </div>
+    <div class="frame">
+      <div class="app" data-name="the app in preview">
+        <div class="top"><b>O'Connell Consulting</b><span>Today</span><span>People</span><span>Sales</span><span class="on new" data-name="new menu entry">Projects</span><span>Settings</span></div>
+        <div class="page">
+          <div>
+            <h2>Projects</h2>
+            <p class="sub">By status · 3 projects</p>
+            <div class="board new" data-name="new projects board">
+              <div class="colm"><h4>Proposed</h4><div class="card">Website rebuild<small>Harbour Dental · $18,000</small></div></div>
+              <div class="colm"><h4>Active</h4><div class="card">Booking app<small>Fairy Meadow Physio · $42,000</small></div><div class="card">Data migration<small>Illawarra Freight · $9,500</small></div></div>
+              <div class="colm"><h4>Done</h4></div>
+            </div>
+          </div>
+          <div class="side" data-name="project panel">
+            <h3>Booking app</h3>
+            <div class="row"><span>Client</span><span>Fairy Meadow Physio</span></div>
+            <div class="row"><span>Lead</span><span>Tim</span></div>
+            <div class="row"><span>Status</span><span>Active</span></div>
+            <div class="row selected" data-name="budget row"><span>Budget</span><span>$42,000</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+</body>
+</html>

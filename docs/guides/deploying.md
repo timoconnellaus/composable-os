@@ -91,7 +91,8 @@ the steps are in [docs/deploying.md](../deploying.md), "A host of many clients")
   changes `COS_ADDITIONS`, `COS_CLIENT_NAME`, `API_ALLOWED_ORIGINS`, `NATIVE_REDIRECT_URIS` and
   `APPROVAL_EXPIRY_DAYS`, each checked, and `add --setting` takes only these and `COS_PRODUCT`; a
   running host serves the change within 10 seconds. A client's product changes only by `cos
-  client product set` (stage 81 step 5).
+  client product set <id> <product>`, which prints the client's packs, menu and name before and
+  after, and refuses when any would change (`--dry-run` first).
   `COS_ADDITIONS` only widens, with packs the release carries and those they require; the host installs
   a new pack at the client's next request. The approval floor, the identity provider and open
   sign-up are not changed this way.

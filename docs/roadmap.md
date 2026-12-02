@@ -226,11 +226,38 @@ requires a domain pack; a gym is general packs, plus Programs, plus gym wording
 | --- | --- | --- | --- |
 | 78 | General packs | The tiers and the dependency rule; the class type moved into Bookings so Bookings and Memberships install without Programs; later: identifiers, the tier checked, optional parts beyond automations, Courses without Programs, Offers' covered objects, per-client wording and neutral strings ([spec](stages/78-general-packs.md)) | steps 1 and 2 spec agreed (the owner's decisions of 2026-11-27); steps 3 to 12 proposed |
 
+## Stages 67 to 74: a second target, AWS
+
+The host on AWS (Node, Postgres, S3, a Lambda sandbox) beside Cloudflare, for products that cannot
+be put on Cloudflare: the first is a health product that must keep its data in Australia
+([ADR 1100](adr/1100-two-targets-cloudflare-and-aws.md)). The specs are proposals: each stage is
+built only after its own interview. The build starts after stage 66 lands.
+
+| # | Stage | Scope | Status |
+| --- | --- | --- | --- |
+| 67 | Postgres as a second database | A Postgres dialect beside D1 behind the same handle; a second set of migrations; the trigger rules ported with their codes; one SQL subset for dashboards; search; a schema per client; core's tests on both databases ([spec](stages/67-postgres.md)) | spec proposed (2026-11-26) |
+| 68 | The host on Node | The app and the runner as a Node server; queues, schedules and workflows stored in Postgres; files in S3; rate limits; what the small Durable Objects hold ([spec](stages/68-host-on-node.md)) | spec proposed (2026-11-26) |
+| 69 | The Lambda sandbox | Pack and extension code in a Lambda function with no network, one call per run, reaching the host only through host modules; a spike on its latency first ([spec](stages/69-lambda-sandbox.md)) | spec proposed (2026-11-26) |
+| 70 | Deploying to AWS | The release as a container image; an OpenTofu module anyone can use; `cos deploy` to AWS; the registry of clients on Postgres ([spec](stages/70-deploy-to-aws.md)) | spec proposed (2026-11-26) |
+| 71 | Models, search by meaning and mail on AWS | Bedrock behind the model roles; pgvector; SES; the options for video ([spec](stages/71-models-vectors-mail-on-aws.md)) | spec proposed (2026-11-26) |
+| 72 | The assistant on AWS | A thread's state in Postgres, live connections from the Node server, scheduled wake-ups, long jobs ([spec](stages/72-assistant-on-aws.md)) | spec proposed (2026-11-26) |
+| 73 | Connections on AWS | Gatekeepers off Durable Objects: mail, calendar, payments, text messages ([spec](stages/73-connections-on-aws.md)) | spec proposed (2026-11-26) |
+| 74 | Live screens | Screens several people watch at once update without a refresh, on both targets ([spec](stages/74-live-screens.md)) | spec proposed (2026-11-26) |
+
+### Dependencies
+
+- 67 needs stage 66. 68 needs 67. 69 needs 68. 70 needs 68 and 69.
+- 71 needs 68. 72 needs 68 and 71. 73 needs 68 and 69.
+- 74's Cloudflare half needs nothing here; its AWS half needs 68.
+
 ## Later, for the platform
 
 Named so they are not forgotten, not staged:
 
-- **Realtime:** live records shared between people.
+- **A client's own web app on AWS:** today it reaches the host through a Cloudflare binding; no
+  stage gives it an AWS home (stage 70's question 3).
+- **Realtime:** live records shared between people. Stage 74 gives named screens live updates;
+  editing one record together is still not staged.
 - **Ghetto's existing app data** (programmes, workouts, chat) onto the platform.
 - **Skills** for starting a client app, adding a pack, building a screen and migrating a system
   (the first two arrive with stage 24).
@@ -311,3 +338,14 @@ files with a product glossary ([ADR 1080](adr/1080-slices-object-roles-and-words
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
 | 86 | Slices, object roles and words in files | A `role` on every object and the check; slices in a product's definition, links across the top, one Today and one search across slices, set-up lists in each slice's settings; in place, sheet and expanded sheet as shared parts; message files per pack and product, the glossary and the inline-text lint; the Shop rebuilt first as the worked example, then the other slices ([ADR 1080](adr/1080-slices-object-roles-and-words-in-files.md); [spec](stages/86-slices-and-roles.md)) | spec agreed (owner, 2026-12-02) |
+
+## Stage 87: the builder
+
+A business's admins describe what they want in a chat and see it working on a copy of their own
+data; they start from a product or from nothing, configure anything standard, build their own
+records, tools and screens, and make it live with a Publish button, never editing what is standard
+([ADR 1090](adr/1090-the-builder.md)).
+
+| # | Stage | Scope | Status |
+| --- | --- | --- | --- |
+| 87 | The builder | A full-screen Build page every admin reaches from the frame: chat beside the real app running on the draft; one shared draft per business as a list of changes in plain words, each with Undo; a preview on a copy of the business's data (Owner, Staff, Customer; desktop or phone; sample rows only there; nothing sends); the business's own extensions, packs, menu and words, a product of its own when it changes the menu; Publish gated only by `cos ext check`, `cos ext test` and the screen lint, and History to go back; point at something; the full builder on a phone; a monthly model limit; invited businesses only ([ADR 1090](adr/1090-the-builder.md); [spec](stages/87-the-builder.md)) | spec agreed (owner, 2026-12-02) |

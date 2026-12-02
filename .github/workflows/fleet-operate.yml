@@ -60,6 +60,7 @@ on:
           - client-setting-list
           - client-setting-set
           - client-setting-unset
+          - client-product-set
           - fleet-install
           - fleet-upgrade
       dry_run:
@@ -67,7 +68,7 @@ on:
         type: boolean
         default: true
       confirm:
-        description: With dry_run off, for remove, export, verify, unverify, secret remove, first-admin, a setting, a live pause or resume, and take_over, the client's id (for an identity or approval setting, <client id>:<NAME>); for a live upgrade, the version; for install, the domain
+        description: With dry_run off, for remove, export, verify, unverify, secret remove, first-admin, a setting, a product set, a live pause or resume, and take_over, the client's id (for an identity or approval setting, <client id>:<NAME>); for a live upgrade, the version; for install, the domain
         default: ""
       client:
         description: The client's id (lowercase letters, digits, single hyphens)
@@ -98,10 +99,10 @@ on:
         default: as-installed
         options: [as-installed, default, workers-deepseek-flash]
       settings:
-        description: client add only, client settings as NAME=VALUE separated by spaces; COS_PACKS is required (COS_PACKS=ticketing; COS_PACKS= for base records only; never *)
+        description: client add only, client settings as NAME=VALUE separated by spaces; COS_PRODUCT is required (COS_PRODUCT=gym), COS_ADDITIONS=<pack,pack> for packs it adds
         default: ""
       label:
-        description: client add only, the client's own label (spaces allowed, e.g. Gym A)
+        description: client add only, the client's own name (COS_CLIENT_NAME; spaces allowed, e.g. Gym A)
         default: ""
       admin_token_sha256:
         description: client add and client-first-admin, the SHA-256 of the setup token from cos client first-admin-token, run on your own machine (64 hex; it opens nothing); the address is the environment secret CLIENT_<ID>_ADMIN_EMAIL
@@ -117,6 +118,9 @@ on:
         default: ""
       setting_value:
         description: client-setting-set only, its value (shown in full by the dry run)
+        default: ""
+      product:
+        description: client-product-set only, the product the client moves onto (gym, crm)
         default: ""
       secret_name:
         description: secret commands only, a given secret's name (its value is the environment secret CLIENT_<ID>_<NAME>)
@@ -163,6 +167,7 @@ jobs:
           OP_SECRET_NAME: ${{ inputs.secret_name }}
           OP_SETTING_NAME: ${{ inputs.setting_name }}
           OP_SETTING_VALUE: ${{ inputs.setting_value }}
+          OP_PRODUCT: ${{ inputs.product }}
           OP_LABEL: ${{ inputs.label }}
           OP_ADMIN_TOKEN_SHA256: ${{ inputs.admin_token_sha256 }}
           OP_TAKE_OVER: ${{ inputs.take_over }}
@@ -243,6 +248,7 @@ jobs:
           OP_SECRET_NAME: ${{ inputs.secret_name }}
           OP_SETTING_NAME: ${{ inputs.setting_name }}
           OP_SETTING_VALUE: ${{ inputs.setting_value }}
+          OP_PRODUCT: ${{ inputs.product }}
           OP_LABEL: ${{ inputs.label }}
           OP_ADMIN_TOKEN_SHA256: ${{ inputs.admin_token_sha256 }}
           OP_TAKE_OVER: ${{ inputs.take_over }}

@@ -68,6 +68,8 @@ const EMAIL_SHAPE = /^(?!-)[^\s@,;<>"'`$\\]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]
 /** Stream's ids (cos fleet install's own checks, fleet/stream.ts). */
 const HEX32 = /^[0-9a-f]{32}$/;
 const CUSTOMER_CODE = /^[a-z0-9]{4,64}$/;
+/** A product's id (`gym`, `crm`); cos checks it is one the release carries. */
+const PRODUCT = /^[a-z][a-z0-9]{0,39}$/;
 
 // Which settings are identity or approval policy is the registry's own mark (`policy` in
 // packages/db registry.ts OPERATOR_SETTINGS, `isPolicySetting`), given to `readInputs` with its
@@ -193,6 +195,14 @@ export const COMMANDS = Object.freeze({
     confirmWhat: "the client's id, or for an identity or approval setting <client id>:<NAME>",
     needs: "cos client setting",
   },
+  // A client moved onto a product (stage 81 step 5): the dry run prints its packs, menu and name
+  // before and after, and cos refuses when any differs; the real run is confirmed by its id.
+  "client-product-set": {
+    dry: "flag",
+    fields: ["client", "product"],
+    confirm: (i) => i.client,
+    needs: "cos client product",
+  },
 });
 
 /** A setting's confirm: `<client id>:<NAME>` for an identity or approval one, else the id. */
@@ -248,6 +258,7 @@ export function readInputs(
     secretName: words(env.OP_SECRET_NAME),
     settingName: words(env.OP_SETTING_NAME),
     settingValue: String(env.OP_SETTING_VALUE ?? ""),
+    product: words(env.OP_PRODUCT),
     tokenSha256: words(env.OP_ADMIN_TOKEN_SHA256),
     // From the environment secret CLIENT_<ID>_ADMIN_EMAIL (ADMIN_EMAIL here), only with a hash:
     // never an input. Absent in the job that checks inputs, which holds no secret.
@@ -293,6 +304,7 @@ export function readInputs(
   check("secretName", (v) => isSecretName(v), "secret_name (a given secret's name)");
   check("settingName", (v) => knownSettings.includes(v), "setting_name (a client setting's name)");
   check("settingValue", (v) => SETTING_ARGUMENT.test(v), "setting_value");
+  check("product", (v) => PRODUCT.test(v), "product (a product's id: gym, crm)");
   check("tokenSha256", (v) => SHA256.test(v), "admin_token_sha256 (64 lowercase hex characters)");
   check(
     "label",
@@ -506,6 +518,7 @@ export function plan(i) {
     "client-setting-list": () => ["client", "setting", "list", id],
     "client-setting-set": () => ["client", "setting", "set", id, i.settingName, i.settingValue],
     "client-setting-unset": () => ["client", "setting", "unset", id, i.settingName],
+    "client-product-set": () => ["client", "product", "set", id, i.product],
   }[i.command]();
   const argv = [...base, "--env", i.env, ...(i.takeOver ? ["--take-over"] : [])];
   if (c.dry === "read") return { argv, run: true, why: "changes nothing" };

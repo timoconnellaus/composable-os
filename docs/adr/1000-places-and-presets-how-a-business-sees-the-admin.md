@@ -145,3 +145,13 @@ go to Settings → Platform. Home becomes Today (ADR 0874's operations, which no
   decision 5 (wording is configuration) stands for what it covers outside the menu.
 - **The coach's two readings are decided**: the basics include the primary phone, and a coach
   reads and changes any client program as a shared template (ADRs 0436 and 1001 as amended).
+
+## Amendment, 2026-12-02 (ADR 1090, the builder)
+- **A business may lay out its own menu and words in the app, as a product of its own.** The
+  owner decided that a business builds its own product in the builder (stage 87): starting from a
+  product, it may change its menu and words, and its first such change makes it a product of its
+  own (ADR 1002's bespoke case, made self-serve). Decision 3's concern (drift and lost review) is
+  met the same way a repository meets it: the menu is a whole `Product` definition, checked by
+  `checkProduct` at every change and at Publish, kept as published versions with History, and
+  never edited row by row. A business that only adds still never changes its product's menu, and
+  the Build link is drawn by the frame, outside any menu.

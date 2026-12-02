@@ -6,6 +6,7 @@
 //   cos client setting unset <id> <NAME>
 //   cos client first-admin <id> --email <addr> --token-sha256 <hex>
 //   cos client first-admin-token --staff-hostname <host>       offline, on the owner's machine
+//   cos client product set <id> <product> [--dry-run]           a client moved onto a product
 //
 // A change is served within the registry's refresh (10 seconds). Widening `COS_ADDITIONS` needs
 // nothing more: the host installs a newly listed pack (its objects, its migrations, as
@@ -20,6 +21,7 @@ import { createHash, randomBytes } from "node:crypto";
 import {
   type ClientId,
   canonicalHostname,
+  clientPacks as clientPacksOf,
   FIRST_ADMIN_FRAGMENT,
   FIRST_ADMIN_LINK_HOURS,
   firstAdminEmail,
@@ -35,6 +37,7 @@ import {
 import {
   readClient,
   readClientSettings,
+  setClientProduct,
   setClientSetting,
   setFirstAdmin,
   staffHostnameOf,
@@ -42,6 +45,7 @@ import {
 import { productById } from "@composable-os/products";
 import type { Io } from "../io.ts";
 import {
+  additionsFrom,
   additionsProblems,
   confirmFor,
   type FleetContext,
@@ -212,6 +216,104 @@ export async function settingCommand(
       "  The host installs each newly listed pack (its objects and migrations) at the client's next staff or API request. Its routine email stays off until an admin turns it on.",
     );
   }
+  return 0;
+}
+
+/** What a client sees of its product, from its registry rows: what `product set` compares. */
+interface Seen {
+  packs: string[];
+  /** The product or preset its menu follows, or null: built from its packs' suggestions. */
+  menu: string | null;
+  name: string | null;
+}
+
+/** What the client sees now: its product's, or (before one) its own packs and preset rows. */
+function seenNow(own: Readonly<Record<string, string>>): Seen {
+  const name = own.COS_CLIENT_NAME ?? null;
+  if (own.COS_PRODUCT) {
+    return {
+      packs: clientPacksOf(own.COS_PRODUCT, own.COS_ADDITIONS) ?? [],
+      menu: own.COS_PRODUCT,
+      name,
+    };
+  }
+  return { packs: listOf(own.COS_PACKS ?? ""), menu: own.COS_PRESET ?? null, name };
+}
+
+const showPacks = (packs: readonly string[]) =>
+  packs.length ? [...packs].sort().join(", ") : "none";
+const showMenu = (menu: string | null) =>
+  menu === null ? "none (its packs' suggested places)" : `${menu}'s`;
+const showName = (name: string | null) => name ?? "the deployment's label";
+
+/**
+ * `cos client product set <id> <product>` (stage 81 step 5, ADR 1002): moves a client onto a
+ * product. Its additions are the packs it has that the product does not list. It prints the
+ * client's packs, menu and name before and after, and refuses when any differs: a product with a
+ * pack the client lacks, or a menu other than the one it follows. Without `--dry-run`, and once
+ * confirmed (the client's id, or `--yes`), it writes `COS_PRODUCT` and `COS_ADDITIONS` and removes
+ * `COS_PACKS` and `COS_PRESET` in one registry write (`setClientProduct`).
+ */
+export async function productCommand(
+  ctx: FleetContext,
+  verb: string | undefined,
+  raw: string | undefined,
+  product: string | undefined,
+): Promise<number> {
+  if (verb !== "set" || !product) {
+    throw new FleetError("cos client product set <id> <product> [--dry-run]");
+  }
+  const id = idOf(raw);
+  const named = operatorSettingProblem("COS_PRODUCT", product);
+  if (named) throw new FleetError(named);
+  if (!(await readClient(ctx.registry, id))) throw new FleetError(`No client ${id}`);
+  const own = await readClientSettings(ctx.registry, id);
+  const before = seenNow(own);
+  const moved = additionsFrom(before.packs.join(","), product);
+  if (!moved) throw new FleetError(`No product ${product}`);
+  const after: Seen = {
+    packs: clientPacksOf(product, moved.additions.join(",")) ?? [],
+    menu: product,
+    name: before.name,
+  };
+  ctx.io.out(`${id}, before → after:`);
+  ctx.io.out(`  packs: ${showPacks(before.packs)} → ${showPacks(after.packs)}`);
+  ctx.io.out(`  menu:  ${showMenu(before.menu)} → ${showMenu(after.menu)}`);
+  ctx.io.out(`  name:  ${showName(before.name)} → ${showName(after.name)}`);
+  ctx.io.out(
+    `  additions: ${moved.additions.length ? moved.additions.join(", ") : "none"} (packs it has that ${product} does not list)`,
+  );
+  const differs: string[] = [];
+  if (moved.lacking.length) {
+    differs.push(
+      `${product} lists ${moved.lacking.join(", ")}, which ${id} does not have: it would be installed`,
+    );
+  }
+  if (before.menu !== after.menu) {
+    differs.push(`its menu would be ${product}'s, not ${showMenu(before.menu)}`);
+  }
+  if (differs.length) {
+    throw new FleetError(
+      `${id} would change: ${differs.join("; ")}. Nothing was changed. A move changes nothing the client sees.`,
+    );
+  }
+  const already =
+    own.COS_PRODUCT === product &&
+    (own.COS_ADDITIONS ?? "") === moved.additions.join(",") &&
+    own.COS_PACKS === undefined &&
+    own.COS_PRESET === undefined;
+  if (already) {
+    ctx.io.out(`${id} already runs ${product}. Nothing was changed.`);
+    return 0;
+  }
+  const what = `give ${id} the product ${product}${moved.additions.length ? ` with ${moved.additions.join(", ")} added` : ""}, removing its own COS_PACKS and COS_PRESET rows`;
+  if (ctx.dryRun) {
+    ctx.io.out(`Nothing it sees changes. Would ${what}. Nothing was changed (--dry-run).`);
+    return 0;
+  }
+  await confirmFor(ctx, id, `This will ${what}`);
+  await setClientProduct(ctx.registry, id, product, moved.additions);
+  ctx.io.out(`${id} runs ${product}. ${REFRESH_NOTE}`);
   return 0;
 }
 

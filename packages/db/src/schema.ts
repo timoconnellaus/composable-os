@@ -1081,6 +1081,70 @@ export interface CoreWrongGuessTable {
   locked_until: string | null;
 }
 
+/** Files of a client's screen versions, by hash (migration 1490, ADR 0961): stored once each. */
+export interface CoreScreenBlobTable {
+  sha256: string;
+  size: number;
+  /** Where its bytes are in the files binding: `screens/<sha256>/<the version that stored it>`. */
+  object_key: string;
+  stored_at: string;
+  last_put_at: string;
+}
+
+/** A screen version, open while its files are put, then sealed and never changed (migration 1490). */
+export interface CoreScreenVersionTable {
+  id: string;
+  /** What it is the built output of: only `web` (a client's web app) for now. */
+  kind: "web";
+  state: "open" | "sealed";
+  created_at: string;
+  created_by: string;
+  expires_at: string | null;
+  sealed_at: string | null;
+  sealed_by: string | null;
+  /** The canonical manifest (`canonicalScreenVersionManifest`, `@composable-os/sdk`). */
+  manifest: string | null;
+  manifest_sha256: string | null;
+  entry: string | null;
+  contract: string | null;
+  build_tool: string | null;
+  file_count: number | null;
+  total_bytes: number | null;
+}
+
+/** A sealed screen version's files: exactly its manifest's (migration 1490). */
+export interface CoreScreenVersionFileTable {
+  version_id: string;
+  path: string;
+  sha256: string;
+  size: number;
+  /** Decided by the host from the path's extension, never taken from the upload. */
+  content_type: string;
+}
+
+/** The files an open screen version has been sent (migration 1490). */
+export interface CoreScreenVersionUploadTable {
+  version_id: string;
+  sha256: string;
+  size: number;
+  received_at: string;
+}
+
+/** A sealed screen version kept whatever its age: published, or published lately (migration 1490). */
+export interface CoreScreenVersionHoldTable {
+  version_id: string;
+  reason: string;
+  until: string | null;
+  created_at: string;
+}
+
+/** What one day added to a client's screen versions: begun, and bytes newly stored (migration 1490). */
+export interface CoreScreenDayTable {
+  day: string;
+  versions: Generated<number>;
+  bytes: Generated<number>;
+}
+
 export interface CoreIdempotencyClaimTable {
   scope: string;
   idempotency_key: string;
@@ -1227,6 +1291,25 @@ export interface CoreNoteKindTable {
   created_at: string;
   updated_by: Defaulted<string | null>;
   updated_at: string;
+}
+
+/**
+ * Migration 1233 (stage 56 step 3, ADR 0834): a photo or PDF attached to a note, kept privately
+ * in R2 at `key` (`files/<id>`). Unattached (`note_id` null) until its note is saved.
+ */
+export interface CoreRecordFileTable {
+  id: string;
+  note_id: Defaulted<string | null>;
+  key: string;
+  name: string;
+  type: "image/jpeg" | "image/png" | "image/webp" | "application/pdf";
+  bytes: number;
+  width: Defaulted<number | null>;
+  height: Defaulted<number | null>;
+  sha256: string;
+  uploaded_by: string;
+  created_at: string;
+  attached_at: Defaulted<string | null>;
 }
 
 /** Migration 1231 (stage 56, ADR 0831): a staff account that looks after a Person. */
@@ -4477,6 +4560,11 @@ export interface CoreAccountingSettingsTable {
   automatic_told_at: Defaulted<Timestamp | null>;
   updated_by: string;
   updated_at: Timestamp;
+  /** The last day the runner's daily pass built (migration 1332), in the organisation's zone. */
+  daily_date: Defaulted<string | null>;
+  /** What blocks every send now, so the admins are told once: the connection, or the currency. */
+  blocked: Defaulted<"connection" | "currency" | "lock" | null>;
+  blocked_at: Defaulted<Timestamp | null>;
 }
 
 export type AccountingMapKind =
@@ -4562,6 +4650,18 @@ export interface CoreAccountingPostTable {
   skip_reason: Defaulted<string | null>;
   created_at: Timestamp;
   updated_at: Timestamp;
+  /** JSON object: the call's other fields as built, the mapping's keys where refs go (1332). */
+  body: Defaulted<JsonText>;
+  /** JSON object: the exact call last sent, written as the entry is claimed (1332). */
+  request: Defaulted<JsonText | null>;
+  /** When the host knew the write was applied: never sent again, only looked up (1332). */
+  applied_at: Defaulted<Timestamp | null>;
+  /** Look-ups by reference that missed since it last became unknown (1332). */
+  lookups: Defaulted<number>;
+  /** How often its outcome was not known (1332). */
+  unknowns: Defaulted<number>;
+  /** The pending action it waits on in Approvals, when it went there instead (1332). */
+  pending_action_id: Defaulted<string | null>;
 }
 
 /** Migration 1330: each money event to the entry it went in, unique by source. */
@@ -4753,6 +4853,12 @@ export interface CoreDatabase {
   core_idempotency_key: CoreIdempotencyKeyTable;
   core_idempotency_claim: CoreIdempotencyClaimTable;
   core_wrong_guess: CoreWrongGuessTable;
+  core_screen_blob: CoreScreenBlobTable;
+  core_screen_version: CoreScreenVersionTable;
+  core_screen_version_file: CoreScreenVersionFileTable;
+  core_screen_version_upload: CoreScreenVersionUploadTable;
+  core_screen_version_hold: CoreScreenVersionHoldTable;
+  core_screen_day: CoreScreenDayTable;
   core_device_session: CoreDeviceSessionTable;
   core_user_invite: CoreUserInviteTable;
   core_native_handoff: CoreNativeHandoffTable;
@@ -4765,6 +4871,8 @@ export interface CoreDatabase {
   core_person_link: CorePersonLinkTable;
   core_person_carer: CorePersonCarerTable;
   core_note_kind: CoreNoteKindTable;
+  core_record_file: CoreRecordFileTable;
+  core_record_file_guard: { rule: string; ok: number };
   core_agreement_document: CoreAgreementDocumentTable;
   core_agreement_version: CoreAgreementVersionTable;
   core_agreement_point: CoreAgreementPointTable;
