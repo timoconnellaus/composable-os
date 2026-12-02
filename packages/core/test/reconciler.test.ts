@@ -10,6 +10,7 @@ import {
   invoke,
   invokeByName,
   refreshSchemaRegistry,
+  titleWithSuffix,
 } from "../src/index.ts";
 import { displayNameSql } from "../src/records/display-name.ts";
 import { orgReader } from "../src/visibility/index.ts";
@@ -465,5 +466,64 @@ describe("reconciler: titleDefault fills untitled records (ADR 0246, amended 202
     );
     await reconcile(manifest(id, { objects: { course, seat: after } }));
     expect(await titleOf(fromCourse)).toBe("Front row");
+  });
+
+  it("puts its suffix after the name as a word of its own, and remakes a title glued before", async () => {
+    // The Equipment pack's faults declare `suffix: "fault"`: a fault on the floor mats is
+    // "Floor mats fault", never "Floor matsfault", made on create and by the reconciler alike.
+    const id = extId("suffix");
+    const item = {
+      label: "Item",
+      plural: "Items",
+      titleField: "name",
+      fields: { name: { type: "text" as const, label: "Name", required: true } },
+    };
+    const fault = {
+      label: "Fault",
+      plural: "Faults",
+      titleField: "title",
+      titleDefault: { from: ["item"], suffix: "fault" },
+      fields: {
+        title: { type: "text" as const, label: "Title" },
+        item: { type: "relation" as const, label: "Item", to: `${id}.item` },
+      },
+    };
+    await reconcile(manifest(id, { objects: { item, fault } }));
+    const mats = await invoke(
+      "record.create",
+      { object: `${id}.item`, values: { name: "Floor mats" } },
+      context(admin),
+    );
+    const made = await invoke(
+      "record.create",
+      { object: `${id}.fault`, values: { item: mats.id } },
+      context(admin),
+    );
+    const titleOf = async (recordId: string) =>
+      (await invoke("record.get", { object: `${id}.fault`, id: recordId }, context(admin))).title;
+    expect(await titleOf(made.id)).toBe("Floor mats fault");
+    // A title the host glued before is made again on the next reconcile; one a person wrote, and
+    // one that only starts with the name, are kept.
+    const table = `x_${id}_fault`;
+    const glued = await invoke(
+      "record.create",
+      { object: `${id}.fault`, values: { item: mats.id } },
+      context(admin),
+    );
+    const written = await invoke(
+      "record.create",
+      { object: `${id}.fault`, values: { item: mats.id, title: "Floor mats torn" } },
+      context(admin),
+    );
+    await env.DB.prepare(`UPDATE ${table} SET title = 'Floor matsfault' WHERE id = ?`)
+      .bind(glued.id)
+      .run();
+    await reconcile(manifest(id, { objects: { item, fault } }));
+    expect(await titleOf(glued.id)).toBe("Floor mats fault");
+    expect(await titleOf(written.id)).toBe("Floor mats torn");
+    // A suffix written with its own space reads the same (the leads pack's " lead").
+    expect(titleWithSuffix("Ada Lovelace", " lead")).toBe("Ada Lovelace lead");
+    expect(titleWithSuffix("Floor mats", "fault")).toBe("Floor mats fault");
+    expect(titleWithSuffix("Floor mats", undefined)).toBe("Floor mats");
   });
 });

@@ -124,3 +124,31 @@ test("search finds every place, tab and settings page, each by the name it had b
     "true",
   );
 });
+
+test("every tab's page is titled with the tab's words, and says its name once", async ({
+  page,
+}) => {
+  test.setTimeout(240_000);
+  await open(page, "/");
+  const mine = await myPlaces(page);
+  for (const place of mine.places) {
+    for (const tab of place.tabs) {
+      const route = tab.parts[0]?.route ?? "/";
+      // A place of several tabs titles each page as its tab; a place of one as its menu item.
+      const title = place.tabs.length > 1 ? tab.label : place.label;
+      await page.goto(route);
+      await expect
+        .soft(page.getByRole("heading", { level: 1 }), `${place.label} › ${tab.label} (${route})`)
+        .toHaveText(title);
+      // Once what it loads has come (a screen's own headings come with its data), no second
+      // heading under the tab repeats the name.
+      await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+      await expect
+        .soft(
+          page.getByRole("heading", { level: 2, name: title, exact: true }),
+          `${route} says its name twice`,
+        )
+        .toHaveCount(0);
+    }
+  }
+});

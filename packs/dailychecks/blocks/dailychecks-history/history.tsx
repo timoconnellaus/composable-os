@@ -52,10 +52,9 @@ export function ChecklistHistory({
   const [open, setOpen] = useState<HistoryDay | null>(null);
   const data = answer.data;
   return (
-    <section className="grid gap-3" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`} className="text-lg font-semibold">
-        Checklist history
-      </h2>
+    // The page holding the screen names it ("Checklist history"): the section is named for
+    // assistive tech, with no heading that says the page's name again.
+    <section className="grid gap-3" aria-label="Checklist history">
       <div className="flex flex-wrap items-end gap-2">
         <Field className="gap-1 text-sm">
           <FieldLabel htmlFor={`${id}-to`}>Up to</FieldLabel>

@@ -72,3 +72,4 @@ export {
   type ViewSpec,
   type ViewType,
 } from "./views/spec.ts";
+export { splitRoute, tabTitle, type Where, whereIs } from "./where.ts";

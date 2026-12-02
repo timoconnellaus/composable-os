@@ -1200,6 +1200,15 @@ function assertPlaceValues(
   }
 }
 
+/**
+ * A default title: the name, then the suffix as a word of its own ("Floor mats fault", never
+ * "Floor matsfault"), however the declaration spaces it.
+ */
+export function titleWithSuffix(name: string, suffix: string | undefined): string {
+  const word = suffix?.trim();
+  return word ? `${name} ${word}` : name;
+}
+
 /** `titleDefault` (ADR 0246): a record left untitled is named after its first filled relation. */
 async function withDefaultTitle(
   ctx: HandlerContext,
@@ -1213,7 +1222,7 @@ async function withDefaultTitle(
   for (const name of titleDefault.from) {
     const to = object.fields.find((f) => f.name === name)?.options?.to;
     const title = await titleOf(ctx, to, values[name]);
-    if (title) return { ...values, [titleField]: `${title}${titleDefault.suffix ?? ""}` };
+    if (title) return { ...values, [titleField]: titleWithSuffix(title, titleDefault.suffix) };
   }
   return values;
 }
@@ -2346,6 +2355,11 @@ export const objectInfoSchema = z.object({
       acknowledged: z.boolean(),
     })
     .nullable(),
+  /**
+   * The field holding a form's answers, when the object keeps them (an intake submission, ADR
+   * 0720): its record page reads them question by question (`intake.answers`), not the field.
+   */
+  answersField: z.string().nullable(),
   timelineLinks: z.array(z.string()),
   /** The owner field assignment rules set (ADR 0246), when the object has one. */
   ownerField: z.string().nullable(),
@@ -2424,6 +2438,7 @@ export function objectInfo(object: ObjectDefinition): ObjectInfo {
           acknowledged: Boolean(object.publishable.acknowledge),
         }
       : null,
+    answersField: object.intake?.role === "submission" ? object.intake.answers : null,
     timelineLinks: [...(object.timelineLinks ?? [])],
     ownerField: object.ownerField ?? null,
     navigationOrder: object.place?.order ?? 100,

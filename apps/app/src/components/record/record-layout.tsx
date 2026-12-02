@@ -15,6 +15,7 @@ import { Link, type LinkProps } from "@tanstack/react-router";
 import { ChevronLeftIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { initials } from "#/lib/format";
+import { useLinkTitle } from "#/lib/places";
 import { pointAt } from "#/lib/point";
 import { useScrollMemory } from "#/lib/scroll-memory";
 
@@ -36,7 +37,7 @@ export interface RecordLayoutProps {
   avatarUrl?: string | null;
   /** Square avatar (organisations, extension records). */
   squareAvatar?: boolean;
-  /** The list this record belongs to, linked above the name. */
+  /** The list this record belongs to, linked above the name, in its tab's words if a tab opens it. */
   back?: { to: LinkProps["to"]; label: string; params?: LinkProps["params"] };
   /** Header actions (buttons, menus), right-aligned. */
   actions?: ReactNode;
@@ -74,6 +75,11 @@ export function RecordLayout({
   record,
 }: RecordLayoutProps) {
   const overview = tab === tabs[0]?.value;
+  const backLabel = useLinkTitle(
+    String(back?.to ?? ""),
+    back?.label ?? "",
+    back?.params as Record<string, unknown> | undefined,
+  );
   const pageRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLDivElement>(null);
   const sideRef = useRef<HTMLElement>(null);
@@ -116,7 +122,7 @@ export function RecordLayout({
               className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
             >
               <ChevronLeftIcon className="size-4" aria-hidden />
-              {back.label}
+              {backLabel}
             </Link>
           )}
           <div className="flex flex-wrap items-center gap-3">
@@ -204,8 +210,11 @@ export function RecordLayout({
         <aside
           ref={sideRef}
           aria-label="Record details"
+          // One column no wider than the panel (minmax(0,1fr), not the implicit auto track): a card
+          // whose content wants more room (a date box beside its button, a row of version actions)
+          // wraps or shrinks inside it, rather than widening the column past the window's edge.
           className={cn(
-            "min-w-0 gap-4 px-4 pt-4 sm:px-6 lg:grid lg:min-h-0 lg:content-start lg:overflow-y-auto lg:overscroll-contain lg:border-l lg:pb-6 lg:pl-4",
+            "min-w-0 grid-cols-[minmax(0,1fr)] gap-4 px-4 pt-4 sm:px-6 lg:grid lg:min-h-0 lg:content-start lg:overflow-y-auto lg:overscroll-contain lg:border-l lg:pb-6 lg:pl-4",
             overview ? "order-first grid lg:order-none" : "hidden lg:grid",
           )}
           data-testid="record-side"

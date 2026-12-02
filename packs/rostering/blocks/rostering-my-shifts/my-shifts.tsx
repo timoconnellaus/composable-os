@@ -20,7 +20,7 @@ import {
   shiftName,
   shiftTime,
 } from "@composable-os/pack-rostering/client";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { MyHours, type MyHoursHooks } from "./my-hours.tsx";
@@ -58,7 +58,6 @@ export function MyShifts({
   const withdraw = rostering.useWithdraw();
   const [refusal, setRefusal] = useState<{ id: string; refusal: RosterRefusal } | null>(null);
   const [said, setSaid] = useState<string | null>(null);
-  const headingId = useId();
   if (me.isPending) return <p aria-busy="true">Loading your shifts…</p>;
   if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   const zone = mine.data?.zone ?? me.data.zone;
@@ -83,10 +82,8 @@ export function MyShifts({
     byDate.set(date, [...(byDate.get(date) ?? []), s]);
   }
   return (
-    <section className="grid gap-4" aria-labelledby={headingId}>
-      <h2 id={headingId} className="text-lg font-medium">
-        My shifts
-      </h2>
+    // The page holding the screen names it ("My shifts"): no heading says its name again here.
+    <section className="grid gap-4" aria-label="My shifts">
       {calendar}
       <p className="text-sm text-muted-foreground">
         Offers close {me.data.cutoffMinutes} minutes before a shift starts.

@@ -54,8 +54,8 @@ export function ToRead({
   const confirmed = mine.data?.confirmed ?? [];
   return (
     <div className="grid max-w-3xl gap-6">
+      {/* The page holding the screen is named To read: no heading says it again here. */}
       <section aria-label="To read" className="grid gap-2">
-        <h2 className="text-lg font-semibold">To read</h2>
         {toRead.length ? (
           <ul className="grid gap-2">
             {toRead.map((p) => (

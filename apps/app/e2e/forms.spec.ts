@@ -135,6 +135,23 @@ test("a visitor fills in a public form on its own page", async ({ page, browser,
   expect(more).toEqual([]);
   expect(kept?.values).toMatchObject({ via: "page", certainty: "address", rating: 4 });
   await guest.context().close();
+
+  // Staff read the answer's page: each question in the form's words and order, answered in words,
+  // never a count of answers.
+  await page.goto(`/x/${SUBMISSION}/${(kept as unknown as { id: string }).id}`);
+  const card = page.getByTestId("answers-card");
+  const lines = card.locator("[data-answer]");
+  await expect(lines).toHaveText([
+    "Your nameRobin Visitor",
+    `Email${email}`,
+    "Best time to trainEvening",
+    "How keen are you?4 of 5",
+    "Have you trained before?Yes",
+    "Where did you train?A gym in town",
+    "Keep me updated by emailTicked",
+  ]);
+  await expect(card.getByRole("heading", { name: "About you" })).toBeVisible();
+  await expect(page.getByTestId("record-fields")).not.toContainText(/\d+ answers/);
 });
 
 test("a visitor fills in a form on the business's website (the form block)", async ({

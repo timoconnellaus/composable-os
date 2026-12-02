@@ -81,10 +81,9 @@ export function MyCalendar({ rostering }: { rostering: Hooks }) {
 
   const state: FeedState | undefined = feed.data;
   return (
-    <section className="grid gap-3" aria-labelledby={`${id}-h`}>
-      <h2 id={`${id}-h`} className="text-lg font-medium">
-        My calendar
-      </h2>
+    // The page holding the screen names it ("My calendar"): the section is named for assistive
+    // tech, with no heading that says the page's name again.
+    <section className="grid gap-3" aria-label="My calendar">
       <p className="text-sm text-muted-foreground">
         A private address your phone's calendar subscribes to: your own shifts, kept up to date.
         Anyone with the address sees your shifts, so do not share it. Calendar apps fetch it on

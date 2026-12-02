@@ -2,6 +2,7 @@
 //
 //   intake.open    a pack's tool: staff, customers, the public   a form taking answers, to draw
 //   intake.submit  a pack's tool: staff, customers, the public   the answers, kept by the host
+//   intake.answers staff                                         a submission's answers, in words
 //
 // Both are `toolOnly`: a pack's own tool calls them for its own forms (Forms' `x.forms.form` and
 // `x.forms.submit`), never a person, MCP or the assistant directly. Both are `hostInternal`
@@ -9,9 +10,17 @@
 // submission, the Person and a destination as its own change (ADR 0428's `recordHostChange`).
 // `intake.submit` is the only operation that lets the public create a record that is not a
 // purchase: opening it is a reviewed change (ADR 0402), and `open-operations.json` lists it.
-import { INTAKE_VIAS } from "@composable-os/sdk";
+import {
+  type Answers,
+  type AskingKind,
+  answerLines,
+  INTAKE_VIAS,
+  QUESTION_KINDS,
+  type Questions,
+} from "@composable-os/sdk";
 import { z } from "zod";
-import { ConflictError, NotFoundError } from "../errors.ts";
+import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
+import { getObject } from "../fields/index.ts";
 import { formIdBySlug, openForm } from "../intake/forms.ts";
 import { NO_INTAKE_RUNTIME } from "../intake/runtime.ts";
 import {
@@ -23,6 +32,7 @@ import {
   submitIntake,
 } from "../intake/submit.ts";
 import { defineOperation } from "../operation.ts";
+import { loadRecord } from "./record.ts";
 
 const objectName = z.string().min(1).max(81).describe("The form object, e.g. forms.form");
 const recordId = z.string().min(1).max(64);
@@ -184,4 +194,76 @@ export const intakeSubmit = defineOperation({
   },
 });
 
-export const intakeOperations = [intakeOpen, intakeSubmit] as const;
+const answerLineSchema = z.union([
+  z.object({ kind: z.literal("heading"), key: z.string(), text: z.string() }),
+  z.object({
+    kind: z.enum(
+      QUESTION_KINDS.filter((k) => k !== "heading" && k !== "paragraph") as [
+        AskingKind,
+        ...AskingKind[],
+      ],
+    ),
+    key: z.string(),
+    question: z.string(),
+    answer: z.string().nullable(),
+  }),
+]);
+
+export const intakeAnswers = defineOperation({
+  name: "intake.answers",
+  description:
+    "One submission's answers as a person reads them (an answer's record page, stage 29): each " +
+    "question the person was shown, in the order and the words of the version of the form they " +
+    "answered, with what they answered in words (choices by their words, a date as a day, yes or " +
+    "no; null when left blank), and the form's headings between them. For any object that keeps " +
+    "a form's answers (an intake `submission`, e.g. forms.submission). Read-only.",
+  input: z.object({
+    object: objectName.describe("The submission object, e.g. forms.submission"),
+    id: recordId,
+  }),
+  output: z.object({
+    /** The version of the form answered, or null when it is no longer kept. */
+    version: z.number().int().nullable(),
+    lines: z.array(answerLineSchema),
+  }),
+  permission: "records:read",
+  risk: "read",
+  mcp: { idempotent: true },
+  // What a person answered never reaches the audit row.
+  redactResult: ["lines"],
+  async handler(input, ctx) {
+    const object = getObject(input.object);
+    const spec = object?.intake?.role === "submission" ? object.intake : null;
+    if (!object || !spec) {
+      throw new ValidationError(`${input.object} keeps no answers to a form`, {
+        object: input.object,
+      });
+    }
+    // Read as the caller: a submission they may not open is not found.
+    const record = await loadRecord(ctx, object, input.id);
+    if (!record) throw new NotFoundError(input.object, input.id);
+    const formId = record.values[spec.form];
+    const version = record.values[spec.version];
+    const form = getObject(spec.formObject);
+    const questionsField = form?.intake?.role === "form" ? form.intake.questions : null;
+    if (typeof formId !== "string" || typeof version !== "number" || !form || !questionsField) {
+      return { version: null, lines: [] };
+    }
+    // The questions of the version answered, not the form's latest: a later version may have
+    // changed, reordered or removed them.
+    const row = await ctx.db
+      .selectFrom("core_publish_version")
+      .select(["content"])
+      .where("object_type", "=", form.name)
+      .where("record_id", "=", formId)
+      .where("version", "=", version)
+      .executeTakeFirst();
+    const content = row ? (JSON.parse(row.content) as Record<string, unknown>) : null;
+    const questions = content?.[questionsField] as Questions | undefined;
+    if (!questions || !Array.isArray(questions.items)) return { version, lines: [] };
+    const answers = record.values[spec.answers] as Answers | null | undefined;
+    return { version, lines: answerLines(questions, answers) };
+  },
+});
+
+export const intakeOperations = [intakeOpen, intakeSubmit, intakeAnswers] as const;

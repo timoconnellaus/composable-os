@@ -26,6 +26,7 @@
 // Its faults name the question's key and never the value, so they can go in an error or an audit
 // row. It never repairs a value: a client trims and converts before it sends.
 import { z } from "zod";
+import { formatDay } from "./display.ts";
 import {
   DOCUMENT_MAX_ISSUES,
   type DocumentIssue,
@@ -689,4 +690,70 @@ function checkAnswer(
       return { kind: item.kind, key, value };
     }
   }
+}
+
+// --- Reading the answers -------------------------------------------------------------------------
+
+/** The kinds of item that ask something. */
+export type AskingKind = Exclude<QuestionKind, "heading" | "paragraph">;
+
+/**
+ * One line of a submission as a person reads it: a heading of the form, or a question in its own
+ * words with what was answered, in words (`null`: shown and not answered).
+ */
+export type AnswerLine =
+  | { kind: "heading"; key: string; text: string }
+  | { kind: AskingKind; key: string; question: string; answer: string | null };
+
+/** What a stored answer reads as: choices by their words, a date as a day, yes or no. */
+function answerWords(item: QuestionItem, answer: Answer | undefined): string | null {
+  if (!answer) return item.kind === "consent" ? "Not ticked" : null;
+  switch (answer.kind) {
+    case "choice":
+      return answer.values.length ? answer.values.join(", ") : null;
+    case "yesNo":
+      return answer.value ? "Yes" : "No";
+    case "consent":
+      return answer.value ? "Ticked" : "Not ticked";
+    case "rating":
+      return `${answer.value} of ${item.kind === "rating" && item.scale === "ten" ? 10 : 5}`;
+    case "number":
+      return String(answer.value);
+    case "date":
+      return formatDay(answer.value) || answer.value;
+    default:
+      return answer.value.trim() ? answer.value : null;
+  }
+}
+
+/**
+ * A submission's answers read against the version of the form they answered (an answer's record
+ * page): every question shown to the person, in the form's order, in its own words, with the
+ * answer in words, and the form's headings between them. Paragraphs and the questions a `showIf`
+ * hid are left out; a question shown and left blank is said plainly (`answer: null`); an answer to
+ * no question of the version is left out.
+ */
+export function answerLines(
+  questions: Questions,
+  answers: Answers | null | undefined,
+): AnswerLine[] {
+  const given = new Map((answers?.answers ?? []).map((a) => [a.key, a]));
+  const input: Record<string, unknown> = {};
+  for (const a of given.values()) input[a.key] = a.kind === "choice" ? a.values : a.value;
+  const lines: AnswerLine[] = [];
+  for (const item of questions.items) {
+    if (item.kind === "paragraph") continue;
+    if (!isQuestionShown(item, questions, input)) continue;
+    if (item.kind === "heading") {
+      lines.push({ kind: "heading", key: item.key, text: item.text });
+      continue;
+    }
+    lines.push({
+      kind: item.kind,
+      key: item.key,
+      question: item.kind === "consent" ? item.words : item.label,
+      answer: answerWords(item, given.get(item.key)),
+    });
+  }
+  return lines;
 }

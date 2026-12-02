@@ -484,7 +484,8 @@ export interface ObjectSpec {
   requireOneOf?: readonly (readonly string[])[];
   /**
    * Names a record created without a title (ADR 0246): the title of the first of these relation
-   * fields that has a value, then `suffix` (a lead is "Ada Lovelace lead"). The title field can
+   * fields that has a value, then `suffix` as a word of its own (a lead is "Ada Lovelace lead",
+   * a fault "Floor mats fault": the host puts the space). The title field can
    * then be left blank in the create form.
    */
   titleDefault?: { from: readonly string[]; suffix?: string };
