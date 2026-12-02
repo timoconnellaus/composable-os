@@ -1,59 +1,81 @@
-// Today's checklists (ADR 0651): the checklists done on their own (opening, closing, cleaning) that
-// are due today and that the viewer may do, each with when it is due by and its steps. Anyone who
-// may do one ticks its steps (done, with a note where the step asks; not done, with why); whoever
-// ticks the last step finishes it, and a finished one never changes. Someone who manages checklists
-// sees every one and may tick for someone who may do it, saying why: kept, and shown, as ticked by
-// them for that person.
+// Today's checklists (ADR 0651; rebuilt in stage 86 step 2 as a day's-work screen): the
+// checklists done on their own (opening, closing, cleaning) that are due today and that the
+// viewer may do. Each says how far it has got and when it is due, then its steps as rows with a
+// tick: one tap ticks a step done, the same tap again clears it. "Not done" is the rare way, a
+// small button at the row's end that opens the one note box, under that row only, asking why. A
+// step that needs a note to be ticked done opens the same box when ticked. Whoever ticks a step
+// ticks it as themselves (the owner, 2026-12-02); whoever ticks the last step finishes it, and a
+// finished one never changes.
 //
-// The host decides everything here: what is due, who may do it (`mayDo`, `canTick`), who may tick
-// for whom, whether a step needs a note, when it is finished. This shows its answer and refusals.
+// The host decides everything here: what is due, who may do it (`canTick`), whether a step needs
+// a note, when it is finished. This shows its answer and its refusals.
 //
-// What someone writes on a step, why it was not done and why it was ticked for someone are
-// private: kept only in this screen's state, sent with `forgetAfter` (never in a URL, storage or a
-// query's key), cleared when the page is left, and read again when the browser brings it back.
+// What someone writes on a step and why it was not done are private: kept only in this screen's
+// state, sent with `forgetAfter` (never in a URL, storage or a query's key), cleared when the
+// page is left, and read again when the browser brings it back.
+//
+// Words from the pack's message file (U32), the product's glossary given by the admin.
+import { formatClock, type Glossary, translator } from "@composable-os/client";
 import {
   type DailyChecksHooks,
   type DayItem,
-  type DayRefusal,
   dayRefusal,
-  dayStateLabel,
-  finishedLabel,
   forgetAfter,
+  messages,
   stepsOf,
-  tickLabel,
-  timeIn,
 } from "@composable-os/pack-dailychecks/client";
-import { useId, useState } from "react";
+import { useId, useMemo, useState } from "react";
+import overrides from "../../messages/dailychecks.ts";
 import { Button } from "../ui-button/button.tsx";
+import { Card } from "../ui-card/card.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../ui-select/select.tsx";
+import { Tick } from "../ui-tick/tick.tsx";
+import { WorkFlag, WorkList, WorkRow } from "../ui-work-row/work-row.tsx";
 
-export type TodayHooks = Pick<DailyChecksHooks, "useToday" | "useDay" | "useTick" | "useDone">;
+export type TodayHooks = Pick<DailyChecksHooks, "useToday" | "useTick" | "useDone">;
 
-interface Draft {
-  note: string;
-  why: string;
-  /** Asking for why it was not done. */
-  notDone: boolean;
+type T = ReturnType<typeof translator<typeof messages>>;
+type Step = ReturnType<typeof stepsOf>[number];
+
+/** The one note box open in a checklist: on which step, and what it asks. */
+interface Box {
+  step: number;
+  /** `why`: why it was not done. `note`: the note a step needs to be ticked done. */
+  asks: "why" | "note";
+  text: string;
 }
-const EMPTY: Draft = { note: "", why: "", notDone: false };
+
+/** A refusal's words, by its kind, from the message file. */
+function refusalWords(t: T, error: unknown): { kind: string; words: string } {
+  const { kind } = dayRefusal(error);
+  const key = `refusal.${kind}`;
+  return {
+    kind,
+    words: key in messages ? t(key as keyof typeof messages) : t("refusal.other"),
+  };
+}
+
+/** A step's tick that stands: done or not done, never one that was cleared. */
+const standing = (step: Step) => (step.tick && step.tick.state !== "cleared" ? step.tick : null);
 
 export function TodaysChecklists({
   dailychecks,
-  locale = "en-AU",
+  glossary,
+  only,
 }: {
   dailychecks: TodayHooks;
-  locale?: string;
+  /** The product's terms, given by the admin. */
+  glossary?: Glossary;
+  /** One checklist (its template's id), drawn bare: for a sheet that already names it. */
+  only?: string;
 }) {
+  const t = useMemo(
+    () => translator(messages, { ...(glossary ? { glossary } : {}), overrides }),
+    [glossary],
+  );
   const answer = dailychecks.useToday();
   const [hidden, setHidden] = useState(false);
   const [epoch, setEpoch] = useState(0);
@@ -65,95 +87,101 @@ export function TodaysChecklists({
     () => void Promise.resolve(answer.refetch?.()).then(() => setHidden(false)),
   );
   const data = hidden ? undefined : answer.data;
+  const items = data ? (only ? data.items.filter((i) => i.template.id === only) : data.items) : [];
+  const refused = answer.error ? refusalWords(t, answer.error) : null;
   return (
-    <section className="grid gap-3" aria-label="Today's checklists">
-      <h2 className="text-lg font-semibold">Today's checklists</h2>
-      {answer.isPending || hidden ? <p aria-busy="true">Loading today's checklists…</p> : null}
-      {answer.error ? (
-        <FieldError data-refusal={dayRefusal(answer.error).kind}>
-          {dayRefusal(answer.error).message}
-        </FieldError>
+    <section className="grid gap-4" aria-label={t("today.label")}>
+      {answer.isPending || hidden ? (
+        <p aria-busy="true" className="text-sm text-muted-foreground">
+          {t("today.loading")}
+        </p>
       ) : null}
-      {data && !data.items.length ? (
-        <EmptyState data-empty="today" title="Nothing is due for you today." />
-      ) : null}
-      {data?.items.map((item) => (
-        <DayChecklist
-          key={`${item.template.id}:${epoch}`}
-          hooks={dailychecks}
-          item={item}
-          zone={data.zone}
-          you={data.you}
-          youManage={data.youManage}
-          locale={locale}
-          refetch={() => answer.refetch?.()}
+      {refused ? <FieldError data-refusal={refused.kind}>{refused.words}</FieldError> : null}
+      {data && !items.length ? (
+        <EmptyState
+          data-empty="today"
+          title={only ? t("today.gone.title") : t("today.empty.title")}
+          description={only ? t("today.gone.help") : t("today.empty.help")}
         />
-      ))}
+      ) : null}
+      {data
+        ? items.map((item) => (
+            <DayChecklist
+              key={`${item.template.id}:${epoch}`}
+              t={t}
+              hooks={dailychecks}
+              item={item}
+              zone={data.zone}
+              you={data.you}
+              youManage={data.youManage}
+              bare={Boolean(only)}
+              refetch={() => answer.refetch?.()}
+            />
+          ))
+        : null}
     </section>
   );
 }
 
 function DayChecklist({
+  t,
   hooks,
   item,
   zone,
   you,
   youManage,
-  locale,
+  bare,
   refetch,
 }: {
+  t: T;
   hooks: TodayHooks;
   item: DayItem;
   zone: string;
   you: string;
   youManage: boolean;
-  locale: string;
+  bare: boolean;
   refetch: () => unknown;
 }) {
   const id = useId();
   const tick = hooks.useTick();
   const done = hooks.useDone();
-  // Someone who manages checklists ticks for someone who may do it: whom, from the host.
-  const detail = hooks.useDay(
-    youManage && item.canTick ? { template: item.template.id, date: item.date } : null,
-  );
-  const [forWhom, setForWhom] = useState<string>(item.mayDo ? you : "");
-  const [forWhy, setForWhy] = useState("");
-  const [drafts, setDrafts] = useState<Record<number, Draft>>({});
-  const [refusal, setRefusal] = useState<{ step: number | null; refusal: DayRefusal } | null>(null);
+  const [box, setBox] = useState<Box | null>(null);
+  const [saving, setSaving] = useState<number | null>(null);
+  const [refusal, setRefusal] = useState<{
+    step: number | null;
+    kind: string;
+    words: string;
+  } | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const busy = tick.isPending || done.isPending;
   const steps = stepsOf(item);
-  const draftOf = (p: number) => drafts[p] ?? EMPTY;
-  const setDraft = (p: number, patch: Partial<Draft>) =>
-    setDrafts((d) => ({ ...d, [p]: { ...(d[p] ?? EMPTY), ...patch } }));
-  const forOther = forWhom !== "" && forWhom !== you;
-  const forInput = forOther
-    ? { for: forWhom, ...(forWhy.trim() ? { forWhy: forWhy.trim() } : {}) }
-    : {};
-  // Someone else's tick is changed only by whoever manages checklists (the host refuses it).
-  const mayChange = (step: { tick: { by: string } | null }) =>
-    !step.tick || step.tick.by === you || youManage;
-  const requiredLeft = steps.some((s) => s.required && !s.tick);
-  const anyLeft = steps.some((s) => !s.tick);
   const name = item.template.name;
+  const ticked = steps.filter((s) => standing(s)?.done).length;
+  // Someone else's tick is changed only by whoever manages checklists (the host refuses it).
+  const mayChange = (step: Step) => {
+    const now = standing(step);
+    return item.canTick && (!now || now.by === you || youManage);
+  };
+  const requiredLeft = steps.some((s) => s.required && !standing(s));
+  const anyLeft = steps.some((s) => !standing(s));
 
-  async function act(step: number | null, what: () => Promise<unknown>, words: string) {
+  async function act(step: number | null, what: () => Promise<unknown>, words: string | null) {
     setRefusal(null);
     setSaid(null);
+    setSaving(step);
     try {
       await what();
       setSaid(words);
-      if (step !== null) setDrafts((d) => ({ ...d, [step]: EMPTY }));
+      setBox(null);
     } catch (error) {
-      setRefusal({ step, refusal: dayRefusal(error) });
+      setRefusal({ step, ...refusalWords(t, error) });
     }
+    setSaving(null);
     await refetch();
   }
 
-  function tickStep(position: number, state: "done" | "not_done" | "clear") {
-    const d = draftOf(position);
-    return act(
+  const send = (position: number, state: "done" | "not_done" | "clear", words = "") =>
+    act(
       position,
       () =>
         forgetAfter(tick, {
@@ -161,218 +189,259 @@ function DayChecklist({
           date: item.date,
           step: position,
           state,
-          ...(state === "done" && d.note.trim() ? { note: d.note.trim() } : {}),
-          ...(state === "not_done" && d.why.trim() ? { why: d.why.trim() } : {}),
-          ...forInput,
+          ...(state === "done" && words.trim() ? { note: words.trim() } : {}),
+          ...(state === "not_done" && words.trim() ? { why: words.trim() } : {}),
         }),
-      state === "clear" ? "Tick cleared." : "Ticked.",
+      null,
     );
-  }
 
-  const finished = finishedLabel(item, locale, zone);
-  return (
-    <article
-      className="grid gap-2 rounded-md border p-3 text-sm"
-      aria-labelledby={`${id}-name`}
-      data-day-checklist={item.template.id}
-      data-state={item.state}
-    >
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <h3 id={`${id}-name`} className="font-medium">
-          {name}
-          <span className="ml-2 rounded border px-1 text-xs" data-checklist-state={item.state}>
-            {dayStateLabel(item.state)}
-          </span>
-          {item.late ? (
-            <span className="ml-2 rounded border px-1 text-xs" data-late="true">
-              {item.state === "done" ? "Done late" : "Past due"}
-            </span>
-          ) : null}
-        </h3>
-        {item.dueAt ? (
-          <p className="text-muted-foreground">Due by {timeIn(item.dueAt, zone, locale)}</p>
+  const run = item.run;
+  const finished =
+    run?.state === "done" && run.closedAt
+      ? t(item.late ? "today.finishedLate" : "today.finished", {
+          time: formatClock(run.closedAt, zone),
+          name: run.closedByName ?? "",
+        })
+      : null;
+  const count = t("today.count", { done: ticked, total: steps.length });
+  const due = item.dueAt ? t("today.due", { time: formatClock(item.dueAt, zone) }) : null;
+
+  const body = (
+    <>
+      <header className="grid gap-0.5 px-4 pt-3 pb-2">
+        {bare ? null : (
+          <h3 id={`${id}-name`} className="font-semibold">
+            {name}
+          </h3>
+        )}
+        <p className="text-sm text-muted-foreground" data-checklist-state={item.state}>
+          {finished ? (
+            <span data-finished="true">{finished}</span>
+          ) : item.state === "missed" ? (
+            <WorkFlag>{t("today.missed")}</WorkFlag>
+          ) : (
+            <>
+              {[count, due].filter(Boolean).join(" · ")}
+              {item.late ? (
+                <>
+                  {" · "}
+                  <WorkFlag data-late="true">{t("today.pastDue")}</WorkFlag>
+                </>
+              ) : null}
+            </>
+          )}
+        </p>
+        {run?.closedWhy ? (
+          <p className="text-xs text-muted-foreground">
+            {t("today.closedWhy", { why: run.closedWhy })}
+          </p>
         ) : null}
       </header>
-      {item.template.purpose ? (
-        <p className="text-muted-foreground">{item.template.purpose}</p>
-      ) : null}
-      {finished ? <p data-finished="true">{finished}</p> : null}
-      {item.run?.closedWhy ? <p className="text-xs">Why: {item.run.closedWhy}</p> : null}
-      {item.canTick && youManage ? (
-        <div className="grid gap-1 rounded-md border p-2">
-          <Field className="gap-1">
-            <FieldLabel htmlFor={`${id}-for`}>Ticking as</FieldLabel>
-            <Select value={forWhom} onValueChange={setForWhom}>
-              <SelectTrigger id={`${id}-for`}>
-                <SelectValue placeholder="Choose someone" />
-              </SelectTrigger>
-              <SelectContent>
-                {item.mayDo ? <SelectItem value={you}>Myself</SelectItem> : null}
-                {(detail.data?.doers ?? [])
-                  .filter((d) => d.id !== you)
-                  .map((d) => (
-                    <SelectItem key={d.id} value={d.id}>
-                      For {d.name}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          {forOther ? (
-            <Field className="gap-1">
-              <FieldLabel htmlFor={`${id}-forwhy`}>Why you are ticking it for them</FieldLabel>
-              <Input
-                id={`${id}-forwhy`}
-                value={forWhy}
-                maxLength={500}
-                autoComplete="off"
-                onChange={(e) => setForWhy(e.target.value)}
-              />
-            </Field>
-          ) : null}
-        </div>
-      ) : null}
-      <ol className="grid gap-2" aria-label={`Steps of ${name}`}>
+      <WorkList aria-label={t("today.steps", { name })} className="border-t">
         {steps.map((step) => {
-          const d = draftOf(step.position);
-          const editable = item.canTick && mayChange(step);
+          const now = standing(step);
+          const editable = mayChange(step);
+          const open = box?.step === step.position ? box : null;
+          const detail: React.ReactNode[] = [];
+          if (step.missed) detail.push(<WorkFlag key="missed">{t("step.missed")}</WorkFlag>);
+          if (now && !now.done) {
+            detail.push(
+              <WorkFlag key="not">
+                {now.why ? t("step.notDoneWhy", { why: now.why }) : t("step.notDone")}
+              </WorkFlag>,
+            );
+          }
+          if (now) {
+            detail.push(t("step.by", { name: now.byName ?? "", time: formatClock(now.at, zone) }));
+            if (now.note) detail.push(t("step.note", { note: now.note }));
+            else if (now.withheld) detail.push(t("step.withheld"));
+          } else if (!step.required && !step.missed) detail.push(t("step.optional"));
+          const rowRefusal = refusal?.step === step.position ? refusal : null;
           return (
-            <li
-              key={step.position}
-              className="grid gap-1 rounded-md border p-2"
-              data-step={step.position}
-              data-ticked={step.tick ? (step.tick.done ? "done" : "not_done") : undefined}
-              data-missed={step.missed ? "true" : undefined}
-            >
-              <p>
-                <span className="font-medium">{step.text}</span>
-                <span className="ml-2 text-xs text-muted-foreground">
-                  {step.required ? "Required" : "Optional"}
-                  {step.asksNote ? " · asks for a note" : ""}
-                </span>
-              </p>
-              {step.tick ? (
-                <p className="text-xs" data-tick-label="true">
-                  {tickLabel(step.tick)} · {timeIn(step.tick.at, zone, locale)}
-                  {step.tick.why ? ` · Why: ${step.tick.why}` : ""}
-                  {step.tick.onBehalfWhy ? ` · For them because: ${step.tick.onBehalfWhy}` : ""}
-                </p>
-              ) : null}
-              {step.tick?.note ? <p className="text-xs">Note: {step.tick.note}</p> : null}
-              {step.tick?.withheld ? (
-                <p className="text-xs text-muted-foreground">
-                  What they wrote is theirs and whoever manages checklists' to read.
-                </p>
-              ) : null}
-              {step.missed ? <p className="text-xs font-semibold">Missed</p> : null}
-              {editable ? (
-                <div className="grid gap-1">
-                  <FieldLabel className="grid gap-1" htmlFor={`${id}-note-${step.position}`}>
-                    <span className="text-xs">
-                      {step.asksNote ? "Note (needed to tick it done)" : "Note (optional)"}
+            <StepRows key={step.position}>
+              <WorkRow
+                data-step={step.position}
+                data-ticked={now ? (now.done ? "done" : "not_done") : undefined}
+                data-missed={step.missed ? "true" : undefined}
+                title={step.text}
+                wrap
+                quiet={Boolean(now?.done)}
+                detail={
+                  detail.length ? (
+                    <span data-tick-label={now ? "true" : undefined}>
+                      {detail.map((part, index) => (
+                        // The parts of one line, never reordered.
+                        // biome-ignore lint/suspicious/noArrayIndexKey: see above
+                        <span key={index}>
+                          {index > 0 ? " · " : null}
+                          {part}
+                        </span>
+                      ))}
                     </span>
-                    <Input
-                      id={`${id}-note-${step.position}`}
-                      value={d.note}
-                      maxLength={1000}
-                      autoComplete="off"
-                      aria-label={`Note on ${step.text}`}
-                      onChange={(e) => setDraft(step.position, { note: e.target.value })}
-                    />
-                  </FieldLabel>
-                  {d.notDone ? (
-                    <FieldLabel className="grid gap-1" htmlFor={`${id}-why-${step.position}`}>
-                      <span className="text-xs">Why it was not done</span>
-                      <Input
-                        id={`${id}-why-${step.position}`}
-                        value={d.why}
-                        maxLength={500}
-                        autoComplete="off"
-                        aria-label={`Why ${step.text} was not done`}
-                        onChange={(e) => setDraft(step.position, { why: e.target.value })}
-                      />
-                    </FieldLabel>
+                  ) : undefined
+                }
+                control={
+                  <Tick
+                    checked={Boolean(now?.done)}
+                    label={
+                      now?.done
+                        ? t("step.untick", { step: step.text })
+                        : t("step.tick", { step: step.text })
+                    }
+                    disabled={!editable || busy}
+                    busy={saving === step.position}
+                    onCheckedChange={(checked) => {
+                      if (!checked) void send(step.position, "clear");
+                      else if (step.asksNote) {
+                        setRefusal(null);
+                        setBox({ step: step.position, asks: "note", text: "" });
+                      } else void send(step.position, "done");
+                    }}
+                  />
+                }
+                action={
+                  !editable || now?.done || open ? undefined : now ? (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="text-muted-foreground max-sm:h-11"
+                      disabled={busy}
+                      aria-label={t("step.untick", { step: step.text })}
+                      onClick={() => void send(step.position, "clear")}
+                    >
+                      {t("step.clear")}
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="text-muted-foreground max-sm:h-11"
+                      disabled={busy}
+                      aria-label={t("step.markNotDoneLabel", { step: step.text })}
+                      onClick={() => {
+                        setRefusal(null);
+                        setBox({ step: step.position, asks: "why", text: "" });
+                      }}
+                    >
+                      {t("step.markNotDone")}
+                    </Button>
+                  )
+                }
+              />
+              {open || rowRefusal ? (
+                <li className="grid gap-2 px-4 pt-1 pb-3 sm:pl-16" data-step-box={step.position}>
+                  {open ? (
+                    <form
+                      className="grid gap-2"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        void send(open.step, open.asks === "why" ? "not_done" : "done", open.text);
+                      }}
+                    >
+                      <Field className="gap-1">
+                        <FieldLabel htmlFor={`${id}-box`}>
+                          {open.asks === "why" ? t("step.why.label") : t("step.note.label")}
+                        </FieldLabel>
+                        <Input
+                          id={`${id}-box`}
+                          value={open.text}
+                          maxLength={open.asks === "why" ? 500 : 1000}
+                          autoComplete="off"
+                          autoFocus
+                          className="max-sm:h-11"
+                          onChange={(e) => setBox({ ...open, text: e.target.value })}
+                        />
+                      </Field>
+                      <div className="flex gap-2">
+                        <Button
+                          type="submit"
+                          size="sm"
+                          className="max-sm:h-11"
+                          disabled={busy || !open.text.trim()}
+                          aria-busy={busy}
+                          aria-label={
+                            open.asks === "why"
+                              ? t("step.saveLabel", { step: step.text })
+                              : t("step.saveNoteLabel", { step: step.text })
+                          }
+                        >
+                          {t("step.save")}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="max-sm:h-11"
+                          onClick={() => setBox(null)}
+                        >
+                          {t("step.cancel")}
+                        </Button>
+                      </div>
+                    </form>
                   ) : null}
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      disabled={busy}
-                      aria-busy={busy}
-                      aria-label={`Tick ${step.text} done`}
-                      onClick={() => tickStep(step.position, "done")}
-                    >
-                      Done
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={busy}
-                      aria-label={
-                        d.notDone ? `Save ${step.text} as not done` : `Mark ${step.text} not done`
-                      }
-                      onClick={() =>
-                        d.notDone
-                          ? tickStep(step.position, "not_done")
-                          : setDraft(step.position, { notDone: true })
-                      }
-                    >
-                      {d.notDone ? "Save not done" : "Not done"}
-                    </Button>
-                    {step.tick ? (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={busy}
-                        aria-label={`Clear the tick of ${step.text}`}
-                        onClick={() => tickStep(step.position, "clear")}
-                      >
-                        Clear
-                      </Button>
-                    ) : null}
-                  </div>
-                </div>
+                  {rowRefusal ? (
+                    <FieldError data-refusal={rowRefusal.kind}>{rowRefusal.words}</FieldError>
+                  ) : null}
+                </li>
               ) : null}
-              {refusal?.step === step.position ? <Refusal refusal={refusal.refusal} /> : null}
-            </li>
+            </StepRows>
           );
         })}
-      </ol>
+      </WorkList>
       {item.canTick && !requiredLeft && anyLeft ? (
-        <Button
-          type="button"
-          disabled={busy}
-          aria-busy={busy}
-          aria-label={`Finish ${name} with the optional steps left`}
-          onClick={() =>
-            act(
-              null,
-              () => forgetAfter(done, { template: item.template.id, date: item.date, ...forInput }),
-              "Finished. It does not change now.",
-            )
-          }
-        >
-          Finish
-        </Button>
-      ) : null}
-      {item.canTick ? (
-        <p className="text-xs text-muted-foreground">
-          Ticking the last step finishes it. Not finished by the end of the day, it is missed.
-        </p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t px-4 py-3">
+          <Button
+            type="button"
+            variant="outline"
+            className="max-sm:h-11"
+            disabled={busy}
+            aria-busy={busy}
+            aria-label={t("today.finishLabel", { name })}
+            onClick={() =>
+              act(
+                null,
+                () => forgetAfter(done, { template: item.template.id, date: item.date }),
+                t("today.said.finished"),
+              )
+            }
+          >
+            {t("today.finish")}
+          </Button>
+          <p className="text-xs text-muted-foreground">{t("today.finishHelp")}</p>
+        </div>
       ) : null}
       {said ? (
-        <p role="status" className="text-xs">
+        <p role="status" className="px-4 pb-3 text-xs text-muted-foreground">
           {said}
         </p>
       ) : null}
-      {refusal && refusal.step === null ? <Refusal refusal={refusal.refusal} /> : null}
+      {refusal && refusal.step === null ? (
+        <FieldError className="px-4 pb-3" data-refusal={refusal.kind}>
+          {refusal.words}
+        </FieldError>
+      ) : null}
+    </>
+  );
+  const shared = {
+    "data-day-checklist": item.template.id,
+    "data-state": item.state,
+  };
+  return bare ? (
+    <article aria-label={name} className="-mx-4 grid" {...shared}>
+      {body}
     </article>
+  ) : (
+    <Card className="gap-0 py-0">
+      <article aria-labelledby={`${id}-name`} className="grid" {...shared}>
+        {body}
+      </article>
+    </Card>
   );
 }
 
-function Refusal({ refusal }: { refusal: DayRefusal }) {
-  return (
-    <FieldError className="text-xs" data-refusal={refusal.kind}>
-      {refusal.message}
-    </FieldError>
-  );
+/** A step's row and, under it, its note box: two items of the one list. */
+function StepRows({ children }: { children: React.ReactNode }) {
+  return <>{children}</>;
 }

@@ -97,14 +97,17 @@ test("the owner sets a checklist's days, a member ticks today's off, and the own
     const card = member.locator(`[data-day-checklist="${id}"]`);
     await expect(card).toContainText(name);
     await expect(card).toHaveAttribute("data-state", "not_started");
-    await card.getByRole("button", { name: "Tick Unlock the doors done" }).click();
+    // No note box shows until "Not done" asks why.
+    await expect(card.getByRole("textbox")).toHaveCount(0);
+    await card.getByRole("checkbox", { name: "Tick Unlock the doors done" }).click();
     await expect(card.locator('[data-step="0"]')).toHaveAttribute("data-ticked", "done");
-    await expect(card.locator('[data-step="0"]')).toContainText(`Ticked by ${who}`);
+    await expect(card.locator('[data-step="0"]')).toContainText(who);
+    await expect(card).toContainText("1 of 2 done");
     // The last tick finishes it: final.
-    await card.getByRole("button", { name: "Tick Lights on done" }).click();
+    await card.getByRole("checkbox", { name: "Tick Lights on done" }).click();
     await expect(card).toHaveAttribute("data-state", "done");
-    await expect(card.locator('[data-finished="true"]')).toContainText(`Done by ${who}`);
-    await expect(card.getByRole("button", { name: /Tick .* done/ })).toHaveCount(0);
+    await expect(card.locator('[data-finished="true"]')).toContainText(`by ${who}`);
+    await expect(card.getByRole("checkbox").first()).toBeDisabled();
     await expectNoHorizontalScroll(member);
     // How every day went is not a member's: no Checklist history, and its address is not found.
     await openPlace(member, "team");
