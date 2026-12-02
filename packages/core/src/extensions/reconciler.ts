@@ -21,6 +21,7 @@ import {
   isRestrictedField,
   type ObjectManifest,
 } from "@composable-os/sdk";
+import { formatDayTime } from "@composable-os/sdk/display";
 import { CompiledQuery, type Kysely, sql } from "kysely";
 import { dropAllowanceStatements, termsSyncStatements } from "../allowance/index.ts";
 import { releaseAllClaimsStatements } from "../capacity/claimants.ts";
@@ -1745,7 +1746,7 @@ function allowanceBackfill(
   return statements;
 }
 
-/** A shift as a reconcile message names it: its title and its start (UTC). */
+/** A shift as a reconcile message names it: its title and its start, in the business's time. */
 async function shiftLabel(
   db: Kysely<CoreDatabase>,
   objectName: string,
@@ -1765,8 +1766,14 @@ async function shiftLabel(
       .executeTakeFirst()) as { title?: unknown } | undefined;
     title = typeof row?.title === "string" && row.title ? row.title : null;
   }
-  const when = new Date(starts * 1000).toISOString().slice(0, 16).replace("T", " ");
-  return `${title ?? object?.label ?? "a shift"} (${when} UTC)`;
+  // In the business's time, as every screen says a time: never a zone.
+  const { timezone } = await loadGeneralSettings(db);
+  const when = formatDayTime(new Date(starts * 1000), {
+    zone: timezone,
+    weekday: "short",
+    year: false,
+  });
+  return `${title ?? object?.label ?? "a shift"} (${when})`;
 }
 
 /**

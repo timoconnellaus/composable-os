@@ -140,8 +140,8 @@ export default defineExtension({
           options: SOLD_OBJECTS,
           description: "What it takes money off. Empty: everything but postage.",
         },
-        from: { type: "date", label: "From", description: "From the start of this day (UTC)." },
-        until: { type: "date", label: "Until", description: "To the end of this day (UTC)." },
+        from: { type: "date", label: "From", description: "From the start of this day." },
+        until: { type: "date", label: "Until", description: "To the end of this day." },
         totalUses: {
           type: "number",
           label: "Uses in total",
