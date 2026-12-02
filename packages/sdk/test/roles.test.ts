@@ -160,8 +160,8 @@ describe("object roles (ADR 1080, spec 86 Part A)", () => {
     expect(result.warnings).toEqual([]);
   });
 
-  it("names the five roles, and reads an object without one as set-up", () => {
-    expect(OBJECT_ROLES).toEqual(["sold", "work", "library", "setup", "log"]);
+  it("names the six roles, and reads an object without one as set-up", () => {
+    expect(OBJECT_ROLES).toEqual(["sold", "scheduled", "work", "library", "setup", "log"]);
     expect(objectRole({})).toBe("setup");
     expect(objectRole({ role: "log" })).toBe("log");
     expect(SOLD_WAITING_FOR_EDITOR).toContain("shop.item");
@@ -193,7 +193,7 @@ describe("object roles (ADR 1080, spec 86 Part A)", () => {
         delete o.guide?.role;
       }),
     ).toEqual([
-      "objects.guide.role: guide declares no role: say what it is (sold, work, library, setup, log) — ADR 1080, U28",
+      "objects.guide.role: guide declares no role: say what it is (sold, scheduled, work, library, setup, log) — ADR 1080, U28",
     ]);
   });
 
@@ -205,6 +205,31 @@ describe("object roles (ADR 1080, spec 86 Part A)", () => {
     ).toEqual([
       "objects.item.role: item is sold: it (or a child that is partOf it) declares sellable — what is bought",
     ]);
+  });
+
+  it("refuses a scheduled object that does not say when it is, and passes one that does", () => {
+    const session = {
+      role: "scheduled",
+      label: "Session",
+      plural: "Sessions",
+      titleField: "name",
+      fields: {
+        name: { type: "text", label: "Name" },
+        startsAt: { type: "datetime", label: "Starts" },
+      },
+    };
+    expect(
+      problems((o) => {
+        (o as Record<string, unknown>).session = session;
+      }),
+    ).toEqual([
+      "objects.session.calendar: session is scheduled: it declares calendar, the field that says when each one is",
+    ]);
+    expect(
+      problems((o) => {
+        (o as Record<string, unknown>).session = { ...session, calendar: { date: "startsAt" } };
+      }),
+    ).toEqual([]);
   });
 
   it("refuses a work object without states or stages", () => {

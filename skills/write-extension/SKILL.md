@@ -144,6 +144,11 @@ these records?" and pick the first that fits:
 - **`sold`**: something a customer buys (an event, a shop item, a plan). It, or a child that is
   `partOf` it, declares `sellable`. It is made in the sell editor and shown in a catalogue, never
   the generic form.
+- **`scheduled`**: something that happens at a time and people come to (a class, an
+  appointment, a shift, an event on its day). It declares `calendar` (the field that says when
+  each one is). Its screen is a week calendar opening on today, with its roll: who is coming,
+  checked in in place. Bookings' class is the example (`bookings-staff-timetable`, built from
+  the shared `WeekCalendar`, `WorkRow` and `Tick`).
 - **`work`**: something someone works through until it is done (an order to send, a fault, a
   new lead). It declares `states` (or `stages`) and a `queue: { waiting, order? }` naming the
   states that wait, none of them final (for stages, stage types such as `open`; for neither, the

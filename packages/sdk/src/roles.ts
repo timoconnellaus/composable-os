@@ -1,5 +1,7 @@
 // What an object is (ADR 1080, U28 to U31, spec 86 Part A): its role decides its screens. `sold`
-// is made in the sell editor and shown in a catalogue; `work` is a queue that opens on what waits;
+// is made in the sell editor and shown in a catalogue; `scheduled` is on a calendar by week with
+// its roll (who is coming, checked in in place; added 2026-12-02); `work` is a queue that opens on
+// what waits;
 // `library` has search, filters and archive; `setup` is a plain table in its slice's settings; a
 // `log` has no tab and no New button and shows on its parent and on the person. The checks here
 // hold each object to what its role needs, and an object's `act` (spec 86 Part F) to the tools and
@@ -8,8 +10,11 @@
 import { STAGE_TYPES } from "./contract.ts";
 import type { ExtensionManifest, ObjectManifest } from "./manifest.ts";
 
-/** The five things an object can be (ADR 1080 decision 1). */
-export const OBJECT_ROLES = ["sold", "work", "library", "setup", "log"] as const;
+/**
+ * The six things an object can be (ADR 1080 decision 1; `scheduled` added by its amendment of
+ * 2026-12-02: a class, an appointment, a shift, an event on its day).
+ */
+export const OBJECT_ROLES = ["sold", "scheduled", "work", "library", "setup", "log"] as const;
 export type ObjectRole = (typeof OBJECT_ROLES)[number];
 
 /**
@@ -287,6 +292,17 @@ export function checkObjectRole(
       }
       // Its editor (stage 84) is checked once the contract can declare one; until then every
       // sold object waits for it (SOLD_WAITING_FOR_EDITOR).
+      break;
+    }
+    case "scheduled": {
+      // It happens at a time: its screens are a week calendar and its roll (U28, U35), drawn
+      // from when its records are. A queue is allowed (the ones still to come), never required.
+      if (!object.calendar) {
+        contract(
+          `${at}.calendar`,
+          `${name} is scheduled: it declares calendar, the field that says when each one is`,
+        );
+      }
       break;
     }
     case "work": {

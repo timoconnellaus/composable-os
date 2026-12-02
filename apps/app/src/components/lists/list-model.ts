@@ -39,7 +39,11 @@ export function listPart(
   if (role === "log") return "log";
   if (!role || role === "setup") return "generic";
   if (search.table || search.vt) return "generic";
-  if (role === "work") return info.queue && queueField(info) ? "queue" : "generic";
+  // A scheduled object's own screen is its pack's calendar with its roll (U35); its list, where
+  // one is still opened, is the queue of the ones to come, else the generic list's calendar.
+  if (role === "work" || role === "scheduled") {
+    return info.queue && queueField(info) ? "queue" : "generic";
+  }
   if (role === "library") return "library";
   // sold
   if (info.partOf || SOLD_WAITING_FOR_EDITOR.includes(info.name)) return "generic";
