@@ -50,14 +50,23 @@ export function opKey<N extends CoreOperationName>(name: N, input?: CoreInput<N>
   return input === undefined ? ["op", name] : ["op", name, input];
 }
 
-/** Refetches every cached query whose operation name starts with `prefix` (e.g. "person."). */
-export function invalidateOps(client: QueryClient, prefix: string): Promise<void> {
-  return client.invalidateQueries({
-    predicate: (query) =>
+/**
+ * Refetches every cached query whose operation name starts with `prefix` (e.g. "person.").
+ *
+ * A read still on its way is cancelled first. TanStack Query cancels an in-flight fetch for a
+ * refetch only when the query already holds data: a first load sent before a write would
+ * otherwise be taken as the answer after it (a record page's tasks, still loading, missed the task
+ * just added there).
+ */
+export async function invalidateOps(client: QueryClient, prefix: string): Promise<void> {
+  const filters = {
+    predicate: (query: { queryKey: QueryKey }) =>
       query.queryKey[0] === "op" &&
       typeof query.queryKey[1] === "string" &&
       query.queryKey[1].startsWith(prefix),
-  });
+  };
+  await client.cancelQueries(filters);
+  await client.invalidateQueries(filters);
 }
 
 /** Runs a read operation as a query. */
