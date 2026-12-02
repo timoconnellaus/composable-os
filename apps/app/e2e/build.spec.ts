@@ -5,8 +5,17 @@
 // the business's app on a copy of its data, and nowhere live until Publish; on a phone, Chat and
 // Preview are two tabs with Publish in the top bar. Step 6: the admin points at a row of a list in
 // the preview, and its names go with the next message.
-import { expect, test } from "@playwright/test";
+import { expect, type Frame, type Page, test } from "@playwright/test";
 import { open, unique } from "./helpers.ts";
+
+/** The preview frame, once it is on the preview hostname (it shows before its first page loads). */
+async function previewFrame(page: Page): Promise<Frame> {
+  const onPreview = () => page.frames().find((f) => f.url().includes("preview.localhost"));
+  await expect.poll(() => Boolean(onPreview()), { timeout: 15_000 }).toBe(true);
+  const frame = onPreview();
+  if (!frame) throw new Error("the preview frame is not on the preview hostname");
+  return frame;
+}
 
 test("an admin builds, publishes and goes back", async ({ page }) => {
   await open(page, "/");
@@ -30,9 +39,9 @@ test("an admin builds, publishes and goes back", async ({ page }) => {
   await expect(page.getByTestId("build-checks")).toContainText("Checks passed");
   await page.keyboard.press("Escape");
 
-  // In the preview at once (the change applied to the copy), at a phone's width too.
-  const frame = page.frames().find((f) => f.url().includes("preview.localhost"));
-  if (!frame) throw new Error("the preview frame is not on the preview hostname");
+  // In the preview at once (the change applied to the copy), at a phone's width too. The frame
+  // shows before its first page has loaded: wait for the preview hostname.
+  const frame = await previewFrame(page);
   await frame.goto(new URL("/dashboards", frame.url()).toString());
   await expect(frame.getByText(name).first()).toBeVisible();
   await page.getByTestId("build-width-phone").click();
@@ -65,7 +74,8 @@ test("an admin builds, publishes and goes back", async ({ page }) => {
       name: version === 1 ? "Go back to before version 1" : `Go back to version ${version - 1}`,
     })
     .click();
-  await expect(dialog).toContainText("Going back undoes this change");
+  // The draft is the business's own: on a retry it may also hold the failed attempt's change.
+  await expect(dialog).toContainText(/Going back undoes (this change|these \d+ changes)/);
   await expect(dialog).toContainText(`Undo: New dashboard: ${name}`);
   await dialog.getByTestId("publish-confirm").click();
   await expect(notice).toContainText(`Published version ${version + 1}`);
@@ -79,10 +89,7 @@ test("an admin points at something in the preview and asks about it", async ({ p
   await expect(page.getByTestId("build-page")).toBeVisible();
   await expect(page.getByTestId("build-preview-frame")).toBeVisible();
   // The frame shows before its first page has loaded: wait for the preview hostname.
-  const onPreview = () => page.frames().find((f) => f.url().includes("preview.localhost"));
-  await expect.poll(() => Boolean(onPreview())).toBe(true);
-  const frame = onPreview();
-  if (!frame) throw new Error("the preview frame is not on the preview hostname");
+  const frame = await previewFrame(page);
   await frame.goto(new URL("/people", frame.url()).toString());
   const row = frame.getByTestId("data-table").locator("tbody tr[data-point]").first();
   await expect(row).toBeVisible();
@@ -128,8 +135,7 @@ test("an admin adds a new kind of record through the builder and publishes it", 
   await expect(reply.getByTestId("build-checklist")).toContainText("Record");
 
   // On the copy at once: the new record's list in the preview, and nowhere live yet.
-  const frame = page.frames().find((f) => f.url().includes("preview.localhost"));
-  if (!frame) throw new Error("the preview frame is not on the preview hostname");
+  const frame = await previewFrame(page);
   await frame.goto(new URL(list, frame.url()).toString());
   await expect(frame.getByRole("heading", { name: `${label}s` }).first()).toBeVisible();
 
