@@ -165,6 +165,7 @@ export default defineExtension({
         "One kind of ticket for an event, with its own price and places: a package, a room " +
         "type. One ticket is one person.",
       navigation: "settings",
+      settingsLine: "The tickets each event sells, with their price and places.",
       place: { key: "events" },
       fields: {
         event: { type: "relation", label: "Event", to: "ticketing.event", required: true },

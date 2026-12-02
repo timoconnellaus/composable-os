@@ -190,6 +190,10 @@ export function DashboardPage({
           editing={editing && dashboard.canEdit}
           onWidgetsChange={(next) => void saveWidgets(next)}
           onEditWidget={(widget) => setEditor({ widget, isNew: false })}
+          onAddWidget={() => {
+            setEditing(true);
+            setEditor({ widget: newWidget(), isNew: true });
+          }}
         />
       </div>
       {editor && (

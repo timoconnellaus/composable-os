@@ -217,6 +217,11 @@ export interface TimelineProps {
   loadMoreFailed?: boolean;
   /** Empty state text (e.g. when a filter is on). */
   emptyTitle?: string;
+  /**
+   * The first step when there is nothing (e.g. "Clear the filter"). Without it, the empty state
+   * says activity is added as it happens (from the note composer, emails and changes).
+   */
+  emptyAction?: ReactNode;
 }
 
 /** Skeleton entries shaped like the timeline, so nothing shifts when it loads. */
@@ -245,16 +250,20 @@ export function Timeline({
   isLoadingMore,
   loadMoreFailed,
   emptyTitle = "No activity yet",
+  emptyAction,
 }: TimelineProps) {
   const lines = useActivityLines(limit ? items.slice(0, limit) : items);
   if (isPending) return <TimelineSkeleton />;
   if (error) return <ErrorState title="Could not load activity" error={error} />;
   if (!items.length) {
-    return (
+    return emptyAction ? (
+      <EmptyState icon={MessageSquareTextIcon} title={emptyTitle} action={emptyAction} />
+    ) : (
       <EmptyState
         icon={MessageSquareTextIcon}
         title={emptyTitle}
-        description="Notes, emails, calls, meetings and changes show up here."
+        noFirstStep="made-elsewhere"
+        description="Notes, emails, calls, meetings and changes show up here as they happen."
       />
     );
   }

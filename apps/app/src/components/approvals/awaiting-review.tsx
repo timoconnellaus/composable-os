@@ -57,7 +57,8 @@ export function AwaitingReview({
         <EmptyState
           icon={CheckCheckIcon}
           title="Nothing waiting for review"
-          description="When an agent queues a change that needs a person, it shows up here."
+          noFirstStep="all-done"
+          description="When the assistant asks a person to check a change, it shows up here."
         />
       )
     );

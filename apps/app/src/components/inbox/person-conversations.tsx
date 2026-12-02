@@ -30,7 +30,16 @@ export function PersonConversations({ personId }: { personId: string }) {
       />
     );
   }
-  if (!items.length) return <EmptyState icon={InboxIcon} title="No conversations" />;
+  if (!items.length) {
+    return (
+      <EmptyState
+        icon={InboxIcon}
+        title="No conversations yet"
+        noFirstStep="customers-fill-it"
+        description="When they email or chat with you, the conversation shows here."
+      />
+    );
+  }
   return (
     <div className="grid gap-3">
       <ul className="divide-y rounded-md border" aria-label="Conversations">

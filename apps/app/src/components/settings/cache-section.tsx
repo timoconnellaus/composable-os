@@ -26,6 +26,7 @@ import {
 import { DownloadIcon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
+import { EmptyState } from "#/components/empty-state";
 import { downloadText } from "#/components/list/export-csv";
 import { callOp } from "#/lib/operations";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
@@ -80,9 +81,13 @@ type Settings = CoreOutput<"ai.cacheSettings">;
 function Estimates({ estimates }: { estimates: Settings["estimates"] }) {
   if (!estimates.length) {
     return (
-      <p className="text-sm text-muted-foreground" data-testid="ai-cache-empty">
-        No cache lifetimes yet. They appear once the assistant has answered a few times.
-      </p>
+      <EmptyState
+        title="No cache lifetimes yet"
+        noFirstStep="made-elsewhere"
+        description="They are measured from the assistant's answers, and show here once it has answered a few times."
+        className="p-4 md:p-4"
+        data-testid="ai-cache-empty"
+      />
     );
   }
   return (

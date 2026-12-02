@@ -123,6 +123,7 @@ export default defineExtension({
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New category", fields: ["name"] },
       navigation: "settings",
+      settingsLine: "What your website's posts are grouped by.",
       place: { key: "website" },
       fields: {
         name: { type: "text", label: "Name", required: true },

@@ -242,6 +242,7 @@ function YourBusiness() {
     return (
       <EmptyState
         title="Nothing to set up yet"
+        noFirstStep="made-elsewhere"
         description="What the business offers and its rules appear here, under the part of the menu they are about, as features are installed."
         className="py-6"
       />

@@ -183,19 +183,37 @@ function PeoplePage() {
             <BulkActions object="person" selected={ids.map((id) => ({ id }))} onDone={clear} />
           )}
           empty={
-            <EmptyState
-              icon={UsersIcon}
-              title="No people yet"
-              description="Add the first person to get started."
-              action={
-                mayCreate && (
+            view.state.filter ? (
+              <EmptyState
+                icon={UsersIcon}
+                title="Nobody matches"
+                description="No one on your list matches these filters."
+                action={
+                  <Button variant="outline" onClick={() => view.setFilter(undefined)}>
+                    Clear filters
+                  </Button>
+                }
+              />
+            ) : mayCreate ? (
+              <EmptyState
+                icon={UsersIcon}
+                title="No people yet"
+                description="Everyone the business deals with: members, customers and contacts."
+                action={
                   <Button onClick={() => create("person")}>
                     <UserPlusIcon />
                     {newLabel}
                   </Button>
-                )
-              }
-            />
+                }
+              />
+            ) : (
+              <EmptyState
+                icon={UsersIcon}
+                title="No people yet"
+                noFirstStep="made-elsewhere"
+                description="People are added as they sign up, book or buy."
+              />
+            )
           }
         />
       )}

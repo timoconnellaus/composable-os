@@ -134,7 +134,14 @@ export function VersionsTab({
     );
   }
   if (!ext.data.versions.length) {
-    return <EmptyState icon={HistoryIcon} title="No installed versions" />;
+    return (
+      <EmptyState
+        icon={HistoryIcon}
+        title="No versions yet"
+        noFirstStep="made-elsewhere"
+        description="A version is kept each time this is installed or changed, so you can go back to it."
+      />
+    );
   }
   return (
     <div className="grid gap-3" data-testid="automation-versions">

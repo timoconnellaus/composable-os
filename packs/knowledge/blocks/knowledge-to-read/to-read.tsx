@@ -82,7 +82,12 @@ export function ToRead({
             ))}
           </ul>
         ) : (
-          <EmptyState role="status" title="Nothing to read: you are up to date." />
+          <EmptyState
+            role="status"
+            title="Nothing to read: you are up to date"
+            noFirstStep="all-done"
+            description="Procedures you are asked to read and confirm show here."
+          />
         )}
       </section>
       {confirmed.length ? (

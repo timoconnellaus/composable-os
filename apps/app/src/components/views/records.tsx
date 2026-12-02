@@ -8,7 +8,9 @@ import { Avatar, AvatarFallback, AvatarImage } from "@composable-os/ui/component
 import { Badge } from "@composable-os/ui/components/badge";
 import { cn } from "@composable-os/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
+import { SearchXIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { EmptyState } from "#/components/empty-state";
 import { FieldDisplay } from "#/components/fields/field-widgets";
 import { useRecordName } from "#/components/record/record-name";
 import { listOperationOf } from "#/lib/count";
@@ -112,6 +114,50 @@ export function missingFieldOf(error: unknown, info: ObjectInfo): FieldInfo | nu
 }
 
 /** The label of a choice of a select field (extension choices or core enum values). */
+/**
+ * A view with no records: under a filter, that nothing matched; otherwise the list page's own
+ * empty state (`empty`, with its "New …" action), or, when the page gives none, what the object
+ * is for and where one is added.
+ */
+export function ViewEmpty({
+  info,
+  filtered,
+  empty,
+}: {
+  info: ObjectInfo;
+  /** Whether the viewer's filter is on. */
+  filtered: boolean;
+  empty?: ReactNode;
+}): ReactNode {
+  const plural = (info.plural ?? info.label).toLowerCase();
+  if (filtered) {
+    return (
+      <EmptyState
+        icon={SearchXIcon}
+        title="No matches"
+        noFirstStep="nothing-matched"
+        description={`No ${plural} match this filter. Change or clear it.`}
+      />
+    );
+  }
+  if (empty) return empty;
+  const about = info.byHand?.help ?? info.description ?? "";
+  return (
+    <EmptyState
+      title={`No ${plural} yet`}
+      noFirstStep="made-elsewhere"
+      description={[
+        about,
+        info.byHand
+          ? `Add one with ${info.byHand.label} at the top of the page.`
+          : "They are added as things happen, not here.",
+      ]
+        .filter(Boolean)
+        .join(" ")}
+    />
+  );
+}
+
 export function choiceLabel(field: FieldInfo, value: string | null): string {
   if (value === null) return `No ${field.label.toLowerCase()}`;
   const choices = field.options?.choices as { value: string; label?: string }[] | undefined;

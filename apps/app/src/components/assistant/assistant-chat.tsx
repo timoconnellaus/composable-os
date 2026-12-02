@@ -37,6 +37,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { EmptyState } from "#/components/empty-state";
 import { Markdown } from "#/components/markdown";
 import { invalidateOps, useOp } from "#/lib/query";
 import { useDebounced } from "#/lib/use-debounced";
@@ -511,7 +512,16 @@ export function ThreadSearch({
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted-foreground">Nothing in your chat matches that.</p>
+          <EmptyState
+            title="Nothing in your chat matches that"
+            description="Try other words, or clear the search to go back to the chat."
+            action={
+              <Button size="sm" variant="outline" onClick={() => onQueryChange("")}>
+                Clear the search
+              </Button>
+            }
+            className="border-0 p-4 md:p-4"
+          />
         ))}
     </div>
   );

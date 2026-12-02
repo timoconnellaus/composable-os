@@ -39,7 +39,14 @@ export function PersonSubscriptionsCard({
         <CardTitle className="text-sm">Subscriptions</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-2 px-4 text-sm">
-        {!subs.data.items.length && <EmptyState title="No recurring payments" className="py-4" />}
+        {!subs.data.items.length && (
+          <EmptyState
+            title="No recurring payments"
+            noFirstStep="customers-fill-it"
+            description="When they sign up to a plan that charges them each period, it shows here."
+            className="py-4"
+          />
+        )}
         {subs.data.items.map((s) => (
           <div key={s.id} className="flex flex-wrap items-center gap-2">
             <Link

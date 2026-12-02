@@ -97,7 +97,8 @@ export function HelpSearch({
           ) : null}
           {found.data && !found.data.items.length ? (
             <EmptyState
-              title={`Nothing matches "${settled}".`}
+              title={`Nothing matches "${settled}"`}
+              noFirstStep="nothing-matched"
               description="Try other words, or browse the topics."
             />
           ) : null}
@@ -152,7 +153,15 @@ export function TopicPages({
   if (pages.isPending) return <p aria-busy="true">Loading…</p>;
   if (pages.error) return <FieldError>We could not load these pages. Try again soon.</FieldError>;
   const items = (pages.data?.items ?? []).filter((p): p is Published => slugOf(p) !== null);
-  if (!items.length) return <EmptyState title="No pages here yet." />;
+  if (!items.length) {
+    return (
+      <EmptyState
+        title="No pages here yet"
+        noFirstStep="someone-else-adds"
+        description="Help pages show here once they are published."
+      />
+    );
+  }
   return (
     <ul className="grid gap-1">
       {items.map((page) => (
@@ -195,7 +204,13 @@ export function HelpCentre({
       {topics.error ? (
         <FieldError>We could not load the help topics. Try again in a moment.</FieldError>
       ) : null}
-      {topics.data && !topics.data.topics.length ? <p>There is no help here yet.</p> : null}
+      {topics.data && !topics.data.topics.length ? (
+        <EmptyState
+          title="There is no help here yet"
+          noFirstStep="someone-else-adds"
+          description="Help pages show here, by topic, once they are published."
+        />
+      ) : null}
       {topics.data?.topics.map((topic: HelpTopic) => (
         <section
           key={topic.id}

@@ -146,6 +146,7 @@ describe("placeCommands (the palette, step 7)", () => {
               label: "Bookings",
               route: "/settings/extensions#bookings",
               mayChange: true,
+              description: "Classes and bookings.",
             },
             {
               kind: "list",
@@ -153,6 +154,8 @@ describe("placeCommands (the palette, step 7)", () => {
               label: "Class types",
               route: "/x/bookings.classtype",
               mayChange: true,
+              description:
+                "The kinds of class you run, each with its colour and its booking rules.",
             },
           ],
         },

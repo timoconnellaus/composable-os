@@ -85,7 +85,27 @@ export function ExerciseBank({
           </li>
         ))}
       </ul>
-      {bank.data && !bank.data.items.length ? <EmptyState title="No exercise matches." /> : null}
+      {bank.data && !bank.data.items.length ? (
+        search ? (
+          <EmptyState
+            title={`No exercise matches "${search}"`}
+            noFirstStep="nothing-matched"
+            description="Try other words, or clear the search to see the whole bank."
+          />
+        ) : may.create ? (
+          <EmptyState
+            title="No exercises yet"
+            description="The bank holds the gym's exercises, each with its easier and harder versions, for its programs."
+            action={<Button onClick={() => setEditing("new")}>Add exercise</Button>}
+          />
+        ) : (
+          <EmptyState
+            title="No exercises yet"
+            noFirstStep="someone-else-adds"
+            description="The gym's exercises show here once someone who runs the bank adds them."
+          />
+        )
+      ) : null}
     </div>
   );
 }

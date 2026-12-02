@@ -28,6 +28,7 @@ import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
+import { EmptyState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { formatDateTime } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
@@ -91,9 +92,24 @@ function DevicesPage() {
             </p>
           )}
           <div className="grid gap-3" data-testid="devices">
-            {list.data?.devices.length === 0 && (
-              <p className="text-sm text-muted-foreground">No device is enrolled yet.</p>
-            )}
+            {list.data?.devices.length === 0 &&
+              (list.data.configured ? (
+                <EmptyState
+                  title="No devices yet"
+                  description="A tablet at the desk where members sign, or one kept for a single job."
+                  action={
+                    <Button variant="outline" size="sm" onClick={() => setEnrolling(true)}>
+                      Enrol a device
+                    </Button>
+                  }
+                />
+              ) : (
+                <EmptyState
+                  title="No devices yet"
+                  noFirstStep="someone-else-adds"
+                  description="Devices can be enrolled once whoever runs your app sets up the desk."
+                />
+              ))}
             {list.data?.devices.map((device) => (
               <DeviceCard key={device.id} device={device} />
             ))}

@@ -36,7 +36,8 @@ import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ErrorState } from "#/components/empty-state";
+import { AskAssistantButton } from "#/components/assistant/ask-buttons";
+import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { formatDateTime } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
@@ -296,9 +297,15 @@ function AssistantRoutinesPage() {
       ) : (
         <div className="grid gap-4">
           {routines.data.routines.length === 0 && (
-            <p className="text-sm text-muted-foreground" data-testid="routines-empty">
-              Nothing yet. Ask your assistant in the chat, for example "send me a morning briefing".
-            </p>
+            <EmptyState
+              title="No routines yet"
+              description="Work your assistant does for you on its own, like a morning briefing."
+              action={
+                <AskAssistantButton options={{ prompt: "Send me a morning briefing" }}>
+                  Ask your assistant
+                </AskAssistantButton>
+              }
+            />
           )}
           {routines.data.routines.map((routine) => (
             <RoutineRow key={routine.id} routine={routine} />

@@ -45,6 +45,8 @@ export interface TaskListProps {
   showAssignee?: boolean;
   emptyTitle?: string;
   emptyDescription?: ReactNode;
+  /** The first step when there are none (an "Add a task" button); without it, nothing is due. */
+  emptyAction?: ReactNode;
   /** Accessible name of the list. */
   label?: string;
   /** Rows a thumb can tick: each at least 44px high, the tick box's target as large (U10). */
@@ -61,6 +63,7 @@ export function TaskList({
   showAssignee,
   emptyTitle = "No open tasks",
   emptyDescription,
+  emptyAction,
   label = "Tasks",
   touch,
 }: TaskListProps) {
@@ -70,11 +73,20 @@ export function TaskList({
   }
   const shown = openOnly ? tasks.filter((t) => t.status === "open") : tasks;
   if (!shown.length) {
-    return (
+    return emptyAction ? (
       <EmptyState
         icon={CheckSquareIcon}
         title={emptyTitle}
         description={emptyDescription}
+        action={emptyAction}
+        className="py-6"
+      />
+    ) : (
+      <EmptyState
+        icon={CheckSquareIcon}
+        title={emptyTitle}
+        noFirstStep="all-done"
+        description={emptyDescription ?? "Nothing is waiting to be done here."}
         className="py-6"
       />
     );
@@ -158,7 +170,19 @@ export function TasksCard({ onAdd, ...list }: TasksCardProps) {
         )}
       </CardHeader>
       <CardContent className="px-4">
-        <TaskList {...list} openOnly />
+        <TaskList
+          {...list}
+          openOnly
+          emptyDescription={list.emptyDescription ?? "A task is something to do about this record."}
+          emptyAction={
+            onAdd ? (
+              <Button variant="outline" size="sm" onClick={() => onAdd()}>
+                <PlusIcon />
+                Add a task
+              </Button>
+            ) : undefined
+          }
+        />
       </CardContent>
     </Card>
   );

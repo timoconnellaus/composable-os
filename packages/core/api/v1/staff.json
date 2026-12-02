@@ -81415,6 +81415,9 @@
                       },
                       "mayChange": {
                         "type": "boolean"
+                      },
+                      "description": {
+                        "type": "string"
                       }
                     },
                     "required": [
@@ -81422,7 +81425,8 @@
                       "ref",
                       "label",
                       "route",
-                      "mayChange"
+                      "mayChange",
+                      "description"
                     ],
                     "additionalProperties": false
                   }
@@ -95479,7 +95483,7 @@
     },
     {
       "name": "search.global",
-      "description": "Search everything by name, email, domain or text: people (names, emails), organisations (name, domains), activities (subject, body) and tasks (title, notes). Every word must match the start of a word in the record, so partial input works ('ada lov', 'acme.co'). Best matches first, titles weighted over body text. Restrict with objects. Returns typed hits with title, subtitle and highlighted parts. Read-only.",
+      "description": "Search everything by name, email, domain or text: people (names, emails), organisations (name, domains), activities (subject, body), tasks (title, notes) and every pack's records (by name). Every word must match the start of a word in the record, so partial input works ('ada lov', 'acme.co'); a word of three letters or more also finds people whose name holds it ('ess' finds Jess). People named as typed come first, each with what they hold; then other matches by how well the name matches; bookings, notes and set-up items last, at most three. related adds up to three hits related by meaning after the word matches, never when nothing matched. Restrict with objects. Returns typed hits with title, subtitle, how each matched and highlighted parts. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -95509,6 +95513,11 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 50
+          },
+          "related": {
+            "default": false,
+            "description": "Also hits related by meaning, after the word matches (slower: ask once typing pauses)",
+            "type": "boolean"
           }
         },
         "required": [
@@ -95583,6 +95592,48 @@
                       "type": "null"
                     }
                   ]
+                },
+                "match": {
+                  "type": "string",
+                  "enum": [
+                    "exact",
+                    "prefix",
+                    "substring",
+                    "text",
+                    "meaning"
+                  ],
+                  "description": "How it matched: a word of its name is a typed word (exact), starts with one (prefix), holds the typed letters (substring), only its other text matched (text), or it is related by meaning (only when asked for, and only after word matches)"
+                },
+                "holds": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "object": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "object",
+                      "id",
+                      "kind",
+                      "title"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "A person's: each pass or membership they hold now. Empty for other records"
                 }
               },
               "required": [
@@ -95591,7 +95642,9 @@
                 "title",
                 "subtitle",
                 "titleHighlight",
-                "snippet"
+                "snippet",
+                "match",
+                "holds"
               ],
               "additionalProperties": false
             }

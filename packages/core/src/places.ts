@@ -77,6 +77,11 @@ export interface SettingsEntry {
   route: string;
   /** The caller may change it (the pack's settings, or add to the list). */
   mayChange: boolean;
+  /**
+   * What it governs, in the business's words (S2): its card's line. A list's is its object's
+   * `settingsLine`, a core page's is written below; a pack's settings say it field by field.
+   */
+  description: string;
 }
 
 export interface PlaceSettings {
@@ -93,20 +98,61 @@ export interface PlaceSettings {
  * the operations each page reads and writes with (`places.mine`).
  */
 export const CORE_SETTINGS: Readonly<
-  Record<string, { label: string; route: string; suggests: string | null }>
+  Record<string, { label: string; route: string; suggests: string | null; description: string }>
 > = Object.freeze({
   general: {
     label: "General",
     route: "/settings/general",
     suggests: null,
+    description:
+      "Your business's name and logo, its country, and the currency amounts are shown in.",
   },
-  routineEmail: { label: "Routine email", route: "/settings/routine-email", suggests: null },
-  agreements: { label: "Agreements", route: "/settings/agreements", suggests: "people" },
-  notes: { label: "Notes", route: "/settings/notes", suggests: "people" },
-  duplicates: { label: "Duplicate settings", route: "/settings/duplicates", suggests: "people" },
-  checklists: { label: "Checklists", route: "/settings/checklists", suggests: "team" },
-  orders: { label: "Order settings", route: "/settings/orders", suggests: "payments" },
-  inbox: { label: "Inbox settings", route: "/settings/inbox", suggests: "inbox" },
+  routineEmail: {
+    label: "Routine email",
+    route: "/settings/routine-email",
+    suggests: null,
+    description:
+      "The emails people get on their own: booking confirmations, changes, cancellations and reminders.",
+  },
+  agreements: {
+    label: "Agreements",
+    route: "/settings/agreements",
+    suggests: "people",
+    description: "The terms, waivers and forms people agree to, and where each is asked for.",
+  },
+  notes: {
+    label: "Notes",
+    route: "/settings/notes",
+    suggests: "people",
+    description:
+      "The kinds of note staff write about a person, each with its template and who reads it.",
+  },
+  duplicates: {
+    label: "Duplicate settings",
+    route: "/settings/duplicates",
+    suggests: "people",
+    description: "How people who may be the same person are found, and what counts as a match.",
+  },
+  checklists: {
+    label: "Checklists",
+    route: "/settings/checklists",
+    suggests: "team",
+    description:
+      "The steps staff tick off, such as opening up or a close-down clean, and when each is due.",
+  },
+  orders: {
+    label: "Order settings",
+    route: "/settings/orders",
+    suggests: "payments",
+    description:
+      "The currency orders are taken in, how long an unpaid order lasts, part payments and tax at checkout.",
+  },
+  inbox: {
+    label: "Inbox settings",
+    route: "/settings/inbox",
+    suggests: "inbox",
+    description: "The categories the shared inbox files its conversations under.",
+  },
 });
 
 const KIND_ORDER: Readonly<Record<SettingsEntry["kind"], number>> = {

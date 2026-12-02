@@ -3,9 +3,10 @@
 // settings, edited here (Bookings' booking window), the host's own set-up pages about it
 // (agreements, kinds of note) and the set-up lists filed under the place (class types, rooms),
 // exactly as `places.mine` gives them. Nothing else is shown.
+import { Button } from "@composable-os/ui/components/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@composable-os/ui/components/card";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronRightIcon, ListOrderedIcon } from "lucide-react";
 import { EmptyState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
@@ -34,7 +35,12 @@ function BusinessPlacePage() {
       <PageLayout title="Settings" width="md" back={back}>
         <EmptyState
           title="Nothing to set up here"
-          description="This part of the menu has nothing you may set up. Choose another from Settings."
+          description="This part of the menu has nothing you may set up."
+          action={
+            <Button asChild variant="outline">
+              <Link to="/settings">Back to Settings</Link>
+            </Button>
+          }
         />
       </PageLayout>
     );
@@ -71,9 +77,9 @@ function BusinessPlacePage() {
                       <ListOrderedIcon className="mt-0.5 size-5 text-muted-foreground" />
                       <div className="grid flex-1 gap-1">
                         <CardTitle className="text-base">{entry.label}</CardTitle>
-                        <CardDescription>
-                          {entry.mayChange ? "Set up and change." : "See how it is set up."}
-                        </CardDescription>
+                        {entry.description ? (
+                          <CardDescription>{entry.description}</CardDescription>
+                        ) : null}
                       </div>
                       <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden />
                     </CardHeader>

@@ -77,7 +77,16 @@ function ExtensionsPage() {
       {list.isPending && <Skeleton className="h-40 w-full" />}
       {list.error && <FieldError>{errorMessage(list.error)}</FieldError>}
       {list.isSuccess && items.length === 0 && (
-        <EmptyState icon={PuzzleIcon} title="No extensions installed" />
+        <EmptyState
+          icon={PuzzleIcon}
+          title="No features installed yet"
+          noFirstStep="made-elsewhere"
+          description={
+            list.data.available.length
+              ? "Features you install show here. Install one from those offered below."
+              : "Features are added to your app when it is built or upgraded."
+          }
+        />
       )}
       {items.map((ext) => (
         <ExtensionCard key={ext.id} ext={ext} isAdmin={isAdmin} />
@@ -327,7 +336,12 @@ function ExtensionDetail({ ext, isAdmin }: { ext: Summary; isAdmin: boolean }) {
       <section className="grid gap-1">
         <h3 className="font-medium">Run history</h3>
         {data.runs.length === 0 ? (
-          <p className="text-muted-foreground">No runs yet.</p>
+          <EmptyState
+            title="No runs yet"
+            noFirstStep="made-elsewhere"
+            description="Each time this feature does its work on its own, the run is recorded here."
+            className="border-0 p-4 md:p-4"
+          />
         ) : (
           <ul className="grid gap-1">
             {data.runs.map((run) => (

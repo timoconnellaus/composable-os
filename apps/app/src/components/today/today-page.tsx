@@ -118,6 +118,7 @@ function Waiting({ isAdmin }: { isAdmin: boolean }) {
           <EmptyState
             icon={CheckCheckIcon}
             title="Nothing is waiting for you"
+            noFirstStep="all-done"
             description="A change that needs your say-so before it happens shows here, to approve or reject."
             className="py-8"
           />

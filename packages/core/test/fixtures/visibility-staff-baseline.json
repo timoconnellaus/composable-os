@@ -151,12 +151,12 @@
   },
   "search.global": {
     "rowsRead": 161,
-    "output": "6fbc3328a794f0f7898fd0ae67b89bcd98bb66724c6428c0e1c7113d6b0636ff",
-    "items": 15
+    "output": "81ea3f7098b850aa259a7d59c1dac7a8edea0cf024d6bb5d12657ecf6e338fc1",
+    "items": 14
   },
   "search.global deals": {
-    "rowsRead": 2483,
-    "output": "b695f78f6c1374f204d00b459347a540f7aeb381542fe8a9018218be4b6d4e54",
+    "rowsRead": 2723,
+    "output": "09772c07883048472ddbbc45db6f531e877599a040a39f9b7c607c7e1df13c5f",
     "items": 20
   },
   "trash.list": {

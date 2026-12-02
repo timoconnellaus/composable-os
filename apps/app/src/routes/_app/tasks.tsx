@@ -140,7 +140,12 @@ function TasksPage() {
       {tab !== "all" ? (
         <MyTasks />
       ) : view.state.type === "table" ? (
-        <AllTasks state={all} total={allCount.data} />
+        <AllTasks
+          state={all}
+          total={allCount.data}
+          onNew={mayCreate ? () => create("task") : undefined}
+          newLabel={newLabel}
+        />
       ) : (
         info && (
           <ObjectViewBody
@@ -328,9 +333,14 @@ function AllTasksFilters({ state }: { state: AllTasksState }) {
 function AllTasks({
   state,
   total,
+  onNew,
+  newLabel,
 }: {
   state: AllTasksState;
   total: { count: number; capped: boolean } | undefined;
+  /** Opens the new task form; absent when tasks are not made by hand. */
+  onNew: (() => void) | undefined;
+  newLabel: string;
 }) {
   const userLabel = useUserLabel();
   const actions = useTaskActions(null, null);
@@ -410,7 +420,65 @@ function AllTasks({
             <span className="text-muted-foreground">Unassigned</span>
           ),
       }}
-      empty={<EmptyState icon={CheckSquareIcon} title="No tasks yet" />}
+      empty={<AllTasksEmpty state={state} onNew={onNew} newLabel={newLabel} />}
+    />
+  );
+}
+
+/** All tasks with none to show: filters that match nothing, or no open task at all. */
+function AllTasksEmpty({
+  state,
+  onNew,
+  newLabel,
+}: {
+  state: AllTasksState;
+  onNew: (() => void) | undefined;
+  newLabel: string;
+}) {
+  const narrowed = state.status === "done" || state.assignee !== ANY || Boolean(state.filter);
+  if (narrowed) {
+    return (
+      <EmptyState
+        icon={CheckSquareIcon}
+        title="No tasks match"
+        description="No task matches these filters."
+        action={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              state.setStatus("open");
+              state.setAssignee(ANY);
+              state.setFilter(undefined);
+            }}
+          >
+            Clear filters
+          </Button>
+        }
+      />
+    );
+  }
+  if (!onNew) {
+    return (
+      <EmptyState
+        icon={CheckSquareIcon}
+        title="No open tasks"
+        noFirstStep="made-elsewhere"
+        description="Tasks show here as they are set from people, bookings and other records."
+      />
+    );
+  }
+  return (
+    <EmptyState
+      icon={CheckSquareIcon}
+      title="No open tasks"
+      description="The follow-ups you and your team have to do, with who has each and when it is due."
+      action={
+        <Button variant="outline" size="sm" onClick={onNew}>
+          <ListPlusIcon />
+          {newLabel}
+        </Button>
+      }
     />
   );
 }

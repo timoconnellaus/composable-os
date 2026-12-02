@@ -43,7 +43,11 @@ export function CoachClient({
           </div>
         ))}
         {sessions.data && !sessions.data.items.length ? (
-          <EmptyState title="No sessions yet: assign a program." />
+          <EmptyState
+            title="No sessions yet"
+            noFirstStep="made-elsewhere"
+            description="This client's sessions show here once a program is assigned to them."
+          />
         ) : null}
       </section>
       <Progress programs={programs} personId={personId} />

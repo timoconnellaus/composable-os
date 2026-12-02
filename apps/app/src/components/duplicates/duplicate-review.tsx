@@ -203,6 +203,7 @@ export function Review({ object }: { object: DuplicateObject }) {
         <EmptyState
           icon={CopyIcon}
           title="No possible duplicates"
+          noFirstStep="all-done"
           description="A scan runs every night and after each import. Anything that looks like a duplicate shows up here."
         />
       ) : (

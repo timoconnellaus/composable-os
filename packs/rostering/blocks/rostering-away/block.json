@@ -16,7 +16,8 @@
     "ui-input",
     "ui-hooks",
     "ui-field",
-    "ui-date-time-picker"
+    "ui-date-time-picker",
+    "ui-empty-state"
   ],
   "packages": {
     "@composable-os/pack-rostering": "*"

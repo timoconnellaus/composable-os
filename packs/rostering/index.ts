@@ -168,6 +168,8 @@ export default defineExtension({
         "A kind of work that is not a class: cleaning, opening up. Its shifts are made by duty " +
         "series; who may do it is a qualification.",
       navigation: "settings",
+      settingsLine:
+        "Work that is not a class, such as opening up or cleaning, and how long each takes.",
       place: { key: "team" },
       fields: {
         name: { type: "text", label: "Name", required: true },

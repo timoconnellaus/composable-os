@@ -478,7 +478,8 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   searches more, chosen ones as chips; on a record form an admin adds to a field with
   `editableOptions` from its picker with `fieldOptions.add`; `docs/ui-rules.md` U4, U5), extension
   fields on core record pages, Settings → Platform → Installed features, set-up objects
-  (`navigation: "settings"`, e.g. pipelines) under Settings → Your business, an object's list in the menu only when it suggests a place
+  (`navigation: "settings"`, e.g. pipelines) under Settings → Your business, each card with its
+  object's `settingsLine` (what it governs; required of a set-up object, ADR 1084), an object's list in the menu only when it suggests a place
   (`place`, ADR 1000), and Settings → Your business → General (the
   base currency, [ADR 0101](adr/0101-base-currency.md)).
 - **Products** (stage 81, ADR 1002; the menu is stage 79's preset, ADR 1000): what one kind of
@@ -1087,9 +1088,15 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
          (no Vectorize, erase, sync: core_embedding_queue rows in the batch ─► onCommitted ─► drain)
                                        10-minute cron (cos-app) ─► backfill + drain retries
  drain: text per record ─► SHA-256 unchanged? skip : embed role (≤100 per call) ─► Vectorize (cos-records)
- search.hybrid: FTS5 (all words, any word) + Vectorize nearest ─► reciprocal rank fusion ─► Cmd-K, retrieval
+ search.hybrid: FTS5 (all words, any word) + Vectorize nearest ─► reciprocal rank fusion ─► retrieval
+ search.global: FTS5 prefix + name substring ─► ranked (people named as typed first, with what
+               they hold; logs and set-up last, at most 3) ─► related: meaning hits after, never alone ─► Cmd-K
  record.similar: the record's stored vector ─► Vectorize nearest ─► "Similar records"
 ```
+
+  Until objects declare a role (ADR 1080, stage 86), `search.global` reads "log or set-up" from
+  what an object declares: a set-up list, no list of its own, a use spent or a place taken, a
+  name taken from a person, and activities.
 
   Private and metadata-only synced activities are never embedded; an erase deletes vectors and
   summaries. Changed records are embedded from stage 5's record events by cos-runner's queue

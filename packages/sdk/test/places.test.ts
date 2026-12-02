@@ -37,7 +37,24 @@ describe("places in the contract (ADR 1000)", () => {
     expect(issues({})).toEqual([]);
     expect(toManifest(extension({})).objects.visit?.place).toBeUndefined();
     // A set-up object names the place its list sits under in Settings.
-    expect(issues({ navigation: "settings", place: { key: "people" } })).toEqual([]);
+    expect(
+      issues({
+        navigation: "settings",
+        place: { key: "people" },
+        settingsLine: "The kinds of visit you offer, and how long each takes.",
+      }),
+    ).toEqual([]);
+  });
+
+  it("refuses a set-up object whose card would not say what it governs (S2)", () => {
+    expect(issues({ navigation: "settings", place: { key: "people" } })).toEqual([
+      'objects.visit.settingsLine: a set-up object (navigation: "settings") says in settingsLine what it governs, in the business\'s words: its card in Settings shows it',
+    ]);
+    expect(issues({ navigation: "settings", settingsLine: "Set up and change." })).toEqual([
+      'objects.visit.settingsLine: "Set up and change." says nothing about what it governs',
+    ]);
+    // Any object may give one, for a product that files its list under Settings.
+    expect(issues({ settingsLine: "The plans people pay for each month." })).toEqual([]);
   });
 
   it("refuses what the sidebar read before, naming what replaced it", () => {

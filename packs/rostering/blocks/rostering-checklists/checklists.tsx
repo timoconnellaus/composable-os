@@ -155,7 +155,13 @@ export function ChecklistRuns({
         </p>
       ) : null}
       {refusal ? <FieldError data-refusal={refusal.kind}>{refusal.message}</FieldError> : null}
-      {runs.data && !list.length ? <EmptyState title="No checklists in these dates." /> : null}
+      {runs.data && !list.length ? (
+        <EmptyState
+          title="No checklists in these dates"
+          noFirstStep="nothing-matched"
+          description="Each checklist run on a shift shows here. Try other dates."
+        />
+      ) : null}
       {[...byTemplate].map(([tid, dates]) => (
         <section key={tid} className="grid gap-2" aria-label={templates.get(tid)}>
           <h3 className="font-medium">{templates.get(tid)}</h3>

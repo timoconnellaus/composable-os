@@ -87,6 +87,8 @@ const placesOut = z.object({
           label: z.string(),
           route: z.string(),
           mayChange: z.boolean(),
+          /** What it governs, in the business's words: the line on its card. */
+          description: z.string(),
         }),
       ),
     }),
@@ -195,6 +197,7 @@ function offersOf(
           label: page.label,
           route: page.route,
           mayChange: personMayCall(gate.writes, user, rights),
+          description: page.description,
         },
         pack: "core",
         suggests: page.suggests,
@@ -220,6 +223,8 @@ function offersOf(
               label: object.plural,
               route: listRoute(ref),
               mayChange: personMayCall(recordCreate, user, rights, { object: ref, values: {} }),
+              // Its object's own line (a set-up object must give one: the manifest check).
+              description: object.settingsLine ?? "",
             },
             pack: row.id,
             suggests: object.place?.key ?? null,
@@ -245,6 +250,8 @@ function offersOf(
             label: object.plural,
             route: listRoute(ref),
             mayChange: personMayCall(recordCreate, user, rights, { object: ref, values: {} }),
+            // Its object's own line (a set-up object must give one: the manifest check).
+            description: object.settingsLine ?? "",
           },
           pack: row.id,
           suggests: null,
@@ -279,6 +286,7 @@ function offersOf(
             extension: row.id,
             values: {},
           }),
+          description: manifest.description ?? "",
         },
         pack: row.id,
         suggests: manifest.settingsPlace ?? null,

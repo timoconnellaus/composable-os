@@ -1,6 +1,8 @@
 // Cmd-K command palette: global search (via the SearchAdapter), create actions, navigation and
-// preferences. Commands filter locally; search hits come from the adapter as you type, and hits
-// related by meaning (search.hybrid) are merged in under their own group once typing pauses.
+// preferences. Commands filter locally; search hits come from the adapter as you type, in the
+// host's order (people named as typed first, each with what they hold), and once typing pauses
+// hits related by meaning follow under their own group, only when words matched something. When
+// no record matches, it says "Nobody called …" and offers to add them (U7, U34.6).
 import {
   Command,
   CommandEmpty,
@@ -52,13 +54,13 @@ import {
   searchAdapter,
 } from "#/lib/search-adapter";
 import { useDebounced } from "#/lib/use-debounced";
-import type { CreateKind } from "./app-commands.tsx";
+import type { CreateKind, CreateOptions } from "./app-commands.tsx";
 import { type Theme, useTheme } from "./theme.tsx";
 
 export interface CommandPaletteProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onCreate: (kind: CreateKind) => void;
+  onCreate: (kind: CreateKind, options?: CreateOptions) => void;
   onShowShortcuts: () => void;
   isAdmin: boolean;
   /** The nav items' permissions the account holds (the session's): a section needing another is not offered. */
@@ -128,6 +130,11 @@ function SearchHitItem({ hit, onSelect }: { hit: SearchHit; onSelect: () => void
         <span className="truncate">
           {hit.titleHighlight?.length ? <Highlighted segments={hit.titleHighlight} /> : hit.title}
         </span>
+        {hit.holds?.length ? (
+          <span className="truncate text-xs text-muted-foreground" data-testid="search-holds">
+            {hit.holds.map((h) => h.title ?? h.kind).join(" · ")}
+          </span>
+        ) : null}
         {hit.snippet?.length ? (
           <span className="truncate text-xs text-muted-foreground" data-testid="search-snippet">
             <Highlighted segments={hit.snippet} />
@@ -167,13 +174,13 @@ export function CommandPalette({
     enabled: open && debounced.length > 0,
     staleTime: 10_000,
   });
-  // Related by meaning: once typing pauses, never per keystroke.
+  // The same search with hits related by meaning, once typing pauses (never per keystroke). The
+  // host adds them after the word matches, and none when nothing matched.
   const paused = useDebounced(query.trim(), RELATED_DELAY_MS);
-  const relatedSearch = search.related?.bind(search);
   const related = useQuery({
     queryKey: ["search-related", paused],
-    queryFn: () => relatedSearch?.(paused, { limit: 8 }) ?? Promise.resolve([]),
-    enabled: open && Boolean(relatedSearch) && paused.length >= RELATED_MIN_CHARS,
+    queryFn: () => search.search(paused, { limit: 8, related: true }),
+    enabled: open && paused.length >= RELATED_MIN_CHARS,
     staleTime: 30_000,
     retry: false,
   });
@@ -294,16 +301,24 @@ export function CommandPalette({
     ["Navigate", nav.filter((c) => matches(c, query))],
     ["Preferences", prefs.filter((c) => matches(c, query))],
   ];
-  const searchHits = debounced ? (hits.data ?? []) : [];
-  const shown = new Set(searchHits.map((hit) => `${hit.object}:${hit.id}`));
-  const relatedHits =
-    paused.length >= RELATED_MIN_CHARS && paused === query.trim()
-      ? (related.data ?? []).filter((hit) => !shown.has(`${hit.object}:${hit.id}`))
-      : [];
+  const typed = query.trim();
+  // The answer with meaning hits once it is in for what is typed now; the word answer till then.
+  const withRelated =
+    paused.length >= RELATED_MIN_CHARS && paused === typed && related.data ? related.data : null;
+  const answer = debounced ? (withRelated ?? hits.data ?? []) : [];
+  const searchHits = answer.filter((hit) => hit.match !== "meaning");
+  const relatedHits = searchHits.length > 0 ? answer.filter((hit) => hit.match === "meaning") : [];
+  // Searched, and no record has the name: say so in the searcher's words and offer to add them.
+  const nobody =
+    debounced.length > 0 &&
+    debounced === typed &&
+    hits.isSuccess &&
+    !hits.isFetching &&
+    searchHits.length === 0;
   const nothing =
     groups.every(([, list]) => list.length === 0) &&
     searchHits.length === 0 &&
-    relatedHits.length === 0 &&
+    !nobody &&
     !hits.isFetching;
 
   const sections: ReactNode[] = [];
@@ -352,6 +367,21 @@ export function CommandPalette({
       </CommandGroup>,
     );
   }
+  // After any command the words matched (typing "settings" is looking for a page, not a person).
+  if (nobody) {
+    if (sections.length) sections.push(<CommandSeparator key="sep:nobody" />);
+    sections.push(
+      <CommandGroup key="nobody" heading={`Nobody called ${typed}`} data-testid="search-nobody">
+        <CommandItem
+          value="create:person-named"
+          onSelect={() => onCreate("person", { name: typed })}
+        >
+          <UserPlusIcon />
+          {`Add ${typed} as a new person`}
+        </CommandItem>
+      </CommandGroup>,
+    );
+  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -374,7 +404,7 @@ export function CommandPalette({
             aria-label="Search or run a command"
           />
           <CommandList className="max-h-[min(60svh,24rem)]">
-            {nothing && <CommandEmpty>No results.</CommandEmpty>}
+            {nothing && <CommandEmpty>{`Nothing matches ${typed}.`}</CommandEmpty>}
             {hits.isFetching && searchHits.length === 0 && (
               <div className="px-4 py-3 text-sm text-muted-foreground">Searching…</div>
             )}

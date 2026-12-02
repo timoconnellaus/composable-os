@@ -9,7 +9,7 @@
     "subscription.resume"
   ],
   "files": ["my-courses.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-card", "courses-subscription", "ui-field"],
+  "dependsOn": ["ui-button", "ui-card", "courses-subscription", "ui-field", "ui-empty-state"],
   "packages": {
     "@composable-os/pack-courses": "*"
   }

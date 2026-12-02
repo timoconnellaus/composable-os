@@ -94,7 +94,10 @@ Read these before writing. They are the source of truth; this skill only gives t
    `courses`, `events`, `shop`, `team`, `equipment`, `website`); a new key is one camelCase word.
    With no `place` the object is in no menu, reached by links and search only: right for records
    that are only ever seen on another record's page (Deals' participants). Set-up records are
-   `navigation: "settings"`, with the `place` their list sits under in Settings. `settingsPlace`
+   `navigation: "settings"`, with the `place` their list sits under in Settings and a `settingsLine`
+   saying in one line, in the business's words, what it governs ("The kinds of class you run, each
+   with its colour and its booking rules."): its card in Settings shows it, and the check refuses a
+   set-up object without one, or with filler such as "Set up and change.". `settingsPlace`
    names the place your `settings` are about. `nav`, `navigation: "main"` and `navigationOrder`
    are refused. Where a place sits is the product's **menu** (`menu` in `products/<id>/product.ts`,
    `docs/guides/presets.md`): for a pack a product lists, add each new screen and list to that

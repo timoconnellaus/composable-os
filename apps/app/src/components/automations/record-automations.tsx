@@ -13,6 +13,7 @@ import { Link, useRouter } from "@tanstack/react-router";
 import { ZapIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { EmptyState } from "#/components/empty-state";
 import { LoadMoreSentinel } from "#/components/layout/infinite";
 import { callOp } from "#/lib/operations";
 import { errorMessage, invalidateAfterWrite } from "#/lib/query";
@@ -146,7 +147,12 @@ export function RecordAutomationsCard({ object, id }: { object: string; id: stri
       {query.isPending ? (
         <Skeleton className="h-12" />
       ) : !items.length ? (
-        <p className="text-sm text-muted-foreground">No automation has run on this record.</p>
+        <EmptyState
+          title="Nothing has run on this record yet"
+          noFirstStep="made-elsewhere"
+          description="When something runs on its own for this record, such as a reminder or a follow-up, it shows here."
+          className="border-0 p-2 md:p-2"
+        />
       ) : (
         <ul className="grid gap-2" aria-label="Automation runs">
           {items.map((run) => (

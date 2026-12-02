@@ -79,7 +79,13 @@ export function SessionHistory({
           </li>
         ))}
       </ol>
-      {!sessions.length && !cursor ? <EmptyState title="No past sessions yet." /> : null}
+      {!sessions.length && !cursor ? (
+        <EmptyState
+          title="No past sessions yet"
+          noFirstStep="made-elsewhere"
+          description="Each session shows here, newest first, once it has been done and logged."
+        />
+      ) : null}
       <div className="flex gap-2">
         {cursor ? (
           <Button variant="ghost" size="sm" onClick={() => setCursors((c) => c.slice(0, -1))}>

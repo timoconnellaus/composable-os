@@ -22,6 +22,7 @@ import {
 import { type FormEvent, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { DateTimeRangePicker } from "../ui-date-time-picker/date-time-picker.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
@@ -155,7 +156,13 @@ export function TimeOff({
       {refusal ? <FieldError data-refusal={refusal.kind}>{refusal.message}</FieldError> : null}
       {list.isPending || hidden ? <p aria-busy="true">Loading time off…</p> : null}
       {list.error ? <FieldError>{rosterRefusal(list.error).message}</FieldError> : null}
-      {list.data && !hidden && !items.length ? <p>Nobody said they are away this week.</p> : null}
+      {list.data && !hidden && !items.length ? (
+        <EmptyState
+          title="Nobody said they are away this week"
+          noFirstStep="all-done"
+          description="Time off shows here, by person, as staff say they cannot work. Add someone's time off below."
+        />
+      ) : null}
       <ul className="grid gap-3">
         {names.map((name) => (
           <li key={name} className="grid gap-1 rounded-md border p-2">

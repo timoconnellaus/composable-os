@@ -28,7 +28,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { type FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
-import { ErrorState } from "#/components/empty-state";
+import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
@@ -158,7 +158,16 @@ function ChecklistsPage() {
               ))}
             </ul>
           ) : (
-            <p className="text-muted-foreground text-sm">No checklists yet.</p>
+            <EmptyState
+              title="No checklists yet"
+              description="A checklist is the steps staff tick off, like opening up or a close-down clean."
+              action={
+                <Button variant="outline" size="sm" onClick={() => setEditing("new")}>
+                  <PlusIcon /> New checklist
+                </Button>
+              }
+              className="border-0 p-4 md:p-4"
+            />
           )}
         </CardContent>
       </Card>

@@ -153,6 +153,7 @@ export default defineExtension({
       byHand: { label: "New pipeline", fields: ["name"] },
       description: "A kind of job: an ordered set of stages its jobs move through.",
       navigation: "settings",
+      settingsLine: "The kinds of job you take on, each with the stages its jobs move through.",
       place: { key: "jobs" },
       fields: {
         name: { type: "text", label: "Name", required: true },
@@ -185,6 +186,7 @@ export default defineExtension({
         "a job needs to enter it. Stages that wait on a fact only the host sets (Accepted, " +
         "Signed off, Invoiced) are changed by an admin in person.",
       navigation: "settings",
+      settingsLine: "The steps of each kind of job, and what a job needs to move into each.",
       place: { key: "jobs" },
       fields: {
         name: { type: "text", label: "Name", required: true },
@@ -440,6 +442,7 @@ export default defineExtension({
         "A kind of visit (a site visit, electrical work, a clean): how long it usually takes, " +
         "the checklist the crew ticks, and what a person must be qualified for to be on it.",
       navigation: "settings",
+      settingsLine: "The kinds of visit your crews make, how long each takes and what it needs.",
       place: { key: "jobs" },
       fields: {
         name: { type: "text", label: "Name", required: true },
@@ -862,6 +865,7 @@ export default defineExtension({
       byHand: { label: "New rate", fields: ["name", "perHour"] },
       description: "A charge-out rate for labour (standard, after hours, an apprentice's).",
       navigation: "settings",
+      settingsLine: "What you charge an hour for labour: standard, after hours, an apprentice's.",
       place: { key: "jobs" },
       fields: {
         name: { type: "text", label: "Name", required: true },

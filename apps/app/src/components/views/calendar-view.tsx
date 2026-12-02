@@ -26,6 +26,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-quer
 import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { EmptyState } from "#/components/empty-state";
 import { pointAt } from "#/lib/point";
 import { errorMessage } from "#/lib/query";
 import type { ObjectInfo } from "#/lib/schema";
@@ -103,10 +104,13 @@ export function CalendarView({
   info,
   spec,
   onModeChange,
+  filtered = Boolean(spec.filter),
 }: {
   info: ObjectInfo;
   spec: CalendarSpec;
   onModeChange: (mode: CalendarMode) => void;
+  /** Whether the viewer filtered it (a record's own view is filtered to it, not by them). */
+  filtered?: boolean;
 }) {
   const field = info.fields.find((f) => f.name === spec.dateField);
   const [cursor, setCursor] = useState(() => todayIn());
@@ -183,7 +187,14 @@ export function CalendarView({
         </Tabs>
       </div>
       {spec.mode === "agenda" ? (
-        <Agenda info={info} spec={spec} from={cursor} fieldType={fieldType} onMove={moveTo} />
+        <Agenda
+          info={info}
+          spec={spec}
+          from={cursor}
+          fieldType={fieldType}
+          onMove={moveTo}
+          filtered={filtered}
+        />
       ) : (
         <Grid
           info={info}
@@ -462,6 +473,7 @@ function Agenda({
   from,
   fieldType,
   onMove,
+  filtered,
 }: {
   info: ObjectInfo;
   spec: CalendarSpec;
@@ -469,6 +481,7 @@ function Agenda({
   from: string;
   fieldType: string;
   onMove: (record: ViewRecord, key: string) => void;
+  filtered: boolean;
 }) {
   const filter = andFilters(spec.filter, {
     field: spec.dateField,
@@ -509,10 +522,21 @@ function Agenda({
     );
   }
   if (!groups.length) {
-    return (
-      <p className="py-8 text-center text-sm text-muted-foreground">
-        Nothing scheduled from here on.
-      </p>
+    const plural = (info.plural ?? info.label).toLowerCase();
+    return filtered ? (
+      <EmptyState
+        icon={CalendarDaysIcon}
+        title="Nothing scheduled from here on"
+        noFirstStep="nothing-matched"
+        description={`No ${plural} from today on match this filter. Change or clear it.`}
+      />
+    ) : (
+      <EmptyState
+        icon={CalendarDaysIcon}
+        title="Nothing scheduled from here on"
+        noFirstStep="made-elsewhere"
+        description={`${info.plural ?? info.label} dated from today on show here.`}
+      />
     );
   }
   return (

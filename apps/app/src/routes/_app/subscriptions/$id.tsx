@@ -44,7 +44,7 @@ import {
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { toast } from "sonner";
-import { ErrorState } from "#/components/empty-state";
+import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { OrderStateBadge } from "#/components/orders/order-state-badge";
 import { SubscriptionStateBadge } from "#/components/subscriptions/subscription-state-badge";
@@ -214,9 +214,12 @@ function PeriodOrders({ subscriptionId }: { subscriptionId: string }) {
         ) : orders.isError ? (
           <FieldError>{errorMessage(orders.error)}</FieldError>
         ) : !orders.data.items.length ? (
-          <p className="text-sm text-muted-foreground" data-testid="subscription-orders">
-            No period has been paid yet.
-          </p>
+          <EmptyState
+            title="No period paid yet"
+            noFirstStep="customers-fill-it"
+            description="Each period the member pays for shows here with its order."
+            className="border-0 p-4 md:p-4"
+          />
         ) : (
           <Table aria-label="Paid periods" data-testid="subscription-orders">
             <TableHeader>

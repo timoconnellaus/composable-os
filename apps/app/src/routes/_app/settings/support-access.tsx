@@ -62,6 +62,7 @@ function GrantList() {
       <EmptyState
         icon={LifeBuoyIcon}
         title="No support requests"
+        noFirstStep="made-elsewhere"
         description="When our support team asks to look at your workspace, the request appears here for you to approve or deny."
       />
     );

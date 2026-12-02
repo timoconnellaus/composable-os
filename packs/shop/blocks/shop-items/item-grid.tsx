@@ -81,7 +81,8 @@ export function ShopItems({
   if (!all.data.items.length) {
     return (
       <EmptyState
-        title="Nothing is on sale online yet."
+        title="Nothing is on sale online yet"
+        noFirstStep="someone-else-adds"
         description="Come back soon, or ask at the front desk."
       />
     );

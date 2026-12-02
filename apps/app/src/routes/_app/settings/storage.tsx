@@ -37,6 +37,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { LockIcon, RefreshCwIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { EmptyState } from "#/components/empty-state";
 import { PageLayout, SaveBar } from "#/components/layout/page-layout";
 import { formatDate, formatDateTime } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
@@ -409,7 +410,12 @@ function EraseRequestsCard() {
         ) : requests.isError ? (
           <FieldError>{errorMessage(requests.error)}</FieldError>
         ) : items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No open erase requests.</p>
+          <EmptyState
+            title="No open erase requests"
+            noFirstStep="customers-fill-it"
+            description="Customers who delete their account and ask to be erased show here, to erase or decline."
+            className="border-0 p-4 md:p-4"
+          />
         ) : (
           <ul className="grid gap-2" data-testid="erase-requests">
             {items.map((item) => (

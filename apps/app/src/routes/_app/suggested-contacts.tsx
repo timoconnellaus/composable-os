@@ -78,7 +78,8 @@ function SuggestedContactsPage() {
           <EmptyState
             icon={UserPlusIcon}
             title="No suggested contacts"
-            description="External people you've emailed with at least twice show up here once your mailbox syncs (Settings → Integrations)."
+            noFirstStep="made-elsewhere"
+            description="People you've emailed with at least twice show up here once your mailbox is connected in Settings → Integrations."
           />
         ) : (
           <ul className="grid gap-3" aria-label="Suggested contacts by domain">
@@ -106,6 +107,7 @@ function SuggestedContactsPage() {
           <EmptyState
             icon={BriefcaseIcon}
             title="No job changes spotted"
+            noFirstStep="made-elsewhere"
             description="Bounces, new signatures and known people writing from a new domain suggest a job change here."
           />
         ) : (

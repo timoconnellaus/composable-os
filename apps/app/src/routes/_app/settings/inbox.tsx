@@ -11,7 +11,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
-import { ErrorState } from "#/components/empty-state";
+import { EmptyState, ErrorState } from "#/components/empty-state";
 import { NoInboxAccess } from "#/components/inbox/access";
 import { PageLayout } from "#/components/layout/page-layout";
 import { same } from "#/lib/draft";
@@ -96,7 +96,12 @@ function CategoriesCard({ saved }: { saved: string[] }) {
       </CardHeader>
       <CardContent className="grid gap-4">
         {draft.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No categories yet.</p>
+          <EmptyState
+            title="No categories yet"
+            noFirstStep="made-elsewhere"
+            description="Add the first one below, like bookings or payments."
+            className="border-0 p-4 md:p-4"
+          />
         ) : (
           <ul className="grid gap-1" aria-label="Categories">
             {draft.map((name, i) => (

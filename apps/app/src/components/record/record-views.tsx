@@ -257,6 +257,7 @@ export function RecordViewBody({
           info={info}
           spec={{ dateField: spec.dateField, mode, cardFields: spec.cardFields, filter }}
           onModeChange={setMode}
+          filtered={false}
         />
       );
     case "gallery":
@@ -269,6 +270,15 @@ export function RecordViewBody({
             filter,
             sort: spec.sort ?? undefined,
           }}
+          filtered={false}
+          empty={
+            <EmptyState
+              title={`No ${(info.plural ?? info.label).toLowerCase()} yet`}
+              noFirstStep="made-elsewhere"
+              description={`${info.plural ?? info.label} linked to this record show here.`}
+              className="py-8"
+            />
+          }
         />
       );
   }

@@ -38,7 +38,7 @@ import {
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { toast } from "sonner";
-import { ErrorState } from "#/components/empty-state";
+import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { OrderStateBadge } from "#/components/orders/order-state-badge";
 import { RefundDialog } from "#/components/orders/refund-dialog";
@@ -475,7 +475,12 @@ function Money({
                   </TableBody>
                 </Table>
               ) : (
-                <p className="text-sm text-muted-foreground">No checkout opened yet.</p>
+                <EmptyState
+                  title="No checkout opened yet"
+                  noFirstStep="customers-fill-it"
+                  description="Each payment page opened for this order shows here."
+                  className="border-0 p-4 md:p-4"
+                />
               )}
             </CardContent>
           </Card>
@@ -513,9 +518,12 @@ function Money({
                   </TableBody>
                 </Table>
               ) : (
-                <p className="text-sm text-muted-foreground" data-testid="order-payments">
-                  No payment confirmed by the provider yet.
-                </p>
+                <EmptyState
+                  title="No payments yet"
+                  noFirstStep="customers-fill-it"
+                  description="Payments show here once the payment provider confirms them."
+                  className="border-0 p-4 md:p-4"
+                />
               )}
             </CardContent>
           </Card>
@@ -557,9 +565,12 @@ function Money({
                   </TableBody>
                 </Table>
               ) : (
-                <p className="text-sm text-muted-foreground" data-testid="order-refunds">
-                  No refunds.
-                </p>
+                <EmptyState
+                  title="No refunds"
+                  noFirstStep="made-elsewhere"
+                  description="Refunds given with Refund at the top of the order show here, with their status."
+                  className="border-0 p-4 md:p-4"
+                />
               )}
             </CardContent>
           </Card>

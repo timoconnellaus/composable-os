@@ -4,7 +4,7 @@
   "skin": "web",
   "operations": ["my.list", "order.checkout"],
   "files": ["orders.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-field"],
+  "dependsOn": ["ui-button", "ui-field", "ui-empty-state"],
   "packages": {
     "@composable-os/client": "*"
   }

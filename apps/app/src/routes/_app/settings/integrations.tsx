@@ -2,6 +2,7 @@
 // its status, sharing level, resources and sync; the integrations this deployment offers, with
 // Connect (and, for admins, enable switches); and for admins the internal domains sync excludes
 // and which outbound action kinds may auto-apply.
+import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent } from "@composable-os/ui/components/card";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
 import { FieldLabel } from "@composable-os/ui/components/field";
@@ -96,7 +97,8 @@ function IntegrationsPage() {
           <EmptyState
             icon={PlugZapIcon}
             title="No connections yet"
-            description="Connect an integration below to sync your mail and meetings or let your agents use it."
+            description="Connect your mailbox or calendar to bring your mail and meetings in here."
+            action={<ChooseIntegration />}
           />,
           false,
         )}
@@ -111,15 +113,21 @@ function IntegrationsPage() {
           org,
           org.data?.items,
           "Org connections",
-          <EmptyState
-            icon={Building2Icon}
-            title="No org connections"
-            description={
-              isAdmin
-                ? "Use “Connect for the org” below to share an integration with everyone."
-                : "Admins can connect integrations for everyone."
-            }
-          />,
+          isAdmin ? (
+            <EmptyState
+              icon={Building2Icon}
+              title="No org connections"
+              description="Connect a service for the org, like a shared inbox, to share it with everyone."
+              action={<ChooseIntegration />}
+            />
+          ) : (
+            <EmptyState
+              icon={Building2Icon}
+              title="No org connections"
+              noFirstStep="someone-else-adds"
+              description="Admins connect the services everyone shares."
+            />
+          ),
           true,
         )}
       </Section>
@@ -186,6 +194,17 @@ function HostMailNotice() {
         )}
       </CardContent>
     </Card>
+  );
+}
+
+/** The first step for an empty list of connections: the services offered, further down. */
+function ChooseIntegration() {
+  return (
+    <Button asChild variant="outline" size="sm">
+      <Link to="/settings/integrations" hash="available-integrations">
+        Choose a service to connect
+      </Link>
+    </Button>
   );
 }
 

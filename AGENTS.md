@@ -96,7 +96,7 @@ extension code is never acceptable (ADR 0405).
   It also refuses a money, date or clock formatter written in screen code (`style: "currency"`,
   `Intl.DateTimeFormat`, `toLocaleDateString`, `toLocaleTimeString`): use the display helpers
   (`packages/sdk/src/display.ts`, from `@composable-os/client`; `scripts/check-display.mjs`).
-  Times are the business's and no screen names a time zone (ADR 1082, U34.9): the helpers read
+  Times are the business's and no screen names a time zone (ADR 1083, U34.9): the helpers read
   the page's zone, a day or a time is picked with `date-time-picker` (the lint refuses an
   `<input>` or `Input` of type date, time or datetime-local), and the same check refuses the
   device's clock (`getHours()`, `viewerTimeZone()`), a day sliced off `toISOString()` and a zone

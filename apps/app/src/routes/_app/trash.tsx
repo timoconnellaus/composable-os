@@ -168,7 +168,25 @@ function TrashPage() {
           onRetry={() => void trash.refetch()}
         />
       ) : !items.length ? (
-        <EmptyState icon={Trash2Icon} title="Trash is empty" />
+        object !== ALL ? (
+          <EmptyState
+            icon={Trash2Icon}
+            title="Nothing of this kind in Trash"
+            description="No deleted record of this kind is waiting here."
+            action={
+              <Button variant="outline" size="sm" onClick={() => setObject(ALL)}>
+                Show everything
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={Trash2Icon}
+            title="Trash is empty"
+            noFirstStep="all-done"
+            description="Records you delete wait here for 30 days, so you can restore them."
+          />
+        )
       ) : (
         <VirtualFeed
           as="ul"
