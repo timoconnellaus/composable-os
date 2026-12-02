@@ -31,7 +31,7 @@ Each drawn with dummy data.
 
 Web. Everyone's time off (stage 45 step 7), for someone who rosters: by week, who said they cannot work, with their notes, and adding or ending someone's time off for them. [The block](/reference/blocks/rostering-away/).
 
-<img class="cos-screen" src="/screens/rostering-away.png" alt="rostering-away, drawn with dummy data" width="800" height="1059" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/rostering-away.png" alt="rostering-away, drawn with dummy data" width="800" height="988" loading="lazy" decoding="async" />
 
 ### rostering-checklist
 
@@ -43,25 +43,25 @@ Web. A shift's checklist (stage 45 step 4b, ADR 0650), for the `shiftExtra` slot
 
 Web. How checklists went (stage 45 step 4b, ADR 0650), for whoever rosters: every checklist run in a range of dates, by checklist and then by date, each with its shift, its person, whether it is open, done, missed or cancelled, how many steps were ticked, how many were ticked for the person by someone else, and the steps nobody ticked when it was missed. [The block](/reference/blocks/rostering-checklists/).
 
-<img class="cos-screen" src="/screens/rostering-checklists.png" alt="rostering-checklists, drawn with dummy data" width="800" height="1786" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/rostering-checklists.png" alt="rostering-checklists, drawn with dummy data" width="800" height="1683" loading="lazy" decoding="async" />
 
 ### rostering-my-availability
 
 Web. My availability (stage 45 step 7), for every rostered person: the times I said I cannot work (leave and other one-off times, and regular time off such as every Wednesday afternoon), to add and to end. [The block](/reference/blocks/rostering-my-availability/).
 
-<img class="cos-screen" src="/screens/rostering-my-availability.png" alt="rostering-my-availability, drawn with dummy data" width="800" height="868" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/rostering-my-availability.png" alt="rostering-my-availability, drawn with dummy data" width="800" height="801" loading="lazy" decoding="async" />
 
 ### rostering-my-calendar
 
 Web. My calendar (stage 45 step 7, over step 5's feed, ADR 0628), for every rostered person: whether I have a private calendar address for my own shifts, making one (or a new one, which stops the old), and switching it off. [The block](/reference/blocks/rostering-my-calendar/).
 
-<img class="cos-screen" src="/screens/rostering-my-calendar.png" alt="rostering-my-calendar, drawn with dummy data" width="720" height="365" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/rostering-my-calendar.png" alt="rostering-my-calendar, drawn with dummy data" width="720" height="325" loading="lazy" decoding="async" />
 
 ### rostering-my-shifts
 
 Web. My shifts (stage 45 step 7), for every rostered person: my shifts over the next weeks, day by day, each with its time in the business's zone, its place, and a button to offer it to everyone who could take it, or to withdraw my open offer. [The block](/reference/blocks/rostering-my-shifts/).
 
-<img class="cos-screen" src="/screens/rostering-my-shifts.png" alt="rostering-my-shifts, drawn with dummy data" width="800" height="1106" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/rostering-my-shifts.png" alt="rostering-my-shifts, drawn with dummy data" width="800" height="1062" loading="lazy" decoding="async" />
 
 ### rostering-native-checklist
 

@@ -26,7 +26,7 @@ A thing in the shop (a club hoodie, a protein bar), with its pictures and where 
 | Field | Type | Label | Required | Details | Description |
 | --- | --- | --- | --- | --- | --- |
 | `name` | `text` | Name | yes |   |   |
-| `slug` | `slug` | Address |   |   |   |
+| `slug` | `slug` | Web address |   |   |   |
 | `description` | `richText` | Description |   |   |   |
 | `image` | `image` | Picture |   |   |   |
 | `image2` | `image` | Second picture |   |   |   |

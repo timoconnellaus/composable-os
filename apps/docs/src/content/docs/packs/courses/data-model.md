@@ -25,7 +25,7 @@ What courses are grouped by in the catalogue: handstands, mobility.
 | Field | Type | Label | Required | Details | Description |
 | --- | --- | --- | --- | --- | --- |
 | `name` | `text` | Name | yes |   |   |
-| `slug` | `slug` | Slug |   |   |   |
+| `slug` | `slug` | Web name |   |   |   |
 | `order` | `number` | Order |   | min 0; max 1000 |   |
 | `summary` | `text` | Short description |   |   |   |
 | `picture` | `image` | Picture |   |   |   |
@@ -75,7 +75,7 @@ A course of lessons a studio sells: its outline, price, trailer and cover.
 | Field | Type | Label | Required | Details | Description |
 | --- | --- | --- | --- | --- | --- |
 | `title` | `text` | Title | yes |   |   |
-| `slug` | `slug` | Slug |   |   |   |
+| `slug` | `slug` | Web name |   |   |   |
 | `theme` | `relation` | Theme |   | to `courses.theme` |   |
 | `level` | `number` | Level |   | min 1; max 3 | 1 to 3: beginner, intermediate, advanced. |
 | `summary` | `text` | Summary |   |   |   |
@@ -217,7 +217,7 @@ A fixed set of courses sold together at one price.
 | Field | Type | Label | Required | Details | Description |
 | --- | --- | --- | --- | --- | --- |
 | `title` | `text` | Title | yes |   |   |
-| `slug` | `slug` | Slug |   |   |   |
+| `slug` | `slug` | Web name |   |   |   |
 | `summary` | `text` | Summary |   |   |   |
 | `description` | `richText` | Description |   |   |   |
 | `cover` | `image` | Cover |   |   |   |

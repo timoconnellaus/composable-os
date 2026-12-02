@@ -36,8 +36,8 @@ Money off: a percentage, an amount or a set price, on what it covers, for whom, 
 | `organisations` | `relation` | Organisations |   | to `organisation`, many | For an organisation's people: a customer rate. |
 | `tag` | `text` | Tag |   |   | For people with this tag. |
 | `appliesTo` | `multiSelect` | Applies to |   | one of `bookings.booking`, `ticketing.tickettype`, `memberships.passtype`, `courses.course`, `courses.bundle`, `shop.variant` | What it takes money off. Empty: everything but postage. |
-| `from` | `date` | From |   |   | From the start of this day (UTC). |
-| `until` | `date` | Until |   |   | To the end of this day (UTC). |
+| `from` | `date` | From |   |   | From the start of this day. |
+| `until` | `date` | Until |   |   | To the end of this day. |
 | `totalUses` | `number` | Uses in total |   | min 1 | The most orders it may be used on, across everyone. Empty: no limit. |
 | `perPerson` | `number` | Uses per person |   | min 1 | The most orders one person may use it on (addresses with a +tag count as one). A guest never gets a discount with this limit. Empty: no limit. |
 | `minSpend` | `currency` | Minimum spend |   | min 0 | The least what it covers must cost on the order. Empty: none. |

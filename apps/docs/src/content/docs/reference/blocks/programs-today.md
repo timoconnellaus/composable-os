@@ -16,7 +16,7 @@ Drawn with dummy data.
 | Pack | [programs](/packs/programs/screens/) |
 | Add it | `cos add programs-today` |
 | Files | `today.tsx`, `LICENSE` |
-| Depends on | [programs-session](/reference/blocks/programs-session/), [ui-button](/reference/blocks/ui-button/), [ui-input](/reference/blocks/ui-input/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/) |
+| Depends on | [programs-session](/reference/blocks/programs-session/), [ui-button](/reference/blocks/ui-button/), [ui-field](/reference/blocks/ui-field/), [ui-empty-state](/reference/blocks/ui-empty-state/), [ui-date-time-picker](/reference/blocks/ui-date-time-picker/) |
 | Packages | `@composable-os/pack-programs` |
 
 ## Operations it calls

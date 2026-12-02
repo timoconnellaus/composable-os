@@ -84,7 +84,7 @@ export function facts() {
 `;
 }
 
-/** The behaviours and declarations an object may carry: ObjectSpec's `*Spec` keys, with their doc. */
+/** The behaviours and declarations an object may carry: ObjectSpecBase's `*Spec` keys, with their doc. */
 function behaviours(root) {
   const require = createRequire(join(root, "apps", "docs", "package.json"));
   const ts = require("typescript");
@@ -97,7 +97,8 @@ function behaviours(root) {
   );
   const out = [];
   ts.forEachChild(source, (node) => {
-    if (!ts.isInterfaceDeclaration(node) || node.name.text !== "ObjectSpec") return;
+    // ObjectSpec is ObjectSpecBase (the keys) joined with how the object is listed.
+    if (!ts.isInterfaceDeclaration(node) || node.name.text !== "ObjectSpecBase") return;
     for (const member of node.members) {
       if (!ts.isPropertySignature(member) || !member.type) continue;
       const type = member.type.getText(source);

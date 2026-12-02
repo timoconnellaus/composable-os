@@ -263,6 +263,8 @@ Get one subscription: its plan, price per period, state (trial, active, past due
 | `holderPersonId` | string or null | yes |   |   |
 | `payerPersonId` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
+| `holderName` | string or null |   |   | Staff only: the holder's name, to show in place of holderPersonId; null: no holder |
+| `payerName` | string or null |   |   | Staff only: the payer's name, else the address they paid with; show it, never payerPersonId |
 | `endReason` | string or null |   |   |   |
 | `failingSince` | string or null |   |   |   |
 | `change` | object or null |   |   | A plan change or a pause asked for and not yet over, or the pause it is in |
@@ -327,6 +329,8 @@ A page of subscriptions, newest first unless sorted otherwise. Filter on state, 
 | `items[].holderPersonId` | string or null | yes |   |   |
 | `items[].payerPersonId` | string or null |   |   |   |
 | `items[].email` | string or null |   |   |   |
+| `items[].holderName` | string or null |   |   | Staff only: the holder's name, to show in place of holderPersonId; null: no holder |
+| `items[].payerName` | string or null |   |   | Staff only: the payer's name, else the address they paid with; show it, never payerPersonId |
 | `items[].endReason` | string or null |   |   |   |
 | `items[].failingSince` | string or null |   |   |   |
 | `items[].change` | object or null |   |   | A plan change or a pause asked for and not yet over, or the pause it is in |

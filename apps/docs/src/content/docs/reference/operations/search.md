@@ -8,7 +8,7 @@ editUrl: false
 
 ## search.global
 
-Search everything by name, email, domain or text: people (names, emails), organisations (name, domains), activities (subject, body) and tasks (title, notes). Every word must match the start of a word in the record, so partial input works ('ada lov', 'acme.co'). Best matches first, titles weighted over body text. Restrict with objects. Returns typed hits with title, subtitle and highlighted parts. Read-only.
+Search everything by name, email, domain or text: people (names, emails), organisations (name, domains), activities (subject, body), tasks (title, notes) and every pack's records (by name). Every word must match the start of a word in the record, so partial input works ('ada lov', 'acme.co'); a word of three letters or more also finds people whose name holds it ('ess' finds Jess). People named as typed come first, each with what they hold; then other matches by how well the name matches; bookings, notes and set-up items last, at most three. related adds up to three hits related by meaning after the word matches, never when nothing matched. Restrict with objects. Returns typed hits with title, subtitle, how each matched and highlighted parts. Read-only.
 
 |  |  |
 | --- | --- |
@@ -23,6 +23,7 @@ Search everything by name, email, domain or text: people (names, emails), organi
 | `query` | string | yes | max length 200 | What the user typed |
 | `objects` | array of string |   | at least 1, at most 50 | Object types to search (default all, including extension objects) |
 | `limit` | integer |   | ≥ 1, ≤ 50, default `20` |   |
+| `related` | boolean |   | default `false` | Also hits related by meaning, after the word matches (slower: ask once typing pauses) |
 
 ### Output
 
@@ -39,6 +40,12 @@ Search everything by name, email, domain or text: people (names, emails), organi
 | `hits[].snippet` | array of object or null | yes |   |   |
 | `hits[].snippet.text` | string | yes |   |   |
 | `hits[].snippet.match` | boolean | yes |   |   |
+| `hits[].match` | `"exact"`, `"prefix"`, `"substring"`, `"text"`, `"meaning"` | yes |   | How it matched: a word of its name is a typed word (exact), starts with one (prefix), holds the typed letters (substring), only its other text matched (text), or it is related by meaning (only when asked for, and only after word matches) |
+| `hits[].holds` | array of object | yes |   | A person's: each pass or membership they hold now. Empty for other records |
+| `hits[].holds[].object` | string | yes |   |   |
+| `hits[].holds[].id` | string | yes |   |   |
+| `hits[].holds[].kind` | string | yes |   |   |
+| `hits[].holds[].title` | string or null | yes |   |   |
 
 ## search.hybrid
 

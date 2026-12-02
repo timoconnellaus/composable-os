@@ -294,6 +294,19 @@ export function awayWhen(item: AwayItem, locale = "en-AU"): string {
     return `Every ${days}, ${formatClockValue(item.startTime ?? "")}–${formatClockValue(item.endTime ?? "")}, ${range}`;
   }
   if (!item.startsAt || !item.endsAt) return "";
+  // Whole days are said as days: "Sun 8 Mar – Wed 11 Mar", never "12:00 am–11:59 pm".
+  const endClock = wallTimeIn(item.endsAt, item.zone);
+  if (
+    wallTimeIn(item.startsAt, item.zone) === "00:00" &&
+    (endClock === "23:59" || endClock === "00:00")
+  ) {
+    const first = dateIn(item.startsAt, item.zone);
+    const lastDay = dateIn(item.endsAt, item.zone);
+    const last = endClock === "00:00" && lastDay > first ? addDays(lastDay, -1) : lastDay;
+    return last === first
+      ? `${dayLabel(first, locale)}, all day`
+      : `${dayLabel(first, locale)} – ${dayLabel(last, locale)}`;
+  }
   return `${shiftTime({ startsAt: item.startsAt, endsAt: item.endsAt }, item.zone, { withDate: true, locale })}`;
 }
 

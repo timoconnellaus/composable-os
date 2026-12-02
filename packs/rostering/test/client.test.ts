@@ -149,7 +149,16 @@ describe("dates and times (display only)", () => {
         startsAt: "2026-06-09T14:00:00.000Z",
         endsAt: "2026-06-13T14:00:00.000Z",
       }),
-    ).toBe(`${dayLabel("2026-06-10")}, 12:00 am–${dayLabel("2026-06-14")} 12:00 am`);
+    ).toBe(`${dayLabel("2026-06-10")} – ${dayLabel("2026-06-13")}`);
+    // One whole day, ending at its last minute.
+    expect(
+      awayWhen({
+        ...base,
+        kind: "leave",
+        startsAt: "2026-06-09T14:00:00.000Z",
+        endsAt: "2026-06-10T13:59:00.000Z",
+      }),
+    ).toBe(`${dayLabel("2026-06-10")}, all day`);
   });
 
   it("gives the host a picked time off as local times in the roster's zone", () => {

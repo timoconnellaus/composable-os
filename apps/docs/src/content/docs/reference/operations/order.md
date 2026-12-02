@@ -73,6 +73,8 @@ Give a discount on a pending order whose payment page has not opened: a percenta
 | `personId` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
+| `title` | string |   |   | Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought ("Jess Tran · Ten-class pass", "Jess Tran · 3 items"). An order has no number: show this, never its id |
+| `buyerName` | string or null |   |   | Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither |
 
 ## order.applyCode
 
@@ -138,6 +140,8 @@ Put a promo code on a pending order whose payment page has not opened. The host 
 | `personId` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
+| `title` | string |   |   | Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought ("Jess Tran · Ten-class pass", "Jess Tran · 3 items"). An order has no number: show this, never its id |
+| `buyerName` | string or null |   |   | Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither |
 | `deal` | object or null | yes |   | The order's one deal: a promo code or a price that applied by itself; null: none |
 | `deal.kind` | `"code"`, `"automatic"` | yes |   | code: a promo code; automatic: e.g. a member's price |
 | `deal.title` | string | yes |   | The discount's name |
@@ -236,6 +240,8 @@ Cancel an order. A signed-in customer can cancel their own order while nothing h
 | `personId` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
+| `title` | string |   |   | Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought ("Jess Tran · Ten-class pass", "Jess Tran · 3 items"). An order has no number: show this, never its id |
+| `buyerName` | string or null |   |   | Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither |
 
 ## order.checkout
 
@@ -393,6 +399,8 @@ Give a part-paid order (a deposit was paid) more time: set the date its balance 
 | `personId` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
+| `title` | string |   |   | Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought ("Jess Tran · Ten-class pass", "Jess Tran · 3 items"). An order has no number: show this, never its id |
+| `buyerName` | string or null |   |   | Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither |
 
 ## order.get
 
@@ -455,6 +463,8 @@ Get one order with its lines: its state, amounts (in the currency's minor unit),
 | `personId` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
+| `title` | string |   |   | Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought ("Jess Tran · Ten-class pass", "Jess Tran · 3 items"). An order has no number: show this, never its id |
+| `buyerName` | string or null |   |   | Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither |
 
 ## order.honourLate
 
@@ -519,6 +529,8 @@ Keep a payment that arrived after the order expired: the order becomes paid (par
 | `personId` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
+| `title` | string |   |   | Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought ("Jess Tran · Ten-class pass", "Jess Tran · 3 items"). An order has no number: show this, never its id |
+| `buyerName` | string or null |   |   | Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither |
 
 ## order.list
 
@@ -576,6 +588,8 @@ A page of orders, newest first unless sorted otherwise, without their lines (ord
 | `items[].personId` | string or null |   |   |   |
 | `items[].email` | string or null |   |   |   |
 | `items[].placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
+| `items[].title` | string |   |   | Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought ("Jess Tran · Ten-class pass", "Jess Tran · 3 items"). An order has no number: show this, never its id |
+| `items[].buyerName` | string or null |   |   | Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither |
 | `nextCursor` | string or null | yes |   |   |
 
 ## order.overdue
@@ -629,6 +643,8 @@ List part-paid orders whose balance is past its due date, and invoices' orders p
 | `items[].personId` | string or null |   |   |   |
 | `items[].email` | string or null |   |   |   |
 | `items[].placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
+| `items[].title` | string |   |   | Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought ("Jess Tran · Ten-class pass", "Jess Tran · 3 items"). An order has no number: show this, never its id |
+| `items[].buyerName` | string or null |   |   | Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither |
 
 ## order.paidLate
 
@@ -659,6 +675,7 @@ List payments that arrived after their order had closed (expired or cancelled), 
 | `items[].receivedAt` | string | yes |   |   |
 | `items[].orderState` | `"pending"`, `"part_paid"`, `"paid"`, `"cancelled"`, `"expired"`, `"refunded"` | yes |   |   |
 | `items[].orderTotal` | number | yes |   |   |
+| `items[].orderTitle` | string | yes |   | The order as staff name it: the buyer and what was bought, never its id |
 
 ## order.payments
 
@@ -868,6 +885,8 @@ Record a payment taken another way than the payment page (a bank transfer, cash,
 | `order.personId` | string or null |   |   |   |
 | `order.email` | string or null |   |   |   |
 | `order.placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
+| `order.title` | string |   |   | Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought ("Jess Tran · Ten-class pass", "Jess Tran · 3 items"). An order has no number: show this, never its id |
+| `order.buyerName` | string or null |   |   | Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither |
 
 ## order.recordRefund
 
@@ -940,6 +959,8 @@ Record money paid back by hand on a payment that was recorded (taken by transfer
 | `order.personId` | string or null |   |   |   |
 | `order.email` | string or null |   |   |   |
 | `order.placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
+| `order.title` | string |   |   | Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought ("Jess Tran · Ten-class pass", "Jess Tran · 3 items"). An order has no number: show this, never its id |
+| `order.buyerName` | string or null |   |   | Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither |
 
 ## order.refund
 
@@ -1089,6 +1110,8 @@ Take the promo code off a pending order whose payment page has not opened: the o
 | `personId` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
+| `title` | string |   |   | Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought ("Jess Tran · Ten-class pass", "Jess Tran · 3 items"). An order has no number: show this, never its id |
+| `buyerName` | string or null |   |   | Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither |
 | `deal` | object or null | yes |   | The order's one deal: a promo code or a price that applied by itself; null: none |
 | `deal.kind` | `"code"`, `"automatic"` | yes |   | code: a promo code; automatic: e.g. a member's price |
 | `deal.title` | string | yes |   | The discount's name |
@@ -1161,6 +1184,8 @@ Reverse a payment recorded in error (order.recordPayment): a second entry takes 
 | `order.personId` | string or null |   |   |   |
 | `order.email` | string or null |   |   |   |
 | `order.placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
+| `order.title` | string |   |   | Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought ("Jess Tran · Ten-class pass", "Jess Tran · 3 items"). An order has no number: show this, never its id |
+| `order.buyerName` | string or null |   |   | Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither |
 
 ## order.setPerson
 
@@ -1224,6 +1249,8 @@ Say whose order it is, for an order that belongs to no one yet because the addre
 | `personId` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
+| `title` | string |   |   | Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought ("Jess Tran · Ten-class pass", "Jess Tran · 3 items"). An order has no number: show this, never its id |
+| `buyerName` | string or null |   |   | Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither |
 
 ## order.settings.get
 
@@ -1407,6 +1434,8 @@ Start an order for one or more records that are for sale, as a signed-in custome
 | `personId` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
+| `title` | string |   |   | Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought ("Jess Tran · Ten-class pass", "Jess Tran · 3 items"). An order has no number: show this, never its id |
+| `buyerName` | string or null |   |   | Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither |
 | `token` | string or null | yes |   | A guest's key to this order. Null for everyone else. |
 | `deal` | object or null | yes |   | The order's one deal: a promo code or a price that applied by itself; null: none |
 | `deal.kind` | `"code"`, `"automatic"` | yes |   | code: a promo code; automatic: e.g. a member's price |
@@ -1491,6 +1520,8 @@ From a pack's tool: make a record that is bought when it is made (a drop-in book
 | `personId` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
+| `title` | string |   |   | Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought ("Jess Tran · Ten-class pass", "Jess Tran · 3 items"). An order has no number: show this, never its id |
+| `buyerName` | string or null |   |   | Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither |
 | `recordId` | string | yes |   | The record made and held for the order |
 | `token` | string or null | yes |   | A guest's key to this order. Null for everyone else. |
 | `deal` | object or null | yes |   | The order's one deal: a promo code or a price that applied by itself; null: none |
@@ -1563,6 +1594,8 @@ Take a discount off a pending order whose payment page has not opened: the order
 | `personId` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
+| `title` | string |   |   | Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought ("Jess Tran · Ten-class pass", "Jess Tran · 3 items"). An order has no number: show this, never its id |
+| `buyerName` | string or null |   |   | Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither |
 
 ## order.view
 
@@ -1627,3 +1660,5 @@ See one order with the token it was started with (a guest's link from order.star
 | `personId` | string or null |   |   |   |
 | `email` | string or null |   |   |   |
 | `placedAs` | `"customer"`, `"public"`, `"staff"` |   |   |   |
+| `title` | string |   |   | Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought ("Jess Tran · Ten-class pass", "Jess Tran · 3 items"). An order has no number: show this, never its id |
+| `buyerName` | string or null |   |   | Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither |

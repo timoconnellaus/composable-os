@@ -26,7 +26,7 @@ A blog post. Its working copy is what staff edit; the public reads the version l
 | Field | Type | Label | Required | Details | Description |
 | --- | --- | --- | --- | --- | --- |
 | `title` | `text` | Title | yes |   |   |
-| `slug` | `slug` | Address |   |   | Where the post is read: /blog/&lt;address&gt;. Made from the title. |
+| `slug` | `slug` | Web address |   |   | Where the post is read on the site. Made from the title. |
 | `excerpt` | `text` | Excerpt |   |   | One or two sentences for lists and link previews. |
 | `body` | `richText` | Body |   |   |   |
 | `cover` | `image` | Cover picture |   |   |   |
@@ -112,7 +112,7 @@ A blog post. Its working copy is what staff edit; the public reads the version l
 | Field | Type | Label | Required | Details | Description |
 | --- | --- | --- | --- | --- | --- |
 | `name` | `text` | Name | yes |   |   |
-| `slug` | `slug` | Address |   |   |   |
+| `slug` | `slug` | Web name |   |   |   |
 
 ### Behaviour declarations
 

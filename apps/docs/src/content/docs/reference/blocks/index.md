@@ -116,6 +116,7 @@ A block is a screen, or part of one, for a pack or the base layer, in a web or a
 | [ui-button](/reference/blocks/ui-button/) | web | base layer |   |
 | [ui-card](/reference/blocks/ui-card/) | web | base layer |   |
 | [ui-checkbox](/reference/blocks/ui-checkbox/) | web | base layer |   |
+| [ui-date-time-picker](/reference/blocks/ui-date-time-picker/) | web | base layer |   |
 | [ui-empty](/reference/blocks/ui-empty/) | web | base layer |   |
 | [ui-empty-state](/reference/blocks/ui-empty-state/) | web | base layer |   |
 | [ui-field](/reference/blocks/ui-field/) | web | base layer |   |
@@ -124,6 +125,7 @@ A block is a screen, or part of one, for a pack or the base layer, in a web or a
 | [ui-item](/reference/blocks/ui-item/) | web | base layer |   |
 | [ui-label](/reference/blocks/ui-label/) | web | base layer |   |
 | [ui-picker](/reference/blocks/ui-picker/) | web | base layer |   |
+| [ui-popover](/reference/blocks/ui-popover/) | web | base layer |   |
 | [ui-radio-group](/reference/blocks/ui-radio-group/) | web | base layer |   |
 | [ui-select](/reference/blocks/ui-select/) | web | base layer |   |
 | [ui-separator](/reference/blocks/ui-separator/) | web | base layer |   |

@@ -96,6 +96,7 @@ The routine email log (ADR 0590), newest first: each email a shipped pack's auto
 | `items[].message` | string | yes |   |   |
 | `items[].object` | string | yes |   |   |
 | `items[].recordId` | string | yes |   |   |
+| `items[].recordTitle` | string or null | yes |   | The record's name as staff know it (a person's name, an order's buyer and what was bought); show it, never recordId. Null when it has none |
 | `items[].channel` | `"email"`, `"text"`, `"push"` | yes |   |   |
 | `items[].recipient` | string | yes |   | The address an email went to; always empty for a text or push |
 | `items[].recipientRule` | `"person"`, `"guardian"`, `"order"` | yes |   | How the host chose the recipient: the record's person, their guardian, or a paid order's own address |
