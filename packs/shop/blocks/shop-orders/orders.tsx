@@ -29,10 +29,10 @@ import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldDescription, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { ItemSheet } from "../ui-item-sheet/item-sheet.tsx";
+import { Queue, QueueRow, QueueRows } from "../ui-queue/queue.tsx";
 import { act, RowAction, useHeldAction } from "../ui-row-action/row-action.tsx";
 import { Skeleton } from "../ui-skeleton/skeleton.tsx";
 import { Thumbs } from "../ui-thumbs/thumbs.tsx";
-import { WorkGroup, WorkList, WorkRow, WorkSummary } from "../ui-work-row/work-row.tsx";
 
 type Hooks = Pick<
   ShopHooks,
@@ -219,13 +219,12 @@ function OrderRow({
     .filter(Boolean)
     .join(" · ");
   return (
-    <WorkRow
+    <QueueRow
       data-order={order.id}
-      leading={<Pictures order={order} max={1} />}
+      media={<Pictures order={order} max={1} />}
       title={buyerOf(t, order)}
       detail={detail}
-      wrap
-      struck={held?.state === "held" || held?.state === "sending"}
+      held={held?.state === "held" || held?.state === "sending"}
       onOpen={() => onOpen(true)}
       action={<StepAction t={t} order={order} moves={moves} onSheet={() => onOpen(false)} />}
     />
@@ -430,22 +429,27 @@ export function OrdersToSend({ shop, glossary }: { shop: Hooks; glossary?: Gloss
   const oldest = oldestWait(orders);
   const open = opened ? orders.find((order) => order.id === opened.id) : undefined;
   return (
-    <section
-      className="rounded-xl border bg-card"
-      aria-label={t("orders.title")}
-      data-testid="shop-orders"
-    >
-      <WorkSummary
-        className="border-b"
-        title={t("orders.count", { count: orders.length })}
-        detail={oldest === null ? undefined : t("orders.oldest", { days: oldest })}
-      />
+    <section className="grid gap-3" aria-label={t("orders.title")} data-testid="shop-orders">
+      {/* How many wait and how long the oldest has, then a queue for each state, in work order. */}
+      <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
+        <h2 className="text-lg font-semibold tracking-tight">
+          {t("orders.count", { count: orders.length })}
+        </h2>
+        {oldest === null ? null : (
+          <span className="text-sm text-muted-foreground">
+            {t("orders.oldest", { days: oldest })}
+          </span>
+        )}
+      </div>
       {GROUPS.map((group) => {
         const rows = orders.filter((order) => order.state === group.state);
         if (!rows.length) return null;
         return (
-          <WorkGroup key={group.state} title={t(group.title)} count={rows.length}>
-            <WorkList>
+          <Queue
+            key={group.state}
+            title={t("orders.group.count", { group: t(group.title), count: rows.length })}
+          >
+            <QueueRows>
               {rows.map((order) => (
                 <OrderRow
                   key={order.id}
@@ -455,8 +459,8 @@ export function OrdersToSend({ shop, glossary }: { shop: Hooks; glossary?: Gloss
                   onOpen={(expanded) => setOpened({ id: order.id, expanded })}
                 />
               ))}
-            </WorkList>
-          </WorkGroup>
+            </QueueRows>
+          </Queue>
         );
       })}
       {open && opened ? (

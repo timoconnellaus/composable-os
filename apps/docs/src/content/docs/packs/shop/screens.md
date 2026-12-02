@@ -46,4 +46,4 @@ Web. The shop page for a site (stage 84 step 1): the items on sale online as til
 
 Web. Orders to send, for staff (stage 86 step 2; the queue pattern, U35): the paid orders left to pack, post or hand over, oldest first. [The block](/reference/blocks/shop-orders/).
 
-<img class="cos-screen" src="/screens/shop-orders.png" alt="shop-orders, drawn with dummy data" width="760" height="550" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/shop-orders.png" alt="shop-orders, drawn with dummy data" width="760" height="649" loading="lazy" decoding="async" />

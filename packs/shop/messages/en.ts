@@ -18,6 +18,8 @@ export default defineMessages({
   "orders.loading": "Loading the orders to send",
   "orders.error": "We could not load the orders.",
   "orders.retry": "Try again",
+  // A group's heading with how many are in it: "To pack · 2".
+  "orders.group.count": "{group} · {count}",
   "orders.group.pack": "To pack",
   "orders.group.packed": "Packed",
   "orders.group.ready": "Waiting to be collected",

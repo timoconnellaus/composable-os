@@ -235,16 +235,21 @@ test("staff pack an order to send on its row, undo it, and mark it sent with cou
   const orders = page.getByRole("region", { name: "Orders to send" });
   await expect(orders.getByRole("heading", { name: /orders? to send/ })).toBeVisible();
   const row = orders.locator(`[data-order="${shipment.id}"]`);
+  // A group of the queue, by its heading ("To pack · 1").
+  const group = (name: string) =>
+    orders
+      .locator('[data-slot="queue"]')
+      .filter({ has: page.getByRole("heading", { name: new RegExp(`^${name} · `) }) });
   await expect(row).toContainText(`2 × ${name}`);
   await expect(row).toContainText("Post");
-  await expect(orders.getByRole("region", { name: "To pack" }).locator(row)).toHaveCount(1);
+  await expect(group("To pack").locator(`[data-order="${shipment.id}"]`)).toHaveCount(1);
 
   // Packed on its row, and taken back with Undo.
   await row.getByRole("button", { name: "Mark packed" }).click();
-  await expect(orders.getByRole("region", { name: "Packed" }).locator(row)).toHaveCount(1);
+  await expect(group("Packed").locator(`[data-order="${shipment.id}"]`)).toHaveCount(1);
   await expect.poll(async () => (await shipmentOf())?.values.state).toBe("packed");
   await page.getByRole("button", { name: "Undo" }).click();
-  await expect(orders.getByRole("region", { name: "To pack" }).locator(row)).toHaveCount(1);
+  await expect(group("To pack").locator(`[data-order="${shipment.id}"]`)).toHaveCount(1);
   await expect.poll(async () => (await shipmentOf())?.values.state).toBe("to_pack");
 
   // Packed again, then sent from the sheet that asks for the courier and tracking number only.

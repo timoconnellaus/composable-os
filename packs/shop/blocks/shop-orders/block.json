@@ -17,10 +17,10 @@
     "ui-field",
     "ui-input",
     "ui-item-sheet",
+    "ui-queue",
     "ui-row-action",
     "ui-skeleton",
-    "ui-thumbs",
-    "ui-work-row"
+    "ui-thumbs"
   ],
   "packages": {
     "@composable-os/client": "*",
