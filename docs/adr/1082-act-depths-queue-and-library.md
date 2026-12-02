@@ -113,5 +113,5 @@ Built in the same step, after ADR 1080's amendment of that day:
   adds, or a pack role that has no menu of its own.
 - **Every tick is yours** (the owner's review, pin 3): a day's checklist stays with its group,
   and someone who manages checklists ticks as themselves. The "Ticking as" picker and its reason
-  are gone from the screen; `checklist.dayTick` still takes `for` until the Team step.
-
+  are gone from the screen, and migration 1750 lets the database take a manager's own tick
+  (ADR 0651, amended); `checklist.dayTick` still takes `for` until the Team step.
