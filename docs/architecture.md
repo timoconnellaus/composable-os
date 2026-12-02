@@ -478,7 +478,8 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   searches more, chosen ones as chips; on a record form an admin adds to a field with
   `editableOptions` from its picker with `fieldOptions.add`; `docs/ui-rules.md` U4, U5), extension
   fields on core record pages, Settings → Platform → Installed features, set-up objects
-  (`navigation: "settings"`, e.g. pipelines) under Settings → Your business, an object's list in the menu only when it suggests a place
+  (`navigation: "settings"`, e.g. pipelines) under Settings → Your business, each card with its
+  object's `settingsLine` (what it governs; required of a set-up object, ADR 1082), an object's list in the menu only when it suggests a place
   (`place`, ADR 1000), and Settings → Your business → General (the
   base currency, [ADR 0101](adr/0101-base-currency.md)).
 - **Products** (stage 81, ADR 1002; the menu is stage 79's preset, ADR 1000): what one kind of

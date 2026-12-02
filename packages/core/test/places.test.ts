@@ -226,6 +226,20 @@ describe("places.mine with the gym preset and the first client's twelve packs", 
     expect(core("team")).toEqual(["checklists"]);
     expect(core("payments")).toEqual(["orders"]);
     expect(core("inbox")).toEqual(["inbox"]);
+    // Every card says what it governs, in the business's words (S2): never empty, never filler
+    // such as "Set up and change.", and never two cards with one line.
+    const cards = answer.settings.flatMap((s) =>
+      s.entries.filter((e) => e.kind !== "packSettings"),
+    );
+    expect(cards.length).toBeGreaterThanOrEqual(13);
+    for (const card of cards) {
+      expect([card.ref, card.description.trim().length > 20]).toEqual([card.ref, true]);
+      expect([card.ref, /set up and change|see how it is set up/i.test(card.description)]).toEqual([
+        card.ref,
+        false,
+      ]);
+    }
+    expect(new Set(cards.map((c) => c.description)).size).toBe(cards.length);
   });
 
   it("gives a member the owner's places cut down to what a member may open", async () => {

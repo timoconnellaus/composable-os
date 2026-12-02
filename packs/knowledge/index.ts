@@ -185,6 +185,7 @@ export default defineExtension({
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New section", fields: ["name"] },
       navigation: "settings",
+      settingsLine: "The groups staff procedures sit in, such as opening and closing or safety.",
       place: { key: "team" },
       description:
         "A group of procedures (opening and closing, safety, the front desk). Staff only.",
@@ -273,6 +274,7 @@ export default defineExtension({
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New help topic", fields: ["name"] },
       navigation: "settings",
+      settingsLine: "The groups help pages sit in on your help centre's menu.",
       place: { key: "website" },
       description: "A group of help pages, as the help centre's menu shows them.",
       fields: {

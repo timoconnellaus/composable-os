@@ -91,6 +91,7 @@ export default defineExtension({
       byHand: { label: "New theme", fields: ["name"] },
       description: "What courses are grouped by in the catalogue: handstands, mobility.",
       navigation: "settings",
+      settingsLine: "What courses are grouped by in the catalogue, such as handstands or mobility.",
       place: { key: "courses" },
       fields: {
         name: { type: "text", label: "Name", required: true },
@@ -264,6 +265,7 @@ export default defineExtension({
         "A subscription to every published course, paid every month, with a free trial when it " +
         "has trial days. One trial per person per plan; the payment provider charges each month.",
       place: { key: "courses", order: 18 },
+      settingsLine: "The subscription to every course: its monthly price and free trial.",
       fields: {
         title: { type: "text", label: "Title", required: true },
         description: { type: "text", label: "Description" },
@@ -402,6 +404,7 @@ export default defineExtension({
       description:
         "One student's progress on one lesson: started or done, and where a video was left.",
       navigation: "settings",
+      settingsLine: "Where each student is up to in each lesson.",
       place: { key: "courses" },
       fields: {
         holder: { type: "relation", label: "Student", to: "person", required: true },

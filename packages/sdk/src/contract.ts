@@ -258,7 +258,32 @@ export type FieldSpecs = Record<string, FieldSpec>;
 // ---------------------------------------------------------------------------------------------
 // Objects, views
 
-export interface ObjectSpec {
+/**
+ * Where an object is listed, and what its card in Settings says. A set-up object
+ * (`navigation: "settings"`) must say, in one line in the business's words, what it governs: its
+ * card on Settings → Your business shows that line (UI rule U36, screen standard S2), never a
+ * generic "Set up and change". Any other object may give one too, for when a product files its
+ * list under Settings (membership plans).
+ */
+export type ObjectNavigation =
+  | {
+      /**
+       * `settings` for set-up records such as pipelines: listed in Settings, never in the menu.
+       */
+      navigation: "settings";
+      /** What its card in Settings says it governs: "The kinds of class you run and how each is booked." */
+      settingsLine: string;
+    }
+  | {
+      /** `none` (the default): in the menu only when it suggests a `place`. */
+      navigation?: "none";
+      /** What its card in Settings says, when a product files its list there. */
+      settingsLine?: string;
+    };
+
+export type ObjectSpec = ObjectSpecBase & ObjectNavigation;
+
+export interface ObjectSpecBase {
   label: string;
   plural: string;
   /** A lucide icon name, e.g. `folder-kanban`. */
@@ -277,11 +302,6 @@ export interface ObjectSpec {
    * sits under in Settings.
    */
   place?: PlaceSuggestion;
-  /**
-   * `settings` for set-up records such as pipelines: listed in Settings, never in the menu.
-   * `none` (the default) for everything else: in the menu only when it suggests a `place`.
-   */
-  navigation?: "settings" | "none";
   /**
    * Indexes on the object's table, each a list of up to 4 own, single-valued, non-formula fields
    * (or `createdAt` / `updatedAt`). They cover live rows only. Declare one for every field the

@@ -100,6 +100,7 @@ function fixture(id: string) {
         plural: "Rooms",
         titleField: "name",
         navigation: "settings",
+        settingsLine: "The steps its records move through, for this test.",
         fields: { name: { type: "text", label: "Name", required: true } },
       },
       // Something the business runs.

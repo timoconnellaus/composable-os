@@ -77,9 +77,9 @@ function BusinessPlacePage() {
                       <ListOrderedIcon className="mt-0.5 size-5 text-muted-foreground" />
                       <div className="grid flex-1 gap-1">
                         <CardTitle className="text-base">{entry.label}</CardTitle>
-                        <CardDescription>
-                          {entry.mayChange ? "Set up and change." : "See how it is set up."}
-                        </CardDescription>
+                        {entry.description ? (
+                          <CardDescription>{entry.description}</CardDescription>
+                        ) : null}
                       </div>
                       <ChevronRightIcon className="size-4 text-muted-foreground" aria-hidden />
                     </CardHeader>
