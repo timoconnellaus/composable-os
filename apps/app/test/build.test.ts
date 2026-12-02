@@ -5,7 +5,7 @@
 // the chat and the draft; a member is refused; the builder cannot call what is not a builder tool
 // (running the business, eject, propose, approve, publish, identity, policy, billing); the
 // Assistant hands a design request to Build; and the monthly limit (step 7): a notice once at 80%,
-// no turn at the limit, while Undo, Publish and History keep working.
+// no turn at the limit, while Undo, the preview, Publish and History keep working.
 import { env } from "cloudflare:workers";
 import type { Principal } from "@composable-os/auth";
 import {
@@ -21,6 +21,7 @@ import {
 import { createCrmDb } from "@composable-os/db";
 import { beforeEach, describe, expect, it } from "vitest";
 import { aiContextFor } from "../src/server/ai.ts";
+import { buildPreviewFor } from "../src/server/build/preview-port.ts";
 import type { BuildChatState } from "../src/server/build/agent.ts";
 import { type BuilderHttpEnv, handleBuildChat, handleBuildTurn } from "../src/server/build/http.ts";
 import { callForMcp, type McpCaller } from "../src/server/mcp/tools.ts";
@@ -292,7 +293,7 @@ describe("the monthly limit (step 7, criterion 2)", () => {
     expect(replyOf(second.events)).not.toContain("most of this month's allowance");
   });
 
-  it("takes no turn at the limit, and Undo, Publish and History still work", async () => {
+  it("takes no turn at the limit, and Undo, the preview, Publish and History still work", async () => {
     const owner = await person("admin");
     const kept = `Kept ${Date.now()}`;
     await send(owner.principal, `Add a dashboard called ${kept}`);
@@ -329,8 +330,17 @@ describe("the monthly limit (step 7, criterion 2)", () => {
     await invoke("build.undo", { change: undone.id }, human(owner.user));
     const left = await invoke("build.draft", {}, human(owner.user));
     expect(left.changes).toHaveLength(1);
+    // The preview (step 2) uses no model either: Refresh fills a new copy with the draft on it.
+    const buildPreview = buildPreviewFor(env, ORIGIN);
+    if (!buildPreview) throw new Error("no preview copy in the test environment");
+    const refreshed = await invoke("build.refresh", {}, { ...human(owner.user), buildPreview });
+    expect(refreshed.failed).toEqual([]);
     const through = Math.max(...left.changes.map((c) => c.seq));
-    const published = await invoke("build.publish", { through }, human(owner.user));
+    const published = await invoke(
+      "build.publish",
+      { through },
+      { ...human(owner.user), buildPreview },
+    );
     expect(published).toMatchObject({ published: 1, failed: null });
     const live = await env.DB.prepare("SELECT id FROM core_dashboards WHERE title = ?")
       .bind(kept)

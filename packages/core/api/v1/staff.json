@@ -22797,7 +22797,9 @@
       "invalidates": [
         "build.draft",
         "build.history",
-        "build.usage"
+        "build.preview",
+        "build.usage",
+        "build.wouldHaveSent"
       ]
     },
     {
@@ -22890,7 +22892,9 @@
       "invalidates": [
         "build.draft",
         "build.history",
-        "build.usage"
+        "build.preview",
+        "build.usage",
+        "build.wouldHaveSent"
       ]
     },
     {
@@ -22920,7 +22924,9 @@
       "invalidates": [
         "build.draft",
         "build.history",
-        "build.usage"
+        "build.preview",
+        "build.usage",
+        "build.wouldHaveSent"
       ]
     },
     {
@@ -23026,6 +23032,39 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "copy": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "filledAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "made": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "samples": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "filledAt",
+                          "made",
+                          "samples"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -23034,7 +23073,8 @@
                   "startedBy",
                   "goingBackTo",
                   "publishing",
-                  "checks"
+                  "checks",
+                  "copy"
                 ],
                 "additionalProperties": false
               },
@@ -23175,7 +23215,9 @@
       "invalidates": [
         "build.draft",
         "build.history",
-        "build.usage"
+        "build.preview",
+        "build.usage",
+        "build.wouldHaveSent"
       ]
     },
     {
@@ -23313,8 +23355,63 @@
       "invalidates": [
         "build.draft",
         "build.history",
-        "build.usage"
+        "build.preview",
+        "build.usage",
+        "build.wouldHaveSent"
       ]
+    },
+    {
+      "name": "build.preview",
+      "description": "Open the builder's preview as a viewer (admins): Owner (yourself), Staff (a sample staff member) or Customer (a sample customer), each existing only in the preview copy. Answers the address that signs a frame in on the business's preview hostname for 15 minutes; the copy is filled first when the draft has none.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "viewer": {
+            "default": "owner",
+            "type": "string",
+            "enum": [
+              "owner",
+              "staff",
+              "customer"
+            ]
+          },
+          "to": {
+            "default": "/",
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "^\\/(?![/\\\\])"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "filledAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "url",
+          "expiresAt",
+          "filledAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "build.publish",
@@ -23391,7 +23488,122 @@
       "invalidates": [
         "build.draft",
         "build.history",
-        "build.usage"
+        "build.preview",
+        "build.usage",
+        "build.wouldHaveSent"
+      ]
+    },
+    {
+      "name": "build.refresh",
+      "description": "Fill the builder's preview copy again from today's live data and replay the draft's changes and sample rows on it (admins). A change that no longer applies is marked failed with the reason. Live data is only read.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "filledAt": {
+            "type": "string"
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "words",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "filledAt",
+          "failed"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "build.draft",
+        "build.history",
+        "build.preview",
+        "build.usage",
+        "build.wouldHaveSent"
+      ]
+    },
+    {
+      "name": "build.sample",
+      "description": "Make up to 20 made-up rows of one kind of record in the builder's preview copy, so a new list or board has something to show ('three made-up projects'). They exist only in the preview: they are never a change, never published, and the publish dialog says they stay behind. `rows` are the records' values, as record.create takes them.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "rows": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "object",
+          "rows"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "made": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "made"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "build.draft",
+        "build.history",
+        "build.preview",
+        "build.usage",
+        "build.wouldHaveSent"
       ]
     },
     {
@@ -23470,7 +23682,9 @@
       "invalidates": [
         "build.draft",
         "build.history",
-        "build.usage"
+        "build.preview",
+        "build.usage",
+        "build.wouldHaveSent"
       ]
     },
     {
@@ -23549,6 +23763,48 @@
           "state",
           "startsAgainOn",
           "source"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "build.wouldHaveSent",
+      "description": "What the draft's preview would have sent (admins): every email, text or other gatekeeper call made on the preview copy was refused, and each is listed here in plain words, newest first. Nothing is sent from a draft.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "at",
+                "words"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
         ],
         "additionalProperties": false
       },
