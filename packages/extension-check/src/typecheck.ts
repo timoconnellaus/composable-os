@@ -7,6 +7,7 @@
 // the first call only the extension's own files are parsed. Synchronous and CPU-bound.
 import type { SourceIssue } from "@composable-os/core";
 import type ts from "typescript";
+import { isExtensionSource } from "./build.ts";
 import { resolveOwnImport } from "./resolve.ts";
 
 /** The declarations a check reads: virtual paths, their text and every import's resolution. */
@@ -113,7 +114,7 @@ export function createTypechecker(
   return function typecheckExtension(files: Record<string, string>): SourceIssue[] {
     const sources: Record<string, string> = {};
     for (const [path, text] of Object.entries(files)) {
-      if (/\.(ts|js)$/.test(path) && !path.endsWith(".d.ts")) sources[path] = text;
+      if (isExtensionSource(path)) sources[path] = text;
     }
     const host: ts.CompilerHost = {
       getSourceFile: (fileName, languageVersion) => {

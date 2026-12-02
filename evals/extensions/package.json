@@ -1,0 +1,23 @@
+{
+  "name": "@composable-os/evals-extensions",
+  "version": "0.0.0",
+  "license": "FSL-1.1-ALv2",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "eval": "node runner.ts",
+    "smoke": "node smoke.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@composable-os/evals-mcp": "workspace:*"
+  },
+  "devDependencies": {
+    "@composable-os/config": "workspace:*",
+    "@composable-os/sdk": "workspace:*",
+    "@types/node": "24.19.2",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  }
+}

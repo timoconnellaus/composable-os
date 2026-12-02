@@ -31,6 +31,59 @@ const change = (name: string, input: Record<string, unknown>, reason: string): S
   toolCalls: [{ name: "call_operation", arguments: { name, input, reason } }],
 });
 
+/** "projects" → "Project". */
+function singular(id: string): string {
+  const one = id.endsWith("s") ? id.slice(0, -1) : id;
+  return one.charAt(0).toUpperCase() + one.slice(1);
+}
+
+/**
+ * The scripted builder's extension for "add a record called Projects": a record linked to an
+ * organisation, with a status, a budget and a lead, and a board by status.
+ */
+export function recordSource(id: string): string {
+  const object = singular(id).toLowerCase();
+  const label = singular(id);
+  const plural = `${label}s`;
+  return `import { defineExtension } from "@composable-os/sdk";
+
+export default defineExtension({
+  id: "${id}",
+  version: "1.0.0",
+  contractVersion: 1,
+  label: "${plural}",
+  objects: {
+    ${object}: {
+      label: "${label}",
+      plural: "${plural}",
+      icon: "folder-kanban",
+      titleField: "name",
+      description: "${plural} the business runs for its clients.",
+      fields: {
+        name: { type: "text", label: "Name", required: true },
+        organisation: { type: "relation", label: "Client", to: "organisation" },
+        status: {
+          type: "select",
+          label: "Status",
+          options: [
+            { value: "planned", label: "Planned" },
+            { value: "active", label: "Active" },
+            { value: "done", label: "Done" },
+          ],
+          board: true,
+        },
+        budget: { type: "currency", label: "Budget" },
+        lead: { type: "user", label: "Lead" },
+      },
+    },
+  },
+  views: {
+    board: { label: "${plural} by status", object: "${id}.${object}", type: "board", groupBy: "status" },
+  },
+});
+`;
+}
+
 /** The rules: deterministic answers and builder tool calls for the e2e journey and tests. */
 export function scriptedBuilder(body: ChatRequestBody): ScriptedReply {
   const messages = body.messages ?? [];
@@ -42,6 +95,11 @@ export function scriptedBuilder(body: ChatRequestBody): ScriptedReply {
         change?: { words?: string };
         error?: { message?: string };
       };
+      // A business's own extension (stage 87 step 3): written, then put in the draft.
+      const written = parsed as { id?: unknown; written?: unknown };
+      if (typeof written.id === "string" && Array.isArray(written.written)) {
+        return change("build.extension", { id: written.id }, `New record: ${singular(written.id)}`);
+      }
       if (parsed.change?.words) {
         return {
           content: `In the draft: ${parsed.change.words}. Check it in Changes, then press Publish when you are ready.`,
@@ -75,6 +133,22 @@ export function scriptedBuilder(body: ChatRequestBody): ScriptedReply {
       .slice(0, 120);
     return change("settings.update", { orgName }, `Business name: ${orgName}`);
   }
+  const record = /\b(?:make|add) (?:a )?record called ([A-Za-z][A-Za-z0-9]*)/i.exec(text)?.[1];
+  if (record) {
+    const id = record.toLowerCase().slice(0, 30);
+    return {
+      toolCalls: [
+        {
+          name: "call_operation",
+          arguments: {
+            name: "extension.write",
+            input: { id, files: { "index.ts": recordSource(id) } },
+            reason: `New record: ${singular(id)}`,
+          },
+        },
+      ],
+    };
+  }
   const dashboard = /\b(?:make|add) a dashboard called (.+)$/i.exec(text)?.[1];
   if (dashboard) {
     const title = dashboard
@@ -94,7 +168,7 @@ export function scriptedBuilder(body: ChatRequestBody): ScriptedReply {
   }
   return {
     content:
-      'I\'m the builder. Tell me how your screens should look, for example "Add a dashboard called This month", and it goes in the draft for you to publish.',
+      'I\'m the builder. Tell me what your app needs, for example "Add a record called Projects" or "Add a dashboard called This month", and it goes in the draft for you to publish.',
   };
 }
 

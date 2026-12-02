@@ -55,10 +55,21 @@ export function parseEvents(body: string): StreamEvent[] {
     .map((l) => JSON.parse(l.slice(6)) as StreamEvent);
 }
 
+/**
+ * Runs prompts as turns of the business's builder (stage 87, ADR 1090): POST /api/build/turn,
+ * signed in as an admin, its tool calls recorded from the stream as the assistant's are. The model
+ * is the deployment's `build` role. A message sent while another turn runs waits (202): that is
+ * an error here, since the eval sends one at a time.
+ */
+export function runViaBuilder(d: AssistantDriver, prompts: readonly string[]): Promise<AgentRun> {
+  return runViaAssistant(d, prompts, "/api/build/turn");
+}
+
 /** Runs a task's prompts as turns of the eval user's one assistant thread (ADR 0340). */
 export async function runViaAssistant(
   d: AssistantDriver,
   prompts: readonly string[],
+  path = "/api/assistant/turn",
 ): Promise<AgentRun> {
   const run: AgentRun = {
     calls: [],
@@ -71,13 +82,13 @@ export async function runViaAssistant(
   const fetchFn = d.fetch ?? fetch;
   const origin = new URL(d.baseUrl).origin;
   for (const [promptIndex, text] of prompts.entries()) {
-    const response = await fetchFn(new URL("/api/assistant/turn", d.baseUrl), {
+    const response = await fetchFn(new URL(path, d.baseUrl), {
       method: "POST",
       headers: { "content-type": "application/json", cookie: d.cookie, origin },
       body: JSON.stringify({ text }),
     });
-    if (!response.ok) {
-      run.error = `assistant turn failed: HTTP ${response.status} ${await response.text()}`;
+    if (!response.ok || response.status === 202) {
+      run.error = `${path} failed: HTTP ${response.status} ${await response.text()}`;
       break;
     }
     const events = parseEvents(await response.text());

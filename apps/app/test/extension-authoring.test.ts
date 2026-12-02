@@ -113,6 +113,43 @@ describe("extension authoring is not exposed over MCP or to the Assistant", () =
     }
   });
 
+  it("the builder is offered read, write, check and build.extension, and never eject, propose or approve", async () => {
+    const db = createCrmDb(env.DB);
+    const user = await activeUser(db, admin.id);
+    if (!user) throw new Error("admin missing");
+    const mcp = await connectAssistantMcp({
+      context: { actor: "assistant", user, origin: { surface: "build", sessionId: "build" }, db },
+      async consumeWrite() {},
+      build: { change: async () => ({}) },
+    });
+    try {
+      const describe = mcp.tools.find((t) => t.name === "describe_operations");
+      const described = JSON.parse((await describe?.call({}))?.text ?? "{}");
+      const listed = new Set((described.operations as { name: string }[]).map((o) => o.name));
+      for (const name of [
+        "extension.read",
+        "extension.write",
+        "extension.check",
+        "build.extension",
+      ]) {
+        expect(listed.has(name), name).toBe(true);
+      }
+      for (const name of [
+        "extension.eject",
+        "extension.propose",
+        "extension.approve",
+        "extension.apply",
+      ]) {
+        expect(listed.has(name), name).toBe(false);
+      }
+      const callOp = mcp.tools.find((t) => t.name === "call_operation");
+      const ejected = await callOp?.call({ name: "extension.eject", input: { id: "deals" } });
+      expect(ejected?.text).toContain("cannot call extension.eject");
+    } finally {
+      await mcp.close();
+    }
+  });
+
   it("a person still reaches them through the app's own calls", async () => {
     // Nothing to read here: it fails as not found (or for want of a host), never as unknown.
     const outcome = await callAs(mcpEnv, admin, "extension.read", { id: "nothere" }).then(

@@ -411,9 +411,11 @@ proposal and always waits for an admin.
 
 **Working copy**
 An extension's files in the extension workspace as they are now, including edits not yet
-committed. `extension.write` changes it; `extension.check` checks it; `extension.propose` commits
-it. Nothing in a working copy is live. Authoring is the builder's alone: the authoring operations
-are not exposed over MCP or offered to the Assistant (stage 87 step 10, ADR 1090).
+committed. `extension.write` changes it; `extension.check` checks it; `build.extension` commits it
+and records it in the builder's draft (stage 87 step 3), and `extension.propose` (the operator's)
+commits it for approval. Nothing in a working copy is live. Authoring is the builder's alone: the
+authoring operations are not exposed over MCP or offered to the Assistant (stage 87 step 10, ADR
+1090).
 _Avoid_: draft (in the approval sense), branch
 
 **Extension proposal**

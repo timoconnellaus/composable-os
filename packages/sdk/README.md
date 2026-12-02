@@ -61,8 +61,11 @@ operations (ADR 0041); they are not exposed over MCP or offered to the Assistant
    file for source issues, a manifest path such as `objects.project.titleField` otherwise), a
    `message` and often a `suggestion`. Fix them all; check again until `ok` is true.
    `extension.check` with `files` stays on MCP (`extension_check`): it changes nothing.
-4. The builder records the change and installs it at Publish; `extension.propose` (the operator's)
-   commits and queues it for a person to approve. Bump `version` for every change.
+4. `build.extension { id }` (the builder's) commits the working copy, checks the commit and records
+   it in the draft, installed on the preview copy; Publish installs it on live.
+   `extension.propose` (the operator's) commits and queues it for a person to approve. Bump
+   `version` for every change. Tests (`*.test.ts`) may sit beside the source: the check leaves
+   them out of the build.
 
 Rules worth knowing before the first check:
 

@@ -44,6 +44,7 @@ Record one change in the builder's draft: a builder tool's call (an operation wh
 | `change.state` | string | yes |   |   |
 | `change.error` | string or null | yes |   |   |
 | `change.touches` | number | yes |   |   |
+| `change.live` | array of string | yes |   |   |
 | `output` | any | yes |   |   |
 | `checks` | object | yes |   |   |
 | `checks.state` | `"passed"`, `"failed"` | yes |   |   |
@@ -159,8 +160,32 @@ No fields.
 | `changes[].state` | string | yes |   |   |
 | `changes[].error` | string or null | yes |   |   |
 | `changes[].touches` | number | yes |   |   |
+| `changes[].live` | array of string | yes |   |   |
 | `canPublish` | boolean | yes |   |   |
 | `versions` | number | yes |   |   |
+
+## build.extension
+
+Put a business's own extension in the builder's draft (the builder's turns only), in place of extension.propose: commits the working copy written with extension.write, checks it as extension.check does, and records ONE change in the draft. When the check passes the change is installed on the preview copy at once (the business sees it beside the chat) and reaches live data only when a person presses Publish. When it fails, the answer is status 'check_failed' with the issues, and the change is recorded as needing a fix: fix the files with extension.write and call build.extension again, which replaces it. A standard pack's id is refused: write your own extension that adds to it. `words` is the plain-words line people see ("New record: Project, linked to Organisation"). Bump `version` in defineExtension for each change.
+
+|  |  |
+| --- | --- |
+| Permission | `extensions:manage` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `assistant` |
+| Also | bookkeeping, never queued for review; not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | pattern `^[a-z][a-z0-9]{1,29}$` | The extension's id, as written |
+| `words` | string |   | max length 300 | The change's plain-words line |
+
+### Output
+
+No fields.
 
 ## build.goBack
 

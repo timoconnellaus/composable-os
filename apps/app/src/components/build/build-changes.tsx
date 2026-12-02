@@ -65,9 +65,13 @@ export function ChecksLine({ draft }: { draft: BuildDraft }) {
   return (
     <Alert data-testid="build-checks">
       <CircleCheckIcon />
-      <AlertTitle>Checks passed: each change was tried against your data.</AlertTitle>
+      <AlertTitle>
+        {draft.changes.some((c) => c.kind === "extension")
+          ? "Checks passed: each change was tried against your data, and the extension check passed."
+          : "Checks passed: each change was tried against your data."}
+      </AlertTitle>
       <AlertDescription>
-        The extension tests did not run: they arrive with the checks for new records.
+        The extension tests and the screen rules did not run: they arrive with the checks sandbox.
       </AlertDescription>
     </Alert>
   );

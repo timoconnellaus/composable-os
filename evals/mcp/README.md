@@ -47,7 +47,7 @@ default, and the thinking counts against `max_tokens`.
 ### Credentials file (shared by every worktree)
 
 Instead of exporting variables, put them in `.env.evals` at the root of the **main checkout**
-(gitignored by `.env*`). Every runner (`evals/{mcp,dashboards}`) loads it
+(gitignored by `.env*`). Every runner (`evals/{mcp,extensions,dashboards,automations}`) loads it
 from any worktree, because it finds the main checkout through git's common dir. Variables already
 set in the shell win; `EVAL_ENV_FILE=/path/to/file` points at a different file.
 
@@ -191,4 +191,6 @@ A task passes only when every check holds:
   client against a fake `fetch`, and the task file against the tool names generated from
   `@composable-os/core`'s registry.
 
-`lib/*` is exported (`@composable-os/evals-mcp/lib/agent.ts` and so on) for the other eval packages.
+`lib/*` is exported (`@composable-os/evals-mcp/lib/agent.ts` and so on) for the other eval packages;
+`evals/extensions` and `evals/automations` drive the deployment's builder with `runViaBuilder`
+(`lib/assistant.ts`: Build's turns, recorded as the assistant's are) and grade over MCP.

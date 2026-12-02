@@ -22707,6 +22707,12 @@
               },
               "touches": {
                 "type": "number"
+              },
+              "live": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               }
             },
             "required": [
@@ -22722,7 +22728,8 @@
               "dependsOn",
               "state",
               "error",
-              "touches"
+              "touches",
+              "live"
             ],
             "additionalProperties": false
           },
@@ -23138,6 +23145,12 @@
                 },
                 "touches": {
                   "type": "number"
+                },
+                "live": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
                 }
               },
               "required": [
@@ -23153,7 +23166,8 @@
                 "dependsOn",
                 "state",
                 "error",
-                "touches"
+                "touches",
+                "live"
               ],
               "additionalProperties": false
             }
@@ -23174,6 +23188,422 @@
         "additionalProperties": false
       },
       "invalidates": []
+    },
+    {
+      "name": "build.extension",
+      "description": "Put a business's own extension in the builder's draft (the builder's turns only), in place of extension.propose: commits the working copy written with extension.write, checks it as extension.check does, and records ONE change in the draft. When the check passes the change is installed on the preview copy at once (the business sees it beside the chat) and reaches live data only when a person presses Publish. When it fails, the answer is status 'check_failed' with the issues, and the change is recorded as needing a fix: fix the files with extension.write and call build.extension again, which replaces it. A standard pack's id is refused: write your own extension that adds to it. `words` is the plain-words line people see (\"New record: Project, linked to Organisation\"). Bump `version` in defineExtension for each change.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9]{1,29}$",
+            "description": "The extension's id, as written"
+          },
+          "words": {
+            "description": "The change's plain-words line",
+            "type": "string",
+            "maxLength": 300
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "output": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "recorded"
+              },
+              "change": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "seq": {
+                    "type": "number"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "operation": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "words": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "askedBy": {
+                    "type": "string"
+                  },
+                  "askedByName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "madeAt": {
+                    "type": "string"
+                  },
+                  "dependsOn": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "state": {
+                    "type": "string"
+                  },
+                  "error": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "touches": {
+                    "type": "number"
+                  },
+                  "live": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "seq",
+                  "kind",
+                  "operation",
+                  "words",
+                  "label",
+                  "askedBy",
+                  "askedByName",
+                  "madeAt",
+                  "dependsOn",
+                  "state",
+                  "error",
+                  "touches",
+                  "live"
+                ],
+                "additionalProperties": false
+              },
+              "commit": {
+                "type": "string"
+              },
+              "version": {
+                "type": "string"
+              },
+              "checks": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "passed",
+                      "failed"
+                    ]
+                  },
+                  "seq": {
+                    "type": "number"
+                  },
+                  "issues": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "change": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "words": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "change",
+                        "words",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "at": {
+                    "type": "string"
+                  },
+                  "testsRan": {
+                    "type": "boolean",
+                    "const": false
+                  }
+                },
+                "required": [
+                  "state",
+                  "seq",
+                  "issues",
+                  "at",
+                  "testsRan"
+                ],
+                "additionalProperties": false
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "change",
+              "commit",
+              "version",
+              "checks",
+              "message"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "check_failed"
+              },
+              "change": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "seq": {
+                    "type": "number"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "operation": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "words": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "askedBy": {
+                    "type": "string"
+                  },
+                  "askedByName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "madeAt": {
+                    "type": "string"
+                  },
+                  "dependsOn": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "state": {
+                    "type": "string"
+                  },
+                  "error": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "touches": {
+                    "type": "number"
+                  },
+                  "live": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "id",
+                  "seq",
+                  "kind",
+                  "operation",
+                  "words",
+                  "label",
+                  "askedBy",
+                  "askedByName",
+                  "madeAt",
+                  "dependsOn",
+                  "state",
+                  "error",
+                  "touches",
+                  "live"
+                ],
+                "additionalProperties": false
+              },
+              "commit": {
+                "type": "string"
+              },
+              "issues": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "stage": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "path": {
+                      "type": "string"
+                    },
+                    "message": {
+                      "type": "string"
+                    },
+                    "suggestion": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "stage",
+                    "code",
+                    "path",
+                    "message"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "checks": {
+                "type": "object",
+                "properties": {
+                  "state": {
+                    "type": "string",
+                    "enum": [
+                      "passed",
+                      "failed"
+                    ]
+                  },
+                  "seq": {
+                    "type": "number"
+                  },
+                  "issues": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "change": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "words": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "message": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "change",
+                        "words",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "at": {
+                    "type": "string"
+                  },
+                  "testsRan": {
+                    "type": "boolean",
+                    "const": false
+                  }
+                },
+                "required": [
+                  "state",
+                  "seq",
+                  "issues",
+                  "at",
+                  "testsRan"
+                ],
+                "additionalProperties": false
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "change",
+              "commit",
+              "issues",
+              "checks",
+              "message"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "const": "unchanged"
+              },
+              "commit": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "status",
+              "commit",
+              "message"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "invalidates": [
+        "build.draft",
+        "build.history",
+        "build.preview",
+        "build.usage",
+        "build.wouldHaveSent"
+      ]
     },
     {
       "name": "build.goBack",

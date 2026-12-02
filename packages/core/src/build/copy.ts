@@ -15,6 +15,7 @@ import { isCoreObject } from "../fields/index.ts";
 import type { HandlerContext } from "../operation.ts";
 import type { ActingUser, Actor, Origin } from "../principals.ts";
 import { type BuildChangeRow, type ChangeResult, idsMapped, parseJson, withIds } from "./draft.ts";
+import { extensionCall, extensionChangeInput, installedIn } from "./extension.ts";
 import { makePreviewViewers, type PreviewViewer } from "./preview.ts";
 
 /** The preview copy as the host hands it to the builder's operations. */
@@ -63,7 +64,7 @@ export interface CopyFailure {
 }
 
 /** How a change is run on the copy: as the admin, on the builder's surface (never queued). */
-function asOnCopy(ctx: HandlerContext, draftId: string) {
+export function asOnCopy(ctx: HandlerContext, draftId: string) {
   return {
     actor: "human" as const,
     user: ctx.user,
@@ -97,6 +98,27 @@ export async function applyToCopy(
 }
 
 /**
+ * Installs an `extension` change on the copy (stage 87 step 3): `extension.apply` over what the
+ * copy has installed, as the admin on the builder's surface (never queued), or disables it.
+ */
+export async function applyExtensionToCopy(
+  ctx: HandlerContext,
+  preview: BuildPreview,
+  draftId: string,
+  input: unknown,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  const change = extensionChangeInput(input);
+  if (!change) return { ok: false, message: "This change names no extension commit." };
+  try {
+    const call = extensionCall(change, await installedIn(preview.database(), change.id));
+    if (call) await preview.invoke(call[0], call[1], asOnCopy(ctx, draftId));
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, message: toOperationError(error).message };
+  }
+}
+
+/**
  * Fills a new copy (or, given a bookmark, puts the copy back to it) and replays `changes`, then
  * the sample rows, then makes the copy's viewers. Answers what it filled, the copy's id map, and
  * the changes that no longer apply (the caller marks them failed).
@@ -121,6 +143,11 @@ export async function rebuildCopy(
   const ids = new Map<string, string>();
   const failed: CopyFailure[] = [];
   for (const row of changes) {
+    if (row.kind === "extension") {
+      const applied = await applyExtensionToCopy(ctx, preview, draftId, row.input);
+      if (!applied.ok) failed.push({ id: row.id, words: row.words, message: applied.message });
+      continue;
+    }
     if (row.kind !== "operation" || !row.operation) continue;
     const result = parseJson<ChangeResult | null>(row.result, null) ?? {
       output: null,

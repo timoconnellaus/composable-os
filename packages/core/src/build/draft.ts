@@ -25,6 +25,11 @@ export interface BuildChangeView {
   error: string | null;
   /** What the dry run said it would touch: records made, changed or removed. */
   touches: number;
+  /**
+   * What publishing it does to live data's shape, in plain words (an `extension` change: "Project:
+   * a new kind of record, empty", "Budget on Project: hidden, its data kept").
+   */
+  live: string[];
 }
 
 /** What the checks said for the list as it stood at `seq` (Part H). */
@@ -47,6 +52,13 @@ export interface ChangeResult {
   writes: { object: string; id: string; action: string; title: string | null }[];
   /** It changes a record an earlier change makes, so it is checked when it is published. */
   atPublish?: true;
+  /**
+   * Names it made that a later change may mention (an `extension` change: its id and its objects'
+   * registry names, `projects`, `projects.project`). A later change naming one depends on it.
+   */
+  names?: string[];
+  /** What publishing it does to live data's shape, in plain words (an `extension` change). */
+  live?: string[];
 }
 
 /** A change row as the draft code reads it. */
@@ -119,6 +131,7 @@ export async function changeViews(
     state: row.state,
     error: row.error,
     touches: parseJson<ChangeResult | null>(row.result, null)?.writes.length ?? 0,
+    live: parseJson<ChangeResult | null>(row.result, null)?.live ?? [],
   }));
 }
 
@@ -181,15 +194,55 @@ export function withIds(value: unknown, map: ReadonlyMap<string, string>): unkno
   return value;
 }
 
-/** The earlier changes a change uses: those that made an id its input names. */
-export function dependenciesOf(input: unknown, earlier: readonly BuildChangeRow[]): string[] {
+/** Every string anywhere in a JSON-like value. */
+function stringsIn(value: unknown, out = new Set<string>()): Set<string> {
+  if (typeof value === "string") out.add(value);
+  else if (Array.isArray(value)) for (const item of value) stringsIn(item, out);
+  else if (value && typeof value === "object") {
+    for (const [key, item] of Object.entries(value)) {
+      out.add(key);
+      stringsIn(item, out);
+    }
+  }
+  return out;
+}
+
+/**
+ * Whether `input` mentions one of `names` (an extension's id or one of its objects): a string
+ * equal to one, or one of its fields (`projects.project`, `projects.budget`).
+ */
+export function mentionsName(input: unknown, names: readonly string[]): boolean {
+  if (!names.length) return false;
+  for (const text of stringsIn(input)) {
+    if (names.some((name) => text === name || text.startsWith(`${name}.`))) return true;
+  }
+  return false;
+}
+
+/**
+ * The earlier changes a change uses: those that made an id its input names, those that made an
+ * extension or object it mentions, and an earlier version of the same extension.
+ */
+export function dependenciesOf(
+  input: unknown,
+  earlier: readonly BuildChangeRow[],
+  extension?: string,
+): string[] {
   const named = new Set(idsIn(input));
-  if (!named.size) return [];
   return earlier
-    .filter((row) =>
-      parseJson<ChangeResult | null>(row.result, null)?.made.some((id) => named.has(id)),
-    )
+    .filter((row) => {
+      const result = parseJson<ChangeResult | null>(row.result, null);
+      if (extension && row.kind === "extension" && extensionIdOf(row) === extension) return true;
+      if (result?.made.some((id) => named.has(id))) return true;
+      return mentionsName(input, result?.names ?? []);
+    })
     .map((row) => row.id);
+}
+
+/** The extension an `extension` change installs or disables. */
+export function extensionIdOf(row: Pick<BuildChangeRow, "input">): string | null {
+  const id = parseJson<{ id?: unknown }>(row.input, {}).id;
+  return typeof id === "string" ? id : null;
 }
 
 /** `id` and every change in `rows` that uses it, directly or through another. */
@@ -273,19 +326,42 @@ export async function dryRunDraft(
     ];
     return { output, made, writes };
   };
+  // What the draft's extensions make (stage 87 step 3): an operation change that names one cannot
+  // be simulated on live, where the extension is not installed yet. It is tried on the preview
+  // copy as it is made, and again on a fresh copy and on live at Publish.
+  const extensionNames: string[] = [];
+  const deferred = (input: unknown): ChangeResult | null =>
+    mentionsName(input, extensionNames)
+      ? { output: null, made: [], writes: [], atPublish: true }
+      : null;
   const earlier: DryRunOutcome["earlier"] = [];
   for (const change of changes) {
+    if (change.kind === "extension") {
+      // Its check ran when it was recorded (build.extension), and runs again at Publish.
+      extensionNames.push(...(parseJson<ChangeResult | null>(change.result, null)?.names ?? []));
+      earlier.push(
+        change.state === "failed"
+          ? { id: change.id, ok: false, message: change.error ?? "Its check failed." }
+          : { id: change.id, ok: true },
+      );
+      continue;
+    }
     if (change.kind !== "operation" || !change.operation) {
       earlier.push({ id: change.id, ok: true });
       continue;
     }
+    const input = withIds(parseJson(change.input, {}), ids);
     try {
       const recorded = parseJson<ChangeResult | null>(change.result, null);
-      const result = await run(change.operation, withIds(parseJson(change.input, {}), ids));
+      const result = await run(change.operation, input);
       idsMapped(recorded?.output, result.output, ids);
       earlier.push({ id: change.id, ok: true });
     } catch (error) {
-      earlier.push({ id: change.id, ok: false, message: toOperationError(error).message });
+      earlier.push(
+        deferred(input)
+          ? { id: change.id, ok: true }
+          : { id: change.id, ok: false, message: toOperationError(error).message },
+      );
     }
   }
   if (!next) return { earlier, ids };
@@ -293,6 +369,8 @@ export async function dryRunDraft(
   try {
     return { earlier, ids, next: { ok: true, result: await run(next.operation, input), input } };
   } catch (error) {
+    const later = deferred(input);
+    if (later) return { earlier, ids, next: { ok: true, result: later, input } };
     return { earlier, ids, next: { ok: false, message: toOperationError(error).message } };
   }
 }
