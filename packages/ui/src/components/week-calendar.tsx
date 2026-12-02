@@ -68,13 +68,15 @@ export interface WeekCalendarProps<E extends WeekCalendarEvent> {
   quiet?: (event: E) => boolean;
   /** A phone's words for a day with nothing on. */
   emptyDay: React.ReactNode;
+  /** Drawn in place of the week when nothing is on in it (an empty state for this screen). */
+  empty?: React.ReactNode;
   /** More controls at the end of the bar ("Add a class"). */
   actions?: React.ReactNode;
   className?: string;
 }
 
 /** The height of an hour, in pixels: a 45-minute class holds three lines. */
-const HOUR = 72;
+const HOUR = 80;
 /** The least a block is drawn at, so a short thing can still be read and pressed. */
 const MIN_BLOCK = 44;
 
@@ -140,6 +142,7 @@ export function WeekCalendar<E extends WeekCalendarEvent>({
   onOpen,
   quiet,
   emptyDay,
+  empty,
   actions,
   className,
 }: WeekCalendarProps<E>) {
@@ -154,6 +157,7 @@ export function WeekCalendar<E extends WeekCalendarEvent>({
     if (list) list.push(event);
     else byDay.set(event.date, [event]);
   }
+  const nothing = Boolean(empty) && events.length === 0;
   const chosen = days.find((d) => d.date === selected) ?? days[0];
   const chosenEvents = [...(chosen ? (byDay.get(chosen.date) ?? []) : [])].sort(
     (a, b) => a.start - b.start,
@@ -195,8 +199,13 @@ export function WeekCalendar<E extends WeekCalendarEvent>({
         {actions}
       </div>
 
+      {nothing ? empty : null}
+
       {/* A phone: the seven days in a strip, then the chosen day's things as rows. */}
-      <div className="grid gap-2 sm:hidden" data-slot="week-calendar-phone">
+      <div
+        className={cn("grid gap-2 sm:hidden", nothing && "hidden")}
+        data-slot="week-calendar-phone"
+      >
         <div className="grid grid-cols-7 gap-1">
           {days.map((day) => {
             const on = day.date === chosen?.date;
@@ -242,7 +251,10 @@ export function WeekCalendar<E extends WeekCalendarEvent>({
 
       {/* A laptop: seven columns against the hours. */}
       <div
-        className="hidden overflow-hidden rounded-xl border bg-card sm:block"
+        className={cn(
+          "hidden overflow-hidden rounded-xl border bg-card",
+          nothing ? "" : "sm:block",
+        )}
         data-slot="week-calendar-grid"
       >
         <div className="grid grid-cols-[3.5rem_repeat(7,minmax(0,1fr))] border-b">
