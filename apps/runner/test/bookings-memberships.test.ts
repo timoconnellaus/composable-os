@@ -156,6 +156,15 @@ describe("a real pass pays for a real booking", () => {
       staff(),
     );
     expect(booking.values).toMatchObject({ classType: strength, weekday, minute });
+    // What they hold, as the desk sees it beside their name (stage 86 step 2): 4 of 5 left, in all.
+    const basics = await run<{ holds: Record<string, unknown>[] }>(
+      "person.basics",
+      { id: who.personId },
+      staff(),
+    );
+    expect(basics.holds).toEqual([
+      expect.objectContaining({ id: given.passId, left: 4, uses: 5, per: "total" }),
+    ]);
 
     // Another class type, another weekday, another time of day: not paid for.
     expect(await book(await klass(yoga))).toMatchObject({ result: "refused", reason: "no_use" });
