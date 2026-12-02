@@ -190,7 +190,9 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
   carried on its scope the same way and read by `currentProduct` (packages/core/src/product.ts):
   each client's menu follows its own product, and its environment derives `COS_PACKS` from the
   product's packs and its `COS_ADDITIONS` (`clientPacks`, packages/db/src/registry.ts). A client
-  added before stage 81 keeps its `COS_PACKS` and `COS_PRESET` rows until step 5 moves it; a
+  added before stage 81 keeps its `COS_PACKS` and `COS_PRESET` rows until `cos client product
+  set` moves it (step 5: before and after compared, `setClientProduct` writing all four rows in
+  one registry batch); a
   single-client deployment's menu follows its `COS_PRODUCT` var (`COS_PRESET` still read), else
   its product's `preset`.
   A fleet is installed as the **hosted product** (`hosts/composable/host.ts`, the owner's

@@ -230,7 +230,7 @@ requires a domain pack; a gym is general packs, plus Programs, plus gym wording
 
 The host on AWS (Node, Postgres, S3, a Lambda sandbox) beside Cloudflare, for products that cannot
 be put on Cloudflare: the first is a health product that must keep its data in Australia
-([ADR 1090](adr/1090-two-targets-cloudflare-and-aws.md)). The specs are proposals: each stage is
+([ADR 1100](adr/1100-two-targets-cloudflare-and-aws.md)). The specs are proposals: each stage is
 built only after its own interview. The build starts after stage 66 lands.
 
 | # | Stage | Scope | Status |
@@ -338,3 +338,14 @@ files with a product glossary ([ADR 1080](adr/1080-slices-object-roles-and-words
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
 | 86 | Slices, object roles and words in files | A `role` on every object and the check; slices in a product's definition, links across the top, one Today and one search across slices, set-up lists in each slice's settings; in place, sheet and expanded sheet as shared parts; message files per pack and product, the glossary and the inline-text lint; the Shop rebuilt first as the worked example, then the other slices ([ADR 1080](adr/1080-slices-object-roles-and-words-in-files.md); [spec](stages/86-slices-and-roles.md)) | spec agreed (owner, 2026-12-02) |
+
+## Stage 87: the builder
+
+A business's admins describe what they want in a chat and see it working on a copy of their own
+data; they start from a product or from nothing, configure anything standard, build their own
+records, tools and screens, and make it live with a Publish button, never editing what is standard
+([ADR 1090](adr/1090-the-builder.md)).
+
+| # | Stage | Scope | Status |
+| --- | --- | --- | --- |
+| 87 | The builder | A full-screen Build page every admin reaches from the frame: chat beside the real app running on the draft; one shared draft per business as a list of changes in plain words, each with Undo; a preview on a copy of the business's data (Owner, Staff, Customer; desktop or phone; sample rows only there; nothing sends); the business's own extensions, packs, menu and words, a product of its own when it changes the menu; Publish gated only by `cos ext check`, `cos ext test` and the screen lint, and History to go back; point at something; the full builder on a phone; a monthly model limit; invited businesses only ([ADR 1090](adr/1090-the-builder.md); [spec](stages/87-the-builder.md)) | spec agreed (owner, 2026-12-02) |

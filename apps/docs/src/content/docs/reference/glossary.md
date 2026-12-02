@@ -71,7 +71,7 @@ _Avoid_: tenant, instance (except "Cloudflare OS instance" when quoting upstream
 ### Target
 
 Where a deployment runs: **Cloudflare**, as built, or **AWS** (Node, Postgres, S3 and a Lambda
-sandbox; ADR 1090, stages 67 to 74, specced and not built). A product's definition names its target
+sandbox; ADR 1100, stages 67 to 74, specced and not built). A product's definition names its target
 once. Operations, packs and extensions are the same code on both and never ask which they are on.
 _Avoid_: platform (that is Composable OS), cloud, backend, provider (a provider is a model's or a
 payment's)
@@ -1716,8 +1716,56 @@ pack the release carries, and picked per client by its product (`COS_PRODUCT`, s
 pack a product drops is **retired** (`retired`, step 4): kept installed and updated for every
 client that has it, given to none anew; `products/released.json` records every pack each product
 has listed, so none leaves unmarked.
-Nothing of it is stored per client, its words included (the owner, 2026-12-01).
+Nothing of it is stored per client, its words included (the owner, 2026-12-01). A business's
+**own product**, made in the builder (stage 87, ADR 1090), is the one exception, and is its own,
+not a preset's copy kept in step.
 _Avoid_: template, theme, layout, menu configuration
+
+### Builder
+
+(stage 87, ADR 1090)
+
+Where a business's admins change their own setup: the full-screen Build page, reached from a Build
+link the frame always draws for `extensions:manage`, with a chat beside the real app running on
+the draft. The chat is a `BuilderAgent` (model role `build`), one per business, shared by its
+admins, acting as the admin whose message it answers. It configures anything standard and builds
+anything new (the business's own extensions, packs, menu and words), and never edits what is
+standard: a shipped pack, a block's code or a product in `products/`.
+_Avoid_: studio, editor (for the whole page), the assistant (a person's own thread, ADR 0340)
+
+### Draft
+
+(of a build)
+
+The one list of **changes** a business has not yet published: each an operation call, an extension
+commit, a version of its own product or (later) a screen, in order, with a plain-words line, who
+asked for it, and what it depends on. Every admin sees the same draft. **Undo** removes a change and
+those that use it. **Publish** (`build.publish`, a person only) replays the list on live as the
+person publishing, after the checks (`cos ext check`, `cos ext test`, the screen lint) pass; it is
+the review ADR 0041's `alwaysReview` asks for. Each publish is a **published version**; **History**
+goes back by publishing the reverses of the later changes. Sample rows and what a person does by
+hand in the preview are never changes.
+_Avoid_: working copy (an extension's files), change set (the approval queue's), proposal
+
+### Preview copy
+
+The second database a draft runs on: filled from the business's live data, refreshed on request,
+thrown away at Publish or Discard. Reached only on the business's preview hostname with a preview
+ticket, as Owner, a sample staff member or a sample customer. Nothing sends from it: every
+gatekeeper call in a draft is refused and shown as "would have sent". The model's **sample rows**
+(`build.sample`) exist only here.
+_Avoid_: staging (an environment, ADR 0450), sandbox (the extension runtime's), preview link (a
+record's, ADR 0443)
+
+### Own product
+
+A business's product of its own, made in the builder: a copy of the product it started from, taken
+at its first change to the menu or the words, in the `Product` shape, checked by `checkProduct` and
+kept as published versions in its own database. It follows nothing after. A business that only
+adds stays on its product as a client with **additions**. A business invited by the operator starts
+on `blank` (people and organisations only) and chooses CRM, Gym or Nothing before its first
+publish.
+_Avoid_: custom product, fork, template
 
 ### Tab key
 

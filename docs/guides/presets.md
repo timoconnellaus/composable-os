@@ -132,7 +132,8 @@ loosen the check to get a build through: place the screen.
 The setting `COS_PRODUCT` names a product by its id (`gym`, `crm`; stage 81 step 3); an id the
 release does not have is refused.
 - **A client on a host of many clients:** `cos client add <client> --product gym` when it is
-  added; a running client changes product only by `cos client product set` (stage 81 step 5).
+  added; a running client changes product only by `cos client product set <client> gym`
+  (stage 81 step 5), which refuses when anything the client sees would change.
   Each client's menu and packs follow its own product, never another client's. A client added
   before stage 81 reads its old `COS_PRESET` row until it is moved.
 - **A single-client deployment:** its `COS_PRODUCT` var (`COS_PRESET` still read), else its host's default, `preset` in

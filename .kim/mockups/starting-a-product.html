@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starting a product</title>
+<style>
+  :root { --ink:#16181d; --mute:#6b7280; --line:#e5e7eb; --bg:#f6f7f9; --card:#fff; --accent:#1f6f4a; --accent-soft:#eef5f1; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color:var(--ink); background:var(--bg); }
+  .wrap { max-width:860px; margin:0 auto; padding:48px 16px; }
+  h1 { font-size:26px; margin:0 0 6px; }
+  .lead { color:var(--mute); margin:0 0 28px; font-size:15px; }
+  .box { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; }
+  .box .ph { color:var(--mute); min-height:72px; }
+  .box .row { display:flex; justify-content:flex-end; }
+  .btn { font:inherit; border:1px solid var(--line); background:var(--card); padding:8px 14px; border-radius:8px; cursor:pointer; }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  h2 { font-size:13px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); margin:32px 0 10px; }
+  .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+  @media (max-width:700px) { .grid { grid-template-columns:1fr; } }
+  .opt { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; cursor:pointer; }
+  .opt:hover { border-color:var(--accent); }
+  .opt h3 { margin:0 0 4px; font-size:16px; }
+  .opt p { margin:0 0 10px; color:var(--mute); font-size:13px; }
+  .opt .packs { display:flex; flex-wrap:wrap; gap:4px; }
+  .opt .packs span { font-size:11px; background:var(--bg); border:1px solid var(--line); border-radius:5px; padding:1px 6px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>What does your business do?</h1>
+  <p class="lead">Tell the builder in a sentence or two, or pick a starting point below. You can change anything afterwards, and nothing is live until you press Publish.</p>
+  <div class="box" data-name="first message">
+    <div class="ph">e.g. "A small software consultancy. I track clients, projects and invoices, and I want clients to see their project's progress."</div>
+    <div class="row"><button class="btn primary">Start</button></div>
+  </div>
+  <h2>Or start from</h2>
+  <div class="grid">
+    <div class="opt" data-name="start from crm">
+      <h3>CRM</h3>
+      <p>People, organisations, deals, conversations and tasks.</p>
+      <div class="packs"><span>People</span><span>Deals</span><span>Inbox</span><span>Tasks</span></div>
+    </div>
+    <div class="opt" data-name="start from gym">
+      <h3>Gym</h3>
+      <p>Classes, memberships, bookings, programs and a member app.</p>
+      <div class="packs"><span>Classes</span><span>Memberships</span><span>Programs</span><span>Shop</span></div>
+    </div>
+    <div class="opt" data-name="start from nothing">
+      <h3>Nothing</h3>
+      <p>Just people and organisations. Build up from there.</p>
+      <div class="packs"><span>People</span></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
