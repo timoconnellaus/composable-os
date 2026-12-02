@@ -17,7 +17,10 @@ What a screen is built from, and the hand-written element each replaces:
 | Part | In place of |
 | --- | --- |
 | `select` (`none="…"` for no choice) | `<select>` |
-| `input`, `textarea` | `<input>`, `<input type="date">`, `<textarea>` |
+| `input`, `textarea` | `<input>`, `<textarea>` |
+| `date-input` (ours: typed or picked from a month grid; `YYYY-MM-DD`, `min`, `max`, `timeZone` for today) | `<input type="date">`, the browser's own picker |
+| `phone-input` (ours: country code and number, grouped as typed, held in E.164) | `<input type="tel">` |
+| `email-input` (ours: checked on leaving, `onProblem` for the `FieldError`, a hint for a slip in a common domain) | `<input type="email">` |
 | `checkbox`, `radio-group`, `switch` | `<input type="checkbox">`, `<input type="radio">` |
 | `button` (`variant="link"`, `ghost`, `size="icon"`) | `<button>` |
 | `table` (`scroll={false}`, ours, in a scroller of its own) | `<table>` |
