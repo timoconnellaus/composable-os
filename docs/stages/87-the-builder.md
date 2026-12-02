@@ -749,7 +749,14 @@ in parallel).
   never settings, records, journeys or automations; a change to something another draft change
   makes is checked at Publish until step 2's copy.
 
-- **Step 2** — in progress — branch `feat/stage-87-preview-copy` — The preview copy
+- **Step 2** — built — PR #636 — The preview copy: a second ClientDb per draft (`draft:<id>`,
+  filled from a snapshot taken in one pass inside live's object: the demo gym's live calls wait
+  1.1 s, 2.8 to 5.2 s held under the export before; `DRAFT_DB` on a single client), the draft scope
+  (every store the draft's own, every gatekeeper refused and listed as would have sent), the preview
+  hostname and its ticket, the copy's sample viewers, `build.preview`, `build.refresh`,
+  `build.sample` and `build.wouldHaveSent`, each change applied to the copy, Undo, Refresh and
+  Publish replaying the draft on a new copy, the Build page's preview frame and the phone's tabs;
+  migrations 1735, 1737 and registry 1736, ADR 1091
 
 - **Step 3** — not built — needs: step 2 — Extensions through the builder
 

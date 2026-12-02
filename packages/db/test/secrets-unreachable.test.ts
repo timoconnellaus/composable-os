@@ -102,6 +102,7 @@ describe("no Worker code, operation, tool or pack reaches a client's secrets", (
       // Preview tickets name the client they were signed for, checked at its preview hostname
       // (stage 87 step 2, ADR 1091), as live tickets are; signed, short-lived, never stored.
       "../../../apps/app/src/server/build/preview.ts",
+      "../../../apps/app/src/server/build/preview-port.ts",
     ]);
     const naming: string[] = [];
     for (const files of Object.values(glob)) {
