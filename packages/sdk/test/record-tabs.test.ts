@@ -23,6 +23,7 @@ function extension(tab: Record<string, unknown>, panel: Record<string, unknown> 
       visit: {
         label: "Visit",
         plural: "Visits",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name" },

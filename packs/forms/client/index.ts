@@ -570,3 +570,7 @@ export type FormsHooks = ReturnType<typeof allFormsHooks>;
 
 /** What a filler hook returns (`useAnswer`, `useAnswerLinked`). */
 export type Filler = ReturnType<FormsHooks["useAnswer"]>;
+
+// The pack's words (stage 86 Part H): a block reads them as `translator(messages, { overrides })`
+// (`@composable-os/client`), the app's own words over them from `../../messages/forms.ts`.
+export { default as messages } from "../messages/en.ts";

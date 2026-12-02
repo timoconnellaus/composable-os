@@ -19,6 +19,7 @@ import type { MeasureSpec } from "./measures.ts";
 import type { MineSpec } from "./mine.ts";
 import type { OccupiesSpec } from "./occupies.ts";
 import type { RecurringScheduleSpec } from "./recurring.ts";
+import type { ActSpec, ObjectRole, QueueSpec } from "./roles.ts";
 import type { RoutineMailModule, RoutineMailSpec } from "./routine-mail.ts";
 import type { SellableSpec } from "./sellable.ts";
 import type { StaffedSpec } from "./staffed.ts";
@@ -259,6 +260,32 @@ export type FieldSpecs = Record<string, FieldSpec>;
 // Objects, views
 
 export interface ObjectSpec {
+  /**
+   * What the object is (ADR 1080, U28), which decides its screens: `sold` (made in the sell
+   * editor, shown in a catalogue), `work` (a queue that opens on what waits), `library` (search,
+   * filters, archive), `setup` (a plain table in its slice's settings) or `log` (no tab and no
+   * New button: shown on its parent and on the person). `cos ext check` refuses an object
+   * without one. A role is a floor: a pack may design more, never less.
+   */
+  role: ObjectRole;
+  /**
+   * A child edited only inside its parent (ADR 1080, spec 86 Part A): a required relation field
+   * of this object to another object of this pack (an item's variants, an event's ticket types).
+   * It has no place and no settings list; its record page opens its parent.
+   */
+  partOf?: string;
+  /**
+   * What a `work` object's queue opens on (spec 86 Part G): the states (or, for an object with
+   * stages, the stage types or stage keys) that wait for someone, and the order they are worked
+   * in (oldest first by default). Required on a `work` object, refused on a `setup` one.
+   */
+  queue?: QueueSpec;
+  /**
+   * The depths the object is handled at (ADR 1080 decision 3, U30): actions in place on its row,
+   * the one action a sheet holds with its fields, and the sections of the expanded sheet. Left
+   * out, a row opens the record's page.
+   */
+  act?: ActSpec;
   label: string;
   plural: string;
   /** A lucide icon name, e.g. `folder-kanban`. */
@@ -280,6 +307,9 @@ export interface ObjectSpec {
   /**
    * `settings` for set-up records such as pipelines: listed in Settings, never in the menu.
    * `none` (the default) for everything else: in the menu only when it suggests a `place`.
+   *
+   * @deprecated A set-up object's place in settings follows from `role: "setup"` (ADR 1080).
+   * `navigation: "settings"` is accepted for one release with a warning, then refused by name.
    */
   navigation?: "settings" | "none";
   /**
@@ -507,7 +537,7 @@ export interface ObjectSpec {
 
 /** How a person makes a record by hand (ADR 1050). */
 export interface ByHandSpec {
-  /** The button's and the dialog's words, the job a person is doing: "Give a ticket". */
+  /** The button's and the dialog's words, the job a person is doing: "Add a guest". */
   label: string;
   /**
    * A line under the dialog's title for that person (never the model-facing description): "A
@@ -516,6 +546,13 @@ export interface ByHandSpec {
   help?: string;
   /** The fields asked, in order. */
   fields: readonly string[];
+  /**
+   * The relation the form is opened from (spec 86 Part A): a `log` is made by hand only where it
+   * shows, "Add a guest" on an event (`on: "event"`), "Give a pass" on a person (`on: "holder"`).
+   * The form fills it with the record it was opened on and never asks it. A `log` without it has
+   * no form.
+   */
+  on?: string;
   /**
    * Relation fields whose choices another field of the form narrows: `{ tickettype: { event:
    * "event" } }` lists only the ticket types whose `event` is the one picked in the form.
@@ -1508,6 +1545,12 @@ export interface TodayItemSpec {
 export interface PlaceSuggestion {
   key: string;
   order?: number;
+  /**
+   * The slice it belongs in (ADR 1080, spec 86 Part B): a neutral key (`shop`, `events`, `team`,
+   * `gym`, `online`, `memberships`, `website`) a product maps to one of its slices. An addition's
+   * screen or list lands in that slice, or a new one of that key after the product's.
+   */
+  slice?: string;
 }
 
 /**

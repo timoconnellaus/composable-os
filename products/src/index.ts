@@ -1,13 +1,19 @@
 // Products (stage 81, ADR 1002): what one kind of business runs, in code: its packs, its menu
-// (stage 79, ADR 1000) and its words. The host reads a client's product per request (its
-// `COS_PRODUCT`, stage 81 step 3); the app renders what `places.mine` gives it. Nothing here is
-// stored per client.
+// (stage 79, ADR 1000; its slices, stage 86, ADR 1080) and its words (its glossary and messages).
+// The host reads a client's product per request (its `COS_PRODUCT`, stage 81 step 3); the app
+// renders what `places.mine` gives it. Nothing here is stored per client.
 import { crm } from "../crm/product.ts";
 import { gym } from "../gym/product.ts";
 import type { Product } from "./product.ts";
 
 export { type Catalog, catalogOf, type PackFacts, packFacts } from "./catalog.ts";
-export { checkHistory, checkProduct, type ProductIssue, type ReleasedPacks } from "./check.ts";
+export {
+  checkHistory,
+  checkProduct,
+  MAX_SLICE_PLACES,
+  type ProductIssue,
+  type ReleasedPacks,
+} from "./check.ts";
 export {
   CORE_PAGES,
   CORE_RECORD_SECTIONS,
@@ -17,6 +23,7 @@ export {
   type CorePageId,
   type CoreRecordSection,
   coreRecordSections,
+  HOST_TODAY_ITEMS,
 } from "./core-pages.ts";
 export {
   defineProduct,
@@ -25,12 +32,25 @@ export {
   type MenuPlace,
   type MenuPlaceSettings,
   type MenuRecordTab,
+  type MenuSlice,
+  type MenuSliceHome,
   type PlaceItem,
   type PlaceTab,
   type Product,
   placeForSuggestion,
+  type RoleMenu,
+  sliceForSuggestion,
   tabItems,
 } from "./product.ts";
+export {
+  ACROSS,
+  objectSlices,
+  packSlices,
+  roleOf,
+  type SuggestedSpot,
+  sliceOfPlace,
+  suggestedSpot,
+} from "./slices.ts";
 export { crm, gym };
 
 /** Every product the release ships, by id: what a client may name. */

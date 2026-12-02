@@ -185,7 +185,7 @@ describe("versions and rollback", () => {
       id,
       source(
         id,
-        `objects: { item: { label: "Item", plural: "Items", titleField: "name", fields: { name: { type: "text", label: "Name" } } } },
+        `objects: { item: { role: "setup", label: "Item", plural: "Items", titleField: "name", fields: { name: { type: "text", label: "Name" } } } },
   permissions: { modules: ["ops"] },
   tools: { ${tool("count", `return (await ctx.ops.call<{ items: unknown[] }>("record.list", { object: "${id}.item" })).items.length;`)} },`,
       ),
@@ -203,7 +203,7 @@ describe("versions and rollback", () => {
       id,
       source(
         id,
-        `objects: { item: { label: "Item", plural: "Items", titleField: "name", fields: { name: { type: "text", label: "Name" }, size: { type: "number", label: "Size" } } } },
+        `objects: { item: { role: "setup", label: "Item", plural: "Items", titleField: "name", fields: { name: { type: "text", label: "Name" }, size: { type: "number", label: "Size" } } } },
   permissions: { modules: ["ops"] },
   tools: { ${tool("count", `throw new Error("v2 is broken");`)} },`,
         "2.0.0",
@@ -271,7 +271,7 @@ describe("extension.check", () => {
       id,
       files: source(
         id,
-        `objects: { person: { label: "P", plural: "Ps", titleField: "nope", fields: {} } },`,
+        `objects: { person: { role: "setup", label: "P", plural: "Ps", titleField: "nope", fields: {} } },`,
       ),
     });
     expect(contract.issues.map((i) => [i.stage, i.path])).toEqual([

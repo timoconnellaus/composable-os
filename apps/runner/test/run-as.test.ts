@@ -45,7 +45,7 @@ export default defineExtension({
   contractVersion: 1,
   label: "Run-as tests",
   objects: {
-    item: { label: "Item", plural: "Items", titleField: "name", fields: { name: { type: "text", label: "Name" } } },
+    item: { role: "setup", label: "Item", plural: "Items", titleField: "name", fields: { name: { type: "text", label: "Name" } } },
   },
   permissions: {
     read: ["person", "task", "activity"],

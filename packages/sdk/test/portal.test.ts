@@ -16,6 +16,7 @@ function pack(portal: Record<string, unknown>) {
       visit: {
         label: "Visit",
         plural: "Visits",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name" },
@@ -26,6 +27,7 @@ function pack(portal: Record<string, unknown>) {
       room: {
         label: "Room",
         plural: "Rooms",
+        role: "setup",
         titleField: "name",
         fields: { name: { type: "text", label: "Name" } },
       },

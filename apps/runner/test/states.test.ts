@@ -11,7 +11,7 @@ const id = unique("shop").slice(0, 20);
 
 const object = (moves: string) => `objects: {
     order: {
-      label: "Order", plural: "Orders", titleField: "name",
+      role: "setup", label: "Order", plural: "Orders", titleField: "name",
       fields: {
         name: { type: "text", label: "Name" },
         state: { type: "select", label: "State", track: "timeline", options: [

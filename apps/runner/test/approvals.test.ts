@@ -16,7 +16,7 @@ beforeAll(async () => {
     source(
       id,
       `permissions: { modules: ["ops"] },
-  objects: { item: { label: "Item", plural: "Items", titleField: "name", fields: { name: { type: "text", label: "Name" } } } },
+  objects: { item: { role: "setup", label: "Item", plural: "Items", titleField: "name", fields: { name: { type: "text", label: "Name" } } } },
   tools: {
     remove: defineTool({
       description: "Delete an item of this extension (a destructive call that needs review).",

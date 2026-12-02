@@ -1,0 +1,147 @@
+// The app's own words (stage 86 Part H): the frame (top bar, sidebar, Today, search, the sheet)
+// and the app's shared screens. Read with `useMessages("app")` (src/lib/messages.ts). Another
+// language is `messages/<lang>.ts`, typed `Translation<typeof en>`.
+import { defineMessages } from "@composable-os/sdk/messages";
+
+export default defineMessages({
+  // The frame: the top bar and the sidebar (Part C).
+  "frame.today": "Today",
+  "frame.search": "Search",
+  "frame.searchPlaceholder": "Search everything…",
+  "frame.searchKeys": "⌘K",
+  "frame.askAi": "Ask AI",
+  "frame.askAiUnread": "Ask AI, {count} unread",
+  "frame.askAiKeys": "⌘J",
+  "frame.more": "More",
+  "frame.moreWaiting": "More, something waiting",
+  "frame.across": "Across the business",
+  "frame.waiting": "{label}, {count} waiting",
+  "frame.settingsOf": "{slice} settings",
+  "frame.home": "Home",
+  "frame.skip": "Skip to content",
+  "frame.toggleNav": "Toggle navigation",
+  "frame.mainNav": "Main navigation",
+  "frame.slices": "Parts of the business",
+  "frame.support": "Support access ({email}), ends at {at}",
+  "frame.endSupport": "End support access",
+  "frame.approvalsWaiting": "{count} waiting for review",
+  "frame.duplicatesWaiting": "{count} possible duplicates to review",
+
+  // Today (Part D).
+  "today.title": "Today",
+  "today.thingsWaiting":
+    "{count, plural, =0 {nothing waiting} one {# thing waiting} other {# things waiting}}",
+  "today.yours": "Your tasks and approvals",
+  "today.tasks": "Your tasks",
+  "today.tasksLabel": "Your tasks for today",
+  "today.tasksLeft": "{left} left",
+  "today.tasksLeftDone": "{left} left · {done} done",
+  "today.allTasks": "All tasks",
+  "today.newTask": "New task",
+  "today.nothingDue": "Nothing due today",
+  "today.nothingDueHelp": "Your tasks that are overdue or due today show here.",
+  "today.nothingDueMore":
+    "Your tasks that are overdue or due today show here. {count, plural, one {# more is} other {# more are}} under All tasks.",
+  "today.tasksError": "Could not load your tasks",
+  "today.waitingTitle": "Waiting for you",
+  "today.toReview": "{count} to review",
+  "today.history": "History",
+  "today.nothingWaitingYou": "Nothing is waiting for you",
+  "today.nothingWaitingYouHelp":
+    "A change that needs your say-so before it happens shows here, to approve or reject.",
+  "today.open": "Open {slice}",
+  "today.more": "{count} more",
+  "today.waitingIn": "Waiting in {slice}",
+  "today.nothingIn": "Nothing waiting in {slices}.",
+  "today.acrossTitle": "Across the business",
+  "today.numbersError": "Could not load today's numbers",
+  "today.noNumbers": "No numbers for today yet",
+  "today.noNumbersHelp":
+    "The day's numbers, such as takings and what needs you, show here as soon as there is one you can see.",
+  "today.needsAttention": "Needs attention",
+  "today.rowsError": "Could not load what is behind this number",
+  "today.noRows": "Nothing behind this number",
+  "today.noRowsHelp": "When it counts something, each one is listed here.",
+  "today.nothingToday": "Nothing on today",
+  "today.inTheApp": "Your work is in the app",
+  "today.inTheAppHelp":
+    "There is nothing for your account to open here. Sign in to the staff app on your phone.",
+
+  // A slice's queue and its rows, on Today and a slice's home (Parts D and F).
+  "queue.title": "{count} {things} waiting",
+  "queue.oldestFirst": "oldest first",
+  "queue.newestFirst": "newest first",
+  "queue.seeAll": "See all {things}",
+  "queue.age": "{days, plural, =0 {since today} one {waiting # day} other {waiting # days}}",
+  "queue.error": "Could not load what is waiting",
+  "queue.empty": "Nothing waiting",
+  "queue.emptyHelp": "When something needs doing here, it shows with its action.",
+  "queue.sheetAction": "{label}…",
+  "queue.moreWays": "More ways: {label}",
+  "act.done": "{title}: {label}",
+  "act.undone": "{title}: undone",
+  "act.pending": "{label} in {seconds}s",
+
+  // A slice's home (Part D).
+  "home.notFound": "This part of the business isn't here",
+  "home.notFoundHelp": "It may not be yours to open. Choose another from the links across the top.",
+  "home.nothing": "Nothing waiting here",
+  "home.nothingHelp": "What needs doing here shows on this page. Go on to:",
+
+  // A slice's settings (Part B, owner's answer 6).
+  "settings.back": "Settings",
+  "settings.sections": "Sections",
+  "settings.groupDescription": "What {label} offers and its rules.",
+  "settings.nothing": "Nothing to set up here",
+  "settings.nothingHelp":
+    "This part of the business has nothing you may set up. Choose another from Settings.",
+  "settings.add": "Add",
+  "settings.openList": "Full list",
+  "settings.openPage": "Open {label}",
+  "settings.listError": "Could not load the list",
+  "settings.listEmpty": "None yet",
+  "settings.listEmptyHelp": "Add the first one here.",
+
+  // Search across the top (Part E, owner's answer 5).
+  "search.dialog": "Command palette",
+  "search.dialogHelp": "Search, or run a command",
+  "search.placeholder": "Search everything, or type a command…",
+  "search.inputLabel": "Search or run a command",
+  "search.none": "No results.",
+  "search.searching": "Searching…",
+  "search.goTo": "Go to",
+  "search.goToPlace": "Go to {place}",
+  "search.goToHome": "Go to Home",
+  // glossary-ok: the People place holds everyone (staff, suppliers too), not the product's person.
+  "search.people": "People",
+  "search.across": "Across the business",
+  "search.related": "Related by meaning",
+  "search.create": "Create",
+  "search.preferences": "Preferences",
+  "search.newPerson": "New {term:person}",
+  "search.newOrganisation": "New organisation",
+  "search.newTask": "New task",
+  "search.importCsv": "Import CSV",
+  "search.lightTheme": "Light theme",
+  "search.darkTheme": "Dark theme",
+  "search.systemTheme": "System theme",
+  "search.shortcuts": "Keyboard shortcuts",
+  "search.settingsOf": "{label} settings",
+  "search.settingsHint": "Settings · {group}",
+  "search.settingsWord": "settings",
+  "search.setUpWord": "set up",
+  "search.opensParentAt": "Opens the {parent} at {tab}",
+  "search.opensParent": "Opens the {parent}",
+  "search.opensInQueue": "{state} · opens in {place}",
+  "search.objectHint": "{object}",
+
+  // An item's sheet (Part F, owner's answer 4).
+  "sheet.expand": "Expand",
+  "sheet.collapse": "Collapse",
+  "sheet.openPage": "Open {object} page",
+  "sheet.close": "Close",
+  "sheet.details": "Details",
+
+  "undo.undo": "Undo",
+  "undo.sendingIn": "Sending in {seconds}s",
+});

@@ -93,6 +93,7 @@ export default defineExtension({
   },
   objects: {
     exercise: {
+      role: "library",
       label: "Exercise",
       plural: "Exercises",
       icon: "dumbbell",
@@ -200,6 +201,7 @@ export default defineExtension({
       indexes: [["theme"], ["measure"]],
     },
     program: {
+      role: "library",
       label: "Program",
       plural: "Programs",
       icon: "clipboard-list",
@@ -262,6 +264,7 @@ export default defineExtension({
       indexes: [["kind"]],
     },
     assignment: {
+      role: "log",
       label: "Assignment",
       plural: "Assignments",
       icon: "calendar-range",
@@ -269,7 +272,6 @@ export default defineExtension({
       description:
         "A published version of a program given to a person or to a class type from a start " +
         "date: its dated sessions are made from that version and keep it.",
-      place: { key: "programs", order: 22 },
       fields: {
         title: { type: "text", label: "Title", required: true },
         program: { type: "relation", label: "Program", to: "programs.program", required: true },
@@ -343,6 +345,7 @@ export default defineExtension({
       ],
     },
     session: {
+      role: "log",
       label: "Session",
       plural: "Sessions",
       icon: "calendar-check",
@@ -502,6 +505,7 @@ export default defineExtension({
       ],
     },
     log: {
+      role: "log",
       label: "Logged set",
       plural: "Logged sets",
       icon: "list-checks",
@@ -509,7 +513,6 @@ export default defineExtension({
       description:
         "One set someone did: the exercise, the target and what was done, how hard it felt, " +
         "the level taken, and who recorded it. The table training data comes from.",
-      place: { key: "programs", order: 23 },
       fields: {
         label: { type: "text", label: "Set", required: true },
         person: { type: "relation", label: "Person", to: "person", required: true },

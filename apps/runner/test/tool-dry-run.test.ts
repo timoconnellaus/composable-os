@@ -44,7 +44,7 @@ beforeAll(async () => {
     source(
       id,
       `permissions: { modules: ["ops", "storage", "ai"] },
-  objects: { item: { label: "Item", plural: "Items", titleField: "name", fields: { name: { type: "text", label: "Name" } } } },
+  objects: { item: { role: "setup", label: "Item", plural: "Items", titleField: "name", fields: { name: { type: "text", label: "Name" } } } },
   tools: {
     ${tool("wipe", "destructive")}
     ${tool("rename", "write")}

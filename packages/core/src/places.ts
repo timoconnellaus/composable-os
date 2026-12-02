@@ -1,25 +1,31 @@
-// The caller's menu (stage 79 step 5, ADR 1000): places in order, each holding tabs, built from
-// the client's preset, what is installed and what the caller passes. `places.mine`
-// (operations/places.ts) reads the rows and the gates; this module only arranges them, so the
-// arrangement is tested without a database.
+// The caller's menu (stage 79 step 5, ADR 1000; slices, stage 86 Part B, ADR 1080): the landing
+// place (Today), the slices with their places, and the places across the business, each place
+// holding tabs, built from the client's product, what is installed and what the caller passes.
+// `places.mine` (operations/places.ts) reads the rows and the gates; this module only arranges
+// them, so the arrangement is tested without a database.
 //
-// - With a preset, the role's menu (`menus[role key]`) in the preset's order, each place holding
-//   the tabs the preset gives it. A tab whose pack is not installed, or whose gate the caller
+// - With a product, the role's menu (`menus[role key]`): the slices it names (whole, or the places
+//   it names of each) and the places across it names, in the product's order, each place holding
+//   the tabs the product gives it. A tab whose pack is not installed, or whose gate the caller
 //   fails, is dropped; a tab of several parts keeps the parts the caller passes.
-// - Anything offered that the preset does not mention (an uncovered pack's screen or list, an
+// - Anything offered that the product does not mention (an uncovered pack's screen or list, an
 //   organisation's own extension's list, a core page or screen it does not hold) goes where it
-//   suggests: the preset's place of that key, or the one it absorbs the key into, else a place of
-//   that key appended after the preset's. What a preset leaves to search is in no place.
-// - With no preset, one place per suggested key, core's pages included (they suggest neutral keys
-//   as packs do): Today, Inbox, People and Organisations first, then the packs' places, then
-//   Payments, Reports and Settings.
-// - A place left with no tab is dropped.
+//   suggests (`suggestedSpot`): the product's place of that key, or the one it absorbs the key
+//   into; else a new place of that key in the slice its suggestion names; else a new slice of that
+//   key, after the product's. An addition adds and never removes or reorders (ADR 1002). What a
+//   product leaves to search is in no place and no settings.
+// - With no product, one place per suggested key, core's pages included (they suggest neutral
+//   keys as packs do): Today lands, People, Organisations, Payments, Reports and Settings are
+//   across, and every other place is a slice of its own.
+// - A place left with no tab is dropped, and a slice left with no place.
 import {
+  ACROSS,
   CORE_PAGES,
   type CorePageId,
   type Menu,
   type PlaceItem,
-  placeForSuggestion,
+  type RoleMenu,
+  suggestedSpot,
   tabItems,
 } from "@composable-os/products";
 import { placeLabel } from "@composable-os/sdk";
@@ -60,17 +66,23 @@ export interface Offer {
   part: PlacePart;
   /** The pack offering it, or `core`. */
   pack: string;
-  /** The place it suggests, and its position there. None: in no menu unless a preset holds it. */
-  suggests: { key: string; order: number } | null;
+  /**
+   * The place it suggests, its position there and the slice it suggests (stage 86 Part B). None:
+   * in no menu unless a product holds it.
+   */
+  suggests: { key: string; order: number; slice?: string } | null;
   /** The caller passes its gate. */
   passes: boolean;
 }
 
 /** One setting or set-up list of Settings → Your business. */
 export interface SettingsEntry {
-  /** A pack's typed settings, a set-up list, or one of core's own set-up pages (step 11). */
-  kind: "packSettings" | "list" | "core";
-  /** The pack's id, the list's `<pack>.<object>`, or the core page's id (`agreements`). */
+  /**
+   * A pack's typed settings, a set-up list, one of core's own set-up pages (step 11), or a pack's
+   * set-up screen (stage 86 Part J: Team's patterns).
+   */
+  kind: "packSettings" | "list" | "core" | "screen";
+  /** The pack's id, the list's `<pack>.<object>`, the core page's id, or `<pack>/<screen>`. */
   ref: string;
   label: string;
   /** A list's route, a core page's route; the pack's settings page for a pack. */
@@ -79,6 +91,10 @@ export interface SettingsEntry {
   mayChange: boolean;
 }
 
+/**
+ * One group of Settings → Your business: General (`settings`), a slice's settings (its key), or a
+ * place across the business's (People's, Payments'). Named `place` since stage 79.
+ */
 export interface PlaceSettings {
   place: string;
   label: string;
@@ -112,7 +128,8 @@ export const CORE_SETTINGS: Readonly<
 const KIND_ORDER: Readonly<Record<SettingsEntry["kind"], number>> = {
   packSettings: 0,
   core: 1,
-  list: 2,
+  screen: 2,
+  list: 3,
 };
 
 /** The group of Your business about the business as a whole: what suggests no place. */
@@ -124,6 +141,8 @@ export interface SettingsOffer {
   pack: string;
   /** The place it suggests (`settingsPlace`, a set-up object's `place`). */
   suggests: string | null;
+  /** The slice its suggestion names (`place.slice`), if any. */
+  slice?: string;
 }
 
 /**
@@ -175,6 +194,10 @@ export const NEUTRAL_PLACE_ICONS: Readonly<Record<string, string>> = Object.free
 const FIRST = ["today", "inbox", "people", "organisations"];
 const LAST = ["payments", "reports", "settings"];
 
+/** With no product: the neutral places across the business (Today lands). */
+const NEUTRAL_ACROSS = ["people", "organisations", "payments", "reports", "settings"];
+const NEUTRAL_LANDING = "today";
+
 /** A core page as an offer. */
 export function corePageOffer(id: CorePageId, passes: boolean): Offer {
   const page = CORE_PAGE_PLACES[id];
@@ -223,9 +246,38 @@ function neutralOrder(keys: string[], firstOrder: Map<string, number>): string[]
   ];
 }
 
+/** One slice of the caller's menu (stage 86 Part B). */
+export interface MySlice {
+  key: string;
+  /** Its name, in the product's words (its message file). */
+  label: string;
+  icon: string | null;
+  /** Its home (Part D): `/home/<key>`, the Today items it shows, its queue and its own screen. */
+  home: { route: string; numbers: string[]; queue: string | null; screen: string | null };
+  /** Its places the caller sees, in order; at least one. */
+  places: MyPlace[];
+  /** `/settings/business/<key>` when its settings hold something the caller reads; else null. */
+  settingsRoute: string | null;
+}
+
+/** The caller's menu: Today, the slices and what is across them. */
+export interface MyMenu {
+  /** Today: the first link across the top, or null when it holds nothing the caller opens. */
+  landing: MyPlace | null;
+  slices: MySlice[];
+  across: MyPlace[];
+  /**
+   * Every place, flat, for callers that read places (the palette, `whereIs`): the landing place,
+   * the product's slices' places, the places across, then places added after the product's.
+   */
+  places: MyPlace[];
+}
+
 export interface BuildPlacesInput {
   /** The product's menu, or null: the packs' suggestions alone. */
   menu: Menu | null;
+  /** The product's message file, for its slices' names. */
+  messages?: Readonly<Record<string, string>>;
   /** The caller's role key: `admin`, `member`, `viewer`, or its pack role's key (`coach`). */
   role: string;
   /** The caller holds a pack role. */
@@ -234,12 +286,62 @@ export interface BuildPlacesInput {
   offers: ReadonlyMap<string, Offer>;
 }
 
+/** Everything a product mentions, whether or not this caller sees it: never placed again. */
+export function mentionedBy(menu: Menu): Set<string> {
+  const mentioned = new Set<string>(menu.leaves ?? []);
+  for (const place of menu.places) {
+    for (const tab of place.holds) {
+      for (const item of tabItems(tab)) {
+        mentioned.add(refOf(item));
+        // A list held on a saved view is held: its plain list is not placed again.
+        if ("list" in item) mentioned.add(item.list);
+      }
+    }
+  }
+  for (const held of [menu.settings, ...menu.slices.map((s) => s.settings)]) {
+    for (const ref of [...(held?.lists ?? []), ...(held?.screens ?? [])]) mentioned.add(ref);
+  }
+  for (const slice of menu.slices) {
+    if (slice.home?.queue) mentioned.add(slice.home.queue);
+    if (slice.home?.screen) mentioned.add(slice.home.screen);
+  }
+  return mentioned;
+}
+
 /**
- * The places of the caller's menu. A preset's place the role's menu leaves out is not built;
- * a pack role the preset gives no menu (the gym's `team`, `door`, `stockroom`) gets every place
- * of the preset that holds something it passes: its screens, in the business's words.
+ * The role's menu: `menus[role]`; a pack role the product gives no menu (the gym's `team`, `door`,
+ * `stockroom`) every slice and place, cut down by its gates to its screens; anyone else the
+ * admin's.
  */
-export function buildPlaces({ menu: preset, role, packRole, offers }: BuildPlacesInput): MyPlace[] {
+function roleMenuOf(menu: Menu, role: string, packRole: boolean): RoleMenu {
+  const named = Object.hasOwn(menu.menus, role) ? menu.menus[role] : undefined;
+  if (named) return named;
+  if (packRole) return { slices: menu.slices.map((s) => s.key), across: menu.across };
+  return menu.menus.admin ?? { slices: [], across: [] };
+}
+
+/** The place keys of each slice the role sees, by slice key. */
+function rolePlaces(menu: Menu, roleMenu: RoleMenu): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  if (Array.isArray(roleMenu.slices)) {
+    for (const key of roleMenu.slices) {
+      const slice = menu.slices.find((s) => s.key === key);
+      if (slice) out.set(key, new Set(slice.places));
+    }
+  } else {
+    for (const [key, places] of Object.entries(roleMenu.slices)) out.set(key, new Set(places));
+  }
+  return out;
+}
+
+/** The caller's menu: Today, the slices and their places, and what is across them. */
+export function buildMenu({
+  menu: product,
+  messages = {},
+  role,
+  packRole,
+  offers,
+}: BuildPlacesInput): MyMenu {
   const passing = (ref: string) => {
     const offer = offers.get(ref);
     return offer?.passes ? offer : null;
@@ -259,46 +361,60 @@ export function buildPlaces({ menu: preset, role, packRole, offers }: BuildPlace
       .sort((a, b) => a.order - b.order || a.tab.label.localeCompare(b.tab.label))
       .map((s) => s.tab);
 
-  if (!preset) {
+  if (!product) {
     for (const offer of offers.values()) {
       if (offer.passes && offer.suggests) suggest(offer.suggests.key, offer);
     }
-    return neutralOrder([...suggested.keys()], firstOrder)
+    const places = neutralOrder([...suggested.keys()], firstOrder)
       .map((key) => ({ ...neutralPlace(key), tabs: sortedTabs(key) }))
       .filter((p) => p.tabs.length > 0);
+    const landing = places.find((p) => p.key === NEUTRAL_LANDING) ?? null;
+    const across = places.filter((p) => NEUTRAL_ACROSS.includes(p.key));
+    const slices = places
+      .filter((p) => p !== landing && !across.includes(p))
+      .map((p) => neutralSlice(p.key, p.label, p.icon, [p]));
+    return { landing, slices, across, places };
   }
 
-  // Everything the preset mentions, whether or not this caller sees it: never placed again.
-  const mentioned = new Set<string>(preset.leaves ?? []);
-  for (const place of preset.places) {
-    for (const tab of place.holds) {
-      for (const item of tabItems(tab)) {
-        mentioned.add(refOf(item));
-        // A list held on a saved view is held: its plain list is not placed again.
-        if ("list" in item) mentioned.add(item.list);
-      }
-    }
-  }
-  for (const held of Object.values(preset.settings ?? {})) {
-    for (const list of held.lists ?? []) mentioned.add(list);
-  }
-
-  const menu =
-    preset.menus[role] ?? (packRole ? preset.places.map((p) => p.key) : (preset.menus.admin ?? []));
-  const inMenu = new Set(menu);
-  const presetKeys = new Set(preset.places.map((p) => p.key));
+  const mentioned = mentionedBy(product);
+  const roleMenu = roleMenuOf(product, role, packRole);
+  const seen = rolePlaces(product, roleMenu);
+  const seesAcross = new Set(roleMenu.across);
+  const productSlices = new Set(product.slices.map((s) => s.key));
+  /** New places, by the slice they are added to (a product's or a new one). */
+  const added = new Map<string, string[]>();
+  const addPlace = (slice: string, place: string) => {
+    const keys = added.get(slice) ?? [];
+    if (!keys.includes(place)) keys.push(place);
+    added.set(slice, keys);
+  };
 
   for (const offer of offers.values()) {
     if (!offer.passes || !offer.suggests || mentioned.has(offer.part.ref)) continue;
-    const key = placeForSuggestion(preset, offer.suggests.key) ?? offer.suggests.key;
-    // A preset's place the role's menu leaves out is not the role's; an appended one is.
-    if (presetKeys.has(key) && !inMenu.has(key)) continue;
-    suggest(key, offer);
+    const spot = suggestedSpot(product, offer.suggests);
+    if (spot.existing) {
+      // A product's place the role's menu leaves out is not the role's.
+      const sees =
+        spot.place === product.landing ||
+        (spot.slice === ACROSS
+          ? seesAcross.has(spot.place)
+          : seen.get(spot.slice ?? "")?.has(spot.place));
+      if (sees) suggest(spot.place, offer);
+      continue;
+    }
+    // A new place in a product's slice the role sees whole, or in a new slice: the role's.
+    const slice = spot.slice as string;
+    if (productSlices.has(slice)) {
+      const whole = Array.isArray(roleMenu.slices) && roleMenu.slices.includes(slice);
+      if (!whole) continue;
+    }
+    addPlace(slice, spot.place);
+    suggest(spot.place, offer);
   }
 
-  const places: MyPlace[] = [];
-  for (const place of preset.places) {
-    if (!inMenu.has(place.key)) continue;
+  const built = (key: string): MyPlace | null => {
+    const place = product.places.find((p) => p.key === key);
+    if (!place) return null;
     const tabs: PlaceTab[] = [];
     for (const tab of place.holds) {
       const parts = tabItems(tab)
@@ -306,75 +422,166 @@ export function buildPlaces({ menu: preset, role, packRole, offers }: BuildPlace
         .filter((p): p is PlacePart => p !== undefined);
       if (parts.length > 0) tabs.push(tabOf(parts, tab.label));
     }
-    tabs.push(...sortedTabs(place.key));
-    if (tabs.length > 0) {
-      places.push({
-        key: place.key,
-        label: place.label,
-        icon: place.icon,
-        group: place.group ?? null,
-        tabs,
-      });
-    }
+    tabs.push(...sortedTabs(key));
+    if (tabs.length === 0) return null;
+    return {
+      key: place.key,
+      label: place.label,
+      icon: place.icon,
+      group: place.group ?? null,
+      tabs,
+    };
+  };
+  const addedPlaces = (slice: string) =>
+    neutralOrder(added.get(slice) ?? [], firstOrder).map((key) => ({
+      ...neutralPlace(key),
+      tabs: sortedTabs(key),
+    }));
+
+  const slices: MySlice[] = [];
+  for (const slice of product.slices) {
+    const keys = seen.get(slice.key);
+    if (!keys) continue;
+    const places = [
+      ...slice.places.filter((k) => keys.has(k)).flatMap((k) => built(k) ?? []),
+      ...addedPlaces(slice.key),
+    ];
+    const queue = slice.home?.queue && passing(slice.home.queue) ? slice.home.queue : null;
+    const screen = slice.home?.screen && passing(slice.home.screen) ? slice.home.screen : null;
+    // A slice with nothing the role may open is dropped for it.
+    if (places.length === 0 && !queue && !screen) continue;
+    slices.push({
+      key: slice.key,
+      label: messages[slice.label] ?? slice.label,
+      icon: slice.icon,
+      home: {
+        route: `/home/${slice.key}`,
+        numbers: [...(slice.home?.numbers ?? [])],
+        queue,
+        screen,
+      },
+      places,
+      settingsRoute: null,
+    });
   }
-  const appended = [...suggested.keys()].filter((k) => !presetKeys.has(k));
-  for (const key of neutralOrder(appended, firstOrder)) {
-    places.push({ ...neutralPlace(key), tabs: sortedTabs(key) });
-  }
-  return places;
+  const newSlices = neutralOrder(
+    [...added.keys()].filter((k) => !productSlices.has(k)),
+    firstOrder,
+  ).map((key) =>
+    neutralSlice(key, placeLabel(key), NEUTRAL_PLACE_ICONS[key] ?? null, addedPlaces(key)),
+  );
+  const landing = built(product.landing);
+  const across = product.across.filter((k) => seesAcross.has(k)).flatMap((k) => built(k) ?? []);
+  const all = [...slices, ...newSlices];
+  return {
+    landing,
+    slices: all,
+    across,
+    places: [
+      ...(landing ? [landing] : []),
+      ...slices.flatMap((s) => s.places),
+      ...across,
+      ...newSlices.flatMap((s) => s.places),
+    ],
+  };
+}
+
+/** A slice no product names: one place's, or an addition's. */
+function neutralSlice(key: string, label: string, icon: string | null, places: MyPlace[]): MySlice {
+  return {
+    key,
+    label,
+    icon,
+    home: { route: `/home/${key}`, numbers: [], queue: null, screen: null },
+    places,
+    settingsRoute: null,
+  };
+}
+
+/** The flat places of the caller's menu (stage 79's answer, kept for callers that read it). */
+export function buildPlaces(input: BuildPlacesInput): MyPlace[] {
+  return buildMenu(input).places;
+}
+
+/** The group of Your business a setting suggesting `suggests` (and `slice`) sits in. */
+function settingsGroupOf(product: Menu | null, suggests: string | null, slice?: string): string {
+  if (!suggests) return GENERAL_SETTINGS_PLACE;
+  if (!product) return suggests;
+  const spot = suggestedSpot(product, { key: suggests, ...(slice ? { slice } : {}) });
+  if (spot.slice === null) return GENERAL_SETTINGS_PLACE;
+  // A place across the business is its own group (People's agreements, Payments' orders).
+  return spot.slice === ACROSS ? spot.place : spot.slice;
 }
 
 /**
- * Settings → Your business by place (step 11 renders it): each pack's settings and set-up lists
- * where the preset files them, else where they suggest (mapped onto the preset's places), else
- * under `settings`. Only what is installed and the caller may read; each says whether the caller
- * may change it. In the preset's order of places, then the rest in the neutral order.
+ * Settings → Your business by slice (stage 86 Part B; by place before): each pack's settings, its
+ * set-up lists and screens where the product files them (a slice's settings, or General), else
+ * where they suggest, mapped onto the product's slices and places across. What the product leaves
+ * to search is in none. Only what is installed and the caller may read; each says whether the
+ * caller may change it. General first, then the product's slices in order, then its places
+ * across, then the rest in the neutral order.
  */
 export function buildSettings(
-  preset: Menu | null,
+  product: Menu | null,
   offers: readonly SettingsOffer[],
+  messages: Readonly<Record<string, string>> = {},
 ): PlaceSettings[] {
   const filed = new Map<string, string>();
-  for (const [key, held] of Object.entries(preset?.settings ?? {})) {
-    for (const pack of held.packs ?? []) filed.set(`settings:${pack}`, key);
-    for (const list of held.lists ?? []) filed.set(`list:${list}`, key);
-  }
-  const byPlace = new Map<string, SettingsEntry[]>();
+  const file = (key: string, held: Menu["settings"]) => {
+    for (const pack of held?.packs ?? []) filed.set(`settings:${pack}`, key);
+    for (const list of held?.lists ?? []) filed.set(`list:${list}`, key);
+    for (const screen of held?.screens ?? []) filed.set(`screen:${screen}`, key);
+  };
+  file(GENERAL_SETTINGS_PLACE, product?.settings);
+  for (const slice of product?.slices ?? []) file(slice.key, slice.settings);
+  const left = new Set(product?.leaves ?? []);
+  const byGroup = new Map<string, SettingsEntry[]>();
   for (const offer of offers) {
+    if (offer.entry.kind === "list" && left.has(offer.entry.ref)) continue;
     const id = `${offer.entry.kind === "packSettings" ? "settings" : offer.entry.kind}:${offer.entry.ref}`;
-    const suggested = offer.suggests
-      ? preset
-        ? (placeForSuggestion(preset, offer.suggests) ?? offer.suggests)
-        : offer.suggests
-      : GENERAL_SETTINGS_PLACE;
-    const key = filed.get(id) ?? suggested;
-    const list = byPlace.get(key) ?? [];
+    const key = filed.get(id) ?? settingsGroupOf(product, offer.suggests, offer.slice);
+    const list = byGroup.get(key) ?? [];
     list.push(offer.entry);
-    byPlace.set(key, list);
+    byGroup.set(key, list);
   }
-  const presetPlaces = preset?.places ?? [];
-  // The business as a whole comes first (General), then the places in the preset's order.
-  const general = byPlace.has(GENERAL_SETTINGS_PLACE) ? [GENERAL_SETTINGS_PLACE] : [];
-  const known = presetPlaces
-    .map((p) => p.key)
-    .filter((k) => byPlace.has(k) && k !== GENERAL_SETTINGS_PLACE);
+  const sliceKeys = (product?.slices ?? []).map((s) => s.key);
+  const acrossKeys = product?.across ?? [];
+  const known = [...sliceKeys, ...acrossKeys].filter(
+    (k) => byGroup.has(k) && k !== GENERAL_SETTINGS_PLACE,
+  );
+  const general = byGroup.has(GENERAL_SETTINGS_PLACE) ? [GENERAL_SETTINGS_PLACE] : [];
   const rest = neutralOrder(
-    [...byPlace.keys()].filter((k) => !known.includes(k) && k !== GENERAL_SETTINGS_PLACE),
+    [...byGroup.keys()].filter((k) => !known.includes(k) && k !== GENERAL_SETTINGS_PLACE),
     new Map(),
   );
+  const labelOf = (key: string) => {
+    if (key === GENERAL_SETTINGS_PLACE) return "General";
+    const slice = product?.slices.find((s) => s.key === key);
+    if (slice) return messages[slice.label] ?? slice.label;
+    return product?.places.find((p) => p.key === key)?.label ?? placeLabel(key);
+  };
   return [...general, ...known, ...rest].map((key) => ({
     place: key,
-    label:
-      key === GENERAL_SETTINGS_PLACE
-        ? "General"
-        : (presetPlaces.find((p) => p.key === key)?.label ?? placeLabel(key)),
-    // A pack's settings are edited on the place's own page of Your business (step 11), never
+    label: labelOf(key),
+    // A pack's settings are edited on its slice's own page of Your business (step 11), never
     // under the list of what is installed.
-    entries: (byPlace.get(key) ?? [])
+    entries: (byGroup.get(key) ?? [])
       .map((e) =>
         e.kind === "packSettings" ? { ...e, route: `/settings/business/${key}#${e.ref}` } : e,
       )
-      // A pack's own settings first, then core's set-up pages, then the set-up lists.
+      // A pack's own settings first, then core's set-up pages, set-up screens and lists.
       .sort((a, b) => KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.label.localeCompare(b.label)),
+  }));
+}
+
+/** The slices with their settings routes: a slice whose settings hold something the caller reads. */
+export function withSettingsRoutes(
+  slices: MySlice[],
+  settings: readonly PlaceSettings[],
+): MySlice[] {
+  const groups = new Set(settings.map((s) => s.place));
+  return slices.map((slice) => ({
+    ...slice,
+    settingsRoute: groups.has(slice.key) ? `/settings/business/${slice.key}` : null,
   }));
 }

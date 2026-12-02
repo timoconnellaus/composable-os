@@ -64,6 +64,7 @@ import { checkObjectOccupies, occupiesManifestSchema } from "./occupies.ts";
 import { checkObjectRecurring, recurringManifestSchema } from "./recurring.ts";
 import { renamedMessage } from "./renamed.ts";
 import { checkRestrictedFields, isRestrictedField } from "./restricted-fields.ts";
+import { checkObjectRole, OBJECT_ROLES } from "./roles.ts";
 import { routineMailIssues, routineMailManifestSchema } from "./routine-mail.ts";
 import { checkObjectSellable, sellableManifestSchema } from "./sellable.ts";
 import { checkObjectStaffed, staffedManifestSchema } from "./staffed.ts";
@@ -304,6 +305,10 @@ export const placeManifestSchema = z
   .object({
     key: z.string().regex(PLACE_KEY_RE, PLACE_KEY_MESSAGE),
     order: z.number().int().min(0).max(10_000).optional(),
+    slice: z
+      .string()
+      .regex(PLACE_KEY_RE, "A slice key is one camelCase word (shop, events, team)")
+      .optional(),
   })
   .strict();
 export type PlaceManifest = z.infer<typeof placeManifestSchema>;
@@ -357,7 +362,75 @@ export function missingTabMessage(on: string): string {
   );
 }
 
+/** When an action shows (spec 86 Part F): field values, an array being any of them. */
+const actWhenSchema = z.record(
+  z.string().max(40),
+  z.union([z.string().max(60), z.array(z.string().max(60)).min(1).max(12)]),
+);
+const actToolSchema = z
+  .object({
+    tool: z.string().max(60),
+    record: z.string().max(60).optional(),
+    label: z.string().min(1).max(60).optional(),
+    when: actWhenSchema.optional(),
+    final: z.boolean().optional(),
+    undo: z
+      .union([
+        z.object({ tool: z.string().max(60), record: z.string().max(60).optional() }).strict(),
+        z.object({ move: z.string().max(60) }).strict(),
+      ])
+      .optional(),
+  })
+  .strict();
+const actMoveSchema = z
+  .object({
+    move: z.string().max(60),
+    label: z.string().min(1).max(60).optional(),
+    when: actWhenSchema.optional(),
+  })
+  .strict();
+const sheetExtra = {
+  fields: z.array(z.string().max(40)).min(1).max(8),
+  input: z.record(z.string().max(40), z.string().max(60)).optional(),
+};
+
+/** What a work object's queue opens on (spec 86 Part G): see `QueueSpec`. */
+export const queueManifestSchema = z
+  .object({
+    waiting: z.array(z.string().max(60)).min(1).max(12),
+    field: z.string().max(40).optional(),
+    order: z
+      .object({ field: z.string().max(40), direction: z.enum(["asc", "desc"]).optional() })
+      .strict()
+      .optional(),
+  })
+  .strict();
+
+/** The depths an object is handled at (spec 86 Part F): see `ActSpec`. */
+export const actManifestSchema = z
+  .object({
+    inPlace: z
+      .array(z.union([actToolSchema, actMoveSchema]))
+      .min(1)
+      .max(8)
+      .optional(),
+    sheet: z
+      .union([actToolSchema.extend(sheetExtra).strict(), actMoveSchema.extend(sheetExtra).strict()])
+      .optional(),
+    expanded: z
+      .object({ tabs: z.array(z.string().max(40)).min(1).max(8) })
+      .strict()
+      .optional(),
+  })
+  .strict();
+
 const objectManifestSchema = z.object({
+  // Optional when read, so an extension installed before roles still loads (drawn as set-up,
+  // `objectRole`); `validateManifest` refuses an object without one (ADR 1080, U28).
+  role: z.enum(OBJECT_ROLES).optional(),
+  partOf: z.string().max(40).optional(),
+  queue: queueManifestSchema.optional(),
+  act: actManifestSchema.optional(),
   label: z.string().min(1).max(100),
   plural: z.string().min(1).max(100),
   icon: z.string().max(60).optional(),
@@ -533,6 +606,7 @@ const objectManifestSchema = z.object({
       label: z.string().min(1).max(60),
       help: z.string().max(400).optional(),
       fields: z.array(z.string().max(40)).min(1).max(12),
+      on: z.string().max(40).optional(),
       narrow: z
         .record(z.string().max(40), z.record(z.string().max(40), z.string().max(40)))
         .optional(),
@@ -1055,6 +1129,8 @@ function checkDocumentField(
 export interface ManifestIssue {
   code:
     | "contract"
+    /** Still accepted, but retired: in `warnings`, never in `issues`. */
+    | "warning"
     | "formula_syntax"
     | "formula_type"
     | "formula_unknown_field"
@@ -1817,17 +1893,21 @@ function schemaKeys(schema: unknown, into: Set<string> = new Set()): Set<string>
 export function validateManifest(
   input: unknown,
   options: ValidateOptions = {},
-): { manifest: ExtensionManifest | null; issues: ManifestIssue[] } {
+): { manifest: ExtensionManifest | null; issues: ManifestIssue[]; warnings: ManifestIssue[] } {
   const issues: ManifestIssue[] = [];
   const contract = (path: string, message: string) =>
     issues.push({ code: "contract", path, message });
+  // What still works but is retired (`navigation: "settings"`, ADR 1080): said by `cos ext check`,
+  // never a reason to refuse an install.
+  const warnings: ManifestIssue[] = [];
+  const warn = (path: string, message: string) => warnings.push({ code: "warning", path, message });
 
   const parsed = manifestSchema.safeParse(input);
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {
       contract(issue.path.join(".") || "(root)", issue.message);
     }
-    return { manifest: null, issues };
+    return { manifest: null, issues, warnings };
   }
   const m = parsed.data;
 
@@ -2092,6 +2172,7 @@ export function validateManifest(
       }
     }
     checkObjectByHand(m, name, object, contract);
+    checkObjectRole(m, name, object, contract, warn);
     for (const [fieldName, field] of Object.entries(object.fields)) {
       const fieldPath = `${path}.fields.${fieldName}`;
       if (field.default !== undefined) {
@@ -3392,7 +3473,7 @@ export function validateManifest(
     contract("permissions.modules", 'Object or operation permissions need the "ops" module');
   }
 
-  return { manifest: m, issues };
+  return { manifest: m, issues, warnings };
 }
 
 export function declaredModules(manifest: ExtensionManifest): HostModuleName[] {

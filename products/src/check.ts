@@ -8,7 +8,13 @@
 //   - a record page whose tabs share a label (U26), or that leaves out a tab key core or a covered
 //     pack adds to it;
 //   - anything held twice: in two tabs, a tab and Settings, or held and also left to search (U2);
-//   - a menu naming a place the product does not have, or out of the places' order;
+//   - (stage 86, ADR 1080) a place in no slice and not across, or in two (U2); a slice of more
+//     than five places (U29); a slice home naming a Today item no carried pack (or the host)
+//     declares, or a queue that is not a `work` object; a `log` object in a tab or in settings, a
+//     `setup` object in a tab or in the settings across the business (U31), judged where the
+//     object declares its role; a slice label that is not a key of the product's message file;
+//   - a role's menu naming a slice, a place of a slice or a place across that is not there, or out
+//     of the product's order;
 //   - a menu naming a pack the product does not list, and a listed pack whose requirements the
 //     product does not list;
 //   - for each pack the product lists, a screen or list with a place, a set-up list or the pack's
@@ -80,6 +86,30 @@ function packOf(item: PlaceItem): string | null {
   return null;
 }
 
+/** At most this many places in a slice, besides its home and its settings link (U29). */
+export const MAX_SLICE_PLACES = 5;
+
+/** The role of the object a list names, or undefined (unknown, or a pack written before roles). */
+function roleOfList(ref: string, catalog: Catalog): string | undefined {
+  const parts = splitList(ref);
+  if (!parts) return undefined;
+  return catalog.packs[parts[0]]?.objects[parts[1]]?.role;
+}
+
+/** Why a slice home's number is not a Today item a carried pack or the host declares, or null. */
+function missingTodayItem(ref: string, catalog: Catalog): string | null {
+  if (ref.startsWith("host.")) {
+    return catalog.hostTodayItems.includes(ref) ? null : `the host has no Today item "${ref}"`;
+  }
+  const m = /^([a-z][a-z0-9]*)\.([a-z][a-zA-Z0-9]*)$/.exec(ref);
+  if (!m) return `"${ref}" is not a Today item reference (<pack>.<item> or host.<item>)`;
+  const facts = catalog.packs[m[1] as string];
+  if (!facts) return `no pack "${m[1]}" is carried (Today item ${ref})`;
+  return facts.todayItems.includes(m[2] as string)
+    ? null
+    : `pack ${m[1]} declares no Today item "${m[2]}"`;
+}
+
 /** What a `leaves` entry names exists, or why not. */
 function missingLeft(ref: string, catalog: Catalog): string | null {
   if (ref.includes("/")) return missing({ screen: ref }, catalog);
@@ -139,45 +169,167 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
     }
   }
 
-  // Menus: known roles, known places, in the places' order, each once.
+  // Today, the slices and across (stage 86 Part B, ADR 1080): every place but the landing place in
+  // exactly one slice or across (U2), at most five places in a slice (U29).
+  const sliceOfPlace = new Map<string, string>();
+  const place = (key: string, at: string, where: string) => {
+    if (!placeKeys.has(key)) {
+      issue(at, `names place "${key}", which the product does not have`);
+      return;
+    }
+    if (key === menu.landing) {
+      issue(at, `"${key}" is the landing place (Today): it is in no slice and not across`);
+      return;
+    }
+    const before = sliceOfPlace.get(key);
+    if (before) issue(at, `place "${key}" is in ${before} and in ${where} (U2, one way in)`);
+    else sliceOfPlace.set(key, where);
+  };
+  if (!placeKeys.has(menu.landing)) {
+    issue("landing", `the landing place "${menu.landing}" is not one of the product's places`);
+  }
+  if (menu.slices.length === 0) issue("slices", "a product has at least one slice");
+  const sliceKeys = new Set<string>();
+  const messages = product.messages ?? {};
+  for (const [i, slice] of menu.slices.entries()) {
+    const at = `slices.${slice.key || i}`;
+    if (!PLACE_KEY_RE.test(slice.key)) issue(at, `"${slice.key}" is not a slice key (camelCase)`);
+    if (sliceKeys.has(slice.key)) issue(at, `slice "${slice.key}" is declared twice`);
+    sliceKeys.add(slice.key);
+    if (!Object.hasOwn(messages, slice.label)) {
+      issue(at, `its label "${slice.label}" is not a key of the product's message file`);
+    }
+    if (!ICON_RE.test(slice.icon)) issue(at, `"${slice.icon}" is not a lucide icon name`);
+    if (slice.places.length === 0) issue(at, "a slice has at least one place");
+    if (slice.places.length > MAX_SLICE_PLACES) {
+      issue(
+        at,
+        `a slice holds at most ${MAX_SLICE_PLACES} places besides its home and its settings (U29); this holds ${slice.places.length}`,
+      );
+    }
+    for (const key of slice.places) place(key, at, `slice ${slice.key}`);
+    const home = slice.home;
+    for (const number of home?.numbers ?? []) {
+      const why = missingTodayItem(number, catalog);
+      if (why) issue(`${at}.home`, why);
+      else
+        unlisted(number.startsWith("host.") ? null : (number.split(".")[0] ?? null), `${at}.home`);
+    }
+    if (home?.queue !== undefined) {
+      const why = missing({ list: home.queue }, catalog);
+      if (why) issue(`${at}.home`, why);
+      else {
+        unlisted(home.queue.split(".")[0] ?? null, `${at}.home`);
+        const role = roleOfList(home.queue, catalog);
+        if (role !== undefined && role !== "work") {
+          issue(`${at}.home`, `its queue ${home.queue} is a ${role} object, not a work object`);
+        }
+      }
+    }
+    if (home?.screen !== undefined) {
+      const why = missing({ screen: home.screen }, catalog);
+      if (why) issue(`${at}.home`, why);
+      unlisted(packOf({ screen: home.screen }), `${at}.home`);
+    }
+  }
+  for (const key of menu.across) place(key, "across", "across");
+  for (const key of placeKeys) {
+    if (key !== menu.landing && !sliceOfPlace.has(key)) {
+      issue(`places.${key}`, "the place is in no slice and not across (U2)");
+    }
+  }
+
+  // Logs in no tab; set-up lists only in a slice's settings (U31, ADR 1080 decisions 4 and 6).
+  // Read from each object's role: an object of a pack written before roles is not judged.
+  for (const p of menu.places) {
+    for (const [t, tab] of p.holds.entries()) {
+      for (const item of tabItems(tab)) {
+        if (!("list" in item)) continue;
+        const role = roleOfList(item.list, catalog);
+        if (role === "log") {
+          issue(
+            `places.${p.key}.holds[${t}]`,
+            `${item.list} is a log: it shows on its parent and the person, never as a tab (U31)`,
+          );
+        }
+        if (role === "setup") {
+          issue(
+            `places.${p.key}.holds[${t}]`,
+            `${item.list} is set-up: it sits in its slice's settings, never as a tab (U31)`,
+          );
+        }
+      }
+    }
+  }
+
+  // Menus: known roles, known slices and places, in the product's order, each once.
   if (!menu.menus.admin) issue("menus", "a product gives the admin role a menu");
   const roleKeys = new Set([
     ...catalog.coreRoles,
     ...Object.values(catalog.packs).flatMap((p) => p.roles),
   ]);
-  const order = menu.places.map((p) => p.key);
-  for (const [role, keys] of Object.entries(menu.menus)) {
-    const at = `menus.${role}`;
-    if (!roleKeys.has(role)) issue(at, `no core or pack role has the key "${role}"`);
-    if (keys.length === 0) issue(at, "a menu has at least one place");
+  /** Each of `keys` is one of `known`, once, in `known`'s order. */
+  const inOrder = (at: string, keys: readonly string[], known: readonly string[], what: string) => {
     let last = -1;
     const seen = new Set<string>();
     for (const key of keys) {
-      if (!placeKeys.has(key)) {
-        issue(at, `the menu names place "${key}", which the product does not have`);
+      const index = known.indexOf(key);
+      if (index < 0) {
+        issue(at, `the menu names ${what} "${key}", which is not there`);
         continue;
       }
-      if (seen.has(key)) issue(at, `the menu names place "${key}" twice`);
+      if (seen.has(key)) issue(at, `the menu names ${what} "${key}" twice`);
       seen.add(key);
-      const index = order.indexOf(key);
-      if (index < last) issue(at, `"${key}" is out of the places' order`);
+      if (index < last) issue(at, `${what} "${key}" is out of the product's order`);
       last = Math.max(last, index);
+    }
+  };
+  const sliceOrder = menu.slices.map((x) => x.key);
+  for (const [role, roleMenu] of Object.entries(menu.menus)) {
+    const at = `menus.${role}`;
+    if (!roleKeys.has(role)) issue(at, `no core or pack role has the key "${role}"`);
+    const slices = Array.isArray(roleMenu.slices) ? roleMenu.slices : Object.keys(roleMenu.slices);
+    if (slices.length === 0 && roleMenu.across.length === 0) {
+      issue(at, "a menu has at least one slice or place");
+    }
+    inOrder(at, slices, sliceOrder, "slice");
+    if (!Array.isArray(roleMenu.slices)) {
+      for (const [key, keys] of Object.entries(roleMenu.slices)) {
+        const slice = menu.slices.find((x) => x.key === key);
+        if (!slice) continue;
+        if (keys.length === 0) issue(`${at}.${key}`, "a role sees at least one place of a slice");
+        inOrder(`${at}.${key}`, keys, slice.places, `place of ${key}`);
+      }
+    }
+    inOrder(`${at}.across`, roleMenu.across, menu.across, "place across");
+  }
+
+  // The host's own Today items, each in a slice or across.
+  for (const [key, slice] of Object.entries(menu.today ?? {})) {
+    const at = `today.${key}`;
+    if (!catalog.hostTodayItems.includes(key)) issue(at, `the host has no Today item "${key}"`);
+    if (slice !== "across" && !sliceKeys.has(slice)) {
+      issue(at, `"${slice}" is neither a slice of the product nor across`);
     }
   }
 
-  // A pack's suggested place keys onto this product's places.
+  // A pack's suggested place or slice keys onto this product's places and slices.
   for (const [suggested, key] of Object.entries(menu.absorbs ?? {})) {
     const at = `absorbs.${suggested}`;
     if (!PLACE_KEY_RE.test(suggested)) issue(at, `"${suggested}" is not a place key`);
-    if (!placeKeys.has(key)) issue(at, `maps onto place "${key}", which the product does not have`);
+    if (!placeKeys.has(key) && !sliceKeys.has(key)) {
+      issue(at, `maps onto "${key}", which is neither a place nor a slice of the product`);
+    }
   }
 
-  // Settings → Your business, by place.
+  // Settings → Your business, by slice, and across the business (General).
   const settingsPacks = new Set<string>();
-  for (const [key, held] of Object.entries(menu.settings ?? {})) {
-    const at = `settings.${key}`;
-    if (!placeKeys.has(key)) issue(at, `place "${key}" is not one of the product's places`);
-    for (const pack of held.packs ?? []) {
+  const settingsOf = [
+    ...menu.slices.map((x) => ({ at: `slices.${x.key}.settings`, held: x.settings, slice: true })),
+    { at: "settings", held: menu.settings, slice: false },
+  ];
+  for (const { at, held, slice } of settingsOf) {
+    for (const pack of held?.packs ?? []) {
       unlisted(pack, at);
       const facts = catalog.packs[pack];
       if (!facts) issue(at, `no pack "${pack}" is carried`);
@@ -185,11 +337,24 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
       if (settingsPacks.has(pack)) issue(at, `pack ${pack}'s settings are placed twice (U2)`);
       settingsPacks.add(pack);
     }
-    for (const list of held.lists ?? []) {
+    for (const list of held?.lists ?? []) {
       unlisted(list.split(".")[0] ?? null, at);
       const why = missing({ list }, catalog);
       if (why) issue(at, why);
       holdOnce(`list ${list}`, `list ${list}`, at);
+      const role = roleOfList(list, catalog);
+      if (role === "log") {
+        issue(at, `${list} is a log: it shows on its parent and the person, not in settings (U31)`);
+      }
+      if (role === "setup" && !slice) {
+        issue(at, `${list} is set-up: it sits in its slice's settings (U31)`);
+      }
+    }
+    for (const screen of held?.screens ?? []) {
+      unlisted(packOf({ screen }), at);
+      const why = missing({ screen }, catalog);
+      if (why) issue(at, why);
+      holdOnce(`screen ${screen}`, `screen ${screen}`, at);
     }
   }
 
@@ -205,7 +370,10 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
 
   // Covered packs: everything that suggests a place, every set-up list and the settings.
   const covers = listed;
+  // A slice home's queue is a way in to its list ("See all"), though not a tab.
+  const queues = new Set(menu.slices.flatMap((x) => (x.home?.queue ? [x.home.queue] : [])));
   const heldList = (ref: string) =>
+    queues.has(ref) ||
     [...heldAt.keys()].some((k) => k === `list ${ref}` || k.startsWith(`list ${ref}@`));
   for (const ref of left) {
     const pack = ref.split(/[./]/)[0] as string;
@@ -234,7 +402,7 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
       }
     }
     if (facts.hasSettings && !settingsPacks.has(pack)) {
-      issue(at, `pack ${pack}'s settings sit under no place`);
+      issue(at, `pack ${pack}'s settings sit in no slice's settings`);
     }
     for (const required of facts.requires) {
       if (!listed.has(required)) {

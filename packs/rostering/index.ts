@@ -158,6 +158,7 @@ export default defineExtension({
   },
   objects: {
     duty: {
+      role: "setup",
       label: "Duty",
       plural: "Duties",
       icon: "clipboard-list",
@@ -167,7 +168,6 @@ export default defineExtension({
       description:
         "A kind of work that is not a class: cleaning, opening up. Its shifts are made by duty " +
         "series; who may do it is a qualification.",
-      navigation: "settings",
       place: { key: "team" },
       fields: {
         name: { type: "text", label: "Name", required: true },
@@ -194,6 +194,7 @@ export default defineExtension({
       },
     },
     dutyseries: {
+      role: "setup",
       label: "Duty series",
       plural: "Duty series",
       icon: "calendar-sync",
@@ -274,6 +275,8 @@ export default defineExtension({
       indexes: [["state"], ["duty"]],
     },
     shift: {
+      role: "work",
+      queue: { waiting: ["scheduled"], order: { field: "startsAt" } },
       label: "Duty shift",
       plural: "Duty shifts",
       icon: "calendar-clock",

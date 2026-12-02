@@ -23,6 +23,7 @@ export * from "./located.ts";
 export * from "./manifest.ts";
 export * from "./measures.ts";
 export * from "./media.ts";
+export * from "./messages.ts";
 export * from "./mine.ts";
 export * from "./occupies.ts";
 export * from "./permissions.ts";
@@ -32,6 +33,7 @@ export * from "./renamed.ts";
 export * from "./restricted-fields.ts";
 export * from "./rich-text.ts";
 export * from "./rich-text-fixture.ts";
+export * from "./roles.ts";
 export * from "./routine-mail.ts";
 export {
   type AutomationRunValue,

@@ -79,6 +79,7 @@ export default defineExtension({
   },
   objects: {
     procedure: {
+      role: "library",
       label: "Procedure",
       plural: "Procedures",
       icon: "list-checks",
@@ -178,13 +179,13 @@ export default defineExtension({
       },
     },
     section: {
+      role: "setup",
       label: "Section",
       plural: "Sections",
       icon: "shapes",
       titleField: "name",
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New section", fields: ["name"] },
-      navigation: "settings",
       place: { key: "team" },
       description:
         "A group of procedures (opening and closing, safety, the front desk). Staff only.",
@@ -195,6 +196,7 @@ export default defineExtension({
       indexes: [["order"]],
     },
     helppage: {
+      role: "library",
       label: "Help page",
       plural: "Help pages",
       icon: "newspaper",
@@ -266,13 +268,13 @@ export default defineExtension({
       },
     },
     helptopic: {
+      role: "setup",
       label: "Help topic",
       plural: "Help topics",
       icon: "tags",
       titleField: "name",
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New help topic", fields: ["name"] },
-      navigation: "settings",
       place: { key: "website" },
       description: "A group of help pages, as the help centre's menu shows them.",
       fields: {

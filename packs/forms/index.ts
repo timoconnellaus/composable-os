@@ -50,6 +50,7 @@ export default defineExtension({
   },
   objects: {
     form: {
+      role: "library",
       label: "Form",
       plural: "Forms",
       icon: "clipboard-list",
@@ -204,6 +205,8 @@ export default defineExtension({
       indexes: [["status"], ["kind"]],
     },
     submission: {
+      role: "work",
+      queue: { waiting: ["new", "inHand"] },
       label: "Submission",
       plural: "Submissions",
       icon: "inbox",

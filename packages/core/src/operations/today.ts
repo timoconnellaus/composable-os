@@ -3,10 +3,13 @@
 // label, a comparison, whether it needs attention and what a tap opens; the other returns the rows
 // behind one item. Both are staff reads any staff account reaches (a pack role's too:
 // `PACK_ROLE_TODAY`), and each item is gated for the caller by what they could already call
-// (today/items.ts). Nothing is opened to customers or the public.
+// (today/items.ts). Nothing is opened to customers or the public. Each item names the slice it
+// sits in, and the answer says how much waits in each slice (stage 86 Part D, today/slices.ts):
+// Today's groups and the dots on the links across the top read this one answer.
 import { z } from "zod";
 import { NotFoundError } from "../errors.ts";
 import { defineOperation } from "../operation.ts";
+import { currentProduct } from "../product.ts";
 import { HOST_ITEMS } from "../today/host.ts";
 import {
   inOrder,
@@ -21,6 +24,7 @@ import {
   type VisiblePackItem,
   visiblePackItems,
 } from "../today/pack.ts";
+import { sliceItems, waitingBySlice } from "../today/slices.ts";
 
 const target = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("rows") }).describe("Its rows: today.rows with its key"),
@@ -48,6 +52,10 @@ const itemSchema = z.object({
     .describe("The same figure at the same local time yesterday or a week ago"),
   state: z.enum(["ok", "attention"]),
   target,
+  slice: z
+    .string()
+    .nullable()
+    .describe("The slice of the business it belongs to (shop, team), or null: across them all"),
 });
 
 const rowSchema = z.object({
@@ -86,7 +94,8 @@ export const todayGet = defineOperation({
     "Today at a glance, for the business's current local day in its own time zone: the items " +
     "you may see, attention first, each with its key, label, value (a count, a percent, or " +
     "money in the currency's minor unit), a comparison with the same time yesterday or last " +
-    "week, whether it needs attention, and what it opens. Items include takings (for those who " +
+    "week, whether it needs attention, what it opens and the slice of the business it belongs " +
+    "to; and how much waits in each slice. Items include takings (for those who " +
     "may read the finance reports), the changes waiting for your approval, shifts with nobody " +
     "on them and checklists missed (for those who roster), unread notices, and the numbers " +
     "installed packs add (such as classes today and who came). An assistant or MCP client gets " +
@@ -97,6 +106,12 @@ export const todayGet = defineOperation({
     day: z.string().describe("The business's local date, YYYY-MM-DD"),
     zone: z.string().describe("The business's time zone"),
     items: z.array(itemSchema),
+    slices: z
+      .array(z.object({ key: z.string(), waiting: z.number().int() }))
+      .describe(
+        "How much waits in each slice of the business, in its order: its home queue's records " +
+          "waiting that you may list, else its items needing attention",
+      ),
   }),
   permission: "records:read",
   risk: "read",
@@ -113,7 +128,14 @@ export const todayGet = defineOperation({
     ];
     const unreadable = unreadableItem(viewer, packs.unreadable);
     if (unreadable) items.push(unreadable);
-    return { day: viewer.windows.today.day.date, zone: viewer.zone, items: inOrder(items) };
+    const menu = currentProduct()?.menu ?? null;
+    const sliced = sliceItems(menu, inOrder(items));
+    return {
+      day: viewer.windows.today.day.date,
+      zone: viewer.zone,
+      items: sliced,
+      slices: await waitingBySlice(viewer, menu, sliced),
+    };
   },
 });
 

@@ -82,6 +82,7 @@ import { extensionSettingValues } from "../records/windows.ts";
 import { isTimezone } from "../settings.ts";
 import { hasLiveGuardian } from "../visibility/guardians.ts";
 import { visibleSource } from "../visibility/index.ts";
+import { coreWords } from "../words.ts";
 import { HOST_KINDS_EXTENSION, hostRoutineKind, hostRoutineKinds } from "./host-kinds.ts";
 import { addressField, CREATED, PRIMARY_ADDRESS, type Standing, valueHash } from "./marks.ts";
 import { TEXT_COUNTRY_CODES } from "./numbers.ts";
@@ -270,11 +271,8 @@ export async function routineMailAvailableNotice(
     {
       to: [{ role: "admin" }],
       type: "system.message",
-      title: `Routine email for ${label} is available, and off`,
-      body:
-        `${label} can send its members' fixed emails (confirmations, changes, cancellations, ` +
-        "reminders) without approval once a human admin turns it on in Settings → Routine " +
-        "email. Until then each one waits for approval, as before.",
+      title: coreWords()("routineMail.available.title", { label }),
+      body: coreWords()("routineMail.available.body", { label }),
       dedupeKey: `routine-mail.available:${extensionId}`,
       source: { actor: "system" },
     },
@@ -2533,10 +2531,8 @@ export async function claimRoutineMail(
           {
             to: [{ role: "admin" }],
             type: "system.message",
-            title: "Receipts reached today's limit",
-            body:
-              `${settings.receiptDailyCap} receipts went out in the last day, so the rest are not ` +
-              "sent (Settings → Routine email sets the limit). If this is not a busy day, it may be spam.",
+            title: coreWords()("routineMail.receiptCap.title"),
+            body: coreWords()("routineMail.receiptCap.body", { count: settings.receiptDailyCap }),
             dedupeKey: `routine-mail.receipt-cap:${now.slice(0, 10)}`,
             source: { actor: "system" },
           },
@@ -2571,10 +2567,8 @@ export async function claimRoutineMail(
           {
             to: [{ role: "admin" }],
             type: "system.message",
-            title: "Routine email reached today's limit",
-            body:
-              `${settings.orgDailyCap} routine emails went out in the last day. The rest wait in ` +
-              "Approvals until a person approves them (Settings → Routine email sets the limit).",
+            title: coreWords()("routineMail.orgCap.title"),
+            body: coreWords()("routineMail.orgCap.body", { count: settings.orgDailyCap }),
             dedupeKey: `routine-mail.org-cap:${now.slice(0, 10)}`,
             source: { actor: "system" },
           },

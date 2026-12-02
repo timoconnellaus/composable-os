@@ -16,6 +16,7 @@
 // test/visibility-one-seam.test.ts fails when code outside this folder reads a rec_* view or a
 // core record table and is not on its list of reads still to be moved.
 import type { CoreDatabase } from "@composable-os/db";
+import { ARCHIVED_FIELD } from "@composable-os/sdk";
 import { type AliasedRawBuilder, type Kysely, type RawBuilder, sql } from "kysely";
 import { ident } from "../extensions/naming.ts";
 import { objectTableOf } from "../extensions/schema.ts";
@@ -241,6 +242,28 @@ function reachedWhere(scope: ViaScope): RawBuilder<unknown> {
   return sql`id IN (SELECT ${sql.ref(link.pointer)} FROM ${sql.table(link.source)} WHERE ${owners} AND ${sql.ref(link.pointer)} IS NOT NULL)`;
 }
 
+/**
+ * What leaves out an object's archived records (spec 86 Part G): a library's or sold object's
+ * record set aside with `record.archive` is hidden from customers and the public, wherever they
+ * read it as shared, signed-in or public. What is their own, and what their own records point to
+ * (an archived item on their order), they still read. Null: the object keeps no `archivedAt`.
+ */
+function notArchived(definition: ObjectDefinition): RawBuilder<unknown> | null {
+  if (!definition.extension) return null;
+  const column = definition.fields.find((f) => f.name === ARCHIVED_FIELD && f.extension)?.column;
+  if (!column) return null;
+  return sql`id NOT IN (SELECT id FROM ${sql.table(definition.source)} WHERE ${sql.ref(column)} IS NOT NULL)`;
+}
+
+/** `condition` and, on an object that archives, not archived. */
+function withoutArchived(
+  definition: ObjectDefinition,
+  condition: RawBuilder<unknown>,
+): RawBuilder<unknown> {
+  const live = notArchived(definition);
+  return live ? sql`(${condition}) AND ${live}` : condition;
+}
+
 function sourceOf(
   scope: Scope,
   definition: ObjectDefinition,
@@ -271,7 +294,7 @@ function sourceOf(
             : sql`CASE WHEN ${own} THEN ${sql.ref(column)} END AS ${sql.ref(column)}`,
         ),
       );
-      return sql<AnyRow>`(SELECT ${columns} FROM ${sql.table(definition.source)} WHERE ${own} OR ${conditionSql(shared.condition)})`.as(
+      return sql<AnyRow>`(SELECT ${columns} FROM ${sql.table(definition.source)} WHERE ${own} OR (${withoutArchived(definition, conditionSql(shared.condition))}))`.as(
         name,
       );
     }
@@ -280,7 +303,7 @@ function sourceOf(
       // publishable object, only its published versions (ADR 0442): the scope's source is the
       // live view.
       const columns = sql.join(scope.columns.map((column) => sql.ref(column)));
-      return sql<AnyRow>`(SELECT ${columns} FROM ${sql.table(scope.source)} WHERE ${conditionSql(scope.condition)})`.as(
+      return sql<AnyRow>`(SELECT ${columns} FROM ${sql.table(scope.source)} WHERE ${withoutArchived(definition, conditionSql(scope.condition))})`.as(
         name,
       );
     }
@@ -290,7 +313,9 @@ function sourceOf(
       // only one of the two lists carries its value only on the records that one covers: a
       // column that neither lists is not in the source at all (ADR 0439).
       const reached = reachedWhere(scope);
-      const shared = scope.public ? conditionSql(scope.public.condition) : null;
+      const shared = scope.public
+        ? withoutArchived(definition, conditionSql(scope.public.condition))
+        : null;
       const columns = sql.join(
         scope.columns.map(({ column, shownOn }) =>
           shownOn === "both" || !shared

@@ -3,17 +3,22 @@
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { repositoryPackIds } from "@composable-os/product/packs";
-import { type Extension, toManifest } from "@composable-os/sdk";
+import { type Extension, type ExtensionManifest, toManifest } from "@composable-os/sdk";
 import { type Catalog, catalogOf } from "../src/index.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
-export async function carriedCatalog(): Promise<Catalog> {
+/** Every carried pack's manifest, as the host reads it. */
+export async function carriedManifests(): Promise<ExtensionManifest[]> {
   const ids = repositoryPackIds(root);
   const manifests = [];
   for (const id of ids) {
     const extension = (await import(join(root, "packs", id, "index.ts"))).default as Extension;
     manifests.push(toManifest(extension));
   }
-  return catalogOf(manifests);
+  return manifests;
+}
+
+export async function carriedCatalog(): Promise<Catalog> {
+  return catalogOf(await carriedManifests());
 }

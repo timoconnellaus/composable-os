@@ -18,12 +18,14 @@ function gym(routineMail: object) {
       class: {
         label: "Class",
         plural: "Classes",
+        role: "setup",
         titleField: "title",
         fields: { title: { type: "text", label: "Title" } },
       },
       booking: {
         label: "Booking",
         plural: "Bookings",
+        role: "setup",
         titleField: "title",
         fields: {
           title: { type: "text", label: "Title" },
@@ -35,12 +37,14 @@ function gym(routineMail: object) {
       form: {
         label: "Form",
         plural: "Forms",
+        role: "setup",
         titleField: "title",
         fields: { title: { type: "text", label: "Title" } },
       },
       submission: {
         label: "Submission",
         plural: "Submissions",
+        role: "setup",
         titleField: "note",
         fields: {
           note: { type: "text", label: "Note" },

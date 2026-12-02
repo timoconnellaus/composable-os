@@ -24,20 +24,41 @@ export type OperationErrorCode =
   | "runs_on_approval"
   | "internal";
 
+/**
+ * The words a person reads for an error (stage 86 Part H): a key in core's message file
+ * (`packages/core/messages/en.ts`, `errors.notFound`) or a pack's (`shop.errors.notReady`), and
+ * its parameters. The English `message` stays beside it: the model reads that, and so does a
+ * screen that does not know the key.
+ */
+export interface ErrorWords {
+  key: string;
+  params?: Readonly<Record<string, string | number>>;
+}
+
 export class OperationError extends Error {
   override name = "OperationError";
+  /** The message key a screen shows in place of `message`, when the error has one. */
+  readonly key?: string;
+  readonly params?: Readonly<Record<string, string | number>>;
   constructor(
     readonly code: OperationErrorCode,
     message: string,
     readonly details?: unknown,
+    words?: ErrorWords,
   ) {
     super(message);
+    if (words) {
+      this.key = words.key;
+      if (words.params) this.params = words.params;
+    }
   }
 
   toJSON(): SerializedOperationError {
     return {
       code: this.code,
       message: this.message,
+      ...(this.key === undefined ? {} : { key: this.key }),
+      ...(this.params === undefined ? {} : { params: this.params }),
       ...(this.details === undefined ? {} : { details: this.details }),
     };
   }
@@ -46,6 +67,9 @@ export class OperationError extends Error {
 export interface SerializedOperationError {
   code: OperationErrorCode;
   message: string;
+  /** Its words' key and parameters (stage 86 Part H), when it has them. */
+  key?: string;
+  params?: Readonly<Record<string, string | number>>;
   details?: unknown;
 }
 
@@ -58,16 +82,16 @@ export class UnknownOperationError extends OperationError {
 
 export class ValidationError extends OperationError {
   override name = "ValidationError";
-  constructor(message: string, details?: unknown) {
-    super("invalid_input", message, details);
+  constructor(message: string, details?: unknown, words?: ErrorWords) {
+    super("invalid_input", message, details, words);
   }
 }
 
 /** The caller's role or actor type may not run this operation. */
 export class ForbiddenError extends OperationError {
   override name = "ForbiddenError";
-  constructor(message: string, details?: unknown) {
-    super("forbidden", message, details);
+  constructor(message: string, details?: unknown, words?: ErrorWords) {
+    super("forbidden", message, details, words);
   }
 }
 
@@ -169,15 +193,15 @@ export class SignInAgainError extends OperationError {
 export class NotFoundError extends OperationError {
   override name = "NotFoundError";
   constructor(object: string, id: string) {
-    super("not_found", `No ${object} with id ${id}`, { object, id });
+    super("not_found", `No ${object} with id ${id}`, { object, id }, { key: "errors.notFound" });
   }
 }
 
 /** A uniqueness rule was broken, e.g. an email already belongs to another live person. */
 export class ConflictError extends OperationError {
   override name = "ConflictError";
-  constructor(message: string, details?: unknown) {
-    super("conflict", message, details);
+  constructor(message: string, details?: unknown, words?: ErrorWords) {
+    super("conflict", message, details, words);
   }
 }
 
@@ -240,20 +264,24 @@ export function toOperationError(error: unknown): OperationError {
     return new ConflictError(
       "This record already has its opening stock; correct it with stock.adjust",
       { rule: "stock", reason: "opening_exists" },
+      { key: "errors.stockOpeningExists" },
     );
   }
   if (message.includes("core_stock_movement_immutable")) {
-    return new ConflictError("A stock movement is never changed or removed", {
-      rule: "stock",
-      reason: "movement_immutable",
-    });
+    return new ConflictError(
+      "A stock movement is never changed or removed",
+      { rule: "stock", reason: "movement_immutable" },
+      { key: "errors.stockMovementFixed" },
+    );
   }
   // A conversation (migration 1050) or a saved reply (migration 1051) written from a read that is
   // no longer current: someone took it, filed it or changed it a moment before. Nothing was applied.
   if (message.includes("core_conversation_stale")) {
-    return new ConflictError("The conversation changed since you read it. Read it again.", {
-      reason: "conversation_changed",
-    });
+    return new ConflictError(
+      "The conversation changed since you read it. Read it again.",
+      { reason: "conversation_changed" },
+      { key: "errors.conversationChanged" },
+    );
   }
   if (message.includes("core_saved_reply_stale")) {
     return new ConflictError("The saved reply changed since you read it. Read it again.", {

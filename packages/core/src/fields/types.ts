@@ -4,7 +4,7 @@
 // Registry entries are trusted code: `column`, `related.from`, `related.link` and
 // `related.column` are spliced into SQL as identifiers. They never come from user input, and
 // stage-3 extension fields must be generated from validated identifiers.
-import type { AcknowledgeNotices } from "@composable-os/sdk";
+import type { AcknowledgeNotices, ActSpec, ObjectRole, QueueSpec } from "@composable-os/sdk";
 
 export type FieldType =
   | "text"
@@ -140,6 +140,8 @@ export interface ByHandDefinition {
   label: string;
   help?: string | undefined;
   fields: readonly string[];
+  /** The relation the form is opened from and fills, never asks (spec 86 Part A). */
+  on?: string | undefined;
   narrow?: Readonly<Record<string, Readonly<Record<string, string>>>> | undefined;
   set?: Readonly<Record<string, string | number | boolean>> | undefined;
   /** Made by this extension's tool, not record.create (ADR 1052). */
@@ -162,6 +164,17 @@ export interface ObjectDefinition {
   /** Field shown as the record's title. */
   titleField?: string;
   description?: string;
+  /**
+   * Extension objects: what the object is (ADR 1080, U28). None on a core object, and on one
+   * installed before roles (read it with `objectRole`, which gives `setup`).
+   */
+  role?: ObjectRole;
+  /** Extension objects: the relation to the parent it is edited inside (spec 86 Part A). */
+  partOf?: string;
+  /** Extension objects: what a `work` object's queue opens on (spec 86 Part G). */
+  queue?: QueueSpec;
+  /** Extension objects: the depths it is handled at (spec 86 Part F). */
+  act?: ActSpec;
   /**
    * Extension objects: `settings` for a set-up list (ADR 0100). `main`, which a definition stored
    * before ADR 1000 may hold, means nothing now: the menu reads `place`.

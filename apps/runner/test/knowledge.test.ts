@@ -724,6 +724,7 @@ export default defineExtension({
     page: {
       label: "Page",
       plural: "Pages",
+      role: "setup",
       titleField: "title",
       fields: {
         title: { type: "text", label: "Title" },
@@ -734,6 +735,7 @@ export default defineExtension({
     chapter: {
       label: "Chapter",
       plural: "Chapters",
+      role: "setup",
       titleField: "name",
       fields: { name: { type: "text", label: "Name" } },
       ${chapter}

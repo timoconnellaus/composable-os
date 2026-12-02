@@ -83,6 +83,7 @@ export default defineExtension({
   },
   objects: {
     theme: {
+      role: "setup",
       label: "Theme",
       plural: "Themes",
       icon: "shapes",
@@ -90,7 +91,6 @@ export default defineExtension({
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New theme", fields: ["name"] },
       description: "What courses are grouped by in the catalogue: handstands, mobility.",
-      navigation: "settings",
       place: { key: "courses" },
       fields: {
         name: { type: "text", label: "Name", required: true },
@@ -103,6 +103,7 @@ export default defineExtension({
       public: { read: ["name", "slug", "order", "summary", "picture"] },
     },
     course: {
+      role: "sold",
       label: "Course",
       plural: "Courses",
       icon: "graduation-cap",
@@ -196,6 +197,7 @@ export default defineExtension({
       indexes: [["theme"]],
     },
     bundle: {
+      role: "sold",
       label: "Bundle",
       plural: "Bundles",
       icon: "package",
@@ -254,6 +256,7 @@ export default defineExtension({
       },
     },
     plan: {
+      role: "sold",
       label: "Course plan",
       plural: "Course plans",
       icon: "repeat",
@@ -291,6 +294,7 @@ export default defineExtension({
       },
     },
     enrolment: {
+      role: "log",
       label: "Enrolment",
       plural: "Enrolments",
       icon: "badge-check",
@@ -302,13 +306,14 @@ export default defineExtension({
       byHand: {
         label: "Give a course",
         help: "Gives someone a course or a bundle without paying, recorded as given by staff.",
-        fields: ["holder", "course", "bundle", "until", "reason"],
+        // Given from the person's page (spec 86 Part A): the form fills the student.
+        on: "holder",
+        fields: ["course", "bundle", "until", "reason"],
         set: { source: "staff" },
       },
       description:
         "A student's access to a course or a bundle: bought (granted by a paid order), given by " +
         "staff, or imported. Voided when its order is refunded in full.",
-      place: { key: "courses", order: 17 },
       fields: {
         title: {
           type: "text",
@@ -395,14 +400,13 @@ export default defineExtension({
       indexes: [["holder"], ["course"], ["bundle"], ["order"]],
     },
     progress: {
+      role: "log",
       label: "Progress",
       plural: "Progress",
       icon: "list-checks",
       titleField: "lessonKey",
       description:
         "One student's progress on one lesson: started or done, and where a video was left.",
-      navigation: "settings",
-      place: { key: "courses" },
       fields: {
         holder: { type: "relation", label: "Student", to: "person", required: true },
         course: { type: "relation", label: "Course", to: "courses.course", required: true },

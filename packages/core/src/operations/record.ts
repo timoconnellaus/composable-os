@@ -7,12 +7,16 @@
 // writes only extension fields (into side tables), and `record.get` returns them.
 
 import {
+  ARCHIVED_FIELD,
+  archivable,
   type DocumentSchema,
   documentRefs,
   type FieldManifest,
   isDocumentType,
+  OBJECT_ROLES,
+  objectRole,
 } from "@composable-os/sdk";
-import { CompiledQuery, type Kysely, sql } from "kysely";
+import { CompiledQuery, type Kysely, type SqlBool, sql } from "kysely";
 import { z } from "zod";
 import {
   assertHolderCreatable,
@@ -130,7 +134,7 @@ import {
 import { stockCounterInsert } from "../stock/index.ts";
 import { assertStockLineRestorable } from "../stock/moves.ts";
 import { objectLayouts } from "../views/spec.ts";
-import { type Reader, visibleSource, visibleTable } from "../visibility/index.ts";
+import { type Reader, scopeOf, visibleSource, visibleTable } from "../visibility/index.ts";
 import { setRecordWriter } from "../visibility/writes.ts";
 
 const objectName = z
@@ -2226,19 +2230,110 @@ export const recordRestore = defineOperation({
   },
 });
 
+/**
+ * A record of a library or sold object set aside (spec 86 Part G): it stays where it was used (an
+ * item on its orders, an exercise in its programs) and is hidden from pickers, customers and the
+ * public. `archivedAt` is the host's (the reconciler adds it): these two operations set it.
+ */
+function archivableObject(name: string): ObjectDefinition & { titleField: string } {
+  const object = requireExtensionObject(name);
+  if (!archivable(object) || !archivedColumn(object)) {
+    throw new ValidationError(
+      `${object.label} is not archived: only a library's or a sold object's records are (it is ${objectRole(object)})`,
+      { object: object.name, rule: "archive", reason: "not_archivable" },
+    );
+  }
+  return object;
+}
+
+/** The view column of the object's host-kept `archivedAt`, when it has one (spec 86 Part G). */
+export function archivedColumn(object: ObjectDefinition): string | null {
+  if (!object.extension) return null;
+  return object.fields.find((f) => f.name === ARCHIVED_FIELD && f.extension)?.column ?? null;
+}
+
+async function setArchived(ctx: HandlerContext, objectName: string, id: string, archived: boolean) {
+  const object = archivableObject(objectName);
+  const before = await loadRecord(ctx, object, id);
+  if (!before) throw new NotFoundError(object.name, id);
+  // Already where it was asked to be: nothing to write, the record as it is.
+  if ((before.values[ARCHIVED_FIELD] != null) !== archived) {
+    await updateRecord(
+      ctx,
+      object,
+      id,
+      { [ARCHIVED_FIELD]: archived ? ctx.now : null },
+      {
+        by: "host",
+      },
+    );
+  }
+  return ctx.afterCommit(async () => (await loadRecord(ctx, object, id)) as RecordOutput);
+}
+
+export const recordArchive = defineOperation({
+  name: "record.archive",
+  description:
+    "Archive a record of a library or sold object (an exercise, a shop item, an event): one " +
+    "something uses, so it is kept rather than put in the Trash. It stays wherever it was used " +
+    "(an item on its orders) and its history is kept; it no longer shows in pickers or in " +
+    "record.list (unless archived: 'include' or 'only' is asked), nor to customers or the " +
+    "public. Undo with record.unarchive. Returns the record, its archivedAt set.",
+  input: z.object({ object: objectName, id: recordId }),
+  output: recordSchema,
+  permission: "records:write",
+  risk: "write",
+  async handler(input, ctx) {
+    return setArchived(ctx, input.object, input.id, true);
+  },
+});
+
+export const recordUnarchive = defineOperation({
+  name: "record.unarchive",
+  description:
+    "Bring back an archived record of a library or sold object: it shows in pickers and " +
+    "lists again, and to customers and the public as its other rules allow. Returns the record, " +
+    "its archivedAt cleared.",
+  input: z.object({ object: objectName, id: recordId }),
+  output: recordSchema,
+  permission: "records:write",
+  risk: "write",
+  async handler(input, ctx) {
+    return setArchived(ctx, input.object, input.id, false);
+  },
+});
+
 export const recordList = defineOperation({
   name: "record.list",
   description:
     "List records of an extension object (or a core object's extension fields) with the same " +
     "filter JSON, sort and cursor as other list operations. Every field in schema.objects is " +
     "filterable, including formula fields; multi-valued fields match any value. Read-only.",
-  input: listInputSchema.extend({ object: objectName }),
+  input: listInputSchema.extend({
+    object: objectName,
+    archived: z
+      .enum(["hide", "include", "only"])
+      .default("hide")
+      .describe(
+        "A library's or sold object's archived records (record.archive): left out by default, " +
+          "as a picker lists them; 'include' lists them too, 'only' lists just them.",
+      ),
+  }),
   output: pageSchema(recordSchema),
   permission: "records:read",
   risk: "read",
   mcp: { idempotent: true },
   async handler(input, ctx) {
     const object = requireObject(input.object);
+    // Archived records are out of everyday use (spec 86 Part G): hidden from staff unless asked
+    // for. A customer and the public never read them: the visibility seam leaves them out.
+    const archived = scopeOf(ctx.principal, object).kind === "all" ? archivedColumn(object) : null;
+    const archivedWhere =
+      archived && input.archived !== "include"
+        ? input.archived === "only"
+          ? sql<SqlBool>`${sql.ref(`${object.source}.${archived}`)} IS NOT NULL`
+          : sql<SqlBool>`${sql.ref(`${object.source}.${archived}`)} IS NULL`
+        : undefined;
     // A pack role limited to the People its holder looks after (ADR 0889), or to the records
     // that name its holder (ADR 0755): in the list's own query.
     const limits = [
@@ -2246,6 +2341,7 @@ export const recordList = defineOperation({
       mineWhere(ctx.roleMine, object.name, object.source, Date.parse(ctx.now)),
       // Or one that reads an object only as far as it changes it (ADR 1001).
       writesWhere(ctx.roleWrites, object.name, object.source),
+      archivedWhere,
     ].filter((w) => w !== undefined);
     const page = await runListQuery<{ id: string }>(
       ctx,
@@ -2304,6 +2400,28 @@ export const objectInfoSchema = z.object({
   description: z.string().nullable(),
   /** The rec_* view, for query.sql. */
   view: z.string(),
+  /**
+   * What the object is (ADR 1080, U28): `sold` (made in the sell editor), `work` (a queue of what
+   * waits), `library`, `setup` (a list in settings) or `log` (made by what creates it, shown on
+   * its parent and the person: offer its form's words, never "New <label>"). An extension object
+   * installed before roles is `setup`. Null for a core object (a person, an organisation, a task).
+   */
+  role: z.enum(OBJECT_ROLES).nullable(),
+  /** The relation to the parent it is edited inside (spec 86 Part A), when it is part of one. */
+  partOf: z.string().nullable(),
+  /** What a `work` object's queue opens on (spec 86 Part G): the waiting states and the order. */
+  queue: z
+    .object({
+      waiting: z.array(z.string()),
+      field: z.string().nullable(),
+      order: z.object({ field: z.string(), direction: z.enum(["asc", "desc"]) }),
+    })
+    .nullable(),
+  /**
+   * The depths it is handled at (spec 86 Part F): actions in place on its row, the action a sheet
+   * holds with its fields, the expanded sheet's tabs. Null: a row opens the record's page.
+   */
+  act: z.record(z.string(), z.unknown()).nullable(),
   fields: z.array(fieldInfoSchema),
   /**
    * The place its list is suggested for (ADR 1000): the place's key and the list's position among
@@ -2372,6 +2490,11 @@ export const objectInfoSchema = z.object({
       label: z.string(),
       help: z.string().nullable(),
       fields: z.array(z.string()),
+      /**
+       * The relation the form is opened from (spec 86 Part A): opened on that record's page, it
+       * fills it and never asks it ("Add a guest" on an event). Null: opened from the list.
+       */
+      on: z.string().nullable(),
       narrow: z.record(z.string(), z.record(z.string(), z.string())),
       /** Values the form writes without asking (an enrolment given by hand: source staff). */
       set: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
@@ -2401,8 +2524,28 @@ export function objectInfo(object: ObjectDefinition): ObjectInfo {
     extension: object.extension ?? null,
     description: object.description ?? null,
     view: object.source,
+    role: object.extension ? objectRole(object) : null,
+    partOf: object.partOf ?? null,
+    queue: object.queue
+      ? {
+          waiting: [...object.queue.waiting],
+          field: object.queue.field ?? null,
+          order: {
+            field: object.queue.order?.field ?? "createdAt",
+            direction: object.queue.order?.direction ?? "asc",
+          },
+        }
+      : null,
+    act: object.act ? (JSON.parse(JSON.stringify(object.act)) as Record<string, unknown>) : null,
     place: object.place ? { key: object.place.key, order: object.place.order ?? 100 } : null,
-    navigation: object.navigation === "settings" ? "settings" : object.place ? "main" : "none",
+    // A set-up object sits in its slice's settings by its role (ADR 1080); `navigation` is read
+    // only for a core object, or a stored extension written before roles.
+    navigation:
+      object.role === "setup" || (object.role === undefined && object.navigation === "settings")
+        ? "settings"
+        : object.place
+          ? "main"
+          : "none",
     stages: object.stages ? { ...object.stages } : null,
     capacity: object.capacity
       ? {
@@ -2434,6 +2577,7 @@ export function objectInfo(object: ObjectDefinition): ObjectInfo {
           label: object.byHand.label,
           help: object.byHand.help ?? null,
           fields: [...object.byHand.fields],
+          on: object.byHand.on ?? null,
           narrow: Object.fromEntries(
             Object.entries(object.byHand.narrow ?? {}).map(([k, v]) => [k, { ...v }]),
           ),
@@ -2475,8 +2619,13 @@ export const schemaObjects = defineOperation({
   description:
     "List every object in the field registry (core objects and extension objects) with their " +
     "fields: name, label, type, filterability, sortability, whether computed, and type options " +
-    "(select choices, relation target, formula expression). Use it before record.* and list " +
-    "filters. Read-only.",
+    "(select choices, relation target, formula expression). Each extension object has a role " +
+    "(ADR 1080): sold (made and changed in its sell editor), work (a queue: its queue names the " +
+    "states that wait, act the actions taken on a row), library, setup (a list in settings) or " +
+    "log (made by what creates it, a sale or a booking, and shown on its parent and the person). " +
+    "Never offer to make a log with record.create: offer its byHand words from the record named " +
+    "by byHand.on ('Add a guest' on an event, not 'New ticket'), or say what makes it. A partOf " +
+    "object is changed only inside its parent. Use it before record.* and list filters. Read-only.",
   input: z.object({ object: objectName.optional() }),
   output: z.object({ objects: z.array(objectInfoSchema) }),
   permission: "records:read",
@@ -2496,6 +2645,8 @@ export const recordOperations = [
   recordUpdate,
   recordDelete,
   recordRestore,
+  recordArchive,
+  recordUnarchive,
   recordList,
   schemaObjects,
 ] as const;

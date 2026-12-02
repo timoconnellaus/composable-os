@@ -57,6 +57,7 @@ export default defineExtension({
   },
   objects: {
     event: {
+      role: "sold",
       label: "Event",
       plural: "Events",
       icon: "calendar",
@@ -155,6 +156,8 @@ export default defineExtension({
       indexes: [["status", "startsAt"], ["startsAt"]],
     },
     tickettype: {
+      role: "sold",
+      partOf: "event",
       label: "Ticket type",
       plural: "Ticket types",
       icon: "ticket",
@@ -164,8 +167,6 @@ export default defineExtension({
       description:
         "One kind of ticket for an event, with its own price and places: a package, a room " +
         "type. One ticket is one person.",
-      navigation: "settings",
-      place: { key: "events" },
       fields: {
         event: { type: "relation", label: "Event", to: "ticketing.event", required: true },
         name: { type: "text", label: "Name", required: true },
@@ -261,15 +262,18 @@ export default defineExtension({
       indexes: [["event"]],
     },
     ticket: {
+      role: "log",
       label: "Ticket",
       plural: "Tickets",
       icon: "ticket-check",
       titleField: "name",
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: {
-        label: "Give a ticket",
+        label: "Add a guest",
         help: "A complimentary ticket, given by hand. Its holder is asked to agree to the event's terms, as a buyer is.",
-        fields: ["event", "tickettype", "holder"],
+        // Added from the event's page (ADR 1080 decision 4): the form fills the event.
+        on: "event",
+        fields: ["tickettype", "holder"],
         narrow: { tickettype: { event: "event" } },
       },
       description:
@@ -277,7 +281,6 @@ export default defineExtension({
         "is checked at the door.",
       // Named after its holder, else its ticket type (ADR 0246): nobody types a ticket's name.
       titleDefault: { from: ["holder", "tickettype"] },
-      place: { key: "events", order: 11 },
       fields: {
         name: { type: "text", label: "Name", required: true },
         code: {

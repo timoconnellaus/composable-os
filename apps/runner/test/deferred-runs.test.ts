@@ -36,7 +36,7 @@ export default defineExtension({
   version: "1.0.0",
   contractVersion: 1,
   label: "Drained (fixture)",
-  objects: { thing: { label: "Thing", plural: "Things", titleField: "name", fields: { name: { type: "text", label: "Name" } } } },
+  objects: { thing: { role: "setup", label: "Thing", plural: "Things", titleField: "name", fields: { name: { type: "text", label: "Name" } } } },
   permissions: { read: [], write: [], operations: [], modules: ["ops"] },
   automations: { railed: noop("Railed", { maxRunsPerMinute: 6 }), busy: noop("Busy"), quiet: noop("Quiet") },
 });

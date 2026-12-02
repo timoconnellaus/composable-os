@@ -11,6 +11,7 @@ export default defineExtension({
     invoice: {
       label: "Invoice",
       plural: "Invoices",
+      role: "setup",
       titleField: "name",
       fields: {
         name: { type: "text", label: "Name", required: true },

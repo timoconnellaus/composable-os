@@ -282,7 +282,7 @@ describe("a carried clock from extension code", () => {
       source(
         "stampers",
         `label: "Stampers (fixture)",
-  objects: { note: { label: "Note", plural: "Notes", titleField: "name", fields: { name: { type: "text", label: "Name" } } } },
+  objects: { note: { role: "setup", label: "Note", plural: "Notes", titleField: "name", fields: { name: { type: "text", label: "Name" } } } },
   permissions: { write: ["stampers.note"], modules: ["ops"] },
   tools: {
     stamp: defineTool({

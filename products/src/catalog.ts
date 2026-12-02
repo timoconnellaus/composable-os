@@ -9,17 +9,23 @@ import {
   CORE_ROLE_KEYS,
   CORE_SCREEN_KEYS,
   coreRecordSections,
+  HOST_TODAY_ITEMS,
 } from "./core-pages.ts";
+import { roleOf } from "./slices.ts";
 
 /** What one pack offers that a product may name. */
 export interface PackFacts {
   /** Its staff screens by key, with the place each suggests (none: a record screen only). */
   screens: Record<string, { place?: string }>;
   /**
-   * Its objects by name: `settings` for a set-up list (Settings → Your business), and the place
-   * a list suggests. An object with neither is reached by links and search only.
+   * Its objects by name: `settings` for a set-up list (Settings → Your business: a `setup`
+   * object, or one written before roles that says `navigation: "settings"`), the place a list
+   * suggests, and its role (ADR 1080; none from a pack written before roles). An object with
+   * neither a place nor settings is reached by links and search only.
    */
-  objects: Record<string, { settings: boolean; place?: string }>;
+  objects: Record<string, { settings: boolean; place?: string; role?: string }>;
+  /** The keys of its Today items (`todayItems`), without the pack's id. */
+  todayItems: string[];
   /** Its saved views by key, with the object (`<pack>.<object>` or a core one) each lists. */
   views: Record<string, { object: string }>;
   /** The pack role keys it declares (ADR 0990). */
@@ -48,15 +54,19 @@ export interface Catalog {
    * person's, an organisation's) and those packs name. A menu orders and labels only these.
    */
   recordTabKeys: Record<string, readonly string[]>;
+  /** The host's own Today items (`host.<item>`). */
+  hostTodayItems: readonly string[];
 }
 
 /** A pack's facts, read from its manifest (`toManifest(extension)`). */
 export function packFacts(manifest: ExtensionManifest): PackFacts {
   const objects: PackFacts["objects"] = {};
   for (const [name, object] of Object.entries(manifest.objects)) {
+    const role = roleOf(object);
     objects[name] = {
-      settings: object.navigation === "settings",
+      settings: role === undefined ? object.navigation === "settings" : role === "setup",
       ...(object.place ? { place: object.place.key } : {}),
+      ...(role === undefined ? {} : { role }),
     };
   }
   const screens: PackFacts["screens"] = {};
@@ -85,6 +95,7 @@ export function packFacts(manifest: ExtensionManifest): PackFacts {
     hasSettings: Object.keys(manifest.settings).length > 0,
     requires: [...(manifest.requires ?? [])],
     recordTabs,
+    todayItems: Object.keys(manifest.todayItems ?? {}),
   };
 }
 
@@ -112,5 +123,6 @@ export function catalogOf(manifests: readonly ExtensionManifest[]): Catalog {
     coreScreens: CORE_SCREEN_KEYS,
     coreRoles: CORE_ROLE_KEYS,
     recordTabKeys,
+    hostTodayItems: HOST_TODAY_ITEMS,
   };
 }

@@ -1,0 +1,16 @@
+{
+  "packs/programs/blocks/programs-bank/exercise-bank.tsx": 12,
+  "packs/programs/blocks/programs-builder/program-builder.tsx": 119,
+  "packs/programs/blocks/programs-class-today/class-today.tsx": 4,
+  "packs/programs/blocks/programs-coach-client/coach-client.tsx": 3,
+  "packs/programs/blocks/programs-history/history.tsx": 27,
+  "packs/programs/blocks/programs-native-class-today/class-today-screen.tsx": 4,
+  "packs/programs/blocks/programs-native-coach-client/coach-client-screen.tsx": 2,
+  "packs/programs/blocks/programs-native-history/history-screen.tsx": 21,
+  "packs/programs/blocks/programs-native-progress/progress-screen.tsx": 8,
+  "packs/programs/blocks/programs-native-session/session-screen.tsx": 21,
+  "packs/programs/blocks/programs-native-today/today-screen.tsx": 6,
+  "packs/programs/blocks/programs-progress/progress.tsx": 23,
+  "packs/programs/blocks/programs-session/session-view.tsx": 31,
+  "packs/programs/blocks/programs-today/today.tsx": 4
+}

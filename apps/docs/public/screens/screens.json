@@ -635,6 +635,12 @@
     "height": 160,
     "fingerprint": "eb1e641622ffc178"
   },
+  "ui-dropdown-menu": {
+    "skin": "web",
+    "width": 480,
+    "height": 272,
+    "fingerprint": "b9723aebe63523f4"
+  },
   "ui-empty": {
     "skin": "web",
     "width": 560,
@@ -665,6 +671,12 @@
     "height": 278,
     "fingerprint": "f5304fc29dcd7991"
   },
+  "ui-item-sheet": {
+    "skin": "web",
+    "width": 1024,
+    "height": 768,
+    "fingerprint": "f2e222990ca03c3b"
+  },
   "ui-label": {
     "skin": "web",
     "width": 480,
@@ -683,6 +695,12 @@
     "height": 120,
     "fingerprint": "4bb164b53f7b9984"
   },
+  "ui-row-action": {
+    "skin": "web",
+    "width": 760,
+    "height": 668,
+    "fingerprint": "5558e99b1bd75d83"
+  },
   "ui-select": {
     "skin": "web",
     "width": 480,
@@ -695,11 +713,23 @@
     "height": 174,
     "fingerprint": "39ee09df2ea6959b"
   },
+  "ui-sheet": {
+    "skin": "web",
+    "width": 720,
+    "height": 432,
+    "fingerprint": "ba87171d6ca374a9"
+  },
   "ui-skeleton": {
     "skin": "web",
     "width": 480,
     "height": 200,
     "fingerprint": "df670433aa072500"
+  },
+  "ui-sonner": {
+    "skin": "web",
+    "width": 480,
+    "height": 176,
+    "fingerprint": "ea876a82605e1da3"
   },
   "ui-switch": {
     "skin": "web",

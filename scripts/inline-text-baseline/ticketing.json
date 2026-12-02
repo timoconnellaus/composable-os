@@ -1,0 +1,9 @@
+{
+  "packs/ticketing/blocks/ticketing-checkout/ticket-picker.tsx": 13,
+  "packs/ticketing/blocks/ticketing-events/event-list.tsx": 4,
+  "packs/ticketing/blocks/ticketing-my-tickets/my-tickets.tsx": 5,
+  "packs/ticketing/blocks/ticketing-native-my-tickets/my-tickets-screen.tsx": 4,
+  "packs/ticketing/blocks/ticketing-native-scanner/door-scanner-screen.tsx": 4,
+  "packs/ticketing/blocks/ticketing-order/order-confirmation.tsx": 6,
+  "packs/ticketing/routine-mail.ts": 15
+}

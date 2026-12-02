@@ -68,6 +68,29 @@ describe("calls", () => {
     expect(error).toMatchObject({ code: "not_found", status: 404, details: { id: "a" } });
   });
 
+  it("carries the error's words, its key and params, when the host sends them (stage 86 Part H)", async () => {
+    const h = host(() => ({
+      status: 404,
+      body: {
+        error: { code: "not_found", message: "No thing", key: "errors.notFound", params: { n: 1 } },
+      },
+    }));
+    const api = createClient<Ops>(specs, { baseUrl: "https://h", fetch: h.fetch });
+    const error = await api.call("thing.get", { id: "a" }).catch((e: unknown) => e);
+    expect(error).toMatchObject({
+      message: "No thing",
+      words: { key: "errors.notFound", params: { n: 1 } },
+    });
+    const plain = host(() => ({
+      status: 404,
+      body: { error: { code: "not_found", message: "x" } },
+    }));
+    const without = await createClient<Ops>(specs, { baseUrl: "https://h", fetch: plain.fetch })
+      .call("thing.get", { id: "a" })
+      .catch((e: unknown) => e);
+    expect((without as ApiError).words).toBeUndefined();
+  });
+
   it("an old app's call gets UpgradeRequiredError, and the app is told (criterion 8)", async () => {
     const h = host(() => ({
       status: 426,

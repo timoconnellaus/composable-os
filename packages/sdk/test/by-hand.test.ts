@@ -27,12 +27,14 @@ function pass(byHand: unknown, extra: Record<string, unknown> = {}) {
       event: {
         label: "Event",
         plural: "Events",
+        role: "setup",
         titleField: "name",
         fields: { name: { type: "text", label: "Name", required: true } },
       },
       kind: {
         label: "Kind",
         plural: "Kinds",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name", required: true },
@@ -42,6 +44,7 @@ function pass(byHand: unknown, extra: Record<string, unknown> = {}) {
       pass: {
         label: "Pass",
         plural: "Passes",
+        role: "setup",
         titleField: "name",
         titleDefault: { from: ["holder", "kind"] },
         fields: {
@@ -174,6 +177,7 @@ describe("a region or postcode asked by hand (ADR 0023, note of 2026-12-01)", ()
             event: {
               label: "Event",
               plural: "Events",
+              role: "setup",
               titleField: "name",
               fields: {
                 name: { type: "text", label: "Name", required: true },

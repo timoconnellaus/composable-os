@@ -1,5 +1,6 @@
 // The HTTP surface's one envelope (stage 23, ADR 0403, ADR 0415). A success is `{ "data": … }`
-// with status 200. A failure is `{ "error": { "code", "message", "details"? } }` with the
+// with status 200. A failure is `{ "error": { "code", "message", "key"?, "params"?, "details"? } }`
+// (the key and params of its words, stage 86 Part H) with the
 // existing error codes and the `details` operations already return, and a status chosen from
 // the code. A queued staff write is `pending_approval` with status 202.
 import { type OperationError, type OperationErrorCode, toOperationError } from "../errors.ts";
@@ -59,7 +60,13 @@ export function dataReply(data: unknown, live?: LiveAnswer): HttpReply {
 export function errorReply(error: unknown, outside: boolean): HttpReply {
   const typed = toOperationError(error);
   const status = statusOf(typed);
-  let body: { code: OperationErrorCode; message: string; details?: unknown };
+  let body: {
+    code: OperationErrorCode;
+    message: string;
+    key?: string;
+    params?: Readonly<Record<string, string | number>>;
+    details?: unknown;
+  };
   if (typed.code === "internal" || typed.code === "config" || typed.code === "invalid_output") {
     console.error("http call failed", errorForLog(error));
     body = { code: typed.code, message: outside ? "Internal error" : typed.message };
@@ -68,6 +75,9 @@ export function errorReply(error: unknown, outside: boolean): HttpReply {
     body = {
       code: typed.code,
       message: typed.message,
+      // The words a person reads (stage 86 Part H): a client app shows the key's words.
+      ...(typed.key === undefined ? {} : { key: typed.key }),
+      ...(typed.params === undefined ? {} : { params: typed.params }),
       ...(details === undefined ? {} : { details }),
     };
   }

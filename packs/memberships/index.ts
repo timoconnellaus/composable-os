@@ -218,6 +218,7 @@ export default defineExtension({
   },
   objects: {
     plan: {
+      role: "sold",
       label: "Membership plan",
       plural: "Membership plans",
       icon: "repeat",
@@ -344,6 +345,7 @@ export default defineExtension({
       agreements: { ...BUYING, inlineStep: true },
     },
     membership: {
+      role: "log",
       label: "Membership",
       plural: "Memberships",
       icon: "id-card",
@@ -352,7 +354,6 @@ export default defineExtension({
         "A member's membership: granted by the host when their subscription to a plan starts, " +
         "and moved with it (on trial, active, past due, paused, ended). What it allows is the " +
         "plan's as it was at the start.",
-      place: { key: "people", order: 31 },
       fields: {
         title: { type: "text", label: "Plan", readOnly: true },
         person: { type: "relation", label: "Member", to: "person", readOnly: true },
@@ -434,6 +435,7 @@ export default defineExtension({
       indexes: [["person"], ["plan"], ["subscription"], ["status"]],
     },
     passtype: {
+      role: "sold",
       label: "Pass type",
       plural: "Pass types",
       icon: "ticket",
@@ -519,6 +521,7 @@ export default defineExtension({
       agreements: { ...BUYING, inlineStep: true },
     },
     pass: {
+      role: "log",
       label: "Pass",
       plural: "Passes",
       icon: "ticket-check",
@@ -526,7 +529,6 @@ export default defineExtension({
       description:
         "A member's pass: granted by a paid order (or given by staff), with its classes and its " +
         "expiry. Voided when its order is refunded in full; classes already taken stay taken.",
-      place: { key: "people", order: 33 },
       fields: {
         title: { type: "text", label: "Pass", readOnly: true },
         person: { type: "relation", label: "Member", to: "person", readOnly: true },

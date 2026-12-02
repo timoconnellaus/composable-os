@@ -95,6 +95,7 @@ export default defineExtension({
   },
   objects: {
     item: {
+      role: "library",
       label: "Item",
       plural: "Equipment",
       icon: "wrench",
@@ -246,6 +247,8 @@ export default defineExtension({
       },
     },
     fault: {
+      role: "work",
+      queue: { waiting: ["reported", "acknowledged"] },
       label: "Fault",
       plural: "Faults",
       icon: "triangle-alert",

@@ -22,6 +22,7 @@ const OBJECTS = {
   visit: {
     label: "Visit",
     plural: "Visits",
+    role: "setup",
     titleField: "title",
     fields: {
       title: { type: "text", label: "Title" },
@@ -76,6 +77,7 @@ const INSTALLED_OBJECTS = {
   session: {
     label: "Session",
     plural: "Sessions",
+    role: "setup",
     titleField: "title",
     fields: {
       title: { type: "text", label: "Title" },
@@ -85,6 +87,7 @@ const INSTALLED_OBJECTS = {
   note: {
     label: "Note",
     plural: "Notes",
+    role: "setup",
     titleField: "title",
     fields: {
       title: { type: "text", label: "Title" },

@@ -22,6 +22,7 @@ import { newId } from "../ids.ts";
 import type { IntegrationRuntime } from "../integrations/runtime.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { isTimezone } from "../settings.ts";
+import { coreWords } from "../words.ts";
 import { loadRoutineMailSettings, routineKinds } from "./index.ts";
 import { PRIMARY_PHONE, phoneDigits, phoneField, valueHash } from "./marks.ts";
 import { mobileInCountries } from "./numbers.ts";
@@ -485,8 +486,8 @@ export async function claimRoutineText(
       .execute();
     await tellAdmins(
       db,
-      "Texts reached this month's limit",
-      `This month's texts have reached the limit set in Settings → Routine email. Texts stop until the month turns or the limit is raised; emails carry on.`,
+      coreWords()("routineMail.textLimit.title"),
+      coreWords()("routineMail.textLimit.body"),
       `routine-text.limit:${now.slice(0, 10)}`,
       now,
     );
@@ -496,8 +497,8 @@ export async function claimRoutineText(
   if (spent >= limit * 0.8) {
     await tellAdmins(
       db,
-      "Texts are at 80% of this month's limit",
-      "This month's texts have used 80% of the limit set in Settings → Routine email. At the limit, texts stop until the month turns; emails carry on.",
+      coreWords()("routineMail.text80.title"),
+      coreWords()("routineMail.text80.body"),
       `routine-text.80:${month}`,
       now,
     );

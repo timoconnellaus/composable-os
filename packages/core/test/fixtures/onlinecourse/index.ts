@@ -17,6 +17,7 @@ export default defineExtension({
       label: "Course",
       plural: "Courses",
       icon: "book",
+      role: "setup",
       titleField: "name",
       fields: {
         name: { type: "text", label: "Name", required: true },

@@ -76,6 +76,7 @@ function shopManifest(id: string): ExtensionManifest {
       item: {
         label: "Item",
         plural: "Items",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name", required: true },
@@ -86,6 +87,7 @@ function shopManifest(id: string): ExtensionManifest {
       variant: {
         label: "Variant",
         plural: "Variants",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name", required: true },
@@ -105,6 +107,7 @@ function shopManifest(id: string): ExtensionManifest {
       quiet: {
         label: "Quiet item",
         plural: "Quiet items",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name", required: true },
@@ -117,6 +120,7 @@ function shopManifest(id: string): ExtensionManifest {
       pass: {
         label: "Pass",
         plural: "Passes",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name", required: true },
@@ -128,6 +132,7 @@ function shopManifest(id: string): ExtensionManifest {
       delivery: {
         label: "Delivery option",
         plural: "Delivery options",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name", required: true },
@@ -157,6 +162,7 @@ function shopManifest(id: string): ExtensionManifest {
       shipment: {
         label: "Shipment",
         plural: "Shipments",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name", required: true },
@@ -311,7 +317,15 @@ describe("the goods and delivery declarations", () => {
     odd: select("Odd", "online", "fridge"),
   };
   const thing = (sellable: Record<string, unknown>, more: Record<string, unknown> = {}) => ({
-    thing: { label: "Thing", plural: "Things", titleField: "name", fields, sellable, ...more },
+    thing: {
+      role: "setup",
+      label: "Thing",
+      plural: "Things",
+      titleField: "name",
+      fields,
+      sellable,
+      ...more,
+    },
   });
 
   it("takes goods sold where a select says, and a delivery option with a kind", () => {

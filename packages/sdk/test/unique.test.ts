@@ -13,6 +13,7 @@ function pack(rule: Record<string, unknown>) {
       thing: {
         label: "Thing",
         plural: "Things",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name", required: true },

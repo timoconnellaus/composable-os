@@ -86,3 +86,16 @@ export function coreRecordSections(object: string): readonly CoreRecordSection[]
   if (object === "person" || object === "organisation") return CORE_RECORD_SECTIONS[object];
   return object.includes(".") ? CORE_RECORD_SECTIONS.record : [];
 }
+
+/**
+ * The host's own Today items (`HOST_ITEMS` in core's `today/host.ts`; core's tests hold the two
+ * lists equal): a menu may name one among a slice home's numbers, or place it in a slice
+ * (`today`).
+ */
+export const HOST_TODAY_ITEMS = [
+  "host.approvals",
+  "host.takings",
+  "host.uncovered",
+  "host.checklists",
+  "host.notices",
+] as const;
