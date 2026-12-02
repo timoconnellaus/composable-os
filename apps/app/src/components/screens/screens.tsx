@@ -6,7 +6,7 @@
 // A screen's code is built into the admin (screens-plugin.ts) as one chunk each, loaded when it
 // is opened. It is given its pack's hooks over the staff client (#/lib/staff-client: the host's
 // HTTP surface on this origin, with the staff session) and nothing from the shell but its record's
-// id. Each screen is wrapped in an error boundary, so one that throws leaves the shell standing.
+// id and the product's glossary (`glossary`, for its words: stage 86 Part H). Each screen is wrapped in an error boundary, so one that throws leaves the shell standing.
 // When a screen closes, everything its client read or sent is forgotten (`forgetScreen`).
 
 import { SCREENS } from "virtual:cos-screens";
@@ -29,7 +29,9 @@ import { EmptyState } from "#/components/empty-state";
 export { NotFoundPage } from "#/components/not-found";
 
 import type { CoreOutput } from "@composable-os/core";
+import { glossaryOf } from "#/lib/messages";
 import { callOp } from "#/lib/operations";
+import { useMyPlaces } from "#/lib/places";
 import { forgetScreen, staffClient } from "#/lib/staff-client";
 
 type MyScreens = CoreOutput<"screens.mine">["screens"];
@@ -167,6 +169,10 @@ function PackScreenView({ screen, recordId }: { screen: MyScreen; recordId?: str
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
   const queryClient = useQueryClient();
+  // The product's terms ("member", "class"): a screen's words name them as the business does
+  // (stage 86 Part H). A block reads its own message file; the glossary is the product's.
+  const mine = useMyPlaces();
+  const glossary = useMemo(() => glossaryOf(mine.data), [mine.data]);
   useEffect(() => {
     let live = true;
     const load = SCREENS[scope];
@@ -226,7 +232,7 @@ function PackScreenView({ screen, recordId }: { screen: MyScreen; recordId?: str
   }
   if (!loaded || !hooks) return <Skeleton className="h-48" aria-busy="true" />;
   const Screen = loaded.Component;
-  const props: Record<string, unknown> = { [screen.pack]: hooks };
+  const props: Record<string, unknown> = { [screen.pack]: hooks, glossary };
   if (screen.record && recordId) props[screen.record.as] = recordId;
   return (
     <ScreenBoundary label={screen.label}>
