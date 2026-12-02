@@ -1,15 +1,47 @@
 # Extensions authoring eval
 
-Stage 3 acceptance criterion 9 ([docs/stages/03-extensions.md](../../docs/stages/03-extensions.md)):
-an MCP client model, connected to a running deployment over MCP, writes a CRM extension for each
-of 10 natural-language prompts. Each must end with the model's extension passing `check` and
-proposed for approval. The target is at least 8 of 10. The report's failure analysis, especially
-the check issues the model hit on the way, feeds improvements to the SDK docs
-([packages/sdk/README.md](../../packages/sdk/README.md)) and the server's instructions.
+Stage 3 acceptance criterion 9 ([docs/stages/03-extensions.md](../../docs/stages/03-extensions.md)),
+run again through the builder by stage 87 step 3
+([docs/stages/87-the-builder.md](../../docs/stages/87-the-builder.md), ADR 1090): each of 10
+natural-language prompts goes to a running deployment's **builder** as one message in Build, and
+must end with an extension of the business's own recorded in the draft by `build.extension`, its
+commit passing `check`. The target is at least 8 of 10. The report's failure analysis, especially
+the check issues the builder hit on the way, feeds improvements to the builder's extension guide
+(`BUILDER_EXTENSION_GUIDE` in `packages/core/src/build/tools.ts`) and the SDK docs
+([packages/sdk/README.md](../../packages/sdk/README.md)).
 
-**No report has been committed yet.** The harness is unit-tested against a scripted model and a
-fake extension workspace. The first real run, with Workers AI credentials against a deployment
-that has the `extension_*` MCP tools, should commit its report to `reports/`.
+Since stage 87 step 10, extension authoring is not exposed over MCP or offered to the Assistant:
+the builder is the only model that writes extensions. So this eval needs no model credentials of
+its own. The model is the deployment's `build` role (Settings → AI, or the fleet's
+`AI_MODEL_ROLES`), and the report names it from `--model-label`.
+
+**No report from the builder has been committed yet.** The harness is unit-tested against scripted
+builder turns and a fake grader, and the smoke run checks the plumbing against the scripted
+builder. The first real run should commit its report to `reports/`.
+
+## Running the real eval
+
+1. Start the deployment with a real `build` model: `pnpm dev` with `AI_FAKE_MODEL` unset and the
+   AI role set in Settings → AI, or any deployed host.
+2. The eval user must be an **admin**: Build answers admins only, and the grader's
+   `extension_check` needs `extensions:manage` (MCP's `admin` scope). On a fresh database the first
+   user to sign up is the admin; otherwise pass an admin's credentials.
+3. Run:
+
+   ```sh
+   node evals/extensions/runner.ts --base-url http://localhost:5173 --model-label "<the build role's model>"
+   # or: pnpm --filter @composable-os/evals-extensions eval -- --base-url … --model-label …
+   ```
+
+   Options: `--only id,id` (all of them must pass), `--model-label` (or `EVAL_BUILD_MODEL`),
+   `--email` / `--password`. It exits 0 when the target is met, 1 otherwise, and 1 without a report
+   when the deployment cannot be reached or the user cannot use Build.
+
+The report goes to **`evals/extensions/reports/<timestamp>.md`** and **`.json`**. Commit both.
+
+Each prompt's change stays in the business's draft (the builder has one draft per business, and
+each message adds to it): discard the draft in Build after the run. Run it against a business
+whose draft you do not need.
 
 ## What it measures
 
@@ -17,25 +49,26 @@ For each prompt the runner:
 
 1. picks the extension id: the prompt's `idBase` plus the run's generated word
    (`renewal` + `varodin` → `renewalvarodin`), so runs never collide in the extension workspace.
-   The prompt tells the model to use that id;
-2. opens a fresh MCP connection for the model (a new OAuth client, scopes `read write admin`) and
-   runs the tool-use loop with the server's instructions as the system message, until the model
-   replies without tool calls or hits `--max-turns`;
+   The message asks the builder to use that id and to put the extension in the draft once it
+   passes its check;
+2. sends the message to the builder (`POST /api/build/turn`, signed in) and records its turn: the
+   tool calls the builder made (`extension.read`, `extension.write`, `extension.check`,
+   `build.extension`, …) with their results, streamed back as Build's events;
 3. grades the run. A prompt **passes** when all of these hold:
-   - an `extension_propose` (curated, or `call_operation` with `extension.propose`) came back
-     `status: "pending_approval"`. A `check_failed` answer does not count;
-   - `extension_check { id }` on the extension's working copy, called by the grader on its own
-     connection after the run, is `ok`;
+   - a `build.extension` call came back `status: "recorded"` (a `check_failed` answer does not
+     count; the last recorded one for the requested id is graded, or the last one at all, with a
+     note);
+   - `extension_check { id, commit }` on the recorded commit, called by the grader on its own MCP
+     connection after the turn, is `ok`;
    - the manifest from that check has what the prompt asked for (`expect` in `prompts.ts`, such
      as "organisation has a `date` field whose name or label mentions renewal").
 
-The report records, per prompt, the turns, tool calls, `extension_write` / `check` / `propose`
-counts, the proposal (action, change set, commit), and every check issue the model saw along the
-way (from its own `extension_check` calls and from `check_failed` proposals), with stage, code,
-path and message. The summary tallies failures by kind (never proposed, working copy fails check,
-expectation unmet, harness error) and the check issues by `stage/code` across all prompts.
-
-Proposals are left pending in the Approvals inbox; the eval does not approve or reject them.
+The report records, per prompt, the builder's steps, its tool calls, the `extension.write` /
+`check` / `build.extension` counts, the recorded change (id, commit, its words), and every check
+issue the builder saw along the way (from its `extension.check` calls and from `check_failed`
+builds), with stage, code, path and message. The summary tallies failures by kind (nothing
+recorded, the recorded commit fails check, expectation unmet, harness error) and the check issues
+by `stage/code` across all prompts.
 
 | Prompt | Asks for | Expectations |
 | --- | --- | --- |
@@ -53,59 +86,39 @@ Proposals are left pending in the Approvals inbox; the eval does not approve or 
 Option and name matching is loose (case, spaces, `camelCase` or `snake_case`); the predicates
 only check what the user actually asked for.
 
-## Running it against `pnpm dev`
+## The smoke run
 
-1. Start the app (`pnpm dev`, http://localhost:5173). The deployment must have the stage 3
-   extension MCP tools (`extension_list`, `extension_read`, `extension_write`, `extension_check`,
-   `extension_propose`).
-2. The eval user must be an **admin**: authoring needs the `extensions:manage` permission, which
-   MCP grants only with the `admin` scope to an admin. On a fresh database the first user to sign
-   up is the admin, so either run this (or the MCP eval, which uses the same default user) first,
-   or pass an admin's credentials. The runner checks this before calling the model and stops with
-   a clear message if the tools are missing.
-3. Set model credentials (see below) and run:
+```sh
+node evals/extensions/smoke.ts --base-url http://localhost:5173 [--only projects] [--no-builder]
+```
 
-   ```sh
-   export CLOUDFLARE_ACCOUNT_ID=…  CLOUDFLARE_API_TOKEN=…
-   node evals/extensions/runner.ts --base-url http://localhost:5173
-   # or: pnpm --filter @composable-os/evals-extensions eval -- --base-url http://localhost:5173
-   ```
-
-   Options: `--only id,id` (all of them must pass), `--model`, `--temperature`, `--max-tokens`,
-   `--reasoning-effort`, `--max-turns` (model requests per prompt, default 30), `--email` /
-   `--password`. Without credentials it exits 2 and writes nothing. It exits 0 when the target is
-   met, 1 otherwise. Reports go to `reports/<timestamp>.md` and `.json`.
-
-`node evals/extensions/smoke.ts --base-url …` checks the plumbing without a model: OAuth with the
-admin scope, the `extension_*` tools, and each prompt's reference answer (`reference/<idBase>.ts`)
-written to the workspace, checked by the server and graded by the prompt's expectations. Add
-`--propose` to also propose them (they then wait in the Approvals inbox) and confirm the harness
-recognises the proposal. `--only` works here too.
+It checks the plumbing without a model of its own: sign-in, Build's admin check, the grader's MCP
+connection, and each prompt's reference answer (`reference/<idBase>.ts`) checked by the server
+(`extension_check` with the files, which writes nothing) and graded by the prompt's expectations.
+Then it sends one message to the builder ("Add a record called Smoke…"), which a deployment
+running the scripted builder (`AI_FAKE_MODEL=true`, as `pnpm dev` and the e2e tests do) answers by
+writing an extension and recording it with `build.extension`; the harness must recognise the
+recorded change and its commit must pass the grader's check. `--no-builder` skips that step on a
+deployment with a real model. The recorded change stays in the draft: discard it in Build.
 
 ## Environment
 
 | Variable | Use |
 | --- | --- |
-| `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` | Workers AI (the default endpoint); the token needs the Workers AI permission |
-| `CF_AI_GATEWAY_ID`, `CF_AIG_TOKEN` | optional: route through AI Gateway's OpenAI-compatible endpoint (`CF_AIG_TOKEN` for an authenticated gateway) |
-| `EVAL_BASE_URL`, `EVAL_API_KEY` | optional: any other OpenAI-compatible chat-completions server instead |
-| `EVAL_MODEL` | model id when `--model` is not given (default `@cf/moonshotai/kimi-k2.6`) |
+| `EVAL_BUILD_MODEL` | what the report names the model when `--model-label` is not given |
 | `EVAL_ADMIN_EMAIL`, `EVAL_ADMIN_PASSWORD` | the admin eval user; fall back to `MCP_EVAL_EMAIL` / `MCP_EVAL_PASSWORD`, then `mcp-eval@example.com` |
-
-The model client, provider selection and the default model are shared with the MCP eval; see
-[evals/mcp/README.md](../mcp/README.md#the-model).
 
 ## Layout
 
 - `prompts.ts`: the 10 prompts, their id bases and their `expect` predicates.
 - `reference/`: a known-good extension per prompt. The unit tests run each through the SDK's
-  `createTestHost` (no issues) and the prompt's predicates (no failures); `smoke.ts` writes them
-  to a real deployment.
+  `createTestHost` (no issues) and the prompt's predicates (no failures); `smoke.ts` has the server
+  check them.
 - `runner.ts`, `smoke.ts`: the CLI and the plumbing check.
 - `lib/harness.ts`: running and grading one prompt; `lib/manifest.ts`: manifest helpers for the
   predicates; `lib/report.ts`: the report; `lib/reference.ts`: reference sources.
 - `test/`: unit tests (plain Node, no network): the prompts file, the predicates on sample
-  manifests, the harness flow against a scripted model and a fake workspace, the CLI and report.
+  manifests, the harness flow against scripted builder turns and a fake grader, the CLI and report.
 
-Sign-in, OAuth, the MCP session, the OpenAI-compatible model client, tool conversion and the
-tool-use loop come from `@composable-os/evals-mcp/lib/*`.
+Sign-in, OAuth, the MCP session, driving the builder (`runViaBuilder`) and the grading helpers come
+from `@composable-os/evals-mcp/lib/*`.

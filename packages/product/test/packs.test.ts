@@ -37,7 +37,7 @@ describe("productPacks", () => {
       "automations.ts",
       "dashboards.ts",
       "index.ts",
-      // Its words (ADR 1081); a client app's own file over them, messages/ticketing.ts, is not.
+      // Its words (ADR 1083); a client app's own file over them, messages/ticketing.ts, is not.
       "messages/en.ts",
       "routine-mail.ts",
       "tools.ts",

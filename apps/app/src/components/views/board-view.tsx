@@ -32,6 +32,7 @@ import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { FieldEditor, useBaseCurrency } from "#/components/fields/field-widgets";
 import { callOp } from "#/lib/operations";
+import { pointAt } from "#/lib/point";
 import { errorMessage } from "#/lib/query";
 import type { FieldInfo, ObjectInfo } from "#/lib/schema";
 import { type BoardChoice, useBoardChoices } from "./board-choices.ts";
@@ -161,6 +162,7 @@ export function BoardView({ info, spec }: { info: ObjectInfo; spec: BoardSpec })
     <div
       className="flex h-full min-h-0 gap-3 overflow-x-auto overscroll-x-contain p-4 sm:px-6"
       data-testid="board"
+      {...pointAt({ kind: "list", object: info.name, label: `${info.plural ?? info.label} board` })}
     >
       {columns.map((value) => (
         <BoardColumn
@@ -289,6 +291,7 @@ function BoardColumn({
       )}
       aria-label={label}
       data-testid={`board-column-${value}`}
+      {...pointAt({ kind: "column", field: spec.groupBy, column: value, label: `column ${label}` })}
       onDragOver={(event) => {
         if (!event.dataTransfer.types.includes("application/x-crm-card")) return;
         event.preventDefault();

@@ -15,6 +15,7 @@ import { Link, type LinkProps } from "@tanstack/react-router";
 import { ChevronLeftIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { initials } from "#/lib/format";
+import { pointAt } from "#/lib/point";
 import { useScrollMemory } from "#/lib/scroll-memory";
 
 export interface RecordTab {
@@ -50,6 +51,8 @@ export interface RecordLayoutProps {
   onTabChange: (tab: string) => void;
   /** Right side panel cards, shown next to the Overview tab. */
   side: ReactNode;
+  /** The record's object and id: what pointing at this page in Build's preview names. */
+  record?: { object: string; id: string };
 }
 
 const MAX = "mx-auto w-full max-w-7xl";
@@ -68,6 +71,7 @@ export function RecordLayout({
   tab,
   onTabChange,
   side,
+  record,
 }: RecordLayoutProps) {
   const overview = tab === tabs[0]?.value;
   const pageRef = useRef<HTMLDivElement>(null);
@@ -99,6 +103,9 @@ export function RecordLayout({
       onValueChange={onTabChange}
       className="h-full min-h-0 gap-0 overflow-y-auto overscroll-y-contain lg:overflow-hidden"
       data-testid="record-page"
+      {...(record
+        ? pointAt({ kind: "record", object: record.object, record: record.id, label: title })
+        : {})}
     >
       <header className="shrink-0 bg-background" data-testid="record-header">
         <div className={cn(MAX, "grid gap-2 px-4 pt-3 pb-3 sm:px-6")}>

@@ -220,6 +220,11 @@ export interface AiEnv extends PlatformAiEnv {
   AI_GATEWAY_BYOK?: string;
   /** Size of the Vectorize index; the embed role must match it. */
   VECTORIZE_DIMENSIONS?: string;
+  /**
+   * The builder's monthly allowance in US dollars (stage 87 step 7): on a host of many clients the
+   * operator's client setting; none, the host definition's `buildMonthlyUsd` (`buildMonthlyLimit`).
+   */
+  COS_BUILD_MONTHLY_USD?: string;
   /** "true": deterministic stand-ins for every role when there is no AI binding (dev / e2e). */
   AI_FAKE_MODEL?: string;
   /** Secrets: provider keys (ADR 0151), one per provider that needs one. */

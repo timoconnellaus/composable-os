@@ -262,12 +262,21 @@ export type FieldSpecs = Record<string, FieldSpec>;
 export interface ObjectSpec {
   /**
    * What the object is (ADR 1080, U28), which decides its screens: `sold` (made in the sell
-   * editor, shown in a catalogue), `work` (a queue that opens on what waits), `library` (search,
-   * filters, archive), `setup` (a plain table in its slice's settings) or `log` (no tab and no
-   * New button: shown on its parent and on the person). `cos ext check` refuses an object
+   * editor, shown in a catalogue), `scheduled` (it happens at a time: a week calendar and its
+   * roll, so it declares `calendar`), `work` (a queue that opens on what waits), `library`
+   * (search, filters, archive), `setup` (a plain table in its slice's settings) or `log` (no tab
+   * and no New button: shown on its parent and on the person). `cos ext check` refuses an object
    * without one. A role is a floor: a pack may design more, never less.
    */
   role: ObjectRole;
+  /**
+   * A thing a person holds (ADR 1080, amended 2026-12-02): a membership, a pass. Names this
+   * object's relation (one record) to `person`, the person who holds it. It lives on the person
+   * (a record tab or panel shows it there), has no tab and no screen of its own (its role is
+   * `log`), and may declare a `queue` for the ones in trouble (a membership whose payment
+   * failed), shown on Today and its slice's home. A mark like `partOf`, not a role.
+   */
+  heldBy?: string;
   /**
    * A child edited only inside its parent (ADR 1080, spec 86 Part A): a required relation field
    * of this object to another object of this pack (an item's variants, an event's ticket types).
@@ -277,7 +286,8 @@ export interface ObjectSpec {
   /**
    * What a `work` object's queue opens on (spec 86 Part G): the states (or, for an object with
    * stages, the stage types or stage keys) that wait for someone, and the order they are worked
-   * in (oldest first by default). Required on a `work` object, refused on a `setup` one.
+   * in (oldest first by default). Required on a `work` object; on a held object (`heldBy`) the
+   * states that mean trouble; refused on a `setup`, a `scheduled` and any other `log` object.
    */
   queue?: QueueSpec;
   /**

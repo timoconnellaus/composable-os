@@ -10,7 +10,7 @@ export { type Catalog, catalogOf, type PackFacts, packFacts } from "./catalog.ts
 export {
   checkHistory,
   checkProduct,
-  MAX_SLICE_PLACES,
+  MAX_MENU_PLACES,
   type ProductIssue,
   type ReleasedPacks,
 } from "./check.ts";

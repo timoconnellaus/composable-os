@@ -2401,15 +2401,24 @@ export const objectInfoSchema = z.object({
   /** The rec_* view, for query.sql. */
   view: z.string(),
   /**
-   * What the object is (ADR 1080, U28): `sold` (made in the sell editor), `work` (a queue of what
-   * waits), `library`, `setup` (a list in settings) or `log` (made by what creates it, shown on
-   * its parent and the person: offer its form's words, never "New <label>"). An extension object
-   * installed before roles is `setup`. Null for a core object (a person, an organisation, a task).
+   * What the object is (ADR 1080, U28): `sold` (made in the sell editor), `scheduled` (it happens
+   * at a time: a week calendar and its roll), `work` (a queue of what waits), `library`, `setup`
+   * (a list in settings) or `log` (made by what creates it, shown on its parent and the person:
+   * offer its form's words, never "New <label>"). An extension object installed before roles is
+   * `setup`. Null for a core object (a person, an organisation, a task).
    */
   role: z.enum(OBJECT_ROLES).nullable(),
   /** The relation to the parent it is edited inside (spec 86 Part A), when it is part of one. */
   partOf: z.string().nullable(),
-  /** What a `work` object's queue opens on (spec 86 Part G): the waiting states and the order. */
+  /**
+   * The relation to the person who holds it (a membership, a pass; ADR 1080, amended
+   * 2026-12-02): it lives on that person's page and has no screen of its own.
+   */
+  heldBy: z.string().nullable(),
+  /**
+   * What a `work` object's queue opens on (spec 86 Part G): the waiting states and the order. On
+   * a held object, the states that mean trouble.
+   */
   queue: z
     .object({
       waiting: z.array(z.string()),
@@ -2526,6 +2535,7 @@ export function objectInfo(object: ObjectDefinition): ObjectInfo {
     view: object.source,
     role: object.extension ? objectRole(object) : null,
     partOf: object.partOf ?? null,
+    heldBy: object.heldBy ?? null,
     queue: object.queue
       ? {
           waiting: [...object.queue.waiting],
@@ -2620,9 +2630,12 @@ export const schemaObjects = defineOperation({
     "List every object in the field registry (core objects and extension objects) with their " +
     "fields: name, label, type, filterability, sortability, whether computed, and type options " +
     "(select choices, relation target, formula expression). Each extension object has a role " +
-    "(ADR 1080): sold (made and changed in its sell editor), work (a queue: its queue names the " +
+    "(ADR 1080): sold (made and changed in its sell editor), scheduled (it happens at a time: a " +
+    "class, an appointment; shown on a week calendar), work (a queue: its queue names the " +
     "states that wait, act the actions taken on a row), library, setup (a list in settings) or " +
     "log (made by what creates it, a sale or a booking, and shown on its parent and the person). " +
+    "A log with heldBy is a thing a person holds (a membership, a pass): it lives on that " +
+    "person's page, and its queue, if any, names the states that mean trouble. " +
     "Never offer to make a log with record.create: offer its byHand words from the record named " +
     "by byHand.on ('Add a guest' on an event, not 'New ticket'), or say what makes it. A partOf " +
     "object is changed only inside its parent. Use it before record.* and list filters. Read-only.",

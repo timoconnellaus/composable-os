@@ -9,6 +9,8 @@ export default defineMessages({
   "frame.search": "Search",
   "frame.searchPlaceholder": "Search everything…",
   "frame.searchKeys": "⌘K",
+  "frame.build": "Build",
+  "frame.inTheMenu": "{place} in the menu",
   "frame.askAi": "Ask AI",
   "frame.askAiUnread": "Ask AI, {count} unread",
   "frame.askAiKeys": "⌘J",
@@ -77,6 +79,7 @@ export default defineMessages({
 
   // A slice's queue and its rows, on Today and a slice's home (Parts D and F).
   "queue.title": "{count} {things} waiting",
+  "queue.heldTitle": "{count} {things} in trouble",
   "queue.oldestFirst": "oldest first",
   "queue.newestFirst": "newest first",
   "queue.seeAll": "See all {things}",
@@ -141,6 +144,8 @@ export default defineMessages({
   "search.setUpWord": "set up",
   "search.opensParentAt": "Opens the {parent} at {tab}",
   "search.opensParent": "Opens the {parent}",
+  "search.opensPersonAt": "Opens the {term:person} at {tab}",
+  "search.opensPerson": "Opens the {term:person}",
   "search.opensInQueue": "{state} · opens in {place}",
   "search.objectHint": "{object}",
 
@@ -148,6 +153,8 @@ export default defineMessages({
   "sheet.expand": "Expand",
   "sheet.collapse": "Collapse",
   "sheet.openPage": "Open {object} page",
+  "sheet.openPerson": "Open {term:person}’s page",
+  "sheet.heldWhat": "{object} · {title}",
   "sheet.close": "Close",
   "sheet.details": "Details",
 

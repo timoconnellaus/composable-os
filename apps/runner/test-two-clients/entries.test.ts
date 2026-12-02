@@ -111,6 +111,27 @@ describe("the runner's RPC on a many-client host", () => {
     await expect(entry.callAs(a.id, "constructor", [])).rejects.toThrow(/not one of/);
   });
 
+  it("runs a client's draft scope only for the app, a client's copy, and a runner method (stage 87)", async () => {
+    const drafts = entry as unknown as {
+      callAsDraft(client: string, method: string, args: unknown[]): Promise<unknown>;
+      callDraft(method: string, args: unknown[]): Promise<unknown>;
+    };
+    const call = async (run: () => Promise<unknown>) => run();
+    await expect(call(() => drafts.callAsDraft(a.id, "ping", []))).resolves.toMatchObject({
+      ok: true,
+    });
+    await expect(call(() => drafts.callAsDraft(a.id, "fetch", []))).rejects.toThrow(/not one of/);
+    await expect(call(() => drafts.callAsDraft("gym-nobody", "ping", []))).rejects.toThrow();
+    // A host of many clients has no draft of its own: always a client's.
+    await expect(call(() => drafts.callDraft("ping", []))).rejects.toThrow(/callAsDraft/);
+    const stranger = new Runner(createExecutionContext(), env as unknown as Env) as unknown as {
+      callAsDraft(client: string, method: string, args: unknown[]): Promise<unknown>;
+    };
+    await expect(call(() => stranger.callAsDraft(a.id, "ping", []))).rejects.toThrow(
+      /only to the host's own app/,
+    );
+  });
+
   it("refuses every entry while the fake gatekeeper is on or bound, as the directory does", () => {
     for (const flags of [{ INTEGRATIONS_FAKE_PROVIDER: "true" }, { GATEKEEPER_FAKE: {} }]) {
       const host = { ...(env as unknown as Env), ...flags } as unknown as Env;
@@ -154,9 +175,17 @@ describe("the runner's RPC on a many-client host", () => {
     expect([...methods].sort()).toEqual([...RUNNER_METHODS].sort());
     const own = Object.getOwnPropertyNames(Runner.prototype).filter(
       (name) =>
-        !["constructor", "callAs", "gatekeeperCallback", "queue", "scheduled", "fetch"].includes(
-          name,
-        ),
+        ![
+          "constructor",
+          "callAs",
+          // A client's draft scope (stage 87 step 2), the same methods on its copy.
+          "callAsDraft",
+          "callDraft",
+          "gatekeeperCallback",
+          "queue",
+          "scheduled",
+          "fetch",
+        ].includes(name),
     );
     expect(own.sort()).toEqual([...RUNNER_METHODS].sort());
   });

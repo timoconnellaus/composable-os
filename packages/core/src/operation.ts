@@ -13,6 +13,7 @@ import type { AgentJobHost } from "./assistant/agent-jobs.ts";
 import type { AssistantThreadStore } from "./assistant/threads.ts";
 import { type Audience, audienceProblems, audiencesOf, isOpenOutside } from "./audiences.ts";
 import type { AutomationHost, EventSink } from "./automations/types.ts";
+import type { BuildPreview } from "./build/copy.ts";
 import type { CustomerSignIn } from "./customers/accounts.ts";
 import type { WidgetCache } from "./dashboards/cache.ts";
 import type { DeskHost } from "./devices/devices.ts";
@@ -342,6 +343,8 @@ export interface HandlerContext {
   readonly events?: EventSink;
   /** cos-runner's automation host, for automation.* operations. */
   readonly automationHost?: AutomationHost;
+  /** The builder's preview copy (stage 87 step 2), for the build.* operations. */
+  readonly buildPreview?: BuildPreview;
   /** The assistant threads (Durable Objects): thread.* operations and erase reach them (ADR 0340). */
   readonly assistantThreads?: AssistantThreadStore;
   /** Speech providers for voice.* operations (ADR 0349). Absent: voice is off. */
@@ -492,6 +495,11 @@ export interface NestedInvocation {
    * setting one is refused. Absent, the caller's own (a carried clock is kept).
    */
   carriedAt?: string | undefined;
+  /**
+   * Simulate the nested call (test mode's path): nothing it does is written or queued, and what it
+   * would make joins this simulation's overlay. The builder dry-runs its draft with it (ADR 1090).
+   */
+  simulate?: import("./automations/simulate.ts").TestSimulation | undefined;
 }
 
 /** Set when a call is the approved application of a pending action. */
@@ -506,6 +514,48 @@ export interface ApplyingApproval {
    * preview's `before`, the record changed meanwhile and the action fails with a conflict.
    */
   preview: readonly { object: string; id: string; action: string; diff: FieldDiff }[];
+}
+
+/**
+ * A read the builder makes on live just before it replays a change at Publish (stage 87, ADR
+ * 1090): the earlier value a reverse puts back. Runs as the person publishing.
+ */
+export type BuildRead = (operation: string, input: unknown) => Promise<unknown>;
+
+/** What kind of thing a builder change is, as the draft's list and the publish dialog say it. */
+export const BUILD_LABELS = ["Record", "Screen", "Menu", "Setting", "Automation"] as const;
+export type BuildLabel = (typeof BUILD_LABELS)[number];
+
+/** The call that undoes a published change, or null when there is nothing to undo. */
+export interface BuildUndo {
+  operation: string;
+  input: unknown;
+}
+
+/**
+ * How a change made by a builder tool is undone once live (ADR 1090 decision 22). `kind` is what
+ * the test lists: `record` (computed from the record it made, changed or deleted), `setting` (the
+ * earlier value, read at Publish) or `operation` (a named reverse operation).
+ */
+export interface BuildReverse<In = unknown, Out = unknown> {
+  kind: "record" | "setting" | "operation";
+  /** The operations a reverse may call: what the test lists beside the tool. */
+  operations: readonly string[];
+  /** Reads what the change is about to replace, on live, before it is replayed there. */
+  earlier?: (input: In, read: BuildRead) => Promise<unknown>;
+  /** The call that undoes the change, from its input, its live output and the earlier value. */
+  undo: (input: In, output: Out, earlier: unknown) => BuildUndo | null;
+}
+
+/**
+ * Marks an operation as a builder tool (stage 87, ADR 1090): the builder may call it on the draft,
+ * each call recorded as a change, replayed on live at Publish and undone by its reverse.
+ */
+export interface BuildTool<In = unknown, Out = unknown> {
+  label: BuildLabel;
+  /** Plain words for the change when the builder writes none ("Business name: Acme"). */
+  words: (input: In) => string;
+  reverse: BuildReverse<In, Out>;
 }
 
 /** MCP metadata (ADR 0021). */
@@ -699,6 +749,11 @@ export interface OperationDefinition<
     ctx: HandlerContext,
   ) => Promise<import("./errors.ts").OperationError | null>;
   mcp?: McpOptions;
+  /**
+   * A builder tool (stage 87, ADR 1090): how its change is labelled, worded and undone once live.
+   * Never on an outbound operation, an extension tool or one open outside the staff.
+   */
+  build?: BuildTool<z.output<In>, z.output<Out>>;
   handler: (
     input: z.output<In>,
     ctx: HandlerContext,
@@ -865,8 +920,35 @@ export function operationProblems(op: AnyOperation): string[] {
   if (isOpenOutside(op) && op.alwaysReview) {
     problems.push("an operation open to customer or public callers is never queued for review");
   }
+  if (op.build !== undefined) problems.push(...buildToolProblems(op));
   if ((op.risk === "bulk-write" || op.risk === "destructive") && op.name.endsWith("Many")) {
     if (typeof op.bulkSize !== "function") problems.push("batch operations need bulkSize");
+  }
+  return problems;
+}
+
+/** What is wrong with an operation's `build` (a builder tool, ADR 1090 decision 22). */
+function buildToolProblems(op: AnyOperation): string[] {
+  const build = op.build as BuildTool | undefined;
+  if (!build) return [];
+  const problems: string[] = [];
+  if (op.risk === "outbound") problems.push("an outbound operation is never a builder tool");
+  if (op.risk === "read") problems.push("a read is not a builder tool: it records no change");
+  if (op.name?.startsWith("x.")) problems.push("an extension tool is not a builder tool");
+  if (isOpenOutside(op)) problems.push("a builder tool is open to staff only");
+  if (op.actors && !op.actors.includes("assistant")) {
+    problems.push("a builder tool must be callable by the builder (actor assistant)");
+  }
+  if (!BUILD_LABELS.includes(build.label)) problems.push("build.label is unknown");
+  if (typeof build.words !== "function") problems.push("build.words is missing");
+  const reverse = build.reverse;
+  if (!reverse || typeof reverse.undo !== "function") {
+    problems.push("a builder tool declares how its change is undone (build.reverse)");
+  } else {
+    if (!["record", "setting", "operation"].includes(reverse.kind)) {
+      problems.push("build.reverse.kind is record, setting or operation");
+    }
+    if (!reverse.operations?.length) problems.push("build.reverse.operations names its calls");
   }
   return problems;
 }

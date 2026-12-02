@@ -1,0 +1,30 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#f6f5fa;--panel:#fff;--fg:#1d1b26;--muted:#6b6780;--line:#e4e1ee;--accent:#6b3fd1;--soft:#efeafd;--ok:#15803d;--warn:#b45309}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--fg);font-size:14px;padding:20px}
+.wrap{display:grid;grid-template-columns:1fr 1fr;gap:20px;max-width:1240px;margin:0 auto}
+h2{margin:0 0 4px;font-size:15px}.sub{color:var(--muted);font-size:12px;margin-bottom:10px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0}
+table{border-collapse:collapse;width:100%;font-size:12.5px}th,td{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left;white-space:nowrap}
+th{color:var(--muted);font-weight:500;font-size:11px;text-transform:uppercase}.tbar{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.tbar span{border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:12px;color:var(--muted)}
+.order{display:grid;grid-template-columns:56px 1fr auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.thumb{width:56px;height:56px;border-radius:10px;background:linear-gradient(135deg,#c4b5fd,#7c3aed)}
+.who{font-weight:600}.what{color:var(--muted);font-size:13px}.when{font-size:12px;color:var(--warn);font-weight:600}
+.btn{background:var(--accent);color:#fff;border:0;border-radius:9px;padding:9px 14px;font-weight:600;font-size:13px}
+.ghost{background:none;color:var(--accent);border:1px solid var(--line)}
+.head{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}.count{font-size:28px;font-weight:700}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+<div class="panel" data-name="generic"><h2>Generic: the default list</h2><div class="sub">A table of the object's fields, a toolbar, a row opens the record</div>
+<div class="tbar"><span>Search…</span><span>Filter</span><span>Columns</span><span>Table ▾</span><span>Export</span><span>+ New shipment</span></div>
+<table><tr><th>ID</th><th>Order</th><th>Status</th><th>Carrier</th><th>Tracking</th><th>Created</th><th>Updated</th></tr>
+<tr><td>sh_8f2k</td><td>ord_1042</td><td>to_pack</td><td>—</td><td>—</td><td>01/12/2026</td><td>01/12/2026</td></tr>
+<tr><td>sh_3j9q</td><td>ord_1041</td><td>to_pack</td><td>—</td><td>—</td><td>01/12/2026</td><td>01/12/2026</td></tr>
+<tr><td>sh_7z1c</td><td>ord_1039</td><td>to_pack</td><td>—</td><td>—</td><td>30/11/2026</td><td>30/11/2026</td></tr></table></div>
+<div class="panel" data-name="tailored"><h2>Tailored: orders to send</h2><div class="sub">Cut for the job: what to pack, for whom, how long it has waited, and the one action</div>
+<div class="head"><div><span class="count">3</span> <span class="what">to send · oldest waiting 2 days</span></div><button class="btn ghost">Print packing slips</button></div>
+<div class="order"><div class="thumb"></div><div><div class="who">Jess Tan</div><div class="what">Club tee, M · Chalk bag</div><div class="when">Waiting since yesterday</div></div><button class="btn">Mark sent</button></div>
+<div class="order"><div class="thumb"></div><div><div class="who">Sam Ruiz</div><div class="what">Chalk bag</div><div class="when">Waiting since yesterday</div></div><button class="btn">Mark sent</button></div>
+<div class="order"><div class="thumb"></div><div><div class="who">Ana Lee</div><div class="what">Grip trainer ×2</div><div class="when">Waiting 2 days</div></div><button class="btn">Mark sent</button></div>
+</div></div></body></html>

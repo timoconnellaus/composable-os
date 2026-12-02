@@ -16,12 +16,11 @@ import {
   databaseIdOf,
   deployWorkers,
   type Log,
-  neededResources,
-  provisionResources,
   writeDeploymentState,
 } from "./deploy.ts";
-import { type FleetDeployInput, provisionFleet } from "./fleet.ts";
+import type { FleetDeployInput } from "./fleet.ts";
 import { mergeSecrets, provisionAiGateway, suppliedGatewayToken } from "./gateway.ts";
+import { provisionDeployment } from "./provision.ts";
 
 export interface InstallReleaseInput {
   api: CloudflareClient;
@@ -48,20 +47,15 @@ export async function installRelease(input: InstallReleaseInput): Promise<Instal
   const log = input.log ?? (() => {});
   const manifest = bundle.manifest;
   assertSameProduct(input.state, manifest.product);
-  const resources = {
-    ...input.state.resources,
-    ...(await provisionResources(
-      api,
-      input.state.accountId,
-      neededResources(manifest, input.state.gatekeepers, input.state),
-      log,
-      input.state.resourceNames,
-      { locationHint: input.state.locationHint },
-    )),
-    // A fleet's own: the registry, the exports bucket, its queues (stage 66 step 7).
-    ...(input.state.fleet ? await provisionFleet(api, manifest, input.state, log) : {}),
+  // Every resource the release declares, found or made (the same function an upgrade runs).
+  const provisioned = await provisionDeployment(api, manifest, input.state, { log });
+  const resources = provisioned.resources;
+  const base: DeploymentState = {
+    ...input.state,
+    product: manifest.product,
+    resources,
+    ...(provisioned.resourceNames ? { resourceNames: provisioned.resourceNames } : {}),
   };
-  const base: DeploymentState = { ...input.state, product: manifest.product, resources };
   const gateway = await provisionAiGateway({
     api,
     manifest,

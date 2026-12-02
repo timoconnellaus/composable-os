@@ -22,6 +22,7 @@ import { ArrowRightIcon, CheckCheckIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { useMessages } from "#/lib/messages";
 import { useMyPlaces } from "#/lib/places";
+import { useObjectInfo } from "#/lib/schema";
 import { listRoute, type MySlice } from "#/lib/slice-map";
 import { useToday } from "#/lib/slices";
 import { AwaitingReview, useAwaitingReview } from "../approvals/awaiting-review.tsx";
@@ -199,7 +200,12 @@ function SliceGroup({
   const t = useMessages("app");
   const mine = useMyPlaces();
   const queue = slice.home.queue;
+  const { object: queued } = useObjectInfo(queue ?? "");
   const more = queue ? Math.max(0, waiting - FIRST) : 0;
+  // The rest of a queue is on its list; of a held object's (it has none), on its slice's home.
+  const moreRoute = queued?.heldBy
+    ? slice.home.route
+    : listRoute(mine.data ?? { places: [] }, queue ?? "").route;
   const id = `today-slice-${slice.key}`;
   return (
     <section aria-labelledby={`${id}-title`} data-testid={id}>
@@ -239,7 +245,7 @@ function SliceGroup({
         {more > 0 && queue && (
           <div className="border-t px-4 py-2">
             <RouteLink
-              route={listRoute(mine.data ?? { places: [], slices: [] }, queue).route}
+              route={moreRoute}
               className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground"
               data-testid={`${id}-more`}
             >

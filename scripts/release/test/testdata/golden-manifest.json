@@ -183,6 +183,17 @@
       ]
     },
     {
+      "implicit": false,
+      "name": "crm-draft",
+      "optional": false,
+      "placeholder": "$D1_ID(crm-draft)",
+      "type": "d1",
+      "usedBy": [
+        "crm-app",
+        "crm-runner"
+      ]
+    },
+    {
       "implicit": true,
       "name": "crm-app:AgentJob",
       "optional": false,
@@ -194,6 +205,15 @@
     {
       "implicit": true,
       "name": "crm-app:AssistantAgent",
+      "optional": false,
+      "type": "durable_object",
+      "usedBy": [
+        "crm-app"
+      ]
+    },
+    {
+      "implicit": true,
+      "name": "crm-app:BuilderAgent",
       "optional": false,
       "type": "durable_object",
       "usedBy": [
@@ -435,6 +455,11 @@
           "type": "d1"
         },
         {
+          "database_id": "$D1_ID(crm-draft)",
+          "name": "DRAFT_DB",
+          "type": "d1"
+        },
+        {
           "bucket_name": "$R2_NAME(crm-blobs)",
           "name": "BLOBS",
           "type": "r2_bucket"
@@ -462,6 +487,11 @@
         {
           "class_name": "LiveRoom",
           "name": "LIVE_ROOM",
+          "type": "durable_object_namespace"
+        },
+        {
+          "class_name": "BuilderAgent",
+          "name": "BUILDER",
           "type": "durable_object_namespace"
         },
         {
@@ -897,6 +927,12 @@
             "LiveRoom"
           ],
           "tag": "v4"
+        },
+        {
+          "new_sqlite_classes": [
+            "BuilderAgent"
+          ],
+          "tag": "v5"
         }
       ],
       "mainModule": "index.js",
@@ -1007,7 +1043,7 @@
           "source": "user"
         }
       ],
-      "sha256": "a21d1a277ed9d2e5f4b1a6861ec02e9657e96d4d6e6900e88b80322f3d02719f"
+      "sha256": "3668e5766d479ffabc66f34f49ad98423beca55976d2267947f6218fb4c60678"
     },
     {
       "bindings": [
@@ -1113,6 +1149,11 @@
         {
           "database_id": "$D1_ID(crm)",
           "name": "DB",
+          "type": "d1"
+        },
+        {
+          "database_id": "$D1_ID(crm-draft)",
+          "name": "DRAFT_DB",
           "type": "d1"
         },
         {
@@ -1362,7 +1403,7 @@
           "source": "user"
         }
       ],
-      "sha256": "502a2d8303330672e8656bda3bcfc0d774d2d6c48e771c10bfe88b584d20fde7"
+      "sha256": "28e4ecb41dad04aaf326998f9aa6ee1d7c6f9b849527ab95e09c5d20b99df180"
     },
     {
       "bindings": [],

@@ -10,12 +10,13 @@ import { Kbd } from "@composable-os/ui/components/kbd";
 import { SidebarInset, SidebarProvider } from "@composable-os/ui/components/sidebar";
 import {
   createFileRoute,
+  Link,
   notFound,
   Outlet,
   redirect,
   useRouterState,
 } from "@tanstack/react-router";
-import { SearchIcon, SparklesIcon } from "lucide-react";
+import { HammerIcon, SearchIcon, SparklesIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 import {
   AppCommandsProvider,
@@ -40,6 +41,7 @@ import { NotFoundPage } from "../components/not-found.tsx";
 import { NotificationBell } from "../components/notifications/notification-bell.tsx";
 import { CreateOrganisationDialog } from "../components/organisations/create-organisation-dialog.tsx";
 import { CreatePersonDialog } from "../components/people/create-person-dialog.tsx";
+import { usePagePoint } from "../components/places/page-point.ts";
 import { PlaceTabs } from "../components/places/place-tabs.tsx";
 import { FixedRoleLayout } from "../components/screens/fixed-role-shell.tsx";
 import { ShortcutSheet } from "../components/shortcut-sheet.tsx";
@@ -151,6 +153,7 @@ function FullLayout() {
       : undefined,
   );
   useFocusOnNavigate();
+  const pagePoint = usePagePoint();
   return (
     <AppCommandsProvider>
       <AssistantProvider>
@@ -176,6 +179,7 @@ function FullLayout() {
                       className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto [view-transition-name:page]"
                       id="main"
                       tabIndex={-1}
+                      {...pagePoint}
                     >
                       {/* A place's tabs, over the page of each (stage 79 step 6); the page fills
                           the rest, as it filled the whole before. */}
@@ -271,6 +275,24 @@ function SupportBanner() {
   );
 }
 
+/**
+ * Build (stage 87, ADR 1090): the link to the builder, for the business's owner and admins
+ * (`extensions:manage`). The frame draws it, not the product's menu, so no menu can remove it.
+ */
+function BuildLink() {
+  const { isAdmin } = Route.useRouteContext();
+  const t = useMessages("app");
+  if (!isAdmin) return null;
+  return (
+    <Button variant="ghost" size="sm" asChild>
+      <Link to="/build" data-testid="open-build" aria-label={t("frame.build")}>
+        <HammerIcon />
+        <span className="hidden @lg:inline">{t("frame.build")}</span>
+      </Link>
+    </Button>
+  );
+}
+
 /** The top bar's end in the full shell: search, Ask AI, notices and the account menu. */
 function HeaderEnd() {
   const { principal, signOutUrl } = Route.useRouteContext();
@@ -290,6 +312,7 @@ function HeaderEnd() {
         <span className="hidden truncate md:inline">{t("frame.searchPlaceholder")}</span>
         <Kbd className="ml-auto hidden lg:inline-flex">{t("frame.searchKeys")}</Kbd>
       </Button>
+      <BuildLink />
       <AssistantButton />
       <NotificationBell />
       <UserMenu principal={principal} signOutUrl={signOutUrl} />

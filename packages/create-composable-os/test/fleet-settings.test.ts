@@ -134,6 +134,20 @@ describe("cos client setting (G4)", () => {
     });
   });
 
+  it("sets the builder's monthly allowance (stage 87 step 7), only as US dollars", async () => {
+    for (const value of ["-1", "abc", "12.345", "10001", "1e3", " 25"]) {
+      await expect(set("COS_BUILD_MONTHLY_USD", value), value).rejects.toThrow(
+        /COS_BUILD_MONTHLY_USD/,
+      );
+    }
+    expect(await set("COS_BUILD_MONTHLY_USD", "12.50")).toBe(0);
+    expect((await own("gym-a")).COS_BUILD_MONTHLY_USD).toBe("12.50");
+    expect(await set("COS_BUILD_MONTHLY_USD", "0", { yes: true })).toBe(0);
+    expect((await readRegistry(registry)).settings.get("gym-a" as ClientId)).toMatchObject({
+      COS_BUILD_MONTHLY_USD: "0",
+    });
+  });
+
   it("refuses every allowed origin under the fleet's domain, the client's own staff hostname too, as the host drops them (S4)", async () => {
     await addClient(ctx(), { id: "gym-b", settings: { COS_PRODUCT: "crm" } });
     for (const origin of [

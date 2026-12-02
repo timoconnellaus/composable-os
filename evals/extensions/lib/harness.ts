@@ -1,23 +1,13 @@
-// Running one authoring prompt: the model gets a fresh MCP connection (scopes read write admin,
-// since authoring needs extensions:manage), writes and checks an extension until it proposes it,
-// then the grader checks the extension's working copy on its own connection and holds the
-// proposed manifest to the prompt's expectations.
-import {
-  emptyRun,
-  type ModelClient,
-  type RecordedCall,
-  runAgent,
-} from "@composable-os/evals-mcp/lib/agent.ts";
-import { toOpenAiTools } from "@composable-os/evals-mcp/lib/convert.ts";
+// Running one authoring prompt through the builder (stage 87 step 3, ADR 1090): the prompt goes to
+// the business's builder as one message (POST /api/build/turn, signed in as an admin); the builder
+// writes and checks an extension until build.extension records it in the draft. Then the grader
+// checks the recorded commit on its own MCP connection (extension_check, which stays on MCP: it
+// changes nothing) and holds its manifest to the prompt's expectations.
+import type { AgentRun, RecordedCall } from "@composable-os/evals-mcp/lib/agent.ts";
 import { callLabel, callMatches } from "@composable-os/evals-mcp/lib/grading.ts";
-import { makeSuffix, systemPrompt, todayUtc } from "@composable-os/evals-mcp/lib/harness.ts";
-import { type McpSession, parseResult } from "@composable-os/evals-mcp/lib/mcp.ts";
-import type { ModelParams } from "@composable-os/evals-mcp/lib/model.ts";
+import { makeSuffix } from "@composable-os/evals-mcp/lib/harness.ts";
 import { type AuthoringPrompt, extensionIdFor, promptText } from "../prompts.ts";
 import type { Manifest } from "./manifest.ts";
-
-/** The tools the model cannot author without. */
-export const AUTHORING_TOOLS = ["extension_write", "extension_check", "extension_propose"];
 
 export interface CheckIssue {
   stage: string;
@@ -34,21 +24,22 @@ export interface CheckResult {
   plan?: { ddl?: string[]; changes?: unknown[] } | null;
 }
 
-/** A check issue the model saw during its run, from extension_check or a failed propose. */
+/** A check issue the builder saw during its turn, from extension.check or build.extension. */
 export interface SeenIssue extends CheckIssue {
   turn: number;
   tool: string;
 }
 
-export interface Proposal {
+/** The change build.extension recorded in the draft. */
+export interface Built {
   extensionId: string;
-  actionId?: string;
-  changeSetId?: string;
-  commit?: string;
+  commit: string;
+  change?: string;
+  words?: string;
   turn: number;
 }
 
-export type FailureKind = "propose" | "check" | "expectation" | "error";
+export type FailureKind = "build" | "check" | "expectation" | "error";
 
 export interface Failure {
   kind: FailureKind;
@@ -59,47 +50,40 @@ export interface PromptResult {
   id: string;
   title: string;
   covers: string[];
-  /** The id the model was told to use. */
+  /** The id the builder was asked to use. */
   requestedId: string;
-  /** The id that was proposed and graded (null when nothing was proposed). */
+  /** The id that was recorded and graded (null when nothing was recorded). */
   extensionId: string | null;
   request: string;
   passed: boolean;
   failures: Failure[];
-  /** Not failures, but worth knowing (a different id, a run cut short after proposing). */
+  /** Not failures, but worth knowing (a different id). */
   notes: string[];
-  proposal: Proposal | null;
-  /** The grader's extension_check of the working copy after the run. */
+  built: Built | null;
+  /** The grader's extension_check of the recorded commit. */
   finalCheck: { ok: boolean; issues: CheckIssue[] } | null;
   issuesSeen: SeenIssue[];
-  counts: { writes: number; checks: number; proposes: number; toolCalls: number };
+  counts: { writes: number; checks: number; builds: number; toolCalls: number };
   toolCalls: string[];
   finalText: string;
   turns: number;
   stopReason: string | null;
   durationMs: number;
-  usage: { inputTokens: number; outputTokens: number };
 }
 
 export interface ExtensionsHarnessDeps {
-  /** Opens a new MCP connection (a new OAuth client with scopes read write admin). */
-  openSession(clientName: string): Promise<McpSession>;
-  model: ModelClient;
-  modelId: string;
-  params?: ModelParams;
-  maxTurns: number;
-  today?: string;
+  /** Sends the prompt to the business's builder as one message and records its turn. */
+  build(text: string): Promise<AgentRun>;
+  /** The grader: extension_check of a commit, on its own connection. */
+  check(id: string, commit: string): Promise<CheckResult | { error: string }>;
   /** The run's word generator; its output, lower-cased, is appended to each extension id. */
   suffix?: () => string;
-  log?: (line: string) => void;
-  /** Errors that should stop the whole run (e.g. a rejected API token). */
-  isFatal?: (error: unknown) => boolean;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** The input of an extension_* call, whether curated or through call_operation. */
+/** The input of a call, whether curated or through call_operation. */
 function inputOf(call: RecordedCall): Record<string, unknown> {
   if (call.name === "call_operation" && isRecord(call.input.input)) return call.input.input;
   return call.input;
@@ -129,41 +113,41 @@ export function parseCheck(value: unknown): CheckResult | null {
   };
 }
 
-/** Successful proposals in the run: extension_propose calls that came back pending_approval. */
-export function proposalsOf(calls: RecordedCall[]): Proposal[] {
+/** Changes the builder recorded: build.extension calls that came back `recorded`. */
+export function builtOf(calls: RecordedCall[]): Built[] {
   return calls
-    .filter((c) => is(c, "extension.propose") && !c.isError)
-    .filter((c) => isRecord(c.result) && c.result.status === "pending_approval")
+    .filter((c) => is(c, "build.extension") && !c.isError)
+    .filter((c) => isRecord(c.result) && c.result.status === "recorded")
     .map((c) => {
       const result = c.result as Record<string, unknown>;
-      const id = inputOf(c).id ?? result.id;
+      const change = isRecord(result.change) ? result.change : {};
       return {
-        extensionId: String(id ?? ""),
+        extensionId: String(inputOf(c).id ?? ""),
+        commit: String(result.commit ?? ""),
         turn: c.turn,
-        ...(typeof result.actionId === "string" ? { actionId: result.actionId } : {}),
-        ...(typeof result.changeSetId === "string" ? { changeSetId: result.changeSetId } : {}),
-        ...(typeof result.commit === "string" ? { commit: result.commit } : {}),
+        ...(typeof change.id === "string" ? { change: change.id } : {}),
+        ...(typeof change.words === "string" ? { words: change.words } : {}),
       };
     });
 }
 
-/** Every check issue the model was shown: extension_check results and check_failed proposals. */
+/** Every check issue the builder was shown: extension.check results and failed builds. */
 export function issuesSeenIn(calls: RecordedCall[]): SeenIssue[] {
   return calls
-    .filter((c) => is(c, "extension.check") || is(c, "extension.propose"))
+    .filter((c) => is(c, "extension.check") || is(c, "build.extension"))
     .flatMap((c) => issuesOf(c.result).map((issue) => ({ ...issue, turn: c.turn, tool: c.name })));
 }
 
-/** Why no proposal succeeded, from the last propose attempt. */
-function proposeFailure(calls: RecordedCall[]): string {
-  const attempts = calls.filter((c) => is(c, "extension.propose"));
+/** Why nothing was recorded, from the last build.extension call. */
+function buildFailure(calls: RecordedCall[]): string {
+  const attempts = calls.filter((c) => is(c, "build.extension"));
   const last = attempts.at(-1);
-  if (!last) return "the model never called extension_propose";
+  if (!last) return "the builder never called build.extension";
   const status = isRecord(last.result) ? last.result.status : undefined;
   const detail = last.isError
     ? `it failed: ${last.resultText.slice(0, 300)}`
     : `the last came back ${String(status ?? "without a status")}`;
-  return `no extension_propose came back pending_approval (${attempts.length} attempt(s); ${detail})`;
+  return `no build.extension came back recorded (${attempts.length} attempt(s); ${detail})`;
 }
 
 const describeIssue = (i: CheckIssue) =>
@@ -174,62 +158,43 @@ export async function runPrompt(
   deps: ExtensionsHarnessDeps,
 ): Promise<PromptResult> {
   const started = Date.now();
-  const today = deps.today ?? todayUtc();
   const requestedId = extensionIdFor(prompt, (deps.suffix ?? makeSuffix)());
   const request = promptText(prompt, requestedId);
   const failures: Failure[] = [];
   const notes: string[] = [];
-  let run = emptyRun();
-  let proposal: Proposal | null = null;
+  let run: AgentRun = {
+    calls: [],
+    replies: [],
+    finalText: "",
+    stopReason: null,
+    turns: 0,
+    usage: { inputTokens: 0, outputTokens: 0 },
+  };
+  let built: Built | null = null;
   let finalCheck: PromptResult["finalCheck"] = null;
-  const sessions: McpSession[] = [];
   try {
-    const grader = await deps.openSession(`Extensions eval grader (${prompt.id})`);
-    sessions.push(grader);
-    const agent = await deps.openSession(`Agent extensions eval (${prompt.id})`);
-    sessions.push(agent);
-    const listed = await agent.listTools();
-    const missing = AUTHORING_TOOLS.filter((name) => !listed.some((t) => t.name === name));
-    if (missing.length) {
-      throw new Error(
-        `the MCP server offers no ${missing.join(", ")}: the eval user must be an admin and the ` +
-          "connection needs the admin scope (extensions:manage)",
-      );
-    }
-    run = await runAgent({
-      ...deps.params,
-      model: deps.model,
-      executor: agent,
-      modelId: deps.modelId,
-      system: systemPrompt(agent.instructions, today),
-      tools: toOpenAiTools(listed),
-      prompts: [request],
-      maxTurns: deps.maxTurns,
-    });
+    run = await deps.build(request);
     if (run.error) notes.push(run.error);
-
-    const proposals = proposalsOf(run.calls);
-    proposal =
-      proposals.filter((p) => p.extensionId === requestedId).at(-1) ?? proposals.at(-1) ?? null;
-    if (!proposal) {
-      failures.push({ kind: "propose", message: proposeFailure(run.calls) });
+    const recorded = builtOf(run.calls);
+    built = recorded.filter((b) => b.extensionId === requestedId).at(-1) ?? recorded.at(-1) ?? null;
+    if (!built) {
+      failures.push({ kind: "build", message: buildFailure(run.calls) });
     } else {
-      if (proposal.extensionId !== requestedId) {
-        notes.push(`proposed extension ${proposal.extensionId}, not the requested ${requestedId}`);
+      if (built.extensionId !== requestedId) {
+        notes.push(`built extension ${built.extensionId}, not the requested ${requestedId}`);
       }
-      const answer = await grader.callTool("extension_check", { id: proposal.extensionId });
-      const check = parseCheck(parseResult(answer.text));
-      if (answer.isError || !check) {
+      const check = await deps.check(built.extensionId, built.commit);
+      if ("error" in check) {
         failures.push({
           kind: "check",
-          message: `extension_check on ${proposal.extensionId} failed: ${answer.text.slice(0, 300)}`,
+          message: `extension_check on ${built.extensionId} failed: ${check.error.slice(0, 300)}`,
         });
       } else {
         finalCheck = { ok: check.ok, issues: check.issues };
         if (!check.ok) {
           failures.push({
             kind: "check",
-            message: `the working copy does not pass check: ${check.issues.map(describeIssue).join("; ") || "(no issues listed)"}`,
+            message: `the recorded commit does not pass check: ${check.issues.map(describeIssue).join("; ") || "(no issues listed)"}`,
           });
         }
         if (check.manifest) {
@@ -242,10 +207,7 @@ export async function runPrompt(
       }
     }
   } catch (error) {
-    if (deps.isFatal?.(error)) throw error;
     failures.push({ kind: "error", message: (error as Error).message ?? String(error) });
-  } finally {
-    await Promise.all(sessions.map((s) => s.close().catch(() => {})));
   }
   const count = (operation: string) => run.calls.filter((c) => is(c, operation)).length;
   return {
@@ -253,18 +215,18 @@ export async function runPrompt(
     title: prompt.title,
     covers: prompt.covers,
     requestedId,
-    extensionId: proposal?.extensionId ?? null,
+    extensionId: built?.extensionId ?? null,
     request,
     passed: failures.length === 0,
     failures,
     notes,
-    proposal,
+    built,
     finalCheck,
     issuesSeen: issuesSeenIn(run.calls),
     counts: {
       writes: count("extension.write"),
       checks: count("extension.check"),
-      proposes: count("extension.propose"),
+      builds: count("build.extension"),
       toolCalls: run.calls.length,
     },
     toolCalls: run.calls.map(callLabel),
@@ -272,6 +234,5 @@ export async function runPrompt(
     turns: run.turns,
     stopReason: run.stopReason,
     durationMs: Date.now() - started,
-    usage: run.usage,
   };
 }

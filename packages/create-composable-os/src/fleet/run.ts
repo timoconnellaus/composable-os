@@ -34,6 +34,7 @@ import {
   installRelease,
   locateDeployment,
   MODEL_ROLES_VAR,
+  provisionDeployment,
   provisionFleet,
   type ReleaseBundle,
   withDeploymentVar,
@@ -66,6 +67,7 @@ import {
   listClientsCommand,
   packCatalogue,
   pauseClient,
+  previewHostnameCommand,
   REACHABLE_WAIT_MS,
   releaseCarries,
   removeClient,
@@ -117,6 +119,7 @@ export const CLIENT_COMMANDS = [
   "first-admin",
   "first-admin-token",
   "hostname",
+  "preview",
 ] as const;
 
 export const FLEET_USAGE = `cos fleet: a host of many clients (stage 66, docs/deploying.md "A host of many clients")
@@ -136,11 +139,15 @@ export const FLEET_USAGE = `cos fleet: a host of many clients (stage 66, docs/de
 cos client: the clients of a host of many clients (each takes --env <live|staging>, default live)
   cos client add <id> --product <gym|crm> [--add <pack>]… [--name <name>]
                  [--tier standard|bespoke] [--repository o/r] [--location oc] [--staff-hostname h]
-                 [--desk | --desk-hostname h] [--web-hostname h] [--setting NAME=VALUE]… [--dry-run]
+                 [--desk | --desk-hostname h] [--web-hostname h] [--preview-hostname h]
+                 [--setting NAME=VALUE]… [--dry-run]
                  the client runs the product and what it adds; its packs are derived from both
   cos client hostname add|verify|remove <id> <hostname> | hostname list <id>
                  a client's own web domain: added unverified (the DNS records it needs are
                  printed), verified once Cloudflare reports it active, then served by cos-front
+  cos client preview <id> [--preview-hostname h]
+                 a client added before stage 87 gets its builder's preview hostname,
+                 <id>-preview.<domain>, which add gives every new client
   cos client pause <id> | resume <id> | list
   cos client secret set <id> <NAME> [--value-file <f>] | secret remove <id> <NAME>
   cos client export <id> [--out <dir>] [--leaving]
@@ -154,7 +161,8 @@ cos client: the clients of a host of many clients (each takes --env <live|stagin
                  onboarded to Email Sending in this account with valid records
   cos client setting list <id> | setting set <id> <NAME> <value> | setting unset <id> <NAME>
                  a running client's settings: COS_ADDITIONS (only wider), API_ALLOWED_ORIGINS,
-                 NATIVE_REDIRECT_URIS, APPROVAL_EXPIRY_DAYS, COS_CLIENT_NAME
+                 NATIVE_REDIRECT_URIS, APPROVAL_EXPIRY_DAYS, COS_CLIENT_NAME,
+                 COS_BUILD_MONTHLY_USD (the builder's monthly allowance, US dollars)
   cos client product set <id> <product> [--dry-run] [--yes]
                  moves a client onto a product (stage 81): prints its packs, menu and name before
                  and after and refuses when any differs; the packs it has beyond the product's
@@ -522,7 +530,7 @@ async function fleetUpgrade(flags: Flags, deps: Deps): Promise<number> {
   }
   const target = await verified(s, to, deps);
   // The new release's fleet gatekeepers (ADR 0618): a fleet installed before them gains them here.
-  const upgraded = {
+  const upgraded: DeploymentState = {
     ...state,
     product: target.bundle.manifest.product,
     gatekeepers: fleetGatekeepers(target.bundle.manifest),
@@ -549,6 +557,15 @@ async function fleetUpgrade(flags: Flags, deps: Deps): Promise<number> {
       supportedContracts: target.bundle.manifest.extensionContract.supported,
       carries: releaseCarries(target.bundle.clientFiles),
       upload: async () => {
+        // What the new release declares that this fleet lacks (stage 87's preview database was
+        // the first: beta.25's upgrade failed on it), made as an install makes it, named as the
+        // fleet's others and kept in the state recordVersion writes. A re-run finds it by name.
+        const provisioned = await provisionDeployment(s.api, target.bundle.manifest, upgraded, {
+          log: (l) => deps.io.out(l),
+          only: "missing",
+        });
+        upgraded.resources = provisioned.resources;
+        if (provisioned.resourceNames) upgraded.resourceNames = provisioned.resourceNames;
         await deployWorkers({
           api: s.api,
           bundle: target.bundle,
@@ -850,8 +867,16 @@ export async function runClientCommand(argv: string[], deps: Deps): Promise<numb
             ...(str(flags, "desk-hostname")
               ? { deskHostname: str(flags, "desk-hostname") as string }
               : {}),
+            ...(str(flags, "preview-hostname")
+              ? { previewHostname: str(flags, "preview-hostname") as string }
+              : {}),
             settings: settingsOf(flags),
           }).then(afterAdd(ctx, positional[0], firstAdmin));
+        case "preview": {
+          const [id] = positional;
+          if (!id) throw new CliError("cos client preview <id> [--preview-hostname h]");
+          return previewHostnameCommand(ctx, id, str(flags, "preview-hostname"));
+        }
         case "hostname": {
           const [verb, id, name] = positional;
           if (!verb || !id) {

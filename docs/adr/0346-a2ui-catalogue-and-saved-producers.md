@@ -84,3 +84,7 @@ is wasteful.
   card shows unticked after a reload, though the task is done and ticking again changes nothing.
 - **Stage 12 to 16 components** are listed in `RESERVED_COMPONENTS`, and a card naming one shows its
   fallback until those stages add them.
+
+> Amended 2026-12-02 (stage 87 step 10, [ADR 1090](1090-the-builder.md)): plugins are withdrawn
+> (ADR 0347). Saved producers ship with the platform and in packs; a producer declares the
+> catalogue version it targets. The plugin install and update cards are removed from the catalogue.

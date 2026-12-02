@@ -207,31 +207,6 @@ describe("object roles (ADR 1080, spec 86 Part A)", () => {
     ]);
   });
 
-  it("refuses a scheduled object that does not say when it is, and passes one that does", () => {
-    const session = {
-      role: "scheduled",
-      label: "Session",
-      plural: "Sessions",
-      titleField: "name",
-      fields: {
-        name: { type: "text", label: "Name" },
-        startsAt: { type: "datetime", label: "Starts" },
-      },
-    };
-    expect(
-      problems((o) => {
-        (o as Record<string, unknown>).session = session;
-      }),
-    ).toEqual([
-      "objects.session.calendar: session is scheduled: it declares calendar, the field that says when each one is",
-    ]);
-    expect(
-      problems((o) => {
-        (o as Record<string, unknown>).session = { ...session, calendar: { date: "startsAt" } };
-      }),
-    ).toEqual([]);
-  });
-
   it("refuses a work object without states or stages", () => {
     expect(
       problems((o) => {
@@ -330,6 +305,164 @@ describe("object roles (ADR 1080, spec 86 Part A)", () => {
     ).toContain(
       'objects.parcel.queue.field: parcel\'s queue names "note": it must be a select field of parcel',
     );
+  });
+
+  // A scheduled object (ADR 1080, amended 2026-12-02): it happens at a time.
+  const lesson = (more: Record<string, unknown> = {}) => ({
+    role: "scheduled",
+    label: "Lesson",
+    plural: "Lessons",
+    titleField: "name",
+    fields: {
+      name: { type: "text", label: "Name", required: true },
+      startsAt: { type: "datetime", label: "Starts" },
+      state: {
+        type: "select",
+        label: "State",
+        options: [
+          { value: "on", label: "On" },
+          { value: "off", label: "Cancelled" },
+        ],
+      },
+    },
+    calendar: { date: "startsAt" },
+    ...more,
+  });
+
+  it("passes a scheduled object that says when it happens", () => {
+    expect(
+      problems((o) => {
+        o.lesson = lesson();
+      }),
+    ).toEqual([]);
+  });
+
+  it("refuses a scheduled object with no calendar, or worked as a queue", () => {
+    expect(
+      problems((o) => {
+        o.lesson = lesson({ calendar: undefined });
+      }),
+    ).toEqual([
+      "objects.lesson.calendar: lesson is scheduled: it happens at a time, so it declares calendar, the field its time is in",
+    ]);
+    expect(
+      problems((o) => {
+        o.lesson = lesson({ queue: { waiting: ["on"], field: "state" } });
+      }),
+    ).toEqual([
+      "objects.lesson.queue: lesson is scheduled: it is drawn on a week calendar with its roll, not worked as a queue",
+    ]);
+  });
+
+  // A thing a person holds (ADR 1080, amended 2026-12-02): it lives on the person.
+  const pass = (more: Record<string, unknown> = {}) => ({
+    role: "log",
+    heldBy: "person",
+    label: "Pass",
+    plural: "Passes",
+    titleField: "name",
+    fields: {
+      name: { type: "text", label: "Name" },
+      person: { type: "relation", label: "Member", to: "person", readOnly: true },
+      item: { type: "relation", label: "Item", to: "door.item" },
+      status: {
+        type: "select",
+        label: "Status",
+        options: [
+          { value: "active", label: "Active" },
+          { value: "past_due", label: "Past due" },
+          { value: "ended", label: "Ended" },
+        ],
+      },
+    },
+    states: {
+      field: "status",
+      initial: "active",
+      moves: [
+        { from: "active", to: "past_due", by: ["host"] },
+        { from: ["active", "past_due"], to: "ended", by: ["host"], final: true },
+      ],
+    },
+    ...more,
+  });
+  const onPerson = {
+    recordTabs: {
+      guests: {
+        label: "Guests",
+        on: "door.item",
+        tab: "guests",
+        view: { type: "table", object: "door.ticket", relation: "item" },
+      },
+      passes: {
+        label: "Passes",
+        on: "person",
+        tab: "payments",
+        view: { type: "table", object: "door.pass", relation: "person" },
+      },
+    },
+  };
+
+  it("passes a held object shown on the person, with a queue for the ones in trouble", () => {
+    expect(
+      problems((o) => {
+        o.pass = pass({ queue: { waiting: ["past_due"] } });
+      }, onPerson),
+    ).toEqual([]);
+  });
+
+  it("refuses heldBy that is not a relation to person, on a role with screens, or not shown on the person", () => {
+    expect(
+      problems((o) => {
+        o.pass = pass({ heldBy: "item" });
+      }, onPerson),
+    ).toEqual([
+      'objects.pass.heldBy: pass.heldBy names "item": it must be a relation (one record) of pass to person, the person who holds it',
+    ]);
+    expect(
+      problems((o) => {
+        o.pass = pass({ role: "library" });
+      }, onPerson),
+    ).toEqual([
+      "objects.pass.heldBy: pass is held by a person: it has no screen of its own, so its role is log (it is library)",
+    ]);
+    // Shown only on the item it came from: a held thing lives on the person.
+    expect(
+      problems(
+        (o) => {
+          o.pass = pass();
+        },
+        {
+          recordTabs: {
+            ...onPerson.recordTabs,
+            passes: {
+              ...onPerson.recordTabs.passes,
+              on: "door.item",
+              tab: "guests",
+              view: { type: "table", object: "door.pass", relation: "item" },
+            },
+          },
+        },
+      ),
+    ).toEqual([
+      "objects.pass.heldBy: pass is held by a person: a record tab or panel shows it on the person",
+    ]);
+  });
+
+  it("refuses a queue on a log nobody holds, and a held queue waiting on a final state", () => {
+    expect(
+      problems((o) => {
+        (o.ticket as Record<string, unknown>).queue = { waiting: ["x"], field: "name" };
+      }),
+    ).toContain(
+      "objects.ticket.queue: ticket is a log: nothing waits in it. Only a work object, or a thing a person holds (heldBy), declares a queue",
+    );
+    expect(
+      problems((o) => {
+        o.pass = pass({ queue: { waiting: ["ended"] } });
+      }, onPerson),
+    ).toEqual([
+      'objects.pass.queue.waiting.0: pass\'s queue waits on "ended", which is final: nothing waits there',
+    ]);
   });
 
   it("refuses a library object without a title to search it by", () => {

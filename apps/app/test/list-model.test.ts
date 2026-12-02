@@ -71,6 +71,7 @@ function object(name: string, over: Partial<ObjectInfo> = {}): ObjectInfo {
     view: `rec_${name}`,
     role: null,
     partOf: null,
+    heldBy: null,
     queue: null,
     act: null,
     fields: [field("name")],
@@ -126,6 +127,16 @@ describe("the part a list draws", () => {
     expect(listPart(object("programs.exercise", { role: "library" }))).toBe("library");
     expect(listPart(object("shop.delivery", { role: "setup" }))).toBe("generic");
     expect(listPart(object("ticketing.ticket", { role: "log" }))).toBe("log");
+    // A scheduled object opens on its week calendar (ADR 1080, amended 2026-12-02); the table
+    // asked for is the generic list, as is one that somehow names no date.
+    const scheduled = object("bookings.class", { role: "scheduled" });
+    const byDate = { ...scheduled, layouts: { ...scheduled.layouts, calendar: { date: "at" } } };
+    expect(listPart(byDate as ObjectInfo)).toBe("calendar");
+    expect(listPart(byDate as ObjectInfo, { vt: "table" })).toBe("generic");
+    expect(listPart(byDate as ObjectInfo, { table: true })).toBe("generic");
+    expect(
+      listPart({ ...scheduled, layouts: { ...scheduled.layouts, calendar: null } } as ObjectInfo),
+    ).toBe("generic");
     // A core object (a person, a task) has no role: today's list.
     expect(listPart(object("task"))).toBe("generic");
   });

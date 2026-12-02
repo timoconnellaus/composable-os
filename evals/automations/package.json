@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "eval": "node --experimental-transform-types --no-warnings runner.ts",
-    "smoke": "node smoke.ts",
+    "smoke": "node --experimental-transform-types --no-warnings smoke.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

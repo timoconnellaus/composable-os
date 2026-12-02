@@ -87,6 +87,12 @@ export interface FixtureOptions {
   /** Also carry the fleet Workers (cos-client-db and cos-operator, stage 66 step 7). */
   fleet?: boolean;
   /**
+   * Also declare these D1 databases, each bound by the app and the runner: as stage 87 step 2
+   * added the preview copy's (`{ binding: "DRAFT_DB", name: "demo-draft" }`) to releases already
+   * installed.
+   */
+  databases?: { binding: string; name: string }[];
+  /**
    * The product the release is of, in place of the fixture's `demo`: its id and label, and every
    * Worker and resource named from its names, as a real release build names them.
    */
@@ -187,6 +193,11 @@ export async function buildFixtureRelease(options: FixtureOptions): Promise<Fixt
     durableObjectMigrations: [],
     bindings: [
       { type: "d1", name: "DB", database_id: "$D1_ID(demo)" },
+      ...(options.databases ?? []).map((d) => ({
+        type: "d1",
+        name: d.binding,
+        database_id: `$D1_ID(${d.name})`,
+      })),
       { type: "r2_bucket", name: "BLOBS", bucket_name: "$R2_NAME(demo-blobs)" },
       { type: "kv_namespace", name: "OAUTH_KV", namespace_id: "$KV_ID(demo-app-oauth-kv)" },
       { type: "service", name: "RUNNER", service: "$WORKER_NAME(demo-runner)" },
@@ -236,6 +247,11 @@ export async function buildFixtureRelease(options: FixtureOptions): Promise<Fixt
     ],
     bindings: [
       { type: "d1", name: "DB", database_id: "$D1_ID(demo)" },
+      ...(options.databases ?? []).map((d) => ({
+        type: "d1",
+        name: d.binding,
+        database_id: `$D1_ID(${d.name})`,
+      })),
       { type: "durable_object_namespace", name: "WORKSPACE", class_name: "Workspace" },
       // Stage 5 shapes: a Workflow, the automation events queue (consumed with a DLQ) and a
       // rate limit; stage 7a's shape: Workers AI and a Vectorize index, both behind the `ai`
@@ -449,6 +465,14 @@ export async function buildFixtureRelease(options: FixtureOptions): Promise<Fixt
         usedBy: ["demo-app", "demo-runner"],
         optional: false,
       },
+      ...(options.databases ?? []).map((d) => ({
+        type: "d1" as const,
+        name: d.name,
+        placeholder: `$D1_ID(${d.name})`,
+        implicit: false,
+        usedBy: ["demo-app", "demo-runner"],
+        optional: false,
+      })),
       {
         type: "r2",
         name: "demo-blobs",

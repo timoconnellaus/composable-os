@@ -102,3 +102,13 @@ alone, and `commitShipped` refuses it.
 > in the business's draft (`build.extension`) instead of proposing it, and the business is shown
 > the change's plain words, not the diff (the operator can read the files). The builder never
 > ejects a shipped extension.
+
+> Amended 2026-12-02 ([ADR 1090](1090-the-builder.md), design only): extension authoring is the
+> builder's alone. The authoring operations are no longer exposed over MCP or offered to the
+> in-app Assistant, and the proposals screen goes (stage 87 step 10). A developer's client repo
+> is unchanged.
+>
+> Built 2026-12-02 (stage 87 step 10): the authoring operations are `mcp.expose: false`
+> (`EXTENSION_AUTHORING_OPERATIONS` in `packages/core`), the approval screen's proposal view is
+> removed, and a pending `extension.apply` shows as any other pending action. `extension.list` and
+> `extension.check` stay on MCP.

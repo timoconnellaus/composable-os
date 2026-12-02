@@ -27,7 +27,6 @@ import {
   summariseDecision,
   toolOf,
 } from "./describe.ts";
-import { ExtensionProposal } from "./extension-proposal.tsx";
 import { decide, useRecordNames, useRefreshAfterDecision } from "./hooks.ts";
 import { OutboundPreview } from "./outbound-preview.tsx";
 import { DryRunNotes, ToolCallPreview } from "./tool-call-preview.tsx";
@@ -398,8 +397,6 @@ function ActionItem({
         {action.adjudication && <VerdictNote verdict={action.adjudication} />}
         {action.outbound ? (
           <OutboundPreview outbound={action.outbound} />
-        ) : action.operation === "extension.apply" ? (
-          <ExtensionProposal actionId={action.id} status={action.status} />
         ) : toolOf(action.operation) ? (
           <ToolCallPreview
             input={action.input}

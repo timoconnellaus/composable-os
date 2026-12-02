@@ -377,7 +377,8 @@ and its files (objects, fields, views, automations, tools; `defineObject`, `defi
 `defineAutomation`, `defineTool`). The unit of the contract (ADR 0023). A **shipped extension**
 ships with the platform as part of a **pack** (`packs/<id>/`, stage 24; an org's
 own extensions in its client repo are shipped extensions of its product). A **runtime extension**
-is written by AI in a deployment, approved there and stored in the extension workspace.
+is written by the builder in a deployment, published there and stored in the extension workspace
+(ADR 1090).
 _Avoid_: package (that means a pnpm workspace package), plugin, app
 
 **Extension workspace**
@@ -410,15 +411,38 @@ proposal and always waits for an admin.
 
 **Working copy**
 An extension's files in the extension workspace as they are now, including edits not yet
-committed. `extension.write` changes it; `extension.check` checks it; `extension.propose` commits
-it. Nothing in a working copy is live.
+committed. `extension.write` changes it; `extension.check` checks it; `build.extension` commits it
+and records it in the builder's draft (stage 87 step 3), and `extension.propose` (the operator's)
+commits it for approval. Nothing in a working copy is live. Authoring is the builder's alone: the
+authoring operations are not exposed over MCP or offered to the Assistant (stage 87 step 10, ADR
+1090).
 _Avoid_: draft (in the approval sense), branch
 
 **Extension proposal**
 A committed version of an extension waiting for approval: one pending action (`extension.apply`)
 in the proposer's change set, with the diff from the installed version, the host-computed impact
 (schema changes, permissions requested or widened, host modules, tools, triggers), the check
-result and an AI-written summary. Approving it installs that commit.
+result and an AI-written summary. Approving it installs that commit. The app no longer shows or
+makes one: the builder's Publish is the review (ADR 1090); `extension.propose` stays for the
+operator.
+
+**Build** (stage 87 step 1: ADR 1090)
+The full-screen page (`/build`) where a business's owner and admins (`extensions:manage`) change
+how their app is designed (its screens; later its records, menu and words) by talking to the
+**builder**: one `BuilderAgent` Durable Object per
+business (named `build` in the client's namer), one chat its admins share, one turn at a time, on
+model role `build`. The frame draws the Build link, so no product's menu can remove it. Running the business (prices,
+settings, records, automations) is not the builder's: that is the app's screens and the Assistant.
+_Avoid_: designer, studio, setup (Setup is the first-visit wizard)
+
+**Draft** (of the builder)
+The business's one list of **changes** waiting to publish. A change is one call of a **builder
+tool** (an operation that declares how its change is undone once live: `build` on
+`defineOperation`), recorded with plain words, its kind, who asked for it and what it uses; checked
+by a dry run when it is made; applied to live data only at **Publish**, which replays the list as
+the person publishing and records a **version** with each change's **reverse**. History goes back
+by publishing a draft of reverses.
+_Avoid_: change set (the approval queue's), working copy (an extension's files), pending action
 
 **Eject**
 Taking over a shipped extension as a runtime one: `extension.eject` copies its source into its
@@ -889,7 +913,7 @@ changing a value is **staged** in the job's change set; anything else comes back
 _Avoid_: permission (a role's), scope (an MCP token's)
 
 **Agent profile**
-A named kind of agent (researcher, drafter, importer, analyst, or a plugin's): instructions, a
+A named kind of agent (researcher, drafter, importer, analyst, or a pack's): instructions, a
 default grant, a budget and a model role.
 
 **Second step**
@@ -899,8 +923,8 @@ by the server. High risk is a destructive action, or an email to more than
 
 **Routine**
 A personal automation (`owner_user_id`, scope `personal`) that messages the person's thread: a
-trigger, plain and Jev gates, and the step "message me in my chat". "My routines" in settings and
-plugin pages; in chat the assistant offers the outcome and never says "routine" (ADR 0343). The
+trigger, plain and Jev gates, and the step "message me in my chat". "My routines" in settings;
+in chat the assistant offers the outcome and never says "routine" (ADR 0343). The
 person turns it on from a **read-back** card with a **backtest** over the last 30 days. A delivered
 message has an info dot with a **why panel**: what they asked, when, the trigger and the checks.
 _Avoid_: reminder, alert, task
@@ -913,34 +937,23 @@ a to-do on a record, and a **job change** is a person's new employer: both unrel
 _Avoid_: task, subagent (in UI copy), worker
 
 **Agent profile**
-A named kind of agent (researcher, drafter, importer, analyst, or one from a plugin): instructions,
+A named kind of agent (researcher, drafter, importer, analyst, or one from a pack): instructions,
 a default grant, a budget and a model role, never a model.
 _Avoid_: job profile, persona
 
 **Grant**
 What one agent may do: operations, a target set (ids or a filter), count caps and an expiry. Never
-wider than its starter (a user, routine or plugin), and checked by Jev against the brief (ADR 0344).
+wider than its starter (a user, routine or a pack's extension), and checked by Jev against the brief (ADR 0344).
 Different from a **Support grant**.
 _Avoid_: permission (that is a role's), scope
 
 **A2UI producer**
-A saved Code Mode script, usually shipped in a plugin, that queries the CRM and returns an A2UI card
+A saved Code Mode script, shipped in a pack, that queries the CRM and returns an A2UI card
 from the versioned catalogue with no model call, run on a stable loader id (ADR 0346). It reads as
 the viewer and can change nothing. An A2UI card is a rich message from that catalogue, stored with
 a text fallback. A button on a card the model or a producer wrote runs as the assistant, so the
 approval policy applies.
 _Avoid_: widget (that is on a dashboard), template
-
-**Plugin**
-A bundle of assistant and CRM items (skills, saved code, A2UI producers, routines, agent profiles,
-presets, dashboards, views, extensions, connection needs) described by `plugin.json`, installed at
-personal, team or role (optionally **locked**), or org scope (ADR 0347).
-_Avoid_: extension (that is code that changes the CRM; a plugin may contain one), app, add-on
-
-**Plugin copy**
-What installing a plugin creates in the owning scope, stamped with the source version's
-fingerprint. An unchanged copy updates by itself; an edited one is compared and merged; a detached
-one ("Stop updates") no longer updates.
 
 **Connected assistant**
 A colleague's assistant, in the same workspace, that yours may exchange messages with under a
@@ -1096,7 +1109,8 @@ ADR 0167.
 
 **Demo data**
 A business's worth of fictional records (the demo gym: members, a timetable with weeks of
-attendance, programs, a shop, a roster), loaded on a staging client or in local development from
+attendance, programs, a shop, a roster, and, with no payments connected, memberships and orders
+paid through a pretend payment provider the demo connects), loaded on a staging client or in local development from
 Settings → Your business → General, as the admin who pressed Load, through the host's own
 operations (`demo.step`, a part at a time), and removed by Clear (`demo.clear`), exactly what it
 made. The datasets are in `packages/demo-data`. Never on a live client.
@@ -1363,7 +1377,7 @@ the extension (`index.ts` and its files), `client/` (headless hooks) and `blocks
 release carries every pack; a product lists the packs its deployments install (`packs` in its
 `product.ts`, `COS_PACKS` on the host), and a deployment has none of a pack it does not install
 (ADR 0420 as amended).
-_Avoid_: module, plugin (a plugin is an assistant plugin, ADR 0347), app
+_Avoid_: module, plugin (plugins were withdrawn, ADR 0347), app
 
 **General pack** and **domain pack**
 The two tiers of packs (stage 78, ADR 0980). A **general pack** is one a business of a different
@@ -1441,7 +1455,7 @@ _Avoid_: object type, kind (in this sense), pack role
 
 **Message file**
 A pack's, a product's, core's or the app's words, keyed, one file per language
-(`messages/en.ts`, ADR 1081): every word a person reads comes from one. A product's **glossary**
+(`messages/en.ts`, ADR 1083): every word a person reads comes from one. A product's **glossary**
 sets its terms once (the gym's "member", the CRM's "client"), and messages name a term
 (`{term:person}`) rather than spelling it out. A lint fails on inline text.
 _Avoid_: strings file, locale file, copy
@@ -1461,12 +1475,14 @@ not a preset's copy kept in step.
 _Avoid_: template, theme, layout, menu configuration
 
 **Builder** (stage 87, ADR 1090)
-Where a business's admins change their own setup: the full-screen Build page, reached from a Build
-link the frame always draws for `extensions:manage`, with a chat beside the real app running on
+Where a business's admins change the design of their app, and the only place in the app that
+does: the full-screen Build page, reached from a Build link the frame always draws for `extensions:manage`, with a chat beside the real app running on
 the draft. The chat is a `BuilderAgent` (model role `build`), one per business, shared by its
-admins, acting as the admin whose message it answers. It configures anything standard and builds
-anything new (the business's own extensions, packs, menu and words), and never edits what is
-standard: a shipped pack, a block's code or a product in `products/`.
+admins, acting as the admin whose message it answers. It builds anything new (the business's own
+extensions, records, screens, views, dashboards, packs, menu and words) and never edits what is
+standard: a shipped pack, a block's code or a product in `products/`. Running the business (prices,
+classes, settings, records, rules and automations) is not the builder's: the normal screens and the
+Assistant do it.
 _Avoid_: studio, editor (for the whole page), the assistant (a person's own thread, ADR 0340)
 
 **Draft** (of a build)
@@ -1488,6 +1504,15 @@ gatekeeper call in a draft is refused and shown as "would have sent". The model'
 (`build.sample`) exist only here.
 _Avoid_: staging (an environment, ADR 0450), sandbox (the extension runtime's), preview link (a
 record's, ADR 0443)
+
+**Draft scope**
+The client's environment over its **preview copy** (ADR 1091): the copy is its database, and every
+other store it reaches is the draft's own part (files and key-value under `draft/`, read through to
+live's; its own search namespace; queues, Workflows and the runner stamped as the draft's). What
+holds a client's work (the Assistant, agent jobs) is not in it, and every gatekeeper refuses and
+records "would have sent". Chosen only by the address: a request on the client's **preview
+hostname** (`<id>-preview.<domain>`), signed in by a **preview ticket** as its viewer.
+_Avoid_: draft (the list of changes), sandbox, test mode (ADR 0133's simulation)
 
 **Own product**
 A business's product of its own, made in the builder: a copy of the product it started from, taken
@@ -3532,7 +3557,7 @@ Markdown, linked into `.claude/skills/` and pointed at from `AGENTS.md`), in fou
 use it, the steps, the rules, the check command. It points at code and at Deals and does not copy
 them. The two there are `write-extension` and `add-automations-tools-dashboards`. Skills carry the
 contract version they describe (`skills/CONTRACT_VERSION`), and `pnpm lint` fails when the SDK's
-differs (stage 21, ADR 0405). Not the skills a plugin bundles for the in-app assistant (ADR 0347).
+differs (stage 21, ADR 0405).
 
 **Extension check (`cos ext check`)**
 `cos ext check <dir>` runs on a directory, outside a deployment, what `extension.check` runs

@@ -55,6 +55,7 @@ import {
   gatekeeperCall,
   gatekeeperErrorCode,
   routineMailConnection,
+  WOULD_HAVE_SENT,
 } from "../integrations/code.ts";
 import { hostFor, integrationRuntime } from "../integrations/runtime.ts";
 import { liveQueueHook } from "../live.ts";
@@ -225,6 +226,12 @@ export interface RunState {
   simulate?: TestSimulation;
   /** In a dry run: the first thing the read-only sandbox refused (the tool then did not run). */
   refusedInDryRun?: string;
+  /**
+   * In a draft scope (stage 87 step 2, ADR 1091): the first gatekeeper call the run made, which
+   * was refused because nothing sends from a draft. Its failure is the draft's, never the
+   * extension's: it does not count towards quarantine, and the step is not tried again.
+   */
+  wouldHaveSent?: string;
   /**
    * A tool run's live topics its calls committed (ADR 1030), returned with its answer for the
    * calling Worker to announce. Absent on runs that announce through the queue instead.
@@ -791,7 +798,7 @@ export class RunHost extends RpcTarget {
     const run = this.#run;
     const code = run.code;
     if (run.automation) return this.#runAs(run.automation, vendor, method, args);
-    return json(
+    const reply = json(
       await gatekeeperCall(this.#env as unknown as Env, {
         vendor,
         method,
@@ -803,6 +810,9 @@ export class RunHost extends RpcTarget {
         request: code?.caller.request,
       }),
     );
+    const refused = (reply as { error?: { code?: string; message?: string } } | null)?.error;
+    if (refused?.code === WOULD_HAVE_SENT) run.wouldHaveSent ??= refused.message ?? WOULD_HAVE_SENT;
+    return reply;
   }
 
   /**
@@ -832,6 +842,8 @@ export class RunHost extends RpcTarget {
         test: Boolean(automation.simulate),
       },
     });
+    const refused = (reply as { error?: { code?: string; message?: string } }).error;
+    if (refused?.code === WOULD_HAVE_SENT) run.wouldHaveSent ??= refused.message ?? WOULD_HAVE_SENT;
     if (method === "call") {
       const ok = (reply as { ok?: boolean }).ok === true;
       run.operations.push({

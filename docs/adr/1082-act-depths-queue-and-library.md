@@ -89,15 +89,16 @@ act: {
 - Slice steps build designed screens on these parts and declarations; a slice that finds the
   parts or the checks wrong changes them in a shared-part PR first, never in its pack.
 
-## Amended 2026-12-02: the `scheduled` role
+## Amended 2026-12-02: the `scheduled` role's screen
 
-Built in stage 86 step 2 (the coach's hour), carrying out the second review's amendment of ADR
-1080: a sixth role, `scheduled`, for a class, an appointment, a shift or an event on its day.
+The foundations carry the sixth role (ADR 1080 as amended 2026-12-02): `validateManifest` refuses
+a `scheduled` object with no `calendar`, or with a `queue`. Stage 86 step 2 (the coach's hour)
+builds its screen:
 
-- `validateManifest` refuses a `scheduled` object with no `calendar` (the field that says when
-  each one is). It may keep a `queue` (the ones still to come); none is required.
-- Its screen is the calendar with its roll (U35), a pack's designed screen built from the shared
-  parts `WeekCalendar`, `WorkRow`, `WorkGroup` and `Tick` (`packages/ui`, blocks `ui-week-calendar`,
-  `ui-work-row`, `ui-tick`). Bookings' classes are the worked example (`bookings/timetable`,
-  `bookings/classList`). Where its plain list is still opened, it is drawn as a work object's is.
-- `bookings.class` and `bookings.appointment` are `scheduled`. A shift becomes one in Team's step.
+- The calendar with its roll (U35) is a pack's designed screen built from the shared parts
+  `WeekCalendar`, `WorkRow`, `WorkGroup`, `WorkSummary` and `Tick` (`packages/ui`, blocks
+  `ui-week-calendar`, `ui-work-row`, `ui-tick`). Bookings' classes are the worked example
+  (`bookings/timetable`, `bookings/classList`).
+- A queue's own screen (the Shop's orders to send, `shop/orders`) is built from `WorkRow`,
+  `RowAction`, `Thumbs` and `ItemSheet`. Where a slice's home lists a queue and one of its places
+  holds a screen of the queue's pack, "See all" and Today's "N more" open that screen.

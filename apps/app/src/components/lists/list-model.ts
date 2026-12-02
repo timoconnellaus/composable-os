@@ -1,6 +1,7 @@
 // What an object's list draws, from its role (stage 86 Part G, ADR 1080, U28): a `work` object's
 // queue, a `library` object's library (and a `sold` object's catalogue, once its editor is built),
-// a `log`'s read-only list, and the generic list for `setup` and for core objects. The queue's
+// a `scheduled` object's week calendar, a `log`'s read-only list, and the generic list for `setup`
+// and for core objects. The queue's
 // grouping and order, the library's filters and their counts, what a duplicate copies, which
 // objects use a record ("Used in") and which logs are made on it ("Add a guest"). All of it reads
 // the host's answer (`schema.objects`, `record.list`, `record.groups`); nothing here decides what
@@ -14,7 +15,7 @@ import { actOf, queueField } from "#/lib/slice-map";
 // Which part a list is.
 
 /** The part an object's list route draws. */
-export type ListPart = "queue" | "library" | "generic" | "log";
+export type ListPart = "queue" | "library" | "calendar" | "generic" | "log";
 
 /** What of the URL decides the part: a view type other than the table, or `table` asked for. */
 export interface PartSearch {
@@ -28,22 +29,22 @@ export interface PartSearch {
  * its queue when its waiting states can be read from a field (its states, or `queue.field`): a
  * deal, whose queue waits on stage types, keeps its board. A sold object is its catalogue (the
  * library) once its sell editor is built; until then (`SOLD_WAITING_FOR_EDITOR`), and for a
- * child edited inside its parent (`partOf`), today's screens. A board, a calendar or a gallery
- * the URL names (a saved view's), or the table asked for (`?table=1`), is the generic list.
+ * child edited inside its parent (`partOf`), today's screens. A scheduled object (a class, an
+ * appointment) opens on its week calendar, on today: the generic list's calendar, until its
+ * pack's own calendar with its roll is built. A board, a calendar or a gallery the URL names (a
+ * saved view's), or the table asked for (`?table=1`), is the generic list.
  */
 export function listPart(
-  info: Pick<ObjectInfo, "name" | "role" | "partOf" | "queue" | "states">,
+  info: Pick<ObjectInfo, "name" | "role" | "partOf" | "queue" | "states"> &
+    Partial<Pick<ObjectInfo, "layouts">>,
   search: PartSearch = {},
 ): ListPart {
   const role = info.role;
   if (role === "log") return "log";
   if (!role || role === "setup") return "generic";
   if (search.table || search.vt) return "generic";
-  // A scheduled object's own screen is its pack's calendar with its roll (U35); its list, where
-  // one is still opened, is the queue of the ones to come, else the generic list's calendar.
-  if (role === "work" || role === "scheduled") {
-    return info.queue && queueField(info) ? "queue" : "generic";
-  }
+  if (role === "scheduled") return info.layouts?.calendar ? "calendar" : "generic";
+  if (role === "work") return info.queue && queueField(info) ? "queue" : "generic";
   if (role === "library") return "library";
   // sold
   if (info.partOf || SOLD_WAITING_FOR_EDITOR.includes(info.name)) return "generic";

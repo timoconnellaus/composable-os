@@ -102,6 +102,8 @@ export interface ObjectDefinitionJson {
   role?: ObjectRole;
   /** The relation to the parent it is edited inside (spec 86 Part A). */
   partOf?: string;
+  /** The relation to the person who holds it (ADR 1080, amended 2026-12-02). */
+  heldBy?: string;
   /** What a `work` object's queue opens on (spec 86 Part G). */
   queue?: QueueSpec;
   /** The depths it is handled at (spec 86 Part F). */
@@ -1532,6 +1534,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       defaultSort: { field: object.definition.titleField, direction: "asc" },
       ...(object.definition.role ? { role: object.definition.role } : {}),
       ...(object.definition.partOf ? { partOf: object.definition.partOf } : {}),
+      ...(object.definition.heldBy ? { heldBy: object.definition.heldBy } : {}),
       ...(object.definition.queue ? { queue: object.definition.queue } : {}),
       ...(object.definition.act ? { act: object.definition.act } : {}),
       ...(object.definition.navigation ? { navigation: object.definition.navigation } : {}),

@@ -120,6 +120,9 @@ interface PaymentsSession {
   // …and the payouts, for the host's finance reports (stage 52 step 4, ADR 0793):
   listPayouts(input): Promise<PaymentsPayoutPage>;              // host only; observation, read only
   payoutLines(input): Promise<PaymentsPayoutLinePage>;          // host only; observation, read only
+  // …and the demo's pretend payments (fake provider on only, else they refuse):
+  payPretendCheckout(ref: string): Promise<{ paid: boolean }>;  // host only; as the fake page's Pay
+  stepPretendSubscription(ref: string, step): Promise<{ ok: boolean }>; // host only; renew, fail, retry_fail, recover, give_up
 }
 ```
 
@@ -319,6 +322,11 @@ On only when `PAYMENTS_FAKE_PROVIDER` is `"true"`, and off localhost only with i
   by hand with no lines), `makePayouts`, `failPayout` (the next payout carries its money as a
   `payout_reversal` line naming it), `configurePayoutReads` (`unavailable`, `error`, `revoked`, a
   cursor that does not move, the page size, the development schedule off) and `payoutState`.
+- The demo gym pays its checkouts through `payPretendCheckout` (the page's Pay, by the same
+  `payFakeCheckout`, with a country when the provider asks for an address) and fails a
+  subscription's charge through `stepPretendSubscription`. Both are host only and exist only when
+  the session's provider is the fake one with the fake provider on: on a real provider's session
+  they refuse, so nothing is paid outside a provider's own page.
 - Fake deliveries are `{ id, type: "payment.succeeded" | "refund.succeeded" | "reader.action_failed"
   | "subscription.event", created, data }`, where `data` holds the event's fields.
 

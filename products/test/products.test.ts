@@ -410,7 +410,7 @@ describe("the check refuses, of slices (stage 86 Part B, ADR 1080)", () => {
     ]);
   });
 
-  it("a slice of more than five places besides its home and settings (U29)", () => {
+  it("a role that sees more than five places of a slice, besides its home and settings (U29, per role)", () => {
     const p = copy(gym);
     p.menu.places.push({
       key: "today2",
@@ -420,10 +420,25 @@ describe("the check refuses, of slices (stage 86 Part B, ADR 1080)", () => {
     });
     // The gym leaves the class list to its timetable screen; held here, it is no longer left.
     p.menu.leaves = p.menu.leaves?.filter((l) => l !== "bookings.class");
+    // The slice may hold more than five: the cap is what one person sees (amended 2026-12-02).
+    // Gym holds a coach's own place besides the owner's four, and now a sixth.
     sliceOf(p, "gym").places.push("today2");
-    expect(messages(p)).toEqual([
-      "slices.gym: a slice holds at most 5 places besides its home and its settings (U29); this holds 6",
-    ]);
+    expect(sliceOf(p, "gym").places).toHaveLength(6);
+    const slicesOf = (role: string) => p.menu.menus[role]?.slices as Record<string, string[]>;
+    slicesOf("admin").gym?.push("today2");
+    slicesOf("coach").gym?.push("today2");
+    expect(messages(p)).toEqual([]);
+    // Six for one role is refused, saying where the rest goes. (The owner's menu is the
+    // admin's, the member's and the viewer's.)
+    const over =
+      "this role sees 6 places of gym: one person's menu of a slice holds at most 5 besides its home and its settings (U29). Put the rest in the slice's settings, or leave them out of this role's menu";
+    slicesOf("admin").gym = [...sliceOf(p, "gym").places];
+    const owners = ["admin", "member", "viewer"];
+    expect(messages(p)).toEqual(owners.map((role) => `menus.${role}.gym: ${over}`));
+    // A role named with whole slices sees every place of each.
+    slicesOf("admin").gym = ["classes", "members"];
+    p.menu.menus.coach = { slices: ["gym"], across: [] };
+    expect(messages(p)).toEqual([`menus.coach.gym: ${over}`]);
   });
 
   it("a home naming a Today item no pack declares, or a queue that is not work", () => {
@@ -436,7 +451,7 @@ describe("the check refuses, of slices (stage 86 Part B, ADR 1080)", () => {
     expect(messages(p, more)).toEqual([
       'slices.shop.home: pack shop declares no Today item "soldThisWeek"',
       'slices.shop.home: the host has no Today item "host.weather"',
-      "slices.shop.home: its queue shop.delivery is a setup object, not a work object",
+      "slices.shop.home: its queue shop.delivery is a setup object: a home's queue is a work object's, or a held object's with a queue",
       // Orders is the Shop's own screen (stage 86 step 2), so the home's queue was the one way
       // in to the shipments list: with another queue named, nothing holds it.
       "packs.shop: list shop.shipment has a place and the product neither holds nor leaves it",
@@ -444,6 +459,16 @@ describe("the check refuses, of slices (stage 86 Part B, ADR 1080)", () => {
     // A work queue passes.
     sliceOf(p, "shop").home = { numbers: ["shop.toSend"], queue: "shop.shipment" };
     expect(messages(p, declared({ "shop.shipment": "work" }, { shop: ["toSend"] }))).toEqual([]);
+    // So does the queue of a thing a person holds (the memberships in trouble); a log without
+    // one does not.
+    const held = copy(gym);
+    sliceOf(held, "memberships").home = { queue: "memberships.membership" };
+    expect(messages(held)).toEqual([]);
+    sliceOf(held, "memberships").home = { queue: "memberships.pass" };
+    held.menu.leaves = held.menu.leaves?.filter((ref) => ref !== "memberships.pass");
+    expect(messages(held)).toEqual([
+      "slices.memberships.home: its queue memberships.pass is a log object: a home's queue is a work object's, or a held object's with a queue",
+    ]);
   });
 
   it("a log in a tab or in settings, a set-up list in a tab or across the business (U31)", () => {

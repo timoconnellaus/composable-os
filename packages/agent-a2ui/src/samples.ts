@@ -533,30 +533,6 @@ export const SAMPLES: Record<ComponentType, A2uiNode> = {
     line: "Loop in Sam before quoting",
     actions: [operation("Confirm", "settings.update")],
   },
-  pluginInstall: {
-    type: "pluginInstall",
-    name: "Pipeline hygiene",
-    publisher: "Composable OS",
-    adds: [
-      { kind: "Skill", label: "Stale deal review" },
-      { kind: "Routine", label: "Monday pipeline check" },
-    ],
-    scopes: ["Read deals", "Create tasks"],
-    needs: ["Deals"],
-    actions: [operation("Install", "settings.update")],
-  },
-  pluginUpdate: {
-    type: "pluginUpdate",
-    name: "Pipeline hygiene",
-    upstream: ["Adds a renewals check"],
-    yours: ["Changed the threshold to 21 days"],
-    merged: [
-      { kind: "same", text: "threshold:" },
-      { kind: "remove", text: "  days: 14" },
-      { kind: "add", text: "  days: 21" },
-    ],
-    actions: [operation("Apply", "settings.update")],
-  },
   connectionNeeded: {
     type: "connectionNeeded",
     service: "Gmail",

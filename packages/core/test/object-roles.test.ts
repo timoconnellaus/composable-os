@@ -11,7 +11,8 @@ import { objectInfo } from "../src/operations/record.ts";
 import { releasePackExtensions } from "./release-packs.ts";
 
 /**
- * Each object: its role ("<role>" or "<role>, partOf <relation>"), and "<button words> | <fields
+ * Each object: its role ("<role>", "<role>, partOf <relation>", or "<role>, heldBy <relation>"
+ * for a thing a person holds), and "<button words> | <fields
  * asked>" (with "on <relation>:" before the fields of a form opened from a record), or no New
  * button and how its records are made.
  */
@@ -88,9 +89,9 @@ const OBJECTS: Record<string, [string, string | { none: string }]> = {
   "knowledge.procedure": ["library", "New procedure | title, section"],
   "knowledge.section": ["setup", "New section | name"],
   "leads.lead": ["work", "New lead | name, person, organisation, source, owner, notes"],
-  "memberships.membership": ["log", { none: "made by buying a plan" }],
+  "memberships.membership": ["log, heldBy person", { none: "made by buying a plan" }],
   "memberships.pass": [
-    "log",
+    "log, heldBy person",
     { none: "made by buying a pass type, or Give a pass on a person's holdings" },
   ],
   "memberships.passtype": ["sold", "New pass type | title, price, uses, validDays"],
@@ -124,7 +125,9 @@ function actual(): Record<string, [string, string | null]> {
     for (const [name, object] of Object.entries(manifest.objects)) {
       const role = object.partOf
         ? `${objectRole(object)}, partOf ${object.partOf}`
-        : objectRole(object);
+        : object.heldBy
+          ? `${objectRole(object)}, heldBy ${object.heldBy}`
+          : objectRole(object);
       const form = object.byHand;
       found[`${manifest.id}.${name}`] = [
         object.role ? role : "(none)",
@@ -156,9 +159,13 @@ describe("object roles and making a record by hand (ADRs 1080 and 1050)", () => 
     }
     // Spec 86's table (51 objects) plus Jobs' ten: a job, a visit and a variation are work, a
     // site is a library, its pipelines, stages, visit types and rates are set-up, and a crew
-    // place and a job line are logs. A class and an appointment are scheduled (ADR 1080 as
-    // amended 2026-12-02).
+    // place and a job line are logs. Classes and appointments are scheduled (amended
+    // 2026-12-02); a membership and a pass are logs a person holds.
     expect(counts).toEqual({ sold: 9, scheduled: 2, work: 9, library: 9, setup: 19, log: 13 });
+    const held = Object.entries(OBJECTS)
+      .filter(([, [role]]) => role.includes("heldBy"))
+      .map(([name]) => name);
+    expect(held).toEqual(["memberships.membership", "memberships.pass"]);
   });
 
   it("gives no log a place or a New button it is not opened from", () => {

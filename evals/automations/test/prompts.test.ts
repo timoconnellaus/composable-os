@@ -16,13 +16,13 @@ describe("cases", () => {
     );
   });
 
-  it("asks for an id and a proposal", () => {
+  it("asks for an id and the draft", () => {
     const c = cases[0];
     if (!c) throw new Error("no cases");
     const id = extensionIdFor(c, "Varodin");
     expect(id).toBe(`${c.idBase}varodin`);
-    expect(promptText(c, id)).toContain(`extension whose id is \`${id}\``);
-    expect(promptText(c, id)).toMatch(/propose it/);
+    expect(promptText(c, id)).toContain(`extension of our own whose id is \`${id}\``);
+    expect(promptText(c, id)).toMatch(/put it in the draft/);
   });
 
   it("has keyword groups the case's own intent satisfies", () => {

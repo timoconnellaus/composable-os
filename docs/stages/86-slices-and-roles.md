@@ -228,7 +228,21 @@ ADR 1080 is the record. In short:
    per product. Model-facing descriptions stay in English in the code. A check fails on inline
    text. Screens move to files as each slice is rebuilt.
 9. Set-up lists move into their slice's settings.
-10. The Shop is rebuilt first. Events follows.
+10. The Shop is rebuilt first. Events follows. (Changed 2026-12-02: see below.)
+
+**Amended by the owner, 2026-12-02 (the second review; ADR 1080 and 1081 amendments):**
+- A sixth role, `scheduled` (classes, appointments, shifts, an event on its day): a week calendar
+  and a roll. Classes and appointments are `scheduled`, not `work`. Held memberships and passes
+  live on the person, with a queue on Today for the ones in trouble.
+- The menu cap is five items per role, with overflow saying where it goes.
+- No mockups: each pattern (U35) is built as components with one worked screen and agreed in the
+  owner's `kim review` of the running screen; screens applying an agreed pattern go straight to
+  build and `kim review`.
+- Two more tailoring tests (U34.8, U34.9), and settings as sentences (U36).
+- "Remove" is a verdict: Bookings, Tickets, Passes, Memberships, Students, Who has what, Recent
+  activity and their record pages are deleted, not redesigned.
+- **The coach's hour is rebuilt first** (step 2 below), with "orders to send" proving the queue.
+- Screen-building sessions run on the Fable model (the owner, for quality).
 
 ## The design
 
@@ -237,7 +251,7 @@ ADR 1080 is the record. In short:
 **The declaration.** `ObjectSpec` gains:
 
 ```ts
-role: "sold" | "work" | "library" | "setup" | "log";
+role: "sold" | "scheduled" | "work" | "library" | "setup" | "log";
 partOf?: string;   // a required relation field: a child edited only inside that parent
 queue?: { waiting: readonly string[]; order?: { field: string; direction?: "asc" | "desc" } };
 act?: ActSpec;     // Part F: which depths this object is handled at, and what each holds
@@ -818,7 +832,8 @@ Block CQ: migrations 1710 to 1729, ADRs 1080 to 1089. Blocks CO and CP are claim
 batch (#609 and #616), so this takes the next.
 
 - ADR **1080** is written (the owner's decisions).
-- ADR **1081**, message files and the glossary as built (format, keys, formatter, how a block
+- ADR **1081** is written (tailored screens, with U33 and U34).
+- ADR **1083**, message files and the glossary as built (format, keys, formatter, how a block
   carries them), and ADR **1082**, the `act` depths and the queue and library parts as built,
   both with step 1.
 - **No migration is expected.** Roles, slices and messages are code. `archivedAt` and
@@ -830,8 +845,8 @@ batch (#609 and #616), so this takes the next.
 | # | Step | Session's port | Where |
 | --- | --- | --- | --- |
 | 1 | The foundations: roles, slices and the frame, Today and search, the parts, the queue and library, words and the lint | 5173 | sdk, core, ui, `blocks/ui-*`, app, products, scripts, every pack's manifest |
-| 2 | The Shop, end to end (the pilot) | 5174 | Shop |
-| 3 | Gym | 5175 | Bookings, Programs (and Equipment, by question 1) |
+| 2 | The coach's hour (Today, the class list and its roll, booking someone in) plus Shop "orders to send" proving the queue; built as components and reviewed running | 5176 | Bookings, app, Shop (queue only) |
+| 3 | The rest of Gym, then the rest of the Shop | 5175 | Bookings, Programs, Equipment, Shop |
 | 4 | Events | 5176 | Ticketing |
 | 5 | Online | 5177 | Courses |
 | 6 | Memberships | 5178 | Memberships |
@@ -853,10 +868,10 @@ What ADR 1080 left open, decided here:
   people, discount codes). It is a mark, not a sixth role.
 - **A log made by hand** is made only from where it shows (`byHand.on`): "Add a guest", "Give a
   pass", "Give a course".
-- **Classes and appointments are `work`**: the timetable opens on today. **Weekly classes are
+- **Classes and appointments are `scheduled`** (amended 2026-12-02): the timetable is a week calendar opening on today. **Weekly classes are
   `setup`**, in Gym settings, linked from the timetable.
 - **A discount is a `library`** and its codes a log of it. Offers sits under Payments.
-- **A slice's menu holds five places at most, besides its home and its settings link.** The
+- **A slice's menu holds five places at most per role (amended 2026-12-02), besides its home and its settings link.** The
   mockup's Shop menu is that shape. Gym is then Home, Classes, Members, Programs and Inbox, with
   Gym settings.
 - **The coach's To read** becomes an item on their Today, so their one slice has five places.

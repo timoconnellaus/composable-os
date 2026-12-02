@@ -51,6 +51,7 @@ import {
 } from "./automations/outbox.ts";
 import { createTestSimulation, type TestSimulation } from "./automations/simulate.ts";
 import type { AutomationHost, EventSink } from "./automations/types.ts";
+import type { BuildPreview } from "./build/copy.ts";
 import { checkCarriedClock } from "./carried-clock.ts";
 import { clientState, inDatabaseScope } from "./client-scope.ts";
 import { contentGenerationWrites } from "./content/cache.ts";
@@ -301,6 +302,11 @@ export interface InvocationContext {
   events?: EventSink;
   /** cos-runner's automation host (automation.test, run, retry, replay, cancel). */
   automationHost?: AutomationHost;
+  /**
+   * The builder's preview copy (stage 87 step 2, ADR 1091): the host's, for the build.*
+   * operations. Absent: the draft is checked by its dry run alone. Nested invocations inherit it.
+   */
+  buildPreview?: BuildPreview;
   /** The assistant threads (cos-app): thread.* operations and erase reach them (ADR 0340). */
   assistantThreads?: AssistantThreadStore;
   /** Speech providers (ADR 0349). Absent: voice is off. */
@@ -1010,6 +1016,17 @@ async function invokeOnce<O extends AnyOperation>(
       op.reviewWhen !== undefined &&
       (await op.reviewWhen(input, ctx.db.query)));
   if (forced && decision === "auto" && !ctx.approval) decision = "review";
+  // The builder (stage 87, ADR 1090): Publish is the review, so a change on the draft (its dry
+  // run) and its replay on live by the person publishing are never queued. The deploy floor and a
+  // deny still apply, and an AI's live call (no dry run) is judged as usual.
+  if (
+    decision === "review" &&
+    ctx.origin.surface === "build" &&
+    gate.floorDecision !== "review" &&
+    (ctx.actor === "human" || ctx.simulate)
+  ) {
+    decision = "auto";
+  }
   // Applied by the adjudicator, asked again: what a person approves may have joined the action
   // since it was queued (a family link on a merge, ADR 0540). Then it is a person's to apply.
   if (
@@ -1033,7 +1050,14 @@ async function invokeOnce<O extends AnyOperation>(
   // A write that refers to a record still pending creation can only be queued after it.
   const provisionalRefs = op.risk === "read" ? [] : findProvisionalIds(rawInput);
   // (Test mode reports what the gate decides: its provisional ids stand for real ones.)
-  if (decision === "auto" && provisionalRefs.length && !ctx.approval && !ctx.simulate) {
+  // (The builder's draft names its dry run's provisional ids, carried to live ones at Publish.)
+  if (
+    decision === "auto" &&
+    provisionalRefs.length &&
+    !ctx.approval &&
+    !ctx.simulate &&
+    ctx.origin.surface !== "build"
+  ) {
     decision = "review";
   }
 
@@ -1213,6 +1237,7 @@ async function invokeOnce<O extends AnyOperation>(
     ...(ctx.aiEnv ? { aiEnv: ctx.aiEnv } : {}),
     ...(ctx.events && !ctx.simulate ? { events: ctx.events } : {}),
     ...(ctx.automationHost ? { automationHost: ctx.automationHost } : {}),
+    ...(ctx.buildPreview ? { buildPreview: ctx.buildPreview } : {}),
     ...(ctx.assistantThreads ? { assistantThreads: ctx.assistantThreads } : {}),
     ...(ctx.voice ? { voice: ctx.voice } : {}),
     ...(ctx.agentJobs ? { agentJobs: ctx.agentJobs } : {}),
@@ -1232,7 +1257,9 @@ async function invokeOnce<O extends AnyOperation>(
           preChecked = true;
           await assertAppliesWhole();
         }
-        return invokeNested(name, nestedInput, nested);
+        // A handler may ask for a nested call to be simulated (the builder's dry run of its
+        // draft, ADR 1090): it can only make the call do less. A simulated call stays simulated.
+        return invokeNested(name, nestedInput, nested, ctx.simulate ?? nested.simulate);
       },
     },
   };
@@ -1321,6 +1348,7 @@ async function invokeOnce<O extends AnyOperation>(
       ...(ctx.embedViaEvents ? { embedViaEvents: true } : {}),
       ...(ctx.events ? { events: ctx.events } : {}),
       ...(ctx.automationHost ? { automationHost: ctx.automationHost } : {}),
+      ...(ctx.buildPreview ? { buildPreview: ctx.buildPreview } : {}),
       ...(ctx.assistantThreads ? { assistantThreads: ctx.assistantThreads } : {}),
       ...(ctx.voice ? { voice: ctx.voice } : {}),
       ...(ctx.agentJobs ? { agentJobs: ctx.agentJobs } : {}),

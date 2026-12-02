@@ -53,5 +53,12 @@ Its limits, each enforced and tested:
 - What arrives from outside in real time (a payment provider's events) is not carried: a
   membership a provider confirms starts the day it is confirmed. The demo's paid parts are a
   follow-up (they need a pretend provider's checkout completed by the host).
+- Amended 2026-12-02: the paid parts are made. With no payments connected, the demo connects the
+  payments gatekeeper's pretend provider itself (and sets the order currency and return site only
+  where unset), and pays its checkouts through the gatekeeper's own pretend Pay, never outside it;
+  with a real provider connected (a test mode included) they are skipped and the result says so.
+  They happen on the day loaded, as above. Clear ends the subscriptions it started, disconnects
+  the connection it made once their endings have arrived, and unsets the return site it set; paid
+  orders, the currency they are in and events with sold tickets stay, and Clear says so.
 - A new reader of the audit log sees two times on a demo's rows: the day it happened and the day
   it was written.

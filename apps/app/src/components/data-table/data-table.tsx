@@ -34,6 +34,7 @@ import {
 } from "react";
 import { toast } from "sonner";
 import { useHotkey } from "#/lib/hotkeys";
+import { pointAt } from "#/lib/point";
 import { errorMessage } from "#/lib/query";
 import { recallScroll, useScrollKey, useScrollMemory } from "#/lib/scroll-memory";
 import {
@@ -378,7 +379,11 @@ export function DataTable<Row extends { id: string }>({
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col" data-testid="data-table-region">
+    <div
+      className="flex min-h-0 flex-1 flex-col"
+      data-testid="data-table-region"
+      {...pointAt({ kind: "list", object: object.name, label: `${label} table` })}
+    >
       {selectable && selectedCount > 0 && (
         <div
           className="flex shrink-0 flex-wrap items-center gap-2 border-b bg-muted/60 px-4 py-2 text-sm sm:px-6"
@@ -550,6 +555,7 @@ export function DataTable<Row extends { id: string }>({
                   <DataTableRow<Row>
                     key={item.key}
                     row={row}
+                    object={object.name}
                     index={item.index}
                     offset={item.start - HEADER_HEIGHT}
                     gridTemplateColumns={gridTemplateColumns}
@@ -621,6 +627,8 @@ export function DataTable<Row extends { id: string }>({
 
 interface DataTableRowProps<Row extends { id: string }> {
   row: Row;
+  /** The row's object, for pointing at it in Build's preview. */
+  object: string;
   index: number;
   /** Where the row sits in the body, in px (it is absolutely positioned). */
   offset: number;
@@ -645,6 +653,7 @@ interface DataTableRowProps<Row extends { id: string }> {
  */
 function DataTableRowImpl<Row extends { id: string }>({
   row,
+  object,
   index,
   offset,
   gridTemplateColumns,
@@ -672,6 +681,7 @@ function DataTableRowImpl<Row extends { id: string }>({
       style={{ gridTemplateColumns, transform: `translateY(${offset}px)` }}
       onClick={() => onActivate(index)}
       onDoubleClick={() => onOpen?.(row)}
+      {...pointAt({ kind: "record", object, record: row.id })}
     >
       {selectable && (
         <td className={cn("left-0 flex min-h-10 items-center pl-4", STICKY_CELL)}>

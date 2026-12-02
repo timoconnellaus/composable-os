@@ -272,6 +272,7 @@ function PersonRecord({
     <>
       <RecordLayout
         back={{ to: "/people", label: "People" }}
+        record={{ object: "person", id: person.id }}
         badge={<PendingChangesBadge object="person" id={person.id} />}
         title={person.displayName}
         subtitle={subtitle || person.emails.find((e) => e.primary)?.email}

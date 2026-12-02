@@ -16,6 +16,7 @@ export * from "./install.ts";
 export * from "./manifest.ts";
 export * from "./operator.ts";
 export * from "./preflight.ts";
+export * from "./provision.ts";
 export * from "./semver.ts";
 export * from "./source.ts";
 export * from "./update.ts";

@@ -86,14 +86,25 @@ function packOf(item: PlaceItem): string | null {
   return null;
 }
 
-/** At most this many places in a slice, besides its home and its settings link (U29). */
-export const MAX_SLICE_PLACES = 5;
+/**
+ * At most this many places of a slice in one person's menu, besides its home and its settings
+ * link (U29; per role since the amendment of 2026-12-02: what one person sees, not what the
+ * slice holds). The sidebar puts anything over under "More" (an addition's places, a pack role
+ * with no menu of its own).
+ */
+export const MAX_MENU_PLACES = 5;
 
 /** The role of the object a list names, or undefined (unknown, or a pack written before roles). */
 function roleOfList(ref: string, catalog: Catalog): string | undefined {
   const parts = splitList(ref);
   if (!parts) return undefined;
   return catalog.packs[parts[0]]?.objects[parts[1]]?.role;
+}
+
+/** Whether a list names a thing a person holds that has a queue for the ones in trouble. */
+function heldQueue(ref: string, catalog: Catalog): boolean {
+  const parts = splitList(ref);
+  return Boolean(parts && catalog.packs[parts[0]]?.objects[parts[1]]?.held);
 }
 
 /** Why a slice home's number is not a Today item a carried pack or the host declares, or null. */
@@ -201,12 +212,6 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
     }
     if (!ICON_RE.test(slice.icon)) issue(at, `"${slice.icon}" is not a lucide icon name`);
     if (slice.places.length === 0) issue(at, "a slice has at least one place");
-    if (slice.places.length > MAX_SLICE_PLACES) {
-      issue(
-        at,
-        `a slice holds at most ${MAX_SLICE_PLACES} places besides its home and its settings (U29); this holds ${slice.places.length}`,
-      );
-    }
     for (const key of slice.places) place(key, at, `slice ${slice.key}`);
     const home = slice.home;
     for (const number of home?.numbers ?? []) {
@@ -220,9 +225,14 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
       if (why) issue(`${at}.home`, why);
       else {
         unlisted(home.queue.split(".")[0] ?? null, `${at}.home`);
+        // A work object's queue, or the ones in trouble of a thing a person holds (a
+        // membership whose payment failed: ADR 1080, amended 2026-12-02).
         const role = roleOfList(home.queue, catalog);
-        if (role !== undefined && role !== "work") {
-          issue(`${at}.home`, `its queue ${home.queue} is a ${role} object, not a work object`);
+        if (role !== undefined && role !== "work" && !heldQueue(home.queue, catalog)) {
+          issue(
+            `${at}.home`,
+            `its queue ${home.queue} is a ${role} object: a home's queue is a work object's, or a held object's with a queue`,
+          );
         }
       }
     }
@@ -299,6 +309,21 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
         if (!slice) continue;
         if (keys.length === 0) issue(`${at}.${key}`, "a role sees at least one place of a slice");
         inOrder(`${at}.${key}`, keys, slice.places, `place of ${key}`);
+      }
+    }
+    // The cap is what one person sees (U29, per role): a slice may hold more than five places
+    // when no role sees more than five of them.
+    for (const key of slices) {
+      const slice = menu.slices.find((x) => x.key === key);
+      if (!slice) continue;
+      const sees = Array.isArray(roleMenu.slices)
+        ? slice.places.length
+        : new Set(roleMenu.slices[key] ?? []).size;
+      if (sees > MAX_MENU_PLACES) {
+        issue(
+          `${at}.${key}`,
+          `this role sees ${sees} places of ${key}: one person's menu of a slice holds at most ${MAX_MENU_PLACES} besides its home and its settings (U29). Put the rest in the slice's settings, or leave them out of this role's menu`,
+        );
       }
     }
     inOrder(`${at}.across`, roleMenu.across, menu.across, "place across");

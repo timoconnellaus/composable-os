@@ -10,18 +10,25 @@ used).
   both standards.
 - **An object's role decides its kinds** (U28, ADR 1080):
   - a sold object gets a library (its catalogue) and an editor that meets E6 in full;
+  - a scheduled object gets a calendar with its roll (a day's-work screen);
   - a work object gets a day's-work screen;
   - a library object gets a library and an editor;
   - a set-up object gets a set-up page;
-  - a log gets no screen of its own and shows on its parent's record page.
+  - a log gets no screen of its own and shows on its parent's record page;
+  - a thing a person holds shows on the person, with a queue for the ones in trouble.
 - **A PR that adds or changes a screen names its kind** and meets every line of that kind's
   standard, or says which line it leaves out and why, and the owner agrees. A line marked "where it
   applies" is left out without asking when it plainly does not apply, and the PR says so.
 - **A finding about a screen cites the line it misses** ("misses L2"), as a finding against a UI
   rule cites the rule.
-- **Every screen is built from the shared parts.** No screen hand-writes an element or a pattern a
-  shared part holds (a select, a labelled field, an error line, an empty state); when the part is
-  missing, adding it to the shared set is part of the work. Money, dates and clock times come from
+- **Primitives are shared; patterns are chosen; generic screens are a deliberate choice** (ADR
+  1081). No screen hand-writes a primitive a shared part holds (a select, a labelled field, an
+  error line, a button, a sheet); when the part is missing, adding it to the shared set is part of
+  the work. Patterns (a queue row, a catalogue card, a calendar) are reused where they fit, chosen
+  in the screen's mockup, and a part made for one screen is fine. A generic screen made from an
+  object's fields is used only for set-up lists, and only where the mockup chose it.
+- **Every screen passes the tailoring tests (U34)** and is built from a mockup the owner agreed
+  (U33). Money, dates and clock times come from
   the display helpers (`packages/sdk/src/display.ts`), never a formatter of the screen's own:
   `pnpm lint` refuses one (`scripts/check-display.mjs`).
 - **Before a place is built or rebuilt,** its screens get a short "what good looks like", written

@@ -16,6 +16,7 @@ import { CalendarDaysIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-reac
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { localDay } from "#/lib/format";
+import { pointAt } from "#/lib/point";
 import { errorMessage } from "#/lib/query";
 import type { ObjectInfo } from "#/lib/schema";
 import {
@@ -150,7 +151,15 @@ export function CalendarView({
     );
 
   return (
-    <div className="grid gap-3 px-4 pt-3 pb-6 sm:px-6" data-testid="calendar">
+    <div
+      className="grid gap-3 px-4 pt-3 pb-6 sm:px-6"
+      data-testid="calendar"
+      {...pointAt({
+        kind: "list",
+        object: info.name,
+        label: `${info.plural ?? info.label} calendar`,
+      })}
+    >
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex items-center">
           <Button variant="ghost" size="icon" aria-label="Previous" onClick={() => step(-1)}>

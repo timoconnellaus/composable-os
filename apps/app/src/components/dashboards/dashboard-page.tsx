@@ -26,6 +26,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { PageLayout } from "#/components/layout/page-layout";
 import { callOp } from "#/lib/operations";
+import { pointAt } from "#/lib/point";
 import { errorMessage, invalidateOps } from "#/lib/query";
 import {
   DashboardFilters,
@@ -177,7 +178,11 @@ export function DashboardPage({
       }
       scrollId="dashboard"
     >
-      <div className="pb-6" data-testid="dashboard">
+      <div
+        className="pb-6"
+        data-testid="dashboard"
+        {...pointAt({ kind: "dashboard", dashboard: dashboard.id, label: dashboard.title })}
+      >
         <DashboardGrid
           dashboard={{ ...dashboard, widgets }}
           values={values}

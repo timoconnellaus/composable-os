@@ -1,8 +1,9 @@
-// Writing extensions over MCP for the stage 3b specs: an MCP client connected with the admin scope
-// writes a "Projects" extension into the workspace, checks it and proposes it for approval.
+// Runtime extensions for the specs that need one: an admin installs it through the HTTP surface
+// (`extension.install` with files, actor human). Extension authoring is not exposed over MCP or to
+// the Assistant (stage 87 step 10, ADR 1090): the builder writes a business's extensions.
 import { expect, type Page } from "@playwright/test";
 import { unique } from "./helpers.ts";
-import { type ConnectedApp, call, connectApp } from "./mcp.ts";
+import { type ConnectedApp, connectApp } from "./mcp.ts";
 
 /** A fresh extension id (lowercase letters and digits). */
 export function extensionId(prefix = "prj"): string {
@@ -19,7 +20,7 @@ export function extensionId(prefix = "prj"): string {
 export function projectsSource(id: string, version = "1.0.0", extraField = ""): string {
   return `import { defineExtension } from "@composable-os/sdk";
 
-// Projects for organisations, written over MCP by the stage 3b end-to-end spec.
+// Projects for organisations, installed by the stage 3 end-to-end spec.
 export default defineExtension({
   id: "${id}",
   version: "${version}",
@@ -61,33 +62,28 @@ export default defineExtension({
 `;
 }
 
-export interface Proposal {
-  actionId: string;
-  changeSetId: string;
+export interface Installed {
+  version: string;
   commit: string;
 }
 
-/** Writes `files`, checks the working copy (must pass) and proposes it. */
-export async function writeCheckPropose(
-  app: ConnectedApp,
+/** Installs `files` as runtime extension `id`, as the signed-in admin (the check must pass). */
+export async function installExtension(
+  page: Page,
   id: string,
   files: Record<string, string>,
   message: string,
-): Promise<Proposal> {
-  await call(app.client, "extension_write", { id, files, reason: message });
-  const check = await call(app.client, "extension_check", { id });
-  expect(check.issues).toEqual([]);
-  expect(check.ok).toBe(true);
-  const proposed = await call(app.client, "extension_propose", { id, message, reason: message });
-  expect(proposed.status, JSON.stringify(proposed)).toBe("pending_approval");
-  return {
-    actionId: String(proposed.actionId),
-    changeSetId: String(proposed.changeSetId),
-    commit: String(proposed.commit),
-  };
+): Promise<Installed> {
+  const response = await page.request.post("/api/v1/op/extension.install", {
+    data: { id, files, message },
+    headers: { "idempotency-key": crypto.randomUUID() },
+  });
+  const body = (await response.json()) as { data?: Installed; error?: unknown };
+  expect(response.status(), JSON.stringify(body).slice(0, 500)).toBe(200);
+  return body.data as Installed;
 }
 
-/** An MCP client with the admin scope (authoring needs extensions:manage). */
+/** An MCP client with the admin scope. */
 export function connectAdminApp(page: Page, baseURL: string): Promise<ConnectedApp> {
   return connectApp(page, baseURL, `E2E agent ${unique()}`, ["read", "write", "admin"]);
 }

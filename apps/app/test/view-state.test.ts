@@ -108,4 +108,24 @@ describe("view state in the URL", () => {
     ).toEqual({ vt: "board", layout: { groupBy: "status" } });
     expect(parseViewSearch(personObject, { vt: "spreadsheet" })).toEqual({});
   });
+
+  it("opens on the view type its defaults name, and asks for the table by name", () => {
+    // A scheduled object's list opens on its week calendar (ADR 1080, amended 2026-12-02).
+    const week = { dateField: "createdAt", mode: "week" as const };
+    const byWeek = { ...defaults, type: "calendar" as const, layout: week };
+    const opened = searchToViewState(personObject, {}, byWeek);
+    expect(opened).toMatchObject({ type: "calendar", layout: week });
+    // Nothing differs from the defaults, so the URL stays bare.
+    expect(viewStateToSearch(opened, byWeek)).toEqual({});
+    // The table is named, and comes back as the table with no layout.
+    const table = { ...opened, type: "table" as const, layout: {} };
+    expect(viewStateToSearch(table, byWeek)).toEqual({ vt: "table" });
+    expect(searchToViewState(personObject, { vt: "table" }, byWeek)).toMatchObject({
+      type: "table",
+      layout: {},
+    });
+    // The month of the same calendar is a changed layout.
+    const month = { ...opened, layout: { ...week, mode: "month" as const } };
+    expect(viewStateToSearch(month, byWeek)).toEqual({ layout: month.layout });
+  });
 });

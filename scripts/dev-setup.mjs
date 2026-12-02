@@ -64,6 +64,22 @@ for (const app of ["apps/app", "apps/runner"]) {
   }
 }
 
+// Stage 87 step 2: the builder's preview locally, on http://preview.localhost:<port> (the draft's
+// copy, DRAFT_DB, has a hostname of its own as the desk does). Added once to a .dev.vars that lacks it.
+{
+  const target = join(root, "apps/app/.dev.vars");
+  if (existsSync(target)) {
+    const vars = readFileSync(target, "utf8");
+    if (!/^COS_PREVIEW_ORIGIN=./m.test(vars)) {
+      writeFileSync(
+        target,
+        `${vars.replace(/^COS_PREVIEW_ORIGIN=.*$/m, "").trimEnd()}\nCOS_PREVIEW_ORIGIN=http://preview.localhost\n`,
+      );
+      console.log("added the builder's preview origin to apps/app/.dev.vars");
+    }
+  }
+}
+
 // In a git worktree, copy provider keys (AI_KEY_*) from the main checkout's apps/app/.dev.vars
 // when this worktree's file lacks them, so keys set once (for example voice: AssemblyAI,
 // ElevenLabs) work in every worktree. Values are never printed.

@@ -5,7 +5,8 @@
 // who sees one slice (a coach, the CRM) has no links across the top: their sidebar is that slice's
 // menu with Today first. A place opens its first tab; its other tabs are the strip over the page
 // (place-tabs.tsx). Each entry is a job (U1), nothing appears twice (U2), each role sees its own
-// (U3), and the machinery is in no entry (U14).
+// (U3), and the machinery is in no entry (U14). A person sees five places of a slice at most (U29,
+// per role); anything over is under "More", which opens in place.
 //
 // On phone widths the sidebar is a drawer; following a link closes it, and each entry is a 44px
 // target (U10). Navigation, not a screen kind; its words are the app's message file's (U32).
@@ -20,15 +21,26 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarSeparator,
   useSidebar,
 } from "@composable-os/ui/components/sidebar";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { cn } from "@composable-os/ui/lib/utils";
-import { HouseIcon, type LucideIcon, SettingsIcon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  EllipsisIcon,
+  HouseIcon,
+  type LucideIcon,
+  SettingsIcon,
+} from "lucide-react";
+import { useState } from "react";
 import { useMessages } from "#/lib/messages";
 import { type Place, placeIcon, useMyPlaces } from "#/lib/places";
-import type { MySlice, SliceMenu, SliceWhere } from "#/lib/slice-map";
+import { pointAt } from "#/lib/point";
+import { type MySlice, menuPlaces, type SliceMenu, type SliceWhere } from "#/lib/slice-map";
 import { useSliceWhere } from "#/lib/slices";
 import { usePendingCount } from "./approvals/hooks.ts";
 import { useDuplicateCount } from "./duplicates/hooks.ts";
@@ -50,12 +62,68 @@ interface Entry {
   active: boolean;
   testId: string;
   badge?: Badge | undefined;
+  /** The place's key when the entry is a place: what Build's preview points at (stage 87). */
+  place?: string | undefined;
+  /** "More": the slice's places over the five a menu lists (U29), opened in place. */
+  more?: Entry[] | undefined;
+}
+
+/** "More": the places over the cap, shown under it when opened (open when one is the page). */
+function MoreEntries({ entry }: { entry: Entry & { more: Entry[] } }) {
+  const { setOpenMobile } = useSidebar();
+  const [open, setOpen] = useState(entry.active);
+  const shown = open || entry.active;
+  return (
+    <SidebarMenuItem data-testid={entry.testId}>
+      <SidebarMenuButton
+        tooltip={entry.label}
+        className="max-md:h-11 max-md:text-base"
+        aria-expanded={shown}
+        onClick={() => setOpen(!shown)}
+      >
+        <entry.icon />
+        <span>{entry.label}</span>
+        <ChevronDownIcon
+          className={cn("ml-auto transition-transform", shown && "rotate-180")}
+          aria-hidden
+        />
+      </SidebarMenuButton>
+      {shown && (
+        <SidebarMenuSub>
+          {entry.more.map((child) => (
+            <SidebarMenuSubItem key={child.key} data-testid={child.testId}>
+              <SidebarMenuSubButton asChild isActive={child.active} className="max-md:h-11">
+                <RouteLink
+                  route={child.route}
+                  aria-current={child.active ? "page" : undefined}
+                  onClick={() => setOpenMobile(false)}
+                >
+                  <span>{child.label}</span>
+                </RouteLink>
+              </SidebarMenuSubButton>
+            </SidebarMenuSubItem>
+          ))}
+        </SidebarMenuSub>
+      )}
+    </SidebarMenuItem>
+  );
 }
 
 function EntryLink({ entry }: { entry: Entry }) {
   const { setOpenMobile } = useSidebar();
+  const t = useMessages("app");
+  if (entry.more) return <MoreEntries entry={{ ...entry, more: entry.more }} />;
   return (
-    <SidebarMenuItem data-testid={entry.testId}>
+    <SidebarMenuItem
+      data-testid={entry.testId}
+      {...(entry.place
+        ? pointAt({
+            kind: "place",
+            place: entry.place,
+            label: t("frame.inTheMenu", { place: entry.label }),
+          })
+        : {})}
+    >
       <SidebarMenuButton
         asChild
         tooltip={entry.label}
@@ -103,7 +171,7 @@ type BadgeOf = (place: Place) => Badge | undefined;
 export function sidebarModel(
   menu: SliceMenu,
   where: SliceWhere | null,
-  words: { home: string; settingsOf: (slice: string) => string },
+  words: { home: string; more: string; settingsOf: (slice: string) => string },
   badgeOf: BadgeOf = () => undefined,
 ): SidebarMenuModel {
   const placeEntry = (place: Place, active: boolean): Entry => ({
@@ -114,6 +182,7 @@ export function sidebarModel(
     active,
     testId: `place-nav-${place.key}`,
     badge: badgeOf(place),
+    place: place.key,
   });
   const placeActive = (place: Place) => where?.place?.key === place.key;
   const settingsEntry = (slice: MySlice): Entry[] =>
@@ -130,6 +199,27 @@ export function sidebarModel(
           },
         ]
       : [];
+  /** A slice's places as its menu lists them: five at most, the rest under "More" (U29). */
+  const placesOf = (slice: MySlice): Entry[] => {
+    const { shown, more } = menuPlaces(slice.places);
+    const rest = more.map((p) => placeEntry(p, placeActive(p)));
+    return [
+      ...shown.map((p) => placeEntry(p, placeActive(p))),
+      ...(rest.length
+        ? [
+            {
+              key: `${slice.key}:more`,
+              label: words.more,
+              icon: EllipsisIcon,
+              route: rest[0]?.route ?? "/",
+              active: rest.some((e) => e.active),
+              testId: `slice-more-${slice.key}`,
+              more: rest,
+            },
+          ]
+        : []),
+    ];
+  };
   const across = menu.across.map((p) => placeEntry(p, placeActive(p)));
 
   // One slice: no links across the top, so Today and the slice's menu are the sidebar.
@@ -137,7 +227,7 @@ export function sidebarModel(
     const slice = menu.slices[0];
     const own: Entry[] = [
       ...(menu.landing ? [placeEntry(menu.landing, where?.kind === "landing")] : []),
-      ...(slice ? slice.places.map((p) => placeEntry(p, placeActive(p))) : []),
+      ...(slice ? placesOf(slice) : []),
       ...(slice ? settingsEntry(slice) : []),
     ];
     return { own, across };
@@ -153,7 +243,7 @@ export function sidebarModel(
       active: where.at === "home",
       testId: `slice-home-${slice.key}`,
     },
-    ...slice.places.map((p) => placeEntry(p, placeActive(p))),
+    ...placesOf(slice),
     ...settingsEntry(slice),
   ];
   return { own, across };
@@ -218,6 +308,7 @@ export function PlacesSidebar({
         where,
         {
           home: t("frame.home"),
+          more: t("frame.more"),
           settingsOf: (slice) => t("frame.settingsOf", { slice }),
         },
         badge,

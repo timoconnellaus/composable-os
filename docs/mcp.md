@@ -14,7 +14,7 @@ for a person to approve it. Below, "the client" means the MCP client and the mod
 | Endpoint | `https://<your-deployment>/mcp`, Streamable HTTP transport, stateless. |
 | Sign-in | OAuth 2.1 with dynamic client registration. Sign-in goes through the deployment's identity provider (Better Auth or Cloudflare Access), then a consent page. |
 | Scopes | `read`, `write` and `admin`. `admin` is only offered to admins. What a connection may do is your role ∩ the scopes you granted. Policy changes stay with people whatever the scope. |
-| Tools | About 25 curated tools for everyday work, extension authoring and Code Mode, plus `describe_operations` and `call_operation` for every other operation MCP may reach. |
+| Tools | About 25 curated tools for everyday work and Code Mode, plus `describe_operations` and `call_operation` for every other operation MCP may reach. |
 | Resource | `crm://schema`: objects and fields, operations, their risk classes and whether you may call them. |
 | Approvals | Under the approval policy, a change may come back as `pending_approval` instead of applying. It waits in a Change set until a person approves it in the Approvals inbox. |
 | Provisional IDs | A queued create gets a Provisional ID (`per_pending_…`) that the client can keep using in the same session. |
@@ -38,10 +38,8 @@ The curated tools are generated from the operations registry. Tool names are ope
 | `approval_status` | What happened to queued changes |
 | `changeset_begin`, `changeset_commit` | Group a task's queued changes under one title |
 | `code` | Code Mode: run a short ES module that calls operations through `import { ops } from "codemode:ops"`, as you, under the same approval policy (ADR 0042) |
-| `extension_list`, `extension_read` | Installed extensions, the extension workspace, and extension source (working copy or a commit) |
-| `extension_write`, `extension_check` | Write an extension's working copy; type-check, contract-check and dry-run it |
-| `extension_propose` | Commit the working copy and queue it for approval, with its diff and impact (ADR 0041) |
-| `extension_eject` | Copy a shipped extension into the workspace to take it over |
+| `extension_list` | Installed extensions, the extension workspace and the shipped ids |
+| `extension_check` | Type-check, contract-check and dry-run an extension's source (changes nothing) |
 | `describe_operations` | List every operation this connection can see, with input schemas and whether it is allowed |
 | `call_operation` | Run any of those by name, through the same permissions, policy and audit |
 
@@ -54,6 +52,10 @@ Some operations are never exposed to MCP. They do not appear in the tool list, i
 `person.erase`, `organisation.erase`, `user.updateRole`, `trash.purge`, `policy.update`,
 `approval.approve`, `approval.reject`, `approval.pendingForRecord`, `connectedApp.register`,
 `connectedApp.revoke`.
+
+Nor is extension authoring (`extension.read`, `extension.write`, `extension.eject`,
+`extension.apply`, `extension.propose`, `extension.proposal`, `extension.approve`,
+`extension.reject`): the builder writes a business's extensions (stage 87 step 10, ADR 1090).
 
 The client can list Connected apps (`connectedApp.list`, and `connectedApp.listAll` for admins) but can
 never connect or disconnect one, and can never approve its own changes.

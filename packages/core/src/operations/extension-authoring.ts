@@ -113,6 +113,9 @@ async function shippedRefusal(
 ): Promise<string | null> {
   const shipped = await host.shipped();
   if (!shipped.some((s) => s.id === id)) return null;
+  // The builder never modifies what is standard, ejected or not (stage 87, ADR 1090 decision 5),
+  // and has no eject.
+  if (ctx.origin.surface === "build") return builderShippedRefusal(id);
   const row = await installedRow(ctx, id);
   if (row?.source === "runtime") return null;
   // Only the ejected flag is needed: no file reads, no git status.
@@ -123,6 +126,15 @@ async function shippedRefusal(
     `extension instead (fields on its objects, e.g. fields: { "${id}.<object>": { … } }, views ` +
     "and tools), or call extension.eject to take it over as a runtime extension (it then stops " +
     "receiving upstream updates)."
+  );
+}
+
+/** Why the builder may not write extension `id`: it is a standard pack. */
+export function builderShippedRefusal(id: string): string {
+  return (
+    `${id} is a standard pack, so the builder never changes it. Make an extension of your own ` +
+    `that adds to it instead: fields on its objects (fields: { "${id}.<object>": { … } }), ` +
+    "views and record panels over them, and your own records related to them."
   );
 }
 
@@ -155,6 +167,26 @@ const checkSummarySchema = z.object({
   ),
 });
 
+/**
+ * Extension authoring is the builder's alone (stage 87 step 10, ADR 1090's 2026-12-02 amendment):
+ * these operations are not exposed over MCP, so neither an outside MCP client nor the in-app
+ * Assistant (an MCP client of the same server) is offered them. The builder calls them through
+ * its own tool list and the operator through the app's own calls (actor `human`).
+ */
+const BUILDER_ONLY = { expose: false } as const;
+
+/** Every extension authoring operation: none is exposed over MCP or offered to the Assistant. */
+export const EXTENSION_AUTHORING_OPERATIONS = [
+  "extension.read",
+  "extension.write",
+  "extension.eject",
+  "extension.apply",
+  "extension.propose",
+  "extension.proposal",
+  "extension.approve",
+  "extension.reject",
+] as const;
+
 // --- Reading and writing the working copy ------------------------------------------------------
 
 export const extensionRead = defineOperation({
@@ -172,7 +204,7 @@ export const extensionRead = defineOperation({
   output: workingCopySchema,
   permission: "records:read",
   risk: "read",
-  mcp: { curated: true, idempotent: true, title: "Read extension files" },
+  mcp: BUILDER_ONLY,
   async handler(input, ctx) {
     const host = requireHost(ctx);
     // Read only what is asked: one file, or nothing of the working copy for a commit read; git
@@ -232,7 +264,7 @@ export const extensionWrite = defineOperation({
   // It changes only the draft in the workspace, never the live CRM, so it is never queued.
   bookkeeping: true,
   redact: ["files"],
-  mcp: { curated: true, title: "Write extension files" },
+  mcp: BUILDER_ONLY,
   async handler(input, ctx) {
     const host = requireHost(ctx);
     const refusal = await shippedRefusal(ctx, host, input.id);
@@ -259,8 +291,10 @@ export const extensionEject = defineOperation({
   permission: "extensions:manage",
   risk: "write",
   bookkeeping: true,
-  mcp: { curated: true, title: "Eject a shipped extension" },
+  mcp: BUILDER_ONLY,
   async handler(input, ctx) {
+    // The builder never ejects (stage 87, ADR 1090 Part E): it adds to a standard pack instead.
+    if (ctx.origin.surface === "build") throw new ForbiddenError(builderShippedRefusal(input.id));
     const host = requireHost(ctx);
     const shipped = await host.shipped();
     if (!shipped.some((s) => s.id === input.id)) {
@@ -404,7 +438,7 @@ export const extensionPropose = defineOperation({
   risk: "extension",
   // The pending action it queues (extension.apply) is what gets reviewed; propose itself is not.
   bookkeeping: true,
-  mcp: { curated: true, title: "Propose an extension change", requireReason: true },
+  mcp: BUILDER_ONLY,
   async handler(input, ctx) {
     const host = requireHost(ctx);
     const wc = await host.workingCopy(input.id, { status: false });
@@ -592,7 +626,7 @@ export const extensionProposal = defineOperation({
   }),
   permission: "records:read",
   risk: "read",
-  mcp: { idempotent: true },
+  mcp: BUILDER_ONLY,
   async handler(input, ctx) {
     const row = await ctx.db
       .selectFrom("core_extension_proposals as p")

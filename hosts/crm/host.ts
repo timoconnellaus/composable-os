@@ -17,6 +17,9 @@ export const host = defineHost({
   updateRepository: "timoconnellaus/composable-os",
   // Where the hosted CRM is served from is still open (ADR 0400): the value is unchanged.
   billingUrl: "https://app.relationshiposcrm.com/billing",
+  // The builder's model use included each month, per client (stage 87 step 7, ADR 1090): what the
+  // operator's COS_BUILD_MONTHLY_USD for a client replaces.
+  buildMonthlyUsd: 20,
   strings: {
     name: "CRM",
   },

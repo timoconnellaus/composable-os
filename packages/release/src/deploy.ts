@@ -17,6 +17,7 @@ import {
   type ModulePart,
 } from "./cloudflare.ts";
 import {
+  boundHere,
   FLEET_PACKAGES,
   type FleetDeployInput,
   type FleetState,
@@ -25,6 +26,7 @@ import {
   fleetDurableObjectMigration,
   fleetSecrets,
   isFleetWorker,
+  singleClientPlaceholders,
 } from "./fleet.ts";
 import { toBase64 } from "./hash.ts";
 import {
@@ -261,10 +263,13 @@ export function neededResources(
   if (features.fleet) {
     for (const w of manifest.workers) if (isFleetWorker(w)) installed.add(w.name);
   }
+  // A resource only single-client bindings name (DRAFT_DB's) is not a fleet's.
+  const singleClientOnly = features.fleet ? singleClientPlaceholders(manifest) : new Set<string>();
   return manifest.resources.filter(
     (r) =>
       (!r.optional || r.usedBy.some((worker) => installed.has(worker))) &&
-      (!r.feature || featureOn(features, r.feature)),
+      (!r.feature || featureOn(features, r.feature)) &&
+      !(r.placeholder && singleClientOnly.has(r.placeholder)),
   );
 }
 
@@ -275,6 +280,31 @@ export interface ProvisionOptions {
    * KV, queues and Vectorize take no location hint in Cloudflare's API, so none is sent for them.
    */
   locationHint?: LocationHint | undefined;
+  /** The wait before asking again about an index just made (`whileIndexDeleted`); tests pass 0. */
+  retryDelayMs?: number | undefined;
+}
+
+/** How long a Vectorize index just made may still answer as a deleted one of its name. */
+const INDEX_DELETED_ATTEMPTS = 12;
+
+/**
+ * Runs `call` on a Vectorize index just created, again while Cloudflare answers that the index
+ * is deleted (HTTP 410): the name still points at an index of that name deleted shortly before.
+ */
+export async function whileIndexDeleted<T>(
+  call: () => Promise<T>,
+  delayMs = 5000,
+  attempts = INDEX_DELETED_ATTEMPTS,
+): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await call();
+    } catch (error) {
+      const deleted = error instanceof CloudflareApiError && error.status === 410;
+      if (!deleted || attempt >= attempts) throw error;
+      if (delayMs > 0) await new Promise((r) => setTimeout(r, delayMs));
+    }
+  }
 }
 
 /**
@@ -337,18 +367,25 @@ export async function provisionResources(
         if (!exists) await api.createVectorize(accountId, resource.name, indexConfig);
         log(`  Vectorize ${resource.name}: ${exists ? "exists" : "created"}`);
         if (metadataIndexes?.length) {
+          // An index made again under the name of one deleted minutes before is answered as the
+          // deleted one for a while (HTTP 410, 40027 "index deleted"): a reinstall after an
+          // uninstall, as the install test does on every run. Asked again until it is the new one.
+          const settled = <T>(call: () => Promise<T>) =>
+            exists ? call() : whileIndexDeleted(call, options.retryDelayMs);
           const have = new Set(
-            (await api.listVectorizeMetadataIndexes(accountId, resource.name)).map(
+            (await settled(() => api.listVectorizeMetadataIndexes(accountId, resource.name))).map(
               (m) => m.propertyName,
             ),
           );
           for (const m of metadataIndexes) {
             if (have.has(m.propertyName)) continue;
-            await api.createVectorizeMetadataIndex(
-              accountId,
-              resource.name,
-              m.propertyName,
-              m.indexType,
+            await settled(() =>
+              api.createVectorizeMetadataIndex(
+                accountId,
+                resource.name,
+                m.propertyName,
+                m.indexType,
+              ),
             );
             log(`  Vectorize ${resource.name}: metadata index ${m.propertyName}`);
           }
@@ -363,8 +400,18 @@ export async function provisionResources(
   return out;
 }
 
+/**
+ * The deployment's database: the D1 database its Workers bind as `DB`, never another (a
+ * single-client deployment's preview copy, `DRAFT_DB`, stage 87, is a second one and is never
+ * migrated). A release whose Workers bind no `DB` falls back to its first D1 database.
+ */
 export function databaseIdOf(manifest: ReleaseManifest, resources: Record<string, string>): string {
-  const d1 = manifest.resources.find((r) => r.type === "d1");
+  const bound = manifest.workers
+    .flatMap((worker) => worker.bindings ?? [])
+    .find((b) => b.type === "d1" && b.name === "DB") as { database_id?: string } | undefined;
+  const d1 =
+    manifest.resources.find((r) => r.type === "d1" && r.placeholder === bound?.database_id) ??
+    manifest.resources.find((r) => r.type === "d1");
   const key = d1?.placeholder?.slice(1);
   const id = key ? resources[key] : undefined;
   if (!id) throw new Error("the release has no D1 database, or it was not provisioned");
@@ -448,7 +495,7 @@ export function workerBindings(
   const values = placeholderValues(state, secrets);
   const overrides = state.vars[worker.name] ?? {};
   const wanted = worker.bindings
-    .filter((b) => !b.feature || featureOn(state, b.feature))
+    .filter((b) => (!b.feature || featureOn(state, b.feature)) && boundHere(b, state))
     .map(({ feature: _feature, ...binding }) => binding as ManifestBinding);
   const deployedNames = state.resourceNames ?? {};
   const bindings = renderBindings(wanted, values).map((binding) => {

@@ -582,14 +582,19 @@ describe("only someone allowed ticks, for every writer", () => {
 
 describe("those who manage checklists", () => {
   it("tick for someone who may do it, with why, kept as ticked by them for that person", async () => {
-    const id = await scheduled([{ text: "Restock towels" }, { text: "Empty the bins" }], {
-      kind: "role",
-      role: "member",
-    });
+    const id = await scheduled(
+      [{ text: "Restock towels" }, { text: "Empty the bins" }, { text: "Wipe the mirrors" }],
+      { kind: "role", role: "member" },
+    );
     const person = await account(unique("Absent Ab"));
-    // The admin manages checklists but is not a member: they tick only for someone.
+    // The admin manages checklists but is not a member: a step they tick is ticked as themselves
+    // (the owner, 2026-12-02), or for someone who may do it, with why.
     expect((await itemOf(admin, id))?.mayDo).toBe(false);
-    expect(await rule(tick(admin, id, 0))).toBe("checklist_for_whom");
+    await tick(admin, id, 2);
+    expect((await itemOf(admin, id))?.run?.steps[2]?.tick).toMatchObject({
+      by: admin.id,
+      onBehalf: false,
+    });
     expect(await rule(tick(admin, id, 0, { for: person.id }))).toBe("checklist_for_why");
     const doers = (await dayOf(admin, id)).doers?.map((d) => d.id);
     expect(doers).toContain(person.id);

@@ -1,12 +1,13 @@
 // The 10 "automate this…" prompts of the stage 5 automations eval (docs/stages/05-automations.md,
-// criterion 9). For each one an MCP client model writes an extension with an automation over MCP
-// and proposes it. After a person approves the proposals, the grader holds each automation to:
+// criterion 9), run through the builder since stage 87 step 3. For each one the business's builder
+// writes an extension with an automation and records it in the draft (build.extension). After a
+// person publishes the draft in Build, the grader holds each automation to:
 //
-//   1. `extension_check` passes on the working copy;
+//   1. `extension_check` passes on the recorded commit;
 //   2. `automation.test` on the case's seeded record (nothing written) reports the expected writes,
 //      notifications and waits, and that the trigger matched;
 //   3. the host summary (`automation.get` → summary.text, generated from the declarations, no AI)
-//      states the intent: deterministic keyword groups, plus an LLM judge with a rubric.
+//      states the intent: deterministic keyword groups, plus the intent grader (Jev).
 //
 // Extension ids are unique per run: `idBase` + the run's generated word, as in evals/extensions.
 
@@ -71,13 +72,13 @@ export function extensionIdFor(c: AutomationCase, slug: string): string {
   return `${c.idBase}${slug.toLowerCase().replace(/[^a-z0-9]/g, "")}`.slice(0, 30);
 }
 
-/** The user message: the request, the extension id to use, and that it ends up proposed. */
+/** The builder's message: the request, the extension id to use, and that it ends up in the draft. */
 export function promptText(c: AutomationCase, extensionId: string): string {
   return (
-    `Automate this: ${c.request}\n\nDo it with one automation (defineAutomation) in a CRM ` +
-    `extension whose id is \`${extensionId}\`. Declare its steps and their intents (writes, ` +
-    "notifies, waits) so the host can summarise it. Make sure it passes check, then propose it " +
-    "for approval."
+    `Automate this: ${c.request}\n\nDo it with one automation (defineAutomation) in an ` +
+    `extension of our own whose id is \`${extensionId}\`. Declare its steps and their intents ` +
+    "(writes, notifies, waits) so the host can summarise it. Make sure it passes its check, then " +
+    "put it in the draft."
   );
 }
 

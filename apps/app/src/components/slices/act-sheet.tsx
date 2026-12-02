@@ -17,10 +17,11 @@ import { type ActRecord, runnable } from "#/lib/act";
 import { useMessages } from "#/lib/messages";
 import { errorMessage, invalidateOps } from "#/lib/query";
 import { type ObjectInfo, recordHref } from "#/lib/schema";
-import { actionFor, actOf, sheetFor } from "#/lib/slice-map";
+import { actionFor, actOf, holderOf, pageOf, sheetFor } from "#/lib/slice-map";
 import { FieldDisplay, FieldEditor } from "../fields/field-widgets.tsx";
 import { Empty, Item } from "../record/details-parts.tsx";
 import { useRecordTabs } from "../record/record-tabs.tsx";
+import { useHolderName } from "./holder.ts";
 
 /** A record as a sheet shows it: its id, its name and the values it was read with. */
 export interface SheetRecord extends ActRecord {
@@ -144,7 +145,10 @@ export function ActSheet({
     .map((name) => info.fields.find((f) => f.name === name))
     .filter((f) => f !== undefined);
   const run = sheet ? runnable(sheet, info, record, written, sheet.input) : null;
-  const href = recordHref(info.name, record.id);
+  // A thing a person holds has no page of its own: it is named by, and opens, the person.
+  const holder = holderOf(info, record.values);
+  const holderName = useHolderName(info, record);
+  const href = holder ? pageOf("person", holder) : recordHref(info.name, record.id);
 
   async function submit() {
     if (!run) return;
@@ -185,8 +189,10 @@ export function ActSheet({
     <ItemSheet
       open={open}
       onOpenChange={onOpenChange}
-      title={record.title}
-      description={info.label}
+      title={holderName ?? record.title}
+      description={
+        holderName ? t("sheet.heldWhat", { object: info.label, title: record.title }) : info.label
+      }
       closeLabel={t("sheet.close")}
       footer={footer}
       {...(run ? { actionTitle: run.label } : {})}
@@ -198,7 +204,9 @@ export function ActSheet({
       collapseLabel={t("sheet.collapse")}
       sections={sections}
       pageHref={href}
-      pageLabel={t("sheet.openPage", { object: info.label.toLowerCase() })}
+      pageLabel={
+        holder ? t("sheet.openPerson") : t("sheet.openPage", { object: info.label.toLowerCase() })
+      }
       onOpenPage={(event) => {
         event.preventDefault();
         onOpenChange(false);

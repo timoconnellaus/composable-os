@@ -5,7 +5,7 @@
 // (driven here through the dev-only route, as local dev has no cron ticks) turns it into a run,
 // and the run shows in the automation's run history as completed, with its task created.
 import { expect, test } from "@playwright/test";
-import { connectAdminApp, extensionId, writeCheckPropose } from "./extension-authoring.ts";
+import { extensionId, installExtension } from "./extension-authoring.ts";
 import { expectNoHorizontalScroll, open, unique } from "./helpers.ts";
 import {
   addWebhookEndpoint,
@@ -19,7 +19,7 @@ const LABEL = "Invoice paid → task";
 function webhookSource(id: string, endpoint: string): string {
   return `import { defineAutomation, defineExtension } from "@composable-os/sdk";
 
-// Written over MCP by the stage 6b webhook e2e spec.
+// Installed by the stage 6b webhook e2e spec.
 export default defineExtension({
   id: "${id}",
   version: "1.0.0",
@@ -45,11 +45,7 @@ export default defineExtension({
 `;
 }
 
-test("a signed webhook delivery runs the automation it triggers", async ({
-  page,
-  request,
-  baseURL,
-}) => {
+test("a signed webhook delivery runs the automation it triggers", async ({ page, request }) => {
   test.setTimeout(180_000);
   const token = unique();
   const endpointId = `billing-${token}`.toLowerCase();
@@ -60,20 +56,15 @@ test("a signed webhook delivery runs the automation it triggers", async ({
   const connection = await webhookConnection(page);
   await addWebhookEndpoint(page, connection, endpointId, secret);
 
-  // An automation on that endpoint, approved.
-  const app = await connectAdminApp(page, baseURL ?? "");
+  // An automation on that endpoint, installed by the admin.
   const id = extensionId("hook");
   const automationId = `${id}.invoicePaid`;
-  const proposal = await writeCheckPropose(
-    app,
+  await installExtension(
+    page,
     id,
     { "index.ts": webhookSource(id, endpointId) },
     "Tasks for paid invoices",
   );
-  await open(page, "/approvals");
-  const set = page.locator(`[data-change-set="${proposal.changeSetId}"]`);
-  await set.getByRole("button", { name: "Approve" }).click();
-  await expect(set.getByTestId("decision-result")).toHaveText(/Applied 1 change/);
 
   // Its page reads the webhook trigger in words and in the diagram.
   await open(page, `/automations/${automationId}`);

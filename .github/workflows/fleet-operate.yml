@@ -57,6 +57,7 @@ on:
           - hostname-add
           - hostname-verify
           - hostname-remove
+          - client-preview
           - client-setting-list
           - client-setting-set
           - client-setting-unset

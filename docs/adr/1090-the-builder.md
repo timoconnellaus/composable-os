@@ -187,3 +187,20 @@ and makes it live; and a way for a business to have a product of its own without
 - Containers need the Workers Paid plan on the fleet's account.
 - Promoting a business's addition into a shared product, self-serve sign-up and a business's own
   web app built in the builder are later stages.
+
+## Amendment, 2026-12-02: the builder is for the app's design only
+
+The owner, the same day (plan `.kim/plans/2026-12-01-the-builder-is-where-all-customisation-happens.md`):
+"The builder wouldn't change prices etc. The builder is just for the app's design. The in app chat
+would be able to do that sort of stuff." So:
+
+- **The builder changes the app's design only:** records, fields, screens, views and dashboards,
+  the menu, words and packs. "Configure anything standard" is withdrawn from it.
+- **Running the business stays where it is:** prices, classes, the timetable, settings, records,
+  and stage 82's rules, automations and pipelines are changed on their normal screens and through
+  the in-app Assistant. `settings.update`, `extensionSettings.update`, `record.*`, `journey.*` and
+  `automation.*` are not builder tools.
+- **Customisation happens nowhere else in the app.** Plugins (ADR 0347) are withdrawn. Extension
+  authoring is no longer exposed over MCP or offered to the Assistant; the builder and the
+  operator's commands call it. The extension proposals screen goes. A person's own routines stay in
+  the Assistant: they are one person's, not the business's setup. Stage 87 step 10 builds this.

@@ -432,6 +432,7 @@ const objectManifestSchema = z.object({
   // `objectRole`); `validateManifest` refuses an object without one (ADR 1080, U28).
   role: z.enum(OBJECT_ROLES).optional(),
   partOf: z.string().max(40).optional(),
+  heldBy: z.string().max(40).optional(),
   queue: queueManifestSchema.optional(),
   act: actManifestSchema.optional(),
   label: z.string().min(1).max(100),
