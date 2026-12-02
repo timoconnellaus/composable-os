@@ -225,12 +225,16 @@ function builderOperation(name: string): AnyOperation {
   return op;
 }
 
-/** Every operation the builder may call: the reads MCP shows, and every builder tool. */
+/**
+ * Every operation the builder may call: the reads MCP shows, every builder tool, and extension
+ * authoring (stage 87 step 3), which no other MCP caller is offered.
+ */
 async function builderOperations(db: CrmDb): Promise<AnyOperation[]> {
   const reads = (await mcpOperations(db)).filter((op) => builderCall(op) === "read");
   const tools = coreRegistry
     .list()
-    .filter((op) => builderCall(op) === "change" || builderCall(op) === "preview");
+    .filter((op) => ["change", "preview", "author"].includes(builderCall(op) ?? ""))
+    .filter((op) => !reads.includes(op));
   return [...reads, ...tools];
 }
 
@@ -377,7 +381,7 @@ export function createCrmMcpServer(caller: McpCaller, version: string): McpServe
   // An account with a pack role is shown only what the role could allow (ADR 0436).
   const listed = (o: AnyOperation) =>
     o.mcp?.curated &&
-    (!caller.build || builderCall(o) === "read") &&
+    (!caller.build || builderCall(o) === "read" || builderCall(o) === "author") &&
     (!o.actors || o.actors.includes(caller.context.actor)) &&
     (!caller.packRole || packRoleReaches(caller.packRole, o));
   for (const op of coreMcpOperations().filter(listed)) {

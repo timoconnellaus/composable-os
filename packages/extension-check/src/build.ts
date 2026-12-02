@@ -19,6 +19,18 @@ export type BuildResult =
   | { ok: false; issues: SourceIssue[] };
 
 const SOURCE_RE = /\.(ts|js)$/;
+/** An extension's tests and config: kept with its source, run by `cos ext test`, never built. */
+const TEST_RE = /\.(test|config)\.(ts|js)$/;
+
+/**
+ * Whether `path` is extension source the host builds and type-checks: a .ts or .js file that is
+ * not a test or config (`index.test.ts`, `vitest.config.ts`), as the release bundles a pack
+ * (`readExtensionFiles`). A business's own extension keeps its tests beside its source (stage 87
+ * step 3): `cos ext test` runs them, the build leaves them out.
+ */
+export function isExtensionSource(path: string): boolean {
+  return SOURCE_RE.test(path) && !TEST_RE.test(path) && !path.endsWith(".d.ts");
+}
 const IMPORT_FROM_RE = /(\b(?:import|export)\b[^'"`;]*?\bfrom\s*)(["'])([^"'\n]+)\2/g;
 // Not preceded by a quote: `value: "import", label: "Import"` is a string, not an import.
 const BARE_IMPORT_RE = /(?<!["'`])(\bimport\s*)(["'])([^"'\n]+)\2/g;
@@ -40,7 +52,7 @@ export type Transform = typeof sucraseTransform;
 
 export function buildExtension(files: Record<string, string>, transform: Transform): BuildResult {
   const issues: SourceIssue[] = [];
-  const paths = Object.keys(files).filter((p) => SOURCE_RE.test(p));
+  const paths = Object.keys(files).filter(isExtensionSource);
   if (Object.keys(files).length > MAX_FILES) {
     return {
       ok: false,

@@ -23,6 +23,14 @@ import {
   withDependents,
   withIds,
 } from "../build/draft.ts";
+import {
+  extensionCall,
+  extensionChangeInput,
+  extensionReverse,
+  type InstalledExtension,
+  isExtensionUndo,
+  undoInput,
+} from "../build/extension.ts";
 import { ConflictError, ForbiddenError, toOperationError, ValidationError } from "../errors.ts";
 import { newId } from "../ids.ts";
 import { type BuildUndo, defineOperation, type HandlerContext } from "../operation.ts";
@@ -31,7 +39,7 @@ import { currentProduct } from "../product.ts";
 /** How long a publish holds the lock before another may take it (a publish that died). */
 const PUBLISH_LOCK_MS = 10 * 60_000;
 
-const changeSchema = z.object({
+export const changeSchema = z.object({
   id: z.string(),
   seq: z.number(),
   kind: z.string(),
@@ -45,9 +53,11 @@ const changeSchema = z.object({
   state: z.string(),
   error: z.string().nullable(),
   touches: z.number(),
+  /** What publishing it does to live data's shape, in plain words (an extension change). */
+  live: z.array(z.string()),
 });
 
-const checksSchema = z.object({
+export const checksSchema = z.object({
   state: z.enum(["passed", "failed"]),
   seq: z.number(),
   issues: z.array(
@@ -87,7 +97,7 @@ const draftSchema = z.object({
   versions: z.number(),
 });
 
-const lockedBy = (
+export const lockedBy = (
   draft: { publish_lock: string | null; publish_locked_at: string | null },
   now: string,
 ) =>
@@ -156,7 +166,7 @@ export const buildDraft = defineOperation({
 });
 
 /** The draft, made when the first change arrives (statements queued on `ctx`). */
-async function ensureDraft(ctx: HandlerContext) {
+export async function ensureDraft(ctx: HandlerContext) {
   const draft = await loadDraft(ctx.db);
   if (draft) return draft;
   const row = {
@@ -279,7 +289,7 @@ export const buildChange = defineOperation({
 });
 
 /** Marks the earlier changes a dry run found no longer apply as failed, with why. */
-function failedStatements(
+export function failedStatements(
   ctx: HandlerContext,
   earlier: readonly { id: string; ok: boolean; message?: string }[],
 ) {
@@ -555,6 +565,43 @@ async function publishDraft(
   const applied: { row: BuildChangeRow; result: ChangeResult; reverse: BuildUndo | null }[] = [];
   let failed: { row: BuildChangeRow; message: string } | null = null;
   for (const row of rows) {
+    if (row.kind === "extension") {
+      // An extension change (stage 87 step 3): extension.apply as the person publishing, never
+      // queued (the gate lets a person's call on the builder's surface through), over what live
+      // has installed now; its reverse is what was installed before.
+      const change = extensionChangeInput(row.input);
+      if (!change) {
+        failed = { row, message: "This change names no extension commit." };
+        break;
+      }
+      try {
+        const before = await installedOnLive(ctx, change.id);
+        const call = extensionCall(change, before);
+        const output = call
+          ? await ctx.pipeline.invoke(call[0], call[1], {
+              actor: "human",
+              user: ctx.user,
+              origin: { surface: "build", change: row.id, askedBy: row.asked_by },
+            })
+          : null;
+        const recorded = parseJson<ChangeResult | null>(row.result, null);
+        applied.push({
+          row,
+          result: {
+            output,
+            made: [],
+            writes: [],
+            ...(recorded?.names ? { names: recorded.names } : {}),
+            ...(recorded?.live ? { live: recorded.live } : {}),
+          },
+          reverse: extensionReverse(change, before),
+        });
+      } catch (error) {
+        failed = { row, message: toOperationError(error).message };
+        break;
+      }
+      continue;
+    }
     const op = row.operation ? ctx.pipeline.resolve(row.operation) : undefined;
     const tool = buildToolOf(op);
     if (row.kind !== "operation" || !op || !tool) {
@@ -776,9 +823,10 @@ export const buildGoBack = defineOperation({
     const rows: BuildChangeRow[] = reverses.map(({ change, undo }, i) => ({
       id: newId("buildChange"),
       seq: i + 1,
-      kind: "operation",
+      // An extension's reverse is an extension change: its earlier commit, or disabled.
+      kind: isExtensionUndo(undo) ? ("extension" as const) : ("operation" as const),
       operation: undo.operation,
-      input: JSON.stringify(undo.input),
+      input: JSON.stringify(isExtensionUndo(undo) ? undoInput(undo) : undo.input),
       result: null,
       words: `Undo: ${change.words}`,
       label: change.label,
@@ -808,9 +856,16 @@ export const buildGoBack = defineOperation({
       }),
       ...rows.map((row) => {
         const failure = outcome.earlier.find((e) => e.id === row.id && !e.ok);
+        const extension = row.kind === "extension" ? extensionChangeInput(row.input) : null;
         return ctx.db.insertInto("core_build_change").values({
           ...row,
           draft_id: draftId,
+          ...(extension
+            ? {
+                extension_id: extension.id,
+                extension_commit: "commit" in extension ? extension.commit : null,
+              }
+            : {}),
           ...(failure ? { state: "failed" as const, error: failure.message ?? null } : {}),
         });
       }),
@@ -830,3 +885,16 @@ export const buildOperations = [
   buildHistory,
   buildGoBack,
 ] as const;
+
+/** The extension `id` as live has it installed, or null. */
+export async function installedOnLive(
+  ctx: HandlerContext,
+  id: string,
+): Promise<InstalledExtension | null> {
+  const row = await ctx.db
+    .selectFrom("core_extensions")
+    .select(["commit_oid", "version", "status"])
+    .where("id", "=", id)
+    .executeTakeFirst();
+  return row ? { commit: row.commit_oid, version: row.version, status: row.status } : null;
+}

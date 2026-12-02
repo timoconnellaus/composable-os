@@ -115,6 +115,7 @@ export * from "./automations/summary.ts";
 export * from "./automations/types.ts";
 export * from "./build/copy.ts";
 export * from "./build/draft.ts";
+export * from "./build/extension.ts";
 export * from "./build/fake.ts";
 export * from "./build/monthly-limit.ts";
 export * from "./build/preview.ts";
