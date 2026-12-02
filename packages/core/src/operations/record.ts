@@ -2346,6 +2346,11 @@ export const objectInfoSchema = z.object({
       acknowledged: z.boolean(),
     })
     .nullable(),
+  /**
+   * The field holding a form's answers, when the object keeps them (an intake submission, ADR
+   * 0720): its record page reads them question by question (`intake.answers`), not the field.
+   */
+  answersField: z.string().nullable(),
   timelineLinks: z.array(z.string()),
   /** The owner field assignment rules set (ADR 0246), when the object has one. */
   ownerField: z.string().nullable(),
@@ -2424,6 +2429,7 @@ export function objectInfo(object: ObjectDefinition): ObjectInfo {
           acknowledged: Boolean(object.publishable.acknowledge),
         }
       : null,
+    answersField: object.intake?.role === "submission" ? object.intake.answers : null,
     timelineLinks: [...(object.timelineLinks ?? [])],
     ownerField: object.ownerField ?? null,
     navigationOrder: object.place?.order ?? 100,

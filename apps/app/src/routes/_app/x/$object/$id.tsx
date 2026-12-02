@@ -15,6 +15,7 @@ import {
 import { EmptyState } from "#/components/empty-state";
 import { FieldsCard } from "#/components/fields/fields-card";
 import { useRecordHistory, useTimeline } from "#/components/record/adapters";
+import { AnswersCard } from "#/components/record/answers-card";
 import { CapacityCard } from "#/components/record/capacity-card";
 import { HistoryList } from "#/components/record/history";
 import { PublishCard } from "#/components/record/publish-card";
@@ -75,7 +76,10 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
   const extensionLabel = useExtensionLabel();
   const data = record.data;
   const groups = fieldsByExtension(info);
-  const own = groups.find(([ext]) => ext === info.extension)?.[1] ?? [];
+  // A form's answers are read question by question in their own card, not as a field (stage 29).
+  const own = (groups.find(([ext]) => ext === info.extension)?.[1] ?? []).filter(
+    (f) => f.name !== info.answersField,
+  );
   const others = groups.filter(
     ([ext, fields]) => ext !== info.extension && fields.some((f) => !f.internal),
   );
@@ -85,6 +89,7 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
       ? {
           content: (
             <>
+              {info.answersField && <AnswersCard object={info.name} id={id} />}
               <FieldsCard
                 title="Details"
                 object={info.name}
