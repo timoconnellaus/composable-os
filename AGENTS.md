@@ -96,6 +96,10 @@ extension code is never acceptable (ADR 0405).
   It also refuses a money, date or clock formatter written in screen code (`style: "currency"`,
   `Intl.DateTimeFormat`, `toLocaleDateString`, `toLocaleTimeString`): use the display helpers
   (`packages/sdk/src/display.ts`, from `@composable-os/client`; `scripts/check-display.mjs`).
+  It also refuses an id, slug or code shown as words in screen code (`{order.id}`, `title ?? id`,
+  an id in a title, label or toast) and link words such as "View order" where the record's name
+  belongs: show its name, adding it to the operation's output when the screen lacks it
+  (`scripts/check-shown-ids.mjs`; U14, U34.1, R5).
 - Vendored code (see `UPSTREAMS.md`) is edited deliberately. Note local changes in `UPSTREAMS.md`.
 
 ## The site
