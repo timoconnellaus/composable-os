@@ -72,8 +72,8 @@ test.describe("docked (tablet and desktop)", () => {
     // A half-written follow-up survives the page changes too.
     await panel.getByTestId("assistant-input").fill("and what about");
 
-    const nav = page.getByLabel("Main navigation");
-    await nav.getByRole("link", { name: "Organisations", exact: true }).click();
+    // Organisations, from its slice's link across the top and the sidebar (stage 86 Part C).
+    await openPlace(page, "organisations");
     await expect(page).toHaveURL(/\/organisations$/);
     await expect(panel).toBeVisible();
     await expect(panel.getByTestId("assistant-transcript")).toContainText(`Hello ${token}`);

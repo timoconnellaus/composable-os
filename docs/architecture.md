@@ -470,12 +470,17 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   searches more, chosen ones as chips; on a record form an admin adds to a field with
   `editableOptions` from its picker with `fieldOptions.add`; `docs/ui-rules.md` U4, U5), extension
   fields on core record pages, Settings → Platform → Installed features, set-up objects
-  (`navigation: "settings"`, e.g. pipelines) under Settings → Your business, an object's list in the menu only when it suggests a place
+  (`role: "setup"`, e.g. pipelines; ADR 1080) under their slice's settings, an object's list in the menu only when it suggests a place
   (`place`, ADR 1000), and Settings → Your business → General (the
   base currency, [ADR 0101](adr/0101-base-currency.md)).
 - **Products** (stage 81, ADR 1002; the menu is stage 79's preset, ADR 1000): what one kind of
   business runs, as a typed value in `products/<id>/product.ts` (`defineProduct`,
-  `@composable-os/products`): its `packs`, its `menu` and its `words`. The menu holds its places in
+  `@composable-os/products`): its `packs`, its `menu`, its `glossary` and its message file
+  (`products/<id>/messages/en.ts`, ADR 1081). Since stage 86 (ADR 1080) the menu groups its places
+  into **slices** (`slices`: each a home, at most five places and its settings, the gym's split one
+  file per slice in `products/gym/slices/`), with `across` (People, Payments, Reports, Settings),
+  a `landing` place (Today), each role's menu by slice (`menus[role] = { slices, across }`; a coach
+  sees part of Gym) and where the host's own Today items sit (`today`). The menu holds its places in
   order, each with a label, a lucide icon and its tabs (a pack screen `<pack>/<key>`, a list
   `<pack>.<object>` with an optional saved view, or a core page from `CORE_PAGES`), each role's
   menu by role key, where each pack's settings and set-up lists sit, how a pack's suggested place
@@ -507,7 +512,10 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   key or the one it absorbs it into, else a place of that key after the preset's); core's pages
   suggest neutral keys too, so with no preset the menu is one place per suggested key (Today,
   Inbox, People, Organisations first; Payments, Reports, Settings last). It also returns
-  `settings`, by place: each pack's settings and set-up lists where the preset files them, with
+  `slices` (each with its home route `/home/<slice>`, its home's numbers and queue, its places and
+  its settings route `/settings/business/<slice>`), `across`, `landing`, `objectSlices` (the
+  slice each object opens in, for search and record pages), the product's `glossary` and
+  `messages`, and `settings`, by slice: each pack's settings and set-up lists where the preset files them, with
   whether the caller may change each, and core's own set-up pages (`CORE_SETTINGS`: general,
   routine email, agreements, kinds of note, duplicate rules, checklists, order rules, inbox
   categories) as entries of kind `core`, each gated by the operations its page reads and writes
@@ -3586,7 +3594,11 @@ grant's tools (never an every-staff tool); one its role opens reads only views o
 reads; whatever opened it, one reading an object the role reaches only for some People is hidden,
 and one over an object it reaches only on today is read in today's window with no comparison;
 rows only over objects the role reads (`roleReach`, crossed with every shipped item and role in
-`today-reach.test.ts`).
+`today-reach.test.ts`). Since stage 86 (ADR 1080) each item names its `slice` (the slice holding
+its pack's places, or the product's `today` map for the host's own; null across), and the answer
+has `slices`, each with a `waiting` count: the records of the slice home's queue in its waiting
+states that the caller may list, else its attention items that count something. The top bar's
+dots and Today's groups read this one answer.
 
 **Today in the admin** (stage 79 step 8, [ADR 1000](adr/1000-places-and-presets-how-a-business-sees-the-admin.md)):
 `/` is Today for every account (`apps/app/src/components/today/`). It is the app's composition of

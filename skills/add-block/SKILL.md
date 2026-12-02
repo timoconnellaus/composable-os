@@ -38,6 +38,11 @@ buttons, fields, lists, sheets, or a pack's screens. Blocks ship inside the plat
    release's version, with the command that fits the app (`npx expo install` in an Expo app, else
    the package manager its lockfile names). Commit
    the files (`cos create` made the repo a git repository; in an adopted repo, use its own).
+   A pack's block reads its words from the pack's message file (ADR 1081): `cos add` copies it to
+   `<app>/src/messages/<pack>.en.ts` and writes `<app>/src/messages/<pack>.ts` once, empty. To
+   change what a block says, set the key in `<pack>.ts`; never edit the copied English or write
+   words into the block. `cos diff` lists the keys a release added, removed or reworded, and
+   `cos diff --accept` takes the release's file.
 4. **Restyle it** to the company's brand. The web blocks use Tailwind v4 classes on the tokens in
    the template's `apps/web/src/styles.css` (`--primary`, `--primary-foreground`, `--destructive`,
    `--input`, `--ring`, `--accent`, `--muted-foreground`, `--background`, `--foreground`, ...):

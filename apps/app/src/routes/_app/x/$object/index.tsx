@@ -1,6 +1,12 @@
-// Generic list page for an extension object (`/x/<extension>.<object>`): the same fixed header,
+// An extension object's list (`/x/<extension>.<object>`), drawn by its role (stage 86 Part G, ADR
+// 1080, U28): a `work` object's queue, a `library` object's library (and a `sold` object's
+// catalogue once its editor is built), and otherwise the generic list: the same fixed header,
 // live count, virtualised DataTable, FilterBuilder, ColumnPicker and saved views as core lists,
-// driven by the field registry (schema.objects) and fed by record.list.
+// driven by the field registry (schema.objects) and fed by record.list. A set-up object's list is
+// the generic one; a log's is too, read-only and with no New button, saying where its records are
+// made and shown (U31): it has no tab, so only a link reaches it. A board, calendar or gallery
+// the URL names, or `?table=1` (the queue's and the library's table button), opens the generic
+// list for any object. Words from the app's message file (U32).
 import type { ObjectDefinition } from "@composable-os/core/client";
 import { Button } from "@composable-os/ui/components/button";
 import {
@@ -11,7 +17,7 @@ import {
 } from "@composable-os/ui/components/dropdown-menu";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { BoxIcon, DownloadIcon, EllipsisIcon, PlusIcon, UploadIcon } from "lucide-react";
+import { BoxIcon, DownloadIcon, EllipsisIcon, InfoIcon, PlusIcon, UploadIcon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { useManualAutomations } from "#/components/automations/hooks";
@@ -26,6 +32,9 @@ import { RecordImportDialog } from "#/components/import/record-import-dialog";
 import { PageCount, PageLayout } from "#/components/layout/page-layout";
 import { AssignByRules } from "#/components/list/assign-by-rules";
 import { exportListCsv } from "#/components/list/export-csv";
+import { LibraryList } from "#/components/lists/library-list";
+import { hasNewButton, listPart, queueModel } from "#/components/lists/list-model";
+import { QueueList } from "#/components/lists/queue-list";
 import { RecordName } from "#/components/record/record-name";
 import { ObjectViewBody, scrollFor, ViewTypeSwitcher } from "#/components/views/object-views";
 import { SavedViewsMenu } from "#/components/views/saved-views-menu";
@@ -36,18 +45,33 @@ import {
   type ViewSearch,
 } from "#/components/views/view-state";
 import { useRecordCount } from "#/lib/count";
+import { useMessages } from "#/lib/messages";
+import { openParamOf } from "#/lib/open-param";
 import { callOp } from "#/lib/operations";
 import { errorMessage } from "#/lib/query";
-import { type ObjectInfo, toObjectDefinition, useObjectInfo } from "#/lib/schema";
+import { type ObjectInfo, toObjectDefinition, useObjectInfo, useSchemaObjects } from "#/lib/schema";
+
+/** The list's search: a view's, `table` (the generic table asked for) and `open` (a sheet). */
+type ListSearch = ViewSearch & { table?: true; open?: string };
 
 export const Route = createFileRoute("/_app/x/$object/")({
-  validateSearch: (search: Record<string, unknown>): ViewSearch => parseViewSearchLoose(search),
+  validateSearch: (search: Record<string, unknown>): ListSearch => {
+    const open = openParamOf(search);
+    return {
+      ...parseViewSearchLoose(search),
+      ...(search.table === 1 || search.table === "1" || search.table === true
+        ? { table: true as const }
+        : {}),
+      ...(open ? { open } : {}),
+    };
+  },
   component: ExtensionListPage,
 });
 
 type Row = Record<string, unknown> & { id: string };
 
 function ExtensionListPage() {
+  const t = useMessages("app");
   const { object: name } = Route.useParams();
   const { object, isPending } = useObjectInfo(name);
   if (isPending) {
@@ -59,19 +83,95 @@ function ExtensionListPage() {
   }
   if (!object) {
     return (
-      <PageLayout title="Not found">
+      <PageLayout title={t("list.notFound")}>
         <EmptyState
           icon={BoxIcon}
-          title="This page isn’t here"
-          description="What it listed may belong to an extension that was removed. Choose another page from the menu."
+          title={t("list.notFound")}
+          description={t("list.notFoundHelp")}
         />
       </PageLayout>
     );
   }
-  return <ObjectList key={object.name} info={object} />;
+  return <ObjectListByRole key={object.name} info={object} />;
 }
 
-function ObjectList({ info }: { info: ObjectInfo }) {
+/** The part the object's role draws (Part G), with its New form. */
+function ObjectListByRole({ info }: { info: ObjectInfo }) {
+  const search = Route.useSearch();
+  const navigate = useNavigate({ from: "/x/$object/" });
+  const [creating, setCreating] = useState(false);
+  const part = listPart(info, search);
+  const model = part === "queue" ? queueModel(info) : null;
+  const newButton = hasNewButton(info)
+    ? { label: info.byHand?.label ?? "", onClick: () => setCreating(true) }
+    : undefined;
+  const tableHref = `/x/${info.name}?table=1`;
+  const form = newButton && (
+    <CreateRecordDialog
+      object={info}
+      open={creating}
+      onOpenChange={setCreating}
+      onCreated={(id) => {
+        setCreating(false);
+        navigate({ to: "/x/$object/$id", params: { object: info.name, id } });
+      }}
+    />
+  );
+  if (model) {
+    return (
+      <>
+        <QueueList
+          info={info}
+          model={model}
+          extra={search.filter}
+          newButton={newButton}
+          tableHref={tableHref}
+        />
+        {form}
+      </>
+    );
+  }
+  if (part === "library") {
+    return (
+      <>
+        <LibraryList
+          info={info}
+          extra={search.filter}
+          newButton={newButton}
+          tableHref={tableHref}
+        />
+        {form}
+      </>
+    );
+  }
+  return <ObjectList info={info} readOnly={part === "log"} />;
+}
+
+/** Where a log's records are made and shown, said over its read-only list (U31). */
+function LogNote({ info }: { info: ObjectInfo }) {
+  const t = useMessages("app");
+  const schema = useSchemaObjects();
+  const thing = info.label.toLowerCase();
+  const on = info.byHand?.on ? info.fields.find((f) => f.name === info.byHand?.on) : undefined;
+  const parent = on
+    ? schema.data?.objects.find((o) => o.name === String(on.options?.to ?? ""))
+    : undefined;
+  return (
+    <p className="flex items-start gap-2 text-sm text-muted-foreground" data-testid="log-note">
+      <InfoIcon className="mt-0.5 size-4 shrink-0" />
+      {parent && info.byHand
+        ? t("list.logMadeOn", {
+            thing,
+            parent: parent.label.toLowerCase(),
+            action: info.byHand.label,
+          })
+        : t("list.logShown", { thing })}
+    </p>
+  );
+}
+
+function ObjectList({ info, readOnly = false }: { info: ObjectInfo; readOnly?: boolean }) {
+  const t = useMessages("app");
   const definition: ObjectDefinition = useMemo(() => toObjectDefinition(info), [info]);
   const search = Route.useSearch();
   const navigate = useNavigate({ from: "/x/$object/" });
@@ -96,6 +196,7 @@ function ObjectList({ info }: { info: ObjectInfo }) {
   );
   const view = useViewState({ object: definition, defaults, search, setSearch });
   const [creating, setCreating] = useState(false);
+  const newButton = !readOnly && hasNewButton(info);
   const [importing, setImporting] = useState(false);
   const [exporting, setExporting] = useState(false);
   // Selection (and bulk actions) only when the object has an owner to assign by rules, or a bulk
@@ -112,9 +213,13 @@ function ObjectList({ info }: { info: ObjectInfo }) {
         sort: view.state.sort,
         columns: view.state.columns,
       });
-      const noun = (rowCount === 1 ? info.label : (info.plural ?? info.label)).toLowerCase();
-      if (truncated) toast.warning(`Exported the first ${rowCount} ${noun}`);
-      else toast.success(`Exported ${rowCount} ${noun}`);
+      const words = {
+        count: rowCount,
+        thing: info.label.toLowerCase(),
+        things: (info.plural ?? info.label).toLowerCase(),
+      };
+      if (truncated) toast.warning(t("list.exportedFirst", words));
+      else toast.success(t("list.exported", words));
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
@@ -180,34 +285,44 @@ function ObjectList({ info }: { info: ObjectInfo }) {
       titleAddon={
         <SavedViewsMenu
           object={info.name}
-          defaultLabel={`All ${plural.toLowerCase()}`}
+          defaultLabel={t("list.all", { things: plural.toLowerCase() })}
           view={view}
         />
       }
+      description={readOnly ? <LogNote info={info} /> : undefined}
       actions={
         <>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="icon" aria-label="List actions" disabled={exporting}>
+              <Button
+                variant="outline"
+                size="icon"
+                aria-label={t("list.actions")}
+                disabled={exporting}
+              >
                 <EllipsisIcon />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => setImporting(true)}>
-                <UploadIcon />
-                Import CSV
-              </DropdownMenuItem>
+              {/* A log is made where it shows, never brought in here (U31). */}
+              {!readOnly && (
+                <DropdownMenuItem onSelect={() => setImporting(true)}>
+                  <UploadIcon />
+                  {t("list.importCsv")}
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem onSelect={() => void onExport()}>
                 <DownloadIcon />
-                Export CSV
+                {t("list.exportCsv")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-          {/* Only an object that declares how one is made by hand has a New button (ADR 1050). */}
-          {info.byHand && (
+          {/* Only an object that declares how one is made by hand has a New button (ADR 1050),
+              and never a log, nor a form opened from another record (`byHand.on`, Part A). */}
+          {newButton && (
             <Button onClick={() => setCreating(true)}>
               <PlusIcon />
-              <span className="max-sm:sr-only">{info.byHand.label}</span>
+              <span className="max-sm:sr-only">{info.byHand?.label}</span>
             </Button>
           )}
         </>
@@ -263,13 +378,13 @@ function ObjectList({ info }: { info: ObjectInfo }) {
           empty={
             <EmptyState
               icon={BoxIcon}
-              title={`No ${plural.toLowerCase()} yet`}
-              description={info.byHand?.help ?? undefined}
+              title={t("list.empty", { things: plural.toLowerCase() })}
+              description={newButton ? (info.byHand?.help ?? undefined) : undefined}
               action={
-                info.byHand ? (
+                newButton ? (
                   <Button onClick={() => setCreating(true)}>
                     <PlusIcon />
-                    {info.byHand.label}
+                    {info.byHand?.label}
                   </Button>
                 ) : undefined
               }
@@ -277,16 +392,20 @@ function ObjectList({ info }: { info: ObjectInfo }) {
           }
         />
       )}
-      <RecordImportDialog object={info} open={importing} onOpenChange={setImporting} />
-      <CreateRecordDialog
-        object={info}
-        open={creating}
-        onOpenChange={setCreating}
-        onCreated={(id) => {
-          setCreating(false);
-          navigate({ to: "/x/$object/$id", params: { object: info.name, id } });
-        }}
-      />
+      {!readOnly && (
+        <RecordImportDialog object={info} open={importing} onOpenChange={setImporting} />
+      )}
+      {newButton && (
+        <CreateRecordDialog
+          object={info}
+          open={creating}
+          onOpenChange={setCreating}
+          onCreated={(id) => {
+            setCreating(false);
+            navigate({ to: "/x/$object/$id", params: { object: info.name, id } });
+          }}
+        />
+      )}
     </PageLayout>
   );
 }

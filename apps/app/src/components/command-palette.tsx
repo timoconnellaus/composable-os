@@ -1,6 +1,11 @@
-// Cmd-K command palette: global search (via the SearchAdapter), create actions, navigation and
-// preferences. Commands filter locally; search hits come from the adapter as you type, and hits
-// related by meaning (search.hybrid) are merged in under their own group once typing pauses.
+// Cmd-K command palette, the one search across the top (stage 86 Part E, owner's answer 5, U16):
+// global search (via the SearchAdapter), create actions, preferences and the places to go to.
+// Search hits are grouped by slice: People first, then the person's slices in the product's
+// order, each hit saying where it opens ("To pack · opens in Orders", "Opens the event at Who's
+// coming"); a pack record opens in its slice (lib/search-slices.ts). "Go to" (slices, places,
+// tabs, settings) comes last. Commands filter locally; search hits come from the adapter as you
+// type, and hits related by meaning (search.hybrid) are merged in under their own group once
+// typing pauses. Words from the app's message file (U32).
 import {
   Command,
   CommandEmpty,
@@ -36,6 +41,7 @@ import {
   UserPlusIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
+import { useMessages } from "#/lib/messages";
 import {
   MAIN_NAV,
   type NavItem,
@@ -45,12 +51,14 @@ import {
   STATUS_NAV,
 } from "#/lib/nav";
 import { placeCommands, placeIcon, splitRoute, useMyPlaces } from "#/lib/places";
+import { useSchemaObjects } from "#/lib/schema";
 import {
   type HighlightSegment,
   type SearchAdapter,
   type SearchHit,
   searchAdapter,
 } from "#/lib/search-adapter";
+import { hitGroups, type PlacedHit, placeHits } from "#/lib/search-slices";
 import { useDebounced } from "#/lib/use-debounced";
 import type { CreateKind } from "./app-commands.tsx";
 import { type Theme, useTheme } from "./theme.tsx";
@@ -119,8 +127,18 @@ export function Highlighted({ segments }: { segments: HighlightSegment[] }) {
   );
 }
 
-function SearchHitItem({ hit, onSelect }: { hit: SearchHit; onSelect: () => void }) {
+function SearchHitItem({
+  hit,
+  hint,
+  onSelect,
+}: {
+  hit: SearchHit;
+  /** Where it opens, in words; else the host's subtitle. */
+  hint?: string | null;
+  onSelect: () => void;
+}) {
   const Icon = HIT_ICON[hit.object] ?? BoxIcon;
+  const side = hint ?? hit.subtitle;
   return (
     <CommandItem value={`${hit.object}:${hit.id}`} onSelect={onSelect} className="items-start">
       <Icon className="mt-0.5" />
@@ -134,9 +152,12 @@ function SearchHitItem({ hit, onSelect }: { hit: SearchHit; onSelect: () => void
           </span>
         ) : null}
       </div>
-      {hit.subtitle && (
-        <span className="ml-auto max-w-[40%] truncate text-xs text-muted-foreground">
-          {hit.subtitle}
+      {side && (
+        <span
+          className="ml-auto max-w-[45%] truncate text-xs text-muted-foreground"
+          data-testid="search-hint"
+        >
+          {side}
         </span>
       )}
     </CommandItem>
@@ -152,18 +173,30 @@ export function CommandPalette({
   navPermissions,
   search = searchAdapter,
 }: CommandPaletteProps) {
+  const t = useMessages("app");
   const navigate = useNavigate();
   const { setTheme } = useTheme();
   const [query, setQuery] = useState("");
   const debounced = useDebounced(query.trim(), 200);
+  const mine = useMyPlaces();
+  const schema = useSchemaObjects();
 
   useEffect(() => {
     if (!open) setQuery("");
   }, [open]);
 
+  const menu = mine.data;
+  const objects = schema.data?.objects;
   const hits = useQuery({
-    queryKey: ["search", debounced],
-    queryFn: () => search.search(debounced, { limit: 8 }),
+    queryKey: ["search", debounced, Boolean(menu), Boolean(objects)],
+    queryFn: async () => {
+      const found = await search.search(debounced, { limit: 8 });
+      // Each hit in its slice, saying where it opens (Part E); as the host answered until the
+      // menu and the objects have loaded.
+      return menu && objects
+        ? placeHits(found, menu, objects)
+        : found.map((hit): PlacedHit => ({ ...hit, group: "across", hint: null }));
+    },
     enabled: open && debounced.length > 0,
     staleTime: 10_000,
   });
@@ -184,7 +217,7 @@ export function CommandPalette({
   };
   const go = (item: NavItem): PaletteCommand => ({
     id: `nav:${item.to}`,
-    label: item.to === "/" ? "Go to Home" : `Go to ${item.label}`,
+    label: item.to === "/" ? t("search.goToHome") : t("search.goToPlace", { place: item.label }),
     icon: item.icon,
     keywords: [item.label, ...(item.keywords ?? [])],
     run: close(() => navigate({ to: item.to })),
@@ -193,7 +226,7 @@ export function CommandPalette({
   const create: PaletteCommand[] = [
     {
       id: "create:person",
-      label: "New person",
+      label: t("search.newPerson"),
       icon: UserPlusIcon,
       keywords: ["create", "add", "contact"],
       shortcut: "C",
@@ -201,34 +234,38 @@ export function CommandPalette({
     },
     {
       id: "create:organisation",
-      label: "New organisation",
+      label: t("search.newOrganisation"),
       icon: Building2Icon,
       keywords: ["create", "add", "company"],
       run: () => onCreate("organisation"),
     },
     {
       id: "create:task",
-      label: "New task",
+      label: t("search.newTask"),
       icon: ListPlusIcon,
       keywords: ["create", "add", "todo", "follow up"],
       run: () => onCreate("task"),
     },
     {
       id: "import:csv",
-      label: "Import CSV",
+      label: t("search.importCsv"),
       icon: UploadIcon,
       keywords: ["import", "upload", "spreadsheet"],
       run: close(() => navigate({ to: "/import" })),
     },
   ];
-  // The menu's places, their tabs and Settings → Your business, as the host gives them to this
-  // person (`places.mine`, stage 79 step 7); then what no place holds: the machinery (Assistant,
-  // Automations, Trash, System status), notifications and Settings' own pages (U16).
-  const mine = useMyPlaces();
-  const placed = placeCommands(mine.data ?? { places: [], settings: [] });
+  // The slices, their places and tabs and Settings → Your business, as the host gives them to
+  // this person (`places.mine`, stage 79 step 7, stage 86 Part E); then what no place holds: the
+  // machinery (Assistant, Automations, Trash, System status), notifications and Settings' own
+  // pages (U16).
+  const placed = placeCommands(menu ?? { places: [], settings: [] }, {
+    settingsOf: (label) => t("search.settingsOf", { label }),
+    settingsHint: (group) => t("search.settingsHint", { group }),
+    settingsKeywords: [t("search.settingsWord"), t("search.setUpWord")],
+  });
   const placedRoutes = new Set<string>([
-    ...(mine.data?.places ?? []).flatMap((p) =>
-      p.tabs.flatMap((t) => t.parts.map((part) => splitRoute(part.route).path)),
+    ...(menu?.places ?? []).flatMap((p) =>
+      p.tabs.flatMap((tab) => tab.parts.map((part) => splitRoute(part.route).path)),
     ),
     ...placed.map((c) => splitRoute(c.route).path),
   ]);
@@ -248,7 +285,10 @@ export function CommandPalette({
     ...placed.map(
       (command): PaletteCommand => ({
         id: command.id,
-        label: command.kind === "place" ? `Go to ${command.label}` : command.label,
+        label:
+          command.kind === "place"
+            ? t("search.goToPlace", { place: command.label })
+            : command.label,
         hint: command.hint,
         icon: placeIcon(command.icon),
         keywords: [
@@ -276,12 +316,12 @@ export function CommandPalette({
     run: close(() => setTheme(theme)),
   });
   const prefs: PaletteCommand[] = [
-    themeCommand("light", "Light theme", SunIcon),
-    themeCommand("dark", "Dark theme", MoonIcon),
-    themeCommand("system", "System theme", MonitorIcon),
+    themeCommand("light", t("search.lightTheme"), SunIcon),
+    themeCommand("dark", t("search.darkTheme"), MoonIcon),
+    themeCommand("system", t("search.systemTheme"), MonitorIcon),
     {
       id: "shortcuts",
-      label: "Keyboard shortcuts",
+      label: t("search.shortcuts"),
       icon: KeyboardIcon,
       keywords: ["help", "keys", "hotkeys"],
       shortcut: "?",
@@ -289,10 +329,11 @@ export function CommandPalette({
     },
   ];
 
+  // "Go to" last (owner's answer 5).
   const groups: [string, PaletteCommand[]][] = [
-    ["Create", create.filter((c) => matches(c, query))],
-    ["Navigate", nav.filter((c) => matches(c, query))],
-    ["Preferences", prefs.filter((c) => matches(c, query))],
+    [t("search.create"), create.filter((c) => matches(c, query))],
+    [t("search.preferences"), prefs.filter((c) => matches(c, query))],
+    [t("search.goTo"), nav.filter((c) => matches(c, query))],
   ];
   const searchHits = debounced ? (hits.data ?? []) : [];
   const shown = new Set(searchHits.map((hit) => `${hit.object}:${hit.id}`));
@@ -306,14 +347,24 @@ export function CommandPalette({
     relatedHits.length === 0 &&
     !hits.isFetching;
 
+  const hintWords = (hit: PlacedHit) =>
+    hit.hint ? t(hit.hint.key as Parameters<typeof t>[0], hit.hint.params) : null;
   const sections: ReactNode[] = [];
-  if (searchHits.length > 0) {
+  for (const group of hitGroups(searchHits, menu ?? { slices: [] })) {
+    if (sections.length) sections.push(<CommandSeparator key={`sep:hits:${group.key}`} />);
+    const heading =
+      group.key === "people" ? t("search.people") : (group.label ?? t("search.across"));
     sections.push(
-      <CommandGroup key="search" heading="Search results">
-        {searchHits.map((hit) => (
+      <CommandGroup
+        key={`hits:${group.key}`}
+        heading={heading}
+        data-testid={`search-group-${group.key}`}
+      >
+        {group.hits.map((hit) => (
           <SearchHitItem
             key={`${hit.object}:${hit.id}`}
             hit={hit}
+            hint={hintWords(hit)}
             onSelect={close(() => navigate({ href: hit.href }))}
           />
         ))}
@@ -323,7 +374,7 @@ export function CommandPalette({
   if (relatedHits.length > 0) {
     if (sections.length) sections.push(<CommandSeparator key="sep:related" />);
     sections.push(
-      <CommandGroup key="related" heading="Related by meaning" data-testid="search-related">
+      <CommandGroup key="related" heading={t("search.related")} data-testid="search-related">
         {relatedHits.map((hit) => (
           <SearchHitItem
             key={`related:${hit.object}:${hit.id}`}
@@ -360,8 +411,8 @@ export function CommandPalette({
         showCloseButton={false}
       >
         <DialogHeader className="sr-only">
-          <DialogTitle>Command palette</DialogTitle>
-          <DialogDescription>Search, or run a command</DialogDescription>
+          <DialogTitle>{t("search.dialog")}</DialogTitle>
+          <DialogDescription>{t("search.dialogHelp")}</DialogDescription>
         </DialogHeader>
         <Command
           shouldFilter={false}
@@ -370,13 +421,13 @@ export function CommandPalette({
           <CommandInput
             value={query}
             onValueChange={setQuery}
-            placeholder="Search everything, or type a command…"
-            aria-label="Search or run a command"
+            placeholder={t("search.placeholder")}
+            aria-label={t("search.inputLabel")}
           />
           <CommandList className="max-h-[min(60svh,24rem)]">
-            {nothing && <CommandEmpty>No results.</CommandEmpty>}
+            {nothing && <CommandEmpty>{t("search.none")}</CommandEmpty>}
             {hits.isFetching && searchHits.length === 0 && (
-              <div className="px-4 py-3 text-sm text-muted-foreground">Searching…</div>
+              <div className="px-4 py-3 text-sm text-muted-foreground">{t("search.searching")}</div>
             )}
             {sections}
           </CommandList>

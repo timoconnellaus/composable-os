@@ -39,6 +39,7 @@ import { ExtensionFieldsCards } from "#/components/fields/fields-card";
 import { useInboxAccess } from "#/components/inbox/access";
 import { PersonConversations } from "#/components/inbox/person-conversations";
 import { useEnrichAction } from "#/components/integrations/enrich-action";
+import { MadeHereButtons } from "#/components/lists/made-here";
 import { useMergeAction } from "#/components/merge/merge-action";
 import { CoachPersonBasics } from "#/components/people/coach-members";
 import { CustomerAccountCard } from "#/components/people/customer-account-card";
@@ -276,6 +277,8 @@ function PersonRecord({
         subtitle={subtitle || person.emails.find((e) => e.primary)?.email}
         actions={
           <>
+            {/* A log made by hand on a person ("Give a course"; stage 86 Part A). */}
+            {!deleted && <MadeHereButtons object="person" id={person.id} />}
             {!deleted && <ManualAutomationButtons object="person" id={person.id} />}
             <AskAiButton record={{ object: "person", id: person.id, label: person.displayName }} />
             {addTask && (

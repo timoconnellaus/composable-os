@@ -25,7 +25,7 @@ export default defineExtension({
   permissions: { modules: [] },
   objects: {
     plan: {
-      label: "Plan", plural: "Plans", titleField: "name",
+      role: "setup", label: "Plan", plural: "Plans", titleField: "name",
       fields: {
         name: { type: "text", label: "Name" },
         person: { type: "relation", label: "Person", to: "person" },

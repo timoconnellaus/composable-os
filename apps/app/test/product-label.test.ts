@@ -1,6 +1,6 @@
 // Issue #155: with a client product's label set (COS_PRODUCT_LABEL), every surface that shows the
 // product's name shows the label: the MCP server's instructions here, and, read from source, the
-// screens (sidebar, sign-in, setup, the settings pages), the MCP consent screen and server, and
+// screens (the top bar, sign-in, setup, the settings pages), the MCP consent screen and server, and
 // the runner's pages. A surface that still printed the compiled name or the word "CRM" would show
 // a gym's staff the platform's product instead of theirs.
 import { setProductLabel } from "@composable-os/product";
@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { serverInstructions } from "../src/server/mcp/tools.ts";
 
 const SURFACES = [
-  "src/components/app-sidebar.tsx",
+  "src/components/frame/top-bar.tsx",
   "src/routes/__root.tsx",
   "src/routes/sign-in.tsx",
   "src/routes/_app/setup.tsx",

@@ -209,13 +209,15 @@ test("Sales overview reflects a win and clicks through to the deals it counted",
 test("pipelines and stages are set up under Settings → Your business → Sales", async ({ page }) => {
   await open(page, "/settings");
   await page.getByTestId("settings-place-sales").click();
-  await page.getByTestId("settings-list-deals.stage").click();
-  await expect(page.getByRole("heading", { level: 1, name: "Stages" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Negotiation" })).toBeVisible();
-  await open(page, "/settings/business/sales");
-  await page.getByTestId("settings-list-deals.pipeline").click();
-  await expect(page.getByRole("link", { name: "New business" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Renewals" })).toBeVisible();
+  // One section at a time (stage 86, owner's answer 6): a set-up list is drawn in place.
+  await page.getByTestId("settings-section-deals.stage").click();
+  const stages = page.getByTestId("settings-list-deals.stage");
+  await expect(stages.getByRole("heading", { level: 2, name: "Stages" })).toBeVisible();
+  await expect(stages.getByRole("link", { name: "Negotiation" })).toBeVisible();
+  await open(page, "/settings/business/sales?section=deals.pipeline");
+  const pipelines = page.getByTestId("settings-list-deals.pipeline");
+  await expect(pipelines.getByRole("link", { name: "New business" })).toBeVisible();
+  await expect(pipelines.getByRole("link", { name: "Renewals" })).toBeVisible();
   await open(page, "/settings/general");
   await expect(page.getByRole("combobox", { name: "Currency" })).toContainText("USD");
 });

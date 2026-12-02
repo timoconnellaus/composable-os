@@ -71,10 +71,12 @@ describe("whereIs", () => {
 });
 
 describe("place icons", () => {
-  it("draw every icon a preset or a neutral place names", () => {
+  it("draw every icon a product's place or slice, or a neutral place, names", () => {
     const named = new Set<string>(Object.values(NEUTRAL_PLACE_ICONS));
-    for (const product of Object.values(PRODUCTS))
+    for (const product of Object.values(PRODUCTS)) {
       for (const p of product.menu.places) named.add(p.icon);
+      for (const s of product.menu.slices) named.add(s.icon);
+    }
     for (const icon of named) expect(PLACE_ICONS, icon).toHaveProperty(icon);
   });
 });

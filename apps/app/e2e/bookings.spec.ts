@@ -22,6 +22,7 @@ import {
 import {
   choose,
   daytimeZone,
+  myMenu,
   open,
   openPlace,
   openScreen,
@@ -68,7 +69,7 @@ export default defineExtension({
   permissions: { modules: [] },
   objects: {
     pass: {
-      label: "Pass", plural: "Passes", titleField: "name",
+      role: "setup", label: "Pass", plural: "Passes", titleField: "name",
       fields: {
         name: { type: "text", label: "Name" },
         person: { type: "relation", label: "Person", to: "person", required: true },
@@ -333,19 +334,22 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
     const watch = watchRefusals(coach.page);
     await open(coach.page, "/");
     await expect(coach.page.locator('[data-shell="fixed-role"]')).toBeVisible();
-    // Its menu is the host's places for it, in order, each once.
-    const mine = await op<{
-      places: {
-        key: string;
-        label: string;
-        tabs: { label: string; parts: { route: string }[] }[];
-      }[];
-    }>(coach.page.request, "places.mine", {});
-    const entries = coach.page
-      .getByTestId("places-nav")
-      .locator('[data-testid^="place-nav-"]')
-      .getByRole("link");
-    await expect(entries).toHaveText(mine.places.map((p) => p.label));
+    // Its menu is the host's answer for it (stage 86 Part C): with one slice (the gym's coach),
+    // no links across the top and Today with the slice's places in the sidebar; with more (this
+    // server's CRM, whose added packs bring slices of their own), a link to each.
+    const mine = await myMenu(coach.page);
+    if (mine.slices.length < 2) {
+      await expect(coach.page.getByTestId("slice-links")).toHaveCount(0);
+      const entries = coach.page.getByTestId("places-nav").getByRole("link");
+      await expect(entries).toHaveText([
+        ...(mine.landing ? [mine.landing.label] : []),
+        ...(mine.slices[0]?.places.map((p) => p.label) ?? []),
+      ]);
+    } else {
+      await expect(
+        coach.page.getByTestId("slice-links").locator('[data-testid^="slice-link-"]'),
+      ).not.toHaveCount(0);
+    }
     const routes = mine.places.flatMap((p) => p.tabs.flatMap((t) => t.parts.map((x) => x.route)));
     // No record list (a small shell has none, ADR 0660). Programs holds only what a coach uses,
     // the bank and the builder (ADR 1001).

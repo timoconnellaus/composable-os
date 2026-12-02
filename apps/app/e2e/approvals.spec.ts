@@ -2,7 +2,7 @@
 // queued are approved or rejected whole or item by item, dependency cascades and out-of-order
 // refusals are shown, the sidebar count follows, and records show pending-change badges.
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { expectNoHorizontalScroll, isPhone, open } from "./helpers.ts";
+import { expectNoHorizontalScroll, isPhone, open, todayLink } from "./helpers.ts";
 import { type SeededSet, seedChangeSet } from "./mcp.ts";
 
 /**
@@ -11,13 +11,16 @@ import { type SeededSet, seedChangeSet } from "./mcp.ts";
  * its own: compare it with what the host says (`expectSidebarCount`), never read it as a baseline.
  */
 async function sidebarCount(page: Page): Promise<number> {
-  // Approvals is a tab of Today: the count is on Today's entry (stage 79 step 6).
-  const nav = page.getByTestId("place-nav-today").getByRole("link");
-  if (isPhone(page)) await page.getByRole("button", { name: "Toggle navigation" }).click();
-  await expect(nav).toBeVisible();
-  const badge = page.getByTestId("approvals-count");
+  // Approvals is a tab of Today: the count is on Today's link (stage 79 step 6), across the top
+  // when there are slice links (stage 86 Part C), else in the sidebar (the drawer on a phone).
+  const today = await todayLink(page);
+  await expect(today).toBeVisible();
+  const sidebar = page.getByTestId("place-nav-today");
+  const badge = (await sidebar.isVisible())
+    ? sidebar.getByTestId("approvals-count")
+    : today.getByTestId("approvals-count");
   const text = (await badge.count()) ? await badge.textContent() : "0";
-  if (isPhone(page)) await page.keyboard.press("Escape");
+  if (isPhone(page) && (await sidebar.isVisible())) await page.keyboard.press("Escape");
   return Number(text);
 }
 

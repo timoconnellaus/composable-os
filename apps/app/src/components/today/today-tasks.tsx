@@ -6,6 +6,7 @@ import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { Link } from "@tanstack/react-router";
 import { CheckSquareIcon, ListPlusIcon } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useMessages } from "#/lib/messages";
 import { useOp } from "#/lib/query";
 import { browserTimeZone } from "#/lib/time-zones";
 import { useAppCommands } from "../app-commands.tsx";
@@ -15,6 +16,7 @@ import { TaskList } from "../record/tasks.tsx";
 import { TodaySection } from "./today-section.tsx";
 
 export function TodayTasks() {
+  const t = useMessages("app");
   const timezone = useMemo(browserTimeZone, []);
   const mine = useOp("task.listMine", { timezone }, { refetchOnWindowFocus: true });
   const actions = useTaskActions(null, null);
@@ -49,23 +51,24 @@ export function TodayTasks() {
   const newTask = (
     <Button variant="outline" className="min-h-11" onClick={() => create("task")}>
       <ListPlusIcon />
-      New task
+      {t("today.newTask")}
     </Button>
   );
   const count = mine.data
     ? done.length
-      ? `${left.length} left · ${done.length} done`
-      : `${left.length} left`
+      ? t("today.tasksLeftDone", { left: left.length, done: done.length })
+      : t("today.tasksLeft", { left: left.length })
     : undefined;
 
   return (
     <TodaySection
       id="today-tasks"
-      title="Your tasks"
+      title={t("today.tasks")}
+      level={3}
       count={count}
       action={
         <Button asChild variant="ghost" className="min-h-11">
-          <Link to="/tasks">All tasks</Link>
+          <Link to="/tasks">{t("today.allTasks")}</Link>
         </Button>
       }
     >
@@ -73,18 +76,16 @@ export function TodayTasks() {
         <Skeleton className="h-20" />
       ) : mine.isError ? (
         <ErrorState
-          title="Could not load your tasks"
+          title={t("today.tasksError")}
           error={mine.error}
           onRetry={() => void mine.refetch()}
         />
       ) : !left.length && !done.length ? (
         <EmptyState
           icon={CheckSquareIcon}
-          title="Nothing due today"
+          title={t("today.nothingDue")}
           description={
-            later
-              ? `Your tasks that are overdue or due today show here. ${later} more ${later === 1 ? "is" : "are"} under All tasks.`
-              : "Your tasks that are overdue or due today show here."
+            later ? t("today.nothingDueMore", { count: later }) : t("today.nothingDueHelp")
           }
           action={newTask}
           className="py-8"
@@ -93,7 +94,7 @@ export function TodayTasks() {
         <div className="grid gap-3">
           <div className="rounded-md border px-3 py-1">
             <TaskList
-              label="Your tasks for today"
+              label={t("today.tasksLabel")}
               tasks={[...left, ...done]}
               onToggle={toggle}
               showLinks
