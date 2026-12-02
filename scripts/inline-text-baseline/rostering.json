@@ -1,0 +1,22 @@
+{
+  "packs/rostering/blocks/rostering-away/away-list.tsx": 21,
+  "packs/rostering/blocks/rostering-checklist/checklist.tsx": 23,
+  "packs/rostering/blocks/rostering-checklists/checklists.tsx": 19,
+  "packs/rostering/blocks/rostering-my-availability/my-availability.tsx": 31,
+  "packs/rostering/blocks/rostering-my-calendar/my-calendar.tsx": 13,
+  "packs/rostering/blocks/rostering-my-shifts/my-hours.tsx": 21,
+  "packs/rostering/blocks/rostering-my-shifts/my-shifts.tsx": 17,
+  "packs/rostering/blocks/rostering-native-checklist/checklist-screen.tsx": 19,
+  "packs/rostering/blocks/rostering-native-my-availability/my-availability-screen.tsx": 26,
+  "packs/rostering/blocks/rostering-native-my-calendar/my-calendar-screen.tsx": 14,
+  "packs/rostering/blocks/rostering-native-my-shifts/my-hours-screen.tsx": 11,
+  "packs/rostering/blocks/rostering-native-my-shifts/my-shifts-screen.tsx": 9,
+  "packs/rostering/blocks/rostering-native-offers/offers-screen.tsx": 7,
+  "packs/rostering/blocks/rostering-native-roster/roster-screen.tsx": 6,
+  "packs/rostering/blocks/rostering-offers/offers.tsx": 11,
+  "packs/rostering/blocks/rostering-patterns/patterns.tsx": 14,
+  "packs/rostering/blocks/rostering-pay/pay.tsx": 47,
+  "packs/rostering/blocks/rostering-qualifications/qualifications.tsx": 10,
+  "packs/rostering/blocks/rostering-week/assign.tsx": 18,
+  "packs/rostering/blocks/rostering-week/week.tsx": 15
+}

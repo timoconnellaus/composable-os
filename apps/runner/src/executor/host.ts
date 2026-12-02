@@ -241,7 +241,16 @@ export interface RunState {
 
 type Envelope =
   | { ok: true; value: unknown }
-  | { ok: false; error: { code: string; message: string; details?: unknown } };
+  | {
+      ok: false;
+      error: {
+        code: string;
+        message: string;
+        details?: unknown;
+        key?: string;
+        params?: Readonly<Record<string, string | number>>;
+      };
+    };
 
 function json(value: unknown): unknown {
   return JSON.parse(JSON.stringify(value ?? null));
@@ -257,6 +266,9 @@ function errorEnvelope(error: unknown): Envelope {
       ...(typed.code !== "internal" && typed.details !== undefined
         ? { details: typed.details }
         : {}),
+      // Its words (stage 86 Part H): a tool that lets the host's refusal escape keeps them.
+      ...(typed.code !== "internal" && typed.key !== undefined ? { key: typed.key } : {}),
+      ...(typed.code !== "internal" && typed.params !== undefined ? { params: typed.params } : {}),
     },
   };
 }

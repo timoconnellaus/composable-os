@@ -96,8 +96,7 @@ One version of an item that is bought and counted (large, black), with its price
 | --- | --- |
 | Plural | Variants |
 | Title field | `name` |
-| Listed in | the menu, in its suggested place |
-| Suggested place | `shop`, position 11 |
+| Listed in | no menu: reached by links and search |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`sellable`](/reference/behaviours/#sellable), [`stock`](/reference/behaviours/#stock), [`agreements`](/reference/behaviours/#agreements), [`public`](/reference/behaviours/#public) |
 | Indexes | `item`; `sku`; `barcode`; `supplier`; `state` |
 
@@ -223,7 +222,7 @@ A way an order's goods reach the buyer: posted, collected, or taken now at the g
 | --- | --- |
 | Plural | Delivery options |
 | Title field | `name` |
-| Listed in | Settings (a set-up list) |
+| Listed in | the menu, in its suggested place |
 | Suggested place | `shop` |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand), [`sellable`](/reference/behaviours/#sellable), [`public`](/reference/behaviours/#public) |
 
@@ -311,7 +310,7 @@ What a paid order to post or collect gives staff to do: pack it, then send it or
 | Title field | `name` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `shop`, position 12 |
-| Behaviours | [`states`](/reference/behaviours/#states), [`customer`](/reference/behaviours/#customer) |
+| Behaviours | [`queue`](/reference/behaviours/#queue), [`act`](/reference/behaviours/#act), [`states`](/reference/behaviours/#states), [`customer`](/reference/behaviours/#customer) |
 | Indexes | `state`; `order`; `buyer` |
 
 ### Fields
@@ -343,6 +342,55 @@ What a paid order to post or collect gives staff to do: pack it, then send it or
 
 ```json
 {
+  "queue": {
+    "waiting": [
+      "to_pack",
+      "packed",
+      "ready"
+    ]
+  },
+  "act": {
+    "inPlace": [
+      {
+        "tool": "markPacked",
+        "when": {
+          "state": "to_pack"
+        },
+        "undo": {
+          "move": "to_pack"
+        }
+      },
+      {
+        "tool": "markSent",
+        "when": {
+          "kind": "post",
+          "state": "packed"
+        },
+        "final": true
+      },
+      {
+        "tool": "markReady",
+        "when": {
+          "kind": "collect",
+          "state": "packed"
+        }
+      },
+      {
+        "tool": "markCollected",
+        "when": {
+          "state": "ready"
+        },
+        "final": true
+      }
+    ],
+    "sheet": {
+      "tool": "markSent",
+      "fields": [
+        "tracking"
+      ],
+      "final": true
+    }
+  },
   "states": {
     "field": "state",
     "initial": "to_pack",

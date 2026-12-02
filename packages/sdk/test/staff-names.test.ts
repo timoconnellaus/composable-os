@@ -25,6 +25,7 @@ function pack(publishable: Record<string, unknown>, chapter: Record<string, unkn
       page: {
         label: "Page",
         plural: "Pages",
+        role: "setup",
         titleField: "title",
         fields: {
           title: { type: "text", label: "Title" },
@@ -38,6 +39,7 @@ function pack(publishable: Record<string, unknown>, chapter: Record<string, unkn
       chapter: {
         label: "Chapter",
         plural: "Chapters",
+        role: "setup",
         titleField: "name",
         fields: chapterFields as never,
         ...chapter,
@@ -107,7 +109,7 @@ describe("publishable.staffNames (ADR 0708)", () => {
   });
 
   it("refuses a title that is not plain text, and an order that is not a number", () => {
-    expect(issues(names, { titleField: "email" })).toEqual([
+    expect(issues(names, { role: "setup", titleField: "email" })).toEqual([
       '"chapter" relates to manual.chapter, whose title field is not plain text',
     ]);
     expect(issues({ ...base, staffNames: [{ field: "chapter", order: "note" }] })).toEqual([

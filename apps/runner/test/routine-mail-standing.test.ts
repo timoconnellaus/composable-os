@@ -34,6 +34,7 @@ export default defineExtension({
     item: {
       label: "Item",
       plural: "Items",
+      role: "setup",
       titleField: "name",
       fields: {
         name: { type: "text", label: "Name" },

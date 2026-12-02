@@ -11,6 +11,7 @@ export default defineExtension({
     visit: {
       label: "Visit",
       plural: "Visits",
+      role: "setup",
       titleField: "name",
       fields: {
         name: { type: "text", label: "Name" },

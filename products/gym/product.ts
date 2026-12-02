@@ -1,27 +1,75 @@
-// The gym product (stage 81, ADR 1002): what a gym or studio runs. Its menu is the one the owner
-// agreed on 2026-11-30 (stage 79, ADR 1000's table, the spec's answers and the mockups in
-// `.kim/mockups/`). It holds
-// only screens and lists that exist; a tab the mockups drew with nothing behind it yet (Overdue in
-// Payments, Mine and Unassigned in Inbox, Reports' own pages) is stage 80's.
-import { defineProduct } from "../src/product.ts";
+// The gym product (stage 81, ADR 1002): what a gym or studio runs. Its places are grouped into the
+// seven slices of ADR 1080 (stage 86): Gym, Events, Shop, Online, Memberships, Team and Website,
+// each in its own file (`slices/<key>.ts`) so the sessions rebuilding slices in parallel never
+// edit one file, with People, Payments, Reports and Settings across them all and Today the first
+// link. It holds only screens and lists that exist; each slice's step redesigns its own.
+import { defineProduct, type MenuPlace, type RoleMenu } from "../src/product.ts";
+import messages from "./messages/en.ts";
+import { events, eventsPlaces } from "./slices/events.ts";
+import { gymPlaces, gym as gymSlice } from "./slices/gym.ts";
+import { memberships, membershipsPlaces } from "./slices/memberships.ts";
+import { online, onlinePlaces } from "./slices/online.ts";
+import { shop, shopPlaces } from "./slices/shop.ts";
+import { team, teamPlaces } from "./slices/team.ts";
+import { website, websitePlaces } from "./slices/website.ts";
 
-/** An owner's places, in order: the admin's menu. */
-const OWNER = [
-  "today",
-  "classes",
-  "members",
-  "programs",
-  "courses",
-  "events",
-  "shop",
-  "inbox",
-  "payments",
-  "team",
-  "equipment",
-  "website",
-  "reports",
-  "settings",
+/** Today: where everyone lands, the first link across the top (stage 86 Part B). */
+const TODAY: MenuPlace = {
+  key: "today",
+  label: "Today",
+  icon: "sun",
+  holds: [
+    // Today's page shows today's checklists in it (stage 79 step 8).
+    { label: "Today", parts: [{ core: "today" }, { screen: "dailychecks/today" }] },
+    { core: "tasks" },
+    { core: "approvals", label: "Waiting for you" },
+    { screen: "core/desk" },
+    // Procedures to read, with all of them under (stage 86 Part J: an item on the coach's Today
+    // when Knowledge declares one).
+    {
+      label: "To read",
+      parts: [{ screen: "knowledge/toRead" }, { screen: "knowledge/procedures" }],
+    },
+  ],
+};
+
+/** Across every slice (ADR 1080 decision 2). */
+const ACROSS_PLACES: MenuPlace[] = [
+  {
+    key: "people",
+    label: "People",
+    icon: "users-round",
+    // Everyone is Gym's Members (a member is everyone who trains, the owner's answer 2): People
+    // holds what needs sorting, what happened, and the businesses the gym buys from.
+    holds: [
+      { label: "To review", parts: [{ core: "suggestedContacts" }, { core: "duplicates" }] },
+      { core: "activity", label: "Recent activity" },
+      { core: "organisations", label: "Suppliers" },
+    ],
+  },
+  {
+    key: "payments",
+    label: "Payments",
+    icon: "credit-card",
+    holds: [{ core: "orders" }, { core: "subscriptions", label: "Recurring payments" }],
+  },
+  { key: "reports", label: "Reports", icon: "chart-column", holds: [{ core: "dashboards" }] },
+  { key: "settings", label: "Settings", icon: "settings", holds: [{ core: "settings" }] },
 ];
+
+const SLICES = [gymSlice, events, shop, online, memberships, team, website];
+const ACROSS = ACROSS_PLACES.map((p) => p.key);
+
+/** A coach's own places, in no owner's menu (ADR 1000). */
+const COACH_ONLY = ["myShifts"];
+
+/** An owner's menu: every slice, without the coach's own places, and everything across. */
+const OWNER: RoleMenu = {
+  slices: Object.fromEntries(
+    SLICES.map((s) => [s.key, s.places.filter((p) => !COACH_ONLY.includes(p))]),
+  ),
+  across: ACROSS,
+};
 
 export const gym = defineProduct({
   id: "gym",
@@ -41,174 +89,42 @@ export const gym = defineProduct({
     "shop",
     "ticketing",
   ],
+  // Everyone who trains is a member (the owner's answer 2, 2026-12-02).
+  glossary: {
+    person: { one: "member", other: "members" },
+    class: { one: "class", other: "classes" },
+    coach: { one: "coach", other: "coaches" },
+    session: { one: "session", other: "sessions" },
+    pass: { one: "pass", other: "passes" },
+  },
+  messages,
   menu: {
     places: [
-      {
-        key: "today",
-        label: "Today",
-        icon: "sun",
-        holds: [
-          // Today's page shows today's checklists in it (step 8).
-          { label: "Today", parts: [{ core: "today" }, { screen: "dailychecks/today" }] },
-          { core: "tasks" },
-          { core: "approvals", label: "Waiting for you" },
-          { screen: "core/desk" },
-        ],
-      },
-      {
-        key: "classes",
-        label: "Classes",
-        icon: "calendar-days",
-        holds: [
-          { list: "bookings.class", label: "Timetable" },
-          { screen: "bookings/classList" },
-          { screen: "bookings/desk", label: "Book someone in" },
-          { list: "bookings.appointment" },
-          { list: "bookings.booking" },
-          { list: "bookings.series", label: "Weekly classes" },
-        ],
-      },
-      {
-        key: "members",
-        label: "Members",
-        icon: "users",
-        holds: [
-          { core: "people", label: "Everyone" },
-          { list: "memberships.membership" },
-          { list: "memberships.pass" },
-          { label: "To review", parts: [{ core: "suggestedContacts" }, { core: "duplicates" }] },
-          { core: "activity", label: "Recent activity" },
-        ],
-      },
-      {
-        key: "programs",
-        label: "Programs",
-        icon: "dumbbell",
-        holds: [
-          { list: "programs.program" },
-          { screen: "programs/bank" },
-          { list: "programs.assignment", label: "Who has what" },
-          { screen: "programs/builder" },
-        ],
-      },
-      {
-        key: "courses",
-        label: "Courses",
-        icon: "graduation-cap",
-        holds: [
-          { list: "courses.course" },
-          { list: "courses.bundle" },
-          { list: "courses.enrolment", label: "Students" },
-        ],
-      },
-      {
-        key: "events",
-        label: "Events",
-        icon: "ticket",
-        holds: [{ list: "ticketing.event" }, { list: "ticketing.ticket" }],
-      },
-      {
-        key: "shop",
-        label: "Shop",
-        icon: "shopping-bag",
-        holds: [
-          { list: "shop.shipment", view: "toPack", label: "To send" },
-          { list: "shop.item" },
-          { list: "shop.variant", view: "stock", label: "Stock" },
-          { core: "organisations", label: "Suppliers" },
-        ],
-      },
-      { key: "inbox", label: "Inbox", icon: "inbox", holds: [{ core: "inbox" }] },
-      {
-        key: "payments",
-        label: "Payments",
-        icon: "credit-card",
-        holds: [{ core: "orders" }, { core: "subscriptions", label: "Recurring payments" }],
-      },
-      {
-        key: "team",
-        label: "Team",
-        icon: "contact",
-        holds: [
-          { screen: "rostering/roster" },
-          { screen: "rostering/timeOff" },
-          { screen: "rostering/pay" },
-          { list: "knowledge.procedure" },
-          { screen: "rostering/patterns" },
-          { screen: "rostering/qualifications" },
-          { screen: "rostering/checklists" },
-          { screen: "knowledge/readStatus" },
-          { screen: "dailychecks/history" },
-        ],
-      },
-      {
-        key: "equipment",
-        label: "Equipment",
-        icon: "wrench",
-        holds: [{ list: "equipment.item", label: "Equipment" }, { list: "equipment.fault" }],
-      },
-      {
-        key: "website",
-        label: "Website",
-        icon: "globe",
-        holds: [
-          { list: "content.post" },
-          { list: "knowledge.helppage" },
-          { list: "forms.form" },
-          { list: "forms.submission", label: "Answers" },
-        ],
-      },
-      { key: "reports", label: "Reports", icon: "chart-column", holds: [{ core: "dashboards" }] },
-      { key: "settings", label: "Settings", icon: "settings", holds: [{ core: "settings" }] },
-      // A coach's own places (ADR 1000): in no owner's menu.
-      {
-        key: "myShifts",
-        label: "My shifts",
-        icon: "calendar-clock",
-        holds: [
-          { screen: "rostering/myShifts" },
-          { screen: "rostering/offers", label: "On offer" },
-          { screen: "rostering/myTimeOff" },
-          { screen: "rostering/myCalendar" },
-        ],
-      },
-      {
-        key: "toRead",
-        label: "To read",
-        icon: "book-open",
-        holds: [
-          { screen: "knowledge/toRead" },
-          { screen: "knowledge/procedures", label: "All procedures" },
-        ],
-      },
+      TODAY,
+      ...gymPlaces,
+      ...eventsPlaces,
+      ...shopPlaces,
+      ...onlinePlaces,
+      ...membershipsPlaces,
+      ...teamPlaces,
+      ...websitePlaces,
+      ...ACROSS_PLACES,
     ],
+    landing: "today",
+    slices: SLICES,
+    across: ACROSS,
     menus: {
       admin: OWNER,
       // Staff who are neither admin nor a pack role see the admin's menu, cut down by the gates
-      // to what they may open (the spec, "Decided by this spec").
+      // to what they may open (stage 79, "Decided by this spec").
       member: OWNER,
       viewer: OWNER,
-      coach: ["today", "classes", "members", "programs", "myShifts", "toRead"],
+      // A coach works in the gym only, so sees no links (stage 86 Part C).
+      coach: { slices: { gym: ["classes", "members", "programs", "myShifts"] }, across: [] },
     },
-    absorbs: { bookings: "classes", people: "members" },
-    settings: {
-      classes: {
-        packs: ["bookings"],
-        lists: [
-          "bookings.classtype",
-          "bookings.room",
-          "bookings.coach",
-          "bookings.closure",
-          "bookings.service",
-        ],
-      },
-      members: { packs: ["memberships"], lists: ["memberships.plan", "memberships.passtype"] },
-      courses: { lists: ["courses.plan", "courses.theme", "courses.progress"] },
-      events: { packs: ["ticketing"], lists: ["ticketing.tickettype"] },
-      shop: { packs: ["shop"], lists: ["shop.delivery"] },
-      team: { packs: ["rostering"], lists: ["rostering.duty", "knowledge.section"] },
-      website: { packs: ["forms"], lists: ["content.category", "knowledge.helptopic"] },
-    },
+    // The host's own Today items in a slice's group; the rest are across the business.
+    today: { "host.uncovered": "team", "host.checklists": "team" },
+    absorbs: { bookings: "classes" },
     leaves: [
       // The bank screen is the way in to exercises, the roster to duty shifts, Patterns to duty
       // series, a person's training to logged sets.
@@ -216,6 +132,14 @@ export const gym = defineProduct({
       "programs.log",
       "rostering.shift",
       "rostering.dutyseries",
+      // Logs (U31): on their parent and the person, never a tab.
+      "bookings.booking",
+      "ticketing.ticket",
+      // A pass a member holds; the memberships in trouble are Memberships' home queue.
+      "memberships.pass",
+      "courses.enrolment",
+      "courses.progress",
+      "programs.assignment",
     ],
     // A member's page (ADR 1000, U26): what they hold and what needs sorting, what they are booked
     // into (classes, appointments, event tickets), their training (programs, sessions, courses and

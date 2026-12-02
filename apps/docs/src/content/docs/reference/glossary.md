@@ -1724,6 +1724,46 @@ The host decides each person's menu: the places their role sees, holding only wh
 _Avoid_: section, group, nav group (a pack names no section of its own), module, the "Extensions"
 list
 
+### Slice
+
+An area of a business with its own work: its own home, a short menu of at most five places, and
+its own settings (ADR 1080, stage 86). The gym's are Gym, Events, Shop, Online, Memberships, Team
+and Website; People, Payments, Reports and Settings sit **across** every slice, and Today is the
+landing page, not a slice. A product groups its places into slices (`menu.slices`); links across
+the top of the admin move between them, with a dot where something waits, and the open slice's
+menu is the sidebar. A person who sees one slice (a coach, the CRM) sees no links. A pack suggests
+a slice by a neutral key (`place: { key, slice }`); an addition may add to a slice or add one,
+never take one away.
+_Avoid_: module, area (in code), section, workspace, switcher
+
+### Object role
+
+What an object a pack declares is, which decides its screens (ADR 1080, U28): `sold` (a catalogue
+and the sell editor), `scheduled` (it happens at a time: a class, an appointment; a week calendar
+and its roll), `work` (a queue that opens on what waits, with its action in place), `library`
+(search, filters with counts, duplicate, archive, where used), `setup` (a plain table in its
+slice's settings) or `log` (no tab and no New button; shown on its parent and on the person, made
+by what creates it or by its `byHand.on` form there: "Add a guest"). `partOf` marks a child edited
+only inside its parent (an item's variants). Kept apart from a **Pack role**, which a staff account
+holds.
+_Avoid_: object type, kind (in this sense), pack role
+
+### Held
+
+A thing a person holds: a membership, a pass (ADR 1080, amended 2026-12-02). Its object is marked
+`heldBy` (its relation to the person). It lives on the person's page and has no tab or list of its
+own. It may declare a queue for the ones in trouble (a membership whose payment failed), shown on
+Today and its slice's home, each row named by the person. A mark like `partOf`, not a role.
+_Avoid_: holding (for the object), a log (it is declared `role: "log"` but is not one in speech)
+
+### Message file
+
+A pack's, a product's, core's or the app's words, keyed, one file per language
+(`messages/en.ts`, ADR 1083): every word a person reads comes from one. A product's **glossary**
+sets its terms once (the gym's "member", the CRM's "client"), and messages name a term
+(`{term:person}`) rather than spelling it out. A lint fails on inline text.
+_Avoid_: strings file, locale file, copy
+
 ### Preset
 
 The menu of one kind of business, in code (ADR 1000, stage 79 step 3): its places in order, what

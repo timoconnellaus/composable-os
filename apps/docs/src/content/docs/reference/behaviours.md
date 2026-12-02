@@ -6,6 +6,18 @@ editUrl: false
 
 A behaviour is a declarative rule set an object opts into in its manifest, enforced by the host in the same batch as the write, for every actor (ADR 0404). A pack composes behaviours; it never hooks writes. This list is read from `ObjectSpec` in `packages/sdk/src/contract.ts`, with the declarations that open records to customers and the public.
 
+## queue
+
+What a `work` object's queue opens on (spec 86 Part G): the states (or, for an object with stages, the stage types or stage keys) that wait for someone, and the order they are worked in (oldest first by default). Required on a `work` object; on a held object (`heldBy`) the states that mean trouble; refused on a `setup`, a `scheduled` and any other `log` object.
+
+Declared as `queue: QueueSpec` on an object. Declared by: [`deals.deal`](/packs/deals/data-model/), [`equipment.fault`](/packs/equipment/data-model/), [`forms.submission`](/packs/forms/data-model/), [`jobs.job`](/packs/jobs/data-model/), [`jobs.visit`](/packs/jobs/data-model/), [`jobs.variation`](/packs/jobs/data-model/), [`leads.lead`](/packs/leads/data-model/), [`memberships.membership`](/packs/memberships/data-model/), [`rostering.shift`](/packs/rostering/data-model/), [`shop.shipment`](/packs/shop/data-model/).
+
+## act
+
+The depths the object is handled at (ADR 1080 decision 3, U30): actions in place on its row, the one action a sheet holds with its fields, and the sections of the expanded sheet. Left out, a row opens the record's page.
+
+Declared as `act: ActSpec` on an object. Declared by: [`equipment.fault`](/packs/equipment/data-model/), [`forms.submission`](/packs/forms/data-model/), [`shop.shipment`](/packs/shop/data-model/).
+
 ## stages
 
 A pipeline-like stage behaviour (see StagesSpec).

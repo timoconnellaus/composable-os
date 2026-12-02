@@ -12,6 +12,13 @@
 // left out and said (`cos diff <block>`), so an upgrade never breaks the app's build. `cos
 // upgrade` also lists every copied block whose upstream files changed since it was copied.
 //
+// A pack's words (stage 86 Part H): a block of a pack reads the pack's English from its client
+// package and the app's own words over it from `<app>/src/messages/<pack>.ts` (`../../messages/
+// <pack>.ts` from the block). `cos add` copies the pack's message file from the release beside
+// them (`<pack>.en.ts`, the words as copied) and writes the app's own file once, empty: a key the
+// app sets there replaces the pack's. `cos diff <block>` lists the pack's keys added, removed or
+// reworded since the copy; `--accept` takes the release's file as the copy.
+//
 // A block in the release's client kit is `blocks/<name>/`: its files and a block.json:
 //   { "name", "pack": "deals" | null, "skin": "web" | "native", "operations": [...],
 //     "files": [...], "dependsOn": [...] }
@@ -114,6 +121,91 @@ export function installCommand(root: string, app: string, packages: string[]): s
 
 /** Where a block's files go: `<app>/src/blocks/<name>/`. */
 const blockDir = (app: string, name: string) => join(app, "src", "blocks", name);
+
+/** A pack's English message file in the release's client kit (stage 86 Part H). */
+export const kitMessages = (pack: string) => `messages/${pack}/en.ts`;
+
+/**
+ * Where an app keeps a pack's words: the release's file as copied (`english`) and its own over it
+ * (`own`), in `<app>/src/messages/`.
+ */
+export function appMessageFiles(app: string, pack: string): { english: string; own: string } {
+  const dir = join(app, "src", "messages");
+  return { english: join(dir, `${pack}.en.ts`), own: join(dir, `${pack}.ts`) };
+}
+
+/** The app's own words file for a pack, as `cos add` first writes it: no key set. */
+export function ownWordsSource(pack: string): string {
+  return [
+    `// Your words for the ${pack} pack's blocks: a key set here replaces the pack's English`,
+    `// (${pack}.en.ts, as cos add copied it from the release; cos diff lists the keys it changes).`,
+    `// This file is yours: cos never writes it again.`,
+    'import type { Translation } from "@composable-os/client";',
+    `import type en from "./${pack}.en.ts";`,
+    "",
+    "const words: Translation<typeof en> = {};",
+    "",
+    "export default words;",
+    "",
+  ].join("\n");
+}
+
+/**
+ * A message file's keys and words, read from its text: each `"key": "words"` (the words may be
+ * on the next line). Enough for a file written as the platform writes them.
+ */
+export function messageKeys(source: string): Map<string, string> {
+  const out = new Map<string, string>();
+  const entry = /^\s*"([^"\\]+)"\s*:\s*("(?:[^"\\]|\\.)*")\s*,?\s*$/gm;
+  const flat = source.replace(/:\s*\n\s*"/g, ': "');
+  for (const m of flat.matchAll(entry))
+    out.set(m[1] as string, JSON.parse(m[2] as string) as string);
+  return out;
+}
+
+/** The keys of `after` added, removed or reworded since `before`, a line each. */
+export function changedKeys(before: Map<string, string>, after: Map<string, string>): string[] {
+  const out: string[] = [];
+  for (const key of [...new Set([...before.keys(), ...after.keys()])].sort()) {
+    const a = before.get(key);
+    const b = after.get(key);
+    if (a === b) continue;
+    if (a === undefined) out.push(`+ ${key}: ${JSON.stringify(b)}`);
+    else if (b === undefined) out.push(`- ${key} (was ${JSON.stringify(a)})`);
+    else out.push(`~ ${key}: ${JSON.stringify(a)} → ${JSON.stringify(b)}`);
+  }
+  return out;
+}
+
+/**
+ * Copies a pack's message file from the kit into the app, when the release has one and the app
+ * has not got it yet, and writes the app's own words file when it has none. Returns the files
+ * written, relative to the repo.
+ */
+function copyPackMessages(
+  root: string,
+  kit: ClientKit,
+  app: string,
+  pack: string,
+  check: boolean | undefined,
+): string[] {
+  const bytes = kit.get(kitMessages(pack));
+  if (!bytes) return [];
+  const { english, own } = appMessageFiles(app, pack);
+  const written: string[] = [];
+  if (!existsSync(join(root, english))) {
+    if (!check) {
+      mkdirSync(dirname(join(root, english)), { recursive: true });
+      writeFileSync(join(root, english), bytes);
+    }
+    written.push(english);
+  }
+  if (!existsSync(join(root, own))) {
+    if (!check) writeFileSync(join(root, own), ownWordsSource(pack));
+    written.push(own);
+  }
+  return written;
+}
 
 /** Whether `child` is strictly inside `parent` (both resolved). */
 const inside = (parent: string, child: string) => {
@@ -404,6 +496,8 @@ export interface Copied {
   needs: Map<string, string>;
   /** The apps that got files. */
   apps: string[];
+  /** Packs' message files written beside the blocks (stage 86 Part H), relative to the repo. */
+  words: string[];
 }
 
 /**
@@ -432,6 +526,7 @@ export function copyBlocks(
   const added: string[] = [];
   const needs = new Map<string, string>();
   const apps: string[] = [];
+  const words: string[] = [];
   const visit = (block: string, trail: string[]) => {
     if (lock[block] || added.includes(block)) return;
     if (trail.includes(block))
@@ -480,6 +575,8 @@ export function copyBlocks(
     }
     lock[block] = { version, app, files };
     added.push(block);
+    if (manifest.pack)
+      words.push(...copyPackMessages(root, kit, app, manifest.pack, options.check));
     for (const [pkg, range] of Object.entries(manifest.packages ?? {})) {
       // The platform's own packages at this release's version, never `*`.
       needs.set(pkg, pkg.startsWith("@composable-os/") ? version : range);
@@ -495,7 +592,7 @@ export function copyBlocks(
     for (const block of sections.missing) visit(block, []);
     written = writeAccountSections(root, product, kit, lock, options.check);
   }
-  return { added, needs, apps, ...written };
+  return { added, needs, apps, words, ...written };
 }
 
 /** What `cos add --replace` will take away, worked out before anything is touched. */
@@ -605,7 +702,7 @@ export async function add(argv: string[], flags: Flags, deps: Deps): Promise<num
       `${name}'s old copy was already deleted${lock[name] ? ` and ${version}'s copied (${LOCK} records it)` : ""}, then: ${error instanceof Error ? error.message : String(error)}`,
     );
   }
-  const { added, needs, apps, unwired } = copied;
+  const { added, needs, apps, unwired, words } = copied;
   writeLock(root, lock);
   if (replaced) {
     deps.io.out(
@@ -647,6 +744,11 @@ export async function add(argv: string[], flags: Flags, deps: Deps): Promise<num
       ? `Copied ${added.join(", ")} (${version}) into ${added.map((b) => blockDir(lock[b]?.app ?? "", b)).join(", ")}. The files are yours now; ${LOCK} records where they came from.`
       : `${name} is already copied (${LOCK}). To take the release's copy in place of yours, run cos add ${name} --replace (it stops first if you edited the copy: cos diff ${name} shows the edits).`,
   );
+  if (words.length) {
+    deps.io.out(
+      `Its pack's words: ${words.join(", ")}. The .en.ts file is the release's English as copied; set a key in the other to say it your way (cos diff ${name} lists the keys a release changes).`,
+    );
+  }
   for (const shell of Object.values(ACCOUNT_SHELLS).filter((s) => lock[s])) {
     const app = lock[shell]?.app ?? "";
     deps.io.out(
@@ -702,6 +804,30 @@ export async function diff(argv: string[], flags: Flags, deps: Deps): Promise<nu
       `cos diff --accept records a block as merged up to the version product.ts is on (${product.platform.version}), not ${target}. Run cos upgrade first, or leave out --version.`,
     );
   }
+  // The pack's words (stage 86 Part H): its keys changed between the app's copy and `kit`'s.
+  // Returns whether any did; `--accept` takes the release's file as the copy.
+  const words = (kit: Map<string, Uint8Array>): boolean => {
+    const pack = blockManifest(kit, name).pack;
+    const upstream = pack ? kit.get(kitMessages(pack)) : undefined;
+    if (!pack || !upstream) return false;
+    const { english, own } = appMessageFiles(entry.app, pack);
+    const path = join(root, english);
+    const here = existsSync(path) ? readFileSync(path, "utf8") : "";
+    const lines = changedKeys(messageKeys(here), messageKeys(decode(upstream)));
+    if (!lines.length) return false;
+    io.out(
+      `\nWords of the ${pack} pack, ${existsSync(path) ? `${english} as copied` : "not copied here"} → ${target}:`,
+    );
+    for (const line of lines) io.out(`  ${line}`);
+    io.out(
+      `A removed key set in ${own} no longer says anything: take it out. A reworded one you set there keeps your words.`,
+    );
+    if (accept) {
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, upstream);
+    }
+    return true;
+  };
   const accepted = (kit: Map<string, Uint8Array>) => {
     if (!accept) return;
     const manifest = blockManifest(kit, name);
@@ -747,10 +873,13 @@ export async function diff(argv: string[], flags: Flags, deps: Deps): Promise<nu
       );
       for (const line of lineDiff(here, upstream)) io.out(line);
     }
+    const reworded = words(kit);
     io.out(
       changed
         ? `${name}'s files in ${target} changed since it was copied (the release was rebuilt at the same version). Apply by hand; nothing is changed.`
-        : `No upstream change: ${name} was copied from ${entry.version}, the version product.ts is on.`,
+        : reworded
+          ? `${name}'s files have no upstream change; its pack's words do (above).`
+          : `No upstream change: ${name} was copied from ${entry.version}, the version product.ts is on.`,
     );
     if (changed) accepted(kit);
     return 0;
@@ -775,6 +904,7 @@ export async function diff(argv: string[], flags: Flags, deps: Deps): Promise<nu
     for (const line of lineDiff(textA, textB)) io.out(line);
   }
   if (!changed) io.out("  none");
+  words(to.kit);
   for (const dep of after.dependsOn.filter((d) => !before.dependsOn.includes(d))) {
     io.out(`It now depends on ${dep}: cos add ${dep}`);
   }

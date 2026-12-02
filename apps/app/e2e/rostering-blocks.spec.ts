@@ -25,7 +25,14 @@ import {
   type Page,
   test,
 } from "@playwright/test";
-import { expectNoHorizontalScroll, open, openScreen, unique, waitForScreen } from "./helpers.ts";
+import {
+  expectNoHorizontalScroll,
+  myMenu,
+  open,
+  openScreen,
+  unique,
+  waitForScreen,
+} from "./helpers.ts";
 
 test.skip(
   process.env.E2E_REUSE_SERVER === "1" && process.env.E2E_ROSTERING_REUSED !== "1",
@@ -437,10 +444,14 @@ test("someone who handles pay totals, locks and exports a period", async ({
     // Someone who does not handle pay is shown nothing of the business's pay: no Pay in their
     // navigation, and its address is "not found".
     await open(ann.page, "/");
-    // A rostered account's small shell lists its screens under each place (until step 12).
-    const theirs = ann.page.getByTestId("place-nav-team").getByRole("link");
-    await expect(theirs.first()).toBeVisible();
-    await expect(theirs.filter({ hasText: /^Pay$/ })).toHaveCount(0);
+    // A rostered account's menu (`places.mine`, what its shell draws) holds no Pay.
+    const theirs = await myMenu(ann.page);
+    expect(theirs.places.flatMap((p) => p.tabs.filter((t) => t.label === "Pay"))).toEqual([]);
+    expect(
+      theirs.places.flatMap((p) =>
+        p.tabs.flatMap((t) => t.parts.filter((x) => x.route.startsWith("/s/rostering/pay"))),
+      ),
+    ).toEqual([]);
     await ann.page.goto("/s/rostering/pay");
     await expect(ann.page.getByTestId("not-found")).toBeVisible();
     await expect(ann.page.getByText("1.00")).toHaveCount(0);

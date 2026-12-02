@@ -63,6 +63,7 @@ export default defineExtension({
   },
   objects: {
     pipeline: {
+      role: "setup",
       label: "Pipeline",
       plural: "Pipelines",
       icon: "kanban",
@@ -70,7 +71,6 @@ export default defineExtension({
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New pipeline", fields: ["name"] },
       description: "A sales process: an ordered set of stages deals move through.",
-      navigation: "settings",
       place: { key: "sales" },
       fields: {
         name: { type: "text", label: "Name", required: true },
@@ -84,6 +84,7 @@ export default defineExtension({
       },
     },
     stage: {
+      role: "setup",
       label: "Stage",
       plural: "Stages",
       icon: "list-ordered",
@@ -93,7 +94,6 @@ export default defineExtension({
       description:
         "One step of a pipeline: its order, whether deals in it are open, won or lost, the " +
         "default probability, and the deal fields required to enter it (stage rules).",
-      navigation: "settings",
       place: { key: "sales" },
       fields: {
         name: { type: "text", label: "Name", required: true },
@@ -140,6 +140,8 @@ export default defineExtension({
       },
     },
     deal: {
+      role: "work",
+      queue: { waiting: ["open"], order: { field: "expectedClose" } },
       label: "Deal",
       plural: "Deals",
       icon: "handshake",
@@ -269,6 +271,8 @@ export default defineExtension({
       ],
     },
     participant: {
+      role: "log",
+      partOf: "deal",
       label: "Deal participant",
       plural: "Deal participants",
       icon: "users",

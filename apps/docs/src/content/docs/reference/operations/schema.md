@@ -8,7 +8,7 @@ editUrl: false
 
 ## schema.objects
 
-List every object in the field registry (core objects and extension objects) with their fields: name, label, type, filterability, sortability, whether computed, and type options (select choices, relation target, formula expression). Use it before record.* and list filters. Read-only.
+List every object in the field registry (core objects and extension objects) with their fields: name, label, type, filterability, sortability, whether computed, and type options (select choices, relation target, formula expression). Each extension object has a role (ADR 1080): sold (made and changed in its sell editor), scheduled (it happens at a time: a class, an appointment; shown on a week calendar), work (a queue: its queue names the states that wait, act the actions taken on a row), library, setup (a list in settings) or log (made by what creates it, a sale or a booking, and shown on its parent and the person). A log with heldBy is a thing a person holds (a membership, a pass): it lives on that person's page, and its queue, if any, names the states that mean trouble. Never offer to make a log with record.create: offer its byHand words from the record named by byHand.on ('Add a guest' on an event, not 'New ticket'), or say what makes it. A partOf object is changed only inside its parent. Use it before record.* and list filters. Read-only.
 
 |  |  |
 | --- | --- |
@@ -35,6 +35,16 @@ List every object in the field registry (core objects and extension objects) wit
 | `objects[].extension` | string or null | yes |   |   |
 | `objects[].description` | string or null | yes |   |   |
 | `objects[].view` | string | yes |   |   |
+| `objects[].role` | `"sold"`, `"scheduled"`, `"work"`, `"library"`, `"setup"`, `"log"` or null | yes |   |   |
+| `objects[].partOf` | string or null | yes |   |   |
+| `objects[].heldBy` | string or null | yes |   |   |
+| `objects[].queue` | object or null | yes |   |   |
+| `objects[].queue.waiting` | array of string | yes |   |   |
+| `objects[].queue.field` | string or null | yes |   |   |
+| `objects[].queue.order` | object | yes |   |   |
+| `objects[].queue.order.field` | string | yes |   |   |
+| `objects[].queue.order.direction` | `"asc"`, `"desc"` | yes |   |   |
+| `objects[].act` | map of any or null | yes |   |   |
 | `objects[].fields` | array of object | yes |   |   |
 | `objects[].fields[].name` | string | yes |   |   |
 | `objects[].fields[].label` | string | yes |   |   |
@@ -86,6 +96,7 @@ List every object in the field registry (core objects and extension objects) wit
 | `objects[].byHand.label` | string | yes |   |   |
 | `objects[].byHand.help` | string or null | yes |   |   |
 | `objects[].byHand.fields` | array of string | yes |   |   |
+| `objects[].byHand.on` | string or null | yes |   |   |
 | `objects[].byHand.narrow` | map of map of string | yes |   |   |
 | `objects[].byHand.set` | map of string or number or boolean | yes |   |   |
 | `objects[].byHand.tool` | object or null | yes |   |   |

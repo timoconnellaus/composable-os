@@ -47,7 +47,14 @@ Read these before writing. They are the source of truth; this skill only gives t
    its own `packs` too, and must list it if its menu names it (step 8). Keep `composableOs.optional: true` in `package.json` unless the
    request says everyone gets it: an optional extension does nothing until an admin installs it,
    so say that when you report the work.
-4. **Declare the objects** in `index.ts` with `defineExtension`. For each: `label`, `plural`,
+   Give it a message file (`messages/en.ts`, `export default defineMessages({ ... })`, ADR
+   1083) for every word a person reads outside the manifest's labels: its screens' and blocks',
+   its refusals' (`throw refusal(en, "errors.full", { class })`), its mail's (`routineMessage(en,
+   "mail.booked")`) and its notifications' (`ctx.notify(to, { key: "notices.x" })`). Write a
+   glossary term as `{term:person}`, never the word. Pass the file to `defineExtension` as
+   `messages: en`, so the host renders the mail and notifications in the product's glossary.
+4. **Declare the objects** in `index.ts` with `defineExtension`. For each: its `role` (what it
+   is, which decides its screens: "What each object is", below), `label`, `plural`,
    `icon`, `titleField`, `description`, `fields`. Use the field type that says what the value is
    (`currency`, `date`, `user`, `select` with options), not `text` for everything. A `formula`
    reads only the same record's fields (and, on a `publishable` object, `publishedAt` and
@@ -93,8 +100,11 @@ Read these before writing. They are the source of truth; this skill only gives t
    kind of business. Use one in use when it fits (`people`, `sales`, `payments`, `bookings`,
    `courses`, `events`, `shop`, `team`, `equipment`, `website`); a new key is one camelCase word.
    With no `place` the object is in no menu, reached by links and search only: right for records
-   that are only ever seen on another record's page (Deals' participants). Set-up records are
-   `navigation: "settings"`, with the `place` their list sits under in Settings. `settingsPlace`
+   that are only ever seen on another record's page (Deals' participants). A `setup` object's
+   `place` is where its list sits in its slice's settings (`navigation: "settings"` is retired:
+   the check warns on it, and it is refused after this release). A `log` and a `partOf` child
+   suggest no place. `place.slice` names the slice it belongs in (`shop`, `events`, `team`).
+   `settingsPlace`
    names the place your `settings` are about. `nav`, `navigation: "main"` and `navigationOrder`
    are refused. Where a place sits is the product's **menu** (`menu` in `products/<id>/product.ts`,
    `docs/guides/presets.md`): for a pack a product lists, add each new screen and list to that
@@ -119,7 +129,7 @@ Read these before writing. They are the source of truth; this skill only gives t
    `internal: true` (the generic pages never show it). Give every record a
    name: a `titleField` people read, with `titleDefault` (a related record's name) when it may be
    left empty, never a code. A document field's object gets a screen that edits it. Say how a
-   person makes one by hand with `byHand` (ADR 1050): the job in their words ("Give a ticket",
+   person makes one by hand with `byHand` (ADR 1050): the job in their words ("Add a guest",
    "New class type"), a line of `help` for them, and only the few `fields` they know then, with
    `narrow` when one field's choices depend on another and `set` for what says how it was made.
    Never the state, a field the host or a move fills, or a code. An object made only by the host
@@ -134,6 +144,53 @@ Read these before writing. They are the source of truth; this skill only gives t
    `expect(host.issues).toEqual([])` (Deals: `test/deals.test.ts`, first test).
 11. **Check, fix, repeat** (last section), then run `pnpm lint`, `pnpm typecheck` and `pnpm test`
     at the repository root: a shipped extension is part of the runner's bundle and its tests.
+
+### What each object is (object roles)
+
+Every object declares a `role` (ADR 1080, U28 to U31): what it is, which decides the screens the
+admin draws for it. `cos ext check` refuses an object without one. Ask "what does a person do with
+these records?" and pick the first that fits:
+
+- **`sold`**: something a customer buys (an event, a shop item, a plan). It, or a child that is
+  `partOf` it, declares `sellable`. It is made in the sell editor and shown in a catalogue, never
+  the generic form.
+- **`scheduled`**: something that happens at a time (a class, an appointment, a shift). It
+  declares `calendar` (the field its time is in) and no `queue`. Its list opens on a week
+  calendar, on today; its pack designs the roll (who is coming, with check-in).
+- **`work`**: something someone works through until it is done (an order to send, a fault, a
+  new lead). It declares `states` (or `stages`) and a `queue: { waiting, order? }` naming the
+  states that wait, none of them final (for stages, stage types such as `open`; for neither, the
+  options of a select named by `queue.field`). Its list opens on what waits, oldest first.
+- **`library`**: a collection people search and reuse (exercises, procedures, forms). It has a
+  `titleField`; its select, relation and boolean fields become its filters. Its records can be
+  archived (`record.archive`): the host adds `archivedAt`, so never declare that field.
+- **`setup`**: the business's own lists that other records pick from (class types, rooms,
+  delivery options). A plain table in its slice's settings; its `place` is that settings group.
+  Never a `queue`.
+- **`log`**: a record made by something else (a sale, a booking, a set logged) and read on its
+  parent and on the person (a ticket, a booking, an enrolment). No `place`, and a `recordTabs` or
+  `recordPanels` entry shows it on its parent or the person. Made by hand only from where it
+  shows: its `byHand.on` names the relation the form is opened from, which the form fills and
+  never asks ("Add a guest" on an event: `on: "event"`).
+
+A role is a floor: a pack may design a screen beyond it, never fall back below it.
+
+- **`heldBy: "<relation>"`** marks a thing a person holds (a membership, a pass): a relation
+  (one record) to `person`. Its role is `log`, it has no place, and a `recordTabs` or
+  `recordPanels` entry shows it on the person. It may declare a `queue` naming the states that
+  mean trouble (a membership past due): those show on Today and its slice's home, each row named
+  by the person, and a product names it as a slice's `home.queue`.
+
+- **`partOf: "<relation>"`** marks a child edited only inside its parent (an item's variants, an
+  event's ticket types): a required (or read-only) relation to another object of your pack. It
+  has no place and no settings list.
+- **`act`** says where an item is handled (U30): `inPlace` actions on its row (a tool of your pack,
+  with `when` on its field values, `final` and `undo`; or a `move` to a state), the one action a
+  `sheet` holds with its `fields` (each a tool input, by name or through `input`), and the tabs
+  of the `expanded` sheet. Shop's shipment is the example: "Mark packed" with undo, "Mark sent"
+  final, and a sheet for the tracking reference.
+- The table of every shipped object's role and form is `packages/core/test/object-roles.test.ts`:
+  add yours there.
 
 ### Behaviours
 

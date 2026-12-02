@@ -17,6 +17,7 @@ function pack(room: Obj = {}, klass: Obj = {}, booking: Obj = {}) {
       room: {
         label: "Room",
         plural: "Rooms",
+        role: "setup",
         titleField: "name",
         fields: { name: { type: "text", label: "Name", required: true }, location: where },
         located: { field: "location" },
@@ -25,6 +26,7 @@ function pack(room: Obj = {}, klass: Obj = {}, booking: Obj = {}) {
       klass: {
         label: "Class",
         plural: "Classes",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name" },
@@ -38,6 +40,7 @@ function pack(room: Obj = {}, klass: Obj = {}, booking: Obj = {}) {
       booking: {
         label: "Booking",
         plural: "Bookings",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name" },

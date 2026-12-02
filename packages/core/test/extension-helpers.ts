@@ -22,7 +22,28 @@ export function manifest(
   id: string,
   rest: Partial<Omit<ExtensionManifest, "id">> = {},
 ): ExtensionManifest {
-  return manifestSchema.parse({ version: "1.0.0", contractVersion: 1, ...rest, id });
+  return manifestSchema.parse({
+    version: "1.0.0",
+    contractVersion: 1,
+    ...rest,
+    objects: withRoles(rest.objects),
+    id,
+  });
+}
+
+/**
+ * Every object a role (ADR 1080): a fixture that names none is a set-up list, as the host draws
+ * an extension installed before roles. A test about roles names its own.
+ */
+export function withRoles<O extends Record<string, unknown>>(
+  objects: Record<string, O> | undefined,
+): Record<string, O> {
+  return Object.fromEntries(
+    Object.entries(objects ?? {}).map(([name, object]) => [
+      name,
+      "role" in object ? object : { role: "setup", ...object },
+    ]),
+  );
 }
 
 /** Plans and applies `m` (refusing on issues), then refreshes the field registry. */

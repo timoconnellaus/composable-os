@@ -29,7 +29,7 @@ beforeAll(async () => {
       id,
       `permissions: { read: ["organisation"], modules: ["ops"] },
   objects: {
-    note: { label: "Note", plural: "Notes", titleField: "title", fields: { title: { type: "text", label: "Title" } } },
+    note: { role: "setup", label: "Note", plural: "Notes", titleField: "title", fields: { title: { type: "text", label: "Title" } } },
   },
   fields: { organisation: { flag: { type: "boolean", label: "Flag" } } },
   tools: {

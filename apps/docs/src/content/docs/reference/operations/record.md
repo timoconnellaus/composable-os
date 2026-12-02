@@ -6,6 +6,34 @@ sidebar:
 editUrl: false
 ---
 
+## record.archive
+
+Archive a record of a library or sold object (an exercise, a shop item, an event): one something uses, so it is kept rather than put in the Trash. It stays wherever it was used (an item on its orders) and its history is kept; it no longer shows in pickers or in record.list (unless archived: 'include' or 'only' is asked), nor to customers or the public. Undo with record.unarchive. Returns the record, its archivedAt set.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 80, pattern `^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)?$` | Object: an extension object (`<extension>.<object>`) or a core object |
+| `id` | string | yes | min length 1, max length 64 | Record id |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes |   |   |
+| `id` | string | yes |   |   |
+| `title` | string or null | yes |   |   |
+| `values` | map of any | yes |   |   |
+| `createdAt` | string or null | yes |   |   |
+| `updatedAt` | string or null | yes |   |   |
+
 ## record.cancelSchedule
 
 Drop the scheduled publish of a record of a publishable object. What is live stays live. Not found when nothing is scheduled. A person with the publish permission does it at once. An AI assistant, MCP client, automation or extension may call it too: then it never happens at once, under any approval policy. It waits for a person with the publish permission to approve it (the result says it is pending), and is refused on approval if the record changed since it was asked for. The account it acts for must hold the publish permission to ask.
@@ -278,6 +306,7 @@ List records of an extension object (or a core object's extension fields) with t
 | `limit` | integer |   | ≥ 1, ≤ 200, default `50` |   |
 | `fields` | array of string |   | at most 100 | Return only these fields of each item (id is always included). |
 | `object` | string | yes | min length 1, max length 80, pattern `^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)?$` | Object: an extension object (`<extension>.<object>`) or a core object |
+| `archived` | `"hide"`, `"include"`, `"only"` |   | default `"hide"` | A library's or sold object's archived records (record.archive): left out by default, as a picker lists them; 'include' lists them too, 'only' lists just them. |
 
 ### Output
 
@@ -513,6 +542,34 @@ Records most similar in meaning to one record (people like this person, organisa
 | `hits[].matchedBy` | array of `"text"`, `"meaning"` | yes |   |   |
 | `hits[].text` | string |   |   |   |
 | `message` | string or null | yes |   |   |
+
+## record.unarchive
+
+Bring back an archived record of a library or sold object: it shows in pickers and lists again, and to customers and the public as its other rules allow. Returns the record, its archivedAt cleared.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 80, pattern `^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)?$` | Object: an extension object (`<extension>.<object>`) or a core object |
+| `id` | string | yes | min length 1, max length 64 | Record id |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes |   |   |
+| `id` | string | yes |   |   |
+| `title` | string or null | yes |   |   |
+| `values` | map of any | yes |   |   |
+| `createdAt` | string or null | yes |   |   |
+| `updatedAt` | string or null | yes |   |   |
 
 ## record.unpublish
 

@@ -1,6 +1,7 @@
-// The menu is places (stage 79 step 6, ADR 1000): the sidebar renders the caller's places from
-// `places.mine`, in its order, each once, a place of several tabs shows them as a strip over the
-// routes that exist, and the machinery is in no entry. This server runs hosts/crm, so its
+// The menu is places (stage 79 step 6, ADR 1000), grouped into slices (stage 86 Part B): each
+// place once, reached from its slice's link across the top and the sidebar (slices.spec.ts holds
+// the frame itself), a place of several tabs shows them as a strip over the routes that exist,
+// and the machinery is in no entry. This server runs hosts/crm, so its
 // preset is `crm`; the gym's menu (an owner's 14 places, a coach's 6) is proven at the host
 // (packages/core/test/places.test.ts) and seen on staging once COS_PRESET=gym is set there.
 import { expect, type Page, test } from "@playwright/test";
@@ -20,37 +21,32 @@ async function myPlaces(page: Page): Promise<Places> {
   return ((await response.json()) as { data: Places }).data;
 }
 
-test("an admin's menu is the preset's places in order, each once, with a place's tabs over its pages", {
+test("an admin's menu is the product's places, each once, with a place's tabs over its pages", {
   tag: "@phone",
 }, async ({ page }) => {
   await open(page, "/");
   const mine = await myPlaces(page);
   expect(mine.preset).toBe("crm");
-  if (isPhone(page)) await page.getByRole("button", { name: "Toggle navigation" }).click();
-  const nav = page.getByLabel("Main navigation");
-  // Each entry's link (its count, when it has one, is beside it).
-  const entries = page
-    .getByTestId("places-nav")
-    .locator('[data-testid^="place-nav-"]')
-    .getByRole("link");
-  // Exactly the host's places, in its order (U1, U3): the CRM's first, then the places the
-  // installed packs suggest that the preset does not hold.
-  await expect(entries).toHaveText(mine.places.map((p) => p.label));
-  expect(mine.places.slice(0, 4).map((p) => p.label)).toEqual([
+  // The CRM's own first: Today, then its one slice's places (stage 86 Part J), then those across.
+  expect(mine.places.slice(0, 5).map((p) => p.label)).toEqual([
     "Today",
     "Inbox",
-    "People",
     "Organisations",
+    "Leads",
+    "Deals",
   ]);
-  // No entry twice (U2), and no machinery (U14): each is reached by its address and by search.
-  const labels = await entries.allTextContents();
+  // No place twice (U2).
+  const labels = mine.places.map((p) => p.key);
   expect(new Set(labels).size).toBe(labels.length);
+  // No machinery in the sidebar (U14): each is reached by its address and by search.
+  if (isPhone(page)) await page.getByRole("button", { name: "Toggle navigation" }).click();
+  const nav = page.getByLabel("Main navigation");
   for (const name of ["Extensions", "System status", "Assistant", "Trash", "Automations"]) {
     await expect(nav.getByRole("link", { name, exact: true })).toHaveCount(0);
   }
   // On a phone, every entry is a 44px target (U10).
   if (isPhone(page)) {
-    for (const box of await entries
+    for (const box of await nav
       .getByRole("link")
       .evaluateAll((links) => links.map((l) => l.getBoundingClientRect().height))) {
       expect(box).toBeGreaterThanOrEqual(44);
@@ -94,11 +90,14 @@ test("search finds every place, tab and settings page, each by the name it had b
     await input.fill(words);
   };
   const mine = await myPlaces(page);
-  // Every place of the menu (U16).
+  // Every place of the menu (U16), with the slice it is in beside it (stage 86 Part E).
+  const literal = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   for (const place of mine.places) {
     await search(place.label);
     await expect(
-      palette.getByRole("option", { name: `Go to ${place.label}`, exact: true }),
+      palette
+        .getByRole("option", { name: new RegExp(`^Go to ${literal(place.label)}\\b`) })
+        .first(),
     ).toBeVisible();
   }
   // A tab by the names its parts had: "duplicates" finds To review, held in People.

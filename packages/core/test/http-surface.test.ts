@@ -198,6 +198,7 @@ describe("the envelope", () => {
         error: {
           code: "not_found",
           message: `No ${ORDER} with id rec_nope`,
+          key: "errors.notFound",
           details: { object: ORDER, id: "rec_nope" },
         },
       },

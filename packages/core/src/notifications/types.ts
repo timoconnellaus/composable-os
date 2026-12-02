@@ -1,38 +1,55 @@
 // Notifications (ADR 0029, ADR 0132): typed, per user, in-app in stage 5. Every notification has a
 // type from NOTIFICATION_TYPES; stage 6b adds channels (email, Slack through gatekeepers) and user
 // preferences that route each type to channels. Delivery goes through `routeNotification`, so 6b
-// only registers channels and reads preferences.
+// only registers channels and reads preferences. Each type's name is in core's message file
+// (stage 86 Part H).
 import { z } from "zod";
+import words from "../../messages/en.ts";
 
 export const NOTIFICATION_TYPES = {
   /** Sent by an automation step (ctx.notify / notification.send from extension code). */
-  "automation.message": { label: "Automation messages", category: "automations" },
+  "automation.message": {
+    label: words["notifications.type.automation.message"],
+    category: "automations",
+  },
   /** An automation auto-paused (rate limit) or was paused by the kill switch. Admins. */
-  "automation.paused": { label: "Automation paused", category: "automations" },
+  "automation.paused": {
+    label: words["notifications.type.automation.paused"],
+    category: "automations",
+  },
   /** An automation run failed after its retries. Admins. */
-  "automation.failed": { label: "Automation run failed", category: "automations" },
+  "automation.failed": {
+    label: words["notifications.type.automation.failed"],
+    category: "automations",
+  },
   /** Changes are waiting for your approval (created while you were not looking). */
-  "approval.pending": { label: "Approvals waiting", category: "approvals" },
+  "approval.pending": {
+    label: words["notifications.type.approval.pending"],
+    category: "approvals",
+  },
   /** A change you (or your agent) asked for was approved or rejected. */
-  "approval.decided": { label: "Approval decisions", category: "approvals" },
+  "approval.decided": {
+    label: words["notifications.type.approval.decided"],
+    category: "approvals",
+  },
   /** Sent by a person or the system with notification.send. */
-  "system.message": { label: "Messages", category: "system" },
+  "system.message": { label: words["notifications.type.system.message"], category: "system" },
   /**
    * The daily digest in the app (stage 7b, ADR 0206): changes on your records, tasks due,
    * approvals waiting. Written by the delivery cron, one per person per day; it has its own
    * email preference (`digest`), so it is never routed to a channel per type.
    */
-  digest: { label: "Daily digest", category: "digest" },
+  digest: { label: words["notifications.type.digest"], category: "digest" },
   // The shared inbox (stage 36, ADR 0740), written by the host. The title names the conversation
   // and who did what; it never copies a message's words.
   /** A conversation was given to you. */
-  "inbox.assigned": { label: "Conversations given to you", category: "inbox" },
+  "inbox.assigned": { label: words["notifications.type.inbox.assigned"], category: "inbox" },
   /** Someone replied on a conversation you have. */
-  "inbox.reply": { label: "Replies on your conversations", category: "inbox" },
+  "inbox.reply": { label: words["notifications.type.inbox.reply"], category: "inbox" },
   /** A staff note on a conversation mentions you. */
-  "inbox.mention": { label: "Mentions in notes", category: "inbox" },
+  "inbox.mention": { label: words["notifications.type.inbox.mention"], category: "inbox" },
   /** A reply target is near on a conversation you have (or nobody has it: the admins). */
-  "inbox.due": { label: "Replies due", category: "inbox" },
+  "inbox.due": { label: words["notifications.type.inbox.due"], category: "inbox" },
 } as const;
 export type NotificationType = keyof typeof NOTIFICATION_TYPES;
 export const NOTIFICATION_TYPE_NAMES = Object.keys(NOTIFICATION_TYPES) as [

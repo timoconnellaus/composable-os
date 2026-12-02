@@ -97,6 +97,7 @@ export default defineExtension({
     project: {
       label: "Project",
       plural: "Projects",
+      role: "setup",
       icon: "folder-kanban",
       titleField: "name",
       description: "Work the business does for a client.",
@@ -215,7 +216,7 @@ beforeAll(async () => {
     clients,
     source(
       clients,
-      `label: "Clients", objects: { client: { label: "Client", plural: "Clients", titleField: "name", fields: { name: { type: "text", label: "Name" } } } },`,
+      `label: "Clients", objects: { client: { label: "Client", plural: "Clients", role: "setup", titleField: "name", fields: { name: { type: "text", label: "Name" } } } },`,
     ),
   );
 });
@@ -353,7 +354,7 @@ describe("a check that fails (criterion 6)", () => {
       id,
       files: source(
         id,
-        `objects: { thing: { label: "Thing", plural: "Things", titleField: "missing", fields: { name: { type: "text", label: "Name" } } } },`,
+        `objects: { thing: { label: "Thing", plural: "Things", role: "setup", titleField: "missing", fields: { name: { type: "text", label: "Name" } } } },`,
       ),
     });
     const failed = await asBuilder<Built>("build.extension", { id, words: "New record: Thing" });
@@ -369,7 +370,7 @@ describe("a check that fails (criterion 6)", () => {
       id,
       files: source(
         id,
-        `objects: { thing: { label: "Thing", plural: "Things", titleField: "name", fields: { name: { type: "text", label: "Name" } } } },`,
+        `objects: { thing: { label: "Thing", plural: "Things", role: "setup", titleField: "name", fields: { name: { type: "text", label: "Name" } } } },`,
       ),
     });
     const fixed = await asBuilder<Built>("build.extension", { id, words: "New record: Thing" });
@@ -437,7 +438,7 @@ describe("removing a field and going back (criterion 5)", () => {
       id,
       files: source(
         id,
-        `objects: { thing: { label: "Thing", plural: "Things", titleField: "name", fields: { name: { type: "text", label: "Name" } } } },`,
+        `objects: { thing: { label: "Thing", plural: "Things", role: "setup", titleField: "name", fields: { name: { type: "text", label: "Name" } } } },`,
       ),
     });
     await asBuilder("build.extension", { id, words: "New record: Thing" });

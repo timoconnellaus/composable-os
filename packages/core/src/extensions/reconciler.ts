@@ -20,6 +20,7 @@ import {
   isLosslessChange,
   isRestrictedField,
   type ObjectManifest,
+  withHostKeptFields,
 } from "@composable-os/sdk";
 import { CompiledQuery, type Kysely, sql } from "kysely";
 import { dropAllowanceStatements, termsSyncStatements } from "../allowance/index.ts";
@@ -695,11 +696,14 @@ async function dataIssues(
 export function planFromState(
   db: Kysely<CoreDatabase>,
   current: SchemaState,
-  manifest: ExtensionManifest,
+  declared: ExtensionManifest,
   now: string,
   /** The organisation's zone, for holders' terms written for the first time (ADR 0494). */
   orgZone = "UTC",
 ): ReconcilePlan {
+  // With the fields the host keeps on its objects: `archivedAt` on every library and sold object
+  // (spec 86 Part G), added as any field is, so archiving needs no core migration.
+  const manifest = withHostKeptFields(declared);
   const ext = manifest.id;
   const next = clone(current);
   const tableDdl: string[] = [];
@@ -725,6 +729,10 @@ export function planFromState(
       titleField: object.titleField,
       ...(object.description ? { description: object.description } : {}),
       fieldOrder: Object.keys(object.fields),
+      ...(object.role ? { role: object.role } : {}),
+      ...(object.partOf ? { partOf: object.partOf } : {}),
+      ...(object.queue ? { queue: object.queue } : {}),
+      ...(object.act ? { act: object.act } : {}),
       ...(object.navigation ? { navigation: object.navigation } : {}),
       ...(object.place ? { place: object.place } : {}),
       ...(object.indexes?.length ? { indexes: object.indexes } : {}),

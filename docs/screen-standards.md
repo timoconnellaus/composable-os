@@ -10,10 +10,12 @@ used).
   both standards.
 - **An object's role decides its kinds** (U28, ADR 1080):
   - a sold object gets a library (its catalogue) and an editor that meets E6 in full;
+  - a scheduled object gets a calendar with its roll (a day's-work screen);
   - a work object gets a day's-work screen;
   - a library object gets a library and an editor;
   - a set-up object gets a set-up page;
-  - a log gets no screen of its own and shows on its parent's record page.
+  - a log gets no screen of its own and shows on its parent's record page;
+  - a thing a person holds shows on the person, with a queue for the ones in trouble.
 - **A PR that adds or changes a screen names its kind** and meets every line of that kind's
   standard, or says which line it leaves out and why, and the owner agrees. A line marked "where it
   applies" is left out without asking when it plainly does not apply, and the PR says so.

@@ -116,18 +116,25 @@ A block is a screen, or part of one, for a pack or the base layer, in a web or a
 | [ui-button](/reference/blocks/ui-button/) | web | base layer |   |
 | [ui-card](/reference/blocks/ui-card/) | web | base layer |   |
 | [ui-checkbox](/reference/blocks/ui-checkbox/) | web | base layer |   |
+| [ui-dropdown-menu](/reference/blocks/ui-dropdown-menu/) | web | base layer |   |
 | [ui-empty](/reference/blocks/ui-empty/) | web | base layer |   |
 | [ui-empty-state](/reference/blocks/ui-empty-state/) | web | base layer |   |
 | [ui-field](/reference/blocks/ui-field/) | web | base layer |   |
 | [ui-hooks](/reference/blocks/ui-hooks/) | web | base layer |   |
 | [ui-input](/reference/blocks/ui-input/) | web | base layer |   |
 | [ui-item](/reference/blocks/ui-item/) | web | base layer |   |
+| [ui-item-sheet](/reference/blocks/ui-item-sheet/) | web | base layer | An item's sheet (stage 86 Part F, U30): what one action needs and its button, nothing more. |
 | [ui-label](/reference/blocks/ui-label/) | web | base layer |   |
+| [ui-library](/reference/blocks/ui-library/) | web | base layer | A library, and a catalogue (stage 86 Part G; the "library" and "catalogue" patterns of U35; L1 to L3, L6): things kept and picked from. |
 | [ui-picker](/reference/blocks/ui-picker/) | web | base layer |   |
+| [ui-queue](/reference/blocks/ui-queue/) | web | base layer | A queue (stage 86 Parts F and G; the "queue" pattern of U35; D1 to D4): what waits, in its order, each row with its action in place. |
 | [ui-radio-group](/reference/blocks/ui-radio-group/) | web | base layer |   |
+| [ui-row-action](/reference/blocks/ui-row-action/) | web | base layer | An item's action in place, on its row (stage 86 Part F, U20, U30): one button, one tap, with undo. |
 | [ui-select](/reference/blocks/ui-select/) | web | base layer |   |
 | [ui-separator](/reference/blocks/ui-separator/) | web | base layer |   |
+| [ui-sheet](/reference/blocks/ui-sheet/) | web | base layer |   |
 | [ui-skeleton](/reference/blocks/ui-skeleton/) | web | base layer |   |
+| [ui-sonner](/reference/blocks/ui-sonner/) | web | base layer |   |
 | [ui-switch](/reference/blocks/ui-switch/) | web | base layer |   |
 | [ui-table](/reference/blocks/ui-table/) | web | base layer |   |
 | [ui-tabs](/reference/blocks/ui-tabs/) | web | base layer |   |

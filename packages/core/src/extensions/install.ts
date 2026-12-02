@@ -49,6 +49,11 @@ export interface CheckIssue {
 export interface CheckResult {
   ok: boolean;
   issues: CheckIssue[];
+  /**
+   * What still works but is retired (`navigation: "settings"`, ADR 1080): `cos ext check` says
+   * them; they never fail a check or refuse an install.
+   */
+  warnings?: CheckIssue[];
   manifest: ExtensionManifest | null;
   /** The dry-run reconcile: DDL in order and the schema changes it makes. */
   plan: { ddl: string[]; changes: SchemaChange[] } | null;
@@ -67,7 +72,7 @@ function fromSource(issue: SourceIssue): CheckIssue {
 
 function fromManifest(issue: ManifestIssue): CheckIssue {
   return {
-    stage: issue.code === "contract" ? "contract" : "formula",
+    stage: issue.code === "contract" || issue.code === "warning" ? "contract" : "formula",
     code: issue.code,
     path: issue.path,
     message: issue.message,
@@ -97,18 +102,25 @@ export async function checkManifest(
   options: CheckOptions = {},
 ): Promise<{
   issues: CheckIssue[];
+  /** What still works but is retired (ADR 1080): said, never a reason to refuse. */
+  warnings: CheckIssue[];
   manifest: ExtensionManifest | null;
   plan: ReconcilePlan | null;
 }> {
   const knownObjects = listObjects()
     .map((o) => o.name)
     .filter((name) => name.includes(".") && !name.startsWith(`${id}.`));
-  const { manifest, issues } = validateManifest(rawManifest, {
+  const {
+    manifest,
+    issues,
+    warnings: retired,
+  } = validateManifest(rawManifest, {
     knownObjects,
     reservedIds: CORE_PERMISSION_NAMESPACES,
     baseFields: (object) => (isCoreTarget(object) ? coreFormulaFields(object) : {}),
   });
   const all = issues.map(fromManifest);
+  const warnings = retired.map(fromManifest);
   // Shipped dashboards (ADR 0103) must be valid dashboard specs; their SQL runs through the
   // query.sql guards when shown (the views it reads may not exist until this install).
   for (const [name, dashboard] of Object.entries(manifest?.dashboards ?? {})) {
@@ -212,9 +224,9 @@ export async function checkManifest(
   if (manifest && Object.keys(manifest.roles ?? {}).length && options.source !== "runtime") {
     all.push(...(await roleIssues(db, manifest, options.peers ?? [])));
   }
-  if (!manifest || all.length) return { issues: all, manifest, plan: null };
+  if (!manifest || all.length) return { issues: all, warnings, manifest, plan: null };
   const plan = await planReconcile(db, manifest, { now });
-  return { issues: plan.issues.map(fromReconcile), manifest, plan };
+  return { issues: plan.issues.map(fromReconcile), warnings, manifest, plan };
 }
 
 /** What kind of extension is being checked. `runtime`: written in the workspace, by AI or by hand. */
@@ -654,10 +666,17 @@ export async function checkEvaluated(
   if (!evaluated.ok) {
     return { ok: false, issues: evaluated.issues.map(fromSource), manifest: null, plan: null };
   }
-  const { issues, manifest, plan } = await checkManifest(db, id, evaluated.manifest, now, options);
+  const { issues, warnings, manifest, plan } = await checkManifest(
+    db,
+    id,
+    evaluated.manifest,
+    now,
+    options,
+  );
   return {
     ok: issues.length === 0,
     issues,
+    ...(warnings.length ? { warnings } : {}),
     manifest,
     plan: plan ? { ddl: plan.ddl, changes: plan.changes } : null,
   };

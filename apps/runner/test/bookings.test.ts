@@ -174,7 +174,7 @@ beforeAll(async () => {
         "bkfixture",
         `objects: {
           pass: {
-            label: "Pass", plural: "Passes", titleField: "name",
+            role: "setup", label: "Pass", plural: "Passes", titleField: "name",
             fields: {
               name: { type: "text", label: "Name" },
               person: { type: "relation", label: "Person", to: "person", required: true },

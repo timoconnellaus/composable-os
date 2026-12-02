@@ -160,3 +160,13 @@ triggers refusing every other writer, an AI refused, ticking for someone with wh
 told, the history, Rostering installed, and the statement counts);
 `packs/dailychecks/test/dailychecks.test.ts`; `packages/core/test/screens.test.ts`;
 `packages/core/test/any-staff-tools.test.ts`; `apps/app/e2e/checklists-today.spec.ts`.
+
+## Amended 2026-12-02: every tick is yours
+
+From the owner's review of stage 86 step 1. Someone who manages checklists and is not in the
+group that may do one now ticks it, and finishes it, as themselves: `checklist_for_whom` is gone,
+and migration 1750 makes migration 1550's two triggers again with that one case allowed (their
+own tick, never on behalf; their own finish, with no reason). The web screen no longer has a
+"Ticking as" picker. `checklist.dayTick` still takes `for` and its reason, and the triggers still
+hold it to someone who may do it, ticked by someone who manages checklists; the Team step of
+stage 86 decides whether that stays.

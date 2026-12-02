@@ -26,6 +26,7 @@ export default defineExtension({
     note: {
       label: "Note",
       plural: "Notes",
+      role: "setup",
       titleField: "text",
       fields: { text: { type: "text", label: "Text", required: true } },
     },

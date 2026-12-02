@@ -13,6 +13,7 @@ function issues(fields: Record<string, unknown>) {
       visit: {
         label: "Visit",
         plural: "Visits",
+        role: "setup",
         titleField: "title",
         fields: { title: { type: "text", label: "Title" }, ...fields } as never,
       },

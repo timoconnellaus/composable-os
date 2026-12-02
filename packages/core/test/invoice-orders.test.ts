@@ -54,6 +54,7 @@ const shop = () =>
       class: {
         label: "Class pass",
         plural: "Class passes",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name", required: true },
@@ -65,6 +66,7 @@ const shop = () =>
       tee: {
         label: "Tee",
         plural: "Tees",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name", required: true },
@@ -87,6 +89,7 @@ function offers(id: string): ExtensionManifest {
         discount: {
           label: "Discount",
           plural: "Discounts",
+          role: "setup",
           titleField: "name",
           fields: {
             name: { type: "text", label: "Name", required: true },

@@ -1,16 +1,16 @@
 // Today's checklists (ADR 0651): the checklists done on their own (opening, closing, cleaning) that
 // are due today and that the viewer may do, each with when it is due by and its steps. Anyone who
 // may do one ticks its steps (done, with a note where the step asks; not done, with why); whoever
-// ticks the last step finishes it, and a finished one never changes. Someone who manages checklists
-// sees every one and may tick for someone who may do it, saying why: kept, and shown, as ticked by
-// them for that person.
+// ticks the last step finishes it, and a finished one never changes. A checklist is given to a
+// group, and whoever ticks a step ticks it as themselves (the owner, 2026-12-02, stage 86):
+// someone who manages checklists sees every one and ticks as themselves too.
 //
-// The host decides everything here: what is due, who may do it (`mayDo`, `canTick`), who may tick
-// for whom, whether a step needs a note, when it is finished. This shows its answer and refusals.
+// The host decides everything here: what is due, who may do it (`mayDo`, `canTick`), whether a
+// step needs a note, when it is finished. This shows its answer and refusals.
 //
-// What someone writes on a step, why it was not done and why it was ticked for someone are
-// private: kept only in this screen's state, sent with `forgetAfter` (never in a URL, storage or a
-// query's key), cleared when the page is left, and read again when the browser brings it back.
+// What someone writes on a step and why it was not done are private: kept only in this screen's
+// state, sent with `forgetAfter` (never in a URL, storage or a query's key), cleared when the page
+// is left, and read again when the browser brings it back.
 import {
   type DailyChecksHooks,
   type DayItem,
@@ -26,18 +26,11 @@ import {
 import { useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
+import { FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { Input } from "../ui-input/input.tsx";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../ui-select/select.tsx";
 
-export type TodayHooks = Pick<DailyChecksHooks, "useToday" | "useDay" | "useTick" | "useDone">;
+export type TodayHooks = Pick<DailyChecksHooks, "useToday" | "useTick" | "useDone">;
 
 interface Draft {
   note: string;
@@ -113,12 +106,6 @@ function DayChecklist({
   const id = useId();
   const tick = hooks.useTick();
   const done = hooks.useDone();
-  // Someone who manages checklists ticks for someone who may do it: whom, from the host.
-  const detail = hooks.useDay(
-    youManage && item.canTick ? { template: item.template.id, date: item.date } : null,
-  );
-  const [forWhom, setForWhom] = useState<string>(item.mayDo ? you : "");
-  const [forWhy, setForWhy] = useState("");
   const [drafts, setDrafts] = useState<Record<number, Draft>>({});
   const [refusal, setRefusal] = useState<{ step: number | null; refusal: DayRefusal } | null>(null);
   const [said, setSaid] = useState<string | null>(null);
@@ -127,10 +114,6 @@ function DayChecklist({
   const draftOf = (p: number) => drafts[p] ?? EMPTY;
   const setDraft = (p: number, patch: Partial<Draft>) =>
     setDrafts((d) => ({ ...d, [p]: { ...(d[p] ?? EMPTY), ...patch } }));
-  const forOther = forWhom !== "" && forWhom !== you;
-  const forInput = forOther
-    ? { for: forWhom, ...(forWhy.trim() ? { forWhy: forWhy.trim() } : {}) }
-    : {};
   // Someone else's tick is changed only by whoever manages checklists (the host refuses it).
   const mayChange = (step: { tick: { by: string } | null }) =>
     !step.tick || step.tick.by === you || youManage;
@@ -163,7 +146,6 @@ function DayChecklist({
           state,
           ...(state === "done" && d.note.trim() ? { note: d.note.trim() } : {}),
           ...(state === "not_done" && d.why.trim() ? { why: d.why.trim() } : {}),
-          ...forInput,
         }),
       state === "clear" ? "Tick cleared." : "Ticked.",
     );
@@ -198,40 +180,6 @@ function DayChecklist({
       ) : null}
       {finished ? <p data-finished="true">{finished}</p> : null}
       {item.run?.closedWhy ? <p className="text-xs">Why: {item.run.closedWhy}</p> : null}
-      {item.canTick && youManage ? (
-        <div className="grid gap-1 rounded-md border p-2">
-          <Field className="gap-1">
-            <FieldLabel htmlFor={`${id}-for`}>Ticking as</FieldLabel>
-            <Select value={forWhom} onValueChange={setForWhom}>
-              <SelectTrigger id={`${id}-for`}>
-                <SelectValue placeholder="Choose someone" />
-              </SelectTrigger>
-              <SelectContent>
-                {item.mayDo ? <SelectItem value={you}>Myself</SelectItem> : null}
-                {(detail.data?.doers ?? [])
-                  .filter((d) => d.id !== you)
-                  .map((d) => (
-                    <SelectItem key={d.id} value={d.id}>
-                      For {d.name}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          {forOther ? (
-            <Field className="gap-1">
-              <FieldLabel htmlFor={`${id}-forwhy`}>Why you are ticking it for them</FieldLabel>
-              <Input
-                id={`${id}-forwhy`}
-                value={forWhy}
-                maxLength={500}
-                autoComplete="off"
-                onChange={(e) => setForWhy(e.target.value)}
-              />
-            </Field>
-          ) : null}
-        </div>
-      ) : null}
       <ol className="grid gap-2" aria-label={`Steps of ${name}`}>
         {steps.map((step) => {
           const d = draftOf(step.position);
@@ -346,7 +294,7 @@ function DayChecklist({
           onClick={() =>
             act(
               null,
-              () => forgetAfter(done, { template: item.template.id, date: item.date, ...forInput }),
+              () => forgetAfter(done, { template: item.template.id, date: item.date }),
               "Finished. It does not change now.",
             )
           }

@@ -37,6 +37,7 @@ export default defineExtension({
     visit: {
       label: "Visit",
       plural: "Visits",
+      role: "setup",
       titleField: "name",
       fields: {
         name: { type: "text", label: "Name" },
@@ -67,6 +68,7 @@ export default defineExtension({
     note: {
       label: "Note",
       plural: "Notes",
+      role: "setup",
       titleField: "name",
       fields: { name: { type: "text", label: "Name" } },
     },

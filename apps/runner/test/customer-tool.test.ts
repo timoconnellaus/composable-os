@@ -86,7 +86,7 @@ beforeAll(async () => {
       `permissions: { modules: ["ops"] },
   objects: {
     order: {
-      label: "Order", plural: "Orders", titleField: "title",
+      role: "setup", label: "Order", plural: "Orders", titleField: "title",
       fields: {
         title: { type: "text", label: "Title", required: true },
         status: { type: "select", label: "Status", options: [{ value: "open", label: "Open" }, { value: "cancelled", label: "Cancelled" }] },

@@ -54,6 +54,8 @@ export default defineExtension({
   label: "${plural}",
   objects: {
     ${object}: {
+      role: "work",
+      queue: { waiting: ["planned", "active"], field: "status" },
       label: "${label}",
       plural: "${plural}",
       icon: "folder-kanban",

@@ -54,6 +54,7 @@ beforeAll(async () => {
         doc: {
           label: "Doc",
           plural: "Docs",
+          role: "setup",
           titleField: "title",
           fields: { title: { type: "text", label: "Title", required: true } },
           publishable: { content: ["title"] },
@@ -212,6 +213,7 @@ describe("a pack role and its grants add up, each call by one authority (ADR 060
       slot: {
         label: "Slot",
         plural: "Slots",
+        role: "setup",
         titleField: "title",
         fields: {
           title: { type: "text", label: "Title" },

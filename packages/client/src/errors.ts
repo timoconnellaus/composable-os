@@ -10,6 +10,11 @@ export class ApiError extends Error {
     message: string,
     readonly status: number,
     readonly details?: unknown,
+    /**
+     * Its words' key and parameters (stage 86 Part H), when the host sent them: a screen shows
+     * the key's words from its message file (a pack's client exports it) and `message` otherwise.
+     */
+    readonly words?: { key: string; params?: Readonly<Record<string, string | number>> },
   ) {
     super(message);
   }

@@ -22,6 +22,7 @@ function pack(id: string, todayItems: Record<string, unknown>) {
         visit: {
           label: "Visit",
           plural: "Visits",
+          role: "setup",
           titleField: "name",
           fields: {
             name: { type: "text", label: "Name" },

@@ -29,6 +29,7 @@ import type {
   StorageModule,
 } from "./contract.ts";
 import { toManifest } from "./manifest.ts";
+import { formatMessage, type MessageParams } from "./messages.ts";
 import type { RoutineMailModule, RoutineSendResult } from "./routine-mail.ts";
 
 type HostFn = (...args: unknown[]) => Promise<unknown>;
@@ -63,28 +64,77 @@ export type RunResponse =
       /** What a live tool's handler watched (ADR 1030): `[object, field, value]` each. */
       watched?: [string, string, string][];
     }
-  | { ok: false; error: { code: string; message: string; details?: unknown } };
+  | { ok: false; error: RunError };
+
+/**
+ * A failed run's error: its code, the English `message` the model reads, and (stage 86 Part H)
+ * the key of the words a person reads in the pack's message file, with their parameters.
+ */
+export interface RunError {
+  code: string;
+  message: string;
+  details?: unknown;
+  key?: string;
+  params?: MessageParams;
+}
 
 /** What `codemode:ops`'s `call` returns. */
 export type OpsReply = RunResponse;
 
-/** Thrown by `ctx.ops.call` when the operation fails; `code` is the pipeline's error code. */
+/**
+ * Thrown by `ctx.ops.call` when the operation fails; `code` is the pipeline's error code. A tool
+ * throws one to refuse (stage 86 Part H): beside the English `message` the model keeps reading,
+ * `words` names the key of the words a person reads in the pack's message file and their
+ * parameters. `refusal(messages, key, params)` builds one from the file.
+ */
 export class OpsCallError extends Error {
   override name = "OpsCallError";
+  /** The key of a person's words, in the pack's message file (or core's, from the host). */
+  readonly key?: string;
+  readonly params?: MessageParams;
   constructor(
     readonly code: string,
     message: string,
     readonly details?: unknown,
+    words?: { key: string; params?: MessageParams },
   ) {
     super(message);
+    if (words) {
+      this.key = words.key;
+      if (words.params) this.params = words.params;
+    }
   }
+}
+
+/**
+ * A tool's refusal in its pack's words (stage 86 Part H): `throw refusal(en, "errors.full",
+ * { class: title })`. The English `message` (what the model reads) is the key's words in the
+ * platform's neutral terms; a screen shows the key's words in the product's. `code` is the
+ * pipeline's code the refusal stands for (default `conflict`, which never counts towards
+ * quarantine).
+ */
+export function refusal<M extends Record<string, string>>(
+  messages: M,
+  key: keyof M & string,
+  params?: MessageParams,
+  code = "conflict",
+): OpsCallError {
+  const template = messages[key];
+  const message = template === undefined ? key : formatMessage(template, params ?? {});
+  return new OpsCallError(code, message, undefined, { key, ...(params ? { params } : {}) });
 }
 
 // The host answers with an envelope so error codes survive the isolate boundary.
 function unwrap(reply: unknown): unknown {
   const r = reply as OpsReply;
   if (r.ok) return r.value;
-  throw new OpsCallError(r.error.code, r.error.message, r.error.details);
+  const { key, params } = r.error;
+  throw new OpsCallError(
+    r.error.code,
+    r.error.message,
+    r.error.details,
+    typeof key === "string" ? { key, ...(params ? { params } : {}) } : undefined,
+  );
 }
 
 function missing(name: string): never {
@@ -181,13 +231,24 @@ export function buildContext(
   };
 }
 
-function toError(error: unknown): { code: string; message: string; details?: unknown } {
+function toError(error: unknown): RunError {
   if (error && typeof error === "object") {
-    const e = error as { code?: unknown; message?: unknown; details?: unknown };
+    const e = error as {
+      code?: unknown;
+      message?: unknown;
+      details?: unknown;
+      key?: unknown;
+      params?: unknown;
+    };
     return {
       code: typeof e.code === "string" ? e.code : "extension_error",
       message: typeof e.message === "string" ? e.message : String(error),
       ...(e.details === undefined ? {} : { details: e.details }),
+      // A refusal's words (stage 86 Part H): plain JSON only crosses back.
+      ...(typeof e.key === "string" ? { key: e.key } : {}),
+      ...(typeof e.key === "string" && e.params && typeof e.params === "object"
+        ? { params: plain(e.params) as MessageParams }
+        : {}),
     };
   }
   return { code: "extension_error", message: String(error) };
@@ -279,7 +340,7 @@ export class AutomationStepError extends Error {
  * of that step), so a step retried or replayed never notifies twice.
  */
 export function buildAutomationContext(
-  extension: { id: string; version: string },
+  extension: { id: string; version: string; messages?: Readonly<Record<string, string>> },
   raw: RawHostModules,
   event: AutomationEvent,
   pending: Promise<unknown>[] = [],
@@ -293,7 +354,7 @@ export function buildAutomationContext(
       const step = currentStep() ?? "run";
       const n = (counts.get(step) ?? 0) + 1;
       counts.set(step, n);
-      const input = notificationInput(event, to, message, `${step}:${n}`);
+      const input = notificationInput(event, to, message, `${step}:${n}`, extension.messages);
       const out = (await base.ops.call(NOTIFY_OPERATION as never, input as never)) as {
         sent?: number;
       } | null;

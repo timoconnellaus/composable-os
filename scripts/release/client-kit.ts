@@ -5,6 +5,8 @@
 //   template/**             templates/client: the client repo `cos create` writes
 //   skills/<name>/SKILL.md  skills/, as a client repo reads them (clientSkill below)
 //   blocks/<name>/**        every folder with a block.json: packs/*/blocks/* and blocks/*
+//   messages/<pack>/en.ts   each carried pack's English message file (stage 86 Part H): what
+//                           `cos add` copies beside a pack's block and `cos diff` compares
 //   packs.json              the ids of every pack the release carries
 //   products.json           each product the release carries: its packs and retired packs, by id
 //                           (stage 81 step 4: what `cos fleet upgrade` checks every client against)
@@ -106,6 +108,11 @@ export function collectClientKit(root: string, packs: readonly string[]): Map<st
     if (!existsSync(licence))
       throw new Error(`${relative(root, dir)} has no MIT LICENSE beside it`);
     kit.set(`blocks/${name}/LICENSE`, readFileSync(licence));
+  }
+  // Each carried pack's words, which its blocks read (stage 86 Part H).
+  for (const pack of packs) {
+    const file = join(root, "packs", pack, "messages", "en.ts");
+    if (existsSync(file)) kit.set(`messages/${pack}/en.ts`, readFileSync(file));
   }
   const api = join(root, "packages", "core", "api", "v1");
   // The contract per audience, and the carried packs' roles with what each may call (ADR 0451).

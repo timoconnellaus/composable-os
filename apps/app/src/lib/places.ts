@@ -1,31 +1,47 @@
-// The caller's menu (stage 79 steps 5 and 6, ADR 1000): `places.mine`, the host's answer, read
-// once per account and shared by the sidebar and a place's tab strip. Nothing here decides what
-// a person sees; it only finds which place and tab the current page is.
+// The caller's menu (stage 79 steps 5 and 6, ADR 1000; slices, stage 86 Part B): `places.mine`,
+// the host's answer, read once per account and shared by the top bar, the sidebar and a place's
+// tab strip. Nothing here decides what a person sees; it only finds which place and tab the
+// current page is (and lib/slice-map.ts which slice).
 import type { MyPlaces } from "@composable-os/core";
+import { translator } from "@composable-os/sdk/messages";
 import { useQuery } from "@tanstack/react-query";
 import { useRouteContext, useRouterState } from "@tanstack/react-router";
 import {
+  BicepsFlexedIcon,
   BookOpenIcon,
+  BoxesIcon,
   Building2Icon,
   CalendarClockIcon,
   CalendarDaysIcon,
+  CalendarRangeIcon,
   ChartColumnIcon,
+  ClipboardListIcon,
   ContactIcon,
   CreditCardIcon,
   DumbbellIcon,
   GlobeIcon,
   GraduationCapIcon,
   HandshakeIcon,
+  IdCardIcon,
   InboxIcon,
   LayoutGridIcon,
+  LifeBuoyIcon,
   type LucideIcon,
+  MonitorPlayIcon,
+  NewspaperIcon,
+  PackageIcon,
+  PlaneIcon,
   SettingsIcon,
   ShoppingBagIcon,
   SunIcon,
   TicketIcon,
+  UserPlusIcon,
   UsersIcon,
+  UsersRoundIcon,
+  WalletIcon,
   WrenchIcon,
 } from "lucide-react";
+import appMessages from "../../messages/en.ts";
 import { callOp } from "./operations.ts";
 
 export type Place = MyPlaces["places"][number];
@@ -44,27 +60,41 @@ export function useMyPlaces() {
 }
 
 /**
- * The icons a place may name: the presets' and the neutral keys' (`NEUTRAL_PLACE_ICONS`), held
- * here so the build carries only these. A name not here draws the default.
+ * The icons a place or a slice may name: the products' and the neutral keys'
+ * (`NEUTRAL_PLACE_ICONS`), held here so the build carries only these. A name not here draws the
+ * default.
  */
 export const PLACE_ICONS: Readonly<Record<string, LucideIcon>> = {
+  "biceps-flexed": BicepsFlexedIcon,
   "book-open": BookOpenIcon,
+  boxes: BoxesIcon,
   "building-2": Building2Icon,
   "calendar-clock": CalendarClockIcon,
   "calendar-days": CalendarDaysIcon,
+  "calendar-range": CalendarRangeIcon,
   "chart-column": ChartColumnIcon,
+  "clipboard-list": ClipboardListIcon,
   contact: ContactIcon,
   "credit-card": CreditCardIcon,
   dumbbell: DumbbellIcon,
   globe: GlobeIcon,
   "graduation-cap": GraduationCapIcon,
   handshake: HandshakeIcon,
+  "id-card": IdCardIcon,
   inbox: InboxIcon,
+  "life-buoy": LifeBuoyIcon,
+  "monitor-play": MonitorPlayIcon,
+  newspaper: NewspaperIcon,
+  package: PackageIcon,
+  plane: PlaneIcon,
   settings: SettingsIcon,
   "shopping-bag": ShoppingBagIcon,
   sun: SunIcon,
   ticket: TicketIcon,
+  "user-plus": UserPlusIcon,
   users: UsersIcon,
+  "users-round": UsersRoundIcon,
+  wallet: WalletIcon,
   wrench: WrenchIcon,
 };
 
@@ -154,13 +184,52 @@ export interface PlaceCommand {
   icon: string | null;
 }
 
+/** The words a command's hint is made of: the app's message file's by default (U32). */
+export interface PlaceCommandWords {
+  settingsOf: (label: string) => string;
+  settingsHint: (group: string) => string;
+  settingsKeywords: readonly string[];
+}
+
+const appWords = translator(appMessages);
+const DEFAULT_WORDS: PlaceCommandWords = {
+  settingsOf: (label) => appWords("search.settingsOf", { label }),
+  settingsHint: (group) => appWords("search.settingsHint", { group }),
+  settingsKeywords: [appWords("search.settingsWord"), appWords("search.setUpWord")],
+};
+
 /**
- * What the palette offers to open (stage 79 step 7): every place, every tab of a place of more
- * than one, and every settings page and set-up list `places.mine` files by place, each by the
- * names it had before. Only what the host gave this person: a coach's are the coach's places.
+ * What the palette offers to open (stage 79 step 7; slices, stage 86 Part E): each slice's home,
+ * every place (with the slice it is in), every tab of a place of more than one, and every
+ * settings page and set-up list `places.mine` files by group, each by the names it had before.
+ * Only what the host gave this person: a coach's are the coach's places.
  */
-export function placeCommands(answer: Pick<MyPlaces, "places" | "settings">): PlaceCommand[] {
+export function placeCommands(
+  answer: Pick<MyPlaces, "places" | "settings"> & Partial<Pick<MyPlaces, "slices">>,
+  words: PlaceCommandWords = DEFAULT_WORDS,
+): PlaceCommand[] {
   const commands: PlaceCommand[] = [];
+  const slices = answer.slices ?? [];
+  const sliceOf = new Map(
+    slices.flatMap((s) => s.places.map((p): [string, string] => [p.key, s.label])),
+  );
+  // A slice's home, when there are links across the top to go between them; not when a place of
+  // the same name opens it already (a slice an addition made of one place).
+  const placeNames = new Set(answer.places.map((p) => p.label));
+  if (slices.length > 1) {
+    for (const slice of slices) {
+      if (placeNames.has(slice.label)) continue;
+      commands.push({
+        id: `slice:${slice.key}`,
+        label: slice.label,
+        hint: null,
+        route: slice.home.route,
+        keywords: [slice.key],
+        kind: "place",
+        icon: slice.icon,
+      });
+    }
+  }
   for (const place of answer.places) {
     const first = place.tabs[0];
     if (!first) continue;
@@ -168,7 +237,7 @@ export function placeCommands(answer: Pick<MyPlaces, "places" | "settings">): Pl
     commands.push({
       id: `place:${place.key}`,
       label: place.label,
-      hint: null,
+      hint: sliceOf.get(place.key) ?? null,
       route: first.parts[0]?.route ?? "/",
       // A place of one tab is found by its tab's names too (Inbox, Reports' Dashboards).
       keywords:
@@ -195,10 +264,10 @@ export function placeCommands(answer: Pick<MyPlaces, "places" | "settings">): Pl
     for (const entry of group.entries) {
       commands.push({
         id: `settings:${entry.kind}:${entry.ref}`,
-        label: entry.kind === "packSettings" ? `${entry.label} settings` : entry.label,
-        hint: `Settings · ${group.label}`,
+        label: entry.kind === "packSettings" ? words.settingsOf(entry.label) : entry.label,
+        hint: words.settingsHint(group.label),
         route: entry.route,
-        keywords: ["settings", "set up", group.label],
+        keywords: [...words.settingsKeywords, group.label],
         kind: "settings",
         icon: "settings",
       });

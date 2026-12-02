@@ -37,7 +37,8 @@ to be sent. He taps "Mark sent" on an order without leaving the page. For a parc
 number, a sheet asks for it and nothing else.
 
 Behind that, three things change for every pack:
-- every object says what it is (sold, work, library, set-up or log), and that decides its screens;
+- every object says what it is (sold, scheduled, work, library, set-up or log), and that decides
+  its screens;
 - a product groups its places into slices, and the admin is drawn from them;
 - every word a person reads comes from a message file, and a product sets its terms once.
 
@@ -147,8 +148,8 @@ is Part A's mark for a child edited only inside its parent.
 
 | Object | Role | Slice | Where it shows after this stage |
 | --- | --- | --- | --- |
-| `bookings.class` | work | Gym | The timetable, opening on today; the class list with who came ticked in place |
-| `bookings.appointment` | work | Gym | On the timetable beside classes; "Book an appointment" (ADR 1052) from it |
+| `bookings.class` | scheduled | Gym | The timetable, opening on today; the class list with who came ticked in place |
+| `bookings.appointment` | scheduled | Gym | On the timetable beside classes; "Book an appointment" (ADR 1052) from it |
 | `bookings.booking` | log | Gym | On its class and on the person; made by booking. The Bookings tab goes |
 | `bookings.series` | setup | Gym | Gym settings → Weekly classes, linked from the timetable (S4) |
 | `bookings.classtype` | setup | Gym | Gym settings, with stage 84's drop-in section |
@@ -179,8 +180,8 @@ is Part A's mark for a child edited only inside its parent.
 | `leads.lead` | work | CRM's one slice | Leads: a queue opening on new and unassigned |
 | `memberships.plan` | sold | Memberships | Plans and passes, and the sell editor (stage 84 step 13) |
 | `memberships.passtype` | sold | Memberships | Plans and passes, and the sell editor |
-| `memberships.membership` | log | Memberships | On the plan, the person and "Who holds what"; made by buying |
-| `memberships.pass` | log | Memberships | On the pass type, the person and "Who holds what"; "Give a pass" on the person |
+| `memberships.membership` | log, held by the person | Memberships | On the person; the ones in trouble are a queue on Today and Memberships' home; made by buying |
+| `memberships.pass` | log, held by the person | Memberships | On the person; "Give a pass" on the person |
 | `offers.code` | log, `partOf` discount | Payments (across) | On its discount; made by "Generate codes" |
 | `offers.discount` | library | Payments (across) | Discounts, a library (no gym has Offers yet) |
 | `programs.program` | library | Gym | Programs: a library opening the builder |
@@ -199,7 +200,7 @@ is Part A's mark for a child edited only inside its parent.
 | `ticketing.tickettype` | sold, `partOf` event | Events | Rows of its event's editor (as stage 84 decided) |
 | `ticketing.ticket` | log | Events | On its event (Who's coming, check-in) and the person; "Add a guest" on the event. The Tickets tab goes |
 
-Totals: 9 sold, 8 work, 8 library, 15 set-up and 11 logs (51 objects), across 14 packs (Daily checks and
+Totals: 9 sold, 2 scheduled, 6 work, 8 library, 15 set-up and 11 logs, two of them held (51 objects), across 14 packs (Daily checks and
 Lifecycle declare no object). Core's own objects are not pack objects and keep their pages: a
 person and an organisation are People, across the business; a task is work, on Today.
 
@@ -228,7 +229,21 @@ ADR 1080 is the record. In short:
    per product. Model-facing descriptions stay in English in the code. A check fails on inline
    text. Screens move to files as each slice is rebuilt.
 9. Set-up lists move into their slice's settings.
-10. The Shop is rebuilt first. Events follows.
+10. The Shop is rebuilt first. Events follows. (Changed 2026-12-02: see below.)
+
+**Amended by the owner, 2026-12-02 (the second review; ADR 1080 and 1081 amendments):**
+- A sixth role, `scheduled` (classes, appointments, shifts, an event on its day): a week calendar
+  and a roll. Classes and appointments are `scheduled`, not `work`. Held memberships and passes
+  live on the person, with a queue on Today for the ones in trouble.
+- The menu cap is five items per role, with overflow saying where it goes.
+- No mockups: each pattern (U35) is built as components with one worked screen and agreed in the
+  owner's `kim review` of the running screen; screens applying an agreed pattern go straight to
+  build and `kim review`.
+- Two more tailoring tests (U34.8, U34.9), and settings as sentences (U36).
+- "Remove" is a verdict: Bookings, Tickets, Passes, Memberships, Students, Who has what, Recent
+  activity and their record pages are deleted, not redesigned.
+- **The coach's hour is rebuilt first** (step 2 below), with "orders to send" proving the queue.
+- Screen-building sessions run on the Fable model (the owner, for quality).
 
 ## The design
 
@@ -237,7 +252,7 @@ ADR 1080 is the record. In short:
 **The declaration.** `ObjectSpec` gains:
 
 ```ts
-role: "sold" | "work" | "library" | "setup" | "log";
+role: "sold" | "scheduled" | "work" | "library" | "setup" | "log";
 partOf?: string;   // a required relation field: a child edited only inside that parent
 queue?: { waiting: readonly string[]; order?: { field: string; direction?: "asc" | "desc" } };
 act?: ActSpec;     // Part F: which depths this object is handled at, and what each holds
@@ -248,6 +263,7 @@ act?: ActSpec;     // Part F: which depths this object is handled at, and what e
 | Role | The check | What the admin draws |
 | --- | --- | --- |
 | `sold` | `sellable` on it or on a `partOf` child of it (an event's ticket types, an item's variants); later its `editor` (stage 84) | A catalogue (the library part, with pictures) and the sell editor. Never the generic form |
+| `scheduled` | `calendar` (the field its time is in); no `queue` | A week calendar opening on today, and its roll (a pattern its pack builds, U35) |
 | `work` | `states`, and a `queue` whose `waiting` states exist and are not final | The queue part (Part G): opens on what waits, with a count; the common action in place |
 | `library` | a `titleField`; filters come from its select, relation and boolean fields | The library part: search, filters with counts, picture where it has one, duplicate, archive, where used |
 | `setup` | no `place` outside settings; no `queue` | A plain table in its slice's settings (the generic list) |
@@ -257,6 +273,9 @@ act?: ActSpec;     // Part F: which depths this object is handled at, and what e
   has no place and no settings list. It is made and changed only inside its parent (an editor's
   rows, or a section of the parent's page). Its record page opens its parent (stage 84 already
   decided this for ticket types).
+- **`heldBy`** (amended 2026-12-02) names a relation to `person` on a thing a person holds (a
+  membership, a pass). It is a mark on a `log`, as `partOf` is: no tab and no list, shown on the
+  person, and it may declare a `queue` for the ones in trouble, which a slice's home may name.
 - **A log made by hand is made from where it shows.** `byHand.on` names the relation the form is
   opened from: "Add a guest" on an event (`on: "event"`), "Give a pass" and "Give a course" on a
   person (`on: "holder"`). The form fills that relation and never asks it. Without `on`, a log
@@ -317,8 +336,10 @@ menus: {
 
 **The product check** (`products/src/check.ts`) adds:
 - every place is in exactly one slice or across, never both (U2);
-- a slice has at most five places besides its home and its settings link (U29);
-- a slice's home names Today items its packs declare, and a queue of a `work` object;
+- a role sees at most five places of a slice besides its home and its settings link (U29, per
+  role since 2026-12-02); the sidebar puts anything over at run time under "More";
+- a slice's home names Today items its packs declare, and a queue of a `work` object or of a held
+  object;
 - a `log` object is in no tab, and a `setup` object only in a slice's settings (U31, ADR 1080
   decision 6);
 - a role's slices and places exist, in the product's order;
@@ -545,6 +566,12 @@ a kim interview with mockups first. Each row is that interview's starting draft.
 | **Team** | Roster, Time off, Pay, Procedures (with read status) | Patterns, qualifications, checklists, duties, sections, Rostering's settings | Patterns, Qualifications, Checklists, Read status and Check history as tabs; check history moves to Home |
 | **Website** | Posts, Help pages, Forms (with their answers) | Categories, help topics, Forms' settings | Answers as its own tab; new answers are a queue on Home and Today |
 
+- **Team's daily checklists** (the owner, 2026-12-02, in the foundations' review and its
+  interview): a day's checklist stays given to a group (all staff, or a role), done by whoever
+  gets to it first. Whoever ticks a step ticks it as themselves: the "Ticking as" picker and its
+  "why you are ticking it for them" go. On Today, each checklist is a short row in Team's group
+  opening the checklist in a sheet (built in the foundations); the Team step redesigns the
+  checklist itself.
 - **Across the business:** People (everyone; To review; recent activity), Payments (orders,
   refunds, failed payments, recurring payments, and payouts once the platform reads them), Reports
   and Settings.
@@ -812,7 +839,8 @@ Block CQ: migrations 1710 to 1729, ADRs 1080 to 1089. Blocks CO and CP are claim
 batch (#609 and #616), so this takes the next.
 
 - ADR **1080** is written (the owner's decisions).
-- ADR **1081**, message files and the glossary as built (format, keys, formatter, how a block
+- ADR **1081** is written (tailored screens, with U33 and U34).
+- ADR **1083**, message files and the glossary as built (format, keys, formatter, how a block
   carries them), and ADR **1082**, the `act` depths and the queue and library parts as built,
   both with step 1.
 - **No migration is expected.** Roles, slices and messages are code. `archivedAt` and
@@ -824,8 +852,8 @@ batch (#609 and #616), so this takes the next.
 | # | Step | Session's port | Where |
 | --- | --- | --- | --- |
 | 1 | The foundations: roles, slices and the frame, Today and search, the parts, the queue and library, words and the lint | 5173 | sdk, core, ui, `blocks/ui-*`, app, products, scripts, every pack's manifest |
-| 2 | The Shop, end to end (the pilot) | 5174 | Shop |
-| 3 | Gym | 5175 | Bookings, Programs (and Equipment, by question 1) |
+| 2 | The coach's hour (Today, the class list and its roll, booking someone in) plus Shop "orders to send" proving the queue; built as components and reviewed running | 5176 | Bookings, app, Shop (queue only) |
+| 3 | The rest of Gym, then the rest of the Shop | 5175 | Bookings, Programs, Equipment, Shop |
 | 4 | Events | 5176 | Ticketing |
 | 5 | Online | 5177 | Courses |
 | 6 | Memberships | 5178 | Memberships |
@@ -847,10 +875,10 @@ What ADR 1080 left open, decided here:
   people, discount codes). It is a mark, not a sixth role.
 - **A log made by hand** is made only from where it shows (`byHand.on`): "Add a guest", "Give a
   pass", "Give a course".
-- **Classes and appointments are `work`**: the timetable opens on today. **Weekly classes are
+- **Classes and appointments are `scheduled`** (amended 2026-12-02): the timetable is a week calendar opening on today. **Weekly classes are
   `setup`**, in Gym settings, linked from the timetable.
 - **A discount is a `library`** and its codes a log of it. Offers sits under Payments.
-- **A slice's menu holds five places at most, besides its home and its settings link.** The
+- **A slice's menu holds five places at most per role (amended 2026-12-02), besides its home and its settings link.** The
   mockup's Shop menu is that shape. Gym is then Home, Classes, Members, Programs and Inbox, with
   Gym settings.
 - **The coach's To read** becomes an item on their Today, so their one slice has five places.
@@ -894,9 +922,10 @@ What ADR 1080 left open, decided here:
 Proposed (from the owner's interview of 2026-12-02). Each build step changes its own line here
 (CONTRIBUTING.md, Working in parallel).
 
-- **Step 1** — not built — needs: the owner's agreement to this spec, stage 81 step 3, the demo
-  gym on main — The foundations: roles, slices and the frame, Today and search, the parts, the
-  queue and library, words and the lint
+- **Step 1** — built — PR #650 — The foundations: six roles and their checks (`scheduled` and
+  `heldBy` from the amendments of 2026-12-02), slices and the frame with the menu cap per role,
+  Today and search, the act depths, the queue and library parts (`ui-queue`, `ui-library`), words
+  in files and the lint
 
 - **Step 2** — not built — needs: step 1, stage 84 step 5 — The Shop, end to end (the pilot)
 

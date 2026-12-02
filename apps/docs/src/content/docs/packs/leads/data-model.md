@@ -18,7 +18,7 @@ Inbound interest: a person and/or organisation who may buy, with a status, a sou
 | Title field | `name` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `sales`, position 10 |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand) |
+| Behaviours | [`queue`](/reference/behaviours/#queue), [`byHand`](/reference/behaviours/#byhand) |
 | Indexes | `owner, status`; `status, createdAt`; `person`; `organisation` |
 | Owner field | `owner` |
 
@@ -51,6 +51,12 @@ Inbound interest: a person and/or organisation who may buy, with a status, a sou
 
 ```json
 {
+  "queue": {
+    "waiting": [
+      "new"
+    ],
+    "field": "status"
+  },
   "byHand": {
     "label": "New lead",
     "fields": [

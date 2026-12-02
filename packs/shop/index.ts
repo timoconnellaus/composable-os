@@ -107,6 +107,7 @@ export default defineExtension({
   },
   objects: {
     item: {
+      role: "sold",
       label: "Item",
       plural: "Items",
       icon: "shopping-bag",
@@ -194,6 +195,8 @@ export default defineExtension({
       indexes: [["category"], ["whereSold"]],
     },
     variant: {
+      role: "sold",
+      partOf: "item",
       label: "Variant",
       plural: "Variants",
       icon: "tag",
@@ -203,7 +206,6 @@ export default defineExtension({
       description:
         "One version of an item that is bought and counted (large, black), with its price, " +
         "stock, reorder level and usual supplier.",
-      place: { key: "shop", order: 11 },
       fields: {
         // Pointing a variant at another item changes where it is sold and whether the public
         // sees it (its item's published state), so an AI's change of it waits for a person.
@@ -311,6 +313,7 @@ export default defineExtension({
       indexes: [["item"], ["sku"], ["barcode"], ["supplier"], ["state"]],
     },
     delivery: {
+      role: "setup",
       label: "Delivery option",
       plural: "Delivery options",
       icon: "truck",
@@ -320,7 +323,6 @@ export default defineExtension({
       description:
         "A way an order's goods reach the buyer: posted, collected, or taken now at the gym. Its " +
         "price is the host's postage; a paid post or collect order gets a shipment to pack.",
-      navigation: "settings",
       place: { key: "shop" },
       fields: {
         name: { type: "text", label: "Name", required: true },
@@ -414,6 +416,19 @@ export default defineExtension({
       },
     },
     shipment: {
+      role: "work",
+      queue: { waiting: ["to_pack", "packed", "ready"] },
+      // Handled where it is listed (ADR 1080, U30): packed, then sent or ready, then collected,
+      // each in place with undo; a parcel with a tracking reference on a sheet.
+      act: {
+        inPlace: [
+          { tool: "markPacked", when: { state: "to_pack" }, undo: { move: "to_pack" } },
+          { tool: "markSent", when: { kind: "post", state: "packed" }, final: true },
+          { tool: "markReady", when: { kind: "collect", state: "packed" } },
+          { tool: "markCollected", when: { state: "ready" }, final: true },
+        ],
+        sheet: { tool: "markSent", fields: ["tracking"], final: true },
+      },
       label: "Shipment",
       plural: "Shipments",
       icon: "package",

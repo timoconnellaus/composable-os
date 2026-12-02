@@ -13,6 +13,7 @@ function shop(views: Record<string, unknown>, calendar?: unknown) {
       item: {
         label: "Item",
         plural: "Items",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name", required: true },
@@ -24,6 +25,7 @@ function shop(views: Record<string, unknown>, calendar?: unknown) {
       night: {
         label: "Night",
         plural: "Nights",
+        role: "setup",
         titleField: "name",
         ...(calendar === undefined ? {} : { calendar }),
         fields: {

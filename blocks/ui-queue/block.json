@@ -1,0 +1,16 @@
+{
+  "name": "ui-queue",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "queue.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-button",
+    "ui-toggle-group",
+    "ui-utils"
+  ],
+  "packages": {}
+}

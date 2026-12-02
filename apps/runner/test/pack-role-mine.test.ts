@@ -59,9 +59,9 @@ beforeAll(async () => {
       id,
       `permissions: { modules: ["ops"] },
   objects: {
-    job: { label: "Job", plural: "Jobs", titleField: "name", fields: { name: { type: "text", label: "Name", required: true } } },
+    job: { role: "setup", label: "Job", plural: "Jobs", titleField: "name", fields: { name: { type: "text", label: "Name", required: true } } },
     place: {
-      label: "Crew place", plural: "Crew places", titleField: "name",
+      role: "setup", label: "Crew place", plural: "Crew places", titleField: "name",
       fields: {
         name: { type: "text", label: "Name", required: true },
         job: { type: "relation", label: "Job", to: "${JOB}" },

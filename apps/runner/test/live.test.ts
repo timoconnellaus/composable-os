@@ -23,6 +23,7 @@ const files = source(
     visit: {
       label: "Visit",
       plural: "Visits",
+      role: "setup",
       titleField: "title",
       fields: {
         title: { type: "text", label: "Title" },

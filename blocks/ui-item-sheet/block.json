@@ -1,0 +1,19 @@
+{
+  "name": "ui-item-sheet",
+  "pack": null,
+  "skin": "web",
+  "operations": [],
+  "files": [
+    "item-sheet.tsx",
+    "LICENSE"
+  ],
+  "dependsOn": [
+    "ui-button",
+    "ui-sheet",
+    "ui-tabs",
+    "ui-utils"
+  ],
+  "packages": {
+    "lucide-react": "1.67.0"
+  }
+}

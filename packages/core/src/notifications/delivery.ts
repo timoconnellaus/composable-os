@@ -29,6 +29,7 @@ import { newId } from "../ids.ts";
 import { notificationHref } from "../operations/notification.ts";
 import { roleHasPermission } from "../principals.ts";
 import { jsonList } from "../records/common.ts";
+import { coreWords } from "../words.ts";
 import {
   type CallIntegration,
   type ChannelTarget,
@@ -425,8 +426,8 @@ async function escalate(
       const minutes = settings.escalationMinutes;
       const reminder: NotificationRecord = {
         ...notice,
-        title: `Reminder: ${notice.title}`,
-        body: `Still waiting for your approval after ${minutes} minutes. ${notice.body ?? ""}`.trim(),
+        title: coreWords()("notifications.reminder.title", { title: notice.title }),
+        body: `${coreWords()("notifications.reminder.body", { minutes })} ${notice.body ?? ""}`.trim(),
       };
       for (const channel of channels) {
         report.escalations.push(

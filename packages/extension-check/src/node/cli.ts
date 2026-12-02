@@ -37,6 +37,7 @@ async function check(dir: string, json: boolean, io: ExtIo): Promise<number> {
           id: result.id,
           ok: result.ok,
           issues: result.issues,
+          warnings: result.warnings,
           outside: outsideSummary(result.manifest),
           roles: rolesSummary(result.manifest),
           leftOut: result.leftOut,
@@ -53,6 +54,8 @@ async function check(dir: string, json: boolean, io: ExtIo): Promise<number> {
     io.out(`note: checked without ../${id} installed: ${why}`);
   }
   for (const issue of result.issues) io.out(`${formatIssue(shown, issue)}\n`);
+  // Retired but still working (`navigation: "settings"`, ADR 1080): said, never a failure.
+  for (const warning of result.warnings) io.out(`${formatIssue(shown, warning)}\n`);
   if (!result.ok) {
     const n = result.issues.length;
     io.out(`${n} issue${n === 1 ? "" : "s"} in ${shown}. Fix them and run the check again.`);

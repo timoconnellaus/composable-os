@@ -365,3 +365,7 @@ function allTicketingHooks(
 
 /** Every hook of this entry, as a client of all its operations gets them. A block takes the ones it calls: `Pick<TicketingHooks, "useCheckIn">`. */
 export type TicketingHooks = ReturnType<typeof allTicketingHooks>;
+
+// The pack's words (stage 86 Part H): a block reads them as `translator(messages, { overrides })`
+// (`@composable-os/client`), the app's own words over them from `../../messages/ticketing.ts`.
+export { default as messages } from "../messages/en.ts";

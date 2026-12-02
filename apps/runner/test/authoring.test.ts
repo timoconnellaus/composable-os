@@ -72,7 +72,7 @@ const projects = (id: string, version = "1.0.0", more = "") =>
   permissions: { read: ["organisation"], modules: ["ops", "log"] },
   objects: {
     project: {
-      label: "Project", plural: "Projects", icon: "folder-kanban", titleField: "name",
+      role: "setup", label: "Project", plural: "Projects", icon: "folder-kanban", titleField: "name",
       fields: {
         name: { type: "text", label: "Name", required: true },
         organisation: { type: "relation", label: "Organisation", to: "organisation" },
@@ -146,7 +146,7 @@ describe("the working copy", () => {
       id,
       files: source(
         id,
-        `objects: { thing: { label: "Thing", plural: "Things", titleField: "nope", fields: { name: { type: "text", label: "Name" } } } },`,
+        `objects: { thing: { role: "setup", label: "Thing", plural: "Things", titleField: "nope", fields: { name: { type: "text", label: "Name" } } } },`,
       ),
     });
     const check = await call<{ ok: boolean; issues: { stage: string; path: string }[] }>(
@@ -318,7 +318,7 @@ describe("widening permissions is a reviewable change (AC3)", () => {
   permissions: { read: ["organisation"], write: ["person"], operations: ["task.create"], modules: ["ops", "log"] },
   objects: {
     project: {
-      label: "Project", plural: "Projects", icon: "folder-kanban", titleField: "name",
+      role: "setup", label: "Project", plural: "Projects", icon: "folder-kanban", titleField: "name",
       fields: {
         name: { type: "text", label: "Name", required: true },
         organisation: { type: "relation", label: "Organisation", to: "organisation" },

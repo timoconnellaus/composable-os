@@ -25,6 +25,7 @@ function shop(kind: Partial<SellableManifest>, extra: Record<string, unknown> = 
       event: {
         label: "Event",
         plural: "Events",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name", required: true },
@@ -35,6 +36,7 @@ function shop(kind: Partial<SellableManifest>, extra: Record<string, unknown> = 
       kind: {
         label: "Ticket type",
         plural: "Ticket types",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name", required: true },
@@ -49,6 +51,7 @@ function shop(kind: Partial<SellableManifest>, extra: Record<string, unknown> = 
       pass: {
         label: "Pass",
         plural: "Passes",
+        role: "setup",
         titleField: "state",
         fields: {
           person: { type: "relation", label: "Person", to: "person", readOnly: true },
@@ -139,6 +142,7 @@ describe("sellable.finance", () => {
     const ticket = {
       label: "Ticket",
       plural: "Tickets",
+      role: "setup",
       titleField: "state",
       fields: {
         state: {
@@ -169,6 +173,7 @@ describe("sellable.finance", () => {
       plan: {
         label: "Plan",
         plural: "Plans",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name", required: true },

@@ -103,7 +103,7 @@ A blog post. Its working copy is what staff edit; the public reads the version l
 | --- | --- |
 | Plural | Categories |
 | Title field | `name` |
-| Listed in | Settings (a set-up list) |
+| Listed in | the menu, in its suggested place |
 | Suggested place | `website` |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand), [`public`](/reference/behaviours/#public) |
 

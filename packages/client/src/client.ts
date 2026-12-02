@@ -115,7 +115,13 @@ async function readEnvelope(response: {
   let body: {
     data?: unknown;
     live?: unknown;
-    error?: { code?: string; message?: string; details?: unknown };
+    error?: {
+      code?: string;
+      message?: string;
+      key?: unknown;
+      params?: unknown;
+      details?: unknown;
+    };
   } | null;
   try {
     const parsed: unknown = JSON.parse(await response.text());
@@ -135,7 +141,16 @@ async function readEnvelope(response: {
   const error = body?.error ?? {};
   const message = error.message ?? `The host answered ${response.status}`;
   if (error.code === "upgrade_required") throw new UpgradeRequiredError(message, error.details);
-  throw new ApiError(error.code ?? "internal", message, response.status, error.details);
+  const words =
+    typeof error.key === "string"
+      ? {
+          key: error.key,
+          ...(error.params && typeof error.params === "object"
+            ? { params: error.params as Readonly<Record<string, string | number>> }
+            : {}),
+        }
+      : undefined;
+  throw new ApiError(error.code ?? "internal", message, response.status, error.details, words);
 }
 
 export function createClient<T extends OperationTypes>(

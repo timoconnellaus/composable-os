@@ -38,6 +38,22 @@ buttons, fields, lists, sheets, or a pack's screens. Blocks ship inside the plat
    release's version, with the command that fits the app (`npx expo install` in an Expo app, else
    the package manager its lockfile names). Commit
    the files (`cos create` made the repo a git repository; in an adopted repo, use its own).
+   A pack's block reads its words from the pack's message file (ADR 1083): `cos add` copies it to
+   `<app>/src/messages/<pack>.en.ts` and writes `<app>/src/messages/<pack>.ts` once, empty. To
+   change what a block says, set the key in `<pack>.ts`; never edit the copied English or write
+   words into the block. `cos diff` lists the keys a release added, removed or reworded, and
+   `cos diff --accept` takes the release's file. In the block, the pack's hooks give the words:
+   `import own from "../../messages/<pack>.ts"`, then
+   `const { t, errorText } = <pack>.useWords(own)` (take `useWords` with the block's other
+   hooks, `Pick<BookingsHooks, "useWords" | ...>`). `t("timetable.title")` is the app's word
+   when `own` sets the key, else the pack's English, with glossary terms in the product's words
+   (read from the host's `glossary.get`, so a gym's app says "member"; add `glossary.get` to the
+   block's `operations` in `block.json`). `errorText(error)` shows a refusal in the pack's words,
+   else the host's English. Outside React, `packWords(pack, messages, { glossary, overrides })`
+   from `@composable-os/client` does the same. A pack whose client has no `useWords` yet (only
+   Bookings' has it so far) gains it as one hook: `useWords: wordsHook("<pack>", en, useQuery,
+   api, holds)` in its hooks, `useWords: []` in its calls, and `GlossaryOperations` in its
+   operations' type (see `packs/bookings/client/index.ts`).
 4. **Restyle it** to the company's brand. The web blocks use Tailwind v4 classes on the tokens in
    the template's `apps/web/src/styles.css` (`--primary`, `--primary-foreground`, `--destructive`,
    `--input`, `--ring`, `--accent`, `--muted-foreground`, `--background`, `--foreground`, ...):

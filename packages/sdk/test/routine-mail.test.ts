@@ -29,12 +29,14 @@ function gym(routineMail: object, modules = ["ops", "routine-mail"]) {
       room: {
         label: "Room",
         plural: "Rooms",
+        role: "setup",
         titleField: "name",
         fields: { name: { type: "text", label: "Name", required: true } },
       },
       class: {
         label: "Class",
         plural: "Classes",
+        role: "setup",
         titleField: "title",
         fields: {
           title: { type: "text", label: "Title" },
@@ -49,6 +51,7 @@ function gym(routineMail: object, modules = ["ops", "routine-mail"]) {
       booking: {
         label: "Booking",
         plural: "Bookings",
+        role: "setup",
         titleField: "title",
         fields: {
           title: { type: "text", label: "Title" },
@@ -59,6 +62,7 @@ function gym(routineMail: object, modules = ["ops", "routine-mail"]) {
       guest: {
         label: "Guest",
         plural: "Guests",
+        role: "setup",
         titleField: "name",
         fields: {
           name: { type: "text", label: "Name" },

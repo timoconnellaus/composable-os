@@ -1251,6 +1251,67 @@ describe("blocks (criterion 10)", () => {
     expect((await cos("diff", "greeting")).output).toContain("No upstream change");
   });
 
+  it("cos add copies a pack block's words beside it; cos diff lists the keys a release changes (stage 86 Part H)", async () => {
+    const shopBlock = (files: Record<string, string>, words: string) => {
+      files["blocks/greeting/block.json"] = JSON.stringify({
+        name: "greeting",
+        pack: "shop",
+        skin: "web",
+        operations: [],
+        files: ["greeting.tsx"],
+        dependsOn: [],
+      });
+      files["messages/shop/en.ts"] = words;
+    };
+    await publish("1.0.0", (files) =>
+      shopBlock(
+        files,
+        'export default defineMessages({\n  "basket.title": "Your basket",\n  "basket.empty":\n    "Nothing in it yet.",\n});\n',
+      ),
+    );
+    await publish("1.1.0", (files) =>
+      shopBlock(
+        files,
+        'export default defineMessages({\n  "basket.title": "Your bag",\n  "basket.pay": "Pay {amount}",\n});\n',
+      ),
+    );
+    const dir = await created();
+    setPacks(dir, ["shop"]);
+    // The release carries every pack's real file too.
+    expect(kit()["messages/shop/en.ts"]).toContain("defineMessages");
+    const added = await cos("add", "greeting");
+    expect(added.code, added.output).toBe(0);
+    expect(added.output).toContain("apps/web/src/messages/shop.en.ts");
+    expect(read(dir, "apps/web/src/messages/shop.en.ts")).toContain(
+      '"basket.title": "Your basket"',
+    );
+    const own = read(dir, "apps/web/src/messages/shop.ts");
+    expect(own).toContain('import type en from "./shop.en.ts";');
+    expect(own).toContain("const words: Translation<typeof en> = {};");
+    // The app says one key its own way; a second cos add never writes its file again.
+    writeFileSync(
+      join(dir, "apps/web/src/messages/shop.ts"),
+      own.replace("= {};", '= { "basket.title": "Your cart" };'),
+    );
+    expect((await cos("upgrade", "--no-typecheck")).code).toBe(0);
+    expect((await cos("add", "greeting")).code).toBe(0);
+    expect(read(dir, "apps/web/src/messages/shop.ts")).toContain("Your cart");
+
+    const diff = await cos("diff", "greeting");
+    expect(diff.code, diff.output).toBe(0);
+    expect(diff.output).toContain(
+      "Words of the shop pack, apps/web/src/messages/shop.en.ts as copied → 1.1.0:",
+    );
+    expect(diff.output).toContain('+ basket.pay: "Pay {amount}"');
+    expect(diff.output).toContain('- basket.empty (was "Nothing in it yet.")');
+    expect(diff.output).toContain('~ basket.title: "Your basket" → "Your bag"');
+    // Accepted: the release's words are the copy, the app's own file is untouched.
+    expect((await cos("diff", "greeting", "--accept")).code).toBe(0);
+    expect(read(dir, "apps/web/src/messages/shop.en.ts")).toContain("Your bag");
+    expect(read(dir, "apps/web/src/messages/shop.ts")).toContain("Your cart");
+    expect((await cos("diff", "greeting")).output).not.toContain("Words of the shop pack");
+  });
+
   it("cos add of a copied block leaves it, and --replace takes the release's copy, naming the edits it drops", async () => {
     await publish("1.0.0");
     await publish("1.1.0", (files) => {
