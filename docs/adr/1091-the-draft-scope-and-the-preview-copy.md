@@ -111,17 +111,22 @@ ClientDb under the live database's hold, the fill as cos-client-db runs it:
 | Database | Size | Parts | Live held | Whole fill |
 | --- | --- | --- | --- | --- |
 | A small business (the dev seed: 2,000 people, 600 organisations) | 4.1 MB | 1 | 117 ms | 349 ms |
-| The demo gym (packages/demo-data's, loaded through the host's operations) | DEMO_SIZE | DEMO_PARTS | DEMO_HELD | DEMO_TOOK |
+| The demo gym (packages/demo-data's, eight weeks of history, loaded through the host's operations) | 37.9 MB | 9 | 5.2 s | 5.6 s |
 | The dev seed to 50 MB | 51.9 MB | 12 | 9.7 s | 10.3 s |
 
 (`packages/db/test/client-draft-measure.test.ts`, `MEASURE_COPY=1` for 50 MB;
-`apps/runner/test/demo-gym.test.ts`, with `COS_TEST_DB=client-db` for the held figure.) The hold
-grows with the size: about 0.19 s a megabyte, since the import is inside it. The spec's rule was
-to take the copy inside the object instead if the hold were over two seconds **for a typical
-business**: a typical business (the demo gym, a small business) is far under it, so the copy stays
-ADR 0614's export and import. A database of 50 MB holds its writes for about ten seconds, which a
-write made meanwhile sees as ADR 0614's refusal ("held still while it is exported"). Not measured
-here: Cloudflare's own numbers, where each part crosses from cos-client-db to two objects; the
+`apps/runner/test/demo-gym.test.ts` with `COS_TEST_DB=client-db`: on D1, unheld, the same gym
+copies in 8.1 s.) The hold grows with the size, about 0.14 to 0.19 s a megabyte, and it is the
+export's: the export alone of a 41 MB database takes 4.6 s, so importing after the hold ends would
+not shorten it much.
+
+**The demo gym is over the spec's line.** The spec decided that if the hold is more than two
+seconds for a typical business, the copy is taken inside the object instead (one read of every
+table in a single synchronous pass, then written to the copy in parts). The demo gym, with eight
+weeks of a gym's history, holds live writes for 5.2 s; a small business without that history, for
+0.1 s. As built here the copy is ADR 0614's export and import; whether the in-object copy is built
+before the builder ships (step 2's second part) is put to the owner with this measurement. Not
+measured: Cloudflare's own numbers, where each part crosses from cos-client-db to two objects; the
 proof Worker can add them as it did for ADR 0614.
 
 ## Considered and rejected
@@ -140,8 +145,8 @@ proof Worker can add them as it did for ADR 0614.
 ## Consequences
 
 - Every draft costs a second database for as long as it lives. Each fill holds live still for
-  about 0.19 s a megabyte (locally); a business near 50 MB sees ten seconds of refused writes each
-  time Build refreshes its copy. Larger businesses are where the in-object copy would pay.
+  about 0.14 to 0.19 s a megabyte (locally): five seconds for the demo gym, ten for 50 MB, each
+  time Build fills or refreshes its copy, until the in-object copy is built.
 - A store added to the host later reaches a draft scope only once it is given a draft's part in
   `buildDraftEnvironment`: until then it is left out, and code reaching it there fails.
 - A file deleted in a draft that only live has is not hidden: live's shows through. Drafts make

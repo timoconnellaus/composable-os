@@ -274,9 +274,7 @@ describe("the demo gym", () => {
     });
     const bytes = ns
       ? await ns.get(ns.idFromName(TEST_CLIENT)).size()
-      : await count(
-          "SELECT page_count * page_size AS n FROM pragma_page_count(), pragma_page_size()",
-        );
+      : ((await bindings.DB.prepare("SELECT 1").run()).meta.size_after ?? 0);
     console.log(
       `demo gym preview copy: ${held ? "ClientDb, held" : "D1, unheld"}; ${(bytes / 1_048_576).toFixed(1)} MB; ` +
         `${filled.parts} part(s); live held ${filled.heldMs} ms; whole fill ${filled.tookMs} ms`,

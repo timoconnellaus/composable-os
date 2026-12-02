@@ -666,8 +666,10 @@ export class Executor {
       !answered.ok && run.wouldHaveSent
         ? { ok: false, error: { code: "would_have_sent", message: run.wouldHaveSent } }
         : answered;
-    // Quarantine (ADR 0025): consecutive failures of real runs count; test runs do not.
-    if (!input.automation.simulate && !(!response.ok && CALLER_ERRORS.has(response.error.code))) {
+    // Quarantine (ADR 0025): consecutive failures of real runs count; test runs do not, nor a
+    // send refused in a draft scope (stage 87 step 2), which is the draft's and not the extension's.
+    const refusedInDraft = !response.ok && response.error.code === "would_have_sent";
+    if (!input.automation.simulate && !refusedInDraft) {
       const failures = response.ok ? 0 : row.failure_count + 1;
       if (failures !== row.failure_count) {
         const quarantined = failures >= QUARANTINE_AFTER;

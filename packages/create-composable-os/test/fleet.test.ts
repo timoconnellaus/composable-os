@@ -1124,7 +1124,10 @@ describe("hostnames on Cloudflare, two clients (stage 66 step 8)", () => {
     await registry
       .prepare("DELETE FROM registry_hostnames WHERE client = 'gym-a' AND surface = 'preview'")
       .run();
-    cf.domains = cf.domains.filter((d) => d.hostname !== "gym-a-preview.fleet.example");
+    cf.domains.splice(
+      cf.domains.findIndex((d) => d.hostname === "gym-a-preview.fleet.example"),
+      1,
+    );
     expect((await readRegistry(registry)).addresses.get(id("gym-a"))?.preview).toBeNull();
     expect(await previewHostnameCommand(edged({ dryRun: true }), "gym-a")).toBe(0);
     expect((await readRegistry(registry)).addresses.get(id("gym-a"))?.preview).toBeNull();
