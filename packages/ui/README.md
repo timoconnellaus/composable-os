@@ -32,6 +32,10 @@ What a screen is built from, and the hand-written element each replaces:
 | `badge`, `tabs`, `alert-dialog`, `skeleton`, `separator`, `card`, `label` | their hand-rolled versions |
 | `row-action` (ours: `RowAction`, `useHeldAction`, `useHeldActions`; stage 86 Part F, U20, U30) | a row's own button that does the item's common action, its undo and its refusal line |
 | `item-sheet` (ours: `ItemSheet`, a 420px side sheet or a phone's bottom sheet, expanded to two thirds with the item's sections as tabs) | a dialog or page opened for one action on an item |
+| `work-row` (ours: `WorkList`, `WorkGroup`, `WorkRow`, `WorkSummary`, `WorkFlag`; stage 86 step 2) | a day's-work row: two lines, a quiet figure, the action at its end; a headed group ("Now", "Next", "Earlier"); the line over a queue |
+| `tick` (ours: `Tick`, a round 44px tick that takes itself back) | a roll's check-in button, a checklist step's box |
+| `week-calendar` (ours: `WeekCalendar`, seven columns on a laptop, a day strip and rows on a phone) | a hand-built week grid for scheduled things |
+| `thumbs` (ours: `Thumbs`) | a row's small pictures with "+N" |
 | `sheet`, `dropdown-menu`, `sonner` (`Toaster`: a client app mounts one for a row action's "Undo") | their hand-rolled versions |
 
 These components are also the web base layer a client app copies (`blocks/ui-*`, ADR 0424):
