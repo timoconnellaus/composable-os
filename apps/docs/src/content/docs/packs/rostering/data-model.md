@@ -16,7 +16,7 @@ A kind of work that is not a class: cleaning, opening up. Its shifts are made by
 | --- | --- |
 | Plural | Duties |
 | Title field | `name` |
-| Listed in | Settings (a set-up list) |
+| Listed in | the menu, in its suggested place |
 | Suggested place | `team` |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand) |
 
@@ -164,7 +164,7 @@ One dated duty shift: made by a duty series, or a one-off. Its person works it; 
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `team`, position 95 |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`staffed`](/reference/behaviours/#staffed), [`checklists`](/reference/behaviours/#checklists) |
+| Behaviours | [`queue`](/reference/behaviours/#queue), [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`staffed`](/reference/behaviours/#staffed), [`checklists`](/reference/behaviours/#checklists) |
 | Indexes | `startsAt`; `staff`; `state, startsAt`; `series` |
 
 ### Fields
@@ -194,6 +194,14 @@ One dated duty shift: made by a duty series, or a one-off. Its person works it; 
 
 ```json
 {
+  "queue": {
+    "waiting": [
+      "scheduled"
+    ],
+    "order": {
+      "field": "startsAt"
+    }
+  },
   "byHand": {
     "label": "Add a shift",
     "fields": [

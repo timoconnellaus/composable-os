@@ -79312,7 +79312,7 @@
     },
     {
       "name": "places.mine",
-      "description": "The signed-in person's menu in the admin: the places their role sees, in the business's order and words, each with its tabs (a pack screen, a list or a core page, with its route), and Settings → Your business grouped by the same places. Only what is installed and the person may open is listed. Empty for anyone but a person. Read-only.",
+      "description": "The signed-in person's menu in the admin: Today, the slices of the business their role sees (each with its home, its places and its settings) and the places across every slice, in the business's order and words, each place with its tabs (a pack screen, a list or a core page, with its route); each object's slice; the product's glossary and words; and Settings → Your business grouped by slice. Only what is installed and the person may open is listed. Empty for anyone but a person. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -79428,6 +79428,400 @@
               "additionalProperties": false
             }
           },
+          "landing": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "label": {
+                    "type": "string"
+                  },
+                  "icon": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "group": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "tabs": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "parts": {
+                          "minItems": 1,
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "screen",
+                                  "list",
+                                  "core"
+                                ]
+                              },
+                              "ref": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "route": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "kind",
+                              "ref",
+                              "label",
+                              "route"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "keywords": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "label",
+                        "parts",
+                        "keywords"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "key",
+                  "label",
+                  "icon",
+                  "group",
+                  "tabs"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "slices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "icon": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "home": {
+                  "type": "object",
+                  "properties": {
+                    "route": {
+                      "type": "string"
+                    },
+                    "numbers": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "queue": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "screen": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "route",
+                    "numbers",
+                    "queue",
+                    "screen"
+                  ],
+                  "additionalProperties": false
+                },
+                "places": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "icon": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "group": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "tabs": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "key": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string"
+                            },
+                            "parts": {
+                              "minItems": 1,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "kind": {
+                                    "type": "string",
+                                    "enum": [
+                                      "screen",
+                                      "list",
+                                      "core"
+                                    ]
+                                  },
+                                  "ref": {
+                                    "type": "string"
+                                  },
+                                  "label": {
+                                    "type": "string"
+                                  },
+                                  "route": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "kind",
+                                  "ref",
+                                  "label",
+                                  "route"
+                                ],
+                                "additionalProperties": false
+                              }
+                            },
+                            "keywords": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "required": [
+                            "key",
+                            "label",
+                            "parts",
+                            "keywords"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "label",
+                      "icon",
+                      "group",
+                      "tabs"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "settingsRoute": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "icon",
+                "home",
+                "places",
+                "settingsRoute"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "across": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "icon": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "group": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "tabs": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "key": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "parts": {
+                        "minItems": 1,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "screen",
+                                "list",
+                                "core"
+                              ]
+                            },
+                            "ref": {
+                              "type": "string"
+                            },
+                            "label": {
+                              "type": "string"
+                            },
+                            "route": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "ref",
+                            "label",
+                            "route"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "keywords": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "required": [
+                      "key",
+                      "label",
+                      "parts",
+                      "keywords"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "icon",
+                "group",
+                "tabs"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "objectSlices": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "glossary": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "one": {
+                  "type": "string"
+                },
+                "other": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "one",
+                "other"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "messages": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
           "settings": {
             "type": "array",
             "items": {
@@ -79449,7 +79843,8 @@
                         "enum": [
                           "packSettings",
                           "list",
-                          "core"
+                          "core",
+                          "screen"
                         ]
                       },
                       "ref": {
@@ -79489,6 +79884,12 @@
           "preset",
           "role",
           "places",
+          "landing",
+          "slices",
+          "across",
+          "objectSlices",
+          "glossary",
+          "messages",
           "settings"
         ],
         "additionalProperties": false
@@ -83901,6 +84302,94 @@
       ]
     },
     {
+      "name": "record.archive",
+      "description": "Archive a record of a library or sold object (an exercise, a shop item, an event): one something uses, so it is kept rather than put in the Trash. It stays wherever it was used (an item on its orders) and its history is kept; it no longer shows in pickers or in record.list (unless archived: 'include' or 'only' is asked), nor to customers or the public. Undo with record.unarchive. Returns the record, its archivedAt set.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*)?$",
+            "description": "Object: an extension object (`<extension>.<object>`) or a core object"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Record id"
+          }
+        },
+        "required": [
+          "object",
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "values": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "title",
+          "values",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "record.compareVersions",
+        "record.count",
+        "record.get",
+        "record.groups",
+        "record.list",
+        "record.readRestricted",
+        "record.similar",
+        "record.version",
+        "record.versions",
+        "recurring.exceptions"
+      ]
+    },
+    {
       "name": "record.cancelSchedule",
       "description": "Drop the scheduled publish of a record of a publishable object. What is live stays live. Not found when nothing is scheduled. A person with the publish permission does it at once. An AI assistant, MCP client, automation or extension may call it too: then it never happens at once, under any approval policy. It waits for a person with the publish permission to approve it (the result says it is pending), and is refused on approval if the record changed since it was asked for. The account it acts for must hold the publish permission to ask.",
       "risk": "write",
@@ -84859,6 +85348,16 @@
             "maxLength": 80,
             "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*)?$",
             "description": "Object: an extension object (`<extension>.<object>`) or a core object"
+          },
+          "archived": {
+            "default": "hide",
+            "description": "A library's or sold object's archived records (record.archive): left out by default, as a picker lists them; 'include' lists them too, 'only' lists just them.",
+            "type": "string",
+            "enum": [
+              "hide",
+              "include",
+              "only"
+            ]
           }
         },
         "required": [
@@ -85747,6 +86246,94 @@
         "additionalProperties": false
       },
       "invalidates": []
+    },
+    {
+      "name": "record.unarchive",
+      "description": "Bring back an archived record of a library or sold object: it shows in pickers and lists again, and to customers and the public as its other rules allow. Returns the record, its archivedAt cleared.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*)?$",
+            "description": "Object: an extension object (`<extension>.<object>`) or a core object"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Record id"
+          }
+        },
+        "required": [
+          "object",
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "values": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          },
+          "createdAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "title",
+          "values",
+          "createdAt",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "record.compareVersions",
+        "record.count",
+        "record.get",
+        "record.groups",
+        "record.list",
+        "record.readRestricted",
+        "record.similar",
+        "record.version",
+        "record.versions",
+        "recurring.exceptions"
+      ]
     },
     {
       "name": "record.unpublish",
@@ -92055,7 +92642,7 @@
     },
     {
       "name": "schema.objects",
-      "description": "List every object in the field registry (core objects and extension objects) with their fields: name, label, type, filterability, sortability, whether computed, and type options (select choices, relation target, formula expression). Use it before record.* and list filters. Read-only.",
+      "description": "List every object in the field registry (core objects and extension objects) with their fields: name, label, type, filterability, sortability, whether computed, and type options (select choices, relation target, formula expression). Each extension object has a role (ADR 1080): sold (made and changed in its sell editor), work (a queue: its queue names the states that wait, act the actions taken on a row), library, setup (a list in settings) or log (made by what creates it, a sale or a booking, and shown on its parent and the person). Never offer to make a log with record.create: offer its byHand words from the record named by byHand.on ('Add a guest' on an event, not 'New ticket'), or say what makes it. A partOf object is changed only inside its parent. Use it before record.* and list filters. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -92119,6 +92706,93 @@
                 },
                 "view": {
                   "type": "string"
+                },
+                "role": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "sold",
+                        "work",
+                        "library",
+                        "setup",
+                        "log"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "partOf": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "queue": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "waiting": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "field": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "order": {
+                          "type": "object",
+                          "properties": {
+                            "field": {
+                              "type": "string"
+                            },
+                            "direction": {
+                              "type": "string",
+                              "enum": [
+                                "asc",
+                                "desc"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "field",
+                            "direction"
+                          ],
+                          "additionalProperties": false
+                        }
+                      },
+                      "required": [
+                        "waiting",
+                        "field",
+                        "order"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "act": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "propertyNames": {
+                        "type": "string"
+                      },
+                      "additionalProperties": {}
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 "fields": {
                   "type": "array",
@@ -92493,6 +93167,12 @@
                             "type": "string"
                           }
                         },
+                        "on": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "narrow": {
                           "type": "object",
                           "propertyNames": {
@@ -92559,6 +93239,7 @@
                         "label",
                         "help",
                         "fields",
+                        "on",
                         "narrow",
                         "set",
                         "tool"
@@ -92580,6 +93261,10 @@
                 "extension",
                 "description",
                 "view",
+                "role",
+                "partOf",
+                "queue",
+                "act",
                 "fields",
                 "place",
                 "navigation",
@@ -102524,7 +103209,7 @@
     },
     {
       "name": "today.get",
-      "description": "Today at a glance, for the business's current local day in its own time zone: the items you may see, attention first, each with its key, label, value (a count, a percent, or money in the currency's minor unit), a comparison with the same time yesterday or last week, whether it needs attention, and what it opens. Items include takings (for those who may read the finance reports), the changes waiting for your approval, shifts with nobody on them and checklists missed (for those who roster), unread notices, and the numbers installed packs add (such as classes today and who came). An assistant or MCP client gets only the packs' items and the money its user may see. today.rows gives an item's rows. Read-only.",
+      "description": "Today at a glance, for the business's current local day in its own time zone: the items you may see, attention first, each with its key, label, value (a count, a percent, or money in the currency's minor unit), a comparison with the same time yesterday or last week, whether it needs attention, what it opens and the slice of the business it belongs to; and how much waits in each slice. Items include takings (for those who may read the finance reports), the changes waiting for your approval, shifts with nobody on them and checklists missed (for those who roster), unread notices, and the numbers installed packs add (such as classes today and who came). An assistant or MCP client gets only the packs' items and the money its user may see. today.rows gives an item's rows. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -102684,6 +103369,13 @@
                       "description": "On the web, a pack's staff screen; elsewhere its rows"
                     }
                   ]
+                },
+                "slice": {
+                  "description": "The slice of the business it belongs to (shop, team), or null: across them all",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -102695,16 +103387,40 @@
                 "detail",
                 "compare",
                 "state",
-                "target"
+                "target",
+                "slice"
               ],
               "additionalProperties": false
             }
+          },
+          "slices": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "waiting": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "key",
+                "waiting"
+              ],
+              "additionalProperties": false
+            },
+            "description": "How much waits in each slice of the business, in its order: its home queue's records waiting that you may list, else its items needing attention"
           }
         },
         "required": [
           "day",
           "zone",
-          "items"
+          "items",
+          "slices"
         ],
         "additionalProperties": false
       },

@@ -16,7 +16,7 @@ A sales process: an ordered set of stages deals move through.
 | --- | --- |
 | Plural | Pipelines |
 | Title field | `name` |
-| Listed in | Settings (a set-up list) |
+| Listed in | the menu, in its suggested place |
 | Suggested place | `sales` |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand) |
 | Indexes | `position` |
@@ -55,7 +55,7 @@ One step of a pipeline: its order, whether deals in it are open, won or lost, th
 | --- | --- |
 | Plural | Stages |
 | Title field | `name` |
-| Listed in | Settings (a set-up list) |
+| Listed in | the menu, in its suggested place |
 | Suggested place | `sales` |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand) |
 | Indexes | `pipeline, position` |
@@ -106,7 +106,7 @@ A potential sale moving through a pipeline.
 | Title field | `name` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `sales`, position 20 |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`stages`](/reference/behaviours/#stages) |
+| Behaviours | [`queue`](/reference/behaviours/#queue), [`byHand`](/reference/behaviours/#byhand), [`stages`](/reference/behaviours/#stages) |
 | Indexes | `stage`; `pipeline, status`; `status, expectedClose`; `status, closedAt`; `organisation`; `owner, status`; `status, updatedAt` |
 | Owner field | `owner` |
 
@@ -144,6 +144,14 @@ A potential sale moving through a pipeline.
 
 ```json
 {
+  "queue": {
+    "waiting": [
+      "open"
+    ],
+    "order": {
+      "field": "expectedClose"
+    }
+  },
   "byHand": {
     "label": "New deal",
     "fields": [

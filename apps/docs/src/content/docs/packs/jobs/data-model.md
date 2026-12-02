@@ -16,7 +16,7 @@ A kind of job: an ordered set of stages its jobs move through.
 | --- | --- |
 | Plural | Pipelines |
 | Title field | `name` |
-| Listed in | Settings (a set-up list) |
+| Listed in | the menu, in its suggested place |
 | Suggested place | `jobs` |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand) |
 | Indexes | `position` |
@@ -55,7 +55,7 @@ One step of a pipeline: its order, whether jobs in it are open, won or lost, and
 | --- | --- |
 | Plural | Job stages |
 | Title field | `name` |
-| Listed in | Settings (a set-up list) |
+| Listed in | the menu, in its suggested place |
 | Suggested place | `jobs` |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand) |
 | Indexes | `pipeline, position` |
@@ -105,7 +105,7 @@ A piece of work for a customer, or an internal project, moving through the stage
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `jobs`, position 30 |
-| Behaviours | [`stages`](/reference/behaviours/#stages), [`unique`](/reference/behaviours/#unique) |
+| Behaviours | [`queue`](/reference/behaviours/#queue), [`stages`](/reference/behaviours/#stages), [`unique`](/reference/behaviours/#unique) |
 | Indexes | `stage`; `pipeline, status`; `status, updatedAt`; `customer`; `site`; `organisation`; `owner, status` |
 | Owner field | `owner` |
 
@@ -150,6 +150,11 @@ A piece of work for a customer, or an internal project, moving through the stage
 
 ```json
 {
+  "queue": {
+    "waiting": [
+      "open"
+    ]
+  },
   "stages": {
     "field": "stage",
     "stage": {
@@ -242,7 +247,7 @@ A kind of visit (a site visit, electrical work, a clean): how long it usually ta
 | --- | --- |
 | Plural | Visit types |
 | Title field | `name` |
-| Listed in | Settings (a set-up list) |
+| Listed in | the menu, in its suggested place |
 | Suggested place | `jobs` |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand) |
 
@@ -283,7 +288,7 @@ One booked time at a job's site, with its crew. Moving it moves everyone on it; 
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `jobs`, position 32 |
-| Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
+| Behaviours | [`queue`](/reference/behaviours/#queue), [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
 | Indexes | `job, starts`; `state, starts`; `starts` |
 
 ### Fields
@@ -313,6 +318,16 @@ One booked time at a job's site, with its crew. Moving it moves everyone on it; 
 
 ```json
 {
+  "queue": {
+    "waiting": [
+      "booked",
+      "on_the_way",
+      "on_site"
+    ],
+    "order": {
+      "field": "starts"
+    }
+  },
   "unique": [
     {
       "fields": [
@@ -644,7 +659,7 @@ A change to agreed work: why, who asked, and its lines. Approved before the work
 | Plural | Variations |
 | Title field | `title` |
 | Listed in | no menu: reached by links and search |
-| Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
+| Behaviours | [`queue`](/reference/behaviours/#queue), [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
 | Indexes | `job, state` |
 
 ### Fields
@@ -675,6 +690,11 @@ A change to agreed work: why, who asked, and its lines. Approved before the work
 
 ```json
 {
+  "queue": {
+    "waiting": [
+      "proposed"
+    ]
+  },
   "unique": [
     {
       "fields": [
@@ -747,7 +767,7 @@ A charge-out rate for labour (standard, after hours, an apprentice's).
 | --- | --- |
 | Plural | Rates |
 | Title field | `name` |
-| Listed in | Settings (a set-up list) |
+| Listed in | the menu, in its suggested place |
 | Suggested place | `jobs` |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand) |
 

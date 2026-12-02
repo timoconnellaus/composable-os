@@ -143,8 +143,7 @@ A published version of a program given to a person or to a class type from a sta
 | --- | --- |
 | Plural | Assignments |
 | Title field | `title` |
-| Listed in | the menu, in its suggested place |
-| Suggested place | `programs`, position 22 |
+| Listed in | no menu: reached by links and search |
 | Behaviours | [`team`](/reference/behaviours/#team), [`states`](/reference/behaviours/#states), [`customer`](/reference/behaviours/#customer), [`signedIn`](/reference/behaviours/#signedin) |
 | Indexes | `person, state`; `kind, state`; `classType, state`; `program`; `coach, state` |
 
@@ -402,8 +401,7 @@ One set someone did: the exercise, the target and what was done, how hard it fel
 | --- | --- |
 | Plural | Logged sets |
 | Title field | `label` |
-| Listed in | the menu, in its suggested place |
-| Suggested place | `programs`, position 23 |
+| Listed in | no menu: reached by links and search |
 | Behaviours | [`unique`](/reference/behaviours/#unique), [`customer`](/reference/behaviours/#customer) |
 | Indexes | `person, exercise, date`; `session`; `exercise, date`; `person, date` |
 
