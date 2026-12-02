@@ -196,9 +196,11 @@ A host of many clients (stage 66; docs/deploying.md "A host of many clients")
                     [--location oc] [--setting NAME=VALUE]… [--dry-run]
                                          a client running a product, with what it adds: its
                                          registry rows, its database made and
-                                         migrated, its staff hostname attached (a desk one with
-                                         --desk; a web one, on its own domain and unverified,
-                                         with --web-hostname); no upload
+                                         migrated, its staff and builder preview hostnames
+                                         attached (a desk one with --desk; a web one, on its own
+                                         domain and unverified, with --web-hostname); no upload
+  cos client preview <id>                a client added before stage 87 gets its builder's
+                                         preview hostname, <id>-preview.<domain>
   cos client hostname add|verify|remove <id> <hostname>, cos client hostname list <id>
                                          a client's own web domain: added unverified with the
                                          DNS records it needs, verified once Cloudflare reports
@@ -219,7 +221,9 @@ A host of many clients (stage 66; docs/deploying.md "A host of many clients")
   cos client setting list|set|unset <id> [NAME] [value]
                                          a running client's settings: COS_ADDITIONS (only
                                          wider), API_ALLOWED_ORIGINS, NATIVE_REDIRECT_URIS,
-                                         APPROVAL_EXPIRY_DAYS, COS_CLIENT_NAME
+                                         APPROVAL_EXPIRY_DAYS, COS_CLIENT_NAME,
+                                         COS_BUILD_MONTHLY_USD (the builder's
+                                         monthly allowance, US dollars)
   cos client first-admin-token --staff-hostname <host>
                                          on your own machine, never in CI (refused there): a first
                                          admin's setup token, its link to send and its SHA-256

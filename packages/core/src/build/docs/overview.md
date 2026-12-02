@@ -4,7 +4,7 @@ title: The builder
 summary: A business's owner and admins change how their app is designed by talking to the builder in Build; each change waits in one shared draft, checked as it is made, until someone presses Publish, and History goes back.
 stage: 87
 spec: docs/stages/87-the-builder.md
-adrs: [1090, 0340, 0032, 0022]
+adrs: [1090, 1091, 0340, 0032, 0022]
 operations: [build.]
 blocks: []
 ---
@@ -22,8 +22,8 @@ is not the builder's: that is done on the app's own screens or with the Assistan
 
 - **Build**: a full-screen page (`/build`) for the business's owner and admins
   (`extensions:manage`), reached from a Build link the app's frame draws, so no menu can remove it.
-  The chat is on the left; the draft's list of changes is on the right (on a phone, behind
-  Changes).
+  The chat is on the left and the preview on the right; the draft's list of changes is behind
+  Changes. On a phone, Chat and Preview are two tabs, with Publish in the top bar.
 - **The builder**: one `BuilderAgent` Durable Object per business, holding one chat that every
   admin shares. Each message says who wrote it; one turn runs at a time, and a message sent while
   one runs waits for it. It runs on model role `build`.
@@ -38,6 +38,19 @@ is not the builder's: that is done on the app's own screens or with the Assistan
 - **A reverse**: what undoes a change once live: a named operation (a view made is deleted, a
   dashboard changed is changed back to what it held, a dashboard deleted is made again).
 - **A version**: what one Publish applied, with what undoes each change.
+- **The preview copy**: a second database for the draft, filled from the business's live data and
+  thrown away at Publish and Discard (ADR 1091). Each change is applied to it as it is made.
+- **The draft scope**: the business's app running on the copy, at its own preview hostname
+  (`<id>-preview.<domain>`), signed in by a ticket as **Owner** (the admin), **Staff** or
+  **Customer** (a sample staff member and a sample customer that exist only in the copy). Its
+  files, search and queues are the draft's own, and nothing sends from it: every email, text or
+  other gatekeeper call is refused and listed as "would have sent".
+- **Sample rows**: made-up records the builder adds to the copy with `build.sample` (up to 20 at
+  once) so something new has something to show. They are never a change and never published.
+- **The monthly allowance**: what the builder's model use (role `build`) may cost a business in a
+  calendar month (UTC), in US dollars. The operator sets it per business (`COS_BUILD_MONTHLY_USD`,
+  `cos client setting set`); otherwise it is the host's default (`buildMonthlyUsd`). The business cannot
+  change it.
 
 ## How the pieces fit
 
@@ -49,7 +62,8 @@ then the new call (the approval queue's simulation, ADR 0022) and records the ch
 would apply. The gate never queues a call on the builder's surface: Publish is the review.
 
 `build.publish` is a person's (`extensions:manage`). It takes the publish lock, dry-runs the list
-again, then replays each change on live data in order as the person publishing, with the change
+again, fills a fresh preview copy from today's data and replays the whole draft on it (so what is
+published is known to apply), then replays each change on live data in order as the person publishing, with the change
 and who asked for it in each audit row's origin. Ids a change made in the dry run are carried to
 the ids live made. Just before each change, its reverse reads what it is about to replace; after
 it applies, the reverse is recorded with the version.
@@ -60,23 +74,34 @@ it applies, the reverse is recorded with the version.
    `dashboard.create` through `call_operation`; the change goes in the draft with the line
    "New dashboard: This month", which also shows as a checklist under the reply. Every other
    admin sees the message, the reply and the change.
-2. **Undo.** Undo on a change takes it out of the draft. A change that later changes use asks
+2. **See it.** The preview beside the chat shows the app on the copy with the change in it,
+   outlined as new, at desktop or phone width, as Owner, Staff or Customer. **Refresh** fills a
+   new copy from today's data and replays the draft and its sample rows on it; a change that no
+   longer applies is marked as needing fixing.
+3. **Undo.** Undo on a change takes it out of the draft, and the copy is rebuilt without it. A change that later changes use asks
    first ("Undo this and the 2 changes that use it?") and takes them with it.
-3. **Publish.** The dialog lists every change with Undo on each, says the checks passed, and says
+4. **Publish.** The dialog lists every change with Undo on each, says the checks passed, and says
    what happens to live data. Publish applies them; everyone sees them the next time they open a
    page. A change that fails on live data stops the publish there: what applied is a version, and
    the failed change and those after it stay in the draft with the reason.
-4. **Go back.** History lists the versions. Going back to one makes a draft of the reverses of
+5. **Go back.** History lists the versions. Going back to one makes a draft of the reverses of
    every change published after it, newest first, shown in the publish dialog as "Going back
    undoes these N changes", and published like any draft. Data people wrote since stays.
-5. **From the Assistant.** Asked to change the app's design, the Assistant answers with a link to Build
+6. **The monthly limit.** Each turn first counts the month's use from the business's own usage
+   rows of role `build` (`core_ai_usage`), priced at the role's model's peak rates. At 80% the
+   reply says so, once a month. At the limit a message is refused with "The builder has used this
+   month's allowance. It starts again on 1 January." and no turn runs. The draft, Undo, Publish
+   and History use no model and keep working. Build's menu shows the month's use and what is left
+   (`build.usage`).
+7. **From the Assistant.** Asked to change the app's design, the Assistant answers with a link to Build
    carrying the request (`/build?ask=…`), which Build sends as the first message.
 
 ## What is built
 
 The draft, its checks by dry run, Undo, Discard, Publish, History and going back; the builder
-agent and its chat; the Build page; the Build link; and the Assistant's hand-off. The preview of
-the app on a copy of the business's data, extensions written through the builder, the checks
-sandbox, starting a product, pointing at something and the monthly limit are not built yet. Until
-the copy exists, a change to something another change in the draft makes (renaming a dashboard the draft adds) is
-checked when it is published.
+agent and its chat; the Build page; the Build link; the Assistant's hand-off; the preview of
+the app on a copy of the business's data, with its viewers, widths, outlines, Refresh, sample rows
+and the would-have-sent list; and the monthly limit. Extensions written through the builder, the
+checks sandbox, starting a product and pointing at something are not built yet. Without a
+copy (a deployment that has none), a change to something another change in the draft makes
+(renaming a dashboard the draft adds) is checked when it is published.

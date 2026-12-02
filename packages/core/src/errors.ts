@@ -22,6 +22,9 @@ export type OperationErrorCode =
   | "extension_error"
   | "integration_error"
   | "runs_on_approval"
+  // A gatekeeper call refused in a draft scope (stage 87 step 2, ADR 1091): nothing sends from a
+  // draft, and the preview says "would have sent: …".
+  | "would_have_sent"
   | "internal";
 
 export class OperationError extends Error {

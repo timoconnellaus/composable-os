@@ -88,8 +88,9 @@ the steps are in [docs/deploying.md](../deploying.md), "A host of many clients")
   refused, signed URLs only, nothing that lists them. `cos fleet install` takes the account's ids
   and, from files, its token and signing key, and every upgrade keeps them.
 - **A client's settings after `add`.** `cos client setting list|set|unset <id> [NAME] [value]`
-  changes `COS_ADDITIONS`, `COS_CLIENT_NAME`, `API_ALLOWED_ORIGINS`, `NATIVE_REDIRECT_URIS` and
-  `APPROVAL_EXPIRY_DAYS`, each checked, and `add --setting` takes only these and `COS_PRODUCT`; a
+  changes `COS_ADDITIONS`, `COS_CLIENT_NAME`, `COS_BUILD_MONTHLY_USD` (the builder's monthly
+  allowance in US dollars; none, the host's default), `API_ALLOWED_ORIGINS`,
+  `NATIVE_REDIRECT_URIS` and `APPROVAL_EXPIRY_DAYS`, each checked, and `add --setting` takes only these and `COS_PRODUCT`; a
   running host serves the change within 10 seconds. A client's product changes only by `cos
   client product set <id> <product>`, which prints the client's packs, menu and name before and
   after, and refuses when any would change (`--dry-run` first).

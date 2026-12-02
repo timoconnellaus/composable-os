@@ -17,6 +17,7 @@ import {
   type ClientTier,
   canonicalHostname,
   clientIdProblem,
+  HOSTNAME_SURFACES,
   type HostnameSurface,
   isClientSetting,
   operatorSettingProblem,
@@ -90,8 +91,8 @@ export function newClientProblems(
   for (const { hostname, surface } of client.hostnames) {
     const canonical = canonicalHostname(hostname);
     if (canonical !== hostname) problems.push(`${hostname} is not a canonical hostname`);
-    if (surface !== "staff" && surface !== "web" && surface !== "desk") {
-      problems.push(`${hostname}: the surface is staff, web or desk`);
+    if (!HOSTNAME_SURFACES.includes(surface)) {
+      problems.push(`${hostname}: the surface is ${HOSTNAME_SURFACES.join(", ")}`);
     }
     if (callback && hostname === callback) {
       problems.push(`${hostname} is the deployment's callback hostname, no client's`);

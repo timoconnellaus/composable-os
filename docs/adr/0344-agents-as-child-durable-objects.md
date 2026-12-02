@@ -80,3 +80,8 @@ these **agents**; in code they are **jobs**, and CRM tasks keep the name "tasks"
 - **Routines.** A routine's step starts an agent through `registerRoutineAgentStarter`, filled in ros-app (`assistant/routine-agents.ts`), as actor `automation`. Its brief names no records, so its target is empty and nothing applies without review; the default profile is the read-only analyst.
 - **`agent.report`** is refused unless the call comes from the job's own object (`origin` surface `system` with its `jobId`, set by the object, never by a request), so a person cannot rewrite their job's counters or state.
 - **Retention.** Finished rows go after 180 days, with their refs (`purgeAgentJobs`, daily cron). Live jobs stay however old.
+
+> Amended 2026-12-02 (stage 87 step 10, [ADR 1090](1090-the-builder.md)): plugins are withdrawn
+> (ADR 0347). A job's starter is a user, a routine or an `extension` (a pack's own code, which was
+> called `plugin`; migration 1740 renames the stored kind). Its grant is still checked against the
+> extension's declared permissions. Profiles ship with the platform; none are added at run time.

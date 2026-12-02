@@ -45,7 +45,7 @@ One agent profile by name, with its instructions. Read-only.
 
 ## agentProfile.list
 
-The kinds of agent you can start by name: what each is for, what it can do by default, its budget and its model role. Shipped ones and any a plugin added. Read-only.
+The kinds of agent you can start by name: what each is for, what it can do by default, its budget and its model role. Read-only.
 
 |  |  |
 | --- | --- |

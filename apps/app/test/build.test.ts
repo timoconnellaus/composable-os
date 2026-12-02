@@ -3,21 +3,27 @@
 // through our own MCP server in the builder's mode: a builder tool's call (a screen: a dashboard)
 // becomes a change in the draft, with its words in the checklist under the reply; two admins share
 // the chat and the draft; a member is refused; the builder cannot call what is not a builder tool
-// (running the business, eject, propose, approve, publish, identity, policy, billing); and the
-// Assistant hands a design request to Build.
+// (running the business, eject, propose, approve, publish, identity, policy, billing); the
+// Assistant hands a design request to Build; and the monthly limit (step 7): a notice once at 80%,
+// no turn at the limit, while Undo, the preview, Publish and History keep working.
 import { env } from "cloudflare:workers";
 import type { Principal } from "@composable-os/auth";
 import {
   type AssistantEvent,
+  buildMonthlyLimit,
+  buildRoleOf,
   coreRegistry,
   invoke,
   NEVER_BUILDER_TOOLS,
+  recordAiUsage,
   resolveActingUser,
 } from "@composable-os/core";
 import { createCrmDb } from "@composable-os/db";
 import { beforeEach, describe, expect, it } from "vitest";
+import { aiContextFor } from "../src/server/ai.ts";
 import type { BuildChatState } from "../src/server/build/agent.ts";
 import { type BuilderHttpEnv, handleBuildChat, handleBuildTurn } from "../src/server/build/http.ts";
+import { buildPreviewFor } from "../src/server/build/preview-port.ts";
 import { callForMcp, type McpCaller } from "../src/server/mcp/tools.ts";
 
 const ORIGIN = "https://crm.test";
@@ -222,5 +228,125 @@ describe("the Assistant hands a design request to Build (criterion 9)", () => {
       .map((e) => (e.type === "text" ? e.delta : ""))
       .join("");
     expect(reply).toContain("[Open Build](/build?ask=add%20Projects%20to%20the%20menu)");
+  });
+});
+
+describe("the monthly limit (step 7, criterion 2)", () => {
+  /** What one row of role `build` with a million tokens out costs, as the builder prices it. */
+  async function perMillionOut(): Promise<number> {
+    await env.DB.prepare("DELETE FROM core_ai_usage").run();
+    await use(1_000_000);
+    const owner = await person("admin");
+    const usage = await invoke(
+      "build.usage",
+      {},
+      { ...human(owner.user), ...aiContextFor(env as never, db) },
+    );
+    await env.DB.prepare("DELETE FROM core_ai_usage").run();
+    return usage.usedUsd;
+  }
+
+  /** A row of role `build` today, on the role's own provider. */
+  async function use(tokensOut: number) {
+    const role = await buildRoleOf({ db: db.query, ...aiContextFor(env as never, db) });
+    await recordAiUsage(db.query, {
+      role: "build",
+      provider: role.provider,
+      model: role.model,
+      billed: true,
+      tokensIn: 0,
+      tokensOut,
+    });
+  }
+
+  /** Spend until `share` of the allowance (the host's default) is used. */
+  async function spend(share: number) {
+    const unit = await perMillionOut();
+    expect(unit).toBeGreaterThan(0);
+    const limit = buildMonthlyLimit({}).usd ?? 0;
+    await use(Math.ceil(((limit * share) / unit) * 1_000_000));
+  }
+
+  const replyOf = (events: AssistantEvent[]) =>
+    events
+      .filter((e): e is Extract<AssistantEvent, { type: "text" }> => e.type === "text")
+      .map((e) => e.delta)
+      .join("");
+
+  beforeEach(async () => {
+    await env.DB.prepare("DELETE FROM core_ai_usage").run();
+  });
+
+  it("says so once at 80%, under the reply", async () => {
+    const owner = await person("admin");
+    await spend(0.85);
+    const first = await send(owner.principal, `Add a dashboard called Nearly ${Date.now()}`);
+    expect(first.status).toBe(200);
+    expect(replyOf(first.events)).toContain("The builder has used most of this month's allowance");
+    const { state } = await chat(owner.principal);
+    const last = state.items.at(-1);
+    expect(last?.kind).toBe("assistant");
+    expect(JSON.stringify(last)).toContain("used most of this month's allowance");
+    // The checklist stays under the reply.
+    expect(last?.checklist?.length).toBe(1);
+    const second = await send(owner.principal, `Add a dashboard called Again ${Date.now()}`);
+    expect(replyOf(second.events)).not.toContain("most of this month's allowance");
+  });
+
+  it("takes no turn at the limit, and Undo, the preview, Publish and History still work", async () => {
+    const owner = await person("admin");
+    const kept = `Kept ${Date.now()}`;
+    await send(owner.principal, `Add a dashboard called ${kept}`);
+    await send(owner.principal, `Add a dashboard called Undone ${Date.now()}`);
+    const before = (await chat(owner.principal)).state.items.length;
+    await spend(1.05);
+    const refused = await handleBuildTurn(
+      new Request(`${ORIGIN}/api/build/turn`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: ORIGIN },
+        body: JSON.stringify({ text: "Add a dashboard called Too Many" }),
+      }),
+      appEnv,
+      owner.principal,
+    );
+    expect(refused.status).toBe(429);
+    const { error } = (await refused.json()) as { error: { message: string } };
+    expect(error.message).toMatch(
+      /^The builder has used this month's allowance\. It starts again on 1 [A-Z][a-z]+\.$/,
+    );
+    // No turn: nothing was added to the chat.
+    expect((await chat(owner.principal)).state.items.length).toBe(before);
+    const usage = await invoke(
+      "build.usage",
+      {},
+      { ...human(owner.user), ...aiContextFor(env as never, db) },
+    );
+    expect(usage.state).toBe("reached");
+    // The draft, Undo, Publish and History use no model: they keep working.
+    const draft = await invoke("build.draft", {}, human(owner.user));
+    expect(draft.changes).toHaveLength(2);
+    const undone = draft.changes[1];
+    if (!undone) throw new Error("no second change");
+    await invoke("build.undo", { change: undone.id }, human(owner.user));
+    const left = await invoke("build.draft", {}, human(owner.user));
+    expect(left.changes).toHaveLength(1);
+    // The preview (step 2) uses no model either: Refresh fills a new copy with the draft on it.
+    const buildPreview = buildPreviewFor(env, ORIGIN);
+    if (!buildPreview) throw new Error("no preview copy in the test environment");
+    const refreshed = await invoke("build.refresh", {}, { ...human(owner.user), buildPreview });
+    expect(refreshed.failed).toEqual([]);
+    const through = Math.max(...left.changes.map((c) => c.seq));
+    const published = await invoke(
+      "build.publish",
+      { through },
+      { ...human(owner.user), buildPreview },
+    );
+    expect(published).toMatchObject({ published: 1, failed: null });
+    const live = await env.DB.prepare("SELECT id FROM core_dashboards WHERE title = ?")
+      .bind(kept)
+      .all();
+    expect(live.results).toHaveLength(1);
+    const history = await invoke("build.history", {}, human(owner.user));
+    expect(history.versions[0]?.number).toBe(published.version);
   });
 });

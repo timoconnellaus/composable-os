@@ -9,6 +9,7 @@ import {
   useRouter,
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { PreviewBridge } from "#/components/build/preview-bridge";
 import { NotFoundPage } from "../components/not-found.tsx";
 import { currentProductName, PRODUCT_NAME_META } from "../components/product-name.ts";
 import { THEME_INIT_SCRIPT, ThemeProvider, useTheme } from "../components/theme.tsx";
@@ -48,6 +49,8 @@ function RootDocument({ children }: { children: ReactNode }) {
         <ThemeProvider>
           <QueryProvider>
             <TooltipProvider>{children}</TooltipProvider>
+            {/* Build's preview frame (stage 87 step 2): outlines and renewed tickets, when framed. */}
+            <PreviewBridge />
           </QueryProvider>
           <ThemedToaster />
         </ThemeProvider>

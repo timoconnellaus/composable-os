@@ -15,7 +15,15 @@ import {
   keepWorkflowApart,
 } from "./client-bindings.ts";
 import { type ClientDb, clientDatabaseService } from "./client-db.ts";
-import type { ClientDbQueryService } from "./client-db-service.ts";
+import type { ClientDbQueryService, ClientDbService } from "./client-db-service.ts";
+import {
+  adoptDraftMark,
+  buildDraftEnvironment,
+  type DraftRunnerEntry,
+  liveEnvironmentOf,
+  PREVIEW_COPY_NAME,
+  previewCopyOverService,
+} from "./client-draft.ts";
 import { hostPropsKey, PROOF, PROPS_KEY, propsProof } from "./client-proofs.ts";
 
 /** The names a wrapper applies to. */
@@ -205,10 +213,14 @@ export function registerEnvironmentView(view: object, current: () => object): vo
 export function clientOf(env: object): ClientId | null {
   const own = clientOfEnvironment.get(env);
   if (own) return own;
+  // A draft scope (stage 87 step 2) is the client's too: the one whose live environment it was
+  // made over.
+  const live = liveEnvironmentOf(env);
+  if (live) return clientOf(live);
   const current = environmentOfView.get(env);
   if (!current) return null;
   try {
-    return clientOfEnvironment.get(current()) ?? null;
+    return clientOf(current());
   } catch {
     return null;
   }
@@ -224,6 +236,12 @@ export function clientOf(env: object): ClientId | null {
 export function clientStampOf(env: object): string | null {
   const client = clientOf(env);
   if (!client) return null;
+  // A draft scope's caches and stamps are never its live environment's (stage 87 step 2).
+  const live = liveEnvironmentOf(env);
+  if (live) {
+    const stamp = clientStampOf(live);
+    return stamp ? `${stamp}/draft` : null;
+  }
   let own: object | undefined = clientOfEnvironment.has(env) ? env : undefined;
   if (!own) {
     try {
@@ -271,6 +289,8 @@ function addressValue(
       return origin(addresses.web ?? addresses.staff);
     case "desk":
       return addresses.desk ?? undefined;
+    case "preview":
+      return origin(addresses.preview);
     case "all":
       return addresses.hostnames.length > 0
         ? addresses.hostnames.map((hostname) => `https://${hostname}`).join(",")
@@ -304,6 +324,27 @@ function openClientDatabase(env: HostBindings, client: ClientRecord): D1Database
     ...(client.locationHint ? { locationHint: client.locationHint } : {}),
     proof: propsProof(env, PROOF.clientDb, client.id),
   });
+}
+
+/**
+ * The client's preview copy on a host of many clients: a second `ClientDb` object (`draft:<id>`),
+ * reached only through cos-client-db with a proof of the copy, which a live proof never is. Its
+ * draft scope is made over `live`, the client's environment, the first time it is asked for.
+ */
+function openPreviewCopy(env: HostBindings, client: ClientRecord, live: object) {
+  const service = env.CLIENT_DB_QUERIES as ClientDbService | undefined;
+  if (!service || !hostPropsKey(env)) return null;
+  const hint = client.locationHint ? { locationHint: client.locationHint } : {};
+  const proof = propsProof(env, PROOF.clientDbCopy, client.id);
+  const raw = env as unknown as { VECTORIZE?: VectorizeIndex; RUNNER?: DraftRunnerEntry };
+  return previewCopyOverService(service, { client: client.id, copy: true, proof, ...hint }, () =>
+    buildDraftEnvironment(live, {
+      database: frozen(clientDatabaseService(service, client.id, { ...hint, proof, copy: true })),
+      client: client.id,
+      ...(raw.VECTORIZE ? { vectors: raw.VECTORIZE } : {}),
+      ...(raw.RUNNER ? { runner: raw.RUNNER } : {}),
+    }),
+  );
 }
 
 /** A value made here for one client (its database, a wrapper's result): frozen. */
@@ -455,6 +496,10 @@ export function buildClientEnvironment<E extends HostBindings>(env: E, part: Cli
     if (domains.length > 0) out[name] = domains.join(",");
   }
   out.DB = frozen(openClientDatabase(env, client));
+  // The client's preview copy (stage 87 step 2, ADR 1091): filled, thrown away and restored by
+  // cos-client-db with the host's proof of the copy, and the draft scope made over it.
+  const copy = openPreviewCopy(env, client, out);
+  if (copy) out[PREVIEW_COPY_NAME] = copy;
   Object.freeze(out);
   clientOfEnvironment.set(out, client.id);
   environmentNameOf.set(out, client.environment);
@@ -475,6 +520,7 @@ export function withOAuthHelpers<E extends object>(env: E, helpers: unknown): E 
   if ("OAUTH_PROVIDER" in env) throw new Error("This environment has OAuth helpers already");
   const out = Object.freeze({ ...env, OAUTH_PROVIDER: helpers });
   clientOfEnvironment.set(out, client);
+  adoptDraftMark(out, env);
   const environment = environmentNameOf.get(env);
   if (environment) environmentNameOf.set(out, environment);
   return out as E;

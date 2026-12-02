@@ -466,6 +466,7 @@ the page talk by `postMessage` between the two known origins only.
   role's model's peak rates, as agent budgets are.
 - **Set** by the operator per client, a registry setting `COS_BUILD_MONTHLY_USD` (`cos client
   setting set`), over a default in the host definition. A business cannot raise it.
+- **Default** US$20 a month (owner, 2026-12-02): the host definition's `buildMonthlyUsd`.
 - **At 80%** the builder says so once. **At the limit** it takes no turn: "The builder has used this
   month's allowance. It starts again on 1 January." The draft, the preview, Undo, Publish and
   History keep working.
@@ -749,7 +750,14 @@ in parallel).
   never settings, records, journeys or automations; a change to something another draft change
   makes is checked at Publish until step 2's copy.
 
-- **Step 2** — not built — needs: step 1 — The preview copy
+- **Step 2** — built — PR #636 — The preview copy: a second ClientDb per draft (`draft:<id>`,
+  filled from a snapshot taken in one pass inside live's object: the demo gym's live calls wait
+  1.1 s, 2.8 to 5.2 s held under the export before; `DRAFT_DB` on a single client), the draft scope
+  (every store the draft's own, every gatekeeper refused and listed as would have sent), the preview
+  hostname and its ticket, the copy's sample viewers, `build.preview`, `build.refresh`,
+  `build.sample` and `build.wouldHaveSent`, each change applied to the copy, Undo, Refresh and
+  Publish replaying the draft on a new copy, the Build page's preview frame and the phone's tabs;
+  migrations 1735, 1737 and registry 1736, ADR 1091
 
 - **Step 3** — not built — needs: step 2 — Extensions through the builder
 
@@ -760,7 +768,7 @@ in parallel).
 
 - **Step 6** — not built — needs: step 2 — Point at something
 
-- **Step 7** — not built — needs: step 1 — The monthly limit
+- **Step 7** — built — PR #630 — The monthly limit: `COS_BUILD_MONTHLY_USD` (operator) over the host's `buildMonthlyUsd` (US$20), `build.usage`, the turn refused at the limit and the notice at 80%, Build's menu; no migration
 
 - **Step 8** — not built — needs: step 4, stage 77 step 9, stage 77 step 10 — A business's own
   screens
@@ -770,7 +778,8 @@ in parallel).
 
 - **Step 10** — built — PR #632 — Customisation only in the builder: plugins removed, extension
   authoring the builder's alone (`EXTENSION_AUTHORING_OPERATIONS` not on MCP), the proposals view
-  gone, the authoring evals waiting for step 3
+  gone, the authoring evals waiting for step 3; the plugin leftovers in PR #637 (migration
+  1740: an agent started by a pack's code is started by `extension`)
 
 ## Questions for the owner
 

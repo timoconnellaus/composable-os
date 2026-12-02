@@ -177,6 +177,9 @@ export const COMMANDS = Object.freeze({
     needs: "cos client hostname",
   },
   "hostname-list": { dry: "read", fields: ["client"], needs: "cos client hostname" },
+  // A client added before stage 87 gets its builder's preview hostname (stage 87 step 2, ADR
+  // 1091), on the fleet's own domain: add gives every new client one.
+  "client-preview": { dry: "flag", fields: ["client"], needs: "cos client preview" },
   // A running client's settings (cos client setting, arriving with feat/stage-66-first-client-gaps).
   // An identity or approval setting is the owner's own reviewed change: confirmed by the client's
   // id and the setting's name together, its value shown in full first (the re-review of #547).
@@ -515,6 +518,7 @@ export function plan(i) {
     "hostname-verify": () => ["client", "hostname", "verify", id, i.hostname],
     "hostname-remove": () => ["client", "hostname", "remove", id, i.hostname],
     "hostname-list": () => ["client", "hostname", "list", id],
+    "client-preview": () => ["client", "preview", id],
     "client-setting-list": () => ["client", "setting", "list", id],
     "client-setting-set": () => ["client", "setting", "set", id, i.settingName, i.settingValue],
     "client-setting-unset": () => ["client", "setting", "unset", id, i.settingName],

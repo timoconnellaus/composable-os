@@ -198,7 +198,7 @@
     },
     {
       "name": "a2ui.show",
-      "description": "Show the person a card in the chat: tasks with checkboxes, records, deals, numbers, a form or choices, instead of a long list in words. Buttons call operations with the person's permissions, under the approval policy. The app draws only the components below; a card it cannot draw shows your text instead, and the result says why. The result gives you the card's text, numbered, so you can refer to \"the second task\". Writes nothing.\n\nA card is { \"a2ui\": 1, \"root\": component }, and a component is { \"type\": name, ...props }.\nAction: { kind: \"operation\", label, operation, input, confirm?, done? } | { kind: \"open\", label, href } | { kind: \"reply\", label, text }.\nRecord: { object, id, label, subtitle? }. Links are paths such as /people/per_… or https URLs.\nComponents:\n- card {title?:string, subtitle?:string, icon?:string, badge?:{text:string, tone?:neutral|info|success|warning|danger}, tone?:default|pending|ok|blocked, actions?:[Action]} + children:[component]: A card: title, optional subtitle and badge, children, up to 4 buttons\n- stack {} + children:[component]: Components one under another, without a frame\n- text {text:string, muted?:boolean}: A paragraph of Markdown (emphasis, links to records)\n- heading {text:string}: A small heading inside a card\n- divider {}: A line between parts of a card\n- keyValue {items:[{label:string, value:string, record?:Record}]}: Label and value pairs (Owner: Maya, Stage: Proposal)\n- badge {text:string, tone?:neutral|info|success|warning|danger}: A status pill: stage, priority, pending, overdue\n- recordChip {record:Record}: A person, organisation or deal as a clickable chip\n- list {ordered?:boolean, items:[{text:string, secondary?:string, record?:Record}]}: A plain or numbered list\n- table {columns:[{key:string, label:string, align?:start|end}], rows:[{…}], viewAll?:{label?:string, href:string}}: A small table (at most 20 rows), sortable columns, View all link\n- actions {actions:[Action]}: Up to 4 buttons; each calls an operation, opens a page or sends a reply\n- link {label:string, href:string}: A link to a record, view, dashboard or allowed external URL\n- image {src:string, alt:string, width?:number}: An image from the app's own storage (a path starting with /)\n- progress {label:string, value:number, max?:number, status?:running|done|failed|stopped, detail?:string}: A long-running job's progress\n- emptyState {title:string, text?:string, action?:Action}: Nothing to show, with one suggested action\n- recordCard {record:Record, facts?:[{label:string, value:string, record?:Record}], actions?:[Action]}: A person, organisation, deal or custom record: key facts and owner\n- recordList {title:string, columns:[string], rows:[{record:Record, values:[string]}], total?:number, bulkActions?:[Action], viewAll?:string}: A filtered set of records with 2 or 3 columns, bulk actions and View all\n- recordDiff {title:string, record?:Record, changes:[{field:string, before:string|null, after:string|null}], actions?:[Action]}: What a change will do, before and after\n- searchResults {query:string, groups:[{label:string, hits:[{…}]}], refine?:Action}: Search hits grouped by type, matched by meaning or by text\n- relatedRecords {title:string, record?:Record, groups:[{label:string, records:[Record]}]}: Records linked to one record (people at an organisation, a person's deals)\n- taskList {title:string, tasks:[{id:string, title:string, done?:boolean, dueAt?:string, dueLabel?:string, overdue?:boolean, record?:Record, assignee?:{id:string, name:string}, notes?:string}], total?:number, viewAll?:string}: Due or overdue tasks with checkboxes: Complete, Snooze, Reassign, Open\n- taskCard {task:{id:string, title:string, done?:boolean, dueAt?:string, dueLabel?:string, overdue?:boolean, record?:Record, assignee?:{id:string, name:string}, notes?:string}}: One task with notes and its linked record: Complete, Edit, Snooze\n- timeline {title?:string, record?:Record, entries:[{kind:note|call|email|meeting|task|system, title:string, when:string, text?:string}], actions?:[Action]}: Recent notes, calls, emails and meetings on a record\n- emailPreview {subject:string, from:{name:string, email?:string, record?:Record}, when:string, snippet:string, actions?:[Action]}: A received email: subject, snippet, sender: Reply, Open thread, Create task\n- emailDraft {to:[{name:string, email?:string, record?:Record}], cc?:[{name:string, email?:string, record?:Record}], subject:string, body:string, attachments?:[string], send:{operation:string, input?:{…}, subjectField?:string, bodyField?:string}, actions?:[Action]}: An AI-written draft, editable inline; Send is an operation that goes through outbound approval\n- logger {kind:call|note, record:Record, subject?:string, body?:string}: A quick form to log a call or a note on a record (activity.log)\n- dealCard {deal:Record, value?:string, stage:string, stageIndex?:number, stageCount?:number, facts?:[{label:string, value:string, record?:Record}], actions?:[Action]}: A deal: stage track, value, close date, days in stage, last activity\n- dealList {title:string, summary?:string, deals:[{deal:Record, value?:string, detail?:string}], actions?:[Action]}: Deals with plain facts (days since activity): follow-up tasks, Open, Snooze\n- pipelineSnapshot {title:string, summary?:string, stages:[{label:string, count:number, value:number, valueLabel?:string}], open?:string}: Counts and value per stage as mini bars\n- stageMoveConfirm {deal:Record, from:string, to:string, fields?:[{name:string, label:string, kind:text|textarea|number|money|date|select|user|record|checkbox, required?:boolean, value?:string|number|boolean|null, valueLabel?:string, placeholder?:string, options?:[{…}], object?:string, help?:string}], submit:{label:string, operation:string, input?:{…}, done?:string}}: Moving a deal to a stage, with the fields that stage requires\n- meetingCard {title:string, when:string, where?:string, attendees?:[Record], records?:[Record], joinUrl?:string, actions?:[Action]}: A meeting: time, attendees, linked organisation and deals\n- meetingPrep {title:string, when:string, where?:string, attendees?:[Record], records?:[Record], joinUrl?:string, summary?:string, checked?:boolean, recent?:[string], open?:[string], actions?:[Action]}: Meeting prep: attendees, summary, recent activity, open deals and tasks\n- availabilitySlots {title:string, slots:[{start:string, label:string}], pick:{operation:string, input?:{…}, field?:string}}: A few free times; picking one calls an operation (an invite draft for approval)\n- kpi {title:string, value:number, previous?:number, format?:number|currency|percent, currency?:string, open?:string}: One number with the previous period (plain facts, no scores)\n- chart {title:string, chart:bar|line|donut|funnel, rows:[{…}], x:string, y:string|[string], orientation?:vertical|horizontal, stacked?:boolean, format?:number|currency|percent, currency?:string, open?:string}: A small bar, line, donut or funnel chart over rows, drawn like a dashboard widget\n- leaderboard {title:string, rows:[{label:string, value:number}], format?:number|currency|percent, currency?:string}: Top N by a measure\n- recordForm {title:string, object:string, fields:[{name:string, label:string, kind:text|textarea|number|money|date|select|user|record|checkbox, required?:boolean, value?:string|number|boolean|null, valueLabel?:string, placeholder?:string, options?:[{…}], object?:string, help?:string}], submit:{label:string, operation:string, input?:{…}, done?:string}}: Create or edit a record; submits as an operation (a change set where review applies)\n- form {title:string, text?:string, fields:[{name:string, label:string, kind:text|textarea|number|money|date|select|user|record|checkbox, required?:boolean, value?:string|number|boolean|null, valueLabel?:string, placeholder?:string, options?:[{…}], object?:string, help?:string}], submit:{label:string, operation:string, input?:{…}, done?:string}}: A form of text, number, date, select, user and record fields for skills and plugins\n- choice {question?:string, multiple?:boolean, options:[{label:string, reply?:string}]}: Single or multiple choice to answer the assistant (sends the choice as a reply)\n- confirm {title:string, consequences:[string], confirm:Action, cancelLabel?:string}: Yes or no, with the consequences spelled out (destructive actions)\n- fileUpload {title:string, record?:Record, accept?:string, href:string}: Attach a file (a CSV for import, a document for a record)\n\nExample: { \"a2ui\": 1, \"root\": { \"type\": \"taskList\", \"title\": \"Due this week\", \"tasks\": [{ \"id\": \"tsk_…\", \"title\": \"Send order form\", \"dueLabel\": \"Due Fri 7 Nov\" }], \"viewAll\": \"/tasks\" } }",
+      "description": "Show the person a card in the chat: tasks with checkboxes, records, deals, numbers, a form or choices, instead of a long list in words. Buttons call operations with the person's permissions, under the approval policy. The app draws only the components below; a card it cannot draw shows your text instead, and the result says why. The result gives you the card's text, numbered, so you can refer to \"the second task\". Writes nothing.\n\nA card is { \"a2ui\": 1, \"root\": component }, and a component is { \"type\": name, ...props }.\nAction: { kind: \"operation\", label, operation, input, confirm?, done? } | { kind: \"open\", label, href } | { kind: \"reply\", label, text }.\nRecord: { object, id, label, subtitle? }. Links are paths such as /people/per_… or https URLs.\nComponents:\n- card {title?:string, subtitle?:string, icon?:string, badge?:{text:string, tone?:neutral|info|success|warning|danger}, tone?:default|pending|ok|blocked, actions?:[Action]} + children:[component]: A card: title, optional subtitle and badge, children, up to 4 buttons\n- stack {} + children:[component]: Components one under another, without a frame\n- text {text:string, muted?:boolean}: A paragraph of Markdown (emphasis, links to records)\n- heading {text:string}: A small heading inside a card\n- divider {}: A line between parts of a card\n- keyValue {items:[{label:string, value:string, record?:Record}]}: Label and value pairs (Owner: Maya, Stage: Proposal)\n- badge {text:string, tone?:neutral|info|success|warning|danger}: A status pill: stage, priority, pending, overdue\n- recordChip {record:Record}: A person, organisation or deal as a clickable chip\n- list {ordered?:boolean, items:[{text:string, secondary?:string, record?:Record}]}: A plain or numbered list\n- table {columns:[{key:string, label:string, align?:start|end}], rows:[{…}], viewAll?:{label?:string, href:string}}: A small table (at most 20 rows), sortable columns, View all link\n- actions {actions:[Action]}: Up to 4 buttons; each calls an operation, opens a page or sends a reply\n- link {label:string, href:string}: A link to a record, view, dashboard or allowed external URL\n- image {src:string, alt:string, width?:number}: An image from the app's own storage (a path starting with /)\n- progress {label:string, value:number, max?:number, status?:running|done|failed|stopped, detail?:string}: A long-running job's progress\n- emptyState {title:string, text?:string, action?:Action}: Nothing to show, with one suggested action\n- recordCard {record:Record, facts?:[{label:string, value:string, record?:Record}], actions?:[Action]}: A person, organisation, deal or custom record: key facts and owner\n- recordList {title:string, columns:[string], rows:[{record:Record, values:[string]}], total?:number, bulkActions?:[Action], viewAll?:string}: A filtered set of records with 2 or 3 columns, bulk actions and View all\n- recordDiff {title:string, record?:Record, changes:[{field:string, before:string|null, after:string|null}], actions?:[Action]}: What a change will do, before and after\n- searchResults {query:string, groups:[{label:string, hits:[{…}]}], refine?:Action}: Search hits grouped by type, matched by meaning or by text\n- relatedRecords {title:string, record?:Record, groups:[{label:string, records:[Record]}]}: Records linked to one record (people at an organisation, a person's deals)\n- taskList {title:string, tasks:[{id:string, title:string, done?:boolean, dueAt?:string, dueLabel?:string, overdue?:boolean, record?:Record, assignee?:{id:string, name:string}, notes?:string}], total?:number, viewAll?:string}: Due or overdue tasks with checkboxes: Complete, Snooze, Reassign, Open\n- taskCard {task:{id:string, title:string, done?:boolean, dueAt?:string, dueLabel?:string, overdue?:boolean, record?:Record, assignee?:{id:string, name:string}, notes?:string}}: One task with notes and its linked record: Complete, Edit, Snooze\n- timeline {title?:string, record?:Record, entries:[{kind:note|call|email|meeting|task|system, title:string, when:string, text?:string}], actions?:[Action]}: Recent notes, calls, emails and meetings on a record\n- emailPreview {subject:string, from:{name:string, email?:string, record?:Record}, when:string, snippet:string, actions?:[Action]}: A received email: subject, snippet, sender: Reply, Open thread, Create task\n- emailDraft {to:[{name:string, email?:string, record?:Record}], cc?:[{name:string, email?:string, record?:Record}], subject:string, body:string, attachments?:[string], send:{operation:string, input?:{…}, subjectField?:string, bodyField?:string}, actions?:[Action]}: An AI-written draft, editable inline; Send is an operation that goes through outbound approval\n- logger {kind:call|note, record:Record, subject?:string, body?:string}: A quick form to log a call or a note on a record (activity.log)\n- dealCard {deal:Record, value?:string, stage:string, stageIndex?:number, stageCount?:number, facts?:[{label:string, value:string, record?:Record}], actions?:[Action]}: A deal: stage track, value, close date, days in stage, last activity\n- dealList {title:string, summary?:string, deals:[{deal:Record, value?:string, detail?:string}], actions?:[Action]}: Deals with plain facts (days since activity): follow-up tasks, Open, Snooze\n- pipelineSnapshot {title:string, summary?:string, stages:[{label:string, count:number, value:number, valueLabel?:string}], open?:string}: Counts and value per stage as mini bars\n- stageMoveConfirm {deal:Record, from:string, to:string, fields?:[{name:string, label:string, kind:text|textarea|number|money|date|select|user|record|checkbox, required?:boolean, value?:string|number|boolean|null, valueLabel?:string, placeholder?:string, options?:[{…}], object?:string, help?:string}], submit:{label:string, operation:string, input?:{…}, done?:string}}: Moving a deal to a stage, with the fields that stage requires\n- meetingCard {title:string, when:string, where?:string, attendees?:[Record], records?:[Record], joinUrl?:string, actions?:[Action]}: A meeting: time, attendees, linked organisation and deals\n- meetingPrep {title:string, when:string, where?:string, attendees?:[Record], records?:[Record], joinUrl?:string, summary?:string, checked?:boolean, recent?:[string], open?:[string], actions?:[Action]}: Meeting prep: attendees, summary, recent activity, open deals and tasks\n- availabilitySlots {title:string, slots:[{start:string, label:string}], pick:{operation:string, input?:{…}, field?:string}}: A few free times; picking one calls an operation (an invite draft for approval)\n- kpi {title:string, value:number, previous?:number, format?:number|currency|percent, currency?:string, open?:string}: One number with the previous period (plain facts, no scores)\n- chart {title:string, chart:bar|line|donut|funnel, rows:[{…}], x:string, y:string|[string], orientation?:vertical|horizontal, stacked?:boolean, format?:number|currency|percent, currency?:string, open?:string}: A small bar, line, donut or funnel chart over rows, drawn like a dashboard widget\n- leaderboard {title:string, rows:[{label:string, value:number}], format?:number|currency|percent, currency?:string}: Top N by a measure\n- recordForm {title:string, object:string, fields:[{name:string, label:string, kind:text|textarea|number|money|date|select|user|record|checkbox, required?:boolean, value?:string|number|boolean|null, valueLabel?:string, placeholder?:string, options?:[{…}], object?:string, help?:string}], submit:{label:string, operation:string, input?:{…}, done?:string}}: Create or edit a record; submits as an operation (a change set where review applies)\n- form {title:string, text?:string, fields:[{name:string, label:string, kind:text|textarea|number|money|date|select|user|record|checkbox, required?:boolean, value?:string|number|boolean|null, valueLabel?:string, placeholder?:string, options?:[{…}], object?:string, help?:string}], submit:{label:string, operation:string, input?:{…}, done?:string}}: A form of text, number, date, select, user and record fields\n- choice {question?:string, multiple?:boolean, options:[{label:string, reply?:string}]}: Single or multiple choice to answer the assistant (sends the choice as a reply)\n- confirm {title:string, consequences:[string], confirm:Action, cancelLabel?:string}: Yes or no, with the consequences spelled out (destructive actions)\n- fileUpload {title:string, record?:Record, accept?:string, href:string}: Attach a file (a CSV for import, a document for a record)\n\nExample: { \"a2ui\": 1, \"root\": { \"type\": \"taskList\", \"title\": \"Due this week\", \"tasks\": [{ \"id\": \"tsk_…\", \"title\": \"Send order form\", \"dueLabel\": \"Due Fri 7 Nov\" }], \"viewAll\": \"/tasks\" } }",
       "risk": "read",
       "audiences": [
         "staff"
@@ -7799,7 +7799,7 @@
     },
     {
       "name": "agentProfile.list",
-      "description": "The kinds of agent you can start by name: what each is for, what it can do by default, its budget and its model role. Shipped ones and any a plugin added. Read-only.",
+      "description": "The kinds of agent you can start by name: what each is for, what it can do by default, its budget and its model role. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -22796,7 +22796,10 @@
       },
       "invalidates": [
         "build.draft",
-        "build.history"
+        "build.history",
+        "build.preview",
+        "build.usage",
+        "build.wouldHaveSent"
       ]
     },
     {
@@ -22888,7 +22891,10 @@
       },
       "invalidates": [
         "build.draft",
-        "build.history"
+        "build.history",
+        "build.preview",
+        "build.usage",
+        "build.wouldHaveSent"
       ]
     },
     {
@@ -22917,7 +22923,10 @@
       },
       "invalidates": [
         "build.draft",
-        "build.history"
+        "build.history",
+        "build.preview",
+        "build.usage",
+        "build.wouldHaveSent"
       ]
     },
     {
@@ -23023,6 +23032,39 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "copy": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "filledAt": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "made": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "samples": {
+                            "type": "number"
+                          }
+                        },
+                        "required": [
+                          "filledAt",
+                          "made",
+                          "samples"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
                   }
                 },
                 "required": [
@@ -23031,7 +23073,8 @@
                   "startedBy",
                   "goingBackTo",
                   "publishing",
-                  "checks"
+                  "checks",
+                  "copy"
                 ],
                 "additionalProperties": false
               },
@@ -23171,7 +23214,10 @@
       },
       "invalidates": [
         "build.draft",
-        "build.history"
+        "build.history",
+        "build.preview",
+        "build.usage",
+        "build.wouldHaveSent"
       ]
     },
     {
@@ -23308,8 +23354,64 @@
       },
       "invalidates": [
         "build.draft",
-        "build.history"
+        "build.history",
+        "build.preview",
+        "build.usage",
+        "build.wouldHaveSent"
       ]
+    },
+    {
+      "name": "build.preview",
+      "description": "Open the builder's preview as a viewer (admins): Owner (yourself), Staff (a sample staff member) or Customer (a sample customer), each existing only in the preview copy. Answers the address that signs a frame in on the business's preview hostname for 15 minutes; the copy is filled first when the draft has none.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "viewer": {
+            "default": "owner",
+            "type": "string",
+            "enum": [
+              "owner",
+              "staff",
+              "customer"
+            ]
+          },
+          "to": {
+            "default": "/",
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "^\\/(?![/\\\\])"
+          }
+        }
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "filledAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "url",
+          "expiresAt",
+          "filledAt"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "build.publish",
@@ -23385,7 +23487,123 @@
       },
       "invalidates": [
         "build.draft",
-        "build.history"
+        "build.history",
+        "build.preview",
+        "build.usage",
+        "build.wouldHaveSent"
+      ]
+    },
+    {
+      "name": "build.refresh",
+      "description": "Fill the builder's preview copy again from today's live data and replay the draft's changes and sample rows on it (admins). A change that no longer applies is marked failed with the reason. Live data is only read.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "filledAt": {
+            "type": "string"
+          },
+          "failed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "words",
+                "message"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "filledAt",
+          "failed"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "build.draft",
+        "build.history",
+        "build.preview",
+        "build.usage",
+        "build.wouldHaveSent"
+      ]
+    },
+    {
+      "name": "build.sample",
+      "description": "Make up to 20 made-up rows of one kind of record in the builder's preview copy, so a new list or board has something to show ('three made-up projects'). They exist only in the preview: they are never a change, never published, and the publish dialog says they stay behind. `rows` are the records' values, as record.create takes them.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "rows": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {}
+            }
+          }
+        },
+        "required": [
+          "object",
+          "rows"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "made": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "made"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "build.draft",
+        "build.history",
+        "build.preview",
+        "build.usage",
+        "build.wouldHaveSent"
       ]
     },
     {
@@ -23463,8 +23681,134 @@
       },
       "invalidates": [
         "build.draft",
-        "build.history"
+        "build.history",
+        "build.preview",
+        "build.usage",
+        "build.wouldHaveSent"
       ]
+    },
+    {
+      "name": "build.usage",
+      "description": "The builder's model use this month and the business's monthly allowance (admins): what it has cost in US dollars, the limit, what is left, and when it starts again. At the limit the builder takes no turn until the month turns; the draft, the preview, Undo, Publish and History keep working. The allowance is set by the operator, never by the business. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "description": "The calendar month counted, YYYY-MM (UTC)"
+          },
+          "usedUsd": {
+            "type": "number",
+            "description": "What the builder's model use cost this month, in US dollars, at peak rates"
+          },
+          "limitUsd": {
+            "description": "This month's allowance in US dollars, set by the operator; null: no limit",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "leftUsd": {
+            "description": "What is left of the allowance; null: no limit",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "share": {
+            "description": "Used over allowance (1 or more at the limit)",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "nearly",
+              "reached"
+            ],
+            "description": "nearly: 80% or more used; reached: the builder takes no turn until startsAgainOn"
+          },
+          "startsAgainOn": {
+            "type": "string",
+            "description": "The first day of next month (UTC), YYYY-MM-DD"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "operator",
+              "host",
+              "none"
+            ],
+            "description": "Where the allowance comes from: the operator's setting, the host's default, none"
+          }
+        },
+        "required": [
+          "month",
+          "usedUsd",
+          "limitUsd",
+          "leftUsd",
+          "share",
+          "state",
+          "startsAgainOn",
+          "source"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "build.wouldHaveSent",
+      "description": "What the draft's preview would have sent (admins): every email, text or other gatekeeper call made on the preview copy was refused, and each is listed here in plain words, newest first. Nothing is sent from a draft.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "at": {
+                  "type": "string"
+                },
+                "words": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "at",
+                "words"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "capacity.get",

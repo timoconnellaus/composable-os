@@ -37,6 +37,12 @@ export const NOT_STAFF_HOSTNAMES = {
   desk: "desk.gym-a.test",
 } as const;
 
+/** The served clients' builder preview hostnames (stage 87 step 2). */
+export const PREVIEW_HOSTNAMES = {
+  a: "preview.gym-a.test",
+  b: "preview.gym-b.test",
+} as const;
+
 /** gym-a's `API_ALLOWED_ORIGINS`: its own screens' address (stage 75). gym-b lists none. */
 export const TWO_CLIENT_SCREENS_ORIGIN = "https://screens.gym-a.test";
 
@@ -122,6 +128,9 @@ async function setUp(env: TwoClientBindings): Promise<void> {
     hostname(NOT_STAFF_HOSTNAMES.unverified, b.id, "staff", 0),
     hostname(NOT_STAFF_HOSTNAMES.web, a.id, "web"),
     hostname(NOT_STAFF_HOSTNAMES.desk, a.id, "desk"),
+    // Each served client's builder preview (stage 87 step 2, registry migration 1736).
+    hostname(PREVIEW_HOSTNAMES.a, a.id, "preview"),
+    hostname(PREVIEW_HOSTNAMES.b, b.id, "preview"),
     // Each served client's own sender domains (registry migration 0796; ADR 0616, "Email sending
     // per client"): gym-a's verified, gym-b's verified and one of gym-b's not yet.
     ...SENDER_DOMAINS.map(({ domain, client, verified }) =>

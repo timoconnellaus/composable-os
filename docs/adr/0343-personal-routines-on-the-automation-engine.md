@@ -113,3 +113,7 @@ schedule and record or event triggers, plain conditions, run history, a kill swi
 >   records:read`), so an email's text cannot change anything. Its tool calls are not stored: only what
 >   it wrote and any cards.
 > - **The why panel shows no scores**, and differs from the mockup's "94% confident" on purpose.
+
+> Amended 2026-12-02 (stage 87 step 10, [ADR 1090](1090-the-builder.md)): plugins are withdrawn
+> (ADR 0347), so "My routines" in settings is the one place the word "routine" appears, and routine
+> skills ship with the platform only.

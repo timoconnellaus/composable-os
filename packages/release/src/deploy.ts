@@ -395,8 +395,18 @@ export async function provisionResources(
   return out;
 }
 
+/**
+ * The deployment's database: the D1 database its Workers bind as `DB`, never another (a
+ * single-client deployment's preview copy, `DRAFT_DB`, stage 87, is a second one and is never
+ * migrated). A release whose Workers bind no `DB` falls back to its first D1 database.
+ */
 export function databaseIdOf(manifest: ReleaseManifest, resources: Record<string, string>): string {
-  const d1 = manifest.resources.find((r) => r.type === "d1");
+  const bound = manifest.workers
+    .flatMap((worker) => worker.bindings ?? [])
+    .find((b) => b.type === "d1" && b.name === "DB") as { database_id?: string } | undefined;
+  const d1 =
+    manifest.resources.find((r) => r.type === "d1" && r.placeholder === bound?.database_id) ??
+    manifest.resources.find((r) => r.type === "d1");
   const key = d1?.placeholder?.slice(1);
   const id = key ? resources[key] : undefined;
   if (!id) throw new Error("the release has no D1 database, or it was not provisioned");

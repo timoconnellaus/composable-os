@@ -1775,6 +1775,16 @@ gatekeeper call in a draft is refused and shown as "would have sent". The model'
 _Avoid_: staging (an environment, ADR 0450), sandbox (the extension runtime's), preview link (a
 record's, ADR 0443)
 
+### Draft scope
+
+The client's environment over its **preview copy** (ADR 1091): the copy is its database, and every
+other store it reaches is the draft's own part (files and key-value under `draft/`, read through to
+live's; its own search namespace; queues, Workflows and the runner stamped as the draft's). What
+holds a client's work (the Assistant, agent jobs) is not in it, and every gatekeeper refuses and
+records "would have sent". Chosen only by the address: a request on the client's **preview
+hostname** (`<id>-preview.<domain>`), signed in by a **preview ticket** as its viewer.
+_Avoid_: draft (the list of changes), sandbox, test mode (ADR 0133's simulation)
+
 ### Own product
 
 A business's product of its own, made in the builder: a copy of the product it started from, taken

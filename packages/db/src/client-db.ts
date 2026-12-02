@@ -25,6 +25,7 @@ import {
   type Migration,
   type MigrationLevel,
 } from "./migrate.ts";
+import { type ExportPart, exportDatabase, type SchemaRow, schemaRows } from "./sql-export.ts";
 
 /** A value on its way to or from the object: what D1's binding sends, with bytes as a buffer. */
 export type ClientDbValue = string | number | null | ArrayBuffer;
@@ -136,6 +137,17 @@ export const MAX_HELD_BYTES = 64 * 1024 * 1024;
  * unapplied.
  */
 export const HELD_TTL_MS = 60_000;
+
+/**
+ * The most SQL a snapshot holds for a preview copy (stage 87 step 2, ADR 1091): a database whose
+ * export is larger is copied by ADR 0614's export under a hold instead.
+ */
+export const SNAPSHOT_MAX_BYTES = 48 * 1024 * 1024;
+
+/** What `ClientDb.snapshot` answers: the snapshot's id and how many parts, or why not. */
+export type ClientDbSnapshot =
+  | { ok: true; id: string; parts: number; schema: SchemaRow[]; bytes: number; heldMs: number }
+  | { ok: false; error: string };
 
 /** How long a query set's outcome is kept, for a caller to ask whether it committed. */
 export const OUTCOME_TTL_MS = 60 * 60 * 1000;
@@ -569,6 +581,8 @@ export function queriesProblem(queries: unknown): string | null {
 export class ClientDb extends DurableObject {
   readonly #staged = new Map<string, Staged>();
   readonly #held = new Map<string, Held>();
+  /** Snapshots taken for a preview copy, waiting to be taken a part at a time (stage 87). */
+  readonly #snapshots = new Map<string, { parts: ExportPart[]; touched: number }>();
   #sweepTimer: ReturnType<typeof setTimeout> | undefined;
   #outcomesSweptAt = 0;
   /** A new value each time the object starts: how a restore's caller sees the restart. */
@@ -1123,6 +1137,78 @@ export class ClientDb extends DurableObject {
   }
 
   /**
+   * The whole database as an export (ADR 0614's format), taken in one pass inside the object
+   * (stage 87 step 2, ADR 1091: a builder's preview copy). Every other call to the object waits
+   * (`blockConcurrencyWhile`) instead of being refused, and the pass reads in-process, with no
+   * call crossing to the object per page: so live waits for as long as the read alone, not for a
+   * hold over every part's round trips and the copy's import. The parts are kept here, at most
+   * `SNAPSHOT_MAX_BYTES` of SQL and `HELD_TTL_MS` untouched, for the caller to take one by one
+   * (`snapshotPart`) and import into the copy. A database whose export is larger is refused, and
+   * its caller takes ADR 0614's export under a hold instead.
+   */
+  async snapshot(): Promise<ClientDbSnapshot> {
+    if (this.#restoring) return { ok: false, error: RESTORING_MESSAGE };
+    this.#sweepSnapshots();
+    const id = crypto.randomUUID();
+    let taken: { parts: ExportPart[]; schema: SchemaRow[]; bytes: number } | null = null;
+    let refused: string | null = null;
+    const started = Date.now();
+    await this.ctx.blockConcurrencyWhile(async () => {
+      const db = databaseOver({ query: async (queries, call) => this.query(queries, call) });
+      const parts: ExportPart[] = [];
+      let bytes = 0;
+      for await (const part of exportDatabase(db, { hold: "caller-paused" })) {
+        bytes += part.statements.reduce((sum, sql) => sum + sql.length, 0);
+        if (bytes > SNAPSHOT_MAX_BYTES) {
+          refused = `the database's export is more than ${SNAPSHOT_MAX_BYTES} bytes of SQL, more than a snapshot holds`;
+          return;
+        }
+        parts.push(part);
+      }
+      taken = { parts, schema: await schemaRows(db), bytes };
+    });
+    const heldMs = Date.now() - started;
+    if (refused || !taken) return { ok: false, error: refused ?? "the snapshot was not taken" };
+    const { parts, schema, bytes } = taken as {
+      parts: ExportPart[];
+      schema: SchemaRow[];
+      bytes: number;
+    };
+    this.#snapshots.set(id, { parts, touched: Date.now() });
+    return { ok: true, id, parts: parts.length, schema, bytes, heldMs };
+  }
+
+  /** Part `index` of a snapshot this object holds; the snapshot is forgotten once its last is taken. */
+  snapshotPart(
+    id: string,
+    index: number,
+  ): { ok: true; part: ExportPart } | { ok: false; error: string } {
+    if (!isId(id))
+      return { ok: false, error: "the snapshot id is not text of 1 to 128 characters" };
+    if (!isIndex(index)) return { ok: false, error: "the part is not a whole number from 0" };
+    this.#sweepSnapshots();
+    const held = this.#snapshots.get(id);
+    const part = held?.parts[index];
+    if (!held || !part) {
+      return {
+        ok: false,
+        error: "this snapshot is no longer held (the object restarted or it expired)",
+      };
+    }
+    held.touched = Date.now();
+    if (index === held.parts.length - 1) this.#snapshots.delete(id);
+    return { ok: true, part };
+  }
+
+  /** Snapshots no caller took for `HELD_TTL_MS`: forgotten. */
+  #sweepSnapshots(): void {
+    const now = Date.now();
+    for (const [id, held] of this.#snapshots) {
+      if (now - held.touched > HELD_TTL_MS) this.#snapshots.delete(id);
+    }
+  }
+
+  /**
    * Deletes everything the object holds, its tables and its own records, for good: what `cos
    * client remove` calls once the client's export is kept (stage 66 step 7, ADR 0618). Refused
    * while a restore waits or an export holds the database. Point-in-time recovery can still bring
@@ -1512,10 +1598,11 @@ export function clientDatabase(
 export function clientDatabaseService(
   service: ClientDbQueryService,
   client: string,
-  options?: { locationHint?: DurableObjectLocationHint; proof?: string },
+  options?: { locationHint?: DurableObjectLocationHint; proof?: string; copy?: true },
 ): D1Database {
   const target: ClientDbTarget = Object.freeze({
     client,
+    ...(options?.copy ? { copy: true as const } : {}),
     ...(options?.locationHint ? { locationHint: options.locationHint } : {}),
     ...(options?.proof ? { proof: options.proof } : {}),
   });

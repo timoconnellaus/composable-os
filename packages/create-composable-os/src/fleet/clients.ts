@@ -192,6 +192,11 @@ export interface AddInput {
   /** A desk hostname on the fleet's domain: `<id>-desk.<domain>` (`--desk`), or this one. */
   desk?: boolean;
   deskHostname?: string;
+  /**
+   * Its builder's preview hostname (stage 87 step 2, ADR 1091): `<id>-preview.<domain>` unless
+   * named. Every client gets one: Build shows the business's app on its draft's copy there.
+   */
+  previewHostname?: string;
   settings?: Record<string, string>;
   /** For `import`: added as an imported deployment (migration 0793). */
   imported?: boolean;
@@ -220,14 +225,14 @@ export { registrableDomain };
  * - a **web** hostname runs code the client controls, so it is on the client's own domain and
  *   never anywhere under the fleet domain's registrable domain, where a page could set cookies
  *   for the staff hostnames beside it (no Public Suffix listing is assumed: review of #526, S3);
- * - a **staff** or **desk** hostname is served by cos-app (our code only), so it is on the
- *   fleet's own domain, where `cos` attaches it;
+ * - a **staff**, **desk** or **preview** hostname is served by cos-app (our code only), so it is on
+ *   the fleet's own domain, where `cos` attaches it;
  * - none is the fleet's CNAME target `clients.<domain>`.
  */
 export function hostnameProblem(
   fleet: FleetState,
   hostname: string,
-  surface: "staff" | "web" | "desk",
+  surface: "staff" | "web" | "desk" | "preview",
 ): string | null {
   const domain = canonicalDomain(fleet.domain) ?? fleet.domain;
   const registrable = registrableDomain(domain);
@@ -461,12 +466,75 @@ export function plannedClient(ctx: FleetContext, input: AddInput): NewClient {
     hostnames: [
       { hostname: input.staffHostname ?? `${id}-admin.${ctx.fleet.domain}`, surface: "staff" },
       ...(desk ? [{ hostname: desk, surface: "desk" as const }] : []),
+      {
+        hostname: input.previewHostname ?? previewHostnameOf(ctx, id),
+        surface: "preview" as const,
+      },
       ...(input.webHostname
         ? [{ hostname: input.webHostname, surface: "web" as const, verified: false }]
         : []),
     ],
     settings: input.settings ?? {},
   };
+}
+
+/** A client's preview hostname on the fleet's domain (stage 87 step 2): `<id>-preview.<domain>`. */
+export function previewHostnameOf(ctx: FleetContext, id: string): string {
+  return `${id}-preview.${ctx.fleet.domain}`;
+}
+
+/**
+ * `cos client preview <id>` (stage 87 step 2, ADR 1091): gives a client made before stage 87 its
+ * builder's preview hostname, `<id>-preview.<domain>` (or `--preview-hostname`), as `cos client
+ * add` gives every new one: written verified (it is the fleet's own name, served by cos-app) and
+ * attached. A client that has one already has it attached again, so a re-run converges.
+ */
+export async function previewHostnameCommand(
+  ctx: FleetContext,
+  raw: string,
+  named?: string,
+): Promise<number> {
+  const id = idOf(raw);
+  if (!(await readClient(ctx.registry, id))) throw new FleetError(`No client ${id}`);
+  const rows = await listHostnames(ctx.registry, id);
+  const had = rows.find((h) => h.surface === "preview");
+  const hostname = had?.hostname ?? canonicalDomain(named ?? previewHostnameOf(ctx, id));
+  if (!hostname) throw new FleetError(`${named} is not a hostname`);
+  if (named && had && had.hostname !== canonicalDomain(named)) {
+    throw new FleetError(`${id}'s preview hostname is ${had.hostname} already`);
+  }
+  const problem = hostnameProblem(ctx.fleet, hostname, "preview");
+  if (problem) throw new FleetError(`Cannot add ${hostname}: ${problem}`);
+  if (!had) {
+    const taken = await hostnamesTaken(ctx.registry, [hostname]);
+    if (taken.length) throw new FleetError(`Taken: ${hostname} (${taken[0]?.client})`);
+  }
+  if (ctx.dryRun) {
+    ctx.io.out(
+      `Would ${had ? "attach" : "add and attach"} ${hostname} as ${id}'s preview hostname. Nothing was changed (--dry-run).`,
+    );
+    return 0;
+  }
+  if (!had) {
+    await addHostname(ctx.registry, id, hostname, "preview", {
+      callbackHostname: ctx.fleet.callbackHostname,
+    });
+  }
+  if (!had?.verified) await verifyHostname(ctx.registry, id, hostname);
+  if (ctx.edge) {
+    try {
+      ctx.io.out(`  ${await ctx.edge.attachFleetHostname(hostname)}`);
+    } catch (error) {
+      if (error instanceof NotOursError) throw new FleetError(error.message);
+      throw error;
+    }
+  } else {
+    ctx.io.err(
+      "  hostnames: not attached (this fleet's zone is not known: run cos fleet install again to learn it)",
+    );
+  }
+  ctx.io.out(`${id}'s preview: https://${hostname}. ${REFRESH_NOTE}`);
+  return 0;
 }
 
 /** The lines that tell the operator what the client adds to its DNS for its own domain. */

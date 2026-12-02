@@ -183,6 +183,17 @@
       ]
     },
     {
+      "implicit": false,
+      "name": "crm-draft",
+      "optional": false,
+      "placeholder": "$D1_ID(crm-draft)",
+      "type": "d1",
+      "usedBy": [
+        "crm-app",
+        "crm-runner"
+      ]
+    },
+    {
       "implicit": true,
       "name": "crm-app:AgentJob",
       "optional": false,
@@ -441,6 +452,11 @@
         {
           "database_id": "$D1_ID(crm)",
           "name": "DB",
+          "type": "d1"
+        },
+        {
+          "database_id": "$D1_ID(crm-draft)",
+          "name": "DRAFT_DB",
           "type": "d1"
         },
         {
@@ -1027,7 +1043,7 @@
           "source": "user"
         }
       ],
-      "sha256": "a4a74d33e8c80b11c9d1cb558ef734fb9448bdd2d5dbd9009e34b4c53ba44d1e"
+      "sha256": "3668e5766d479ffabc66f34f49ad98423beca55976d2267947f6218fb4c60678"
     },
     {
       "bindings": [
@@ -1133,6 +1149,11 @@
         {
           "database_id": "$D1_ID(crm)",
           "name": "DB",
+          "type": "d1"
+        },
+        {
+          "database_id": "$D1_ID(crm-draft)",
+          "name": "DRAFT_DB",
           "type": "d1"
         },
         {
@@ -1382,7 +1403,7 @@
           "source": "user"
         }
       ],
-      "sha256": "502a2d8303330672e8656bda3bcfc0d774d2d6c48e771c10bfe88b584d20fde7"
+      "sha256": "28e4ecb41dad04aaf326998f9aa6ee1d7c6f9b849527ab95e09c5d20b99df180"
     },
     {
       "bindings": [],

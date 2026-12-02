@@ -31,6 +31,13 @@ export interface HostDefinition {
   updateRepository: string;
   /** Where a hosted plan is changed. Shown when a plan's limit is reached. */
   billingUrl: string;
+  /**
+   * The builder's monthly allowance of model use per client, in US dollars (stage 87 step 7, ADR
+   * 1090): what a client's model role `build` may cost in a calendar month (UTC), priced at the
+   * role's model's peak rates, when the operator has set no `COS_BUILD_MONTHLY_USD` for it. Left
+   * out, a client the operator has set none for has no limit. Zero: the builder takes no turn.
+   */
+  buildMonthlyUsd?: number;
   /** What the UI, emails and model instructions call the product. */
   strings: {
     name: string;
@@ -89,6 +96,10 @@ export function defineHost(definition: HostDefinition): HostDefinition {
     fail("updateRepository must be owner/repo");
   }
   if (!/^https:\/\//.test(definition.billingUrl)) fail("billingUrl must be an https:// URL");
+  const monthly = definition.buildMonthlyUsd;
+  if (monthly !== undefined && !(Number.isFinite(monthly) && monthly >= 0 && monthly <= 10_000)) {
+    fail("buildMonthlyUsd must be a number of US dollars from 0 to 10000");
+  }
   if (definition.preset !== undefined && !/^[a-z][a-z0-9]*$/.test(definition.preset)) {
     fail("preset must be a preset's id (lowercase letters and digits)");
   }

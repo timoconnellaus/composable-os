@@ -23,7 +23,7 @@ import {
   toneSchema,
 } from "./schema.ts";
 
-/** The catalogue version this package renders. Plugins declare the version they target. */
+/** The catalogue version this package renders. A producer declares the version it targets. */
 export const A2UI_CATALOGUE_VERSION = 1;
 
 export const CATALOGUE_GROUPS = [
@@ -49,7 +49,7 @@ export interface ComponentDefinition<P extends z.ZodType = z.ZodType> {
   group: CatalogueGroup;
   /** The catalogue version it arrived in. */
   since: number;
-  /** Only the host may send it (approvals, read-backs, memory, plugin and connection cards). */
+  /** Only the host may send it (approvals, read-backs, memory and connection cards). */
   hostOnly?: boolean;
   /** It holds other components in `children`. */
   container?: boolean;
@@ -828,8 +828,7 @@ const form = define({
   type: "form",
   group: "forms",
   since: 1,
-  description:
-    "A form of text, number, date, select, user and record fields for skills and plugins",
+  description: "A form of text, number, date, select, user and record fields",
   props: z.object({
     title: line(),
     text: z.string().max(400).optional(),

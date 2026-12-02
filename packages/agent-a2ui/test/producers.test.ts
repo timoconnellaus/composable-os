@@ -32,12 +32,12 @@ describe("the producer registry", () => {
     );
   });
 
-  it("takes plugins' producers in and out", () => {
+  it("takes a producer in and out", () => {
     const registry = createProducerRegistry();
-    registry.register({ ...producer(1), name: "plugin.card" });
-    expect(registry.get("plugin.card")).toBeDefined();
-    registry.remove("plugin.card");
-    expect(registry.get("plugin.card")).toBeUndefined();
+    registry.register({ ...producer(1), name: "tasks.card" });
+    expect(registry.get("tasks.card")).toBeDefined();
+    registry.remove("tasks.card");
+    expect(registry.get("tasks.card")).toBeUndefined();
     expect(registry.list()).toEqual([]);
   });
 
