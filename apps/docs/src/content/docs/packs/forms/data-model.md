@@ -123,7 +123,7 @@ One set of answers to one version of a form, made only by the answers someone se
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `website`, position 41 |
-| Behaviours | [`queue`](/reference/behaviours/#queue), [`states`](/reference/behaviours/#states), [`intake`](/reference/behaviours/#intake) |
+| Behaviours | [`queue`](/reference/behaviours/#queue), [`act`](/reference/behaviours/#act), [`states`](/reference/behaviours/#states), [`intake`](/reference/behaviours/#intake) |
 | Indexes | `form, createdAt`; `createdAt`; `status, createdAt`; `person`; `about` |
 | Owner field | `owner` |
 
@@ -162,6 +162,20 @@ One set of answers to one version of a form, made only by the answers someone se
     "waiting": [
       "new",
       "inHand"
+    ]
+  },
+  "act": {
+    "inPlace": [
+      {
+        "move": "done",
+        "label": "Done",
+        "when": {
+          "status": [
+            "new",
+            "inHand"
+          ]
+        }
+      }
     ]
   },
   "states": {

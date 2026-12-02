@@ -1739,13 +1739,22 @@ _Avoid_: module, area (in code), section, workspace, switcher
 ### Object role
 
 What an object a pack declares is, which decides its screens (ADR 1080, U28): `sold` (a catalogue
-and the sell editor), `work` (a queue that opens on what waits, with its action in place), `library`
+and the sell editor), `scheduled` (it happens at a time: a class, an appointment; a week calendar
+and its roll), `work` (a queue that opens on what waits, with its action in place), `library`
 (search, filters with counts, duplicate, archive, where used), `setup` (a plain table in its
 slice's settings) or `log` (no tab and no New button; shown on its parent and on the person, made
 by what creates it or by its `byHand.on` form there: "Add a guest"). `partOf` marks a child edited
 only inside its parent (an item's variants). Kept apart from a **Pack role**, which a staff account
 holds.
 _Avoid_: object type, kind (in this sense), pack role
+
+### Held
+
+A thing a person holds: a membership, a pass (ADR 1080, amended 2026-12-02). Its object is marked
+`heldBy` (its relation to the person). It lives on the person's page and has no tab or list of its
+own. It may declare a queue for the ones in trouble (a membership whose payment failed), shown on
+Today and its slice's home, each row named by the person. A mark like `partOf`, not a role.
+_Avoid_: holding (for the object), a log (it is declared `role: "log"` but is not one in speech)
 
 ### Message file
 

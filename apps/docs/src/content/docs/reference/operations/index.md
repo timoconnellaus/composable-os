@@ -54,6 +54,7 @@ Every operation in the core registry, grouped by the first part of its name. Any
 - [`fieldOptions`](/reference/operations/fieldoptions/)
 - [`file`](/reference/operations/file/)
 - [`finance`](/reference/operations/finance/)
+- [`glossary`](/reference/operations/glossary/)
 - [`import`](/reference/operations/import/)
 - [`inbox`](/reference/operations/inbox/)
 - [`intake`](/reference/operations/intake/)

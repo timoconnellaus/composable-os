@@ -341,7 +341,9 @@
 - [ui-item-sheet](https://docs.composableos.dev/reference/blocks/ui-item-sheet/): An item's sheet (stage 86 Part F, U30): what one action needs and its button, nothing more.
 - [ui-item](https://docs.composableos.dev/reference/blocks/ui-item/)
 - [ui-label](https://docs.composableos.dev/reference/blocks/ui-label/)
+- [ui-library](https://docs.composableos.dev/reference/blocks/ui-library/): A library, and a catalogue (stage 86 Part G; the \"library\" and \"catalogue\" patterns of U35; L1 to L3, L6): things kept and picked from.
 - [ui-picker](https://docs.composableos.dev/reference/blocks/ui-picker/)
+- [ui-queue](https://docs.composableos.dev/reference/blocks/ui-queue/): A queue (stage 86 Parts F and G; the \"queue\" pattern of U35; D1 to D4): what waits, in its order, each row with its action in place.
 - [ui-radio-group](https://docs.composableos.dev/reference/blocks/ui-radio-group/)
 - [ui-row-action](https://docs.composableos.dev/reference/blocks/ui-row-action/): An item's action in place, on its row (stage 86 Part F, U20, U30): one button, one tap, with undo.
 - [ui-select](https://docs.composableos.dev/reference/blocks/ui-select/)
@@ -439,6 +441,7 @@
 - [fieldOptions.* operations](https://docs.composableos.dev/reference/operations/fieldoptions/): The core operations named fieldOptions.*
 - [file.* operations](https://docs.composableos.dev/reference/operations/file/): The core operations named file.*
 - [finance.* operations](https://docs.composableos.dev/reference/operations/finance/): The core operations named finance.*
+- [glossary.* operations](https://docs.composableos.dev/reference/operations/glossary/): The core operations named glossary.*
 - [import.* operations](https://docs.composableos.dev/reference/operations/import/): The core operations named import.*
 - [inbox.* operations](https://docs.composableos.dev/reference/operations/inbox/): The core operations named inbox.*
 - [Core operations](https://docs.composableos.dev/reference/operations/)
