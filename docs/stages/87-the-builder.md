@@ -761,8 +761,8 @@ in parallel).
 - **Step 9** — not built — needs: step 3, step 4, step 5, step 6, step 7 — Docs, e2e and the first
   business
 
-- **Step 10** — not built — Customisation only in the builder: plugins removed, extension
-  authoring the builder's alone, the proposals screen gone
+- **Step 10** — in progress — branch `feat/stage-87-only-in-builder` — Customisation only in the
+  builder: plugins removed, extension authoring the builder's alone, the proposals screen gone
 
 ## Questions for the owner
 

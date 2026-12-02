@@ -72,10 +72,8 @@ test("bind a connection to an automation, see the consent, and revoke it", async
   await expectNoHorizontalScroll(page);
   await binder.getByRole("button", { name: "Allow" }).click();
   await expect(slot).toHaveAttribute("data-bound", "true");
-  const resume = page.getByTestId("connections-banner").getByRole("button");
-  if (await resume.isVisible().catch(() => false)) await resume.click();
 
-  // Active, and the Permissions card records the consent.
+  // Its last connection bound, it is active; the Permissions card records the consent.
   await expect(page.getByTestId("automation-status")).toHaveText("Active");
   await expect(page.getByTestId("connections-banner")).toHaveCount(0);
   await expect(slot.getByTestId("connection-binding")).toContainText(`Uses ${FAKE_TITLE} as you`);
