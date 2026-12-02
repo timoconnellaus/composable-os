@@ -1155,6 +1155,14 @@
             "type": "string",
             "enum": ["customer", "public", "staff"]
           },
+          "title": {
+            "description": "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought (\"Jess Tran · Ten-class pass\", \"Jess Tran · 3 items\"). An order has no number: show this, never its id",
+            "type": "string"
+          },
+          "buyerName": {
+            "description": "Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither",
+            "type": ["string", "null"]
+          },
           "deal": {
             "anyOf": [
               {
@@ -1940,6 +1948,14 @@
             "type": "string",
             "enum": ["customer", "public", "staff"]
           },
+          "title": {
+            "description": "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought (\"Jess Tran · Ten-class pass\", \"Jess Tran · 3 items\"). An order has no number: show this, never its id",
+            "type": "string"
+          },
+          "buyerName": {
+            "description": "Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither",
+            "type": ["string", "null"]
+          },
           "deal": {
             "anyOf": [
               {
@@ -2389,6 +2405,14 @@
             "type": "string",
             "enum": ["customer", "public", "staff"]
           },
+          "title": {
+            "description": "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought (\"Jess Tran · Ten-class pass\", \"Jess Tran · 3 items\"). An order has no number: show this, never its id",
+            "type": "string"
+          },
+          "buyerName": {
+            "description": "Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither",
+            "type": ["string", "null"]
+          },
           "token": {
             "description": "A guest's key to this order. Null for everyone else.",
             "type": ["string", "null"]
@@ -2654,6 +2678,14 @@
           "placedAs": {
             "type": "string",
             "enum": ["customer", "public", "staff"]
+          },
+          "title": {
+            "description": "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought (\"Jess Tran · Ten-class pass\", \"Jess Tran · 3 items\"). An order has no number: show this, never its id",
+            "type": "string"
+          },
+          "buyerName": {
+            "description": "Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither",
+            "type": ["string", "null"]
           }
         },
         "required": [

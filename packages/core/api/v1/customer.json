@@ -3975,6 +3975,14 @@
             "type": "string",
             "enum": ["customer", "public", "staff"]
           },
+          "title": {
+            "description": "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought (\"Jess Tran · Ten-class pass\", \"Jess Tran · 3 items\"). An order has no number: show this, never its id",
+            "type": "string"
+          },
+          "buyerName": {
+            "description": "Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither",
+            "type": ["string", "null"]
+          },
           "deal": {
             "anyOf": [
               {
@@ -4229,6 +4237,14 @@
           "placedAs": {
             "type": "string",
             "enum": ["customer", "public", "staff"]
+          },
+          "title": {
+            "description": "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought (\"Jess Tran · Ten-class pass\", \"Jess Tran · 3 items\"). An order has no number: show this, never its id",
+            "type": "string"
+          },
+          "buyerName": {
+            "description": "Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither",
+            "type": ["string", "null"]
           }
         },
         "required": [
@@ -4623,6 +4639,14 @@
           "placedAs": {
             "type": "string",
             "enum": ["customer", "public", "staff"]
+          },
+          "title": {
+            "description": "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought (\"Jess Tran · Ten-class pass\", \"Jess Tran · 3 items\"). An order has no number: show this, never its id",
+            "type": "string"
+          },
+          "buyerName": {
+            "description": "Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither",
+            "type": ["string", "null"]
           }
         },
         "required": [
@@ -5202,6 +5226,14 @@
             "type": "string",
             "enum": ["customer", "public", "staff"]
           },
+          "title": {
+            "description": "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought (\"Jess Tran · Ten-class pass\", \"Jess Tran · 3 items\"). An order has no number: show this, never its id",
+            "type": "string"
+          },
+          "buyerName": {
+            "description": "Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither",
+            "type": ["string", "null"]
+          },
           "deal": {
             "anyOf": [
               {
@@ -5651,6 +5683,14 @@
             "type": "string",
             "enum": ["customer", "public", "staff"]
           },
+          "title": {
+            "description": "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought (\"Jess Tran · Ten-class pass\", \"Jess Tran · 3 items\"). An order has no number: show this, never its id",
+            "type": "string"
+          },
+          "buyerName": {
+            "description": "Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither",
+            "type": ["string", "null"]
+          },
           "token": {
             "description": "A guest's key to this order. Null for everyone else.",
             "type": ["string", "null"]
@@ -5916,6 +5956,14 @@
           "placedAs": {
             "type": "string",
             "enum": ["customer", "public", "staff"]
+          },
+          "title": {
+            "description": "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought (\"Jess Tran · Ten-class pass\", \"Jess Tran · 3 items\"). An order has no number: show this, never its id",
+            "type": "string"
+          },
+          "buyerName": {
+            "description": "Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither",
+            "type": ["string", "null"]
           }
         },
         "required": [
@@ -6560,6 +6608,14 @@
           "email": {
             "type": ["string", "null"]
           },
+          "holderName": {
+            "description": "Staff only: the holder's name, to show in place of holderPersonId; null: no holder",
+            "type": ["string", "null"]
+          },
+          "payerName": {
+            "description": "Staff only: the payer's name, else the address they paid with; show it, never payerPersonId",
+            "type": ["string", "null"]
+          },
           "endReason": {
             "type": ["string", "null"]
           },
@@ -6876,6 +6932,14 @@
                   "type": ["string", "null"]
                 },
                 "email": {
+                  "type": ["string", "null"]
+                },
+                "holderName": {
+                  "description": "Staff only: the holder's name, to show in place of holderPersonId; null: no holder",
+                  "type": ["string", "null"]
+                },
+                "payerName": {
+                  "description": "Staff only: the payer's name, else the address they paid with; show it, never payerPersonId",
                   "type": ["string", "null"]
                 },
                 "endReason": {
