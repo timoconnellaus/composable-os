@@ -1314,6 +1314,10 @@ export async function install(flags: Flags, deps: Deps): Promise<number> {
   if (flags.wait) {
     io.out("Waiting for /api/health…");
     await healthSmoke(hostname, version, {
+      // A new workers.dev address is not served everywhere at once: wait until it answers
+      // steadily (about half a minute of good answers), for up to three minutes.
+      settle: INSTALL_HEALTH_SETTLE,
+      attempts: INSTALL_HEALTH_ATTEMPTS,
       ...(deps.fetch ? { fetch: deps.fetch } : {}),
       ...(deps.env.COS_HEALTH_ORIGIN ? { origin: deps.env.COS_HEALTH_ORIGIN } : {}),
       ...(deps.smokeDelayMs !== undefined ? { delayMs: deps.smokeDelayMs } : {}),
@@ -1328,6 +1332,10 @@ export async function install(flags: Flags, deps: Deps): Promise<number> {
   }
   return 0;
 }
+
+/** Good /api/health answers in a row an install waits for (`healthSmoke`'s settle). */
+const INSTALL_HEALTH_SETTLE = 10;
+const INSTALL_HEALTH_ATTEMPTS = 60;
 
 // ---- upgrade ------------------------------------------------------------------------------------
 
