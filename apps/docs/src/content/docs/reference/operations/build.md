@@ -141,10 +141,6 @@ No fields.
 | `draft.checks.issues[].message` | string | yes |   |   |
 | `draft.checks.at` | string | yes |   |   |
 | `draft.checks.testsRan` | `false` | yes |   |   |
-| `draft.copy` | object or null | yes |   |   |
-| `draft.copy.filledAt` | string or null | yes |   |   |
-| `draft.copy.made` | array of string | yes |   |   |
-| `draft.copy.samples` | number | yes |   |   |
 | `changes` | array of object | yes |   |   |
 | `changes[].id` | string | yes |   |   |
 | `changes[].seq` | number | yes |   |   |
@@ -245,33 +241,6 @@ Take or let go of the builder draft's publish lock (used by build.publish, so tw
 | --- | --- | --- | --- | --- |
 | `held` | boolean | yes |   |   |
 
-## build.preview
-
-Open the builder's preview as a viewer (admins): Owner (yourself), Staff (a sample staff member) or Customer (a sample customer), each existing only in the preview copy. Answers the address that signs a frame in on the business's preview hostname for 15 minutes; the copy is filled first when the draft has none.
-
-|  |  |
-| --- | --- |
-| Permission | `extensions:manage` |
-| Risk | `read` |
-| Audiences | `staff` |
-| Actors | `human` |
-| Also | bookkeeping, never queued for review; not offered to MCP clients (`mcp.expose: false`) |
-
-### Input
-
-| Field | Type | Required | Limits | Description |
-| --- | --- | --- | --- | --- |
-| `viewer` | `"owner"`, `"staff"`, `"customer"` |   | default `"owner"` |   |
-| `to` | string |   | max length 500, pattern `^\/(?![/\\])`, default `"/"` |   |
-
-### Output
-
-| Field | Type | Required | Limits | Description |
-| --- | --- | --- | --- | --- |
-| `url` | string | yes |   |   |
-| `expiresAt` | string | yes |   |   |
-| `filledAt` | string or null | yes |   |   |
-
 ## build.publish
 
 Publish the builder's draft (a person with extensions:manage only): runs the checks over the list again, then replays each change on live data in order as the person publishing, records the version with what undoes each change, and ends the draft. `through` is the last change the person saw in the dialog: a change made since waits in the draft. A change that fails on live stops the publish there: what applied is a version, and the rest stays in the draft with the reason.
@@ -301,57 +270,6 @@ Publish the builder's draft (a person with extensions:manage only): runs the che
 | `failed.words` | string | yes |   |   |
 | `failed.message` | string | yes |   |   |
 | `left` | number | yes |   |   |
-
-## build.refresh
-
-Fill the builder's preview copy again from today's live data and replay the draft's changes and sample rows on it (admins). A change that no longer applies is marked failed with the reason. Live data is only read.
-
-|  |  |
-| --- | --- |
-| Permission | `extensions:manage` |
-| Risk | `write` |
-| Audiences | `staff` |
-| Actors | `human` |
-| Also | bookkeeping, never queued for review; not offered to MCP clients (`mcp.expose: false`) |
-
-### Input
-
-No fields.
-
-### Output
-
-| Field | Type | Required | Limits | Description |
-| --- | --- | --- | --- | --- |
-| `filledAt` | string | yes |   |   |
-| `failed` | array of object | yes |   |   |
-| `failed[].id` | string | yes |   |   |
-| `failed[].words` | string | yes |   |   |
-| `failed[].message` | string | yes |   |   |
-
-## build.sample
-
-Make up to 20 made-up rows of one kind of record in the builder's preview copy, so a new list or board has something to show ('three made-up projects'). They exist only in the preview: they are never a change, never published, and the publish dialog says they stay behind. `rows` are the records' values, as record.create takes them.
-
-|  |  |
-| --- | --- |
-| Permission | `extensions:manage` |
-| Risk | `write` |
-| Audiences | `staff` |
-| Actors | `assistant`, `human` |
-| Also | bookkeeping, never queued for review; not offered to MCP clients (`mcp.expose: false`) |
-
-### Input
-
-| Field | Type | Required | Limits | Description |
-| --- | --- | --- | --- | --- |
-| `object` | string | yes | min length 1, max length 100 |   |
-| `rows` | array of map of any | yes | at least 1, at most 20 |   |
-
-### Output
-
-| Field | Type | Required | Limits | Description |
-| --- | --- | --- | --- | --- |
-| `made` | array of string | yes |   |   |
 
 ## build.undo
 
@@ -383,16 +301,16 @@ Undo one change in the builder's draft, with every later change that uses what i
 | `needsConfirm[].id` | string | yes |   |   |
 | `needsConfirm[].words` | string | yes |   |   |
 
-## build.wouldHaveSent
+## build.usage
 
-What the draft's preview would have sent (admins): every email, text or other gatekeeper call made on the preview copy was refused, and each is listed here in plain words, newest first. Nothing is sent from a draft.
+The builder's model use this month and the business's monthly allowance (admins): what it has cost in US dollars, the limit, what is left, and when it starts again. At the limit the builder takes no turn until the month turns; the draft, the preview, Undo, Publish and History keep working. The allowance is set by the operator, never by the business. Read-only.
 
 |  |  |
 | --- | --- |
 | Permission | `extensions:manage` |
 | Risk | `read` |
 | Audiences | `staff` |
-| Also | not offered to MCP clients (`mcp.expose: false`) |
+| Actors | `human`, `assistant` |
 
 ### Input
 
@@ -402,6 +320,11 @@ No fields.
 
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
-| `items` | array of object | yes |   |   |
-| `items[].at` | string | yes |   |   |
-| `items[].words` | string | yes |   |   |
+| `month` | string | yes |   | The calendar month counted, YYYY-MM (UTC) |
+| `usedUsd` | number | yes |   | What the builder's model use cost this month, in US dollars, at peak rates |
+| `limitUsd` | number or null | yes |   | This month's allowance in US dollars, set by the operator; null: no limit |
+| `leftUsd` | number or null | yes |   | What is left of the allowance; null: no limit |
+| `share` | number or null | yes |   | Used over allowance (1 or more at the limit) |
+| `state` | `"open"`, `"nearly"`, `"reached"` | yes |   | nearly: 80% or more used; reached: the builder takes no turn until startsAgainOn |
+| `startsAgainOn` | string | yes |   | The first day of next month (UTC), YYYY-MM-DD |
+| `source` | `"operator"`, `"host"`, `"none"` | yes |   | Where the allowance comes from: the operator's setting, the host's default, none |

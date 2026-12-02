@@ -466,6 +466,7 @@ the page talk by `postMessage` between the two known origins only.
   role's model's peak rates, as agent budgets are.
 - **Set** by the operator per client, a registry setting `COS_BUILD_MONTHLY_USD` (`cos client
   setting set`), over a default in the host definition. A business cannot raise it.
+- **Default** US$20 a month (owner, 2026-12-02): the host definition's `buildMonthlyUsd`.
 - **At 80%** the builder says so once. **At the limit** it takes no turn: "The builder has used this
   month's allowance. It starts again on 1 January." The draft, the preview, Undo, Publish and
   History keep working.
@@ -767,7 +768,7 @@ in parallel).
 
 - **Step 6** — not built — needs: step 2 — Point at something
 
-- **Step 7** — not built — needs: step 1 — The monthly limit
+- **Step 7** — built — PR #630 — The monthly limit: `COS_BUILD_MONTHLY_USD` (operator) over the host's `buildMonthlyUsd` (US$20), `build.usage`, the turn refused at the limit and the notice at 80%, Build's menu; no migration
 
 - **Step 8** — not built — needs: step 4, stage 77 step 9, stage 77 step 10 — A business's own
   screens

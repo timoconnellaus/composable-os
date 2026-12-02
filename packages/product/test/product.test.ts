@@ -146,6 +146,10 @@ describe("defineHost", () => {
     );
     expect(() => defineHost({ ...demo, updateRepository: "demo" })).toThrow(/owner\/repo/);
     expect(() => defineHost({ ...demo, billingUrl: "http://demo.example" })).toThrow(/https/);
+    for (const buildMonthlyUsd of [-1, Number.NaN, Number.POSITIVE_INFINITY, 10_001]) {
+      expect(() => defineHost({ ...demo, buildMonthlyUsd })).toThrow(/buildMonthlyUsd/);
+    }
+    expect(defineHost({ ...demo, buildMonthlyUsd: 0 }).buildMonthlyUsd).toBe(0);
   });
 });
 

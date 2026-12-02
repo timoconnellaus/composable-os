@@ -160,7 +160,8 @@ cos client: the clients of a host of many clients (each takes --env <live|stagin
                  onboarded to Email Sending in this account with valid records
   cos client setting list <id> | setting set <id> <NAME> <value> | setting unset <id> <NAME>
                  a running client's settings: COS_ADDITIONS (only wider), API_ALLOWED_ORIGINS,
-                 NATIVE_REDIRECT_URIS, APPROVAL_EXPIRY_DAYS, COS_CLIENT_NAME
+                 NATIVE_REDIRECT_URIS, APPROVAL_EXPIRY_DAYS, COS_CLIENT_NAME,
+                 COS_BUILD_MONTHLY_USD (the builder's monthly allowance, US dollars)
   cos client product set <id> <product> [--dry-run] [--yes]
                  moves a client onto a product (stage 81): prints its packs, menu and name before
                  and after and refuses when any differs; the packs it has beyond the product's

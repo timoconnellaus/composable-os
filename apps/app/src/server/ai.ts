@@ -131,6 +131,8 @@ export function aiEnvView(env: AiAppEnv): AiEnv {
     ...(env.AI_GATEWAY_BYOK ? { AI_GATEWAY_BYOK: env.AI_GATEWAY_BYOK } : {}),
     ...(env.AI_GATEWAY_REST ? { AI_GATEWAY_REST: env.AI_GATEWAY_REST } : {}),
     ...(env.VECTORIZE_DIMENSIONS ? { VECTORIZE_DIMENSIONS: env.VECTORIZE_DIMENSIONS } : {}),
+    // The builder's monthly allowance (stage 87 step 7): the operator's, never the business's.
+    ...(env.COS_BUILD_MONTHLY_USD ? { COS_BUILD_MONTHLY_USD: env.COS_BUILD_MONTHLY_USD } : {}),
     ...(env.AI_FAKE_MODEL ? { AI_FAKE_MODEL: env.AI_FAKE_MODEL } : {}),
     // The judge's key, as "set" only (ADR 0230, ADR 0151).
     ...(env.TYPESAFE_API_KEY ? { TYPESAFE_API_KEY: "set" } : {}),

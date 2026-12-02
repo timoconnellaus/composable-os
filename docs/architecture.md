@@ -1058,7 +1058,11 @@ assistant, speech and dictation roles from stage 17, [ADR 0351](adr/0351-assista
   through the control plane over the signed deployment channel
   ([ADR 0250](adr/0250-deployment-to-control-plane-channel.md)), called directly (or through
   their own connected gateway), never billed. Usage is counted in `core_ai_usage` and shown in
-  Settings → Platform → AI, split into billed and own-key.
+  Settings → Platform → AI, split into billed and own-key. The builder's role `build` is limited
+  per client per calendar month (stage 87 step 7, `packages/core/src/build/monthly-limit.ts`):
+  its rows in `core_ai_usage` priced at the role's model's peak rates, against the operator's
+  `COS_BUILD_MONTHLY_USD` registry setting or the host definition's `buildMonthlyUsd`;
+  `build.usage` answers the month's use, and at the limit a builder turn is refused.
 - **Summaries** (`summary.*`, [ADR 0153](adr/0153-ai-summaries.md)): record summaries (people,
   organisations, deals), meeting prep, one-liners for long emails and notes, and change-set
   summaries for approvers. Cached in `core_ai_summary` by a SHA-256 of their facts and the model,

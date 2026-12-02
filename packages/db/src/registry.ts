@@ -356,6 +356,12 @@ export const CLIENT_SETTINGS: Readonly<Record<string, { absent: SettingAbsent; w
   // Who may make the client's first account, and the hash of the one setup link that lets them
   // (`firstAdminValue`): written only by `cos client add --admin` and `cos client first-admin`.
   COS_FIRST_ADMIN: { absent: "empty", what: "the first admin's address and setup link's hash" },
+  // The builder's monthly allowance in US dollars (stage 87 step 7, ADR 1090). None: the host
+  // definition's `buildMonthlyUsd`, never a deployment's own value, so only the operator changes it.
+  COS_BUILD_MONTHLY_USD: {
+    absent: "empty",
+    what: "the builder's monthly allowance of model use, in US dollars",
+  },
 };
 
 export function isClientSetting(name: string): boolean {
@@ -394,6 +400,20 @@ export function labelProblem(value: string): string | null {
   if (value.length < 1 || value.length > 60) return "1 to 60 characters";
   // biome-ignore lint/suspicious/noControlCharactersInRegex: refusing them is the point.
   if (/[\u0000-\u001f\u007f<>]/.test(value)) return "no line breaks, control characters, < or >";
+  return null;
+}
+
+/** The most `COS_BUILD_MONTHLY_USD` may be: a typo's extra digits are refused, not spent. */
+export const BUILD_MONTHLY_USD_MAX = 10_000;
+
+/**
+ * What is wrong with a `COS_BUILD_MONTHLY_USD` value, or null: US dollars, whole or with cents,
+ * from 0 (the builder takes no turn) to `BUILD_MONTHLY_USD_MAX`.
+ */
+export function buildMonthlyUsdProblem(value: string): string | null {
+  if (!/^\d{1,5}(\.\d{1,2})?$/.test(value) || Number(value) > BUILD_MONTHLY_USD_MAX) {
+    return `US dollars from 0 to ${BUILD_MONTHLY_USD_MAX}, with at most two decimals (25 or 12.50)`;
+  }
   return null;
 }
 
@@ -529,6 +549,10 @@ export const OPERATOR_SETTINGS: Readonly<
   COS_CLIENT_NAME: {
     what: "the client's own name as its people read it (its mail and staff screens)",
     check: labelProblem,
+  },
+  COS_BUILD_MONTHLY_USD: {
+    what: "the builder's model use included each month, in US dollars (none: the host's default)",
+    check: buildMonthlyUsdProblem,
   },
   COS_PRODUCT: {
     what: "the product the client runs: its kind of business, its packs and its menu",

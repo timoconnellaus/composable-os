@@ -11,6 +11,11 @@
 // as a change in the draft (`build.change`), checked by a dry run and applied only at Publish.
 //
 // Compaction is not run here yet: the history sent is the newest whole turns that fit a budget.
+//
+// The monthly limit (step 7, Part J): a message is refused, and a waiting one takes no turn, once
+// the business's builder has used this month's allowance (`build.usage`); at 80% the reply says so,
+// once a month. The draft, Undo, Publish and History are operations that use no model, so they
+// keep working.
 import {
   assembleContext,
   type MessagePart,
@@ -26,8 +31,13 @@ import {
   type AssistantEvent,
   type AssistantEventInput,
   type AssistantResultExtras,
+  type BuildUsage,
   builderInstructions,
   builderTools,
+  buildLimitNearlyWords,
+  buildLimitReachedWords,
+  buildMonthlyLimit,
+  buildRoleOf,
   coreRegistry,
   describeAssistantResult,
   errorForLog,
@@ -38,6 +48,7 @@ import {
   type RateLimitBinding,
   RateLimitedError,
   rateLimit,
+  readBuildUsage,
   redactorForEnv,
   roleHasPermission,
   type TranscriptItem,
@@ -209,9 +220,33 @@ export class BuilderAgent extends ClientDurableObject(Agent<Cloudflare.Env>) {
         label TEXT NOT NULL,
         PRIMARY KEY (turn, change_id)
       )`);
+      // The months whose 80% notice the builder has given (step 7): once a month.
+      sql.exec(`CREATE TABLE IF NOT EXISTS build_notices (
+        month TEXT PRIMARY KEY NOT NULL,
+        said_at TEXT NOT NULL
+      )`);
       this.#store = new SqliteMessageStore(sql);
     }
     return this.#store;
+  }
+
+  /** Where the builder stands this month against the business's allowance (`build.usage`). */
+  async #usage(db: ReturnType<typeof createCrmDb>): Promise<BuildUsage> {
+    const ai = aiContextFor(this.#env, db);
+    const role = await buildRoleOf({ db: db.query, aiEnv: ai.aiEnv, models: ai.models });
+    return readBuildUsage(db.query, role, buildMonthlyLimit(ai.aiEnv));
+  }
+
+  /** The 80% notice, when this month's has not been given yet; recorded as given. */
+  #nearlyNotice(usage: BuildUsage | null): string | null {
+    if (usage?.state !== "nearly") return null;
+    void this.#messages;
+    const said = this.ctx.storage.sql.exec(
+      "INSERT OR IGNORE INTO build_notices (month, said_at) VALUES (?, ?)",
+      usage.month,
+      new Date().toISOString(),
+    ).rowsWritten;
+    return said > 0 ? buildLimitNearlyWords(usage) : null;
   }
 
   /** The person, when they may build here: an admin (`extensions:manage`) who can sign in. */
@@ -319,6 +354,11 @@ export class BuilderAgent extends ClientDurableObject(Agent<Cloudflare.Env>) {
     try {
       const user = await this.#builder(request.userId);
       const by = { id: user.id, name: user.name };
+      // At the limit a message is refused, so nothing waits that cannot be answered.
+      const usage = await this.#usage(createCrmDb(this.#env.DB));
+      if (usage.state === "reached") {
+        throw new BuildError(429, buildLimitReachedWords(usage));
+      }
       if (this.#running) {
         this.#waiting.push({ request, by });
         return { ok: true, stream: null, queued: true };
@@ -475,8 +515,12 @@ export class BuilderAgent extends ClientDurableObject(Agent<Cloudflare.Env>) {
     let status: "done" | "error" | "stopped" = "error";
     let error: string | null = null;
     let newMessages: Omit<ThreadMessage, "seq" | "createdAt">[] = [];
+    let notice: string | null = null;
     try {
       const user = await this.#builder(running.by.id);
+      // A message that waited may meet the limit the turn before it reached: no turn.
+      const before = await this.#usage(db);
+      if (before.state === "reached") throw new BuildError(429, buildLimitReachedWords(before));
       await ensureShippedExtensions(env);
       const context = this.#context(user, db);
       const models = context.models?.chatModels ? await context.models.chatModels("build") : null;
@@ -555,6 +599,9 @@ export class BuilderAgent extends ClientDurableObject(Agent<Cloudflare.Env>) {
       } finally {
         await mcp.close();
       }
+      // At 80% the reply says so, once a month (what this turn used may still be on its way:
+      // the next turn finds it).
+      notice = this.#nearlyNotice(await this.#usage(db).catch(() => before));
     } catch (caught) {
       const redact = redactorForEnv(env);
       error = caught instanceof Error ? redact(caught.message) : "The builder failed";
@@ -562,6 +609,19 @@ export class BuilderAgent extends ClientDurableObject(Agent<Cloudflare.Env>) {
         console.error("builder turn failed", redact(errorForLog(caught)));
       }
       this.#emit({ type: "error", message: error });
+    }
+    if (notice) {
+      // Under the reply, so the checklist stays under the turn's last reply.
+      const last = newMessages.findLast((m) => m.role === "assistant");
+      if (last) last.parts = [...last.parts, { type: "text", text: `\n\n${notice}` }];
+      else
+        newMessages.push({
+          turn: running.turn,
+          role: "assistant",
+          via: "text",
+          parts: [{ type: "text", text: notice }],
+        });
+      this.#emit({ type: "text", delta: `\n\n${notice}` } as AssistantEventInput);
     }
     this.ctx.storage.transactionSync(() => {
       store.append(newMessages);

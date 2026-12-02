@@ -47,6 +47,10 @@ is not the builder's: that is done on the app's own screens or with the Assistan
   other gatekeeper call is refused and listed as "would have sent".
 - **Sample rows**: made-up records the builder adds to the copy with `build.sample` (up to 20 at
   once) so something new has something to show. They are never a change and never published.
+- **The monthly allowance**: what the builder's model use (role `build`) may cost a business in a
+  calendar month (UTC), in US dollars. The operator sets it per business (`COS_BUILD_MONTHLY_USD`,
+  `cos client setting set`); otherwise it is the host's default (`buildMonthlyUsd`). The business cannot
+  change it.
 
 ## How the pieces fit
 
@@ -83,15 +87,21 @@ it applies, the reverse is recorded with the version.
 5. **Go back.** History lists the versions. Going back to one makes a draft of the reverses of
    every change published after it, newest first, shown in the publish dialog as "Going back
    undoes these N changes", and published like any draft. Data people wrote since stays.
-6. **From the Assistant.** Asked to change the app's design, the Assistant answers with a link to Build
+6. **The monthly limit.** Each turn first counts the month's use from the business's own usage
+   rows of role `build` (`core_ai_usage`), priced at the role's model's peak rates. At 80% the
+   reply says so, once a month. At the limit a message is refused with "The builder has used this
+   month's allowance. It starts again on 1 January." and no turn runs. The draft, Undo, Publish
+   and History use no model and keep working. Build's menu shows the month's use and what is left
+   (`build.usage`).
+7. **From the Assistant.** Asked to change the app's design, the Assistant answers with a link to Build
    carrying the request (`/build?ask=…`), which Build sends as the first message.
 
 ## What is built
 
 The draft, its checks by dry run, Undo, Discard, Publish, History and going back; the builder
-agent and its chat; the Build page; the Build link; the Assistant's hand-off; and the preview of
+agent and its chat; the Build page; the Build link; the Assistant's hand-off; the preview of
 the app on a copy of the business's data, with its viewers, widths, outlines, Refresh, sample rows
-and the would-have-sent list. Extensions written through the builder, the checks
-sandbox, starting a product, pointing at something and the monthly limit are not built yet. Without a
+and the would-have-sent list; and the monthly limit. Extensions written through the builder, the
+checks sandbox, starting a product and pointing at something are not built yet. Without a
 copy (a deployment that has none), a change to something another change in the draft makes
 (renaming a dashboard the draft adds) is checked when it is published.

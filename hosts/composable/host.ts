@@ -49,6 +49,9 @@ export const host = defineHost({
   updateRepository: "timoconnellaus/composable-os",
   // The platform's own site: no billing page for hosted plans exists yet (stage 66 step 10, usage).
   billingUrl: "https://composableos.dev/",
+  // The builder's model use included each month, per client (stage 87 step 7, ADR 1090): what the
+  // operator's COS_BUILD_MONTHLY_USD for a client replaces.
+  buildMonthlyUsd: 20,
   strings: {
     name: "Composable OS",
   },
