@@ -14,6 +14,7 @@ import { cn } from "@composable-os/ui/lib/utils";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { ChevronLeftIcon } from "lucide-react";
 import { createContext, type ReactNode, type RefObject, useContext, useRef } from "react";
+import { useLinkTitle, useTabTitle } from "#/lib/places";
 import { useScrollMemory } from "#/lib/scroll-memory";
 
 const WIDTHS = {
@@ -35,6 +36,10 @@ export function useScrollElement(): RefObject<HTMLElement | null> | null {
 }
 
 export interface PageLayoutProps {
+  /**
+   * The page's own name. On a page a tab or menu item opens, the title is that tab's words
+   * instead (`tabTitle`), so the two never differ; this is used everywhere else.
+   */
   title: ReactNode;
   /** A live total next to the title (see PageCount). */
   count?: ReactNode;
@@ -42,7 +47,7 @@ export interface PageLayoutProps {
   description?: ReactNode;
   /** Elements right after the title, e.g. the saved views menu. */
   titleAddon?: ReactNode;
-  /** A back link above the title. */
+  /** A back link above the title; it reads the words of the tab that opens `to`, if one does. */
   back?: { to: LinkProps["to"]; label: string; search?: LinkProps["search"] };
   /** Right-aligned header actions. */
   actions?: ReactNode;
@@ -82,6 +87,9 @@ export function PageLayout({
 }: PageLayoutProps) {
   const bodyRef = useRef<HTMLDivElement>(null);
   const max = WIDTHS[width];
+  const tabTitle = useTabTitle(typeof title === "string" ? title : "");
+  const shown = typeof title === "string" ? tabTitle : title;
+  const backLabel = useLinkTitle(String(back?.to ?? ""), back?.label ?? "");
   return (
     <div className={cn("flex h-full min-h-0 flex-col", className)} data-testid="page">
       <header className="z-10 shrink-0 border-b bg-background" data-testid="page-header">
@@ -93,7 +101,7 @@ export function PageLayout({
               className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
             >
               <ChevronLeftIcon className="size-4" aria-hidden />
-              {back.label}
+              {backLabel}
             </Link>
           )}
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-2">
@@ -102,7 +110,7 @@ export function PageLayout({
               tabIndex={-1}
               data-page-title
             >
-              {title}
+              {shown}
             </h1>
             {count}
             {titleAddon}

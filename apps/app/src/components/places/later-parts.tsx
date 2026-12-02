@@ -51,8 +51,13 @@ function ScreenPart({ part }: { part: Part }) {
     (s) => s.pack === pack && s.key === key && isBuiltScreen(s.pack, s.key),
   );
   if (!screen) return <LinkPart part={part} />;
+  const id = `part-${part.ref.replace(/[^a-zA-Z0-9]/g, "-")}`;
+  // The part is named here, as every part is: a screen does not name itself.
   return (
-    <section className="grid min-w-0 gap-3" aria-label={part.label}>
+    <section className="grid min-w-0 gap-3" aria-labelledby={id}>
+      <h2 id={id} className="text-lg font-semibold">
+        {part.label}
+      </h2>
       <ScreenView screen={screen} />
     </section>
   );

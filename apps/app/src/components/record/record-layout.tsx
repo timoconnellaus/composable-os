@@ -15,6 +15,7 @@ import { Link, type LinkProps } from "@tanstack/react-router";
 import { ChevronLeftIcon } from "lucide-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { initials } from "#/lib/format";
+import { useLinkTitle } from "#/lib/places";
 import { pointAt } from "#/lib/point";
 import { useScrollMemory } from "#/lib/scroll-memory";
 
@@ -36,7 +37,7 @@ export interface RecordLayoutProps {
   avatarUrl?: string | null;
   /** Square avatar (organisations, extension records). */
   squareAvatar?: boolean;
-  /** The list this record belongs to, linked above the name. */
+  /** The list this record belongs to, linked above the name, in its tab's words if a tab opens it. */
   back?: { to: LinkProps["to"]; label: string; params?: LinkProps["params"] };
   /** Header actions (buttons, menus), right-aligned. */
   actions?: ReactNode;
@@ -74,6 +75,11 @@ export function RecordLayout({
   record,
 }: RecordLayoutProps) {
   const overview = tab === tabs[0]?.value;
+  const backLabel = useLinkTitle(
+    String(back?.to ?? ""),
+    back?.label ?? "",
+    back?.params as Record<string, unknown> | undefined,
+  );
   const pageRef = useRef<HTMLDivElement>(null);
   const mainRef = useRef<HTMLDivElement>(null);
   const sideRef = useRef<HTMLElement>(null);
@@ -116,7 +122,7 @@ export function RecordLayout({
               className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground"
             >
               <ChevronLeftIcon className="size-4" aria-hidden />
-              {back.label}
+              {backLabel}
             </Link>
           )}
           <div className="flex flex-wrap items-center gap-3">

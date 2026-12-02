@@ -26,7 +26,7 @@ import { type FormEvent, useId, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageCount, PageLayout } from "#/components/layout/page-layout";
-import { LaterParts, useCompositeTab } from "#/components/places/later-parts";
+import { LaterParts } from "#/components/places/later-parts";
 import {
   OrganisationPicker,
   type PickedOrganisation,
@@ -48,12 +48,10 @@ function SuggestedContactsPage() {
   const list = useOp("suggestedContact.list", { limit: 100 });
   const jobs = useOp("jobChange.list", { limit: 200 });
   const contacts = list.data?.groups.reduce((n, g) => n + g.contacts.length, 0);
-  // The first part of a place's tab of several (the "To review" tab, stage 79): its name, and
-  // the later parts below.
-  const tab = useCompositeTab("suggestedContacts");
   return (
     <PageLayout
-      title={tab?.label ?? "Suggested contacts"}
+      // As the first part of the "To review" tab (stage 79) PageLayout shows the tab's name.
+      title="Suggested contacts"
       count={
         <PageCount
           value={list.data ? (contacts ?? 0) + (jobs.data?.items.length ?? 0) : undefined}
