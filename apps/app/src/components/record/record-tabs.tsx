@@ -11,6 +11,7 @@ import { Fragment, type ReactNode, useMemo } from "react";
 import type { RecordTab } from "#/components/record/record-layout";
 import { RecordSidePanels, RecordViewBody } from "#/components/record/record-views";
 import { isBuiltScreen, ScreenView, useMyScreens } from "#/components/screens/screens";
+import { pointAt } from "#/lib/point";
 import { useOp } from "#/lib/query";
 
 type PageTabs = NonNullable<ReturnType<typeof useOp<"view.recordViews">>["data"]>["pageTabs"];
@@ -119,7 +120,11 @@ export function useRecordTabs(
         ...(count > 0 ? { count } : {}),
         sections: drawn.map((d) => d.section),
         content: (
-          <div className="grid gap-6" data-testid={`record-tab-${tab.key}`}>
+          <div
+            className="grid gap-6"
+            data-testid={`record-tab-${tab.key}`}
+            {...pointAt({ kind: "record-tab", tab: tab.key, label: `${tab.label} tab` })}
+          >
             {drawn.map(({ section, node, titled }) =>
               headed && !titled ? (
                 <RecordSection key={section.id} id={section.id} label={section.label}>

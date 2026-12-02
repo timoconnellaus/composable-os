@@ -62,6 +62,7 @@ import {
   refreshOnEachCall,
 } from "@composable-os/db/client-objects";
 import { Agent } from "agents";
+import { type Pointed, pointedContext } from "../../lib/point.ts";
 import { activeUser } from "../acting-user.ts";
 import { aiContextFor } from "../ai.ts";
 import { approvalExpiryDays } from "../approval-expiry.ts";
@@ -101,10 +102,12 @@ export interface ChecklistLine {
   label: string;
 }
 
-/** A chat item with who wrote it, and a reply's checklist. */
+/** A chat item with who wrote it, a reply's checklist, and what a message pointed at. */
 export type BuildChatItem = TranscriptItem & {
   author?: { id: string; name: string } | undefined;
   checklist?: ChecklistLine[] | undefined;
+  /** The chips of what the person pointed at in the preview with this message (step 6). */
+  pointed?: string[] | undefined;
 };
 
 /** The builder's chat for the page. */
@@ -127,6 +130,8 @@ export interface BuildTurnRequest {
   text: string;
   /** What the person is looking at (Build's page context): rides in the turn's tail. */
   context?: string | undefined;
+  /** What they pointed at in the preview (step 6): its names ride in the turn's tail. */
+  pointed?: Pointed[] | undefined;
 }
 
 export type BuildTurnStart =
@@ -225,6 +230,11 @@ export class BuilderAgent extends ClientDurableObject(Agent<Cloudflare.Env>) {
         month TEXT PRIMARY KEY NOT NULL,
         said_at TEXT NOT NULL
       )`);
+      // What each message pointed at in the preview (step 6): the chips over it in the chat.
+      sql.exec(`CREATE TABLE IF NOT EXISTS build_turn_points (
+        turn INTEGER NOT NULL,
+        label TEXT NOT NULL
+      )`);
       this.#store = new SqliteMessageStore(sql);
     }
     return this.#store;
@@ -291,6 +301,18 @@ export class BuilderAgent extends ClientDurableObject(Agent<Cloudflare.Env>) {
     return out;
   }
 
+  #points(): Map<number, string[]> {
+    const out = new Map<number, string[]>();
+    for (const row of this.ctx.storage.sql
+      .exec<{ turn: number; label: string }>(
+        "SELECT turn, label FROM build_turn_points ORDER BY rowid",
+      )
+      .toArray()) {
+      out.set(row.turn, [...(out.get(row.turn) ?? []), row.label]);
+    }
+    return out;
+  }
+
   #state(): BuildChatState {
     const store = this.#messages;
     const running = this.#running;
@@ -298,10 +320,16 @@ export class BuilderAgent extends ClientDurableObject(Agent<Cloudflare.Env>) {
     const shown = running ? messages.filter((m) => m.turn < running.turn) : messages;
     const turns = new Map(this.#turnRows().map((t) => [t.turn, t]));
     const checklists = this.#checklists();
+    const points = this.#points();
     const items: BuildChatItem[] = transcriptFromThread(shown).map((item) => {
       const turn = turns.get(item.turn);
       if (item.kind === "user" && turn) {
-        return { ...item, author: { id: turn.by_user, name: turn.by_name } };
+        const pointed = points.get(item.turn);
+        return {
+          ...item,
+          author: { id: turn.by_user, name: turn.by_name },
+          ...(pointed ? { pointed } : {}),
+        };
       }
       return item;
     });
@@ -416,6 +444,13 @@ export class BuilderAgent extends ClientDurableObject(Agent<Cloudflare.Env>) {
       by.name,
       now,
     );
+    for (const pointed of request.pointed ?? []) {
+      this.ctx.storage.sql.exec(
+        "INSERT INTO build_turn_points (turn, label) VALUES (?, ?)",
+        turn,
+        pointed.label,
+      );
+    }
     const running: RunningTurn = {
       turn,
       userSeq: user?.seq ?? 0,
@@ -556,6 +591,7 @@ export class BuilderAgent extends ClientDurableObject(Agent<Cloudflare.Env>) {
             text: [
               `Written by: ${running.by.name}`,
               ...(request.context ? [request.context] : []),
+              ...(request.pointed?.length ? [pointedContext(request.pointed)] : []),
             ].join("\n"),
           },
           { kind: "time", text: `The time is ${new Date().toISOString()}.` },

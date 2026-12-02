@@ -186,6 +186,7 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
     <RecordLayout
       back={{ to: "/x/$object", params: { object: info.name }, label: info.plural ?? info.label }}
       squareAvatar
+      record={{ object: info.name, id }}
       title={name}
       subtitle={
         <Link to="/x/$object" params={{ object: info.name }} className="hover:underline">

@@ -1,16 +1,27 @@
 // The builder's chat (stage 87, ADR 1090, Part B): the business's one chat, each message with who
 // wrote it, the builder's replies with a plain checklist under each (the changes its turn recorded,
 // and whether each is still in the draft), and the message box. No code and no tool calls are
-// shown: the checklist is what the builder did.
+// shown: the checklist is what the builder did. What the person pointed at in the preview (step 6)
+// is a chip over the message box, removable, sent with the next message; each sent message shows
+// what it was about.
 import { formatClock } from "@composable-os/client";
 import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Textarea } from "@composable-os/ui/components/textarea";
 import { cn } from "@composable-os/ui/lib/utils";
-import { CheckIcon, CircleAlertIcon, LoaderCircleIcon, SendIcon, SquareIcon } from "lucide-react";
+import {
+  CheckIcon,
+  CircleAlertIcon,
+  LoaderCircleIcon,
+  MapPinIcon,
+  SendIcon,
+  SquareIcon,
+  XIcon,
+} from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Markdown } from "#/components/markdown";
+import type { Pointed } from "#/lib/point";
 import type { BuildChatItem, BuildChatState, ChecklistLine } from "#/server/build/agent";
 import type { LiveTurn } from "./use-build-chat.ts";
 
@@ -46,6 +57,32 @@ function Checklist({ lines, stateOf }: { lines: ChecklistLine[]; stateOf: Change
   );
 }
 
+/** What a message is about, pointed at in the preview: "Projects board · column Active". */
+function PointedChip({ label, onRemove }: { label: string; onRemove?: () => void }) {
+  return (
+    <Badge
+      variant="secondary"
+      className="max-w-full gap-1 font-normal"
+      title={label}
+      data-testid="build-pointed"
+    >
+      <MapPinIcon aria-hidden />
+      <span className="truncate">{label}</span>
+      {onRemove ? (
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="-my-1 -mr-1"
+          aria-label={`Remove ${label}`}
+          onClick={onRemove}
+        >
+          <XIcon />
+        </Button>
+      ) : null}
+    </Badge>
+  );
+}
+
 function ChatItem({
   item,
   stateOf,
@@ -62,6 +99,9 @@ function ChatItem({
           {item.author?.name ?? "Someone"}
           {item.at ? ` · ${formatClock(item.at)}` : ""}
         </span>
+        {item.pointed?.map((label) => (
+          <PointedChip key={label} label={label} />
+        ))}
         <div className="max-w-[85%] rounded-xl rounded-br-sm bg-primary px-3 py-2 text-primary-foreground">
           {item.text}
         </div>
@@ -103,6 +143,8 @@ export function BuildChat({
   error,
   me,
   stateOf,
+  pointed,
+  onUnpoint,
   onSend,
   onStop,
   onSeePreview,
@@ -114,6 +156,9 @@ export function BuildChat({
   /** Switches to the preview, where it is a tab of its own (a phone). */
   onSeePreview?: (() => void) | undefined;
   stateOf: ChangeStateOf;
+  /** What the person pointed at in the preview, sent with the next message. */
+  pointed: readonly Pointed[];
+  onUnpoint: (index: number) => void;
   onSend: (text: string) => void;
   onStop: () => void;
 }) {
@@ -150,7 +195,8 @@ export function BuildChat({
         {items.length === 0 && !live ? (
           <p className="text-sm text-muted-foreground">
             Say how your app's screens should look, in your own words: "Add a dashboard of this
-            month's sales", or "A board of open deals by stage for everyone". Every change goes in
+            month's sales", or "A board of open deals by stage for everyone". To talk about
+            something on the screen, press Point over the preview and click it. Every change goes in
             the draft, and nothing is live until someone presses Publish. Prices, settings and
             records are changed in the app or with the Assistant.
           </p>
@@ -166,6 +212,9 @@ export function BuildChat({
         {live ? (
           <>
             <div className="flex flex-col items-end gap-1">
+              {live.pointed.map((p) => (
+                <PointedChip key={p.label} label={p.label} />
+              ))}
               <div className="max-w-[85%] rounded-xl rounded-br-sm bg-primary px-3 py-2 text-primary-foreground">
                 {live.text}
               </div>
@@ -199,11 +248,18 @@ export function BuildChat({
         <div ref={end} />
       </div>
       <div className="border-t p-3">
+        {pointed.length ? (
+          <div className="mb-2 flex flex-wrap gap-1">
+            {pointed.map((p, i) => (
+              <PointedChip key={p.label} label={p.label} onRemove={() => onUnpoint(i)} />
+            ))}
+          </div>
+        ) : null}
         <Textarea
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={onKey}
-          placeholder="Describe what you want…"
+          placeholder={pointed.length ? "What about it?" : "Describe what you want…"}
           aria-label="Describe what you want"
           rows={3}
           data-testid="build-input"

@@ -265,6 +265,7 @@ function OrganisationRecord({
     <RecordLayout
       back={{ to: "/organisations", label: "Organisations" }}
       squareAvatar
+      record={{ object: "organisation", id: org.id }}
       badge={<PendingChangesBadge object="organisation" id={org.id} />}
       title={org.name}
       subtitle={org.industry || primaryDomain ? subtitle : undefined}

@@ -46,6 +46,14 @@ is not the builder's: that is done on the app's own screens or with the Assistan
   **Customer** (a sample staff member and a sample customer that exist only in the copy). Its
   files, search and queues are the draft's own, and nothing sends from it: every email, text or
   other gatekeeper call is refused and listed as "would have sent".
+- **Pointing**: the Point button (📍) over the preview turns pointing on. The app's pages mark
+  their parts with the names they already know: the place in the menu and its tab, a list's object
+  (and the saved view its address names), a board's column, a record's object and id, a field, a
+  record tab or panel, a pack's block, a dashboard and its widgets. While pointing, the preview
+  outlines them; a click takes one, and its words ("Projects board · column Active") become a chip
+  in the message box. The chip's names go with the next message in the turn's tail, as the
+  Assistant's page context does, so "this" means what was pointed at. Names, never a picture or
+  coordinates.
 - **Sample rows**: made-up records the builder adds to the copy with `build.sample` (up to 20 at
   once) so something new has something to show. They are never a change and never published.
 - **The monthly allowance**: what the builder's model use (role `build`) may cost a business in a
@@ -54,6 +62,11 @@ is not the builder's: that is done on the app's own screens or with the Assistan
   change it.
 
 ## How the pieces fit
+
+The preview frame and Build talk by `postMessage` between the two known origins only: the frame
+(`PreviewBridge`) takes messages only from the window that framed it, at its origin, and sends what
+was pointed at only to it; Build takes them only from the frame's window at the preview's origin,
+in the one shape it allows, and `/api/build/turn` checks that shape again.
 
 The builder's turn is an in-process MCP client of the host's own server, acting as actor
 `assistant` for the admin whose message it answers, on origin surface `build`. In the builder's
@@ -94,7 +107,11 @@ it applies, the reverse is recorded with the version.
    month's allowance. It starts again on 1 January." and no turn runs. The draft, Undo, Publish
    and History use no model and keep working. Build's menu shows the month's use and what is left
    (`build.usage`).
-7. **From the Assistant.** Asked to change the app's design, the Assistant answers with a link to Build
+7. **Point.** An admin presses Point, clicks a project's Budget field in the preview, and writes
+   "show what's left of it". The chip ("Acme site · field Budget") shows over the message in the
+   chat for everyone, and the builder reads the field's object, record and name from the turn's
+   tail. Escape, or Point again, stops pointing; a chip can be removed before sending.
+8. **From the Assistant.** Asked to change the app's design, the Assistant answers with a link to Build
    carrying the request (`/build?ask=…`), which Build sends as the first message.
 
 ## What is built
@@ -102,8 +119,9 @@ it applies, the reverse is recorded with the version.
 The draft, its checks by dry run, Undo, Discard, Publish, History and going back; the builder
 agent and its chat; the Build page; the Build link; the Assistant's hand-off; the preview of
 the app on a copy of the business's data, with its viewers, widths, outlines, Refresh, sample rows
-and the would-have-sent list; and the monthly limit. Extensions written through the builder, the
-checks sandbox, starting a product and pointing at something are not built yet. Without a
+and the would-have-sent list; the monthly limit; and pointing at something in the preview.
+Extensions written through the builder, the checks sandbox and starting a product are not built
+yet. Without a
 copy (a deployment that has none), a change to something another change in the draft makes
 (renaming a dashboard the draft adds) is checked when it is published.
 

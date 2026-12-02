@@ -30,6 +30,7 @@ export { NotFoundPage } from "#/components/not-found";
 
 import type { CoreOutput } from "@composable-os/core";
 import { callOp } from "#/lib/operations";
+import { pointAt } from "#/lib/point";
 import { forgetScreen, staffClient } from "#/lib/staff-client";
 
 type MyScreens = CoreOutput<"screens.mine">["screens"];
@@ -230,7 +231,7 @@ function PackScreenView({ screen, recordId }: { screen: MyScreen; recordId?: str
   if (screen.record && recordId) props[screen.record.as] = recordId;
   return (
     <ScreenBoundary label={screen.label}>
-      <div data-screen={scope}>
+      <div data-screen={scope} {...pointAt({ kind: "block", block: scope, label: screen.label })}>
         <Screen {...props} />
       </div>
     </ScreenBoundary>

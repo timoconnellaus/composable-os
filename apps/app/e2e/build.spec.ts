@@ -3,7 +3,8 @@
 // business, sees it in the checklist and the draft, publishes it, finds it in the app, then goes
 // back from History and publishes that. Step 2: the new dashboard is there at once in the preview,
 // the business's app on a copy of its data, and nowhere live until Publish; on a phone, Chat and
-// Preview are two tabs with Publish in the top bar.
+// Preview are two tabs with Publish in the top bar. Step 6: the admin points at a row of a list in
+// the preview, and its names go with the next message.
 import { expect, test } from "@playwright/test";
 import { open, unique } from "./helpers.ts";
 
@@ -70,6 +71,39 @@ test("an admin builds, publishes and goes back", async ({ page }) => {
   await expect(notice).toContainText(`Published version ${version + 1}`);
   await open(page, "/dashboards");
   await expect(page.getByText(name)).toHaveCount(0);
+});
+
+test("an admin points at something in the preview and asks about it", async ({ page }) => {
+  // Build renders in the browser only (`ssr: false`): wait for the page, not for hydration.
+  await page.goto("/build");
+  await expect(page.getByTestId("build-page")).toBeVisible();
+  await expect(page.getByTestId("build-preview-frame")).toBeVisible();
+  const frame = page.frames().find((f) => f.url().includes("preview.localhost"));
+  if (!frame) throw new Error("the preview frame is not on the preview hostname");
+  await frame.goto(new URL("/people", frame.url()).toString());
+  const row = frame.getByTestId("data-table").locator("tbody tr[data-point]").first();
+  await expect(row).toBeVisible();
+
+  // Pointing outlines what can be pointed at; a click takes the row instead of opening it.
+  await page.getByTestId("build-point").click();
+  await expect(page.getByTestId("build-point")).toHaveAttribute("data-state", "on");
+  await expect(frame.getByTestId("preview-pointing")).toHaveCount(1);
+  await row.click();
+  await expect(frame.getByTestId("preview-pointing")).toHaveCount(0);
+  await expect(page.getByTestId("build-point")).toHaveAttribute("data-state", "off");
+  expect(new URL(frame.url()).pathname).toBe("/people");
+
+  // A chip in the message box, sent with the next message into the turn's tail.
+  const chip = page.getByTestId("build-pointed").first();
+  await expect(chip).toContainText("People table ·");
+  await page.getByTestId("build-input").fill("What am I pointing at?");
+  await page.getByTestId("build-send").click();
+  const reply = page.getByTestId("build-reply").last();
+  await expect(reply).toContainText("You pointed at:");
+  await expect(reply).toContainText("object person");
+  await expect(page.getByTestId("build-message").last().getByTestId("build-pointed")).toContainText(
+    "People table ·",
+  );
 });
 
 test("on a phone, the builder's Chat and Preview are two tabs, with Publish in the top bar", {
