@@ -30,7 +30,7 @@ export function QueueCard({ slice, queue }: { slice: MySlice; queue: string }) {
   const today = useToday();
   const { object: info } = useObjectInfo(queue);
   const waiting = today.data?.slices.find((s) => s.key === slice.key)?.waiting;
-  const list = listRoute(mine.data ?? { places: [] }, queue);
+  const list = listRoute(mine.data ?? { places: [], slices: [] }, queue);
   const things = (info?.plural ?? info?.label ?? "").toLowerCase();
   const oldest = info?.queue?.order.direction !== "desc";
   return (

@@ -29,7 +29,7 @@ import { EmptyState, ErrorState } from "../empty-state.tsx";
 import { PageLayout } from "../layout/page-layout.tsx";
 import { RouteLink } from "../places/route-link.tsx";
 import { FixedRoleHome } from "../screens/fixed-role-shell.tsx";
-import { isBuiltScreen, useMyScreens } from "../screens/screens.tsx";
+import { isBuiltScreen, ScreenView, useMyScreens } from "../screens/screens.tsx";
 import { QueueRows } from "../slices/queue-rows.tsx";
 import { type TodayItem, TodayItems, WAITING_SECTION_ID } from "./today-items.tsx";
 import { TodaySection } from "./today-section.tsx";
@@ -40,7 +40,13 @@ import { TodaysChecklists } from "./todays-checklists.tsx";
  * The pack screens that are part of Today, shown in it for whoever the host lists them for.
  * Named here until a screen says which place it sits in (stage 79 steps 2 and 5, `places.mine`).
  */
-const TODAY_SCREENS = [{ pack: "dailychecks", key: "today" }] as const;
+const TODAY_SCREENS = [
+  { pack: "bookings", key: "today" },
+  { pack: "dailychecks", key: "today" },
+] as const;
+
+/** What this person is on now and next: the first thing on Today (stage 86 step 2). */
+const UP_NEXT = "bookings/today";
 
 /** How many of a slice's waiting items its group on Today shows (owner's answer 1). */
 const FIRST = 3;
@@ -84,12 +90,16 @@ export function TodayPage({ isAdmin, fixedRole }: { isAdmin: boolean; fixedRole:
   const shownKeys = new Set(shown.map((s) => s.key));
   const mineKeys = new Set(slices.map((s) => s.key));
   // Across the business: the host's own figures, and an item of a slice this person does not see.
-  const across = items.filter((i) => !i.slice || !mineKeys.has(i.slice));
+  // Money (the day's takings) is one quiet line at the foot, not a tile (stage 86 step 2).
+  const elsewhere = items.filter((i) => !i.slice || !mineKeys.has(i.slice));
+  const across = elsewhere.filter((i) => i.format !== "money");
+  const money = elsewhere.filter((i) => i.format === "money");
+  const upNext = screens.find((s) => `${s.pack}/${s.key}` === UP_NEXT);
   const total = [...waiting.values()].reduce((sum, n) => sum + n, 0);
   // Today's checklists sit in the group of the slice the host files them under (the gym's Team),
   // as short rows opening the checklist in a sheet; a person who sees no such group gets them
   // as a section of their own.
-  const checklistScreen = screens[0];
+  const checklistScreen = screens.find((s) => s.pack === "dailychecks");
   const checklistSlice =
     items.find((i) => i.key === "host.checklists")?.slice ??
     (slices.some((s) => s.key === "team") ? "team" : null);
@@ -109,6 +119,8 @@ export function TodayPage({ isAdmin, fixedRole }: { isAdmin: boolean; fixedRole:
       }
     >
       <div className="grid gap-8 pb-6" data-testid="today">
+        {/* A coach's next class and shift come first; an owner's, the gym's next classes. */}
+        {upNext && <ScreenView screen={upNext} />}
         {!fixedRole && (
           <TodaySection id="today-yours" title={t("today.yours")}>
             <Card className="gap-6 px-4 py-4">
@@ -146,7 +158,7 @@ export function TodayPage({ isAdmin, fixedRole }: { isAdmin: boolean; fixedRole:
                 {t("today.nothingIn", { slices: joined(quiet.map((s) => s.label)) })}
               </p>
             )}
-            {(across.length > 0 || shownKeys.size === 0) && (
+            {(across.length > 0 || (shownKeys.size === 0 && money.length === 0)) && (
               <TodaySection id="today-on" title={t("today.acrossTitle")}>
                 <TodayItems items={across} />
               </TodaySection>
@@ -160,6 +172,7 @@ export function TodayPage({ isAdmin, fixedRole }: { isAdmin: boolean; fixedRole:
             </Card>
           </TodaySection>
         )}
+        {money.length > 0 && <TodayItems items={money} lines empty={false} />}
       </div>
     </PageLayout>
   );
@@ -226,7 +239,7 @@ function SliceGroup({
         {more > 0 && queue && (
           <div className="border-t px-4 py-2">
             <RouteLink
-              route={listRoute(mine.data ?? { places: [] }, queue).route}
+              route={listRoute(mine.data ?? { places: [], slices: [] }, queue).route}
               className="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:text-foreground"
               data-testid={`${id}-more`}
             >

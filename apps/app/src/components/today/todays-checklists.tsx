@@ -111,8 +111,8 @@ export function TodaysChecklists({ screen }: { screen: MyScreen | undefined }) {
           closeLabel={t("sheet.close")}
           footer={null}
         >
-          {/* The pack's checklist screen: its own heading, steps and ticks. */}
-          <ScreenView screen={screen} />
+          {/* The pack's checklist screen, drawing this checklist alone: its steps and ticks. */}
+          <ScreenView screen={screen} show={{ only: opened.template.id }} />
         </ItemSheet>
       )}
     </>

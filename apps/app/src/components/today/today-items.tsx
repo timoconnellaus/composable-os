@@ -55,9 +55,36 @@ function TileWords({ item }: { item: TodayItem }) {
   );
 }
 
-function Tile({ item, onRows }: { item: TodayItem; onRows: (item: TodayItem) => void }) {
-  const words = <TileWords item={item} />;
-  const shared = { variant: "outline" as const, className: TILE, "data-today-item": item.key };
+/** A figure as one quiet line: "Takings today  $420.00 · $380.00 last week". */
+const LINE =
+  "h-auto min-h-11 w-full justify-start gap-x-2 gap-y-0 px-2 py-2 text-left text-sm font-normal whitespace-normal text-muted-foreground flex-wrap";
+
+function LineWords({ item }: { item: TodayItem }) {
+  const compare = todayCompareWords(item);
+  return (
+    <>
+      <span>{item.label}</span>
+      <span className="font-medium text-foreground tabular-nums" data-today-value>
+        {todayValueWords(item)}
+      </span>
+      {compare && <span>{compare}</span>}
+    </>
+  );
+}
+
+function Tile({
+  item,
+  onRows,
+  line = false,
+}: {
+  item: TodayItem;
+  onRows: (item: TodayItem) => void;
+  line?: boolean;
+}) {
+  const words = line ? <LineWords item={item} /> : <TileWords item={item} />;
+  const shared = line
+    ? { variant: "ghost" as const, className: LINE, "data-today-item": item.key }
+    : { variant: "outline" as const, className: TILE, "data-today-item": item.key };
   const { target } = item;
   let tile: ReactNode;
   if (target.kind === "screen") {
@@ -178,10 +205,13 @@ export function TodayItems({
   items,
   columns = 4,
   empty = true,
+  lines = false,
 }: {
   items: readonly TodayItem[];
   columns?: keyof typeof COLUMNS;
   empty?: boolean;
+  /** One quiet line a figure instead of a tile: the day's takings on Today (stage 86 step 2). */
+  lines?: boolean;
 }) {
   const t = useMessages("app");
   const [open, setOpen] = useState<TodayItem | null>(null);
@@ -198,9 +228,12 @@ export function TodayItems({
   }
   return (
     <>
-      <ul className={COLUMNS[columns]} data-testid="today-items">
+      <ul
+        className={lines ? "grid" : COLUMNS[columns]}
+        data-testid={lines ? "today-lines" : "today-items"}
+      >
         {items.map((item) => (
-          <Tile key={item.key} item={item} onRows={setOpen} />
+          <Tile key={item.key} item={item} onRows={setOpen} line={lines} />
         ))}
       </ul>
       {open && <RowsSheet item={open} onClose={() => setOpen(null)} />}

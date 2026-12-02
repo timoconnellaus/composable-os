@@ -155,16 +155,36 @@ function CoreScreenView({ screen }: { screen: MyScreen }) {
 export function ScreenView({
   screen,
   recordId,
+  show,
 }: {
   screen: MyScreen;
   /** The record a record screen is shown on; absent when opened from the navigation. */
   recordId?: string;
+  /**
+   * Which part of itself the screen draws where the shell embeds it (one checklist in a sheet on
+   * Today): plain values the screen's own props name. Never data, and nothing it may not read.
+   */
+  show?: Readonly<Record<string, string>>;
 }) {
   if (screen.pack === "core") return <CoreScreenView screen={screen} />;
-  return <PackScreenView screen={screen} {...(recordId ? { recordId } : {})} />;
+  return (
+    <PackScreenView
+      screen={screen}
+      {...(recordId ? { recordId } : {})}
+      {...(show ? { show } : {})}
+    />
+  );
 }
 
-function PackScreenView({ screen, recordId }: { screen: MyScreen; recordId?: string }) {
+function PackScreenView({
+  screen,
+  recordId,
+  show,
+}: {
+  screen: MyScreen;
+  recordId?: string;
+  show?: Readonly<Record<string, string>>;
+}) {
   const scope = `${screen.pack}/${screen.key}`;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState(false);
@@ -232,7 +252,7 @@ function PackScreenView({ screen, recordId }: { screen: MyScreen; recordId?: str
   }
   if (!loaded || !hooks) return <Skeleton className="h-48" aria-busy="true" />;
   const Screen = loaded.Component;
-  const props: Record<string, unknown> = { [screen.pack]: hooks, glossary };
+  const props: Record<string, unknown> = { ...show, [screen.pack]: hooks, glossary };
   if (screen.record && recordId) props[screen.record.as] = recordId;
   return (
     <ScreenBoundary label={screen.label}>

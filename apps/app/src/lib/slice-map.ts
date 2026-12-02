@@ -120,10 +120,12 @@ export function withParam(route: string, key: string, value: string): string {
 
 /**
  * Where an object's list opens for the caller: the tab of one of their places that holds it
- * (preferring a saved view of it, as a queue's tab is), with that place; else its plain list.
+ * (preferring a saved view of it, as a queue's tab is), with that place; else the queue's own
+ * screen (the slice whose home lists the object holds a screen of the object's pack: the Shop's
+ * orders to send); else its plain list.
  */
 export function listRoute(
-  menu: Pick<SliceMenu, "places">,
+  menu: Pick<SliceMenu, "places"> & Partial<Pick<SliceMenu, "slices">>,
   object: string,
 ): { route: string; place: Place | null; tab: string | null } {
   let found: { route: string; place: Place; tab: string } | null = null;
@@ -139,7 +141,18 @@ export function listRoute(
       }
     }
   }
-  return found ?? { route: `/x/${object}`, place: null, tab: null };
+  if (found) return found;
+  const pack = object.split(".")[0] ?? "";
+  for (const slice of menu.slices ?? []) {
+    if (slice.home.queue !== object) continue;
+    for (const place of slice.places) {
+      for (const tab of place.tabs) {
+        const screen = tab.parts.find((p) => p.kind === "screen" && p.ref.startsWith(`${pack}/`));
+        if (screen) return { route: screen.route, place, tab: tab.label };
+      }
+    }
+  }
+  return { route: `/x/${object}`, place: null, tab: null };
 }
 
 /** Whether a record's values match an action's `when`: every field named, an array any of. */
