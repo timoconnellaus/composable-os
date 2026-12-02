@@ -179,7 +179,8 @@ function ExerciseForm({
             </FieldLegend>
             <Picker
               label={label}
-              placeholder="Search the bank"
+              placeholder="Pick from the bank"
+              searchPlaceholder="Search the bank"
               options={others.map((e) => ({ value: e.id, label: String(e.values.name) }))}
               value={list}
               onValueChange={set}

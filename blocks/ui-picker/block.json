@@ -9,7 +9,10 @@
   ],
   "dependsOn": [
     "ui-button",
-    "ui-input",
+    "ui-command",
+    "ui-hooks",
+    "ui-popover",
+    "ui-sheet",
     "ui-toggle-group",
     "ui-utils"
   ],

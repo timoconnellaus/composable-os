@@ -5,6 +5,7 @@
   "operations": [],
   "files": [
     "use-forget-on-leave.ts",
+    "use-mobile.ts",
     "LICENSE"
   ],
   "dependsOn": [],
