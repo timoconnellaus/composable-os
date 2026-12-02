@@ -472,7 +472,10 @@ currency picked as "AUD · Australian Dollar" rather than three letters typed (A
 
 ### U28. Every object says what it is, and that decides its screens
 
-**Rule:** every object a pack declares has a role: sold, work, library, set-up or log. The role
+**Rule:** every object a pack declares has a role: sold, scheduled, work, library, set-up or log
+(scheduled added 2026-12-02: a class, an appointment, a shift or an event on its day, which gets a
+week calendar and a roll). A thing a person holds (a membership, a pass) lives on the person, with
+a queue for the ones in trouble. The role
 decides the screens the object gets, and it never falls back to the generic table, record page and
 form unless it is a set-up item.
 
@@ -498,7 +501,7 @@ Settings sit across every slice.
 **Why:** one sidebar holding every place grew to 14 items and still hid most of the work in tabs.
 A slice keeps each menu short and keeps related work together.
 
-**Check:** a slice's menu has five items or fewer. Its home answers "how is it going, and what needs
+**Check:** what one person sees of a slice's menu is five items or fewer (per role, amended 2026-12-02), and anything over says where it went. Its home answers "how is it going, and what needs
 doing". A product with one slice shows no links. A pack's screen names its slice.
 
 **Example:** the Shop slice with Home, Orders, Catalogue, Stock and Shop settings, and "6 orders to
@@ -557,8 +560,10 @@ A button labelled "Book class" in a component breaks it.
 
 ### U33. A screen is designed as a mockup before it is built
 
-**Rule:** every screen, new or rebuilt, is drawn as a mockup and agreed with the owner before it
-is built. The build matches the mockup. The mockup chooses the patterns, and a generic screen
+**Rule:** every pattern (U35) is drawn as a mockup, with one worked screen using it, and agreed
+with the owner before it is built (amended 2026-12-02). A screen that applies an agreed pattern
+goes straight to build and the owner's `kim review`; a screen that fits no pattern gets its own
+mockup. The build matches the mockup. The mockup chooses the patterns, and a generic screen
 appears only where it chose one.
 
 **Why:** the first gym's admin reached staging with screens whose design was whatever the generic
@@ -576,7 +581,7 @@ built screen in a `kim review`.
 
 ### U34. A screen is cut for its job
 
-**Rule:** every screen passes seven tests:
+**Rule:** every screen passes nine tests:
 1. It shows things as people know them: pictures, names, prices, and dates and states in words,
    never ids or raw field values.
 2. It answers the job's question (what's waiting, what's on, what sold) before any list.
@@ -585,6 +590,10 @@ built screen in a `kim review`.
 5. Its density suits the job: roomy for a front-desk tablet, compact for a back-office list.
 6. Its empty state is written for this screen and offers the first step.
 7. It reads well on a phone wherever staff use it on one.
+8. One thing on the screen is clearly first, and colour marks only what needs attention: normal
+   states are plain text. (Added 2026-12-02.)
+9. Nothing on the screen is about how the system works: no time zones, ids, versions,
+   "Extension", "Automations", "(edited)", or a setting that wants a URL. (Added 2026-12-02.)
 
 **Why:** generic components used by default make the product look like enterprise software. The
 aim is a well-tailored suit. The bar is Linear for the look and restraint, Stripe and Shopify for
@@ -597,3 +606,38 @@ picture, the buyer, what to pack and "Mark sent". The same work as a table of ID
 Carrier, Tracking, Created and Updated breaks tests 1, 2, 3 and 4.
 
 **Source:** ADR 1081; the owner's interview of 2026-12-02.
+
+### U35. A screen is built from a named pattern
+
+**Rule:** a screen is one of a short list of named patterns, or a new pattern the owner agreed:
+- **queue:** work waiting, oldest or most urgent first, a count, the action on the row, a sheet
+  for detail;
+- **catalogue:** things sold, as pictures with price and state;
+- **library:** things kept and picked from, searchable, grouped, with a line each;
+- **calendar with its roll:** scheduled things by week, and who is coming with check-in;
+- **sell editor:** making a sold thing, with a live preview of what the customer sees;
+- **record page:** one thing, with a header of who or what and its state;
+- **set-up page:** a slice's settings, written as sentences (U36).
+
+**Why:** "patterns are chosen" needs something to choose from. The second review counted five
+different list rows already; restraint comes from a few patterns used everywhere.
+
+**Check:** the PR names the pattern. A screen that uses none says so, and the owner agreed it.
+
+**Source:** ADR 1081, amended 2026-12-02.
+
+### U36. A setting reads as a sentence with its unit
+
+**Rule:** a set-up page states each setting as a sentence with its value and unit ("Members can
+cancel free up to [1 hour] before"), grouped by what it governs, with rare ones under "More".
+Dates and countries are picked, never typed (U27).
+
+**Why:** settings pages showed seven stacked boxes in minutes, a two-letter country code and a date
+typed as YYYY-MM-DD, under good help text.
+
+**Check:** no setting shows a bare number of minutes or a typed code; each sits in a sentence.
+
+**Example:** "Booking opens [7 days] before a class." A box labelled "Booking opens (minutes
+before)" holding 10080 breaks it.
+
+**Source:** ADR 1081, amended 2026-12-02.
