@@ -765,6 +765,12 @@ async function sumOwed(db: Db, subscriptionId: string, bounds: OwedBounds): Prom
     .reduce((sum, o) => sum + Math.max(0, Number(o.paid) - Number(o.refunded)), 0);
 }
 
+/** A subscription as a notice names it: "Jess Tran's Unlimited monthly", never its id. */
+export function coolOffWhose(holderName: string | null, planTitle: string): string {
+  const name = holderName?.trim();
+  return name ? `${name}'s ${planTitle}` : `A member's ${planTitle}`;
+}
+
 type StuckKind =
   | "refused"
   | "unknown"
@@ -817,13 +823,20 @@ async function tellAdmins(
     ],
   };
   const [title, tail] = what[kind];
+  // Whose it is, by name (U14): the subscription's holder, never its id.
+  const holder = await db
+    .selectFrom("core_subscription as s")
+    .innerJoin("core_person as p", "p.id", "s.holder_person_id")
+    .select("p.display_name")
+    .where("s.id", "=", row.id)
+    .executeTakeFirst();
   const plan = await notifyStatements(
     db,
     {
       to: [{ role: "admin" }],
       type: "system.message",
       title,
-      body: `Subscription ${row.id} (${row.plan_title}) was asked to end in its cooling-off period, ${tail}`,
+      body: `${coolOffWhose(holder?.display_name ?? null, row.plan_title)} was asked to end in its cooling-off period, ${tail}`,
       link: { kind: "record", object: "subscription", id: row.id },
       dedupeKey: `subscription.cool_off:${kind}:${row.id}`,
       source: { actor: "system" },

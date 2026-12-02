@@ -1403,11 +1403,11 @@ function Assign({
                     size="xs"
                     variant="secondary"
                     onClick={() => {
-                      setPerson({ id: p.id, name: p.name ?? p.email ?? p.id });
+                      setPerson({ id: p.id, name: p.name ?? p.email ?? "A person" });
                       setClassType("");
                     }}
                   >
-                    {p.name ?? p.email ?? p.id}
+                    {p.name ?? p.email ?? "A person"}
                   </Button>
                 </li>
               ))}
@@ -1431,7 +1431,7 @@ function Assign({
               <SelectContent>
                 {(classTypes.data?.items ?? []).map((c) => (
                   <SelectItem key={c.id} value={c.id}>
-                    {String(c.values.name ?? c.id)}
+                    {String(c.values.name ?? "A class type")}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -1496,7 +1496,7 @@ export function ProgramList({
         {(list.data?.items ?? []).map((p) => (
           <li key={p.id} className="flex items-center gap-2">
             <Button variant="link" onClick={() => onOpen(p.id)}>
-              {String(p.values.title ?? p.id)}
+              {String(p.values.title ?? "A program")}
             </Button>
             <span className="text-xs text-muted-foreground">
               {p.values.publishedVersion ? `version ${p.values.publishedVersion}` : "not published"}

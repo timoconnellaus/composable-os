@@ -96,6 +96,8 @@ export interface ExtensionFieldOptions {
   countryField?: string;
   /** A name kept as it was then: shown only in place of this field's value once it is gone. */
   snapshotOf?: string;
+  /** A slug field: the path its address follows on the site, `/blog/` (ADR 0442, amended). */
+  path?: string;
   /** Formula source (shown in the UI tooltip) and its result type. */
   expression?: string;
   resultType?: string;

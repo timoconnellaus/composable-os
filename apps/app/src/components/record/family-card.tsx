@@ -25,7 +25,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { RecordPicker } from "#/components/record-picker";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
-import { RecordLink } from "./timeline.tsx";
+import { linkName, RecordLink } from "./timeline.tsx";
 
 type Link = CoreOutput<"person.link.list">["items"][number];
 
@@ -89,7 +89,7 @@ export function FamilyCard({
       <UsersIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       <span className="flex min-w-0 flex-1 items-center gap-2 truncate">
         <RecordLink object="person" id={shown.id}>
-          {shown.name ?? shown.id}
+          {linkName({ object: "person", title: shown.name })}
         </RecordLink>
         <Badge variant="secondary">{label}</Badge>
       </span>

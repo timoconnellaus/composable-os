@@ -93,7 +93,9 @@ function SubscriptionPage() {
       <div className="grid gap-4">
         <Card>
           <CardHeader>
-            <CardTitle>Subscription {s.id}</CardTitle>
+            <CardTitle>
+              {s.holderName ? `${s.holderName}'s subscription` : "Subscription"}
+            </CardTitle>
           </CardHeader>
           <CardContent>
             <dl className="grid gap-2 text-sm">
@@ -101,10 +103,10 @@ function SubscriptionPage() {
                 {`${formatMoney(s.amount, s.currency)} every ${s.interval}${s.taxed ? ", tax included" : ""}`}
               </Detail>
               <Detail label="Payer">
-                <PersonLink id={s.payerPersonId ?? null} fallback={s.email ?? ""} />
+                <PersonLink id={s.payerPersonId ?? null} name={s.payerName ?? s.email ?? null} />
               </Detail>
               <Detail label="Holder">
-                <PersonLink id={s.holderPersonId} fallback="" />
+                <PersonLink id={s.holderPersonId} name={s.holderName ?? null} />
               </Detail>
               {s.trialEnd && <Detail label="Trial ends">{formatDateTime(s.trialEnd)}</Detail>}
               <Detail label="Period">
@@ -185,11 +187,12 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function PersonLink({ id, fallback }: { id: string | null; fallback: string }) {
-  if (!id) return <>{fallback}</>;
+/** A person by name, linked to their page; never their id (U14, R5). */
+function PersonLink({ id, name }: { id: string | null; name: string | null }) {
+  if (!id) return <>{name ?? "None"}</>;
   return (
     <Link to="/people/$id" params={{ id }} className="hover:underline">
-      {fallback || id}
+      {name ?? "A person no longer here"}
     </Link>
   );
 }
@@ -228,12 +231,8 @@ function PeriodOrders({ subscriptionId }: { subscriptionId: string }) {
               {orders.data.items.map((o) => (
                 <TableRow key={o.id}>
                   <TableCell>
-                    <Link
-                      to="/orders/$id"
-                      params={{ id: o.id }}
-                      className="font-mono text-xs hover:underline"
-                    >
-                      {o.id}
+                    <Link to="/orders/$id" params={{ id: o.id }} className="hover:underline">
+                      {o.title ?? "Order"}
                     </Link>
                   </TableCell>
                   <TableCell>
@@ -592,7 +591,8 @@ function ChangePlanDialog({
       setError(errorMessage(err));
     }
   }
-  const options = (plans.data?.items ?? []).filter((p) => p.id !== s.planId);
+  // A plan is offered by its name; one without a name has nothing to be picked by (U14).
+  const options = (plans.data?.items ?? []).filter((p) => p.id !== s.planId && p.title);
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onDone()}>
       <DialogContent>
@@ -614,7 +614,7 @@ function ChangePlanDialog({
               <SelectContent>
                 {options.map((p) => (
                   <SelectItem key={p.id} value={p.id}>
-                    {p.title ?? p.id}
+                    {p.title}
                   </SelectItem>
                 ))}
               </SelectContent>

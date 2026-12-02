@@ -93,11 +93,9 @@ export default defineExtension({
       place: { key: "team", order: 140 },
       fields: {
         title: { type: "text", label: "Title", required: true },
-        slug: {
-          type: "slug",
-          label: "Address",
-          description: "How a link names the procedure. Made from the title.",
-        },
+        // How a link names the procedure: the host makes it from the title, and staff never see
+        // it (U14).
+        slug: { type: "slug", label: "Web name", internal: true },
         summary: {
           type: "text",
           label: "Summary",
@@ -209,8 +207,9 @@ export default defineExtension({
         title: { type: "text", label: "Title", required: true },
         slug: {
           type: "slug",
-          label: "Address",
-          description: "Where the page is read: /help/<address>. Made from the title.",
+          label: "Web address",
+          path: "/help/",
+          description: "Where the page is read on the site. Made from the title.",
         },
         summary: {
           type: "text",
@@ -277,7 +276,8 @@ export default defineExtension({
       description: "A group of help pages, as the help centre's menu shows them.",
       fields: {
         name: { type: "text", label: "Name", required: true },
-        slug: { type: "slug", label: "Address" },
+        // How the site names the topic: the host makes it from the name, and staff never see it.
+        slug: { type: "slug", label: "Web name", internal: true },
         order: { type: "number", label: "Order", step: 1 },
         icon: { type: "select", label: "Icon", options: HELP_ICONS },
       },

@@ -101,6 +101,10 @@ extension code is never acceptable (ADR 0405).
   `<input>` or `Input` of type date, time or datetime-local), and the same check refuses the
   device's clock (`getHours()`, `viewerTimeZone()`), a day sliced off `toISOString()` and a zone
   said to the reader ("Times are in …", "(UTC)").
+  It also refuses an id, slug or code shown as words in screen code (`{order.id}`, `title ?? id`,
+  an id in a title, label or toast) and link words such as "View order" where the record's name
+  belongs: show its name, adding it to the operation's output when the screen lacks it
+  (`scripts/check-shown-ids.mjs`; U14, U34.1, R5).
 - Vendored code (see `UPSTREAMS.md`) is edited deliberately. Note local changes in `UPSTREAMS.md`.
 
 ## The site

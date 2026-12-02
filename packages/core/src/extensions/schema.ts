@@ -1361,6 +1361,8 @@ function registryField(field: FieldState, object: string): FieldDefinition {
     ...(def.refersTo ? { refersTo: [...def.refersTo] } : {}),
     ...(def.countryField ? { countryField: def.countryField } : {}),
     ...(def.snapshotOf ? { snapshotOf: def.snapshotOf } : {}),
+    ...(field.type === "slug" && def.path ? { path: def.path } : {}),
+
     ...(field.type === "formula"
       ? { expression: def.expression ?? "", resultType: def.resultType ?? "text" }
       : {}),

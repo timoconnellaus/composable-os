@@ -85,7 +85,7 @@ function OrderPage() {
 
   if (order.isPending) {
     return (
-      <PageLayout title={`Order ${id}`} width="lg" back={{ to: "/orders", label: "Orders" }}>
+      <PageLayout title="Order" width="lg" back={{ to: "/orders", label: "Orders" }}>
         <div className="grid gap-3" aria-busy="true">
           <Skeleton className="h-32" />
           <Skeleton className="h-48" />
@@ -95,7 +95,7 @@ function OrderPage() {
   }
   if (order.isError) {
     return (
-      <PageLayout title={`Order ${id}`} width="lg" back={{ to: "/orders", label: "Orders" }}>
+      <PageLayout title="Order" width="lg" back={{ to: "/orders", label: "Orders" }}>
         <ErrorState
           title="Could not load this order"
           error={order.error}
@@ -113,7 +113,7 @@ function OrderPage() {
 
   return (
     <PageLayout
-      title={`Order ${o.id}`}
+      title={o.title ?? "Order"}
       titleAddon={<OrderStateBadge state={o.state} testId="order-state" />}
       width="lg"
       back={{ to: "/orders", label: "Orders" }}
@@ -157,7 +157,7 @@ function OrderPage() {
                     params={{ id: o.personId }}
                     className="font-medium hover:underline"
                   >
-                    Open person
+                    {o.buyerName ?? "A person no longer here"}
                   </Link>
                 ) : (
                   "No one yet"
@@ -294,7 +294,7 @@ function OrderActions({
       <AlertDialog open={cancelOpen} onOpenChange={setCancelOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Cancel order {order.id}?</AlertDialogTitle>
+            <AlertDialogTitle>Cancel {order.title ?? "this order"}?</AlertDialogTitle>
             <AlertDialogDescription>
               {order.state === "part_paid"
                 ? "Its places go back. What was paid is not refunded by this: refund it as a separate step."

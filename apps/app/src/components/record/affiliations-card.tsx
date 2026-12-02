@@ -21,7 +21,7 @@ import { BriefcaseIcon, Building2Icon, EllipsisIcon, PlusIcon, UserIcon } from "
 import { formatDate } from "#/lib/format";
 import { errorMessage } from "#/lib/query";
 import type { AffiliationItem, RecordObject } from "./adapters.ts";
-import { RecordLink } from "./timeline.tsx";
+import { linkName, RecordLink } from "./timeline.tsx";
 
 export interface AffiliationsCardProps {
   /** Whose affiliations: a person's organisations or an organisation's people. */
@@ -68,7 +68,7 @@ function Row({
       <div className="grid min-w-0 flex-1">
         <span className="flex items-center gap-2 truncate font-medium">
           <RecordLink object={other.object} id={other.id}>
-            {other.name ?? other.id}
+            {linkName({ object: other.object, title: other.name })}
           </RecordLink>
           {affiliation.primary && <Badge variant="secondary">Primary</Badge>}
         </span>

@@ -126,3 +126,15 @@ describe("a country, and a region or postcode of it (ADR 0023, amended 2026-12-0
     ]);
   });
 });
+
+describe("a slug's path (ADR 0442, amended 2026-12-02)", () => {
+  it("is where the slug's page is on the site, on a slug field only", () => {
+    expect(issues({ slug: { type: "slug", label: "Web address", path: "/blog/" } })).toEqual([]);
+    expect(issues({ bare: { type: "slug", label: "Web address", path: "blog" } })).toEqual([
+      "objects.visit.fields.bare.path: A path such as /blog/: lowercase words, each ending in /",
+    ]);
+    expect(issues({ name: { type: "text", label: "Name", path: "/blog/" } })).toEqual([
+      "objects.visit.fields.name.path: Only a slug field has a path: where its address is on the site",
+    ]);
+  });
+});

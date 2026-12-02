@@ -27,7 +27,8 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
-import { formatDueDay } from "../lib/format.ts";
+import { formatDateTime, formatDueDay } from "../lib/format.ts";
+
 import { guestOrder, guestPay } from "../lib/guest-api.ts";
 import {
   formatMoney,
@@ -189,7 +190,7 @@ function OrderView({
             {ORDER_STATE_LABELS[order.state]}
           </Badge>
         </CardTitle>
-        <CardDescription className="break-all font-mono text-xs">{order.id}</CardDescription>
+        <CardDescription>Placed {formatDateTime(order.createdAt)}</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-5">
         <Table aria-label="What you ordered">

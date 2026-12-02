@@ -19,7 +19,7 @@ export function useUsers(): UserSummary[] {
   const query = useOp("user.list", ALL_USERS_INPUT, { staleTime: 60_000 });
   const users: UserSummary[] = (query.data?.items ?? []).map((u) => ({
     id: u.id,
-    name: u.name ?? u.email ?? u.id,
+    name: u.name ?? u.email ?? "A staff member",
     email: u.email ?? "",
     role: u.role,
   }));

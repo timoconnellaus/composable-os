@@ -436,7 +436,7 @@ function AuditRow({
         <code className="font-mono text-xs font-medium">{entry.operation}</code>
         <Badge variant={entry.outcome === "ok" ? "outline" : "destructive"}>{entry.outcome}</Badge>
         <span className="text-muted-foreground">
-          {entry.userName ?? entry.userId ?? "unknown"}
+          {entry.userName ?? (entry.userId ? "A former staff member" : "Unknown")}
           {entry.actor !== "human" ? ` via ${entry.actor}` : ""}
         </span>
         {changed.length > 0 && (

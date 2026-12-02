@@ -506,7 +506,10 @@ extension declares it; it never implements it. Each behaviour the platform has i
 - **Content the public reads** (a post, an event page; stage 28, ADRs 0440 to 0443): prose is a
   **`richText`** field (`{ type: "richText" }`, the platform's one schema, `RICH_TEXT_SCHEMA`:
   never HTML, never a `longText` of markup); its address is a **`slug`** field, unique among live
-  records and made from the title when left empty. Declare `publishable: { content, slug, date? }`
+  records and made from the title when left empty. Give the slug field the `path` its page is at on
+  the site (`{ type: "slug", label: "Web address", path: "/blog/" }`): staff see it as that
+  address, never a bare slug; a slug with no page of its own is `internal: true`. Declare `publishable: { content, slug, date? }`
+
   (the slug is not content; `date`, a content date field, is filled when it goes live), a picture
   is an **`image`** field (`{ media, alt, focal? }`, a media library item the host checks), and
   `public: { read: [...] }` listing the slug. The public then reads only the published version,

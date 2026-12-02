@@ -193,7 +193,7 @@ function AcceptancesPage() {
                       search={{ tab: "agreements" }}
                       className="font-medium hover:underline"
                     >
-                      {a.personName ?? a.personId}
+                      {a.personName ?? "A person"}
                     </Link>
                   ) : (
                     <span>No longer on file</span>

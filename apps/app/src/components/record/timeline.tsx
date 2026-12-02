@@ -161,6 +161,18 @@ const LINK_ROUTE: Record<string, string> = {
   organisation: "/organisations",
 };
 
+/**
+ * A linked record's name: its title, else the kind it is ("A person"), never its id (U14, R5).
+ */
+export function linkName(link: { object: string; title?: string | null }): string {
+  const title = link.title?.trim();
+  if (title) return title;
+  if (link.object === "person") return "A person";
+  if (link.object === "organisation") return "An organisation";
+  if (link.object === "task") return "A task";
+  return "A record";
+}
+
 /** A link to a person's or an organisation's record page. */
 export function RecordLink({
   object,
@@ -331,7 +343,7 @@ export function TimelineEntry({
           {links.map((link, i) => (
             <span key={`${link.object}:${link.id}`}>
               <RecordLink object={link.object} id={link.id}>
-                {link.title ?? link.id}
+                {linkName(link)}
               </RecordLink>
               {i < links.length - 1 ? "," : ""}
             </span>

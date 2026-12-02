@@ -55,7 +55,7 @@ export function toDraft(org: Organisation): OrganisationDraft {
       country: a.country ?? "",
       primary: a.primary,
     })),
-    parent: org.parentId ? { id: org.parentId, name: org.parentName ?? org.parentId } : null,
+    parent: org.parentId ? { id: org.parentId, name: org.parentName ?? "An organisation" } : null,
     ownerId: org.ownerId,
     tags: [...org.tags],
     description: org.description ?? "",

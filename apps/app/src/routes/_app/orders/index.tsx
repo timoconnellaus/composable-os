@@ -107,14 +107,11 @@ function Loading() {
   );
 }
 
-function OrderLink({ id }: { id: string }) {
+/** An order by its name (the buyer and what was bought), never its id (U14, U34.1). */
+function OrderLink({ id, title }: { id: string; title: string | undefined }) {
   return (
-    <Link
-      to="/orders/$id"
-      params={{ id }}
-      className="font-mono text-xs font-medium hover:underline"
-    >
-      {id}
+    <Link to="/orders/$id" params={{ id }} className="font-medium hover:underline">
+      {title ?? "Order"}
     </Link>
   );
 }
@@ -165,7 +162,7 @@ function AllOrders({ state }: { state: OrderStateName | null }) {
             {items.map((order) => (
               <TableRow key={order.id} data-testid="order-row">
                 <TableCell>
-                  <OrderLink id={order.id} />
+                  <OrderLink id={order.id} title={order.title} />
                 </TableCell>
                 <TableCell>
                   <OrderStateBadge state={order.state} />
@@ -234,7 +231,7 @@ function OverdueOrders() {
           {overdue.data.items.map((order) => (
             <TableRow key={order.id} data-testid="order-row">
               <TableCell>
-                <OrderLink id={order.id} />
+                <OrderLink id={order.id} title={order.title} />
               </TableCell>
               <TableCell className="text-right tabular-nums">
                 {formatMoney(order.balance, order.currency)}
@@ -261,11 +258,11 @@ function PaidLate() {
   const [refunding, setRefunding] = useState<{ id: string; currency: string } | null>(null);
   const [honouring, setHonouring] = useState<string | null>(null);
 
-  async function onHonour(id: string) {
+  async function onHonour(id: string, title: string) {
     setHonouring(id);
     try {
       await honour.mutateAsync({ id });
-      toast.success(`Kept the late payment on ${id}`);
+      toast.success(`Kept the late payment on ${title}`);
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
@@ -303,7 +300,7 @@ function PaidLate() {
             {late.data.items.map((payment) => (
               <TableRow key={`${payment.provider}:${payment.eventId}`} data-testid="order-row">
                 <TableCell>
-                  <OrderLink id={payment.orderId} />
+                  <OrderLink id={payment.orderId} title={payment.orderTitle} />
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
                   {formatMoney(payment.amount, payment.currency)}
@@ -319,7 +316,7 @@ function PaidLate() {
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => void onHonour(payment.orderId)}
+                      onClick={() => void onHonour(payment.orderId, payment.orderTitle)}
                       disabled={honouring === payment.orderId}
                     >
                       Honour

@@ -50,6 +50,7 @@ import {
   StatusBadge,
 } from "#/components/inbox/labels";
 import { PageLayout } from "#/components/layout/page-layout";
+import { linkName } from "#/components/record/timeline";
 import { RecordPicker } from "#/components/record-picker";
 import { formatDateTime, formatRelative } from "#/lib/format";
 import { callOp, OperationCallError } from "#/lib/operations";
@@ -73,14 +74,14 @@ function ConversationPage() {
     () =>
       (users.data?.items ?? [])
         .filter((u) => u.packRole === null && (u.role === "admin" || u.role === "member"))
-        .map((u) => ({ id: u.id, name: u.name || u.email || u.id })),
+        .map((u) => ({ id: u.id, name: u.name || u.email || "A staff member" })),
     [users.data],
   );
   const readers: StaffOption[] = useMemo(
     () =>
       (users.data?.items ?? [])
         .filter((u) => u.packRole === null && u.id !== user.id)
-        .map((u) => ({ id: u.id, name: u.name || u.email || u.id })),
+        .map((u) => ({ id: u.id, name: u.name || u.email || "A staff member" })),
     [users.data, user.id],
   );
 
@@ -596,7 +597,7 @@ function PersonCard({
             className="font-medium hover:underline"
             data-testid="conversation-person"
           >
-            {conversation.person.name ?? "Open person"}
+            {linkName({ object: "person", title: conversation.person.name })}
           </Link>
         ) : (
           <>
@@ -748,7 +749,7 @@ function AboutCard({ conversation, works }: { conversation: Conversation; works:
       </CardHeader>
       <CardContent className="grid gap-2 text-sm">
         <a href={recordHref(about.object, about.id)} className="font-medium hover:underline">
-          {about.title ?? `${about.object} ${about.id}`}
+          {linkName(about)}
         </a>
         {works && (
           <Button

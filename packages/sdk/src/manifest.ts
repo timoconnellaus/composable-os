@@ -203,6 +203,14 @@ export const fieldManifestSchema = z.object({
   // generic record pages, lists or forms (ADR 0023, amended 2026-11-30). Operations, MCP and a
   // pack's blocks still read it.
   internal: z.boolean().optional(),
+  // A slug field's place on the business's site (ADR 0442, amended 2026-12-02): the path its
+  // address follows, `/blog/`. The admin shows the slug as that address (`/blog/my-post`), never
+  // as a bare slug (U14). A slug with no page of its own is `internal` instead.
+  path: z
+    .string()
+    .max(60)
+    .regex(/^\/(?:[a-z0-9-]+\/)*$/, "A path such as /blog/: lowercase words, each ending in /")
+    .optional(),
   // Number fields' bounds (stage 41).
   min: z.number().finite().optional(),
   max: z.number().finite().optional(),
@@ -1988,6 +1996,9 @@ export function validateManifest(
           `${path}.internal`,
           "An internal field cannot be required: no form shows it to fill in",
         );
+      }
+      if (field.path !== undefined && field.type !== "slug") {
+        contract(`${path}.path`, "Only a slug field has a path: where its address is on the site");
       }
       checkDocumentField(path, name, field, fields, known, contract);
       if (["number", "currency", "percent"].includes(field.type)) {

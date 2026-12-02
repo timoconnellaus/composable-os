@@ -7,8 +7,8 @@ import {
   groupPreview,
   type PreviewEntry,
   readAgainSuggestion,
-  shortId,
   summariseDecision,
+  unnamedRecord,
 } from "../src/components/approvals/describe.ts";
 
 const update = (id: string, diff: PreviewEntry["diff"]): PreviewEntry => ({
@@ -90,10 +90,12 @@ describe("groupPreview", () => {
   });
 });
 
-describe("shortId", () => {
-  it("shortens real ids and names provisional ones", () => {
-    expect(shortId("per_01JBCDEFGHJKMNPQRSTVWXYZ12")).toBe("per_01JB…");
-    expect(shortId("per_pending_01JB")).toBe("new person");
+describe("unnamedRecord", () => {
+  it("names a record by its kind, never by its id (U14)", () => {
+    expect(unnamedRecord("per_01JBCDEFGHJKMNPQRSTVWXYZ12")).toBe("a person");
+    expect(unnamedRecord("per_pending_01JB")).toBe("new person");
+    expect(unnamedRecord("rec_01JBCDEFGHJKMNPQRSTVWXYZ12")).toBe("a record");
+    expect(unnamedRecord("rec_01JBCDEFGHJKMNPQRSTVWXYZ12", "deals.deal")).not.toContain("rec_");
   });
 });
 

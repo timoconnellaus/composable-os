@@ -22,6 +22,7 @@ import type { FormEvent } from "react";
 import { toast } from "sonner";
 import { ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
+import { linkName } from "#/components/record/timeline";
 import { formatDateTime } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
@@ -360,7 +361,8 @@ function LogCard() {
                 </div>
                 <span className="text-muted-foreground">
                   {formatDateTime(item.at)} · to {item.recipient} ({RULE[item.recipientRule]}) ·
-                  about {item.object} {item.recordId} · started by {item.trigger}
+                  about {linkName({ object: item.object, title: item.recordTitle })} · started by{" "}
+                  {item.trigger}
                   {item.triggeredBy ? ` (${item.triggeredBy.actor})` : ""}
                 </span>
                 {item.heldReason && (

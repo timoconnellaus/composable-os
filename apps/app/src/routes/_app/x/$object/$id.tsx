@@ -220,6 +220,11 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
               id={id}
               values={values}
               slugField={info.publishable.slug}
+              slugPath={
+                info.fields.find((f) => f.name === info.publishable?.slug)?.options?.path as
+                  | string
+                  | undefined
+              }
               hasPreview={info.publishable.public}
               acknowledged={info.publishable.acknowledged}
             />

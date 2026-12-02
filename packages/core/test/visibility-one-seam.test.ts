@@ -294,6 +294,12 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "orders/late.ts": [3, WHY.host],
   // ADR 0560: a record an order moves, read as the host (its values, a twin of it for its Person, who a buyer may point at, members' unpaid holds, unsettled guest holds, a Person in the Trash; ADR 0694: whether a payment taken another way moves one).
   "orders/moves.ts": [10, WHY.host],
+  // U14 (2026-12-02): an order's name for staff, its buyer's name and its lines' titles, for
+  // orders staff already read (order.get, order.list, order.overdue, order.paidLate).
+  "orders/names.ts": [2, WHY.part],
+  // U14 (2026-12-02): the routine message log (admins, audit:read) names each message's order by
+  // its buyer, from the order the logged row is about.
+  "operations/routine-mail.ts": [1, WHY.part],
   // ADR 0560: an owed refund's order, read by the minute cron to settle the row.
   "orders/refund-due.ts": [1, WHY.host],
   "outside/match.ts": [1, WHY.outside],
@@ -368,8 +374,8 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // payer checked by the host itself (a customer's own is the one they pay for, ADR 0487), their
   // paid orders and the refunds owed on them, and (in the end's batch and its follow-ups) the
   // bookings ahead the cooled-off membership paid for and the member's own waiting places, by the
-  // host.
-  "subscriptions/cooling-off.ts": [4, WHY.host],
+  // host. U14 (2026-12-02): an admins' notice names the subscription by its holder's name.
+  "subscriptions/cooling-off.ts": [5, WHY.host],
   // `hasBought` (ADR 0458, #221): whose address it is, before anyone has signed in (no caller).
   // `samePeople` (ADR 0692): the ids of the People sharing a folded address with one the host
   // already has, for its own one-per-Person checks; never answered to a caller.

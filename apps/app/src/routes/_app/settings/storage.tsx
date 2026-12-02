@@ -423,7 +423,7 @@ function EraseRequestsCard() {
                     params={{ id: item.personId }}
                     className="font-medium underline-offset-4 hover:underline"
                   >
-                    {item.personName ?? item.personId}
+                    {item.personName ?? "A person"}
                   </Link>
                   <span className="text-muted-foreground">
                     Asked {formatDate(item.requestedAt)} · due {formatDate(item.dueAt)}
@@ -436,7 +436,7 @@ function EraseRequestsCard() {
                     variant="outline"
                     size="sm"
                     onClick={() =>
-                      setDeclining({ id: item.id, name: item.personName ?? item.personId })
+                      setDeclining({ id: item.id, name: item.personName ?? "A person" })
                     }
                   >
                     Decline

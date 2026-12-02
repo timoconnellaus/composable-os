@@ -218,6 +218,13 @@ export type FieldSpec =
        * on a new record, the host makes one from the title. Name it as `publishable.slug`.
        */
       type: "slug";
+      /**
+       * Where the record's page is on the business's site: the path its address follows, such
+       * as `/blog/` (ADR 0442, amended 2026-12-02). Staff see the slug as that address
+       * (`/blog/my-post`), labelled "Web address", never a bare slug. A slug with no page of its
+       * own (a category the site only filters by) is `internal`: the host still makes it.
+       */
+      path?: string;
     })
   | (Omit<FieldBase, "default" | "defaultSetting" | "track"> & {
       /**

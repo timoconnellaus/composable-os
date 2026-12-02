@@ -317,6 +317,22 @@ describe("the subscription record, moved only by verified events", () => {
     );
     expect(own).toMatchObject({ state: "trialing", planTitle: "Every course" });
     expect(own).not.toHaveProperty("payerPersonId");
+    expect(own).not.toHaveProperty("holderName");
+    // Staff read the holder and the payer by name, never by id (U14, R5).
+    const person = await db.query
+      .selectFrom("core_person")
+      .select("display_name")
+      .where("id", "=", buyer.principal.personId)
+      .executeTakeFirstOrThrow();
+    const seen = await run<{ holderName?: string | null; payerName?: string | null }>(
+      "subscription.get",
+      { id },
+      staff(),
+    );
+    expect(seen).toMatchObject({
+      holderName: person.display_name,
+      payerName: person.display_name,
+    });
     const other = await createBuyer(admin, "other");
     expect((await refusal(run("subscription.get", { id }, as(other)))).code).toBe("not_found");
     const listed = await run<{ items: { id: string }[] }>("subscription.list", {}, as(other));

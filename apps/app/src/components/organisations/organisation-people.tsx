@@ -20,7 +20,7 @@ function dates(a: OrganisationAffiliation): string {
 }
 
 function PersonRow({ affiliation: a }: { affiliation: OrganisationAffiliation }) {
-  const name = a.personName ?? a.personId;
+  const name = a.personName ?? "A person";
   return (
     <li className="flex items-center gap-3 py-2">
       <Avatar className="size-8">
