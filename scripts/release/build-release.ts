@@ -62,19 +62,9 @@ import {
   type WorkerBuild,
 } from "./manifest-lib.ts";
 import { mergeReleaseParts } from "./merge.ts";
+import { MODULE_TYPES, moduleImportProblems } from "./module-imports.ts";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-
-const MODULE_TYPES: Record<string, ManifestModule["type"]> = {
-  ".js": "esm",
-  ".mjs": "esm",
-  ".txt": "text",
-  ".svg": "text",
-  ".html": "text",
-  ".sql": "text",
-  ".wasm": "wasm",
-  ".bin": "data",
-};
 
 function walk(dir: string): string[] {
   const out: string[] = [];
@@ -103,6 +93,10 @@ async function collectModules(outDir: string) {
     modules.find((m) => m.name === "index.js") ??
     modules.find((m) => m.type === "esm" && !m.name.includes("/"));
   if (!main) throw new Error(`no entry module in ${outDir}`);
+  // Every relative import must name a module this Worker uploads, as Cloudflare resolves it.
+  const problems = await moduleImportProblems(modules);
+  if (problems.length)
+    throw new Error(`unresolved module imports in ${outDir}:\n- ${problems.join("\n- ")}`);
   return { mainModule: main.name, modules };
 }
 

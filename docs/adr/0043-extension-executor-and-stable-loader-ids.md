@@ -196,3 +196,13 @@ source goes straight into the worker (no more `/code/<uuid>` directories). Its l
 > zod's locales (about 305 KiB shipped) were not removed: a pnpm patch dropping the namespace broke
 > Starlight, which imports `locales` from `astro/zod`. Removing them from the runner alone would
 > need its own build of zod for the runner's bundle.
+>
+> **Amended 2026-12-02 (0.1.0-beta.22's upgrade failure).** With `find_additional_modules` on,
+> wrangler keeps a Text module's import as written too, not only sucrase's: `index.js` shipped
+> `"../generated/checker.txt"`, `"../generated/sdk-bundle.txt"` and `"./shipped.txt"`, which
+> resolve to no uploaded module from `index.js`, and Cloudflare refused the version (10021,
+> "Invalid module specifier"). The release carried the modules and the uploader sent them as text;
+> the specifiers were wrong. The three Text modules are now imported once, in
+> `src/generated-text.ts` at `src/`'s top, where each specifier is the module's name. The release
+> build (`scripts/release/module-imports.ts`) and the bundle budget now fail when any relative
+> import in a Worker's modules names no module of its upload, or one of another type.
