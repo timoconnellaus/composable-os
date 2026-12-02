@@ -50,9 +50,11 @@ which components a screen chooses.
 
 Agreed with the owner the same day, after a clean-room second review:
 
-- **Mockups per pattern, not per screen.** One mockup per pattern, plus one worked screen using
-  it, is agreed with the owner. A screen that applies an agreed pattern goes straight to build and
-  his `kim review`. A screen that fits no pattern gets its own mockup.
+- **Patterns are built, not mocked up.** Each pattern is built as real components with one worked
+  screen using it, on the demo gym, and the owner agrees it in a `kim review` of the running
+  screen. Screens that apply an agreed pattern go straight to build and his `kim review`. (He
+  first chose a mockup per pattern, then the same day chose to skip mockups and go straight to
+  components.)
 - **A short named list of patterns** (U35): the queue, the catalogue, the library, the calendar
   with its roll, and the sell editor, plus the record page and the set-up page. Adding a pattern
   is a decision the owner agrees.

@@ -560,10 +560,11 @@ A button labelled "Book class" in a component breaks it.
 
 ### U33. A screen is designed as a mockup before it is built
 
-**Rule:** every pattern (U35) is drawn as a mockup, with one worked screen using it, and agreed
-with the owner before it is built (amended 2026-12-02). A screen that applies an agreed pattern
-goes straight to build and the owner's `kim review`; a screen that fits no pattern gets its own
-mockup. The build matches the mockup. The mockup chooses the patterns, and a generic screen
+**Rule:** every pattern (U35) is built as real components with one worked screen using it, on
+the demo gym, and the owner agrees it in a `kim review` of the running screen before other
+screens use it (amended twice on 2026-12-02: first mockups per pattern, then the owner chose to
+skip mockups and review built components). A screen that applies an agreed pattern goes straight
+to build and his `kim review`. The build matches the mockup. The mockup chooses the patterns, and a generic screen
 appears only where it chose one.
 
 **Why:** the first gym's admin reached staging with screens whose design was whatever the generic

@@ -235,8 +235,9 @@ ADR 1080 is the record. In short:
   and a roll. Classes and appointments are `scheduled`, not `work`. Held memberships and passes
   live on the person, with a queue on Today for the ones in trouble.
 - The menu cap is five items per role, with overflow saying where it goes.
-- Mockups per pattern (U35) plus one worked screen each, agreed with the owner; screens applying
-  an agreed pattern go straight to build and `kim review`.
+- No mockups: each pattern (U35) is built as components with one worked screen and agreed in the
+  owner's `kim review` of the running screen; screens applying an agreed pattern go straight to
+  build and `kim review`.
 - Two more tailoring tests (U34.8, U34.9), and settings as sentences (U36).
 - "Remove" is a verdict: Bookings, Tickets, Passes, Memberships, Students, Who has what, Recent
   activity and their record pages are deleted, not redesigned.
@@ -837,7 +838,7 @@ batch (#609 and #616), so this takes the next.
 | # | Step | Session's port | Where |
 | --- | --- | --- | --- |
 | 1 | The foundations: roles, slices and the frame, Today and search, the parts, the queue and library, words and the lint | 5173 | sdk, core, ui, `blocks/ui-*`, app, products, scripts, every pack's manifest |
-| 2 | The coach's hour (Today, the class list and its roll, booking someone in) plus Shop "orders to send" proving the queue; the pattern mockups first | 5174 | Bookings, app, Shop (queue only) |
+| 2 | The coach's hour (Today, the class list and its roll, booking someone in) plus Shop "orders to send" proving the queue; built as components and reviewed running | 5176 | Bookings, app, Shop (queue only) |
 | 3 | The rest of Gym, then the rest of the Shop | 5175 | Bookings, Programs, Equipment, Shop |
 | 4 | Events | 5176 | Ticketing |
 | 5 | Online | 5177 | Courses |
