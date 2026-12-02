@@ -76,21 +76,27 @@ function Row({
   const struck = held?.state === "held" || held?.state === "sending";
   return (
     <li
-      className="flex min-h-14 items-center gap-3 border-t px-4 py-2 first:border-t-0"
+      className="flex min-h-14 items-center gap-3 border-t px-2 py-2 first:border-t-0"
       data-queue-row={record.id}
     >
-      <div className={cn("grid min-w-0 flex-1 gap-0.5", struck && "text-muted-foreground")}>
-        {/* The row's name opens it where the person is (U30): its sheet, expanded when the
-            object has no sheet action, never the page. */}
-        <Button
-          variant="link"
-          className="h-auto justify-start p-0 text-left text-sm font-normal whitespace-normal text-foreground"
-          onClick={() => onOpen(!spec?.sheet)}
-        >
-          <span className={cn("break-words", struck && "line-through")}>{record.title}</span>
-        </Button>
-        {detail && <span className="text-xs text-muted-foreground">{detail}</span>}
-      </div>
+      {/* The whole row opens it where the person is (U30): its sheet, expanded on its details
+          when there is no sheet action for it, never the page. It reads as a row, not a link:
+          only an arrow ("Open Shop →", "Open … page →") leaves the page. */}
+      <Button
+        variant="ghost"
+        className={cn(
+          "h-auto min-h-11 min-w-0 flex-1 justify-start px-2 py-1 text-left font-normal whitespace-normal",
+          struck && "text-muted-foreground",
+        )}
+        onClick={() => onOpen(!sheet)}
+      >
+        <span className="grid min-w-0 gap-0.5">
+          <span className={cn("text-sm break-words", struck && "line-through")}>
+            {record.title}
+          </span>
+          {detail && <span className="text-xs text-muted-foreground">{detail}</span>}
+        </span>
+      </Button>
       {action ? (
         <QueueRowAction
           info={info}

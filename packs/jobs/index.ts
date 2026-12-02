@@ -477,7 +477,7 @@ export default defineExtension({
       titleField: "title",
       // What its records are about in time: its list's calendar (ADR 1051).
       calendar: { date: "starts", end: "ends" },
-      titleDefault: { from: ["job"], suffix: "visit" },
+      titleDefault: { from: ["job"], suffix: " visit" },
       description:
         "One booked time at a job's site, with its crew. Moving it moves everyone on it; it is " +
         "marked on the way, on site and done by the crew, or cancelled by the office.",
@@ -569,7 +569,7 @@ export default defineExtension({
       plural: "Crew places",
       icon: "user-check",
       titleField: "title",
-      titleDefault: { from: ["visit"], suffix: "crew" },
+      titleDefault: { from: ["visit"], suffix: " crew" },
       description:
         "One person's place on a visit: a shift at the visit's time, on the roster and in their " +
         "calendar. Cancelled with its visit, or when the person is taken off it.",

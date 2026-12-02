@@ -264,6 +264,8 @@ export default defineExtension({
           tool: "triage",
           with: { action: "fixed" },
           label: "Fixed",
+          // Once it is acknowledged: a fault just reported is acknowledged in place, nothing more.
+          when: { state: "acknowledged" },
           fields: ["closedWhy"],
           input: { closedWhy: "why" },
           final: true,
@@ -273,7 +275,7 @@ export default defineExtension({
       plural: "Faults",
       icon: "triangle-alert",
       titleField: "title",
-      titleDefault: { from: ["item"], suffix: "fault" },
+      titleDefault: { from: ["item"], suffix: " fault" },
       description:
         "A report that something is wrong with an item: what is wrong and how bad. Reported by " +
         "staff, then acknowledged and closed as fixed, not a fault or a duplicate by a manager.",
