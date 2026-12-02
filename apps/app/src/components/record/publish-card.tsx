@@ -86,7 +86,7 @@ export function PublishCard({
           {STATE_LABEL[state] ?? state}
         </Badge>
       </CardHeader>
-      <CardContent className="grid gap-4 text-sm">
+      <CardContent className="grid grid-cols-[minmax(0,1fr)] gap-4 text-sm">
         <p className="text-muted-foreground">
           {live !== null
             ? `Readers see version ${live}${values.publishedAt ? `, published ${formatDateTime(String(values.publishedAt))}` : ""}. Edits wait for the next publish.`
@@ -139,7 +139,7 @@ export function PublishCard({
           ) : null}
         </div>
         <form
-          className="grid gap-1.5"
+          className="grid grid-cols-[minmax(0,1fr)] gap-1.5"
           onSubmit={(event) => {
             event.preventDefault();
             void run("Scheduled", () =>

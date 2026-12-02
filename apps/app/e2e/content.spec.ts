@@ -7,6 +7,7 @@
 import {
   type APIRequestContext,
   expect,
+  type Page,
   request as playwrightRequest,
   test,
 } from "@playwright/test";
@@ -21,6 +22,25 @@ async function op<T>(request: APIRequestContext, name: string, input: unknown): 
   const body = (await response.json()) as { data?: T; error?: unknown };
   expect(response.status(), `${name}: ${JSON.stringify(body).slice(0, 300)}`).toBe(200);
   return body.data as T;
+}
+
+/** The publishing panel's right edge is inside the window and the side column, and nothing in it
+ * is wider than the panel. */
+async function expectPanelFits(page: Page) {
+  const fit = await page.getByTestId("record-side").evaluate((side) => {
+    const panel = side.querySelector('[data-testid="publish-card"]') as HTMLElement;
+    const box = panel.getBoundingClientRect();
+    return {
+      right: box.right,
+      side: side.getBoundingClientRect().right,
+      window: document.documentElement.clientWidth,
+      wider: [...panel.querySelectorAll("*")]
+        .filter((e) => e.getBoundingClientRect().right > box.right + 0.5)
+        .map((e) => e.textContent?.slice(0, 40) ?? e.tagName),
+    };
+  });
+  expect(fit.right, JSON.stringify(fit)).toBeLessThanOrEqual(Math.min(fit.window, fit.side));
+  expect(fit.wider, JSON.stringify(fit)).toEqual([]);
 }
 
 test("staff write, schedule and publish a post, and the public reads it", async ({
@@ -83,8 +103,13 @@ test("staff write, schedule and publish a post, and the public reads it", async 
   expect(body).toContain("Bar opens at six");
   expect(body).not.toMatch(/<|script|alert/);
 
-  // Schedule it an hour ahead: scheduled, and still nothing for the public.
+  // The publishing panel sits whole beside the details at 1280 wide with the sidebar open (it once
+  // ran off the window's edge): checked as a draft and again with a version listed.
   const card = page.getByTestId("publish-card");
+  await expect(card).toBeVisible();
+  await expectPanelFits(page);
+
+  // Schedule it an hour ahead: scheduled, and still nothing for the public.
   await expect(card.getByTestId("publish-state")).toHaveText("Draft");
   await card.getByRole("button", { name: "Schedule" }).click();
   await expect(card.getByTestId("publish-state")).toHaveText("Scheduled");
@@ -94,6 +119,7 @@ test("staff write, schedule and publish a post, and the public reads it", async 
   await card.getByRole("button", { name: "Publish now" }).click();
   await expect(card.getByTestId("publish-state")).toHaveText("Published");
   await expect(card.getByTestId("versions")).toContainText("Version 1 (live)");
+  await expectPanelFits(page);
   const published = await read();
   expect(published.status).toBe(200);
   expect(published.body).toMatchObject({

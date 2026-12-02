@@ -204,8 +204,11 @@ export function RecordLayout({
         <aside
           ref={sideRef}
           aria-label="Record details"
+          // One column no wider than the panel (minmax(0,1fr), not the implicit auto track): a card
+          // whose content wants more room (a date box beside its button, a row of version actions)
+          // wraps or shrinks inside it, rather than widening the column past the window's edge.
           className={cn(
-            "min-w-0 gap-4 px-4 pt-4 sm:px-6 lg:grid lg:min-h-0 lg:content-start lg:overflow-y-auto lg:overscroll-contain lg:border-l lg:pb-6 lg:pl-4",
+            "min-w-0 grid-cols-[minmax(0,1fr)] gap-4 px-4 pt-4 sm:px-6 lg:grid lg:min-h-0 lg:content-start lg:overflow-y-auto lg:overscroll-contain lg:border-l lg:pb-6 lg:pl-4",
             overview ? "order-first grid lg:order-none" : "hidden lg:grid",
           )}
           data-testid="record-side"
