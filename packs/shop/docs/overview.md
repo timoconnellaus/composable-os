@@ -19,7 +19,9 @@ It requires no other pack.
 ## Concepts
 
 - **Item** (`shop.item`): a thing in the shop (a club hoodie), with its description, up to three
-  pictures, a category, where it is sold and the names of its options (size, colour). Published as
+  pictures, a category, where it is sold, the names of its options (size, colour) and its web
+  address (staff see `/shop/<slug>`). Published as
+
   versions: only a published item is public.
 - **Variant** (`shop.variant`): one version of an item that is bought and counted (the large black
   hoodie), with its option values, SKU, barcode, price, most per order, weight, reorder level and

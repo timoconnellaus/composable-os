@@ -19,8 +19,8 @@ It requires no other pack.
 
 ## Concepts
 
-- **Form** (`forms.form`): questions in the platform's question schema, with a title, an address
-  (its slug), thank-you words, who may answer (anyone, signed-in customers, a personal link, or
+- **Form** (`forms.form`): questions in the platform's question schema, with a title, a web
+  address (its slug, which staff see as `/f/<slug>`), thank-you words, who may answer (anyone, signed-in customers, a personal link, or
   staff only), whether it is anonymous, and when it is open. Published as versions: people answer
   the version last published.
 - **Kind**: enquiry, sign-up, survey, feedback or staff. A staff form (an incident report) is

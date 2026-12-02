@@ -119,7 +119,8 @@ export default defineExtension({
       place: { key: "shop", order: 10 },
       fields: {
         name: { type: "text", label: "Name", required: true },
-        slug: { type: "slug", label: "Address" },
+        slug: { type: "slug", label: "Web address", path: "/shop/" },
+
         description: { type: "richText", label: "Description" },
         image: { type: "image", label: "Picture" },
         image2: { type: "image", label: "Second picture" },

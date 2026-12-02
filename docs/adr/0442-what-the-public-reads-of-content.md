@@ -130,3 +130,12 @@ with the same one not-found and the same cache. See
 with the one not-found. One may declare a `customer`, its author, beside `public`: then it has no slug
 and `public.read` never lists the author. `customerVia` is still refused. When a slug is
 declared, `public.read` still lists it. See [ADR 0810](0810-publishable-with-an-author.md).
+
+## Amendment, 2026-12-02 (staff never see a bare slug: U14, U34.1)
+A slug field may declare `path`, where its record's page is on the business's site (`/blog/`,
+`/help/`, `/shop/`, a form's `/f/`). The admin shows the slug as that web address
+(`/blog/my-post`), labelled "Web address", and asks for it after the path; it is never a field
+called "Address" holding `my-post`. A slug with no page of its own (a category or topic the site
+filters by, a course the client app opens its own way, a procedure) is `internal`: the host
+still makes it from the title and the public still reads it, and staff never see it. Only a slug
+field takes `path`.

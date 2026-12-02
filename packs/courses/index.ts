@@ -94,7 +94,10 @@ export default defineExtension({
       place: { key: "courses" },
       fields: {
         name: { type: "text", label: "Name", required: true },
-        slug: { type: "slug", label: "Slug" },
+        // How the site names it (the client app's own page decides the path): the host makes
+        // it from the title, and staff never see it (U14).
+        slug: { type: "slug", label: "Web name", internal: true },
+
         order: { type: "number", label: "Order", min: 0, max: 1000, step: 1 },
         summary: { type: "text", label: "Short description" },
         picture: { type: "image", label: "Picture" },
@@ -113,7 +116,10 @@ export default defineExtension({
       place: { key: "courses", order: 15 },
       fields: {
         title: { type: "text", label: "Title", required: true },
-        slug: { type: "slug", label: "Slug" },
+        // How the site names it (the client app's own page decides the path): the host makes
+        // it from the title, and staff never see it (U14).
+        slug: { type: "slug", label: "Web name", internal: true },
+
         theme: { type: "relation", label: "Theme", to: "courses.theme" },
         level: {
           type: "number",
@@ -206,7 +212,10 @@ export default defineExtension({
       place: { key: "courses", order: 16 },
       fields: {
         title: { type: "text", label: "Title", required: true },
-        slug: { type: "slug", label: "Slug" },
+        // How the site names it (the client app's own page decides the path): the host makes
+        // it from the title, and staff never see it (U14).
+        slug: { type: "slug", label: "Web name", internal: true },
+
         summary: { type: "text", label: "Summary" },
         description: { type: "richText", label: "Description" },
         cover: { type: "image", label: "Cover" },
