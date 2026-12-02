@@ -186,4 +186,10 @@ jobs:
       - name: Publish (trusted publishing, with provenance)
         run: |
           tag=latest; if [[ "${{ needs.build.outputs.prerelease }}" == "true" ]]; then tag=beta; fi
-          for t in ./npm-out/*.tgz; do npm publish "$t" --provenance --access public --tag "$tag"; done
+          # A version already on npm (a new pack's first version, published by hand before its
+          # trusted publisher could be added) is skipped, not published over.
+          for t in ./npm-out/*.tgz; do
+            id=$(tar -xOzf "$t" package/package.json | node -p "const p=JSON.parse(require('fs').readFileSync(0));p.name+'@'+p.version")
+            if npm view "$id" version > /dev/null 2>&1; then echo "Already on npm, skipped: $id"; continue; fi
+            npm publish "$t" --provenance --access public --tag "$tag"
+          done
