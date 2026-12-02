@@ -1,0 +1,12 @@
+{
+  "part": "ui/empty-state",
+  "name": "EmptyState",
+  "source": "packages/ui/src/components/empty-state.tsx",
+  "approval": {
+    "fingerprint": "cb4f02bdaa432f4d",
+    "by": "owner",
+    "at": "2026-12-02T04:55:39.942Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/empty-state (EmptyState), as it looks now at cb4f02bdaa432f4d. (the workbench's approve button)"
+  }
+}

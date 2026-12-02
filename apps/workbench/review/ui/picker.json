@@ -1,0 +1,43 @@
+{
+  "part": "ui/picker",
+  "threads": [
+    {
+      "id": "ui/picker#1",
+      "part": "ui/picker",
+      "scenario": null,
+      "width": null,
+      "look": null,
+      "target": null,
+      "state": "fixed",
+      "createdAt": "2026-12-02T04:50:48.930Z",
+      "updatedAt": "2026-12-02T06:37:08.357Z",
+      "messages": [
+        {
+          "by": "owner",
+          "at": "2026-12-02T04:50:48.930Z",
+          "text": "I feel like this could be nicer. e.g. wrapping on a small screen looks a bit messy. What's the best practices on this sort of thing? Is there a component we can copy that does it well?"
+        },
+        {
+          "by": "agent",
+          "at": "2026-12-02T04:52:17.249Z",
+          "text": "Picker puts the chosen options as chips above a search box, with the matches as more chips below. Both rows wrap, so on a phone it turns into a jumble of pills of different widths.\n\nWhat works well elsewhere (GitHub's label menu, Linear's label and assignee picker, Notion's multi-select):\n- The closed field is one line: the chosen options as compact chips, then \"+3\" when they don't fit. It never wraps into a block.\n- Tapping it opens a list, not a cloud of chips: a search box at the top, one option per row with a check mark, and chosen options pinned at the top. Rows are full width and 44px tall, so long labels wrap or truncate cleanly.\n- On a phone the list opens as a bottom sheet with a Done button. On desktop it's a popover.\n- Removing an option happens in the list (untick), or with a small x on a chip in the field.\n\nWhat to copy: shadcn's combobox recipe (Popover + Command). We already have both, so it's a composition, not a new library. React Aria's TagGroup is the reference for the chips' keyboard behaviour.\n\nMy proposal: rebuild Picker that way: one-line field, list with search and checks, sheet on phone. Keep its props so the screens that use it don't change, and draw it in the existing scenarios plus a phone-sheet scenario. Go ahead?"
+        },
+        {
+          "by": "owner",
+          "at": "2026-12-02T04:55:05.428Z",
+          "text": "yes"
+        },
+        {
+          "by": "agent",
+          "at": "2026-12-02T04:55:33.683Z",
+          "text": "On it. I'll rebuild it as agreed and mark this fixed when it's in the workbench."
+        },
+        {
+          "by": "agent",
+          "at": "2026-12-02T06:37:08.354Z",
+          "text": "Rebuilt as agreed. Closed, it's one line: chips that fit (measured) then +N, each chip with an x. Open, it's a searchable list with ticks. Options chosen when it opened stay pinned at the top, so rows don't jump. Rows are 44px on touch. Nothing is cut silently: up to 100 rows, then 'N more, keep typing'. On a phone it opens as a bottom sheet with Done. It now works in a Field (id, disabled, invalid), and its words are props. With 7 or fewer short options it's still toggle buttons. Its one screen (the programs exercise bank) is updated, and so are the blocks' copies. Four things for you:\n1. Toggle buttons only when every label is 24 characters or less; past that it switches to the list. Keep that cut-off?\n2. In the exercise bank the closed field now says 'Pick from the bank'.\n3. A chip's text stops at about 192px, even on a wide screen.\n4. The list draws at most 100 rows rather than scrolling through thousands."
+        }
+      ]
+    }
+  ]
+}

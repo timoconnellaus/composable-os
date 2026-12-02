@@ -1,0 +1,12 @@
+{
+  "part": "ui/toggle",
+  "name": "Toggle",
+  "source": "packages/ui/src/components/toggle.tsx",
+  "approval": {
+    "fingerprint": "459b0a2044612703",
+    "by": "owner",
+    "at": "2026-12-02T04:53:29.704Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/toggle (Toggle), as it looks now at 459b0a2044612703. (the workbench's approve button)"
+  }
+}

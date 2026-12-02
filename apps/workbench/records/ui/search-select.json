@@ -1,0 +1,12 @@
+{
+  "part": "ui/search-select",
+  "name": "SearchSelect",
+  "source": "packages/ui/src/components/search-select.tsx",
+  "approval": {
+    "fingerprint": "b6b8cacba08e3110",
+    "by": "owner",
+    "at": "2026-12-02T04:52:22.969Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/search-select (SearchSelect), as it looks now at b6b8cacba08e3110. (the workbench's approve button)"
+  }
+}

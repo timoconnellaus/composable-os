@@ -1,0 +1,12 @@
+{
+  "part": "ui/switch",
+  "name": "Switch",
+  "source": "packages/ui/src/components/switch.tsx",
+  "approval": {
+    "fingerprint": "b9e5d7078ce6cde4",
+    "by": "owner",
+    "at": "2026-12-02T04:53:23.511Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/switch (Switch), as it looks now at b9e5d7078ce6cde4. (the workbench's approve button)"
+  }
+}

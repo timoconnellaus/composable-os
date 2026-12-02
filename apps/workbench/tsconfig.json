@@ -1,0 +1,10 @@
+{
+  "extends": "@composable-os/config/tsconfig.react.json",
+  "compilerOptions": {
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "types": ["vite/client", "node"],
+    "paths": { "#/*": ["../app/src/*"] }
+  },
+  "include": ["src", "scenarios/ui", "scenarios/app", "server", "vite.config.ts"]
+}

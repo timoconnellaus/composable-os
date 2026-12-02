@@ -1,0 +1,13 @@
+/* The app's look (apps/app/src/styles.css): packages/ui's tokens, light and dark. */
+@import "@composable-os/ui/globals.css";
+
+@source "../../../app/src";
+@source "../../../../blocks";
+@source "../../scenarios";
+
+html,
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+}

@@ -1,0 +1,12 @@
+{
+  "part": "ui/sidebar",
+  "name": "Sidebar",
+  "source": "packages/ui/src/components/sidebar.tsx",
+  "approval": {
+    "fingerprint": "37d88cfa4abe9e3b",
+    "by": "owner",
+    "at": "2026-12-02T04:56:02.753Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/sidebar (Sidebar), as it looks now at 37d88cfa4abe9e3b. (the workbench's approve button)"
+  }
+}

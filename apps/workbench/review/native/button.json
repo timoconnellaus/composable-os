@@ -1,0 +1,28 @@
+{
+  "part": "native/button",
+  "threads": [
+    {
+      "id": "native/button#1",
+      "part": "native/button",
+      "scenario": null,
+      "width": null,
+      "look": null,
+      "target": null,
+      "state": "fixed",
+      "createdAt": "2026-12-02T04:57:13.615Z",
+      "updatedAt": "2026-12-02T04:58:17.385Z",
+      "messages": [
+        {
+          "by": "owner",
+          "at": "2026-12-02T04:57:13.615Z",
+          "text": "in dark I can't see text on the second button in each"
+        },
+        {
+          "by": "agent",
+          "at": "2026-12-02T04:58:17.384Z",
+          "text": "Fixed in the native theme, so it fixes every part: the colours that aren't the brand's (surface, muted, border, danger, success and the rest) now come in a dark set too, chosen when the brand's background is dark. The quiet button sits on a dark grey on a dark brand, so its light text reads. List, Row, Field and Sheet get the same fix."
+        }
+      ]
+    }
+  ]
+}

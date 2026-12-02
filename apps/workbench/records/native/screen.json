@@ -1,0 +1,12 @@
+{
+  "part": "native/screen",
+  "name": "Screen",
+  "source": "blocks/native-base/screen.tsx",
+  "approval": {
+    "fingerprint": "f50cae125406f64c",
+    "by": "owner",
+    "at": "2026-12-02T04:58:16.944Z",
+    "commit": "1158230a3",
+    "words": "Approved: native/screen (Screen), as it looks now at f50cae125406f64c. (the workbench's approve button)"
+  }
+}

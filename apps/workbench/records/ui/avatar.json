@@ -1,0 +1,12 @@
+{
+  "part": "ui/avatar",
+  "name": "Avatar",
+  "source": "packages/ui/src/components/avatar.tsx",
+  "approval": {
+    "fingerprint": "dcc33c66e757d7bd",
+    "by": "owner",
+    "at": "2026-12-02T04:53:51.129Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/avatar (Avatar), as it looks now at dcc33c66e757d7bd. (the workbench's approve button)"
+  }
+}

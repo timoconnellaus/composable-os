@@ -1,0 +1,12 @@
+{
+  "part": "ui/alert-dialog",
+  "name": "AlertDialog",
+  "source": "packages/ui/src/components/alert-dialog.tsx",
+  "approval": {
+    "fingerprint": "093fa27635249458",
+    "by": "owner",
+    "at": "2026-12-02T04:56:16.158Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/alert-dialog (AlertDialog), as it looks now at 093fa27635249458. (the workbench's approve button)"
+  }
+}

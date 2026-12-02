@@ -1,0 +1,51 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/apps/workbench/bin/workbench.mjs\"; [ -f \"$f\" ] && exec node \"$f\" hook post-tool-use; echo {}",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/apps/workbench/bin/workbench.mjs\"; [ -f \"$f\" ] && exec node \"$f\" hook user-prompt-submit; echo {}",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/apps/workbench/bin/workbench.mjs\"; [ -f \"$f\" ] && exec node \"$f\" hook session-end; echo {}",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/apps/workbench/bin/workbench.mjs\"; [ -f \"$f\" ] && exec node \"$f\" hook stop; echo {}",
+            "timeout": 3700,
+            "asyncRewake": true,
+            "rewakeMessage": "From the workbench:",
+            "rewakeSummary": "Workbench: new comments"
+          }
+        ]
+      }
+    ]
+  }
+}

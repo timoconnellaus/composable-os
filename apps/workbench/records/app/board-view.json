@@ -1,0 +1,12 @@
+{
+  "part": "app/board-view",
+  "name": "BoardView",
+  "source": "apps/app/src/components/views/board-view.tsx",
+  "approval": {
+    "fingerprint": "61ea3f8ff3eece52",
+    "by": "owner",
+    "at": "2026-12-02T04:46:05.065Z",
+    "commit": "1158230a3",
+    "words": "Approved: app/board-view (BoardView), as it looks now at 61ea3f8ff3eece52. (the workbench's approve button)"
+  }
+}

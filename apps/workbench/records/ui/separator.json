@@ -1,0 +1,12 @@
+{
+  "part": "ui/separator",
+  "name": "Separator",
+  "source": "packages/ui/src/components/separator.tsx",
+  "approval": {
+    "fingerprint": "9ed904cbf9d32134",
+    "by": "owner",
+    "at": "2026-12-02T04:55:49.691Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/separator (Separator), as it looks now at 9ed904cbf9d32134. (the workbench's approve button)"
+  }
+}

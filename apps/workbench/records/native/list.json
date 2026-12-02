@@ -1,0 +1,12 @@
+{
+  "part": "native/list",
+  "name": "List",
+  "source": "blocks/native-base/list.tsx",
+  "approval": {
+    "fingerprint": "20070a1663a4b3aa",
+    "by": "owner",
+    "at": "2026-12-02T04:58:49.369Z",
+    "commit": "1158230a3",
+    "words": "Approved: native/list (List), as it looks now at 20070a1663a4b3aa. (the workbench's approve button)"
+  }
+}

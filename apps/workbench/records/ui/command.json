@@ -1,0 +1,12 @@
+{
+  "part": "ui/command",
+  "name": "Command",
+  "source": "packages/ui/src/components/command.tsx",
+  "approval": {
+    "fingerprint": "e36ebd0d24edcf33",
+    "by": "owner",
+    "at": "2026-12-02T04:56:02.423Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/command (Command), as it looks now at e36ebd0d24edcf33. (the workbench's approve button)"
+  }
+}

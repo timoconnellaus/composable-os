@@ -1,0 +1,12 @@
+{
+  "part": "ui/empty",
+  "name": "Empty",
+  "source": "packages/ui/src/components/empty.tsx",
+  "approval": {
+    "fingerprint": "5b5554ef1c9af6c1",
+    "by": "owner",
+    "at": "2026-12-02T04:55:39.675Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/empty (Empty), as it looks now at 5b5554ef1c9af6c1. (the workbench's approve button)"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "part": "ui/button",
+  "name": "Button",
+  "source": "packages/ui/src/components/button.tsx",
+  "approval": {
+    "fingerprint": "0b20d5c9d9967137",
+    "by": "owner",
+    "at": "2026-12-02T04:54:40.452Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/button (Button), as it looks now at 0b20d5c9d9967137. (the workbench's approve button)"
+  }
+}

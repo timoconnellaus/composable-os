@@ -1,0 +1,12 @@
+{
+  "part": "ui/radio-group",
+  "name": "RadioGroup",
+  "source": "packages/ui/src/components/radio-group.tsx",
+  "approval": {
+    "fingerprint": "590f53fb833b7a0e",
+    "by": "owner",
+    "at": "2026-12-02T04:52:16.982Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/radio-group (RadioGroup), as it looks now at 590f53fb833b7a0e. (the workbench's approve button)"
+  }
+}

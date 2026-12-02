@@ -1,0 +1,12 @@
+{
+  "part": "ui/sonner",
+  "name": "Toaster (sonner)",
+  "source": "packages/ui/src/components/sonner.tsx",
+  "approval": {
+    "fingerprint": "42b38d545b19e50e",
+    "by": "owner",
+    "at": "2026-12-02T04:47:30.534Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/sonner (Toaster (sonner)), as it looks now at 42b38d545b19e50e. (the workbench's approve button)"
+  }
+}

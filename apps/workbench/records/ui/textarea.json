@@ -1,0 +1,12 @@
+{
+  "part": "ui/textarea",
+  "name": "Textarea",
+  "source": "packages/ui/src/components/textarea.tsx",
+  "approval": {
+    "fingerprint": "23bee9a9a8c98bdf",
+    "by": "owner",
+    "at": "2026-12-02T04:53:29.308Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/textarea (Textarea), as it looks now at 23bee9a9a8c98bdf. (the workbench's approve button)"
+  }
+}

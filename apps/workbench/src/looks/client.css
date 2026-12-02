@@ -1,0 +1,14 @@
+/* The client template's look (templates/client/apps/web/src/styles.css): a new client app, before
+   it is branded. */
+@import "../../../../templates/client/apps/web/src/styles.css";
+
+@source "../../../../packages/ui/src";
+@source "../../../../blocks";
+@source "../../scenarios";
+
+html,
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--foreground);
+}

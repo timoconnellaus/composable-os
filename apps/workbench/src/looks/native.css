@@ -1,0 +1,9 @@
+/* Native parts are drawn by react-native-web on a phone's screen; nothing of the web's look. */
+html,
+body {
+  margin: 0;
+}
+#root input,
+#root textarea {
+  min-width: 0;
+}

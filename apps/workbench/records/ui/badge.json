@@ -1,0 +1,12 @@
+{
+  "part": "ui/badge",
+  "name": "Badge",
+  "source": "packages/ui/src/components/badge.tsx",
+  "approval": {
+    "fingerprint": "162a76f0da7d8c6e",
+    "by": "owner",
+    "at": "2026-12-02T04:47:25.130Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/badge (Badge), as it looks now at 162a76f0da7d8c6e. (the workbench's approve button)"
+  }
+}
