@@ -27,6 +27,7 @@ import {
   type RoutineDeliveryMessage,
 } from "@composable-os/core";
 import { isCallbackHostname, isCallbackRequest } from "@composable-os/db/callbacks";
+import { isDraftScope } from "@composable-os/db/client-draft";
 import {
   consumeByClient,
   consumeDeadLetters,
@@ -229,6 +230,9 @@ function dispatchOne(
   if (pathname === NATIVE_STAFF_SIGN_IN_PATH) {
     return handleNativeStaffSignIn(request, env as unknown as ApiEnv);
   }
+  // The builder's preview (a draft scope, stage 87 step 2) serves the app's pages and nothing of
+  // MCP or OAuth: TanStack Start alone, as the desk's pages are.
+  if (isDraftScope(env)) return parts.start(request);
   return parts.app.fetch(request, env as never, ctx);
 }
 

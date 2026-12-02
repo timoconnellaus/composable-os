@@ -85,9 +85,12 @@ function landing(to: string | null): string {
   return to;
 }
 
-/** The staff address's origin: the only page that may frame the preview. */
-function framer(env: PreviewEnv): string | null {
-  for (const value of [env.BETTER_AUTH_URL, env.APP_ORIGIN]) {
+/**
+ * The one page that may frame the preview: the Build page the ticket was made for (signed into
+ * it), else the client's staff address.
+ */
+function framer(env: PreviewEnv, ticket?: PreviewTicket | null): string | null {
+  for (const value of [ticket?.f, env.BETTER_AUTH_URL, env.APP_ORIGIN]) {
     try {
       if (value) return new URL(value).origin;
     } catch {}
@@ -95,10 +98,14 @@ function framer(env: PreviewEnv): string | null {
   return null;
 }
 
-/** `response` framed only by the client's staff address. */
-function framedByBuild(response: Response, env: PreviewEnv): Response {
+/** `response` framed only by the client's Build page. */
+function framedByBuild(
+  response: Response,
+  env: PreviewEnv,
+  ticket?: PreviewTicket | null,
+): Response {
   const out = new Response(response.body, response);
-  const origin = framer(env);
+  const origin = framer(env, ticket);
   if (!out.headers.has("content-security-policy")) {
     out.headers.set("content-security-policy", `frame-ancestors ${origin ?? "'none'"}`);
   }
@@ -137,6 +144,7 @@ export async function previewFetch(
         },
       }),
       env,
+      good,
     );
   }
   const ticket = await previewTicketOf(request, env);
@@ -149,9 +157,10 @@ export async function previewFetch(
         200,
       ),
       env,
+      ticket,
     );
   }
-  return framedByBuild(await serve(), env);
+  return framedByBuild(await serve(), env, ticket);
 }
 
 function refused(): Response {

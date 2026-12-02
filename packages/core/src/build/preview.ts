@@ -32,6 +32,8 @@ export interface PreviewTicket {
   u: string;
   /** When it lapses, epoch milliseconds. */
   e: number;
+  /** The origin of the Build page it was made for: the one page that may frame the preview. */
+  f?: string;
 }
 
 const encoder = new TextEncoder();
@@ -69,7 +71,14 @@ export function previewTicketKey(secret: string): Promise<CryptoKey> {
 /** A ticket for `viewer`, signing in as `subject`, for `client`, good for 15 minutes from `now`. */
 export async function signPreviewTicket(
   key: CryptoKey,
-  input: { client: string; viewer: PreviewViewer; subject: string; now: number },
+  input: {
+    client: string;
+    viewer: PreviewViewer;
+    subject: string;
+    now: number;
+    /** The Build page's origin, which alone may frame the preview. */
+    framer?: string;
+  },
 ): Promise<{ ticket: string; expiresAt: string }> {
   const payload: PreviewTicket = {
     v: 1,
@@ -77,6 +86,7 @@ export async function signPreviewTicket(
     w: input.viewer,
     u: input.subject,
     e: input.now + PREVIEW_TICKET_TTL_MS,
+    ...(input.framer ? { f: input.framer } : {}),
   };
   const body = base64url(encoder.encode(JSON.stringify(payload)));
   const signature = await crypto.subtle.sign("HMAC", key, encoder.encode(body));
@@ -99,7 +109,8 @@ export function readPreviewTicket(ticket: unknown): PreviewTicket | null {
       !(PREVIEW_VIEWERS as readonly unknown[]).includes(value.w) ||
       typeof value.u !== "string" ||
       !value.u ||
-      typeof value.e !== "number"
+      typeof value.e !== "number" ||
+      (value.f !== undefined && typeof value.f !== "string")
     ) {
       return null;
     }

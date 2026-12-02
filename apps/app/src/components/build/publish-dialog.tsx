@@ -32,7 +32,12 @@ function liveDataLine(draft: BuildDraft): string {
       : "Nothing in your live data changes but what is listed",
     settings ? `${settings} ${settings === 1 ? "setting is" : "settings are"} set` : null,
   ].filter(Boolean);
-  return `${parts.join("; ")}. Data people wrote stays as it is.`;
+  const samples = draft.draft?.copy?.samples ?? 0;
+  // Made-up rows exist only in the preview (stage 87 step 2, Part D).
+  const staying = samples
+    ? ` The ${samples} made-up ${samples === 1 ? "row stays" : "rows stay"} in the preview.`
+    : "";
+  return `${parts.join("; ")}. Data people wrote stays as it is.${staying}`;
 }
 
 export function PublishDialog({

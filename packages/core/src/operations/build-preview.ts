@@ -179,4 +179,36 @@ export const buildSample = defineOperation({
   },
 });
 
-export const buildPreviewOperations = [buildRefresh, buildPreview, buildSample] as const;
+export const buildWouldHaveSent = defineOperation({
+  name: "build.wouldHaveSent",
+  description:
+    "What the draft's preview would have sent (admins): every email, text or other gatekeeper " +
+    "call made on the preview copy was refused, and each is listed here in plain words, newest " +
+    "first. Nothing is sent from a draft.",
+  input: z.object({}),
+  output: z.object({ items: z.array(z.object({ at: z.string(), words: z.string() })) }),
+  permission: "extensions:manage",
+  risk: "read",
+  mcp: { expose: false },
+  async handler(_input, ctx) {
+    const preview = ctx.buildPreview;
+    const draft = await loadDraft(ctx.db);
+    if (!preview || draft?.copy_state !== "filled") return { items: [] };
+    try {
+      const { results } = await preview
+        .database()
+        .prepare("SELECT at, words FROM core_build_would_send ORDER BY at DESC LIMIT 50")
+        .all<{ at: string; words: string }>();
+      return { items: results };
+    } catch {
+      return { items: [] };
+    }
+  },
+});
+
+export const buildPreviewOperations = [
+  buildRefresh,
+  buildPreview,
+  buildSample,
+  buildWouldHaveSent,
+] as const;

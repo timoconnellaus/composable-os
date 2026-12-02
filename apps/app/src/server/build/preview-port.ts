@@ -19,6 +19,7 @@ import { runInClientEnv } from "../request-env.ts";
 
 /** What the port reads of the client's environment beside the operations' own. */
 interface PreviewPortEnv extends OperationsEnv {
+  BETTER_AUTH_URL?: string;
   BETTER_AUTH_SECRET?: string;
   COS_CLIENT_ID?: string;
   COS_PREVIEW_ORIGIN?: string;
@@ -93,7 +94,19 @@ export function buildPreviewFor(env: object, appOrigin?: string): BuildPreview |
         viewer,
         subject,
         now: Date.now(),
+        // The Build page that asked: the one page that may frame the preview.
+        ...(framerOf(own, appOrigin) ? { framer: framerOf(own, appOrigin) as string } : {}),
       });
     },
   };
+}
+
+/** The staff page's origin: the request's, else the client's staff address. */
+function framerOf(env: { BETTER_AUTH_URL?: string }, appOrigin?: string): string | null {
+  for (const value of [appOrigin, env.BETTER_AUTH_URL]) {
+    try {
+      if (value) return new URL(value).origin;
+    } catch {}
+  }
+  return null;
 }

@@ -925,8 +925,18 @@ app's frame, reached from a Build link the frame draws for `extensions:manage`.
   failing on live stops there: what applied is a version, the rest stays in the draft with the
   reason. Going back drafts the reverses of every later change, newest first. Erase redacts the
   build tables (`build/erase.ts`).
-- **Not yet** (later steps): the preview copy and draft scope, extensions through the builder, the
-  checks sandbox, starting a product, pointing, the monthly limit.
+- **The preview copy and draft scope** (step 2,
+  [ADR 1091](adr/1091-the-draft-scope-and-the-preview-copy.md)): a second database per draft (a
+  second `ClientDb`, `draft:<id>`, filled from a snapshot taken inside live's object; `DRAFT_DB` on
+  a single client), reached by the operations as `ctx.buildPreview`
+  (`apps/app/src/server/build/preview-port.ts`). `build.change` applies each change to it; Undo,
+  `build.refresh` and Publish fill it again and replay the draft and its sample rows
+  (`build.sample`); Publish and Discard throw it away. `build.preview` answers a ticket for the
+  preview hostname, where the app runs in the client's draft scope (every store the draft's own,
+  every gatekeeper refused and recorded). Build shows it in a frame (`BuildPreview`, with
+  `PreviewBridge` inside the frame for outlines and renewed tickets).
+- **Not yet** (later steps): extensions through the builder, the checks sandbox, starting a
+  product, pointing, the monthly limit.
 
 ### 7. Identity
 

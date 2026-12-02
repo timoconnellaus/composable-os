@@ -66,6 +66,18 @@ const draftSchema = z.object({
       goingBackTo: z.number().nullable(),
       publishing: z.boolean(),
       checks: checksSchema.nullable(),
+      /**
+       * The preview copy (stage 87 step 2): when it was filled, and the ids of what the draft made
+       * on it, which the preview outlines as new. Null until the preview is first opened.
+       */
+      copy: z
+        .object({
+          filledAt: z.string().nullable(),
+          made: z.array(z.string()),
+          /** Made-up rows on the copy only (`build.sample`): never published. */
+          samples: z.number(),
+        })
+        .nullable(),
     })
     .nullable(),
   changes: z.array(changeSchema),
@@ -109,6 +121,14 @@ async function draftAnswer(ctx: HandlerContext) {
       goingBackTo: draft.going_back_to,
       publishing,
       checks,
+      copy:
+        draft.copy_state === "filled"
+          ? {
+              filledAt: draft.copy_filled_at,
+              made: [...new Set(copyIdsOf(draft).values())],
+              samples: samplesOf(draft).length,
+            }
+          : null,
     },
     changes: await changeViews(ctx.db, rows),
     canPublish:
@@ -731,7 +751,9 @@ export const buildGoBack = defineOperation({
     const current = await loadDraft(ctx.db);
     if (current) {
       if (lockedBy(current, ctx.now)) throw new ConflictError("The draft is being published.");
-      if (!input.discard) {
+      // A draft with no change in it (the preview opened its copy) is empty: it is replaced.
+      const waiting = (await loadDraftChanges(ctx.db, current.id)).length;
+      if (waiting && !input.discard) {
         throw new ConflictError("Discard the draft first: going back needs an empty draft.", {
           rule: "draft_not_empty",
         });

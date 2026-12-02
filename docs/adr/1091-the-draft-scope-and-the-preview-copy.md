@@ -156,7 +156,19 @@ Cloudflare's own numbers; the proof Worker can add them as it did for ADR 0614.
 - On a single-client deployment there is no client scope (ADR 0617), so module-level values are one
   for live and the draft in an isolate; those that key on a stamp read again when they differ (the
   extension schema), and the rest are kept per database only on a host of many clients.
-- Step 2's part with the draft (applying each change to the copy as it is made, Undo restoring the
-  bookmark and replaying the rest, Refresh, Publish replaying on a fresh copy first, the Build
-  page's preview frame with its viewers and widths, and the phone's two tabs) is built on step 1's
-  draft once it is merged.
+- **The draft on the copy** (built with step 1's draft): `ctx.buildPreview` is the copy as the app
+  hands it to the operations (fill, discard, restore, run an operation in the draft scope, sign a
+  ticket). `build.change` applies each change to the copy, keeping the copy's id of each recorded
+  id (`core_build_draft.copy_ids`, migration 1737); Undo restores the bookmark (or fills a new copy)
+  and replays the rest; `build.refresh` fills a new copy and replays the draft and its sample rows
+  (`core_build_draft.samples`); Publish fills a fresh copy and replays the draft on it before it
+  touches live, and stops if a change no longer applies; Publish and Discard throw the copy away.
+  `build.preview` fills the copy if it has none and answers a ticket's address for a viewer;
+  `build.sample` makes made-up rows on the copy only, with a core object's own create operation or
+  `record.create`; `build.wouldHaveSent` lists what the draft's preview was refused. After a new
+  copy, records changes made have new ids there: the draft's id map follows them, and Publish maps
+  the recorded ids to live's as before.
+- **The Build page** shows the preview in a frame beside the chat (on a phone, Chat and Preview as
+  two tabs), as Owner, Staff or Customer, at desktop or phone width, with Refresh, the would-have-
+  sent list, and what the draft made outlined in the frame (ids sent by `postMessage` from Build to
+  `PreviewBridge`, which takes messages only from the window that framed it, at its origin).
