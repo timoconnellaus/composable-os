@@ -566,6 +566,15 @@ How stage 3b added authoring ([ADR 0041](adr/0041-extension-authoring-and-propos
   list and the operator through the app's own calls. The approval screen no longer has a proposal
   view, and the drawing above is how stage 3b worked. `extension.list` and `extension.check` stay
   on MCP.
+- **Extensions through the builder** (stage 87 step 3): the builder's tools add `extension.read`,
+  `write` and `check` and `build.extension`, which commits the working copy, checks the commit on
+  the preview copy and records an `extension` change (kind Record) that installs there; a failed
+  check is recorded as a failed change, so Publish stays disabled. A shipped id is refused on the
+  builder's surface, and eject is not the builder's. Publish applies the change with
+  `extension.apply` as the person publishing, origin surface `build`, which the gate never queues
+  (the call from the Assistant or MCP still is); its reverse reinstalls the earlier commit or
+  disables a new extension. A change that names an extension's objects is checked after it on the
+  copy, not by the dry run on live.
 - **Code Mode** ([ADR 0042](adr/0042-code-mode.md)): the MCP `code` tool (operation `code.run`)
   runs a client model's script in a throwaway Dynamic Worker as the connected user's `mcp` actor.
   - **Calls.** Each `ops.call` goes through the pipeline with that user's role, scopes and

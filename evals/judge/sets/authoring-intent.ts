@@ -1,8 +1,8 @@
 // The labelled set for `authoring.intent` (docs/jev.md placement 1, ADR 0231), written before its
 // first run. Each case is an automation as a model might write it for one of the 10 automations
-// eval prompts (evals/automations/prompts.ts, removed in stage 87 step 10; requests verbatim), its
-// state built by the product's own `intentState`, and the side of each question's threshold its
-// answer should fall: `above` means the fault is there.
+// eval prompts (evals/automations/prompts.ts, requests verbatim), its state built by the product's
+// own `intentState`, and the side of each question's threshold its answer should fall: `above`
+// means the fault is there.
 //
 // The real failures of the 5 November 2026 automations eval (DeepSeek V4.1 Flash, the 05:58 run,
 // reports/2026-11-05T05-58-05-487Z) are here with their requests verbatim, each with a correct

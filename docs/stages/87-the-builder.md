@@ -574,9 +574,7 @@ what else could:
 5. A field removed in a later change is hidden on publish, never dropped; going back reinstalls the
    earlier commit and keeps the data.
 6. A check that fails puts its issues in the chat, and Publish stays disabled until it passes.
-7. `cos client export` carries the client's extension workspace, and `cos client import` brings it
-   back.
-8. The extension and automation evals run again, driving the builder (`build.extension`) instead of
+7. The extension and automation evals run again, driving the builder (`build.extension`) instead of
    MCP authoring.
 
 **Step 4, the checks sandbox.**
@@ -636,6 +634,10 @@ what else could:
 4. A person's routines, the Assistant's operations and the running-the-business screens are
    unchanged (their tests pass).
 
+**Step 11, export and import carry the extension workspace.**
+1. `cos client export` carries the client's extension workspace, and `cos client import` brings it
+   back.
+
 ## Dependencies
 
 - **Stage 86 step 1** (roles, slices, the glossary): before step 5, which writes menus as slices
@@ -670,10 +672,15 @@ is step 1's; a later step that needs one takes the next.
 | 8 | A business's own screens | as stage 77 builds them |
 | 9 | Docs, e2e and the first business | docs, `apps/app/e2e`, the staging fleet |
 | 10 | Customisation only in the builder | `packages/agent-plugins` (removed), `packages/core` (MCP exposure of `extension-authoring.ts`), `apps/app` (cards, Settings → Installed features) |
+| 11 | Export and import carry the extension workspace | `apps/runner` (the workspace's export and import), `ClientObject`'s admission (ADR 0615), `cos client export` / `import` |
 
 Step 1 first: the draft, Publish and History, with views and dashboards as its first changes. Step 2 next. Then
 steps 3, 6 and 7 beside one another, step 5 once stage 86 step 1 is in, and step 4 after step 3.
-Step 10 beside any of them. Step 8 when stage 77 is ready. Step 9 last.
+Step 10 beside any of them. Step 8 when stage 77 is ready. Step 9 last. Step 11 was step 3's
+seventh criterion, split out when step 3 was built: carrying the workspace means letting the
+export and import reach the extension workspace while ADR 0615's admission holds the client as
+moving or paused, a security-sensitive change to that admission that gets its own PR and review.
+It needs step 3 and can be built beside any later step.
 
 ## Decided by this spec, open to override
 
@@ -759,7 +766,17 @@ in parallel).
   Publish replaying the draft on a new copy, the Build page's preview frame and the phone's tabs;
   migrations 1735, 1737 and registry 1736, ADR 1091
 
-- **Step 3** — not built — needs: step 2 — Extensions through the builder
+- **Step 3** — built — PR #PRNUM — Extensions through the builder: `build.extension` (commits the
+  working copy, checks it on the copy, records an `extension` change that installs there; a failed
+  check is a failed change that keeps Publish disabled until a passing commit replaces it), the
+  builder's authoring tools (`extension.read`/`write`/`check`, `build.extension`; never eject,
+  propose or approve; a shipped id refused), a change that uses an extension's objects checked
+  after it on the copy, Publish applying with `extension.apply` unqueued (from the Assistant or MCP
+  it still waits), going back reinstalling the earlier commit or disabling a new extension, the
+  publish dialog's lines for what live gets (a new record empty, a removed field hidden with its
+  data kept), and the extension and automation evals driving the builder (their real runs are
+  still to be made). Criterion 2 waits for stage 86 step 1; criterion 7 of the spec as agreed is
+  step 11.
 
 - **Step 4** — not built — needs: step 3 — The checks sandbox
 
@@ -785,6 +802,8 @@ in parallel).
   authoring the builder's alone (`EXTENSION_AUTHORING_OPERATIONS` not on MCP), the proposals view
   gone, the authoring evals waiting for step 3; the plugin leftovers in PR #637 (migration
   1740: an agent started by a pack's code is started by `extension`)
+
+- **Step 11** — not built — needs: step 3 — Export and import carry the extension workspace
 
 ## Questions for the owner
 

@@ -126,10 +126,20 @@ describe("extension authoring is not exposed over MCP or to the Assistant", () =
       const describe = mcp.tools.find((t) => t.name === "describe_operations");
       const described = JSON.parse((await describe?.call({}))?.text ?? "{}");
       const listed = new Set((described.operations as { name: string }[]).map((o) => o.name));
-      for (const name of ["extension.read", "extension.write", "extension.check", "build.extension"]) {
+      for (const name of [
+        "extension.read",
+        "extension.write",
+        "extension.check",
+        "build.extension",
+      ]) {
         expect(listed.has(name), name).toBe(true);
       }
-      for (const name of ["extension.eject", "extension.propose", "extension.approve", "extension.apply"]) {
+      for (const name of [
+        "extension.eject",
+        "extension.propose",
+        "extension.approve",
+        "extension.apply",
+      ]) {
         expect(listed.has(name), name).toBe(false);
       }
       const callOp = mcp.tools.find((t) => t.name === "call_operation");

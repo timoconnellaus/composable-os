@@ -201,10 +201,9 @@ const draft = () =>
   }>("build.draft", {});
 const publish = async () => {
   const seen = await draft();
-  return asPerson<{ version: number | null; failed: unknown; published: number }>(
-    "build.publish",
-    { through: seen.changes.at(-1)?.seq ?? 0 },
-  );
+  return asPerson<{ version: number | null; failed: unknown; published: number }>("build.publish", {
+    through: seen.changes.at(-1)?.seq ?? 0,
+  });
 };
 
 beforeAll(async () => {
@@ -227,11 +226,21 @@ beforeEach(async () => {
 
 describe("the builder's extension tools (criteria 1, 3)", () => {
   it("are read, write, check and build.extension; eject, propose and approve are never its", () => {
-    for (const name of ["extension.read", "extension.write", "extension.check", "build.extension"]) {
+    for (const name of [
+      "extension.read",
+      "extension.write",
+      "extension.check",
+      "build.extension",
+    ]) {
       const op = coreRegistry.get(name);
       expect(op && builderCall(op), name).toBe("author");
     }
-    for (const name of ["extension.eject", "extension.propose", "extension.approve", "extension.apply"]) {
+    for (const name of [
+      "extension.eject",
+      "extension.propose",
+      "extension.approve",
+      "extension.apply",
+    ]) {
       const op = coreRegistry.get(name);
       expect(op && builderCall(op), name).toBeNull();
     }
@@ -342,7 +351,10 @@ describe("a check that fails (criterion 6)", () => {
     const id = unique("bad").slice(0, 16);
     await asBuilder("extension.write", {
       id,
-      files: source(id, `objects: { thing: { label: "Thing", plural: "Things", titleField: "missing", fields: { name: { type: "text", label: "Name" } } } },`),
+      files: source(
+        id,
+        `objects: { thing: { label: "Thing", plural: "Things", titleField: "missing", fields: { name: { type: "text", label: "Name" } } } },`,
+      ),
     });
     const failed = await asBuilder<Built>("build.extension", { id, words: "New record: Thing" });
     expect(failed.status).toBe("check_failed");
@@ -355,7 +367,10 @@ describe("a check that fails (criterion 6)", () => {
 
     await asBuilder("extension.write", {
       id,
-      files: source(id, `objects: { thing: { label: "Thing", plural: "Things", titleField: "name", fields: { name: { type: "text", label: "Name" } } } },`),
+      files: source(
+        id,
+        `objects: { thing: { label: "Thing", plural: "Things", titleField: "name", fields: { name: { type: "text", label: "Name" } } } },`,
+      ),
     });
     const fixed = await asBuilder<Built>("build.extension", { id, words: "New record: Thing" });
     expect(fixed.status).toBe("recorded");
@@ -373,17 +388,20 @@ describe("removing a field and going back (criterion 5)", () => {
     await asBuilder("build.extension", { id, words: "New record: Project" });
     const first = await publish();
     expect(first.failed).toBeNull();
-    const made = await invokeByName(
+    const made = (await invokeByName(
       "record.create",
       { object: `${id}.project`, values: { name: "Alpha", budget: 1200 } },
       context(owner),
-    ) as { id: string };
+    )) as { id: string };
 
     await asBuilder("extension.write", {
       id,
       files: projects(id, clients, { budget: false, version: "1.1.0" }),
     });
-    const second = await asBuilder<Built>("build.extension", { id, words: "Budget removed from Projects" });
+    const second = await asBuilder<Built>("build.extension", {
+      id,
+      words: "Budget removed from Projects",
+    });
     expect(second.change.live.join(" ")).toMatch(/hidden, its data kept/);
     const removed = await publish();
     expect(removed.failed).toBeNull();
@@ -417,7 +435,10 @@ describe("removing a field and going back (criterion 5)", () => {
     const id = unique("nw").slice(0, 16);
     await asBuilder("extension.write", {
       id,
-      files: source(id, `objects: { thing: { label: "Thing", plural: "Things", titleField: "name", fields: { name: { type: "text", label: "Name" } } } },`),
+      files: source(
+        id,
+        `objects: { thing: { label: "Thing", plural: "Things", titleField: "name", fields: { name: { type: "text", label: "Name" } } } },`,
+      ),
     });
     await asBuilder("build.extension", { id, words: "New record: Thing" });
     expect((await publish()).failed).toBeNull();

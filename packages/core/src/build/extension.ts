@@ -84,7 +84,10 @@ export function extensionReverse(
   if ("disable" in input) {
     // Going back over a disable: install what was there (a new draft of it, if ever asked).
     return before
-      ? { operation: "extension.apply", input: { id: input.id, commit: before.commit, version: before.version } }
+      ? {
+          operation: "extension.apply",
+          input: { id: input.id, commit: before.commit, version: before.version },
+        }
       : null;
   }
   if (!before) return { operation: "extension.disable", input: { id: input.id, disable: true } };

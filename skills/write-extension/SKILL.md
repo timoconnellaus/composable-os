@@ -14,6 +14,10 @@ organisations, tasks, activities or another extension's objects. This skill cove
 how it is shown. Tools, automations and dashboards are in `add-automations-tools-dashboards`;
 do this skill first, then that one.
 
+Inside a deployment, a business's builder writes its own extensions from a short form of this skill
+and the next (`BUILDER_EXTENSION_GUIDE` in `packages/core/src/build/tools.ts`, stage 87 step 3).
+A change here that alters how an extension should be written changes that guide too.
+
 It is for a shipped extension in a checkout of the Composable OS repository, a pack
 (`packs/<id>/`). A runtime extension written over MCP uses the same contract and the MCP
 server's own instructions (`packages/sdk/README.md`, "Writing one over MCP").

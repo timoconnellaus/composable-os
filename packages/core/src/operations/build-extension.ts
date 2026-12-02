@@ -28,8 +28,8 @@ import {
   extensionWords,
 } from "../build/extension.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
-import type { SchemaChange } from "../extensions/reconciler.ts";
 import { type CheckIssue, checkExtension, requireHost } from "../extensions/install.ts";
+import type { SchemaChange } from "../extensions/reconciler.ts";
 import { newId } from "../ids.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import {
@@ -207,9 +207,7 @@ export const buildExtension = defineOperation({
       label: "Record",
       asked_by: ctx.user.id,
       made_at: ctx.now,
-      depends_on: JSON.stringify(
-        dependenciesOf(manifest ?? {}, kept, input.id).filter(Boolean),
-      ),
+      depends_on: JSON.stringify(dependenciesOf(manifest ?? {}, kept, input.id).filter(Boolean)),
       state: passed ? "draft" : "failed",
       error: passed
         ? null
@@ -235,7 +233,13 @@ export const buildExtension = defineOperation({
     const outcome = await dryRunDraft(ctx, draft.id, kept);
     const listed = [...kept, row];
     const checks: BuildChecks = checksOf(
-      { ...outcome, earlier: [...outcome.earlier, passed ? { id: row.id, ok: true } : { id: row.id, ok: false, message: row.error ?? "" }] },
+      {
+        ...outcome,
+        earlier: [
+          ...outcome.earlier,
+          passed ? { id: row.id, ok: true } : { id: row.id, ok: false, message: row.error ?? "" },
+        ],
+      },
       listed,
       seq,
       ctx.now,

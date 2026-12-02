@@ -13,8 +13,9 @@ blocks: []
 
 A business's owner wants a dashboard of the month's sales for everyone, a board of open deals by
 stage, and later Projects in the menu. Build is where they say so in their own words. The builder
-is for the app's design: it changes the screens only through the host's operations, as the person
-who asked, and nothing it does is live until a person presses Publish. If a published change was
+is for the app's design: it changes the screens, and adds records and fields of the business's
+own as an extension it writes, only through the host's operations, as the person who asked, and
+nothing it does is live until a person presses Publish. If a published change was
 wrong, History goes back. Running the business (prices, settings, classes, records, automations)
 is not the builder's: that is done on the app's own screens or with the Assistant.
 
@@ -35,6 +36,15 @@ is not the builder's: that is done on the app's own screens or with the Assistan
 - **The draft**: the business's one list of changes, in order. A change is one builder tool's call
   (its operation, input and answer), its plain-words line, its kind (Record, Screen, Menu,
   Setting, Automation), who asked for it and when, and the earlier changes it uses.
+- **An extension change**: a new kind of record, fields, views, panels, dashboards, tools and
+  automations of the business's own, written by the builder as an extension (its files in the
+  extension workspace, their tests beside them) and recorded by `build.extension` as one change of
+  kind Record: the commit it checked, installed on the copy. The builder reads and writes
+  extensions with `extension.read`, `extension.write` and `extension.check`; it never writes a
+  standard pack (a shipped id is refused), never ejects one, and never proposes or approves. A
+  check that fails is recorded as a failed change with its issues, which keeps Publish disabled
+  until a passing commit replaces it; a change that uses the extension's objects (a board of its
+  records) is checked after it on the copy.
 - **A reverse**: what undoes a change once live: a named operation (a view made is deleted, a
   dashboard changed is changed back to what it held, a dashboard deleted is made again).
 - **A version**: what one Publish applied, with what undoes each change.
@@ -77,7 +87,10 @@ would apply. The gate never queues a call on the builder's surface: Publish is t
 `build.publish` is a person's (`extensions:manage`). It takes the publish lock, dry-runs the list
 again, fills a fresh preview copy from today's data and replays the whole draft on it (so what is
 published is known to apply), then replays each change on live data in order as the person publishing, with the change
-and who asked for it in each audit row's origin. Ids a change made in the dry run are carried to
+and who asked for it in each audit row's origin. An extension change is applied with
+`extension.apply`, which is never queued here: from the Assistant or an MCP client the same call
+still waits for a person. The dialog says what live gets from it ("Projects: a new kind of record,
+empty"; a field removed in a later version is hidden with its data kept, never dropped). Ids a change made in the dry run are carried to
 the ids live made. Just before each change, its reverse reads what it is about to replace; after
 it applies, the reverse is recorded with the version.
 
@@ -100,17 +113,22 @@ it applies, the reverse is recorded with the version.
 5. **Go back.** History lists the versions. Going back to one makes a draft of the reverses of
    every change published after it, newest first, shown in the publish dialog as "Going back
    undoes these N changes", and published like any draft. Data people wrote since stays.
-6. **The monthly limit.** Each turn first counts the month's use from the business's own usage
+6. **A new record.** An admin writes "Add a record called Projects". The builder writes an
+   extension (Projects with its fields and a board), checks it, and records it with
+   `build.extension`: "New record: Projects" in the draft, its list in the preview. Publish
+   installs it on live. Going back reinstalls the version before (its data kept), or turns off an
+   extension the version did not have.
+7. **The monthly limit.** Each turn first counts the month's use from the business's own usage
    rows of role `build` (`core_ai_usage`), priced at the role's model's peak rates. At 80% the
    reply says so, once a month. At the limit a message is refused with "The builder has used this
    month's allowance. It starts again on 1 January." and no turn runs. The draft, Undo, Publish
    and History use no model and keep working. Build's menu shows the month's use and what is left
    (`build.usage`).
-7. **Point.** An admin presses Point, clicks a project's Budget field in the preview, and writes
+8. **Point.** An admin presses Point, clicks a project's Budget field in the preview, and writes
    "show what's left of it". The chip ("Acme site · field Budget") shows over the message in the
    chat for everyone, and the builder reads the field's object, record and name from the turn's
    tail. Escape, or Point again, stops pointing; a chip can be removed before sending.
-8. **From the Assistant.** Asked to change the app's design, the Assistant answers with a link to Build
+9. **From the Assistant.** Asked to change the app's design, the Assistant answers with a link to Build
    carrying the request (`/build?ask=…`), which Build sends as the first message.
 
 ## What is built
@@ -118,8 +136,9 @@ it applies, the reverse is recorded with the version.
 The draft, its checks by dry run, Undo, Discard, Publish, History and going back; the builder
 agent and its chat; the Build page; the Build link; the Assistant's hand-off; the preview of
 the app on a copy of the business's data, with its viewers, widths, outlines, Refresh, sample rows
-and the would-have-sent list; the monthly limit; and pointing at something in the preview.
-Extensions written through the builder, the checks sandbox and starting a product are not built
-yet. Without a
+and the would-have-sent list; the monthly limit; pointing at something in the preview; and
+extensions written through the builder. The checks sandbox (an extension's own tests and the
+screen rules before Publish), export and import of the extension workspace, and starting a
+product are not built yet. Without a
 copy (a deployment that has none), a change to something another change in the draft makes
 (renaming a dashboard the draft adds) is checked when it is published.
