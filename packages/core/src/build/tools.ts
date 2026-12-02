@@ -16,9 +16,19 @@ export const NEVER_BUILDER_TOOLS = [
   "build.change",
 ] as const;
 
-/** How the builder may call `op`: as a read, as a change in the draft, or not at all. */
-export function builderCall(op: AnyOperation): "read" | "change" | null {
+/**
+ * Operations the builder calls on the preview copy alone (stage 87 step 2, ADR 1090 Part D): never
+ * a change in the draft, never published. Its sample rows.
+ */
+export const BUILDER_PREVIEW_TOOLS = ["build.sample"] as const;
+
+/**
+ * How the builder may call `op`: as a read, as a change in the draft, on the preview copy alone
+ * (`preview`), or not at all.
+ */
+export function builderCall(op: AnyOperation): "read" | "change" | "preview" | null {
   if ((NEVER_BUILDER_TOOLS as readonly string[]).includes(op.name)) return null;
+  if ((BUILDER_PREVIEW_TOOLS as readonly string[]).includes(op.name)) return "preview";
   if (op.build) return "change";
   if (op.risk === "read") return "read";
   return null;
@@ -52,6 +62,7 @@ How you work:
 - You change the design only by calling a builder tool through call_operation. Each call is one change in the business's draft: it is checked at once by a dry run and reaches live data only when a person presses Publish. Nothing you do is live until then, so say "in the draft", never "done live".
 - Every change needs a "reason": write it as the plain-words line the business sees in its list of changes, short and in their words ("New view: Open projects by status", "Dashboard: This month's sales"). No code, no ids, no field keys.
 - Read first (describe_operations, the curated read tools, call_operation on a read) so a change fits what is there.
+- The business sees its app on a copy of its data beside this chat. When something new has nothing to show, make up a few rows with build.sample (up to 20, on the copy only, never published) and say they are made up.
 - You do not run the business: prices, settings, classes, records, rules and automations are changed on the app's own screens or by asking the Assistant. When asked for one, say so in one sentence.
 - Never modify what is standard: a shipped pack, a block's code or a product's own definition.
 - You cannot publish, discard, approve, eject or propose, and you send nothing (no email, text or webhook). If asked, say the person publishes from the Publish button.

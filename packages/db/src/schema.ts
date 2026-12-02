@@ -4157,6 +4157,10 @@ export interface CoreBuildDraftTable {
   publish_lock: string | null;
   publish_locked_at: Timestamp | null;
   going_back_to: number | null;
+  /** Migration 1737: each recorded id's id on the preview copy (JSON). */
+  copy_ids: Generated<string>;
+  /** Migration 1737: the sample rows made on the copy, replayed on every new one (JSON). */
+  samples: Generated<string>;
 }
 
 export type BuildChangeKind = "start" | "operation" | "extension" | "product" | "screen";
@@ -4193,6 +4197,8 @@ export interface CoreBuildVersionTable {
   changes: number;
   product: Generated<string>;
   went_back_to: number | null;
+}
+
 /**
  * A gatekeeper call refused in a draft scope (migration 1735, stage 87 step 2): written only in the
  * preview copy's own database, never on live.

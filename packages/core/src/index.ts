@@ -113,6 +113,7 @@ export * from "./automations/simulate.ts";
 export * from "./automations/sources.ts";
 export * from "./automations/summary.ts";
 export * from "./automations/types.ts";
+export * from "./build/copy.ts";
 export * from "./build/draft.ts";
 export * from "./build/fake.ts";
 export * from "./build/preview.ts";

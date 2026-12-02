@@ -119,6 +119,8 @@ const CONTEXT_KEYS = {
   aiEnv: "runtime",
   events: "runtime",
   automationHost: "runtime",
+  // The builder's preview copy (stage 87 step 2): a second database and the draft scope's runs.
+  buildPreview: "runtime",
   assistantThreads: "runtime",
   voice: "runtime",
   agentJobs: "runtime",
@@ -167,6 +169,7 @@ const RUNTIMES = {
   aiEnv: { label: "the AI binding", reads: [] },
   events: { label: "the automation events queue", reads: [] },
   automationHost: { label: "automation runs", reads: [] },
+  buildPreview: { label: "the builder's preview copy", reads: [] },
   assistantThreads: { label: "assistant conversations", reads: ["search"] },
   voice: { label: "voice", reads: [] },
   agentJobs: { label: "agents", reads: [] },

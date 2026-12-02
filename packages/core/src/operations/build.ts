@@ -5,6 +5,7 @@
 // through `build.change` (actor `assistant`, never offered to MCP); everything else here is a
 // person's, from the Build page.
 import { z } from "zod";
+import { applyToCopy, copyIdsOf, copyRecorded, rebuildCopy, samplesOf } from "../build/copy.ts";
 import {
   type BuildChangeRow,
   type BuildChangeView,
@@ -149,6 +150,8 @@ async function ensureDraft(ctx: HandlerContext) {
     publish_lock: null,
     publish_locked_at: null,
     going_back_to: null,
+    copy_ids: "{}",
+    samples: "[]",
   };
   ctx.write(ctx.db.insertInto("core_build_draft").values(row));
   return row;
@@ -220,6 +223,28 @@ export const buildChange = defineOperation({
       reverse: null,
     };
     const checks = checksOf(outcome, rows, seq, ctx.now);
+    // Applied to the preview copy as it is made (ADR 1090 decision 19), when the draft has one.
+    const preview = ctx.buildPreview;
+    if (preview && draft.copy_state === "filled") {
+      const applied = await applyToCopy(
+        ctx,
+        preview,
+        draft.id,
+        { operation: op.name, input: callInput, result },
+        copyIdsOf(draft),
+      );
+      if (!applied.ok) {
+        throw new ValidationError(`${op.name} does not apply to the preview: ${applied.message}`, {
+          rule: "copy",
+        });
+      }
+      ctx.write(
+        ctx.db
+          .updateTable("core_build_draft")
+          .set({ copy_ids: JSON.stringify(Object.fromEntries(applied.ids)) })
+          .where("id", "=", draft.id),
+      );
+    }
     ctx.write(
       ctx.db.insertInto("core_build_change").values({ ...row, draft_id: draft.id }),
       ctx.db
@@ -299,11 +324,42 @@ export const buildUndo = defineOperation({
           going.map((r) => r.id),
         ),
     );
-    if (left.length) await recheck(ctx, draft.id, left);
-    else ctx.write(...endDraftStatements(ctx, draft.id));
+    if (left.length) {
+      await recheck(ctx, draft.id, left);
+      // The copy goes back to its bookmark (or is filled again) and the rest is replayed on it.
+      const preview = ctx.buildPreview;
+      if (preview && draft.copy_state === "filled") {
+        const copy = await rebuildCopy(
+          ctx,
+          preview,
+          draft.id,
+          left,
+          samplesOf(draft),
+          draft.copy_bookmark,
+        );
+        ctx.write(copyRecorded(ctx, draft.id, copy), ...copyFailedStatements(ctx, copy.failed));
+      }
+    } else {
+      ctx.write(...endDraftStatements(ctx, draft.id));
+      await ctx.buildPreview?.discard().catch(() => {});
+    }
     return { undone: listed, needsConfirm: [] };
   },
 });
+
+/** Marks the changes a replay on the copy found no longer apply as failed, with why. */
+export function copyFailedStatements(
+  ctx: HandlerContext,
+  failed: readonly { id: string; message: string }[],
+) {
+  return failed.map((f) =>
+    ctx.db
+      .updateTable("core_build_change")
+      .set({ state: "failed", error: f.message })
+      .where("id", "=", f.id)
+      .where("state", "in", ["draft", "failed"]),
+  );
+}
 
 /** Ends the draft: its row goes, and changes never published go with it. */
 function endDraftStatements(ctx: HandlerContext, draftId: string) {
@@ -334,6 +390,8 @@ export const buildDiscard = defineOperation({
     if (lockedBy(draft, ctx.now)) throw new ConflictError("The draft is being published.");
     const rows = await loadDraftChanges(ctx.db, draft.id);
     ctx.write(...endDraftStatements(ctx, draft.id));
+    // The copy goes with it (ADR 1090 decision 23).
+    await ctx.buildPreview?.discard().catch(() => {});
     return { discarded: rows.length };
   },
 });
@@ -448,6 +506,24 @@ async function publishDraft(
       { rule: "checks", issues: checks.issues },
     );
   }
+  // 2b. On a fresh copy of today's live data first (ADR 1090 decision 25): the whole list
+  // replayed, so what is published is known to apply. A change that does not stops it here.
+  const preview = ctx.buildPreview;
+  if (preview) {
+    const draftRow = await loadDraft(ctx.db);
+    const copy = await rebuildCopy(ctx, preview, draftId, rows, samplesOf(draftRow ?? {}));
+    if (copy.failed.length) {
+      ctx.write(
+        copyRecorded(ctx, draftId, copy),
+        ...copyFailedStatements(ctx, copy.failed),
+        ctx.db.updateTable("core_build_draft").set({ checks: null }).where("id", "=", draftId),
+      );
+      throw new ValidationError(
+        `These changes do not apply to today's data: ${copy.failed.map((f) => `${f.words}: ${f.message}`).join("; ")}`,
+        { rule: "copy", failed: copy.failed },
+      );
+    }
+  }
   // 3. Each change on live, in order, as the person publishing.
   const read = (operation: string, readInput: unknown) =>
     ctx.pipeline.invoke(operation, readInput, {
@@ -534,6 +610,8 @@ async function publishDraft(
     );
   } else if (!left.length) {
     ctx.write(...endDraftStatements(ctx, draftId));
+    // The copy is thrown away at Publish (ADR 1090 decision 23).
+    await ctx.buildPreview?.discard().catch(() => {});
   } else {
     ctx.write(
       ctx.db.updateTable("core_build_draft").set({ checks: null }).where("id", "=", draftId),

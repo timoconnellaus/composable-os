@@ -27,6 +27,7 @@ import { auditOperations } from "./audit.ts";
 import { automationOperations } from "./automation.ts";
 import { automationBindingOperations } from "./automation-binding.ts";
 import { buildOperations } from "./build.ts";
+import { buildPreviewOperations } from "./build-preview.ts";
 import { capacityOperations } from "./capacity.ts";
 import { carerOperations } from "./carer.ts";
 import { checklistOperations } from "./checklist.ts";
@@ -186,6 +187,7 @@ export const coreOperations = [
   ...setupOperations,
   ...demoOperations,
   ...buildOperations,
+  ...buildPreviewOperations,
   ...aiOperations,
   ...adjudicatorOperations,
   ...agentOperations,

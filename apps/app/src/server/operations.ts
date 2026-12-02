@@ -5,6 +5,7 @@
 // with a different actor and origin.
 
 // The screens this build holds, for screens.mine (stage 47).
+import { buildPreviewFor } from "./build/preview-port.ts";
 import "./built-screens.ts";
 import { waitUntil } from "cloudflare:workers";
 import type { Principal } from "@composable-os/auth";
@@ -430,6 +431,8 @@ export async function staffContext(
     ...automationWiring(env),
     ...(assistantThreads ? { assistantThreads } : {}),
     ...(agentJobs ? { agentJobs } : {}),
+    // The builder's preview copy (stage 87 step 2): Build's preview, Refresh, Undo and Publish.
+    ...previewEntry(env, appOrigin),
     updater: updaterRuntimeFor(env),
     // The host's own mail for staff (ADR 0455): the invite notice.
     hostMail: hostMailFor(env, appOrigin),
@@ -472,4 +475,10 @@ export async function runOperation(
     }
     return toWire({ ok: false, error: typed.toJSON() });
   }
+}
+
+/** `buildPreview` for a context, when the client has a preview copy (stage 87 step 2). */
+function previewEntry(env: OperationsEnv, appOrigin?: string) {
+  const buildPreview = buildPreviewFor(env, appOrigin);
+  return buildPreview ? { buildPreview } : {};
 }
