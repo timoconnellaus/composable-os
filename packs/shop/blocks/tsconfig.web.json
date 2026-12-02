@@ -14,5 +14,11 @@
     "types": [],
     "rootDirs": [".", "../../../blocks"]
   },
-  "include": ["shop-items/*.tsx", "shop-item/*.tsx", "shop-basket/*.tsx", "shop-checkout/*.tsx"]
+  "include": [
+    "shop-items/*.tsx",
+    "shop-item/*.tsx",
+    "shop-basket/*.tsx",
+    "shop-checkout/*.tsx",
+    "shop-orders/*.tsx"
+  ]
 }

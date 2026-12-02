@@ -7,6 +7,7 @@ import {
   type BasketStorage,
   type DeliveryOptions,
   type ItemsOnSale,
+  type OrdersToSend,
   type Quote,
   type ShopOperations,
   toItemOnSale,
@@ -223,3 +224,65 @@ export function quote(input: ShopOperations["order.quote"]["input"]): Quote {
       : [{ rule: "delivery_needed", message: "Choose how the goods get to the buyer" }],
   };
 }
+
+// --- Orders to send (the staff's queue) -----------------------------------------------------------
+
+const DAY = 86_400_000;
+/** An instant `days` before the preview's morning (the picture script fixes the clock to it). */
+const daysAgo = (days: number) =>
+  new Date(Date.parse("2026-03-02T08:00:00Z") - days * DAY).toISOString();
+
+const hoodiePicture = { media: "med_hoodie_front", alt: "The club hoodie, front" };
+const capPicture = { media: "med_cap", alt: "The training cap" };
+const shakerPicture = { media: "med_shaker", alt: "The shaker bottle" };
+
+function orderToSend(
+  id: string,
+  buyer: string,
+  state: "to_pack" | "packed" | "ready",
+  kind: "post" | "collect",
+  days: number,
+  lines: OrdersToSend["shipments"][number]["lines"],
+): OrdersToSend["shipments"][number] {
+  return {
+    id,
+    name: kind === "post" ? "Standard post" : "Collect at the gym",
+    orderId: `ord_${id}`,
+    kind,
+    state,
+    courier: null,
+    tracking: null,
+    collectAt: kind === "collect" ? "the front desk" : null,
+    buyerId: `per_${id}`,
+    buyer,
+    createdAt: daysAgo(days),
+    waitingSince: daysAgo(days),
+    lines,
+  };
+}
+
+/** Six orders waiting: two to pack, three packed, one waiting at the desk. */
+export const ordersToSend: OrdersToSend = {
+  shipments: [
+    orderToSend("s1", "Lee Park", "packed", "post", 3, [
+      { name: "Club hoodie, Large / Black", quantity: 1, picture: hoodiePicture },
+    ]),
+    orderToSend("s2", "Mia Wong", "packed", "post", 3, [
+      { name: "Training cap", quantity: 2, picture: capPicture },
+      { name: "Shaker, 700 ml", quantity: 1, picture: shakerPicture },
+    ]),
+    orderToSend("s3", "Tom Hill", "ready", "collect", 2, [
+      { name: "Shaker, 700 ml", quantity: 1, picture: shakerPicture },
+    ]),
+    orderToSend("s4", "Jess Tan", "packed", "collect", 1, [
+      { name: "Club hoodie, Medium / Grey", quantity: 1, picture: hoodiePicture },
+    ]),
+    orderToSend("s5", "Sam Ruiz", "to_pack", "post", 1, [
+      { name: "Training cap", quantity: 1, picture: capPicture },
+      { name: "Lifting straps", quantity: 1, picture: null },
+    ]),
+    orderToSend("s6", "Priya Nair", "to_pack", "collect", 0, [
+      { name: "Club hoodie, Small / Black", quantity: 1, picture: hoodiePicture },
+    ]),
+  ],
+};

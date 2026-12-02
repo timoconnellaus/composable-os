@@ -3,6 +3,7 @@
 // enforces; what is opened to the public and to buyers is exactly the spec's; the tools only read
 // and move shipments from a current read. apps/runner/test/shop.test.ts runs the same pack in the
 // real host, with orders paid through the fake provider.
+import { OpsCallError } from "@composable-os/sdk";
 import { createTestHost } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
 import { shopDashboards } from "../dashboards.ts";
@@ -208,6 +209,73 @@ describe("the Shop pack (test host)", () => {
     expect(out.shipments.find((s: { id: string }) => s.id === "s1")?.buyer).toBe("Alice Buyer");
     const ready = (await host.runTool("shipmentsToSend", { state: "ready" })) as Listed;
     expect(ready.shipments.map((s: { id: string }) => s.id)).toEqual(["s2"]);
+  });
+
+  it("shipmentsToSend gives each order's goods to pack, with the item's picture", async () => {
+    const host = createTestHost(extension, {
+      records: {
+        [SHIPMENT]: [
+          { id: "s1", name: "Standard post", state: "packed", kind: "post", order: "ord_1" },
+          { id: "s2", name: "Collect", state: "to_pack", kind: "collect", order: "ord_gone" },
+        ],
+        "shop.variant": [{ id: "v_tee", name: "Club tee, M", item: "i_tee" }],
+        "shop.item": [{ id: "i_tee", name: "Club tee", image: { media: "med_tee", alt: "A tee" } }],
+      },
+      operations: {
+        "person.get": (input) => ({ id: input.id, displayName: "Alice Buyer" }),
+        "order.get": (input) => {
+          if (input.id !== "ord_1") throw new OpsCallError("not_found", "No such order");
+          return {
+            lines: [
+              // Postage is a line of the order, and nothing to pack.
+              { object: "shop.delivery", recordId: "d1", title: "Standard post", quantity: 1 },
+              { object: "shop.variant", recordId: "v_tee", title: "Club tee, M", quantity: 2 },
+              { object: "shop.variant", recordId: "v_gone", title: "Shaker", quantity: 1 },
+            ],
+          };
+        },
+      },
+    });
+    type Listed = {
+      shipments: { id: string; lines: { name: string; quantity: number; picture: unknown }[] }[];
+    };
+    const out = (await host.runTool("shipmentsToSend", {})) as Listed;
+    expect(out.shipments.find((s) => s.id === "s1")?.lines).toEqual([
+      { name: "Club tee, M", quantity: 2, picture: { media: "med_tee", alt: "A tee" } },
+      { name: "Shaker", quantity: 1, picture: null },
+    ]);
+    // An order that cannot be read leaves the row without its goods, not the list without the row.
+    expect(out.shipments.find((s) => s.id === "s2")?.lines).toEqual([]);
+  });
+
+  it("undoPacked takes 'packed' back, and markSent keeps the courier", async () => {
+    const { host } = hostWith({
+      [SHIPMENT]: [{ id: "s1", name: "Standard post", state: "to_pack", kind: "post" }],
+    });
+    await host.runTool("markPacked", { shipmentId: "s1" });
+    expect(await host.runTool("undoPacked", { shipmentId: "s1" })).toMatchObject({
+      moved: true,
+      shipment: { state: "to_pack" },
+    });
+    expect(await host.runTool("undoPacked", { shipmentId: "s1" })).toMatchObject({ moved: false });
+    const sent = await host.runTool("markSent", {
+      shipmentId: "s1",
+      courier: "Australia Post",
+      tracking: "AB123",
+    });
+    expect(sent).toMatchObject({
+      moved: true,
+      shipment: { state: "sent", courier: "Australia Post", tracking: "AB123" },
+    });
+    // The sheet asks what markSent takes, and the screen is the fulfilment grant's.
+    expect(host.manifest.objects.shipment?.act?.sheet).toMatchObject({
+      tool: "markSent",
+      fields: ["courier", "tracking"],
+    });
+    expect(host.manifest.screens?.orders).toMatchObject({
+      block: "shop-orders",
+      opens: ["shipmentsToSend", "markPacked"],
+    });
   });
 
   it("markPacked and markSent move a shipment from where it is, with the tracking reference", async () => {

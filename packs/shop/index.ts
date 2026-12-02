@@ -40,6 +40,7 @@ import {
   markSent,
   shipmentsToSend,
   stockLevels,
+  undoPacked,
 } from "./tools.ts";
 
 const WHERE_SOLD = [
@@ -75,9 +76,10 @@ export default defineExtension({
     // person.get (read person): the buyer's name on a shipment, for the staff list of what to
     // send. query.sql: the stock levels and the dashboard's lists over the rec_* views.
     // public.list and stock.get: a shop page's items, variants and delivery options, and what a
-    // buyer is told of stock (stage 84 step 1), as the public reads them.
+    // buyer is told of stock (stage 84 step 1), as the public reads them. order.get: the goods
+    // in a shipment's order, for the list of orders to send (stage 86 step 2).
     read: ["person"],
-    operations: ["query.sql", "public.list", "stock.get"],
+    operations: ["query.sql", "public.list", "stock.get", "order.get"],
     modules: ["ops"],
   },
   // A supplier is an Organisation with the Shop's fields (no second address book). Purchase
@@ -424,10 +426,11 @@ export default defineExtension({
         inPlace: [
           { tool: "markPacked", when: { state: "to_pack" }, undo: { move: "to_pack" } },
           { tool: "markSent", when: { kind: "post", state: "packed" }, final: true },
-          { tool: "markReady", when: { kind: "collect", state: "packed" } },
+          // No move leads back from ready, so it is held with Undo as a final one is (U20).
+          { tool: "markReady", when: { kind: "collect", state: "packed" }, final: true },
           { tool: "markCollected", when: { state: "ready" }, final: true },
         ],
-        sheet: { tool: "markSent", fields: ["tracking"], final: true },
+        sheet: { tool: "markSent", fields: ["courier", "tracking"], final: true },
       },
       label: "Shipment",
       plural: "Shipments",
@@ -464,7 +467,12 @@ export default defineExtension({
           ],
         },
         collectAt: { type: "text", label: "Where to collect", readOnly: true },
-        tracking: { type: "text", label: "Tracking reference" },
+        courier: {
+          type: "text",
+          label: "Courier",
+          description: "Who carries it, set when it is marked sent: Australia Post.",
+        },
+        tracking: { type: "text", label: "Tracking number" },
         state: {
           type: "select",
           label: "State",
@@ -505,6 +513,7 @@ export default defineExtension({
           "option",
           "kind",
           "collectAt",
+          "courier",
           "tracking",
           "state",
           "sentAt",
@@ -598,6 +607,17 @@ export default defineExtension({
       order: 40,
     },
   },
+  // The staff's screen in the admin (stage 86 step 2, the queue pattern, U35): the orders to
+  // pack, send and hand over, each handled on its row. Shown to whoever may fulfil orders.
+  screens: {
+    orders: {
+      label: "Orders to send",
+      block: "shop-orders",
+      export: "OrdersToSend",
+      place: { key: "shop", order: 5, slice: "shop" },
+      opens: ["shipmentsToSend", "markPacked"],
+    },
+  },
   settingsPlace: "shop",
   settings: {
     // The host keeps no home country (ADR 0682): a new post option posts to this one.
@@ -633,6 +653,7 @@ export default defineExtension({
     stockLevels,
     shipmentsToSend,
     markPacked,
+    undoPacked,
     markSent,
     markReady,
     markCollected,

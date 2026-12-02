@@ -13,7 +13,16 @@
 import { type ClientHolding, type PackClient, packHooks } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import type { ItemOnSale, StockShown, VariantOnSale } from "../shape.ts";
-import type { deliveryOptions, itemsOnSale } from "../tools.ts";
+import type {
+  deliveryOptions,
+  itemsOnSale,
+  markCollected,
+  markPacked,
+  markReady,
+  markSent,
+  shipmentsToSend,
+  undoPacked,
+} from "../tools.ts";
 
 export type {
   ItemOnSale,
@@ -148,6 +157,13 @@ export type ShopOperations = {
   };
   "order.get": { kind: "query"; input: { id: string }; output: BuyerOrder };
   "order.view": { kind: "query"; input: { id: string; token: string }; output: BuyerOrder };
+  // The staff's: the orders to send and the moves made on their rows (stage 86 step 2).
+  "x.shop.shipmentsToSend": { kind: "query" } & Io<typeof shipmentsToSend>;
+  "x.shop.markPacked": { kind: "mutation" } & Io<typeof markPacked>;
+  "x.shop.undoPacked": { kind: "mutation" } & Io<typeof undoPacked>;
+  "x.shop.markSent": { kind: "mutation" } & Io<typeof markSent>;
+  "x.shop.markReady": { kind: "mutation" } & Io<typeof markReady>;
+  "x.shop.markCollected": { kind: "mutation" } & Io<typeof markCollected>;
 };
 
 type Name = keyof ShopOperations & string;
@@ -157,6 +173,11 @@ type Out<N extends Name> = ShopOperations[N]["output"];
 export type ItemsOnSale = Out<"x.shop.itemsOnSale">;
 export type DeliveryOptions = Out<"x.shop.deliveryOptions">;
 export type DeliveryOption = DeliveryOptions["options"][number];
+/** The staff's list of orders to pack, send and hand over, and one of them. */
+export type OrdersToSend = Out<"x.shop.shipmentsToSend">;
+export type OrderToSend = OrdersToSend["shipments"][number];
+/** What a move on an order answers: whether it was made, and the order as it is now. */
+export type OrderMoved = Out<"x.shop.markPacked">;
 
 /**
  * The client of every operation this entry calls. A customer's or the public's generated client
@@ -180,6 +201,40 @@ export {
 /** Where the site asks for a picture (the template's media route), at about `width` pixels. */
 export function mediaPath(id: string, width?: number, base = ""): string {
   return `${base.replace(/\/+$/, "")}/api/media/${encodeURIComponent(id)}${width ? `?w=${Math.round(width)}` : ""}`;
+}
+
+/**
+ * The next thing to do with an order to send, from what the host says it is: pack it; then send
+ * it (post) or have it ready (collect); then hand it over. Null once nothing is left. Which moves
+ * exist is the host's (the shipment's states): this only names the one the row offers.
+ */
+export type OrderStep = "pack" | "send" | "ready" | "collected";
+export function nextStep(order: Pick<OrderToSend, "state" | "kind">): OrderStep | null {
+  if (order.state === "to_pack") return "pack";
+  if (order.state === "packed") return order.kind === "collect" ? "ready" : "send";
+  if (order.state === "ready") return "collected";
+  return null;
+}
+
+/** Whole days an order has waited, from when it started waiting to `now`; null when not known. */
+export function daysWaiting(since: string | null, now: number = Date.now()): number | null {
+  if (!since) return null;
+  const at = Date.parse(since);
+  if (Number.isNaN(at)) return null;
+  return Math.max(0, Math.floor((now - at) / 86_400_000));
+}
+
+/** The longest any of the orders has waited, in whole days; null with none, or none dated. */
+export function oldestWait(
+  orders: readonly Pick<OrderToSend, "waitingSince">[],
+  now: number = Date.now(),
+): number | null {
+  let oldest: number | null = null;
+  for (const order of orders) {
+    const days = daysWaiting(order.waitingSince, now);
+    if (days !== null && (oldest === null || days > oldest)) oldest = days;
+  }
+  return oldest;
 }
 
 /** Where an item's page is on the site: `/shop/<slug>` (its id when it has no address). */
@@ -495,7 +550,7 @@ export type UseQuery = <T>(options: {
     | number
     | false;
   enabled?: boolean;
-}) => { data: T | undefined; isPending: boolean; error: unknown };
+}) => { data: T | undefined; isPending: boolean; error: unknown; refetch?: () => unknown };
 
 /** The app's `useMutation`, as far as these hooks use it. */
 export type UseMutation = <I, O>(options: {
@@ -542,6 +597,13 @@ export const SHOP_HOOKS_CALL = {
   useStartOrder: ["order.start"],
   useCheckout: ["order.checkout"],
   useOrder: ["order.view", "order.get"],
+  // The staff's (stage 86 step 2): the orders to send, and each move on a row.
+  useOrdersToSend: ["x.shop.shipmentsToSend"],
+  useMarkPacked: ["x.shop.markPacked"],
+  useUndoPacked: ["x.shop.undoPacked"],
+  useMarkSent: ["x.shop.markSent"],
+  useMarkReady: ["x.shop.markReady"],
+  useMarkCollected: ["x.shop.markCollected"],
 } as const;
 
 /**
@@ -694,6 +756,30 @@ function allShopHooks(react: ShopReact, api: ShopClient, storage: () => BasketSt
         refetchInterval: (query) =>
           query.state.data && orderStatus(query.state.data).waiting ? WAITING_POLL_MS : false,
       });
+    },
+    /** Staff: the orders to pack, send and hand over, oldest first, with what is in each. */
+    useOrdersToSend() {
+      return useQuery(api.query("x.shop.shipmentsToSend", {}));
+    },
+    /** Staff: an order's goods are boxed. */
+    useMarkPacked() {
+      return useMutation(api.mutation("x.shop.markPacked"));
+    },
+    /** Staff: "packed" taken back, the undo of the move above. */
+    useUndoPacked() {
+      return useMutation(api.mutation("x.shop.undoPacked"));
+    },
+    /** Staff: a posted order has gone, with its courier and tracking number if there are any. */
+    useMarkSent() {
+      return useMutation(api.mutation("x.shop.markSent"));
+    },
+    /** Staff: an order to collect is waiting where the buyer picks it up. */
+    useMarkReady() {
+      return useMutation(api.mutation("x.shop.markReady"));
+    },
+    /** Staff: the buyer has picked their order up. */
+    useMarkCollected() {
+      return useMutation(api.mutation("x.shop.markCollected"));
     },
   };
 }

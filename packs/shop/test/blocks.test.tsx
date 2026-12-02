@@ -12,17 +12,22 @@ import { Basket } from "../blocks/shop-basket/basket.tsx";
 import { Checkout, OrderPlaced } from "../blocks/shop-checkout/checkout.tsx";
 import { ShopItem } from "../blocks/shop-item/item-page.tsx";
 import { ShopItems } from "../blocks/shop-items/item-grid.tsx";
+import { OrdersToSend } from "../blocks/shop-orders/orders.tsx";
 import {
   addToBasket,
   type BasketStorage,
   choiceState,
   createShopHooks,
+  daysWaiting,
   descriptionParagraphs,
   firstChoice,
   formatPrice,
   type ItemOnSale,
   type ItemsOnSale,
   itemPath,
+  nextStep,
+  type OrdersToSend as OrdersToSendAnswer,
+  oldestWait,
   orderLines,
   orderStatus,
   parseBasket,
@@ -356,5 +361,77 @@ describe("the blocks, rendered on the server", () => {
     );
     expect(html).toContain("Waiting for your payment to be confirmed");
     expect(html).toContain("$70.00");
+  });
+
+  it("shop-orders: how many wait and the oldest, each order's goods and its next step", () => {
+    const day = 86_400_000;
+    const ago = (days: number) => new Date(Date.now() - days * day - 60_000).toISOString();
+    const order = (
+      id: string,
+      state: string,
+      kind: string,
+      days: number,
+    ): OrdersToSendAnswer["shipments"][number] => ({
+      id,
+      name: "Standard post",
+      orderId: `ord_${id}`,
+      kind,
+      state,
+      courier: null,
+      tracking: null,
+      collectAt: kind === "collect" ? "The front desk" : null,
+      buyerId: "p1",
+      buyer: id === "s1" ? "Jess Tan" : "Lee Park",
+      createdAt: ago(days),
+      waitingSince: ago(days),
+      lines: [
+        { name: "Club tee, M", quantity: 2, picture: { media: "med_tee", alt: "A tee" } },
+        { name: "Shaker", quantity: 1, picture: null },
+      ],
+    });
+    const toSend = {
+      "x.shop.shipmentsToSend": {
+        shipments: [order("s1", "packed", "post", 3), order("s2", "to_pack", "collect", 0)],
+      },
+    };
+    const hooks = createShopHooks(serverReact(toSend), fakeClient(ALL, toSend).client, () => null);
+    const html = renderToStaticMarkup(
+      <OrdersToSend shop={hooks} glossary={{ person: { one: "member", other: "members" } }} />,
+    );
+    expect(html).toContain("2 orders to send");
+    expect(html).toContain("The oldest has waited 3 days");
+    expect(html).toContain("Jess Tan");
+    expect(html).toContain("2 × Club tee, M, Shaker · Post · 3 days");
+    expect(html).toContain("Collect at The front desk · today");
+    expect(html).toContain("/api/media/med_tee?w=96");
+    // The next step is on the row: sent for a packed parcel, packed for one still to pack.
+    expect(html).toContain("Mark sent");
+    expect(html).toContain("Mark packed");
+    // Nothing of the machinery: no ids and no raw states.
+    expect(html).not.toContain("to_pack");
+    expect(html).not.toContain("ord_s1");
+
+    const none = { "x.shop.shipmentsToSend": { shipments: [] } };
+    const empty = createShopHooks(serverReact(none), fakeClient(ALL, none).client, () => null);
+    expect(renderToStaticMarkup(<OrdersToSend shop={empty} />)).toContain("Nothing to send");
+  });
+
+  it("names an order's next step and how long it has waited", () => {
+    expect(nextStep({ state: "to_pack", kind: "post" })).toBe("pack");
+    expect(nextStep({ state: "packed", kind: "post" })).toBe("send");
+    expect(nextStep({ state: "packed", kind: "collect" })).toBe("ready");
+    expect(nextStep({ state: "ready", kind: "collect" })).toBe("collected");
+    expect(nextStep({ state: "sent", kind: "post" })).toBeNull();
+    const now = Date.parse("2026-12-02T10:00:00Z");
+    expect(daysWaiting("2026-11-29T09:00:00Z", now)).toBe(3);
+    expect(daysWaiting("2026-12-02T09:00:00Z", now)).toBe(0);
+    expect(daysWaiting(null, now)).toBeNull();
+    expect(
+      oldestWait(
+        [{ waitingSince: "2026-12-01T09:00:00Z" }, { waitingSince: "2026-11-27T09:00:00Z" }],
+        now,
+      ),
+    ).toBe(5);
+    expect(oldestWait([], now)).toBeNull();
   });
 });
