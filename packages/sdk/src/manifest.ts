@@ -373,6 +373,9 @@ const actToolSchema = z
     record: z.string().max(60).optional(),
     label: z.string().min(1).max(60).optional(),
     when: actWhenSchema.optional(),
+    with: z
+      .record(z.string().max(60), z.union([z.string().max(200), z.number(), z.boolean()]))
+      .optional(),
     final: z.boolean().optional(),
     undo: z
       .union([

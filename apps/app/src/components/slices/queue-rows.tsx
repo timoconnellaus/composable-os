@@ -16,10 +16,9 @@ import { useState } from "react";
 import { runnable } from "#/lib/act";
 import { useMessages } from "#/lib/messages";
 import { useOp } from "#/lib/query";
-import { type ObjectInfo, recordHref, useObjectInfo } from "#/lib/schema";
+import { type ObjectInfo, useObjectInfo } from "#/lib/schema";
 import { actionFor, actOf, choiceLabel, queueField, sheetFor } from "#/lib/slice-map";
 import { EmptyState, ErrorState } from "../empty-state.tsx";
-import { HrefLink } from "../href-link.tsx";
 import { ActSheet, QueueRowAction, type SheetRecord } from "./act-sheet.tsx";
 
 /** Whole days from `iso` to now. */
@@ -81,22 +80,15 @@ function Row({
       data-queue-row={record.id}
     >
       <div className={cn("grid min-w-0 flex-1 gap-0.5", struck && "text-muted-foreground")}>
-        {spec ? (
-          <Button
-            variant="link"
-            className="h-auto justify-start p-0 text-left text-sm font-normal whitespace-normal text-foreground"
-            onClick={() => onOpen(false)}
-          >
-            <span className={cn("break-words", struck && "line-through")}>{record.title}</span>
-          </Button>
-        ) : (
-          <HrefLink
-            href={recordHref(info.name, record.id)}
-            className={cn("text-sm break-words hover:underline", struck && "line-through")}
-          >
-            {record.title}
-          </HrefLink>
-        )}
+        {/* The row's name opens it where the person is (U30): its sheet, expanded when the
+            object has no sheet action, never the page. */}
+        <Button
+          variant="link"
+          className="h-auto justify-start p-0 text-left text-sm font-normal whitespace-normal text-foreground"
+          onClick={() => onOpen(!spec?.sheet)}
+        >
+          <span className={cn("break-words", struck && "line-through")}>{record.title}</span>
+        </Button>
         {detail && <span className="text-xs text-muted-foreground">{detail}</span>}
       </div>
       {action ? (

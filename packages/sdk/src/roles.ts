@@ -71,6 +71,11 @@ export type ActAction =
       record?: string;
       label?: string;
       when?: ActWhen;
+      /**
+       * Inputs the tool is always given for this action (`{ action: "acknowledge" }`), so one
+       * tool backs several buttons. Never the record's own input, nor one the sheet asks.
+       */
+      with?: Readonly<Record<string, string | number | boolean>>;
       /** It cannot be undone: held five seconds with "Undo", then made (U20). */
       final?: boolean;
       /** What undoes it: another tool of this pack, or a move. */
@@ -429,6 +434,11 @@ function checkObjectAct(
     let inputs: Set<string> | null = null;
     if ("tool" in action) {
       inputs = checkTool(path, action.tool, action.record);
+      for (const input of Object.keys(action.with ?? {})) {
+        if (inputs && !inputs.has(input)) {
+          contract(`${path}.with.${input}`, `"${input}" is not an input of ${action.tool}`);
+        }
+      }
       if (action.undo) {
         if ("tool" in action.undo) checkTool(`${path}.undo`, action.undo.tool, action.undo.record);
         else checkMove(`${path}.undo`, action.undo.move);
@@ -453,6 +463,12 @@ function checkObjectAct(
         return;
       }
       const input = sheet.input?.[field] ?? field;
+      if ("tool" in sheet && sheet.with && input in sheet.with) {
+        contract(
+          `${path}.fields.${i}`,
+          `"${input}" is given by with: the sheet cannot also ask it`,
+        );
+      }
       if (inputs && "tool" in sheet && !inputs.has(input)) {
         contract(
           `${path}.fields.${i}`,

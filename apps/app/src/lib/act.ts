@@ -144,7 +144,11 @@ export function runnable(
   return {
     label,
     run: async (values) => {
-      await callTool(info, action.tool, action.record, record.id, renamed(values));
+      // What the declaration always gives it (`with`) comes after: a sheet never overrides it.
+      await callTool(info, action.tool, action.record, record.id, {
+        ...renamed(values),
+        ...(action.with ?? {}),
+      });
       await after();
     },
     undo: action.final

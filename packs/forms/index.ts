@@ -207,6 +207,8 @@ export default defineExtension({
     submission: {
       role: "work",
       queue: { waiting: ["new", "inHand"] },
+      // An answer is dealt with where it waits (U30): "Done" in place, undone by its move back.
+      act: { inPlace: [{ move: "done", label: "Done", when: { status: ["new", "inHand"] } }] },
       label: "Submission",
       plural: "Submissions",
       icon: "inbox",

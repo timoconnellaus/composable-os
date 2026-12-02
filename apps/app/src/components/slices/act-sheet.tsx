@@ -136,7 +136,7 @@ export function ActSheet({
   const spec = actOf(info.act);
   const sheet = sheetFor(spec, record.values);
   const inPlace = actionFor(spec, record.values);
-  const sections = useSections(info, record, expanded);
+  const sections = useSections(info, record, expanded || !sheet);
   const [values, setValues] = useState<Record<string, unknown>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -190,8 +190,10 @@ export function ActSheet({
       closeLabel={t("sheet.close")}
       footer={footer}
       {...(run ? { actionTitle: run.label } : {})}
-      expanded={expanded}
-      onExpandedChange={onExpandedChange}
+      // With no action to hold, the plain sheet would be empty: it opens expanded on the item's
+      // sections, and has nothing to collapse to (pin 1 of the foundations' review).
+      expanded={expanded || !sheet}
+      {...(sheet ? { onExpandedChange } : {})}
       expandLabel={t("sheet.expand")}
       collapseLabel={t("sheet.collapse")}
       sections={sections}

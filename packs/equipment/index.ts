@@ -249,6 +249,26 @@ export default defineExtension({
     fault: {
       role: "work",
       queue: { waiting: ["reported", "acknowledged"] },
+      // Handled where it waits (U30): acknowledged in place; closed as fixed on a sheet that asks
+      // what fixed it, through `triage` as every close is.
+      act: {
+        inPlace: [
+          {
+            tool: "triage",
+            with: { action: "acknowledge" },
+            label: "Acknowledge",
+            when: { state: "reported" },
+          },
+        ],
+        sheet: {
+          tool: "triage",
+          with: { action: "fixed" },
+          label: "Fixed",
+          fields: ["closedWhy"],
+          input: { closedWhy: "why" },
+          final: true,
+        },
+      },
       label: "Fault",
       plural: "Faults",
       icon: "triangle-alert",
