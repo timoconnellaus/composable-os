@@ -300,3 +300,31 @@ Undo one change in the builder's draft, with every later change that uses what i
 | `needsConfirm` | array of object | yes |   |   |
 | `needsConfirm[].id` | string | yes |   |   |
 | `needsConfirm[].words` | string | yes |   |   |
+
+## build.usage
+
+The builder's model use this month and the business's monthly allowance (admins): what it has cost in US dollars, the limit, what is left, and when it starts again. At the limit the builder takes no turn until the month turns; the draft, the preview, Undo, Publish and History keep working. The allowance is set by the operator, never by the business. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `extensions:manage` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Actors | `human`, `assistant` |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `month` | string | yes |   | The calendar month counted, YYYY-MM (UTC) |
+| `usedUsd` | number | yes |   | What the builder's model use cost this month, in US dollars, at peak rates |
+| `limitUsd` | number or null | yes |   | This month's allowance in US dollars, set by the operator; null: no limit |
+| `leftUsd` | number or null | yes |   | What is left of the allowance; null: no limit |
+| `share` | number or null | yes |   | Used over allowance (1 or more at the limit) |
+| `state` | `"open"`, `"nearly"`, `"reached"` | yes |   | nearly: 80% or more used; reached: the builder takes no turn until startsAgainOn |
+| `startsAgainOn` | string | yes |   | The first day of next month (UTC), YYYY-MM-DD |
+| `source` | `"operator"`, `"host"`, `"none"` | yes |   | Where the allowance comes from: the operator's setting, the host's default, none |

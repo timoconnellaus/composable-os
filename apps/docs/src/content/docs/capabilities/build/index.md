@@ -39,6 +39,10 @@ is not the builder's: that is done on the app's own screens or with the Assistan
 - **A reverse**: what undoes a change once live: a named operation (a view made is deleted, a
   dashboard changed is changed back to what it held, a dashboard deleted is made again).
 - **A version**: what one Publish applied, with what undoes each change.
+- **The monthly allowance**: what the builder's model use (role `build`) may cost a business in a
+  calendar month (UTC), in US dollars. The operator sets it per business (`COS_BUILD_MONTHLY_USD`,
+  `cos client setting set`); otherwise it is the host's default (`buildMonthlyUsd`). The business cannot
+  change it.
 
 ## How the pieces fit
 
@@ -70,7 +74,13 @@ it applies, the reverse is recorded with the version.
 4. **Go back.** History lists the versions. Going back to one makes a draft of the reverses of
    every change published after it, newest first, shown in the publish dialog as "Going back
    undoes these N changes", and published like any draft. Data people wrote since stays.
-5. **From the Assistant.** Asked to change the app's design, the Assistant answers with a link to Build
+5. **The monthly limit.** Each turn first counts the month's use from the business's own usage
+   rows of role `build` (`core_ai_usage`), priced at the role's model's peak rates. At 80% the
+   reply says so, once a month. At the limit a message is refused with "The builder has used this
+   month's allowance. It starts again on 1 January." and no turn runs. The draft, Undo, Publish
+   and History use no model and keep working. Build's menu shows the month's use and what is left
+   (`build.usage`).
+6. **From the Assistant.** Asked to change the app's design, the Assistant answers with a link to Build
    carrying the request (`/build?ask=…`), which Build sends as the first message.
 
 ## What is built
@@ -78,7 +88,7 @@ it applies, the reverse is recorded with the version.
 The draft, its checks by dry run, Undo, Discard, Publish, History and going back; the builder
 agent and its chat; the Build page; the Build link; and the Assistant's hand-off. The preview of
 the app on a copy of the business's data, extensions written through the builder, the checks
-sandbox, starting a product, pointing at something and the monthly limit are not built yet. Until
+sandbox, starting a product and pointing at something are not built yet. The monthly limit is built. Until
 the copy exists, a change to something another change in the draft makes (renaming a dashboard the draft adds) is
 checked when it is published.
 

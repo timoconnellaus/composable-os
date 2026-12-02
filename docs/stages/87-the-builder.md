@@ -761,7 +761,7 @@ in parallel).
 
 - **Step 6** — not built — needs: step 2 — Point at something
 
-- **Step 7** — in progress — branch `feat/stage-87-monthly-limit` — The monthly limit
+- **Step 7** — built — PR #630 — The monthly limit: `COS_BUILD_MONTHLY_USD` (operator) over the host's `buildMonthlyUsd` (US$20), `build.usage`, the turn refused at the limit and the notice at 80%, Build's menu; no migration
 
 - **Step 8** — not built — needs: step 4, stage 77 step 9, stage 77 step 10 — A business's own
   screens

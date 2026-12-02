@@ -2,7 +2,7 @@
 // app is designed (its screens) by talking to the builder. A full-screen page of its own, outside the app's frame,
 // reached from the Build link the frame draws for anyone with `extensions:manage` (so no menu can
 // remove it). The top bar: Build, the business, the draft with its count, History, Changes, Back
-// to the app, Publish. The chat on the left; on the right, until the preview copy arrives (step 2),
+// to the app, Publish, and Build's menu (the builder's allowance this month, step 7). The chat on the left; on the right, until the preview copy arrives (step 2),
 // the draft's list of changes. An editor (docs/screen-standards.md): what is in the draft is
 // always shown, and nothing is live until Publish.
 //
@@ -22,6 +22,7 @@ import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { BuildChanges } from "#/components/build/build-changes";
 import { BuildChat, type ChangeStateOf } from "#/components/build/build-chat";
+import { BuildUsageMenu } from "#/components/build/build-usage-menu";
 import { HistorySheet } from "#/components/build/history-sheet";
 import { PublishDialog } from "#/components/build/publish-dialog";
 import { useBuildChat } from "#/components/build/use-build-chat";
@@ -113,6 +114,7 @@ function BuildPage() {
         >
           Publish
         </Button>
+        <BuildUsageMenu />
       </header>
       {notice ? (
         <p className="border-b bg-muted px-4 py-2 text-sm" role="status" data-testid="build-notice">

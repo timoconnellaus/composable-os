@@ -22796,7 +22796,8 @@
       },
       "invalidates": [
         "build.draft",
-        "build.history"
+        "build.history",
+        "build.usage"
       ]
     },
     {
@@ -22888,7 +22889,8 @@
       },
       "invalidates": [
         "build.draft",
-        "build.history"
+        "build.history",
+        "build.usage"
       ]
     },
     {
@@ -22917,7 +22919,8 @@
       },
       "invalidates": [
         "build.draft",
-        "build.history"
+        "build.history",
+        "build.usage"
       ]
     },
     {
@@ -23171,7 +23174,8 @@
       },
       "invalidates": [
         "build.draft",
-        "build.history"
+        "build.history",
+        "build.usage"
       ]
     },
     {
@@ -23308,7 +23312,8 @@
       },
       "invalidates": [
         "build.draft",
-        "build.history"
+        "build.history",
+        "build.usage"
       ]
     },
     {
@@ -23385,7 +23390,8 @@
       },
       "invalidates": [
         "build.draft",
-        "build.history"
+        "build.history",
+        "build.usage"
       ]
     },
     {
@@ -23463,8 +23469,90 @@
       },
       "invalidates": [
         "build.draft",
-        "build.history"
+        "build.history",
+        "build.usage"
       ]
+    },
+    {
+      "name": "build.usage",
+      "description": "The builder's model use this month and the business's monthly allowance (admins): what it has cost in US dollars, the limit, what is left, and when it starts again. At the limit the builder takes no turn until the month turns; the draft, the preview, Undo, Publish and History keep working. The allowance is set by the operator, never by the business. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "description": "The calendar month counted, YYYY-MM (UTC)"
+          },
+          "usedUsd": {
+            "type": "number",
+            "description": "What the builder's model use cost this month, in US dollars, at peak rates"
+          },
+          "limitUsd": {
+            "description": "This month's allowance in US dollars, set by the operator; null: no limit",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "leftUsd": {
+            "description": "What is left of the allowance; null: no limit",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "share": {
+            "description": "Used over allowance (1 or more at the limit)",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "nearly",
+              "reached"
+            ],
+            "description": "nearly: 80% or more used; reached: the builder takes no turn until startsAgainOn"
+          },
+          "startsAgainOn": {
+            "type": "string",
+            "description": "The first day of next month (UTC), YYYY-MM-DD"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "operator",
+              "host",
+              "none"
+            ],
+            "description": "Where the allowance comes from: the operator's setting, the host's default, none"
+          }
+        },
+        "required": [
+          "month",
+          "usedUsd",
+          "limitUsd",
+          "leftUsd",
+          "share",
+          "state",
+          "startsAgainOn",
+          "source"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
     },
     {
       "name": "capacity.get",
