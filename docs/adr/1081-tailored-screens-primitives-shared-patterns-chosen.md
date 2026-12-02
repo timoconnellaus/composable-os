@@ -45,3 +45,19 @@ which components a screen chooses.
 - AGENTS.md and the screen standards now say primitives are shared, patterns are chosen and
   generic screens are a choice. A PR that adds a generic screen outside a set-up list breaks U34.
 - Each slice step of stage 86 begins from the audit's verdicts for its screens and a mockup.
+
+## Amended 2026-12-02: the second review
+
+Agreed with the owner the same day, after a clean-room second review:
+
+- **Patterns are built, not mocked up.** Each pattern is built as real components with one worked
+  screen using it, on the demo gym, and the owner agrees it in a `kim review` of the running
+  screen. Screens that apply an agreed pattern go straight to build and his `kim review`. (He
+  first chose a mockup per pattern, then the same day chose to skip mockups and go straight to
+  components.)
+- **A short named list of patterns** (U35): the queue, the catalogue, the library, the calendar
+  with its roll, and the sell editor, plus the record page and the set-up page. Adding a pattern
+  is a decision the owner agrees.
+- **Two more tailoring tests** (U34.8 and U34.9): one thing is clearly first and colour marks only
+  what needs attention; and nothing on the screen is about how the system works.
+- **Set-up pages read as sentences with their units** (U36).
