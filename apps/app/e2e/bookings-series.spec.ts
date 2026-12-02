@@ -4,7 +4,7 @@
 // series' coach. Local dev has no cron ticks, so the minute cron that makes the classes is run
 // through the dev-only route (as the webhook spec does).
 import { type APIRequestContext, expect, type Page, test } from "@playwright/test";
-import { open, pickTime, unique } from "./helpers.ts";
+import { open, unique } from "./helpers.ts";
 import { runMinuteCron } from "./integration-helpers.ts";
 
 async function op<T>(request: APIRequestContext, name: string, input: unknown, ok = true) {
@@ -105,7 +105,7 @@ test("staff swap the coach on one class, then move the series: the class moves a
   // The series moves to 13:00, on its page.
   await open(page, `/x/bookings.series/${series.id}`);
   await editDetails(page, async (form) => {
-    await pickTime(form.getByLabel("Starts at (local time)"), "13:00");
+    await form.getByLabel("Starts at (local time)").fill("13:00");
   });
 
   await expect

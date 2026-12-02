@@ -13,7 +13,7 @@ import {
   type Page,
   test,
 } from "@playwright/test";
-import { businessZone, choose, dayIn, open, pickDay, unique } from "./helpers.ts";
+import { businessZone, choose, dayIn, open, pickDay, pickTime, unique } from "./helpers.ts";
 import {
   addFakeResource,
   connectFake,
@@ -433,10 +433,10 @@ test("staff set a plan's class hours as times, up to the end of the day", async 
   await expect(details.locator('[data-field="untilMinute"]')).toHaveText("End of day");
   await details.getByRole("button", { name: "Edit Details" }).click();
   await expect(page.getByLabel("End of day")).toBeChecked();
-  await page.locator("#f-fromMinute").fill("07:30");
+  await pickTime(page.locator("#f-fromMinute"), "07:30");
   // 00:00 as an upper bound is the end of the day, never a bound no class starts before.
   await page.getByLabel("End of day").click();
-  await page.locator("#f-untilMinute").fill("00:00");
+  await pickTime(page.locator("#f-untilMinute"), "00:00");
   await expect(page.getByLabel("End of day")).toBeChecked();
   await page.getByRole("button", { name: "Save" }).click();
   await expect(details.locator('[data-field="fromMinute"]')).toHaveText(/7:30\sam/);

@@ -68,9 +68,13 @@ export async function pickDay(trigger: Locator, date: string): Promise<void> {
 /** Picks a time in a time picker: typed as a person writes one ("13:00", "6pm"), then Enter. */
 export async function pickTime(trigger: Locator, time: string): Promise<void> {
   await trigger.click();
-  const box = trigger.page().getByRole("textbox", { name: /: type a time$/ });
+  // The trigger's own popover: another picker's may still be closing.
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  const popover = trigger.page().locator(`[id="${await trigger.getAttribute("aria-controls")}"]`);
+  const box = popover.getByRole("textbox", { name: /: type a time$/ });
   await box.fill(time);
   await box.press("Enter");
+  await expect(popover).toHaveCount(0);
 }
 
 /**
