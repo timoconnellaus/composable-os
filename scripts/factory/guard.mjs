@@ -35,6 +35,7 @@ export function globsInto(text, factoryHome) {
     const pattern = raw.replace(/^(~|\$HOME|\$\{HOME\})/, homedir());
     try {
       for (const hit of globSync(pattern)) if (isInside(hit, factoryHome)) return true;
+      continue; // Expanded: it reaches only what it matched.
     } catch {}
     // A pattern too wide to expand safely, whose fixed prefix could still reach the home.
     const fixed = pattern.slice(0, pattern.search(/[*?[]/));
