@@ -72,14 +72,22 @@ const gateOf = (item, gates) =>
   typeof item.gate === "string" && gates[item.gate] ? gates[item.gate] : null;
 
 function history(item, gates, repo) {
-  let bounces = 0;
+  // Each check's returns are counted on their own, as the machine counts them.
+  const sent = { "verify-fail": 0, "design-fail": 0 };
   let ciFixes = 0;
   const all = (item.history ?? []).map((h) => {
-    const [title, actor, outcome] = EVENTS[h.event] ?? [cap(h.event), "engine"];
+    let [title, actor, outcome] = EVENTS[h.event] ?? [cap(h.event), "engine"];
+    if (h.event === "blocked" && h.factory) title = "Factory problem";
     let tag = null;
-    if (["verify-fail", "design-fail"].includes(h.event)) tag = `Bounce ${++bounces}`;
+    if (h.event in sent) tag = `Sent back ${++sent[h.event]}`;
     if (h.event === "ci-failed") tag = `CI fix ${++ciFixes}`;
     const links = [];
+    if (h.issue && repo)
+      links.push({
+        label: `Issue #${h.issue}`,
+        url: `https://github.com/${repo}/issues/${h.issue}`,
+        gate: null,
+      });
     const kind = { "mockup-ready": "mockup", "walkthrough-ready": "walkthrough" }[h.event] ?? null;
     if (kind && gates[`${item.id}-${kind}`])
       links.push({
@@ -98,6 +106,7 @@ function history(item, gates, repo) {
       type: h.event,
       title,
       station: h.station ?? null,
+      summary: h.summary ? cut(h.summary, 500) : null,
       detail: h.detail
         ? cut(isSha(h.detail) ? `Commit ${h.detail.slice(0, 12)}` : h.detail, 10_000)
         : null,

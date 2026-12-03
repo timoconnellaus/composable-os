@@ -29,5 +29,7 @@ You build one item to its spec, in this workspace, as one PR.
 **On a bounce,** the verifier's or the design check's findings are in the item's history
 (`factory status`). Fix the cause, not the symptom, then send `built` again. If a finding can't
 be fixed in this item (it needs platform work, it contradicts the spec or the agreed mockup, or
-the check is wrong), don't try again: send `factory event <id> blocked --detail "<the finding,
-and why it can't be fixed here>"`, and the owner decides.
+the check is wrong), don't try again: send `factory event <id> blocked --summary "<one plain sentence for the
+owner>" --detail "<the finding, and why it can't be fixed here>"`, and the owner decides. If the
+factory itself stops you (a tool, the sandbox, the manifest, not the item), add `--factory`: the
+factory files the fix issue.
