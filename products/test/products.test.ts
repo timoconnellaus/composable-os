@@ -351,8 +351,8 @@ describe("a release changing a product (stage 81 step 4)", () => {
 
   it("says what a release carries of each product, for the operator's checks", () => {
     expect(releasedProducts()).toEqual({
-      crm: { packs: ["deals", "leads", "lifecycle"], retired: [] },
-      gym: { packs: [...gym.packs], retired: [] },
+      crm: { packs: ["deals", "leads", "lifecycle"], retired: [], features: {} },
+      gym: { packs: [...gym.packs], retired: [], features: {} },
     });
   });
 });

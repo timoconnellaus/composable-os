@@ -178,7 +178,8 @@ Decision 4 is built as written, with what the build had to settle:
 - **The features come from the host.** `ShippedExtension.features` carries a pack's switchable
   parts from the client's product to `extension.install`, as the host passes its packs; no person
   switches a part. Stage 91 step 4 fills it from `Product.features` and `COS_ADDITIONS`. Until
-  then every switchable part is off.
+  then every switchable part is off. (Note 2026-12-03: stage 91 step 4 built; a part the product
+  retires stays on where it was on, ADR 1160's note of that date.)
 - **A part that turns on and fails its check refuses the change.** Installing or enabling a pack
   re-checks the extensions with a part that needs it in the same batch; one that fails (it names
   an object the pack does not have) refuses the install or enable, naming the extension and part,

@@ -154,6 +154,23 @@ pack is installed. An entry that fails is recorded with why and tried again late
 recorded with a time to try again, five minutes after the first failed run, doubling to six hours,
 or at once when a release or the client's packs change.
 
+## Features
+
+A pack may declare **switchable parts** (`parts` with `switchable: true`, stage 78 step 5, ADR
+1130): fields, tools, views, screens and the rest that are off unless a product turns them on.
+A product turns them on in `features`, by pack: `features: { bookings: ["waitlist"] }`. A part with
+`needs` and no `switchable` turns on beside the packs it needs and is never listed. Each part goes
+in the product's `features` in `products/released.json`. A part the product stops turning on moves
+to `retiredFeatures`: it stays on for every business that has it on, and no business is given it
+anew; dropped without that, it fails the check. No pack the release carries declares a switchable
+part yet, so the gym and the CRM turn none on.
+
+A client adds a part its product does not turn on as `<pack>:<part>` in `COS_ADDITIONS`
+(`--add bookings:waitlist`, `cos client setting set <client> COS_ADDITIONS …`), for a pack the
+client has. An addition turns a part on, never off. The host passes the client's parts (its
+product's and its additions') to the install with its packs, and installs a pack again when they
+change.
+
 ## The demo
 
 Every product ships a demo: a business's worth of fictional records in
@@ -184,6 +201,10 @@ fails when:
   key, repeats a key, or calls an operation setup may not call;
 - a setup key is not in `products/released.json`, was released as another kind, or is a released
   `call` that changed (`checkHistory`);
+- a feature names a pack the product does not list, or a part that is not a switchable part of
+  that pack; a part is both turned on and retired;
+- a part in `products/released.json` is in neither `features` nor `retiredFeatures`, or a part
+  turned on or retired is not in it (`checkHistory`);
 - the product has no demo dataset and is not on `DEMO_PENDING`, is on it and has one, or its demo
   names (`{ $setup }`) what is not a `record` entry of its setup.
 

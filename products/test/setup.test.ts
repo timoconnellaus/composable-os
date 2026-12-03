@@ -356,7 +356,7 @@ describe("setup in released.json (stage 91 step 1)", () => {
 
   it("holds each product's packs and setup hashes", () => {
     for (const id of Object.keys(released)) {
-      expect(Object.keys(released[id] ?? {}).sort()).toEqual(["packs", "setup"]);
+      expect(Object.keys(released[id] ?? {}).sort()).toEqual(["features", "packs", "setup"]);
     }
     expect(history(fixtureProduct, record())).toEqual([]);
   });

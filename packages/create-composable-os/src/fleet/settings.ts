@@ -94,7 +94,7 @@ export function additionsProblem(
   if (!definition) {
     return "COS_ADDITIONS adds to a product: this client has none yet (cos client product set gives it one)";
   }
-  const problems = additionsProblems(value, definition.packs, catalogue);
+  const problems = additionsProblems(value, definition.packs, catalogue, definition.features);
   if (problems.length) return problems.join("; ");
   if (current !== null) {
     const packs = listOf(value);

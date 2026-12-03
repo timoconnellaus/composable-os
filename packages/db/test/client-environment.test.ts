@@ -24,10 +24,13 @@ import { buildClientEnvironment, withoutFleetOrigins } from "../src/client-envir
 import { bindingProof, PROOF } from "../src/client-proofs.ts";
 import { CORE_SCHEMA_VERSION } from "../src/migrate.ts";
 import {
+  additionsOf,
   type ClientId,
   type ClientRecord,
   clientPacks,
+  clientParts,
   clientRetiredPacks,
+  operatorSettingProblem,
   type ProductLookup,
   readRegistry,
 } from "../src/registry.ts";
@@ -310,6 +313,45 @@ describe("buildClientEnvironment", () => {
     expect(clientRetiredPacks("crm", "leads", next)).toEqual([]);
     // A client not yet given a product has none retired.
     expect(clientRetiredPacks(undefined, undefined, next)).toEqual([]);
+  });
+
+  it("derives a client's parts from its product and its additions (stage 91 step 4)", () => {
+    const product: ProductLookup = (id) =>
+      id === "gym"
+        ? {
+            packs: ["bookings", "shop"],
+            features: { bookings: ["waitlist"] },
+            retiredFeatures: { shop: ["giftCards", "layby"] },
+          }
+        : null;
+    // The product's parts; an addition `<pack>:<part>` turns one more on, never one off.
+    expect(clientParts("gym", undefined, product)).toEqual({
+      on: { bookings: ["waitlist"] },
+      retired: { shop: ["giftCards", "layby"] },
+    });
+    expect(clientParts("gym", "offers,shop:layby,bookings:waitlist,bookings:queue", product)).toEqual({
+      on: { bookings: ["waitlist", "queue"], shop: ["layby"] },
+      retired: { shop: ["giftCards"] },
+    });
+    // An addition's parts are never packs.
+    expect(clientPacks("gym", "offers,shop:layby", product)).toEqual(["bookings", "shop", "offers"]);
+    expect(clientRetiredPacks("gym", "bookings:queue", product)).toEqual([]);
+    expect(additionsOf("offers, bookings:queue,offers")).toEqual({
+      packs: ["offers"],
+      parts: { bookings: ["queue"] },
+    });
+    // A client not yet given a product has none.
+    expect(clientParts(undefined, "bookings:queue", product)).toEqual({ on: {}, retired: {} });
+  });
+
+  it("takes parts as <pack>:<part> in COS_ADDITIONS (stage 91 step 4)", () => {
+    expect(operatorSettingProblem("COS_ADDITIONS", "offers,bookings:waitlist")).toBeNull();
+    expect(operatorSettingProblem("COS_ADDITIONS", "bookings:Waitlist")).toMatch(
+      /<pack>:<part>/,
+    );
+    expect(operatorSettingProblem("COS_ADDITIONS", "bookings:waitlist,bookings:waitlist")).toBe(
+      "COS_ADDITIONS: a pack or part is named twice",
+    );
   });
 
   it("never takes a client's retired packs from a registry row (stage 81 step 4)", () => {

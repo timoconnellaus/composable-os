@@ -239,7 +239,9 @@ read the plain pipeline.
 
 ### Part E: features (decision 3)
 
-- `features: { bookings: ["waitlist"] }` lists the **switchable** parts of each listed pack
+- `features: { <pack>: ["<part>"] }` (for instance `{ bookings: ["waitlist"] }`, were Bookings'
+  waiting lists a part: today they are not, and no shipped pack declares a switchable part yet;
+  stage 78's later steps declare the first) lists the **switchable** parts of each listed pack
   the product turns on (stage 78's `parts`, `switchable: true`: [stage 78, Declared parts](78-general-packs.md#declared-parts-step-5),
   ADR [1130](../adr/1130-neutral-identifiers-declared-parts-and-the-stock-pack.md); a part is
   never a whole object). A part with `needs` and no
@@ -355,6 +357,12 @@ ADR 0405). Written last, from composing the first new product.
 7. Jobs seeds one plain pipeline; "Trades" and "Projects" are in no pack; Jobs' tests and e2e pass.
 8. A product listing a part that is not switchable, or of a pack it does not list, fails the
    check; an addition `bookings:waitlist` turns the part on for that client only.
+   *Amended 2026-12-03 (step 4, coordinator's answer):* no shipped pack declares a switchable
+   part yet, so `bookings:waitlist` is illustrative. The criterion is met with fixture parts: the
+   check's tests declare a switchable `waitlist` part on Bookings in a copy of the catalog
+   (`products/test/features.test.ts`), and the install's test a fixture pack `ptlists` with a
+   switchable `waitlist` part, which the addition `ptlists:waitlist` turns on for the client that
+   adds it only (`apps/runner/test/product-parts.test.ts`).
 9. A product binding an object not in its packs, a pattern the object lacks, or an override
    `checkBindingOverride` refuses fails the check.
 10. The demo job loads the client's product's dataset; a demo step may name `{ $setup }`; a
@@ -434,7 +442,7 @@ parallel).
 - **Step 3** — not built — needs: step 2, the trades product (stage 89) — Jobs' pipelines leave
   the pack
 
-- **Step 4** — not built — needs: step 1, stage 78 step 5 — Features: a product's parts
+- **Step 4** — built — PR #TBD — Features: a product's parts: `Product.features` and `retiredFeatures`, checked against each pack's declared parts (the catalog's `parts`, `checkFeatures`); `released.json` holds each product's `features`, and `checkHistory` refuses a released part dropped without `retiredFeatures`; `COS_ADDITIONS` takes `<pack>:<part>` (`additionsOf`, `clientParts` in `packages/db/src/registry.ts`; the operator's checks in `cos client` read the release's switchable parts from `roles.json`); cos-runner's shipped list passes each pack the client's parts (`withParts`) and its install record's hash changes with them; a retired part stays on where it was on (`shippedFeatures`, in the boot install and `extension.install`); no shipped pack declares a switchable part yet, so the tests use fixture parts (criterion 8 amended); ADR 1160 note
 
 - **Step 5** — not built — needs: step 1, stage 86 step 11 — Bindings on the product
 

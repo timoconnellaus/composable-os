@@ -279,6 +279,11 @@ export function fleetHostnameProblems(ctx: FleetContext, client: NewClient): str
 export interface PackCatalogue {
   carried: readonly string[];
   requires: Readonly<Record<string, readonly string[]>>;
+  /**
+   * Each carried pack's declared parts that switch (stage 78 step 5; `roles.json`'s `parts`), for
+   * an addition's `<pack>:<part>` (stage 91 Part E). Absent: a kit from before them.
+   */
+  switchable?: Readonly<Record<string, readonly string[]>>;
 }
 
 /** A release's catalogue from its client kit, or null when the kit has no `packs.json`. */
@@ -287,11 +292,27 @@ export function packCatalogue(kit: ReadonlyMap<string, Uint8Array>): PackCatalog
   if (!listed) return null;
   const roles = kit.get("contract/roles.json");
   const parse = (bytes: Uint8Array) => JSON.parse(new TextDecoder().decode(bytes));
+  const contract = roles
+    ? (parse(roles) as {
+        requires?: PackCatalogue["requires"];
+        parts?: Record<string, Record<string, { switchable?: boolean }>>;
+      })
+    : {};
   return {
     carried: parse(listed) as string[],
-    requires: roles
-      ? ((parse(roles) as { requires?: PackCatalogue["requires"] }).requires ?? {})
-      : {},
+    requires: contract.requires ?? {},
+    ...(roles
+      ? {
+          switchable: Object.fromEntries(
+            Object.entries(contract.parts ?? {}).map(([pack, parts]) => [
+              pack,
+              Object.entries(parts)
+                .filter(([, part]) => part.switchable === true)
+                .map(([name]) => name),
+            ]),
+          ),
+        }
+      : {}),
   };
 }
 
@@ -344,7 +365,9 @@ export function releaseCarriesProblems(
     }
   }
   const lacking = (value: string | undefined) =>
-    listedPackIds(value ?? "").filter((id) => id !== "*" && !carries.packs.includes(id));
+    listedPackIds(value ?? "").filter(
+      (id) => id !== "*" && !id.includes(":") && !carries.packs.includes(id),
+    );
   const additions = lacking(settings.COS_ADDITIONS);
   if (additions.length) {
     problems.push(`it adds ${additions.join(", ")}, which ${version} does not carry`);
@@ -378,14 +401,38 @@ export function additionsProblems(
   additions: string,
   productPacks: readonly string[],
   catalogue?: PackCatalogue | null,
+  productFeatures: Readonly<Record<string, readonly string[]>> = {},
 ): string[] {
-  const ids = listedPackIds(additions);
+  const entries = listedPackIds(additions);
+  const ids = entries.filter((id) => !id.includes(":"));
   const already = ids.filter((id) => productPacks.includes(id));
   if (already.length) {
     return [
       `COS_ADDITIONS names ${already.join(", ")}, which the product already has: an addition adds a pack it lacks`,
     ];
   }
+  // Parts it switches on (stage 91 Part E): of a pack the client has, switchable, and not one
+  // the product turns on already.
+  const parts = entries.filter((id) => id.includes(":"));
+  const partProblems: string[] = [];
+  for (const entry of parts) {
+    const [pack = "", part = ""] = entry.split(":");
+    if (!productPacks.includes(pack) && !ids.includes(pack)) {
+      partProblems.push(
+        `COS_ADDITIONS turns on ${entry}, a part of ${pack}, which the client does not have: add the pack too`,
+      );
+    } else if (productFeatures[pack]?.includes(part)) {
+      partProblems.push(
+        `COS_ADDITIONS turns on ${entry}, which the product already turns on: an addition adds a part it lacks`,
+      );
+    } else if (catalogue?.switchable && !catalogue.switchable[pack]?.includes(part)) {
+      const offered = catalogue.switchable[pack] ?? [];
+      partProblems.push(
+        `COS_ADDITIONS turns on ${entry}, which is not a switchable part of ${pack} in this release (it has ${offered.length ? offered.join(", ") : "none"})`,
+      );
+    }
+  }
+  if (partProblems.length) return partProblems;
   if (!catalogue) return [];
   const unknown = ids.filter((id) => !catalogue.carried.includes(id));
   if (unknown.length) {
@@ -432,7 +479,12 @@ export function productProblems(
   if (uncarried.length) {
     return [`the product ${id} needs ${uncarried.join(", ")}, which this release does not carry`];
   }
-  return additionsProblems(client.settings?.COS_ADDITIONS ?? "", product.packs, catalogue);
+  return additionsProblems(
+    client.settings?.COS_ADDITIONS ?? "",
+    product.packs,
+    catalogue,
+    product.features,
+  );
 }
 
 /**

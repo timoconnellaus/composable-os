@@ -11,6 +11,7 @@ import {
   reconcileWaiting,
   requireHost,
 } from "../extensions/install.ts";
+import { partsList, shippedFeatures } from "../extensions/host.ts";
 import { authoringIntent, intentRequestInput } from "../extensions/intent.ts";
 import { HIDDEN_RETENTION_DAYS, planDropHidden } from "../extensions/reconciler.ts";
 import { loadSchemaState } from "../extensions/schema.ts";
@@ -433,22 +434,22 @@ export const extensionInstall = defineOperation({
       if (!shipped) throw new NotFoundError("shipped extension", input.id);
       // A pack the client's product dropped is updated where installed, never installed anew
       // (stage 81 step 4): an admin cannot widen the product by installing it.
-      if (shipped.retired) {
-        const installed = await ctx.db
-          .selectFrom("core_extensions")
-          .select("id")
-          .where("id", "=", input.id)
-          .executeTakeFirst();
-        if (!installed) throw new NotFoundError("shipped extension", input.id);
-      }
+      const installed = await ctx.db
+        .selectFrom("core_extensions")
+        .select(["id", "features"])
+        .where("id", "=", input.id)
+        .executeTakeFirst();
+      if (shipped.retired && !installed) throw new NotFoundError("shipped extension", input.id);
       const { commit } = await host.commitShipped(input.id);
+      // The switchable parts the client turns on (stage 78 step 5, stage 91 Part E), with the
+      // retired ones it has on kept.
+      const features = shippedFeatures(shipped, partsList(installed?.features));
       return installExtension(ctx, {
         id: input.id,
         commit,
         source: "shipped",
         confirmedJoins: input.joins,
-        // The switchable parts the client's product turns on (stage 78 step 5, stage 91).
-        ...(shipped.features ? { features: shipped.features } : {}),
+        ...(features ? { features } : {}),
       });
     }
     const { commit } = await host.commit({

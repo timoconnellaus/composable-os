@@ -1304,7 +1304,8 @@ A deploy-time setting held in the registry for one client by its env name (`CLIE
 at `cos client add`, and on a running client only the few `cos client setting` changes, each
 checked (additions only ever wider). The client's **name** (`COS_CLIENT_NAME`, which was
 `COS_PRODUCT_LABEL`) is one: the name its screens and mail give the product. Its packs are not one:
-the client's environment derives `COS_PACKS` from `COS_PRODUCT` and `COS_ADDITIONS`.
+the client's environment derives `COS_PACKS` from `COS_PRODUCT` and `COS_ADDITIONS`. An addition
+is a pack, or a switchable part of one of its packs as `<pack>:<part>` (stage 91 step 4).
 
 **Client's environment** (stage 66; ADR 0613)
 What an entry of a host that serves many clients hands everything below it: an object shaped
@@ -1441,7 +1442,9 @@ A named group in a pack's manifest (`parts`) of fields, permissions, roles' addi
 views, record tabs, screens, sections, dashboards, automations or document variants that exist
 only sometimes: when every pack it **needs** is installed and on (Courses' training-session lesson
 beside Programs), or, if **switchable**, when the product turns it on (`Product.features`, stage
-91; the host passes it to the install). The host stores the manifest with the parts that are on
+91 step 4) or the client adds it (`<pack>:<part>` in `COS_ADDITIONS`; never off); the host passes
+the client's parts to the install, and a part the product retires (`retiredFeatures`) stays on
+where it was on. The host stores the manifest with the parts that are on
 merged in, so everything else sees only those; installing, disabling or enabling a needed pack
 re-checks and reconciles the packs waiting for it. Off, a part is hidden and its data kept (its
 fields are never dropped). Never a whole object. Widens an automation's `onlyWith` (ADR 0812),

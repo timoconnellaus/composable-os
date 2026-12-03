@@ -71,6 +71,11 @@ export interface PackFacts {
    * `<pack>.<object>`): its record tabs, its panels that name a tab, and its record screens.
    */
   recordTabs: Record<string, string[]>;
+  /**
+   * Its declared parts by name (stage 78 step 5, ADR 1130): whether the product may switch each
+   * on (`Product.features`, stage 91 Part E).
+   */
+  parts: Record<string, { switchable: boolean }>;
 }
 
 export interface Catalog {
@@ -184,6 +189,12 @@ export function packFacts(manifest: ExtensionManifest): PackFacts {
     hasSettings: Object.keys(manifest.settings).length > 0,
     requires: [...(manifest.requires ?? [])],
     recordTabs,
+    parts: Object.fromEntries(
+      Object.entries(manifest.parts ?? {}).map(([name, part]) => [
+        name,
+        { switchable: part.switchable === true },
+      ]),
+    ),
   };
 }
 

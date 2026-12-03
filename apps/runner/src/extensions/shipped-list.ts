@@ -18,18 +18,27 @@
 //   The object is read and checked against the hash, so only what the deploy set is installed;
 //   anything else fails closed. Its extensions are shipped extensions: they arrived by a deploy
 //   a person ran, as packs do, and install without approval (ADR 0414's `shipped` source).
-import { sha256Hex } from "@composable-os/core";
+import { currentProduct, sha256Hex } from "@composable-os/core";
+import { clientParts, type ProductLookup } from "@composable-os/db/registry";
 import { clientKeyOf } from "../client-scope.ts";
 import { PRODUCT_PACKS, SHIPPED_EXTENSIONS } from "../generated/shipped.ts";
 
 export type ShippedSource = (typeof SHIPPED_EXTENSIONS)[number] & {
   retired?: boolean;
-  /** The switchable parts the product turns on (stage 78 step 5): stage 91 fills it. */
+  /**
+   * The switchable parts the client turns on (stage 78 step 5): its product's `features` and its
+   * additions' `<pack>:<part>` (stage 91 Part E, `clientParts`). Set on every pack of a client
+   * with a product; absent otherwise (the install keeps those it had).
+   */
   features?: readonly string[];
+  /** Parts its product dropped: kept on where the client has them on (`retiredFeatures`). */
+  retiredFeatures?: readonly string[];
 };
 
 export interface ShippedListEnv {
   COS_PACKS?: string;
+  /** Its packs and parts beyond its product's (stage 81, stage 91 Part E): the parts are read here. */
+  COS_ADDITIONS?: string;
   COS_RETIRED_PACKS?: string;
   COS_ORG_EXTENSIONS?: string;
   /**
@@ -104,6 +113,25 @@ export function packsProblem(value: string | undefined): string | null {
   }
 }
 
+/**
+ * The packs with the switchable parts the client turns on (stage 91 Part E, ADR 1160): its
+ * product's `features` and its additions' parts, and the parts its product retired. A client with
+ * no product gets none set, so the install keeps what each pack had.
+ */
+export function withParts(
+  packs: readonly ShippedSource[],
+  env: Pick<ShippedListEnv, "COS_ADDITIONS">,
+  product: (NonNullable<ReturnType<ProductLookup>> & { id: string }) | null = currentProduct(),
+): ShippedSource[] {
+  if (!product) return [...packs];
+  const { on, retired } = clientParts(product.id, env.COS_ADDITIONS, () => product);
+  return packs.map((pack) => ({
+    ...pack,
+    features: on[pack.id] ?? [],
+    ...(retired[pack.id]?.length ? { retiredFeatures: retired[pack.id] } : {}),
+  }));
+}
+
 // By environment, then content hash (stage 66 step 5, ADR 0617): a client's own extensions are
 // read from its own files, and never handed to another client that names the same hash.
 const orgCache = new WeakMap<object, Map<string, ShippedSource[]>>();
@@ -168,7 +196,7 @@ export async function shippedExtensions(
   env: ShippedListEnv,
   dev = VITE_DEV,
 ): Promise<ShippedSource[]> {
-  const packs = [...listedPacks(env.COS_PACKS), ...retiredPacks(env)];
+  const packs = withParts([...listedPacks(env.COS_PACKS), ...retiredPacks(env)], env);
   const own = await orgExtensions(env);
   // An org's extension never takes the id of a pack this release carries, listed or not: a
   // pack's id is what the admin's built-in screens and pack roles are keyed by (stage 47, ADR

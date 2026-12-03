@@ -197,7 +197,8 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
   client's product (`COS_PRODUCT`, stage 81 step 3; required at `cos client add --product`) is
   carried on its scope the same way and read by `currentProduct` (packages/core/src/product.ts):
   each client's menu follows its own product, and its environment derives `COS_PACKS` from the
-  product's packs and its `COS_ADDITIONS` (`clientPacks`, packages/db/src/registry.ts). A client
+  product's packs and its `COS_ADDITIONS` (`clientPacks`, packages/db/src/registry.ts); an
+  addition `<pack>:<part>` is a part, not a pack (`clientParts`, stage 91 step 4). A client
   added before stage 81 keeps its `COS_PACKS` and `COS_PRESET` rows until `cos client product
   set` moves it (step 5: before and after compared, `setClientProduct` writing all four rows in
   one registry batch); a
@@ -3641,8 +3642,12 @@ a manifest's `parts` are named groups of fields (on its own objects or another p
 grantable and restricted permissions, roles and additions to its roles, tools, views, record tabs
 and panels, dashboards, automations, screens, Today items, sections of My account and document
 variants, each on while every pack it `needs` is installed and on and, when `switchable`, while the
-product turns it on (`ShippedExtension.features`, which stage 91 fills from
-`Product.features[packId]`). `validateManifest` (`packages/sdk/src/parts.ts`) checks the pack alone,
+product turns it on (`ShippedExtension.features`, which cos-runner's shipped list fills, stage
+91 step 4, from the client's product's `features[packId]` and its additions' `<pack>:<part>`:
+`clientParts` in packages/db/src/registry.ts, `withParts` in apps/runner; a part the product
+retired, `retiredFeatures`, stays on where the client has it on: `shippedFeatures` in
+packages/core/src/extensions/host.ts). A change to a client's parts changes its install record's
+list hash, so the pack is installed again at its next request. `validateManifest` (`packages/sdk/src/parts.ts`) checks the pack alone,
 then each part merged in, reporting what a part adds at `parts.<name>…`; a part whose packs are not
 here is checked for its shape and names only. The install stores the manifest **with the parts
 that are on merged in** as `core_extensions.manifest` (migration 1810), so tools, views, screens,

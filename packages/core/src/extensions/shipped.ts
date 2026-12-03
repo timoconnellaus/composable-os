@@ -8,7 +8,12 @@ import type { GateFloor } from "../gate.ts";
 import { invokeByName } from "../invoke.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { SYSTEM_USER } from "../users.ts";
-import type { ExtensionHost, ShippedExtension } from "./host.ts";
+import {
+  type ExtensionHost,
+  partsList,
+  type ShippedExtension,
+  shippedFeatures,
+} from "./host.ts";
 
 export interface ShippedInstallResult {
   id: string;
@@ -75,8 +80,8 @@ async function installOne(
       .where("id", "=", shipped.id)
       .executeTakeFirst();
     // The product's switchable parts changed (stage 78 step 5): installed again to turn them.
-    const sameFeatures =
-      !shipped.features || row?.features === JSON.stringify([...shipped.features]);
+    const features = shippedFeatures(shipped, partsList(row?.features));
+    const sameFeatures = !features || row?.features === JSON.stringify(features);
     if (row?.commit_oid === commit && sameFeatures) {
       return done({ id: shipped.id, outcome: "unchanged" });
     }

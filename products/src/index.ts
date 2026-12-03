@@ -92,13 +92,26 @@ export function productById(id: string | null | undefined): Product | null {
 
 /**
  * What a release says of each product it carries, for the operator's checks (`products.json` in
- * the client kit, stage 81 step 4): its packs and its retired packs, by id.
+ * the client kit, stage 81 step 4): its packs and its retired packs, by id, and the switchable
+ * parts it turns on (stage 91 Part E), by pack.
  */
-export function releasedProducts(): Record<string, { packs: string[]; retired: string[] }> {
+export function releasedProducts(): Record<
+  string,
+  { packs: string[]; retired: string[]; features: Record<string, string[]> }
+> {
   return Object.fromEntries(
     PRODUCT_IDS.map((id) => {
       const p = PRODUCTS[id] as Product;
-      return [id, { packs: [...p.packs], retired: [...(p.retired ?? [])] }];
+      return [
+        id,
+        {
+          packs: [...p.packs],
+          retired: [...(p.retired ?? [])],
+          features: Object.fromEntries(
+            Object.entries(p.features ?? {}).map(([pack, parts]) => [pack, [...parts]]),
+          ),
+        },
+      ];
     }),
   );
 }
