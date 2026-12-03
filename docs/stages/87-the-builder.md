@@ -778,7 +778,7 @@ in parallel).
   still to be made). Criterion 2 waits for stage 86 step 1; criterion 7 of the spec as agreed is
   step 11.
 
-- **Step 4** — built — PR #TBD — The checks sandbox: `apps/checks` (a Node server running `cos
+- **Step 4** — built — PR #665 — The checks sandbox: `apps/checks` (a Node server running `cos
   ext test` and the screen lint on an extension's files, its image built from the checkout, and
   cos-checks, the Worker holding it as a container with no network, one per client), the runner's
   `runChecks` over `CHECKS_SANDBOX` (kept apart per client) or `COS_CHECKS_URL` in development,
