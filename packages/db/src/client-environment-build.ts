@@ -6,6 +6,7 @@ import {
   type ClientObjectNamer,
   clientObjectNamer,
   keepBucketApart,
+  keepChecksApart,
   keepKeyValueApart,
   keepLoaderApart,
   keepObjectsApart,
@@ -176,6 +177,8 @@ export const BINDING_WRAPPERS: ReadonlyArray<{
     { applies: named("RUNNER"), wrap: keepRunnerApart as BindingWrapper },
     // Review of #520, M3: the client in every Worker Loader id.
     { applies: named("LOADER"), wrap: keepLoaderApart as BindingWrapper },
+    // Stage 87 step 4 (ADR 1092): the client names its own checks container.
+    { applies: named("CHECKS_SANDBOX"), wrap: keepChecksApart as BindingWrapper },
   ].map((entry) => Object.freeze(entry)),
 );
 

@@ -8,3 +8,7 @@ INTEGRATIONS_FAKE_PROVIDER=true
 # development uses Cloudflare's documented test secret, which always passes, with its test site key
 # (apps/app's TURNSTILE_SITE_KEY). Never a deployment's.
 TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+# Stage 87 step 4 (ADR 1092): the builder's checks sandbox, run on this machine with
+# `pnpm --filter @composable-os/checks dev`. Without it running, Build says the extension tests and
+# the screen rules did not run.
+COS_CHECKS_URL=http://localhost:8788

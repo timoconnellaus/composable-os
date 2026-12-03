@@ -62,19 +62,45 @@ export function ChecksLine({ draft }: { draft: BuildDraft }) {
       </Alert>
     );
   }
+  const words = passedWords(
+    checks,
+    draft.changes.some((c) => c.kind === "extension"),
+  );
   return (
     <Alert data-testid="build-checks">
       <CircleCheckIcon />
-      <AlertTitle>
-        {draft.changes.some((c) => c.kind === "extension")
-          ? "Checks passed: each change was tried against your data, and the extension check passed."
-          : "Checks passed: each change was tried against your data."}
-      </AlertTitle>
-      <AlertDescription>
-        The extension tests and the screen rules did not run: they arrive with the checks sandbox.
-      </AlertDescription>
+      <AlertTitle>{words.title}</AlertTitle>
+      {words.note ? <AlertDescription>{words.note}</AlertDescription> : null}
     </Alert>
   );
+}
+
+type Checks = NonNullable<NonNullable<BuildDraft["draft"]>["checks"]>;
+
+/**
+ * What a passed check says (ADR 1090 Part G, stage 87 step 4): with an extension in the draft, the
+ * three checks by name (the extension check, its tests, the screen rules); when the checks sandbox
+ * did not run (a deployment without one), that the tests and the screen rules did not run, and why.
+ */
+export function passedWords(
+  checks: Checks,
+  hasExtension: boolean,
+): { title: string; note: string | null } {
+  if (!hasExtension) {
+    return { title: "Checks passed: each change was tried against your data.", note: null };
+  }
+  const { tests, screens, reason } = checks.sandbox;
+  if (tests === "passed" && screens === "passed") {
+    return {
+      title: "Checks passed: the extension check, its tests, and the screen rules.",
+      note: "Each change was also tried against your data.",
+    };
+  }
+  return {
+    title:
+      "Checks passed: each change was tried against your data, and the extension check passed.",
+    note: `The extension tests and the screen rules did not run${reason ? `: ${reason}` : "."}`,
+  };
 }
 
 export function ChangeRow({

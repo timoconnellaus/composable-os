@@ -1457,6 +1457,14 @@ classes, settings, records, rules and automations) is not the builder's: the nor
 Assistant do it.
 _Avoid_: studio, editor (for the whole page), the assistant (a person's own thread, ADR 0340)
 
+**Checks sandbox** (stage 87 step 4, ADR 1092)
+The container where a business's own extension gets the checks a pack gets in a checkout that need
+Node: `cos ext test` (every tool and automation named in a test, and the tests passing) and the
+screen lint. Built for each release from the platform's checkout, with no network, one per
+business. The builder's extension changes and Publish run it; extension code itself still runs in
+the runner.
+_Avoid_: test runner, CI (for this)
+
 **Draft** (of a build)
 The one list of **changes** a business has not yet published: each an operation call, an extension
 commit, a version of its own product or (later) a screen, in order, with a plain-words line, who

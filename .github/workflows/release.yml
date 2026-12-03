@@ -133,6 +133,24 @@ jobs:
           path: release-out
           retention-days: 30
 
+  # The checks sandbox (stage 87 step 4, ADR 1092): its container image, built for this release
+  # from this checkout, and proved: with no network it passes a tested extension, refuses a tool no
+  # test names, and a test that reaches the internet fails. Pushing it where a deployment's
+  # container can pull it, and the deploy engine making the container application, are still to
+  # come (ADR 1092, "What staging still needs").
+  checks-image:
+    name: Checks sandbox image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      - name: Build and test the image
+        env:
+          CHECKS_IMAGE: cos-checks:${{ github.ref_name }}
+        run: node apps/checks/scripts/image-test.mjs
+
   smoke:
     name: Smoke install (real Cloudflare account)
     needs: build

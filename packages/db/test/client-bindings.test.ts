@@ -14,6 +14,7 @@ import {
   clientWorkflowId,
   isObjectName,
   keepBucketApart,
+  keepChecksApart,
   keepKeyValueApart,
   keepLoaderApart,
   keepObjectsApart,
@@ -649,6 +650,43 @@ describe("Worker Loader: the client in every worker id (review of #520, M3)", ()
   });
 });
 
+describe("the checks sandbox: the client names its container (stage 87 step 4)", () => {
+  it("sends every run to the client's own container, whatever the request named", async () => {
+    covers("checks", "fetch");
+    const seen: { instance: string | null; url: string; body: string }[] = [];
+    const sandbox = {
+      fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        seen.push({
+          instance: request.headers.get("cos-checks-instance"),
+          url: request.url,
+          body: await request.text(),
+        });
+        return new Response("{}");
+      },
+      connect: () => {
+        throw new Error("the real binding");
+      },
+    } as unknown as Fetcher;
+    const a = keepChecksApart(sandbox, A);
+    await a.fetch("https://checks/run", { method: "POST", body: '{"a":1}' });
+    // Another client's name in the request is replaced, never passed on.
+    await a.fetch(
+      new Request("https://checks/run", {
+        method: "POST",
+        headers: { "cos-checks-instance": "gym-b" },
+        body: "{}",
+      }),
+    );
+    expect(seen).toEqual([
+      { instance: "gym-a", url: "https://checks/run", body: '{"a":1}' },
+      { instance: "gym-a", url: "https://checks/run", body: "{}" },
+    ]);
+    expect(Object.keys(a)).toEqual(["fetch"]);
+    expectNoWayBack(a, sandbox);
+  });
+});
+
 describe("the runner: the client named on every call", () => {
   it("offers each listed method as callAs(<client>, <method>, args), and nothing else", async () => {
     covers("runner", ...RUNNER_METHODS);
@@ -700,6 +738,7 @@ describe("every method of every wrapper (review of #512, S2)", () => {
       objects: keepObjectsApart(real.CLIENT_DB, A, clientObjectNamer(HOST, A, null)),
       runner: keepRunnerApart(fakeRunner, A) as object,
       loader: keepLoaderApart({ get: () => null, load: () => null } as unknown as WorkerLoader, A),
+      checks: keepChecksApart({ fetch: () => null } as unknown as Fetcher, A),
     };
     const untested: string[] = [];
     for (const [kind, wrapper] of Object.entries(wrappers)) {

@@ -144,6 +144,10 @@
     // sha256 of the org's own extensions in BLOBS, both set by `cos deploy` (stage 24, ADR 0422).
     "COS_PACKS": "*",
     "COS_ORG_EXTENSIONS": "",
+    // Development only (stage 87 step 4, ADR 1092): where a local checks server listens
+    // (`pnpm --filter @composable-os/checks dev`, http://localhost:8788). A deployment reaches the
+    // checks sandbox through CHECKS_SANDBOX, a service binding the deploy engine adds.
+    "COS_CHECKS_URL": "",
     // codemode:ai and proposal summaries use the model role registry (ADR 0150), like cos-app:
     // keep these in step with apps/app/wrangler.jsonc. Workers AI needs an `ai` binding, added
     // by `pnpm run deploy` (COS_AI, docs/deploying.md).

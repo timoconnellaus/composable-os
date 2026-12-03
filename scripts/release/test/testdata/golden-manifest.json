@@ -1301,6 +1301,11 @@
           "type": "plain_text"
         },
         {
+          "name": "COS_CHECKS_URL",
+          "text": "",
+          "type": "plain_text"
+        },
+        {
           "name": "COS_ORG_EXTENSIONS",
           "text": "",
           "type": "plain_text"
@@ -1403,7 +1408,7 @@
           "source": "user"
         }
       ],
-      "sha256": "28e4ecb41dad04aaf326998f9aa6ee1d7c6f9b849527ab95e09c5d20b99df180"
+      "sha256": "0a9545668d6f6a03e5fd1dbe1a330a57b252ce5d5017c1266f47d68c11408b7d"
     },
     {
       "bindings": [],

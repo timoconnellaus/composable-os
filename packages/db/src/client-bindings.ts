@@ -645,6 +645,28 @@ export function keepLoaderApart(loader: WorkerLoader, client: ClientId): WorkerL
   } as WorkerLoader;
 }
 
+// --- The checks sandbox: the client names the container ---------------------------------------
+
+/** The header cos-checks reads to choose the container a run goes to (apps/checks/src/worker.ts). */
+export const CHECKS_INSTANCE_HEADER = "cos-checks-instance";
+
+/**
+ * The checks sandbox (CHECKS_SANDBOX, stage 87 step 4, ADR 1092), kept apart: every run goes to the
+ * client's own container, named by the client in `cos-checks-instance`, whatever the request
+ * carried, so one business's extension and its tests never share a container with another's.
+ * Only `fetch` is offered; a single-client deployment's binding is the real one (one container).
+ */
+export function keepChecksApart(sandbox: Fetcher, client: ClientId): Fetcher {
+  return {
+    fetch: (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      const headers = new Headers(request.headers);
+      headers.set(CHECKS_INSTANCE_HEADER, client);
+      return sandbox.fetch(new Request(request, { headers }));
+    },
+  } as Fetcher;
+}
+
 // --- The runner: the app names the client on every call --------------------------------------
 
 /** What the runner offers the app on a many-client host: its methods, as one client. */
@@ -680,6 +702,7 @@ export const RUNNER_METHODS = [
   "runCode",
   "runProducer",
   "describeChange",
+  "runChecks",
   "installShipped",
   "integration",
   "gatekeeperFetch",

@@ -19,6 +19,8 @@ export default defineWorkersTestConfig({
         // No Turnstile secret, whatever .dev.vars says (local dev sets Cloudflare's test key,
         // scripts/dev-setup.mjs): the forms tests answer as a runner with none.
         TURNSTILE_SECRET_KEY: "",
+        // No local checks server, whatever .dev.vars says: a test that wants one binds its own.
+        COS_CHECKS_URL: "",
       },
       serviceBindings: {
         GATEKEEPER_WEBHOOK: { name: "cos-gatekeeper-webhook", entrypoint: "GatekeeperVendor" },
