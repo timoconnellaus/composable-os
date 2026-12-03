@@ -2,13 +2,7 @@
 // the host only through ctx.ops. None of them holds a rule: prices, the sale window, the most per
 // order, places, who may see a ticket and that a ticket is used once are all the host's. A tool
 // asks, and reports what the host answered.
-import {
-  defineTool,
-  type ExtensionContext,
-  formatMoney,
-  OpsCallError,
-  z,
-} from "@composable-os/sdk";
+import { defineTool, type ExtensionContext, OpsCallError, z } from "@composable-os/sdk";
 
 export const EVENT = "ticketing.event";
 export const TICKET_TYPE = "ticketing.tickettype";
@@ -39,14 +33,6 @@ const text = (value: unknown): string | null =>
 const num = (value: unknown): number | null =>
   typeof value === "number" ? value : value == null ? null : Number(value);
 const sum = (values: number[]): number => values.reduce((total, value) => total + value, 0);
-
-/**
- * An amount in the minor unit as the door reads it: `$300.00`, `¥5,000`. The SDK's formatMoney,
- * the same words the blocks show (the host bundles only the extension's own files and the SDK).
- */
-function moneyText(minor: number, currency: string): string {
-  return formatMoney(minor, currency) ?? `${minor} ${currency}`;
-}
 
 // --- On sale -------------------------------------------------------------------------------------
 
@@ -542,7 +528,10 @@ const checkInOutput = z.object({
       dueAt: z.string().nullable(),
     })
     .nullable()
-    .describe("Set when the ticket's order still has a balance to pay. It does not refuse entry."),
+    .describe(
+      "Set when the ticket's order still has a balance to pay. It does not refuse entry. The " +
+        "amount is only here: `message` says a balance is owing, not how much.",
+    ),
 });
 
 type CheckInResult = z.infer<typeof checkInOutput>;
@@ -678,7 +667,9 @@ async function checkInHandler(
     accepted: true,
     message:
       `Valid${name ? `: ${name}` : ""}. Let them in.` +
-      (owing ? ` A balance of ${moneyText(owing.amount, owing.currency)} is owing.` : ""),
+      // Says that a balance is owing, never how much: the amount is `balanceOwing`, which each
+      // screen words with the display helpers, so it is shown once (issue #694).
+      (owing ? " A balance is owing." : ""),
     ticket: {
       ...before,
       state: "used",

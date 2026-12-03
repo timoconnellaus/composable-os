@@ -429,22 +429,43 @@ describe("checkIn (test host)", () => {
       currency: "AUD",
       dueAt: "2027-01-31T23:59:59.999Z",
     });
-    expect(out.message).toContain("$300.00");
+    // The message says a balance is owing, never how much: the screen words the amount from
+    // balanceOwing with the display helpers, so it appears once (issue #694).
+    expect(out.message).toBe("Valid: Ann Buyer. Let them in. A balance is owing.");
+    expect(out.message).not.toMatch(/\d|\$|AUD/);
   });
 
-  it("says a balance owing in its currency's own unit, as the scanner shows it", async () => {
+  it("keeps a currency without minor units in balanceOwing, not in the message", async () => {
     const h = host([ticket()], {
       state: "part_paid",
       balance: 5000,
       currency: "JPY",
       balanceDueAt: null,
     });
-    const out = await h.runTool<{ message: string }>(
+    const out = await h.runTool<{ message: string; balanceOwing: unknown }>(
       "checkIn",
       { code: CODE },
       { caller: scanner },
     );
-    expect(out.message).toContain("A balance of ¥5,000 is owing.");
+    expect(out.balanceOwing).toEqual({ amount: 5000, currency: "JPY", dueAt: null });
+    expect(out.message).toBe("Valid: Ann Buyer. Let them in. A balance is owing.");
+    expect(out.message).not.toMatch(/\d|¥|JPY/);
+  });
+
+  it("says nothing of a balance when the order is paid", async () => {
+    const h = host([ticket()], {
+      state: "paid",
+      balance: 0,
+      currency: "AUD",
+      balanceDueAt: null,
+    });
+    const out = await h.runTool<{ message: string; balanceOwing: unknown }>(
+      "checkIn",
+      { code: CODE },
+      { caller: scanner },
+    );
+    expect(out.balanceOwing).toBeNull();
+    expect(out.message).toBe("Valid: Ann Buyer. Let them in.");
   });
 
   it("normalises a typed code", () => {

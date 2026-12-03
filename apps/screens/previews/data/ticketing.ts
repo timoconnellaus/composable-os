@@ -246,7 +246,7 @@ export const doorScans: Out<"x.ticketing.checkIn">[] = [
   ({ name, owing }, i): Out<"x.ticketing.checkIn"> => ({
     result: "accepted",
     accepted: true,
-    message: `Valid: ${name}. Let them in.${owing ? ` A balance of ${(owing / 100).toFixed(2)} ${CURRENCY} is owing.` : ""}`,
+    message: `Valid: ${name}. Let them in.${owing ? " A balance is owing." : ""}`,
     ticket: {
       id: `tk_${i + 1}`,
       name: `Spring Yoga Retreat · Shared room`,

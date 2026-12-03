@@ -135343,7 +135343,7 @@
                 "type": "null"
               }
             ],
-            "description": "Set when the ticket's order still has a balance to pay. It does not refuse entry."
+            "description": "Set when the ticket's order still has a balance to pay. It does not refuse entry. The amount is only here: `message` says a balance is owing, not how much."
           }
         },
         "required": [
