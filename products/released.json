@@ -18,6 +18,27 @@
       "shop",
       "ticketing"
     ],
-    "setup": {}
+    "setup": {
+      "knowledge:section:safety": {
+        "kind": "record",
+        "hash": "neq9pjjyba1dw0nh"
+      },
+      "knowledge:section:desk": {
+        "kind": "record",
+        "hash": "2s99sr2wc3wek1dw"
+      },
+      "knowledge:helptopic:bookings": {
+        "kind": "record",
+        "hash": "c62nnhksjcr73ns2"
+      },
+      "knowledge:helptopic:memberships": {
+        "kind": "record",
+        "hash": "hhqq0djwzc9eywkj"
+      },
+      "content:category:news": {
+        "kind": "record",
+        "hash": "dgmkm9pmf4zgphkf"
+      }
+    }
   }
 }

@@ -24,7 +24,10 @@ import { fixtureProduct, fixtureReleased, fixtureSetup } from "./fixtures/fixtur
 
 let catalog: Catalog;
 beforeAll(async () => {
-  catalog = await carriedCatalog();
+  // The fixture's demo is not this file's subject (products.test.ts holds the demo's check): it is
+  // taken as having one that names no set-up record.
+  const carried = await carriedCatalog();
+  catalog = { ...carried, demos: { ...carried.demos, [fixtureProduct.id]: [] } };
 });
 
 /** The fixture with `setup` in place of its own. */
@@ -40,8 +43,8 @@ const setupMessages = (setup: readonly SetupEntry[]) => messages(withSetup(setup
 const afterPipeline = (...entries: SetupEntry[]): SetupEntry[] => [fixtureSetup[0], ...entries];
 
 describe("setup in the product (stage 91 step 1)", () => {
-  it("lets gym and crm pass with no setup, and the fixture with every kind of entry", () => {
-    expect((gym as Product).setup ?? []).toEqual([]);
+  it("lets gym and crm pass (the gym with its set-up records), and the fixture with every kind of entry", () => {
+    expect(new Set((gym as Product).setup?.map(setupKind))).toEqual(new Set(["record"]));
     expect((crm as Product).setup ?? []).toEqual([]);
     expect(messages(gym)).toEqual([]);
     expect(messages(crm)).toEqual([]);

@@ -91,3 +91,23 @@ nowhere to put "Matters".
   what the spec left open (how a business is known to be new, what "untouched" is measured
   against, the audit origin, the dry run's deferred entries) is ADR
   [1161](1161-product-setup-as-built.md).
+- **2026-12-03, stage 91 step 6 (a demo per product, on top of setup).** Built as Part G says, with
+  these choices the spec left open:
+  - A dataset is keyed by its product's id (`DEMO_DATASETS`); `demo.status` offers a client its
+    product's dataset, and any other still loaded here so it can be cleared; `demo.step` refuses
+    another product's.
+  - `{ $setup: key }` names a `record` entry of the product's setup. The demo job reads the id from
+    the client's ledger and keeps it as used, never made, so Clear leaves it. **Where setup made
+    nothing** (a running business the entry was not an upgrade for, such as a staging client
+    loaded before this release, or a business that deleted the record), the demo makes the record
+    from the entry itself (its `find` honoured, a `seed` entry's record used as it is) and Clear
+    removes it. So a set-up record is written once, in the product, and the demo loads on every
+    business of its product.
+  - The check reads each dataset's `$setup` keys (`demoSetupKeys`, the catalog's `demos`) and
+    refuses one naming no `record` entry; it refuses a product with no dataset unless on
+    `DEMO_PENDING`, and one on it that has a dataset.
+  - What moved from the gym's demo into the gym's setup (`products/gym/setup.ts`): the knowledge
+    sections Safety and Front desk, the help topics Booking classes and Memberships and passes,
+    and the content category News: the set-up records every gym starts with, in a gym's words.
+    The rooms, class types, coaches, plans, pass types, duties, course themes and the rest stay
+    the demo's: they are one business's, with its prices and names.

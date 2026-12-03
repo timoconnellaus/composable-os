@@ -1370,7 +1370,10 @@ attendance, programs, a shop, a roster, and, with no payments connected, members
 paid through a pretend payment provider the demo connects), loaded on a staging client or in local development from
 Settings → Your business → General, as the admin who pressed Load, through the host's own
 operations (`demo.step`, a part at a time), and removed by Clear (`demo.clear`), exactly what it
-made. The datasets are in `packages/demo-data`. Never on a live client.
+made. One dataset per **product**, keyed by its id, in `packages/demo-data`: a client is offered
+its product's only, and it runs on top of the product's setup, naming the set-up records setup
+made (`{ $setup: key }`) rather than making its own (stage 91). A product with none fails the
+product check unless it is on `DEMO_PENDING` (the CRM). Never on a live client.
 _Avoid_: sample data (the setup wizard's six CRM records), seed data (the database seed for tests)
 
 ### Carried clock

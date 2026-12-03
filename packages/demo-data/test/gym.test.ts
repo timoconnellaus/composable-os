@@ -1,7 +1,7 @@
 // The demo gym's dataset as data: the same steps for the same anchor and seed, unique keys, every
-// ref naming an earlier step, and dates relative to the anchor.
+// ref naming an earlier step, dates relative to the anchor, and no set-up record of its own.
 import { describe, expect, it } from "vitest";
-import { DEMO_SEED, demoDataset, isFind, isRef } from "../src/index.ts";
+import { DEMO_SEED, demoDataset, demoSetupKeys, isFind, isRef } from "../src/index.ts";
 
 const options = {
   anchor: "2026-12-01",
@@ -44,6 +44,25 @@ describe("the demo gym", () => {
       // A class the host made is found and kept under its own key.
       for (const v of JSON.stringify(step.input).matchAll(/"key":"(class:[^"]+)"/g))
         made.add(v[1] as string);
+    }
+  });
+
+  it("runs on top of the gym's setup: names its set-up records and makes none (stage 91)", () => {
+    if (!gym) throw new Error("gym is a dataset");
+    expect(demoSetupKeys().gym).toEqual([
+      "knowledge:section:safety",
+      "knowledge:section:desk",
+      "knowledge:helptopic:bookings",
+      "knowledge:helptopic:memberships",
+      "content:category:news",
+    ]);
+    // The objects whose records are the gym's setup (products/gym/setup.ts) are made by no step.
+    const objects = gym
+      .steps(options)
+      .filter((s) => s.op === "record.import" || s.op === "record.create")
+      .map((s) => (s.input as { object: string }).object);
+    for (const setUp of ["knowledge.section", "knowledge.helptopic", "content.category"]) {
+      expect(objects).not.toContain(setUp);
     }
   });
 

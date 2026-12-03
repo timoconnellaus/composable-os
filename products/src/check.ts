@@ -16,6 +16,9 @@
 //   - a retired pack the release does not carry, one the product still lists, or one whose
 //     requirements are neither listed nor retired (stage 81 step 4);
 //   - setup that names what does not exist or may not be called (stage 91, setup-check.ts);
+//   - a product with no demo dataset that is not on `DEMO_PENDING`, one on it that has one, and a
+//     demo that names (`{ $setup }`) what is not a record entry of the product's setup (stage 91
+//     Part G);
 // and `checkHistory` refuses a pack that leaves a product without being retired, and a released
 // setup key reused for another kind or a released call changed (stage 91).
 import type { Catalog } from "./catalog.ts";
@@ -88,6 +91,48 @@ function packOf(item: PlaceItem): string | null {
 function missingLeft(ref: string, catalog: Catalog): string | null {
   if (ref.includes("/")) return missing({ screen: ref }, catalog);
   return missing({ list: ref }, catalog);
+}
+
+/**
+ * The products that ship with no demo dataset yet (stage 91 Part G, ADR 1160 decision 7). The
+ * list only shrinks: a product leaves it in the change that gives it a demo (the check refuses a
+ * product on it that has one), and a new product never joins it.
+ */
+export const DEMO_PENDING: readonly string[] = Object.freeze(["crm"]);
+
+/** What is wrong with `product`'s demo against the datasets the release carries. */
+function checkDemo(product: Product, catalog: Catalog): ProductIssue[] {
+  const named = Object.hasOwn(catalog.demos, product.id) ? catalog.demos[product.id] : undefined;
+  const pending = DEMO_PENDING.includes(product.id);
+  if (!named) {
+    return pending
+      ? []
+      : [
+          {
+            path: "demo",
+            message: `product ${product.id} has no demo: add its dataset in packages/demo-data/src/${product.id}/, keyed by the product's id`,
+          },
+        ];
+  }
+  const issues: ProductIssue[] = [];
+  if (pending) {
+    issues.push({
+      path: "demo",
+      message: `product ${product.id} has a demo: take it off DEMO_PENDING (the list only shrinks)`,
+    });
+  }
+  const records = new Set(
+    (product.setup ?? []).filter((e) => setupKind(e) === "record").map((e) => e.key),
+  );
+  for (const key of named) {
+    if (!records.has(key)) {
+      issues.push({
+        path: `demo.${key}`,
+        message: `the demo names { $setup: "${key}" }, which is not a record entry of the product's setup`,
+      });
+    }
+  }
+  return issues;
 }
 
 /** Every problem with `product` against `catalog`; empty when it passes. */
@@ -299,6 +344,7 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
   }
 
   issues.push(...checkSetup(product, catalog));
+  issues.push(...checkDemo(product, catalog));
   return issues;
 }
 
