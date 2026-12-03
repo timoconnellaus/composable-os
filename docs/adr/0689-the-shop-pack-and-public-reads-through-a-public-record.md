@@ -110,3 +110,12 @@ lists each condition in its summary of what is opened to outsiders.
   members; reactivating a retired variant, `maxPerOrder` and the `country` setting do not wait
   for a person; the stockroom role holds `shop:stock`, while the core's stock writes need
   `stock:adjust` (step 6 settles it); a guest's shipment has no buyer, so no customer reads it.
+
+## Note, 2026-12-03 (stage 78, ADR 1130)
+
+The owner decided that stock leaves Shop as a general `stock` pack (ADR
+[1130](1130-neutral-identifiers-declared-parts-and-the-stock-pack.md), decision 6; stage 78 steps
+14 and 15). It covers stock places, parts used and never sold, transfers, counts, receipts,
+purchase orders and suppliers. Shop keeps the catalogue, the storefront, orders and shipping. Its
+variant is counted at Stock's places when Stock is installed, and in one place otherwise. The
+`stockroom` role and stage 37 step 6's objects become Stock's.

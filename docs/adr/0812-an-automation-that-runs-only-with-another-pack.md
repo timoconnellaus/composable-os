@@ -86,3 +86,12 @@ is installed" the rule between packs that work together. `onlyWith` on an automa
 such part today; stage 78 step 5 proposes it for fields, relations, permissions, tools, views and
 document variants, and that installing the other pack re-checks the extensions waiting for it,
 which this ADR says it does not. Until then this ADR stands as written.
+
+## Note, 2026-12-03 (stage 78 step 5, ADR 1130)
+
+ADR [1130](1130-neutral-identifiers-declared-parts-and-the-stock-pack.md) decides the successor:
+a manifest's **declared parts** (`parts: { <name>: { needs?, switchable?, … } }`) hold any fields,
+permissions, tools, views, screens, dashboards and automations that exist only beside other packs
+or when the product switches them on. `onlyWith` on an automation stays, read as a one-item part
+with the same meaning. When stage 78 step 5 is built, installing a needed pack re-checks and
+reconciles the extensions waiting for it, replacing "does not today" above.
