@@ -10,22 +10,30 @@ describe("deals extension (test host)", () => {
   it("passes the contract and formula checks", () => {
     const host = createTestHost(extension);
     expect(host.issues).toEqual([]);
-    expect(Object.keys(host.manifest.objects)).toEqual([
-      "pipeline",
-      "stage",
-      "deal",
-      "participant",
-    ]);
+    expect(Object.keys(host.manifest.objects)).toEqual(["pipeline", "stage", "deal"]);
     expect(Object.keys(host.manifest.tools)).toEqual(["stageMetrics"]);
-    // Phase 2: a Deals tab on organisations and people, People on a deal, an open-deals panel,
-    // the default pipeline setting, four shipped views and two dashboards.
+    // Phase 2: a Deals tab on organisations, an open-deals panel, the default pipeline setting,
+    // four shipped views and two dashboards. The people on a deal are its parties (ADR 1141).
     expect(host.manifest.recordTabs.organisationDeals).toMatchObject({
       on: "organisation",
       view: { type: "table", object: "deals.deal", relation: "organisation" },
     });
-    expect(host.manifest.recordTabs.personDeals?.view).toMatchObject({
-      object: "deals.participant",
-      relation: "person",
+    expect(Object.keys(host.manifest.recordTabs)).toEqual(["organisationDeals"]);
+    expect(host.manifest.objects.deal?.parties).toEqual({
+      roles: [
+        { value: "decisionMaker", label: "Decision maker" },
+        { value: "champion", label: "Champion" },
+        { value: "influencer", label: "Influencer" },
+        { value: "user", label: "User" },
+        { value: "other", label: "Other" },
+      ],
+      movedFrom: {
+        object: "participant",
+        record: "deal",
+        party: "person",
+        role: "role",
+        note: "note",
+      },
     });
     expect(Object.keys(host.manifest.recordPanels)).toEqual(["organisationOpenDeals"]);
     expect(host.manifest.settings.defaultPipeline).toMatchObject({

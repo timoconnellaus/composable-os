@@ -66,6 +66,7 @@ import {
   useTimeline,
 } from "#/components/record/adapters";
 import { HistoryList } from "#/components/record/history";
+import { PartiesOn } from "#/components/record/parties";
 import { RecordLayout, RecordLayoutSkeleton } from "#/components/record/record-layout";
 import {
   type CoreSections,
@@ -238,6 +239,8 @@ function OrganisationRecord({
         />
       ),
     },
+    // Every record it is on, across objects (ADR 1141).
+    parties: { content: <PartiesOn who="organisation" id={org.id} /> },
     timeline: { content: timelineContent() },
     people: {
       count: currentPeople,

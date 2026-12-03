@@ -18,7 +18,7 @@ import {
 } from "@composable-os/sdk";
 import { z } from "zod";
 import { ValidationError } from "../errors.ts";
-import { getObject } from "../fields/index.ts";
+import { getObject, listObjects } from "../fields/index.ts";
 import type { Filter } from "../filter.ts";
 import { defineOperation } from "../operation.ts";
 import { currentProduct } from "../product.ts";
@@ -287,13 +287,23 @@ export const viewRecordViews = defineOperation({
     tabs.sort(byOrder);
     panels.sort(byOrder);
     const sections: (PageSection & { tab: string })[] = [
-      ...coreRecordSections(input.object).map((s) => ({
-        kind: "core" as const,
-        id: s.id,
-        label: s.label,
-        order: s.order,
-        tab: s.tab,
-      })),
+      ...coreRecordSections(input.object)
+        // Parties (ADR 1141): a record's People only on an object that declares them; a person's
+        // or an organisation's "On these records" only when some installed object does.
+        .filter(
+          (s) =>
+            s.id !== "parties" ||
+            (input.object.includes(".")
+              ? Boolean(getObject(input.object)?.parties)
+              : listObjects().some((o) => o.parties)),
+        )
+        .map((s) => ({
+          kind: "core" as const,
+          id: s.id,
+          label: s.label,
+          order: s.order,
+          tab: s.tab,
+        })),
       // A declaration the host could not turn into a view is not drawn.
       ...[...tabs, ...panels]
         .filter((view): view is RecordView & { tab: string } => Boolean(view.spec && view.tab))

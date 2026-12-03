@@ -76625,6 +76625,349 @@
       ]
     },
     {
+      "name": "party.add",
+      "description": "Put a person or an organisation on a record, in one of the roles its object declares (schema.objects lists each object's `parties.roles`): an agency, a landlord or a tenant on a job; a decision maker on a deal. Needs the caller to be able to change records of the object. Refused for an object that declares no parties and for a role it does not declare. Someone already on the record in that role is not added again: the existing party is returned with created false. Being a party gives no access to the record. Returns the party.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "maxLength": 81,
+            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-zA-Z0-9]*)?$",
+            "description": "The record's object (`jobs.job`); for party.list also `person` or `organisation`: what they are on"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The record's id"
+          },
+          "who": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "organisation"
+                ]
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "description": "per_… or org_…"
+              }
+            },
+            "required": [
+              "object",
+              "id"
+            ],
+            "description": "Who is on the record: a person or an organisation"
+          },
+          "role": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40,
+            "description": "One of the object's declared role values"
+          },
+          "note": {
+            "description": "A few words about them on this record (\"has the keys\")",
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "who",
+          "role"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The party's id (pty_…)"
+          },
+          "object": {
+            "type": "string",
+            "description": "The record's object"
+          },
+          "recordId": {
+            "type": "string"
+          },
+          "recordTitle": {
+            "description": "The record's title",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "who": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "enum": [
+                  "person",
+                  "organisation"
+                ]
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "object",
+              "id",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "role": {
+            "type": "string"
+          },
+          "roleLabel": {
+            "type": "string",
+            "description": "The role's words, from the object's declaration"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "addedBy": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "created": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "object",
+          "recordId",
+          "recordTitle",
+          "who",
+          "role",
+          "roleLabel",
+          "note",
+          "addedBy",
+          "createdAt",
+          "created"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "party.list"
+      ]
+    },
+    {
+      "name": "party.list",
+      "description": "List parties. With a record (`object` an object declaring parties, `id` its record): the people and organisations on it, each with their role and note, oldest first. With `object` person or organisation and their `id`: every record they are on, across objects, and as what (the person page's \"On these records\"), newest first. Records and people in the Trash, and records the caller cannot read, are left out. Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "maxLength": 81,
+            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-zA-Z0-9]*)?$",
+            "description": "The record's object (`jobs.job`); for party.list also `person` or `organisation`: what they are on"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The record's id"
+          },
+          "limit": {
+            "default": 100,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        },
+        "required": [
+          "object",
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "The party's id (pty_…)"
+                },
+                "object": {
+                  "type": "string",
+                  "description": "The record's object"
+                },
+                "recordId": {
+                  "type": "string"
+                },
+                "recordTitle": {
+                  "description": "The record's title",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "who": {
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string",
+                      "enum": [
+                        "person",
+                        "organisation"
+                      ]
+                    },
+                    "id": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "id",
+                    "name"
+                  ],
+                  "additionalProperties": false
+                },
+                "role": {
+                  "type": "string"
+                },
+                "roleLabel": {
+                  "type": "string",
+                  "description": "The role's words, from the object's declaration"
+                },
+                "note": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "addedBy": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "object",
+                "recordId",
+                "recordTitle",
+                "who",
+                "role",
+                "roleLabel",
+                "note",
+                "addedBy",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "more": {
+            "type": "boolean",
+            "description": "True when they are on more records than limit"
+          }
+        },
+        "required": [
+          "items",
+          "more"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "party.remove",
+      "description": "Take one of a record's parties off it (party.list gives each party's id). Needs the caller to be able to change records of the object. The person or organisation itself is not changed. Returns the id removed.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "maxLength": 81,
+            "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-zA-Z0-9]*)?$",
+            "description": "The record's object (`jobs.job`); for party.list also `person` or `organisation`: what they are on"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The record's id"
+          },
+          "partyId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The party's id (pty_…)"
+          }
+        },
+        "required": [
+          "object",
+          "id",
+          "partyId"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "party.list"
+      ]
+    },
+    {
       "name": "person.basics",
       "description": "One person's basics, as a coach sees them under Members: their name, email and primary phone, what they hold (each pass or membership with its state and the uses left, never a price), and their bookings coming up and in the last month. Notes about them come only for the people the caller looks after (null otherwise), never a sensitive one. Never their other phones, address, payments, orders, agreements or history. Read-only.",
       "risk": "read",
@@ -94681,6 +95024,41 @@
                   ],
                   "additionalProperties": false
                 },
+                "parties": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "roles": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "label"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "roles"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "byHand": {
                   "anyOf": [
                     {
@@ -94830,6 +95208,7 @@
                 "navigationOrder",
                 "titleDefaultFrom",
                 "layouts",
+                "parties",
                 "byHand",
                 "archetype"
               ],
@@ -124375,7 +124754,7 @@
     },
     {
       "name": "x.leads.convert",
-      "description": "Convert a lead into a deal: creates a deal for the lead's organisation, owned by the lead's owner and linked to the lead, in the given pipeline and stage (default: the default pipeline's first stage); adds the lead's person to the deal as a participant; and marks the lead converted with its deal and date. No data is copied: the deal points at the same person and organisation records. If the lifecycle extension is installed, the person's lifecycle stage moves to opportunity. Safe to run again after a failure (it finishes without a second deal); a converted lead cannot be converted again. (Extension tool from Leads 1.0.0.)",
+      "description": "Convert a lead into a deal: creates a deal for the lead's organisation, owned by the lead's owner and linked to the lead, in the given pipeline and stage (default: the default pipeline's first stage); puts the lead's person on the deal (a party, role other); and marks the lead converted with its deal and date. No data is copied: the deal points at the same person and organisation records. If the lifecycle extension is installed, the person's lifecycle stage moves to opportunity. Safe to run again after a failure (it finishes without a second deal); a converted lead cannot be converted again. (Extension tool from Leads 1.0.0.)",
       "risk": "write",
       "audiences": [
         "staff"

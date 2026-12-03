@@ -1273,6 +1273,23 @@ export interface CorePersonLinkTable {
   end_reason: Defaulted<string | null>;
 }
 
+/**
+ * Migration 1830 (stage 89 step 5, ADR 1141): a party, a person or an organisation on a record of
+ * an extension object in a role the object declares. Exactly one of `person_id` and
+ * `organisation_id` is set.
+ */
+export interface CorePartyTable {
+  id: string;
+  object_type: string;
+  record_id: string;
+  person_id: Defaulted<string | null>;
+  organisation_id: Defaulted<string | null>;
+  role: string;
+  note: Defaulted<string | null>;
+  added_by: string;
+  created_at: string;
+}
+
 /** A section of a note kind's template (migration 1232). */
 export interface NoteKindSection {
   key: string;
@@ -4966,6 +4983,7 @@ export interface CoreDatabase {
   core_stock_movement: CoreStockMovementTable;
   core_stock_low: CoreStockLowTable;
   core_person_link: CorePersonLinkTable;
+  core_party: CorePartyTable;
   core_person_carer: CorePersonCarerTable;
   core_note_kind: CoreNoteKindTable;
   core_record_file: CoreRecordFileTable;

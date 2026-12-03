@@ -108,7 +108,7 @@ A potential sale moving through a pipeline.
 | Title field | `name` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `sales`, position 20 |
-| Behaviours | [`stages`](/reference/behaviours/#stages), [`byHand`](/reference/behaviours/#byhand) |
+| Behaviours | [`stages`](/reference/behaviours/#stages), [`byHand`](/reference/behaviours/#byhand), [`parties`](/reference/behaviours/#parties) |
 | Indexes | `stage`; `pipeline, status`; `status, expectedClose`; `status, closedAt`; `organisation`; `owner, status`; `status, updatedAt` |
 | Owner field | `owner` |
 
@@ -179,36 +179,42 @@ A potential sale moving through a pipeline.
       "expectedClose",
       "owner"
     ]
+  },
+  "parties": {
+    "roles": [
+      {
+        "value": "decisionMaker",
+        "label": "Decision maker"
+      },
+      {
+        "value": "champion",
+        "label": "Champion"
+      },
+      {
+        "value": "influencer",
+        "label": "Influencer"
+      },
+      {
+        "value": "user",
+        "label": "User"
+      },
+      {
+        "value": "other",
+        "label": "Other"
+      }
+    ],
+    "movedFrom": {
+      "object": "participant",
+      "record": "deal",
+      "party": "person",
+      "role": "role",
+      "note": "note"
+    }
   }
 }
 ```
 
 </details>
-
-## Deal participant (`deals.participant`)
-
-A person involved in a deal, and their role in it.
-
-|  |  |
-| --- | --- |
-| Plural | Deal participants |
-| Title field | `role` |
-| Listed in | no menu: reached by links and search |
-| Indexes | `deal`; `person` |
-
-### Fields
-
-| Field | Type | Label | Required | Details | Description |
-| --- | --- | --- | --- | --- | --- |
-| `role` | `select` | Role | yes | one of `decisionMaker`, `champion`, `influencer`, `user`, `other` |   |
-| `deal` | `relation` | Deal | yes | to `deals.deal` |   |
-| `person` | `relation` | Person | yes | to `person` |   |
-| `note` | `text` | Note |   |   |   |
-
-### Relations
-
-- `deal` → `deals.deal`
-- `person` → `person`
 
 ## Views
 
@@ -224,6 +230,4 @@ A person involved in a deal, and their role in it.
 | Kind | Key | On | In the tab | Label |
 | --- | --- | --- | --- | --- |
 | tab | `organisationDeals` | `organisation` | `sales` | Deals |
-| tab | `personDeals` | `person` | `sales` | Deals |
-| tab | `dealPeople` | `deals.deal` | `people` | People |
 | panel | `organisationOpenDeals` | `organisation` | beside the page | Open deals |

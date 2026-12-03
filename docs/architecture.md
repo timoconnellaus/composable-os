@@ -1456,7 +1456,7 @@ blocks/                the platform's blocks (stage 24, MIT): ui-* (web base lay
 packs/                 shipped extensions with their client parts (stage 24): <id>/index.ts and its
                        files (the extension), client/ (headless hooks), blocks/ (screens), and
                        docs/overview.md (its overview on the docs site, ADR 0930)
-  deals/               (stage 4) Deals: pipelines, stages, deals, participants (ADR 0026, 0100)
+  deals/               (stage 4) Deals: pipelines, stages, deals and their parties (ADR 0026, 0100, 1141)
   leads/               (stage 15) Leads: inbox, conversion to deals (ADR 0246)
   lifecycle/           (stage 15) opt-in lifecycle stage on people (ADR 0246)
 docs/
@@ -2673,6 +2673,26 @@ the one not-found; with `nosniff`, a sandboxing CSP, `private, no-store`, pictur
 as downloads. The client-app binding mounts neither. Every file operation is staff only, a person's
 and not on MCP. A row's delete queues its R2 key (trigger); the Trash purge and erase delete a
 note's files in their own batch, as nothing in the migration names `core_activity`.
+
+**Parties** ([ADR 1141](adr/1141-parties-a-core-record-on-any-object.md),
+`packages/core/src/operations/party.ts`; stage 89 step 5). A person or an organisation on a record
+of an extension object, in a role the object declares (`parties: { roles }`, checked by
+`validateManifest`): `core_party` (migration 1830), the record by (object type, record id) with no
+foreign key, the party by a foreign key to `core_person` or `core_organisation`. `party.add` and
+`party.remove` run with the object's update permission and `party.list` with its read permission:
+the object is the call's `object` (`operationObject`), so an extension needs it in its permissions
+and a pack role its reach (`packRoleAllows`, held by `holdRoleWrites`; the looks-after and mine
+limits refuse them). `party.list` given `person` or `organisation` lists every record they are on,
+across objects, through each object's seam. A record in the Trash keeps its parties; an erase or the
+Trash's purge removes a person's by the foreign key (an erase also clears another party's note
+naming them); a merge moves them to the survivor (`queueMoveParties`); dropping a hidden object drops
+its parties. The record page draws its People and the person and organisation pages "On these
+records" (core sections, `CORE_RECORD_SECTIONS`, listed only where an object declares parties).
+Being a party gives no access. **The parties data step**: `parties.movedFrom` names a retired
+object of the same pack whose live records become the object's parties at the upgrade that hides it,
+in the reconcile's own batch (`partiesData` in the reconciler, change `move_parties` with the count,
+so `cos ext check` is the dry run; a role the object does not declare stops the plan). Deals'
+participants moved this way.
 
 **Locations** ([ADR 0910](adr/0910-locations-a-base-record-inside-the-one-organisation.md),
 `packages/core/src/fields/location.ts`, `packages/core/src/operations/location.ts`; stage 64). A

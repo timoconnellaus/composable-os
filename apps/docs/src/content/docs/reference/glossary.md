@@ -574,7 +574,8 @@ cross-record rollups.
 
 A potential sale (`deals.deal`, from the shipped Deals extension) moving through a pipeline: value
 in the base currency, stage, probability, owner, organisation, expected close, and a won/lost date
-set automatically. **Deal participants** are the people on it, each with a role.
+set automatically. The people on a deal are its **parties** (decision maker, champion, influencer,
+user, other; ADR 1141): Deals' old participant object is retired and its records moved onto them.
 _Avoid_: opportunity
 
 ### Lead
@@ -653,7 +654,9 @@ _Avoid_: base class, template, inheritance
 
 A person or organisation on a record in a role the record's object declares (a job's tenant, a
 deal's decision maker): the core record `core_party` (ADR 1141). Being a party gives no access to
-the record.
+the record. An object declares its roles (`parties: { roles }`); `party.add`, `party.remove` and
+`party.list` use the object's own permissions. A record's page lists its People; a person's or an
+organisation's page lists the records they are **on** ("On these records").
 _Avoid_: participant (Deals' old object), contact (a person's details)
 
 ### Domain brief

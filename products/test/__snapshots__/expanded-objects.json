@@ -3938,6 +3938,37 @@
     ],
     "label": "Deal",
     "owner": "owner",
+    "parties": {
+      "movedFrom": {
+        "note": "note",
+        "object": "participant",
+        "party": "person",
+        "record": "deal",
+        "role": "role"
+      },
+      "roles": [
+        {
+          "label": "Decision maker",
+          "value": "decisionMaker"
+        },
+        {
+          "label": "Champion",
+          "value": "champion"
+        },
+        {
+          "label": "Influencer",
+          "value": "influencer"
+        },
+        {
+          "label": "User",
+          "value": "user"
+        },
+        {
+          "label": "Other",
+          "value": "other"
+        }
+      ]
+    },
     "place": {
       "key": "sales",
       "order": 20
@@ -3970,67 +4001,6 @@
       "organisation"
     ],
     "titleField": "name"
-  },
-  "deals.participant": {
-    "description": "A person involved in a deal, and their role in it.",
-    "fields": {
-      "role": {
-        "label": "Role",
-        "options": [
-          {
-            "label": "Decision maker",
-            "value": "decisionMaker"
-          },
-          {
-            "label": "Champion",
-            "value": "champion"
-          },
-          {
-            "label": "Influencer",
-            "value": "influencer"
-          },
-          {
-            "label": "User",
-            "value": "user"
-          },
-          {
-            "label": "Other",
-            "value": "other"
-          }
-        ],
-        "required": true,
-        "type": "select"
-      },
-      "deal": {
-        "label": "Deal",
-        "required": true,
-        "to": "deals.deal",
-        "type": "relation"
-      },
-      "person": {
-        "label": "Person",
-        "required": true,
-        "to": "person",
-        "type": "relation"
-      },
-      "note": {
-        "label": "Note",
-        "type": "text"
-      }
-    },
-    "icon": "users",
-    "indexes": [
-      [
-        "deal"
-      ],
-      [
-        "person"
-      ]
-    ],
-    "label": "Deal participant",
-    "navigation": "none",
-    "plural": "Deal participants",
-    "titleField": "role"
   },
   "equipment.item": {
     "byHand": {
@@ -6275,6 +6245,26 @@
     ],
     "label": "Job",
     "owner": "owner",
+    "parties": {
+      "roles": [
+        {
+          "label": "Agency",
+          "value": "agency"
+        },
+        {
+          "label": "Property manager",
+          "value": "propertyManager"
+        },
+        {
+          "label": "Landlord",
+          "value": "landlord"
+        },
+        {
+          "label": "Tenant",
+          "value": "tenant"
+        }
+      ]
+    },
     "place": {
       "key": "jobs",
       "order": 30

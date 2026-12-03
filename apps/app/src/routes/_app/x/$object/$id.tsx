@@ -17,6 +17,7 @@ import { FieldsCard } from "#/components/fields/fields-card";
 import { useRecordHistory, useTimeline } from "#/components/record/adapters";
 import { CapacityCard } from "#/components/record/capacity-card";
 import { HistoryList } from "#/components/record/history";
+import { RecordParties } from "#/components/record/parties";
 import { PublishCard } from "#/components/record/publish-card";
 import { RecordActionButtons } from "#/components/record/record-actions";
 import { RecordLayout, RecordLayoutSkeleton } from "#/components/record/record-layout";
@@ -108,6 +109,10 @@ function RecordPage({ info, id }: { info: ObjectInfo; id: string }) {
           ),
           titled: true,
         }
+      : null,
+    // Its People (ADR 1141), only on an object that declares parties.
+    parties: info.parties
+      ? { content: <RecordParties object={info.name} id={id} roles={info.parties.roles} /> }
       : null,
     timeline: {
       content: (

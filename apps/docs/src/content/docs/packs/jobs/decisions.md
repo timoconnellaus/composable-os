@@ -21,5 +21,6 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 0755](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0755-the-mine-reach-for-pack-roles.md) | The "mine" reach for pack roles |
 | [ADR 0756](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0756-the-jobs-pack.md) | The Jobs pack |
 | [ADR 0863](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0863-a-state-only-tools-leave-keeps-its-record-out-of-the-trash.md) | A state only tools leave keeps its record out of the Trash |
+| [ADR 1141](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1141-parties-a-core-record-on-any-object.md) | Parties, a core record on any object |
 
 The specification is stage 39's, [39-jobs.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/39-jobs.md).

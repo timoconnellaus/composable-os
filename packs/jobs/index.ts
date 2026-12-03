@@ -349,6 +349,17 @@ export default defineExtension({
         "invoicedAt",
         "requestKey",
       ],
+      // Who else is on a job (ADR 1141, the trades brief): the real estate agency that sent the
+      // work order and its property manager, the landlord it acts for, and the tenant who gives
+      // access. Core parties, listed on the job and on each person's page.
+      parties: {
+        roles: [
+          { value: "agency", label: "Agency" },
+          { value: "propertyManager", label: "Property manager" },
+          { value: "landlord", label: "Landlord" },
+          { value: "tenant", label: "Tenant" },
+        ],
+      },
       unique: [{ fields: ["requestKey"] }],
       timelineLinks: ["organisation"],
       // Besides the archetype's (board columns, a pipeline's open jobs).

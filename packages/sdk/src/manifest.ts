@@ -62,6 +62,7 @@ import {
 import { measureIssues, measuresManifestSchema } from "./measures.ts";
 import { checkRoleMine, mineManifestSchema } from "./mine.ts";
 import { checkObjectOccupies, occupiesManifestSchema } from "./occupies.ts";
+import { checkParties, partiesManifestSchema } from "./parties.ts";
 import { declaredPath, mergeParts, partIssues } from "./parts.ts";
 import { checkObjectRecurring, recurringManifestSchema } from "./recurring.ts";
 import { renamedMessage } from "./renamed.ts";
@@ -531,6 +532,8 @@ const objectManifestSchema = z.object({
     .object({ date: z.string().max(40), end: z.string().max(40).optional() })
     .strict()
     .optional(),
+  // People and organisations on its records, each in a declared role (ADR 1141).
+  parties: partiesManifestSchema.optional(),
   byHand: z
     .object({
       label: z.string().min(1).max(60),
@@ -3436,6 +3439,7 @@ function validateWhole(
   for (const issue of todayItemIssues(m)) contract(issue.path, issue.message);
 
   checkLayouts(m, contract);
+  checkParties(m, contract);
   for (const [name, view] of Object.entries(m.views)) {
     if (!FIELD_NAME_RE.test(name)) contract(`views.${name}`, "View names must be camelCase");
     if (!known.has(view.object))

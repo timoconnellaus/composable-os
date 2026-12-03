@@ -561,6 +561,15 @@ export async function queueErase(ctx: HandlerContext, request: EraseRequest): Pr
     ),
   );
 
+  // 3i. Parties (ADR 1141): theirs go with them by foreign key when their rows are deleted below;
+  // a note on someone else's party that names them loses its words.
+  ctx.write(
+    ctx.db
+      .updateTable("core_party")
+      .set({ note: null })
+      .where(sql<SqlBool>`note IS NOT NULL AND ${mentionsSql(terms, sql`note`)}`),
+  );
+
   // 4. The records. Merged-away records first: they point at the survivor.
   const ordered = [...recordIds.filter((id) => id !== recordId), recordId];
   for (const ids of chunk(ordered)) {

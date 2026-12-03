@@ -46,7 +46,7 @@ export const convert = defineTool({
   description:
     "Convert a lead into a deal: creates a deal for the lead's organisation, owned by the " +
     "lead's owner and linked to the lead, in the given pipeline and stage (default: the " +
-    "default pipeline's first stage); adds the lead's person to the deal as a participant; " +
+    "default pipeline's first stage); puts the lead's person on the deal (a party, role other); " +
     "and marks the lead converted with its deal and date. No data is copied: the deal points " +
     "at the same person and organisation records. If the lifecycle extension is installed, the " +
     "person's lifecycle stage moves to opportunity. Safe to run again after a failure (it " +
@@ -126,22 +126,18 @@ export const convert = defineTool({
       });
     }
 
-    // 2. The lead's person on the deal.
+    // 2. The lead's person on the deal: a party (ADR 1141), once whatever their role.
     if (personId) {
-      const on = await ctx.ops.call<ListShape>("record.list", {
-        object: "deals.participant",
-        filter: {
-          and: [
-            { field: "deal", op: "eq", value: deal.id },
-            { field: "person", op: "eq", value: personId },
-          ],
-        },
-        limit: 1,
+      const on = await ctx.ops.call<{ items: { who: { id: string } }[] }>("party.list", {
+        object: "deals.deal",
+        id: deal.id,
       });
-      if (!on.items.length) {
-        await ctx.ops.call("record.create", {
-          object: "deals.participant",
-          values: { deal: deal.id, person: personId, role: "other" },
+      if (!on.items.some((party) => party.who.id === personId)) {
+        await ctx.ops.call("party.add", {
+          object: "deals.deal",
+          id: deal.id,
+          who: { object: "person", id: personId },
+          role: "other",
         });
       }
 

@@ -64,9 +64,8 @@ function hostWith(
 }
 
 const dealsOf = (host: TestHost) => [...(host.records.get("deals.deal")?.values() ?? [])];
-const participantsOf = (host: TestHost) => [
-  ...(host.records.get("deals.participant")?.values() ?? []),
-];
+/** The deal's parties (ADR 1141): the lead's person goes on it as a party. */
+const partiesOf = (host: TestHost) => [...(host.records.get("party")?.values() ?? [])];
 
 describe("leads extension (test host)", () => {
   it("passes the contract checks with Deals installed", () => {
@@ -121,8 +120,13 @@ describe("leads extension (test host)", () => {
       owner: "usr_sam",
       value: 5000,
     });
-    expect(participantsOf(host)).toEqual([
-      expect.objectContaining({ deal: result.dealId, person: "per_1", role: "other" }),
+    expect(partiesOf(host)).toEqual([
+      expect.objectContaining({
+        object: "deals.deal",
+        recordId: result.dealId,
+        who: expect.objectContaining({ object: "person", id: "per_1" }),
+        role: "other",
+      }),
     ]);
     const lead = host.records.get("leads.lead")?.get("lead_1");
     expect(lead).toMatchObject({ status: "converted", deal: result.dealId });
@@ -143,7 +147,7 @@ describe("leads extension (test host)", () => {
     });
     expect(again.created).toBe(false);
     expect(dealsOf(host)).toHaveLength(1);
-    expect(participantsOf(host)).toHaveLength(1);
+    expect(partiesOf(host)).toHaveLength(1);
     expect(host.records.get("leads.lead")?.get("lead_1")?.deal).toBe(again.dealId);
   });
 
@@ -160,7 +164,7 @@ describe("leads extension (test host)", () => {
     const host = hostWith({ openDeal: false });
     const result = await host.runTool<{ open: unknown }>("convert", { leadId: "lead_2" });
     expect(result.open).toBeNull();
-    expect(participantsOf(host)).toHaveLength(0);
+    expect(partiesOf(host)).toHaveLength(0);
     expect(dealsOf(host)[0]).not.toHaveProperty("owner");
   });
 

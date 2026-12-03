@@ -217,6 +217,26 @@ export default defineExtension({
         stage: { probability: "probability" },
         probability: { field: "probability", overridden: "probabilityOverridden" },
       },
+      // The people on a deal, each in a role (ADR 1141): core parties, listed on the deal and on
+      // each person's page ("On these records"). Deals' own participant object is retired: its
+      // records move onto these at the upgrade that retires it (`movedFrom`, a data step the
+      // install runs in its own batch; `cos ext check` counts them first).
+      parties: {
+        roles: [
+          { value: "decisionMaker", label: "Decision maker" },
+          { value: "champion", label: "Champion" },
+          { value: "influencer", label: "Influencer" },
+          { value: "user", label: "User" },
+          { value: "other", label: "Other" },
+        ],
+        movedFrom: {
+          object: "participant",
+          record: "deal",
+          party: "person",
+          role: "role",
+          note: "note",
+        },
+      },
       timelineLinks: ["organisation"],
       // Hot queries besides the archetype's (board columns, a pipeline's open deals): close
       // month, an organisation's deals, an owner's deals, won-this-quarter and slipped dates.
@@ -229,32 +249,6 @@ export default defineExtension({
         ["status", "updatedAt"],
       ],
     }),
-    participant: {
-      label: "Deal participant",
-      plural: "Deal participants",
-      icon: "users",
-      titleField: "role",
-      description: "A person involved in a deal, and their role in it.",
-      navigation: "none",
-      fields: {
-        role: {
-          type: "select",
-          label: "Role",
-          required: true,
-          options: [
-            { value: "decisionMaker", label: "Decision maker" },
-            { value: "champion", label: "Champion" },
-            { value: "influencer", label: "Influencer" },
-            { value: "user", label: "User" },
-            { value: "other", label: "Other" },
-          ],
-        },
-        deal: { type: "relation", label: "Deal", to: "deals.deal", required: true },
-        person: { type: "relation", label: "Person", to: "person", required: true },
-        note: { type: "text", label: "Note" },
-      },
-      indexes: [["deal"], ["person"]],
-    },
   },
   // Shipped saved views: shared and read-only in the Deals views menu. Relative values resolve
   // for whoever opens them, when they do (ADR 0103).
@@ -288,8 +282,8 @@ export default defineExtension({
     },
     pipelineBoard: setup.views.pipelineBoard,
   },
-  // A Deals tab on organisation and person pages, People on a deal, and an organisation's open
-  // deals in its side panel (ADR 0058).
+  // A Deals tab on organisation pages, and an organisation's open deals in its side panel
+  // (ADR 0058). A person's deals, and the people on a deal, are its parties (ADR 1141).
   recordTabs: {
     organisationDeals: {
       label: "Deals",
@@ -303,30 +297,6 @@ export default defineExtension({
         sort: { field: "expectedClose", direction: "desc" },
       },
       order: 20,
-    },
-    personDeals: {
-      label: "Deals",
-      on: "person",
-      tab: "sales",
-      view: {
-        type: "table",
-        object: "deals.participant",
-        relation: "person",
-        columns: ["deal", "role", "note"],
-      },
-      order: 20,
-    },
-    dealPeople: {
-      label: "People",
-      on: "deals.deal",
-      tab: "people",
-      view: {
-        type: "table",
-        object: "deals.participant",
-        relation: "deal",
-        columns: ["person", "role", "note"],
-      },
-      order: 10,
     },
   },
   recordPanels: {

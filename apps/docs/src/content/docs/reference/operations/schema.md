@@ -82,6 +82,10 @@ List every object in the field registry (core objects and extension objects) wit
 | `objects[].layouts.calendar.date` | string | yes |   |   |
 | `objects[].layouts.calendar.end` | string or null | yes |   |   |
 | `objects[].layouts.gallery` | array of string | yes |   |   |
+| `objects[].parties` | object or null | yes |   |   |
+| `objects[].parties.roles` | array of object | yes |   |   |
+| `objects[].parties.roles[].value` | string | yes |   |   |
+| `objects[].parties.roles[].label` | string | yes |   |   |
 | `objects[].byHand` | object or null | yes |   |   |
 | `objects[].byHand.label` | string | yes |   |   |
 | `objects[].byHand.help` | string or null | yes |   |   |

@@ -26,6 +26,7 @@ export * from "./measures.ts";
 export * from "./media.ts";
 export * from "./mine.ts";
 export * from "./occupies.ts";
+export * from "./parties.ts";
 export * from "./parts.ts";
 export * from "./permissions.ts";
 export * from "./questions.ts";
