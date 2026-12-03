@@ -71,14 +71,35 @@ function probeLayout(): Layout {
       clipped.push(name(el));
   }
   const smallTargets: Layout["smallTargets"] = [];
-  for (const el of document.querySelectorAll(
-    "a[href], button, input, select, textarea, [role=button], [role=link], [role=tab], [role=checkbox], [role=switch]",
-  )) {
-    if (!visible(el)) continue;
+  const targets = [
+    ...document.querySelectorAll(
+      "a[href], button, input, select, textarea, [role=button], [role=link], [role=tab], [role=checkbox], [role=switch]",
+    ),
+  ].filter(visible);
+  const rects = targets.map((el) => el.getBoundingClientRect());
+  // WCAG 2.5.8's spacing exception: an undersized target passes when a 24px circle on its centre
+  // touches no other target (and no other undersized target's circle).
+  const small = (r: DOMRect) => r.width < 24 || r.height < 24;
+  const centre = (r: DOMRect) => [r.left + r.width / 2, r.top + r.height / 2];
+  const distance = (x: number, y: number, r: DOMRect) =>
+    Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+  const spaced = (i: number) => {
+    const [x, y] = centre(rects[i]);
+    return rects.every((r, j) => {
+      if (j === i || targets[j].contains(targets[i]) || targets[i].contains(targets[j]))
+        return true;
+      if (small(r)) {
+        const [x2, y2] = centre(r);
+        return Math.hypot(x - x2, y - y2) >= 24;
+      }
+      return distance(x, y, r) >= 12;
+    });
+  };
+  for (const [i, el] of targets.entries()) {
     // Links inside a sentence are exempt (WCAG 2.5.8).
     if (el.tagName === "A" && getComputedStyle(el).display === "inline") continue;
-    const r = el.getBoundingClientRect();
-    if (r.width < 24 || r.height < 24)
+    const r = rects[i];
+    if (small(r) && !spaced(i))
       smallTargets.push({
         name: name(el),
         part: el.getAttribute("data-slot") ?? el.tagName.toLowerCase(),
@@ -98,10 +119,19 @@ function probeLayout(): Layout {
 async function picture(page: Page, path: (part: string) => string) {
   await page.screenshot({ path: path("") });
   const pages = await page.evaluate(() => {
+    // The document itself, or the largest scrolling panel that isn't navigation.
     let best: HTMLElement | null = null;
+    const doc = document.scrollingElement as HTMLElement | null;
+    if (doc && doc.scrollHeight > window.innerHeight + 4) best = doc;
     for (const el of document.querySelectorAll<HTMLElement>("body *")) {
       const s = getComputedStyle(el);
       if (!/(auto|scroll)/.test(s.overflowY) || el.scrollHeight <= el.clientHeight + 4) continue;
+      if (
+        el.closest(
+          'nav, aside, [data-sidebar], [data-slot="sidebar"], [role=listbox], [role=menu]',
+        )
+      )
+        continue;
       if (!best || el.clientHeight * el.clientWidth > best.clientHeight * best.clientWidth)
         best = el;
     }
@@ -146,6 +176,20 @@ export async function checkScene(page: Page, example: string, n: number) {
     .waitFor({ state: "hidden", timeout: 10_000 })
     .then(() => true)
     .catch(() => false);
+  // Let menus, dialogs and transitions finish opening or closing.
+  await page
+    .waitForFunction(
+      () =>
+        document
+          .getAnimations()
+          .every(
+            (a) =>
+              a.playState !== "running" || a.effect?.getComputedTiming().iterations === Infinity,
+          ),
+      undefined,
+      { timeout: 3_000 },
+    )
+    .catch(() => {});
   const width = page.viewportSize()?.width ?? 0;
   const base = `scene-${String(n).padStart(2, "0")}-${width}`;
   // Hide the caption so it isn't read or pictured as part of the screen.
@@ -155,6 +199,20 @@ export async function checkScene(page: Page, example: string, n: number) {
   });
   // biome-ignore lint/performance/useDomNodeTextContent: Playwright's visible text, which is the point
   const text = await page.locator("body").innerText();
+  // The rules read each piece of text on its own, so words from neighbouring elements aren't
+  // run together ("1 week" + "Open" is not "weekOpen").
+  const pieces = await page.evaluate(() => {
+    const out: string[] = [];
+    const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+      const el = n.parentElement;
+      const words = n.textContent?.trim();
+      if (!el || !words || el.closest("script, style, #factory-caption")) continue;
+      if (!el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+      out.push(words);
+    }
+    return out.join("\n");
+  });
   await picture(page, (part) => info.outputPath(`${base}${part}.png`));
 
   const axe = await new AxeBuilder({ page })
@@ -166,7 +224,7 @@ export async function checkScene(page: Page, example: string, n: number) {
 
   const all = [
     ...(settled ? [] : ["loading: the screen was still loading after 10 seconds"]),
-    ...machineryText(text).map((f) => `machinery text: ${f.rule}: "${f.text}"`),
+    ...machineryText(pieces).map((f) => `machinery text: ${f.rule}: "${f.text}"`),
     ...axe.violations.flatMap((v) =>
       v.nodes.map(
         (x) => `accessibility: ${v.id}: ${v.help}: ${x.html.replace(/\s+/g, " ").slice(0, 160)}`,

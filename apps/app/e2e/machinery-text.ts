@@ -26,6 +26,7 @@ const RULES: { rule: string; re: RegExp; keep?: (m: RegExpExecArray) => boolean 
     keep: (m) => !ALLOWED.has(m[0]),
   },
   { rule: "an id", re: /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi },
+  { rule: "an id", re: /\b[a-z]{2,6}_[0-9A-Za-z]{10,}/g },
   { rule: "a raw date", re: /\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?Z?)?\b/g },
   { rule: "JSON", re: /[{[]\s*"[^"\n]{1,40}"\s*:/g },
   { rule: "an empty value", re: /\b(?:undefined|NaN|null)\b|\[object Object\]/g },
@@ -34,7 +35,11 @@ const RULES: { rule: string; re: RegExp; keep?: (m: RegExpExecArray) => boolean 
     re: /\b(\d{3,})\s*(?:min|mins|minutes)\b/gi,
     keep: (m) => Number(m[1]) >= 120 && Number(m[1]) % 60 === 0,
   },
-  { rule: "a weekday as a number", re: /\bweekday\s*[:=]?\s*[0-6]\b/gi },
+  {
+    rule: "a weekday as a number",
+    re: /\b(?:weekday|day of (?:the )?week)\s*[:=]?\s*[0-6]\b/gi,
+  },
+  { rule: "a field name with a technical suffix", re: /\((?:name|id|key|code|ref)\)/gi },
   { rule: "a placeholder name", re: /\((?:untitled|no name|unnamed)\)/gi },
   { rule: "a catch-all error", re: /something went wrong|an error occurred|unknown error/gi },
 ];

@@ -18,6 +18,10 @@ test("finds the machinery the owner kept pointing out", () => {
   assert.deepEqual(rules("(untitled)"), ["a placeholder name"]);
   assert.deepEqual(rules("Something went wrong"), ["a catch-all error"]);
   assert.deepEqual(rules("Person 3f2b1c4d-1a2b-4c3d-8e9f-0a1b2c3d4e5f"), ["an id"]);
+  // From #569, which these rules missed at first:
+  assert.deepEqual(rules("Paid from rec_01M8XK2Q9T7V"), ["an id"]);
+  assert.deepEqual(rules("Day of the week 1"), ["a weekday as a number"]);
+  assert.deepEqual(rules("Marked by (name)"), ["a field name with a technical suffix"]);
 });
 
 test("leaves ordinary words alone", () => {

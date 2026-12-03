@@ -22,13 +22,18 @@ rubric. The deterministic checks have already run on every scene. You judge what
    They are in `~/.composable-os-factory/walkthroughs/<id>/<sha>/`. Open each picture and look at
    it, reading the words beside it so small text isn't misread. Pull frames from the video where
    something moves (`ffmpeg -i <video> -vf fps=1 frame-%03d.png`).
-3. **Compare with the agreed mockup:** the same structure, hierarchy, content and states. A
+3. **Read every value as the person would.** The checks catch text that is plainly code. You catch
+   values that are wrong for what they mean: a time that contradicts its neighbour ("from 9:00
+   am", "before 12:00 am"), a number where a day or a name belongs, the same field shown twice,
+   or something the person needs that isn't there (which pass paid for a booking). Check values
+   against each other and against the seed.
+4. **Compare with the agreed mockup:** the same structure, hierarchy, content and states. A
    difference must be an improvement you can name, or it is a finding.
-4. **Score `docs/factory/design/rubric.md` line by line** (pass, weak or fail), for each scene and
+5. **Score `docs/factory/design/rubric.md` line by line** (pass, weak or fail), for each scene and
    width. Cite the scene, the width and the part of the screen.
-5. **Check `docs/ui-rules.md` and the screen's kind** in `docs/screen-standards.md`, line by line,
+6. **Check `docs/ui-rules.md` and the screen's kind** in `docs/screen-standards.md`, line by line,
    citing the rule ("breaks U14", "misses L2").
-6. **Verdict:**
+7. **Verdict:**
    - Pass, only if every rubric line passes or is weak with a reason you'd defend to the owner:
      `factory event <id> design-pass`
    - Otherwise: `factory event <id> design-fail --detail "<findings: scene, width, rule or rubric line, what to change>"`
