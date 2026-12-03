@@ -284,8 +284,10 @@ Steps 2, 3 and 4 may run at once after step 1. Step 5 needs only the spec, and m
 Spec agreed (owner, 2026-12-03). Each build step changes its own line here (CONTRIBUTING.md, Working in
 parallel).
 
-- **Step 1** — not built — The mechanism: `adopt`, the
-  mark, field maps, the expanded-objects snapshot, the skill
+- **Step 1** — built — PR #675 — The mechanism: `adopt` (only adds; refuses a field, state,
+  move or behaviour setting named again, by name), `defineArchetype` with field maps, `own.order`,
+  the mark through to `schema.objects`, the expanded-objects snapshot
+  (`products/test/expanded-objects.test.ts`), the skill; no migration, no ADR
 
 - **Step 2** — not built — needs: step 1 — Staged, adopted by Deals and Jobs
 
