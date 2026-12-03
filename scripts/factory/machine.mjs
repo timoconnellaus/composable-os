@@ -23,13 +23,14 @@ export const STATIONS = [
 
 const at = () => new Date().toISOString();
 
-function log(item, event, detail) {
-  return [...(item.history ?? []), { at: at(), event, ...(detail ? { detail } : {}) }];
+// Each entry names the station the item was at after it, for the floor's history in kim.
+function log(item, event, detail, station = item.station) {
+  return [...(item.history ?? []), { at: at(), event, station, ...(detail ? { detail } : {}) }];
 }
 
 function move(item, station, event, extra = {}) {
   const { detail, ...fields } = extra;
-  return { ...item, ...fields, station, waiting: null, history: log(item, event, detail) };
+  return { ...item, ...fields, station, waiting: null, history: log(item, event, detail, station) };
 }
 
 function hold(item, reason, event, detail) {
@@ -76,7 +77,7 @@ export function newItem({
     pr: null,
     verdict: null, // { sha, model, at }: what was verified
     reworks: null, // for a bug: the PR it repairs
-    history: [{ at: at(), event: "queued" }],
+    history: [{ at: at(), event: "queued", station: "queued" }],
   };
 }
 

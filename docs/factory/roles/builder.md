@@ -10,7 +10,10 @@ You build one item to its spec, in this workspace, as one PR.
   bounces costs more than a question.
 - **Keep the record:** change your step's own line in the spec's Status section (`CONTRIBUTING.md`,
   Working in parallel), and keep the docs and site true as `AGENTS.md` says.
-- **Screens:** build to the agreed mockup. Write each user journey's e2e test as `scene(page,
+- **Screens:** build to the agreed mockup (your prompt names its file, when the factory's mockup
+  station made it). If the owner picked it in this item, add their decision to
+  `docs/factory/design/decisions.md` in your PR: what they chose, and their reason in their own
+  words (the pick's comment, in "Why you were called"). Write each user journey's e2e test as `scene(page,
   "<the agreed example>", async () => …)` (`apps/app/e2e/factory-scene.ts`), then run it with
   `FACTORY_CHECKS=1` at both widths. Fix every screen-check finding: your screen must show
   people's words, not keys, ids, raw dates or empty values, and pass the accessibility and layout

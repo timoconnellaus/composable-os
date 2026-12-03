@@ -55,18 +55,14 @@ to see:
 | Reason | What to bring |
 |---|---|
 | spec drift | the contract session's finding |
-| agree the mockup | the kim interview with the designer's options, the critic's scores and the pick |
-| watch the walkthrough | the video in `~/.local/share/composable-os-factory/walkthroughs/<id>/`, opened in Orca |
+| agree the mockup | the mockup gate in kim: the designer's options, the critic's scores and the pick |
+| watch the walkthrough | the walkthrough gate in kim: the recording at both widths, and its scenes |
 | stuck | the history and the last session's output |
 
-The mockup and walkthrough gates are kim interviews the factory opens itself (linked from the
-floor), and `factory reconcile` turns the owner's answer into the event. For those, just run
-reconcile. For the others, the owner answers you. Then:
-
-- A mockup approval becomes `mockup-approve`, and a change becomes `mockup-change --detail "<what and why>"`. Log the decision in `docs/factory/design/decisions.md`.
-- A walkthrough comment becomes `walkthrough-comment --detail "<time: what>"`, and an approval
-  becomes `walkthrough-approve`.
-- Once the owner deals with anything else, run `factory event <id> resolve`.
+The mockup and walkthrough gates are gates on the factory's floor in kim, which the factory opens
+itself. The owner decides there, and the heartbeat (`factory watch`) turns the decision into the
+item's event and launches the next session. Leave those to the owner. For the others, the owner
+answers you; once they have dealt with it, run `factory event <id> resolve`.
 
 Never answer a gate yourself.
 

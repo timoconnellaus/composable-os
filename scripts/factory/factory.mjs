@@ -8,9 +8,11 @@
 //   launch <id>           launch the session for the item's current station
 //   event <id> <type>     [--sha <sha>] [--pr <n>] [--detail <text>]   (machine.mjs lists the types)
 //   scenarios <id> [--sha <sha>] [--walkthrough]   run the hidden scenarios from a clean checkout
-//   reconcile             check every open item against GitHub and the owner's answers in kim
-//   watch [--every <s>] [--merge] [--feed]   reconcile on a loop (the heartbeat until the
-//                         Factory bot runs it); --merge merges what is ready, --feed starts the next
+//   reconcile             check every open item against GitHub
+//   watch [--merge] [--feed] [--poll [--every <s>]]   the heartbeat: waits on kim's events (the
+//                         owner's decisions, ranking and line, GitHub's CI and merges) and
+//                         reconciles after each batch and every 30 minutes; --merge merges what is
+//                         ready, --feed starts the next; --poll reconciles every <s> (120) instead
 //   feed [--dry-run]      start the next item when the line has room (ranked stages, pulled steps)
 //   screens proved|wait   whether feed may take screen steps
 //   merge <id>            merge, if the verdict and green CI are both for the PR's latest commit
@@ -20,8 +22,10 @@
 //   measures [--json]     escape rate, repeat-cause rate, first-pass yield, main health
 //   rank <stage> ...      set the owner's stage ranking
 //   line stop|run         stop or restart the whole line (a red main stops it)
-//   floor [--init]        the floor in Keep it moving (--init makes its standing session)
-//   status [--json]       the floor; --json is what kim's floor reads
+//   kim [--init | push | events --file <batch.json>]   the factory in Keep it moving: its link;
+//                         --init makes it and its GitHub webhook (once); push sends the state now;
+//                         events applies a batch from `kim factory wait` (watch does this)
+//   status [--json]       the items on the line; --json is the whole state file
 //   install               copy the guard hook into the factory's home
 //   automations [--dry-run]  the Factory bot's standing GitHub automations (FACTORY_BOT names it)
 //   where <path>          the item and role for a path
@@ -29,6 +33,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   copyFileSync,
+  cpSync,
   existsSync,
   mkdirSync,
   readdirSync,
@@ -40,8 +45,17 @@ import {
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { readSpecs, summarise } from "../stage-status.mjs";
-import { renderFloor } from "./floor.mjs";
-import { CHANGES_PROMPT, decision, GATES, readWalkthrough, walkthroughPage } from "./gates.mjs";
+import {
+  closeGate,
+  gateEvent,
+  gateId,
+  mockupGate,
+  mockupRound,
+  readWalkthrough,
+  walkthroughGate,
+  walkthroughParts,
+} from "./gates.mjs";
+import { gateFiles, ownerEvent, toSnapshot } from "./kim.mjs";
 import {
   apply,
   newItem,
@@ -90,6 +104,7 @@ function flags(argv) {
         "--init",
         "--merge",
         "--feed",
+        "--poll",
       ].includes(a)
     )
       out[a.slice(2)] = true;
@@ -179,29 +194,63 @@ function factoryIssues() {
   }
 }
 
-// Keep it moving holds the floor (README, "Where the owner sees it"). Best effort: a floor that
-// can't be reached never stops the line.
-function refreshFloor(s) {
-  if (!s.floor) return;
+// The measures for kim's floor, read from GitHub at most every 15 minutes (a push follows every
+// change). Best effort: without gh, the last measures read, or none.
+function floorMeasures(s) {
+  const file = join(shared(), "kim", "measures.json");
+  const cached = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : null;
+  if (cached && Date.now() - new Date(cached.at) < 15 * 60_000) return cached.measures;
   try {
-    const file = join(shared(), "floor.html");
-    writeFileSync(file, renderFloor(s, { repo: s.floor.repo }));
-    sh("kim", ["artifact", "update", s.floor.session, s.floor.artifact, "--file", file]);
-  } catch (err) {
-    console.error(`(the floor in kim wasn't updated: ${err.message.split("\n")[0]})`);
+    const m = gatherMeasures(s);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, JSON.stringify({ at: new Date().toISOString(), measures: m }));
+    return m;
+  } catch {
+    return cached?.measures ?? null;
   }
 }
 
-// kim holds an artifact of at most 1.9 MB, and a video goes in as base64 (a third larger). A video
-// too big for one page is cut into parts at its normal quality (about six minutes each), each on a
-// page of its own: squeezing it into one page makes the words unreadable.
+// kim holds the floor (README, "Where the owner sees it"): after every change the whole state goes
+// to the factory in kim, with the open gates' videos and mockups as files (`kim factory push`
+// uploads each once). Best effort: a push that fails never stops the line, but says so.
+function pushKim(s) {
+  if (!s.kim?.id) return;
+  try {
+    const snapshot = toSnapshot(s, {
+      plan: stagePlan(s),
+      measures: floorMeasures(s),
+      repo: s.kim.repo,
+    });
+    // A gate whose files are gone (its item's workspace cleaned up) is left out, not the push.
+    snapshot.gates = snapshot.gates.filter((g) => gateFiles(g).every((f) => existsSync(f)));
+    const live = new Set(snapshot.gates.map((g) => g.id));
+    for (const i of snapshot.items)
+      if (i.waiting?.gate && !live.has(i.waiting.gate)) i.waiting.gate = null;
+    for (const i of snapshot.items)
+      for (const h of i.history) h.links = h.links.filter((l) => !l.gate || live.has(l.gate));
+    const file = join(shared(), "kim", "state.json");
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, `${JSON.stringify(snapshot, null, 2)}\n`);
+    sh("kim", ["factory", "push", s.kim.id, "--file", file]);
+  } catch (err) {
+    console.error(
+      `(the floor in kim wasn't updated at ${new Date().toISOString()}: ${(err.stderr || err.message).trim().split("\n")[0]})`,
+    );
+  }
+}
+
+// A walkthrough video is cut into parts of about 1.25 MB (about six minutes at its normal quality),
+// so the owner's page loads one part at a time rather than one long file.
 const VIDEO_BUDGET = 1_250_000;
+const duration = (file) =>
+  Number(
+    sh("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]),
+  );
 function splitVideo(file, dir) {
   const size = statSync(file).size;
   if (size <= VIDEO_BUDGET) return [file];
-  const seconds = Number(
-    sh("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]),
-  );
+  mkdirSync(dir, { recursive: true });
+  const seconds = duration(file);
   const per = Math.floor((seconds * VIDEO_BUDGET * 0.85) / size);
   const stem = join(dir, basename(file, ".mp4"));
   // Re-encoded so each part starts on a keyframe; the parts stay at the walkthrough's quality.
@@ -238,100 +287,103 @@ function splitVideo(file, dir) {
     .map((f) => join(dir, f));
 }
 
-// A gate for the owner, in kim: the walkthrough (a page made from the run) or the mockup (the
-// designer's own interview). The decision question goes in it; reconcile reads the answer.
-function openGate(item, kind, kimSession) {
-  let session = kimSession;
-  let url = null;
-  if (kind === "walkthrough") {
-    const run = readWalkthrough(item.scenarioRun?.videos ?? "");
-    const created = JSON.parse(
-      sh(
-        "kim",
-        [
-          "session",
-          "create",
-          "--title",
-          `Walkthrough: ${item.title}`,
-          "--agent-session",
-          "factory",
-          "--open-stage",
-        ],
-        { cwd: ROOT },
-      ),
-    );
-    session = created.id;
-    url = created.url;
-    // One page per width (or per part of a long video), each under kim's artifact limit.
-    const dir = join(shared(), "gates", item.id);
-    mkdirSync(dir, { recursive: true });
-    const pages = [];
-    for (const v of run.videos) {
-      const scenes = run.scenes.filter((s) => s.width <= 600 === (v.width === "phone"));
-      const files = splitVideo(v.file, dir);
-      for (const [n, file] of files.entries())
-        pages.push({
-          v: { ...v, file },
-          scenes: n === 0 ? scenes : [],
-          title: `Walkthrough, ${v.width}${files.length > 1 ? `, part ${n + 1} of ${files.length}` : ""}`,
-        });
-    }
-    if (!pages.length) pages.push({ v: null, scenes: run.scenes, title: "Walkthrough scenes" });
-    for (const [n, { v, scenes, title }] of pages.entries()) {
-      const page = join(dir, `page-${n + 1}.html`);
-      writeFileSync(
-        page,
-        walkthroughPage(item, { videos: v ? [v] : [], scenes }, (f) =>
-          readFileSync(f).toString("base64"),
-        ),
-      );
-      sh("kim", [
-        "artifact",
-        "add",
-        session,
-        "--file",
-        page,
-        "--kind",
-        "mockup",
-        "--title",
-        title,
-        "--description",
-        "The agreed examples acted out, with each scene's checks",
-        ...(n === 0 ? ["--show"] : []),
-      ]);
-    }
-  }
-  if (!session) throw new Error(`a ${kind} gate needs the kim interview (--kim <session id>)`);
-  url ??= JSON.parse(sh("kim", ["session", "show", session])).url;
-  const g = GATES[kind];
-  sh("kim", [
-    "question",
-    "add",
-    session,
-    "--json",
-    JSON.stringify({
-      questions: [
-        {
-          type: "single-choice",
-          prompt: g.prompt,
-          options: g.options,
-          default: g.options[0],
-          recommendation:
-            kind === "walkthrough"
-              ? "The checks and the design check passed it. Approve if it does what you agreed."
-              : "The designer's pick, after the critic's review. Approve it, or say what to change.",
-        },
-        { type: "text", prompt: CHANGES_PROMPT },
-      ],
-    }),
-  ]);
+// A gate for the owner in kim (gates.mjs): the walkthrough's recording, or the designer's options.
+// Kept in the engine's state (`s.gates`), since every push replaces kim's copy; the item points at
+// it while it waits there. The files are copied to the factory's shared folder, so what the owner
+// decides on can't change under them and outlives the item's workspace until it is cleaned up.
+function openWalkthroughGate(s, item) {
+  const run = readWalkthrough(item.scenarioRun?.videos ?? "");
+  const previous = s.gates?.[gateId(item, "walkthrough")] ?? null;
+  const round = previous ? previous.round + 1 : 1;
+  const dir = join(shared(), "gates", item.id, `walkthrough-${round}`);
+  const videos = run.videos.flatMap((v, n) => {
+    const files = splitVideo(v.file, join(dir, String(n + 1)));
+    return files.map((file, k) => ({
+      file,
+      source: v.source,
+      width: v.width,
+      seconds: duration(file),
+      part: k + 1,
+      of: files.length,
+    }));
+  });
+  const gate = walkthroughGate(item, {
+    parts: walkthroughParts(videos),
+    scenes: run.scenes,
+    previous,
+    now: new Date().toISOString(),
+  });
+  s.gates = { ...s.gates, [gate.id]: gate };
+  console.log(
+    `walkthrough gate for ${item.id}: round ${gate.round}, ${gate.video.parts.length} part(s)`,
+  );
+  return gate.id;
+}
+
+// The folder the designer leaves a round's options in, inside the item's workspace (git ignores
+// it): the mockups and `mockup.json` beside them (roles/designer.md).
+const mockupDir = (item, round) => join(item.worktree, ".factory", "mockup", `round-${round}`);
+const mockupRoundOf = (item) => item.history.filter((h) => h.event === "mockup-ready").length + 1;
+
+function openMockupGate(s, item, round) {
+  const from = mockupDir(item, round);
+  const manifest = join(from, "mockup.json");
+  if (!existsSync(manifest))
+    throw new TransitionError(`no ${manifest}: leave the options and mockup.json there first`);
+  const dir = join(shared(), "gates", item.id, `mockup-${round}`);
+  rmSync(dir, { recursive: true, force: true });
+  cpSync(from, dir, { recursive: true });
+  const json = JSON.parse(readFileSync(join(dir, "mockup.json"), "utf8"));
+  const previous = s.gates?.[gateId(item, "mockup")] ?? null;
+  let r;
   try {
-    sh("orca", ["tab", "create", "--url", url, "--worktree", `path:${item.worktree}`]);
-  } catch {
-    // The tab is a convenience; the floor links the gate too.
+    r = mockupRound(json, { round, request: item.mockupRequest ?? null, dir });
+  } catch (err) {
+    throw new TransitionError(`mockup.json: ${err.message}`);
   }
-  console.log(`${kind} gate for ${item.id}: ${url}`);
-  return { kind, session, url };
+  for (const o of r.options)
+    if (!existsSync(o.file))
+      throw new TransitionError(`option ${o.id}'s file ${o.file} is missing`);
+  const gate = mockupGate(item, {
+    round: r,
+    why: json.why,
+    previous,
+    now: new Date().toISOString(),
+  });
+  s.gates = { ...s.gates, [gate.id]: gate };
+  console.log(`mockup gate for ${item.id}: round ${round}, ${r.options.length} option(s)`);
+  return gate.id;
+}
+
+// The owner's decision on a gate, from kim (`gate.decided`): the item's next event, the gate
+// closed, and the session for the item's next station launched, as reconcile does.
+function decideGate(s, payload) {
+  const gate = s.gates?.[payload.gate];
+  const item = s.items[payload.item ?? gate?.item];
+  const e = gateEvent(gate, payload);
+  if (!e || !item || item.gate !== gate.id) {
+    console.log(`(a decision on ${payload.gate}, round ${payload.round}, no longer applies)`);
+    return null;
+  }
+  const now = new Date().toISOString();
+  let next = { ...apply(item, { type: e.type, detail: e.detail }), gate: null };
+  if (e.option)
+    next = {
+      ...next,
+      mockup: {
+        round: gate.round,
+        option: e.option.id,
+        label: e.option.label,
+        title: e.option.title,
+        file: e.option.file,
+      },
+      mockupRequest: null,
+    };
+  if (e.request !== undefined) next = { ...next, mockupRequest: e.request };
+  s.gates[gate.id] = closeGate(gate, now);
+  s.items[item.id] = next;
+  console.log(print(next));
+  return { before: item, after: next };
 }
 
 // A finished item (merged or dropped) gives back its Orca workspace and branch, and its hidden
@@ -447,6 +499,106 @@ const repoRoot = () =>
 
 const open = (s) => Object.values(s.items).filter((i) => !["done", "dropped"].includes(i.station));
 
+// The measures (measures.mjs), with what they need from GitHub.
+function gatherMeasures(s) {
+  const prs = JSON.parse(
+    sh("gh", [
+      "pr",
+      "list",
+      "--state",
+      "all",
+      "--search",
+      "Reworks in:body",
+      "--json",
+      "number,body,createdAt",
+      "--limit",
+      "200",
+    ]),
+  );
+  const mainRuns = JSON.parse(
+    sh("gh", [
+      "run",
+      "list",
+      "--branch",
+      "main",
+      "--workflow",
+      "ci.yml",
+      "--limit",
+      "20",
+      "--json",
+      "conclusion",
+    ]),
+  );
+  return measures({
+    items: Object.values(s.items),
+    rework: s.rework,
+    actions: s.actions,
+    reworkPrs: reworkLinks(prs),
+    mainRuns,
+  });
+}
+
+// A batch of kim's events (`kim factory wait`): the owner's decisions on gates, their ranking and
+// line, and GitHub's (which need only the reconcile the heartbeat runs after the batch). Each event
+// on its own, so one that fails is logged and the rest still apply; then the cursor, so the next
+// wait acknowledges the batch.
+function applyEvents(s, batch) {
+  const before = Object.fromEntries(open(s).map((i) => [i.id, i]));
+  const again = new Set();
+  let github = 0;
+  for (const e of batch.events ?? []) {
+    try {
+      if (e.type === "gate.decided") {
+        const d = decideGate(s, e.payload ?? {});
+        if (d && d.after.station === d.before.station) again.add(d.after.id);
+      } else if (["ranking.changed", "line.stopped", "line.running"].includes(e.type)) {
+        Object.assign(s, ownerEvent(s, e));
+        console.log(
+          e.type === "ranking.changed"
+            ? `ranking: ${s.ranking.join(", ") || "(none)"}`
+            : `line ${s.line}`,
+        );
+      } else if (e.type.startsWith("github.")) github++;
+      else console.log(`(an event factory doesn't know: ${e.type})`);
+    } catch (err) {
+      console.error(`(event ${e.id} ${e.type} failed: ${err.message.split("\n")[0]})`);
+    }
+  }
+  if (github) console.log(`${github} GitHub event(s): reconciling`);
+  if (batch.cursor != null) s.kim = { ...s.kim, cursor: batch.cursor };
+  save(s);
+  launchMoved(s, before, again);
+  // A walkthrough approved goes to CI, which the bot (when there is one) watches.
+  for (const item of open(s))
+    if (item.station === "ci" && before[item.id] && before[item.id].station !== "ci")
+      try {
+        watchCi(item);
+      } catch (err) {
+        console.error(`(couldn't watch ${item.id}'s CI: ${err.message.split("\n")[0]})`);
+      }
+}
+
+// How long the heartbeat waits on kim before it reconciles anyway (the owner's choice, 2026-12-03).
+const WAIT_MS = 30 * 60_000;
+
+// Each open item that moved to a station with a session (a CI fix, a build after the owner's
+// comments, another round of mockups) gets its session, as `event` does. `before` maps ids to the
+// items as they were; `again` names items to launch even at the same station.
+function launchMoved(s, before, again = new Set()) {
+  for (const item of open(s)) {
+    const was = before[item.id];
+    if (!was || item.waiting) continue;
+    if (was.station === item.station && !again.has(item.id)) continue;
+    if (["idle", null].includes(role(item))) continue;
+    try {
+      const l = launch(item);
+      console.log(`launched ${l.role} for ${item.id} on ${l.model}`);
+    } catch (err) {
+      console.error(`(couldn't launch ${item.id}'s session: ${err.message.split("\n")[0]})`);
+    }
+  }
+}
+
 function print(item) {
   const wait = item.waiting ? `  ⏸ ${item.waiting.reason}` : "";
   const pr = item.pr ? ` #${item.pr}` : "";
@@ -473,6 +625,19 @@ function rolePrompt(item, r) {
       ]
     : [];
   const last = item.history.at(-1);
+  // Where the designer leaves this round's options, and the mockup the owner agreed.
+  const design =
+    r === "designer"
+      ? [
+          "",
+          `Leave this round's options (round ${mockupRoundOf(item)}) and their mockup.json in ${mockupDir(item, mockupRoundOf(item))}/ (step 4 of your role).`,
+        ]
+      : item.mockup?.file && ["builder", "verifier", "design"].includes(r)
+        ? [
+            "",
+            `The mockup the owner agreed: option ${item.mockup.label} (${item.mockup.title}), round ${item.mockup.round}: ${item.mockup.file}`,
+          ]
+        : [];
   return [
     `You are the ${r} for factory item ${item.id}: ${item.title}. ${src}`,
     `Read ${join(ROOT, "docs/factory/README.md")} and your role below before anything else. When you`,
@@ -480,6 +645,7 @@ function rolePrompt(item, r) {
     `can't finish your station, don't just stop: run factory event ${item.id} blocked --detail "<why, and what you need>".`,
     `\`factory\` is a command on your PATH; this workspace's branch may not have the factory's files. Run it as a plain command (no cd, pipe, redirect or $(...)): only a plain call runs outside the sandbox. It takes your commit from HEAD, and \`--sha main\` for main.`,
     ...request,
+    ...design,
     ...(last?.detail ? ["", `Why you were called: ${last.event}: ${last.detail}`] : []),
     "",
     brief,
@@ -651,6 +817,8 @@ function guardWorkspace(worktree, { role: r, id } = {}) {
     allowUnsandboxedCommands: false,
     autoAllowBashIfSandboxed: true,
     excludedCommands: ["factory *", "gh *"],
+    // Tests need local servers: workerd, the dev server for e2e and the screen checks.
+    network: { allowLocalBinding: true },
     filesystem: {
       denyRead: [homeRel],
       ...(own ? { allowRead: [own], allowWrite: [own] } : {}),
@@ -675,8 +843,11 @@ function guardWorkspace(worktree, { role: r, id } = {}) {
     "exclude",
   );
   const lines = existsSync(exclude) ? readFileSync(exclude, "utf8") : "";
-  if (!lines.includes(".claude/settings.local.json"))
-    writeFileSync(exclude, `${lines}\n.claude/settings.local.json\n`);
+  // The guard's settings and the designer's mockups (`.factory/`) stay out of every commit.
+  const add = [".claude/settings.local.json", ".factory/"].filter(
+    (l) => !lines.split("\n").includes(l),
+  );
+  if (add.length) writeFileSync(exclude, `${lines}\n${add.join("\n")}\n`);
 }
 
 const commands = {
@@ -936,6 +1107,7 @@ const commands = {
           `no passing scenario run for ${f.sha}: factory scenarios ${id} first`,
         );
     }
+    const round = type === "mockup-ready" ? mockupRoundOf(item) : null;
     let next = apply(item, {
       type,
       sha: f.sha,
@@ -943,9 +1115,10 @@ const commands = {
       detail: f.detail,
     });
     if (type === "verify-pass") next = adoptScenarios(next);
+    // The owner's gates open in kim; the push after this command shows them.
     if (next.waiting?.reason === "watch the walkthrough")
-      next = { ...next, gate: openGate(next, "walkthrough") };
-    if (type === "mockup-ready") next = { ...next, gate: openGate(next, "mockup", f.kim) };
+      next = { ...next, gate: openWalkthroughGate(s, next) };
+    if (type === "mockup-ready") next = { ...next, gate: openMockupGate(s, next, round) };
     s.items[id] = next;
     save(s);
     console.log(print(next));
@@ -993,25 +1166,6 @@ const commands = {
   reconcile() {
     const s = load();
     const before = Object.fromEntries(open(s).map((i) => [i.id, i]));
-    // The owner's answers in kim.
-    for (const item of open(s).filter((i) => i.gate && i.waiting)) {
-      let questions = [];
-      try {
-        questions = JSON.parse(sh("kim", ["session", "show", item.gate.session])).questions ?? [];
-      } catch (err) {
-        console.error(`(couldn't read ${item.id}'s gate: ${err.message.split("\n")[0]})`);
-        continue;
-      }
-      const d = decision(item.gate.kind, questions);
-      if (!d) continue;
-      s.items[item.id] = { ...apply(item, d), gate: null };
-      try {
-        sh("kim", ["session", "stop", item.gate.session]);
-      } catch {
-        // Already stopped.
-      }
-      console.log(print(s.items[item.id]));
-    }
     for (const item of open(s).filter((i) => i.pr)) {
       const pr = JSON.parse(
         sh("gh", [
@@ -1063,37 +1217,87 @@ const commands = {
     save(s);
     // An item that moved to a station with a session (a CI fix, a build after the owner's
     // comments) gets its session, as `event` does.
-    for (const item of open(s)) {
-      const was = before[item.id];
-      if (!was || was.station === item.station || item.waiting) continue;
-      if (["idle", null].includes(role(item))) continue;
-      const l = launch(item);
-      console.log(`launched ${l.role} for ${item.id} on ${l.model}`);
-    }
+    launchMoved(s, before);
   },
 
-  // The heartbeat without the Factory bot: reconcile every two minutes (CI results, merges, the
-  // owner's answers in kim), each in its own process so a failure never ends the loop.
+  // The heartbeat (README, "Using it"): waits on kim for events (the owner's decisions, ranking
+  // and line, GitHub's CI results and merges), applies them, then reconciles, merges and feeds;
+  // when nothing happens for 30 minutes it does the same anyway. Each step runs in its own
+  // process, so a failure never ends the loop. --poll reconciles every --every seconds instead,
+  // for when kim can't be reached.
   watch(f) {
-    const every = Number(f.every ?? 120) * 1000;
-    console.log(`reconciling every ${every / 1000}s; Ctrl-C to stop`);
-    for (;;) {
-      const r = spawnSync(process.execPath, [process.argv[1], "reconcile"], {
+    const step = (...args) => {
+      const r = spawnSync(process.execPath, [process.argv[1], ...args], {
         stdio: "inherit",
         cwd: ROOT,
       });
-      if (r.status) console.error(`(reconcile failed at ${new Date().toISOString()})`);
+      if (r.status) console.error(`(factory ${args[0]} failed at ${new Date().toISOString()})`);
+    };
+    const tick = () => {
+      step("reconcile");
       // With --merge, an item whose verdict and green CI are for its latest commit merges.
       if (f.merge)
         for (const i of open(load()).filter((i) => i.station === "merge" && !i.waiting))
-          spawnSync(process.execPath, [process.argv[1], "merge", i.id], {
-            stdio: "inherit",
-            cwd: ROOT,
-          });
+          step("merge", i.id);
       // With --feed, a free line takes its next item.
-      if (f.feed)
-        spawnSync(process.execPath, [process.argv[1], "feed"], { stdio: "inherit", cwd: ROOT });
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, every);
+      if (f.feed) step("feed");
+    };
+    const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+    if (f.poll || !load().kim?.id) {
+      const every = Number(f.every ?? 120) * 1000;
+      if (!f.poll) console.log("no factory in kim yet (factory kim --init): polling instead");
+      console.log(`reconciling every ${every / 1000}s; Ctrl-C to stop`);
+      for (;;) {
+        tick();
+        sleep(every);
+      }
+    }
+    console.log("waiting on kim's events (30 minutes at most between reconciles); Ctrl-C to stop");
+    const batchFile = join(shared(), "kim", "events.json");
+    for (;;) {
+      const { kim } = load();
+      const r = spawnSync(
+        "kim",
+        [
+          "factory",
+          "wait",
+          kim.id,
+          "--timeout",
+          String(WAIT_MS),
+          ...(kim.cursor != null ? ["--ack", String(kim.cursor)] : []),
+        ],
+        { cwd: ROOT, encoding: "utf8", timeout: WAIT_MS + 5 * 60_000, maxBuffer: 64 << 20 },
+      );
+      let batch = null;
+      try {
+        if (r.status === 0) batch = JSON.parse(r.stdout);
+      } catch {}
+      if (!batch) {
+        console.error(
+          `(kim factory wait failed at ${new Date().toISOString()}: ${(r.stderr || r.error?.message || "").trim().split("\n")[0]}; again in 60s)`,
+        );
+        sleep(60_000);
+        continue;
+      }
+      const events = batch.events ?? [];
+      if (events.length) {
+        console.log(
+          `${new Date().toISOString()} ${events.length} event(s): ${[...new Set(events.map((e) => e.type))].join(", ")}`,
+        );
+        mkdirSync(dirname(batchFile), { recursive: true });
+        writeFileSync(batchFile, JSON.stringify(batch));
+        step("kim", "events", "--file", batchFile);
+        // Not applied (the cursor didn't move): they come again on the next wait, in a minute.
+        if (load().kim?.cursor !== batch.cursor) sleep(60_000);
+      } else {
+        // The backstop: nothing came in 30 minutes. The cursor stays as it was.
+        const s = load();
+        if (batch.cursor != null && s.kim.cursor == null) {
+          s.kim.cursor = batch.cursor;
+          save(s);
+        }
+      }
+      tick();
     }
   },
 
@@ -1182,42 +1386,7 @@ const commands = {
   },
 
   measures(f) {
-    const s = load();
-    const prs = JSON.parse(
-      sh("gh", [
-        "pr",
-        "list",
-        "--state",
-        "all",
-        "--search",
-        "Reworks in:body",
-        "--json",
-        "number,body,createdAt",
-        "--limit",
-        "200",
-      ]),
-    );
-    const mainRuns = JSON.parse(
-      sh("gh", [
-        "run",
-        "list",
-        "--branch",
-        "main",
-        "--workflow",
-        "ci.yml",
-        "--limit",
-        "20",
-        "--json",
-        "conclusion",
-      ]),
-    );
-    const m = measures({
-      items: Object.values(s.items),
-      rework: s.rework,
-      actions: s.actions,
-      reworkPrs: reworkLinks(prs),
-      mainRuns,
-    });
+    const m = gatherMeasures(load());
     if (f.json) return console.log(JSON.stringify(m, null, 2));
     console.log(`Last ${m.window} merged items
   escape rate        ${m.escapeRate}  (merged items needing any fix within 30 days)${m.escaped.length ? ` ${m.escaped.join(", ")}` : ""}
@@ -1237,12 +1406,15 @@ main: ${m.mainGreen} of the last finished CI runs green`);
   line(f) {
     const s = load();
     s.line = f._[0] === "run" ? "running" : `stopped${f.detail ? `: ${f.detail}` : ""}`;
+    s.lineSince = new Date().toISOString();
     save(s);
     console.log(`line ${s.line}`);
   },
 
-  // `floor --init` makes the standing kim session and its page; `floor` redraws it.
-  floor(f) {
+  // The factory in Keep it moving. `--init` makes it (one a repo: asking again returns it) and
+  // registers its GitHub webhook; `push` sends the state now (every change does this itself);
+  // `events --file` applies a batch from `kim factory wait`, as the heartbeat does.
+  kim(f) {
     const s = load();
     if (f.init) {
       const repo = sh("gh", [
@@ -1253,51 +1425,24 @@ main: ${m.mainGreen} of the last finished CI runs green`);
         "-q",
         ".nameWithOwner",
       ]).trim();
-      const session = JSON.parse(
-        sh(
-          "kim",
-          [
-            "session",
-            "create",
-            "--title",
-            "Factory floor",
-            "--agent-session",
-            "factory",
-            "--open-stage",
-          ],
-          { cwd: ROOT },
-        ),
-      );
-      const file = join(shared(), "floor.html");
-      writeFileSync(file, renderFloor(s, { repo }));
-      const art = JSON.parse(
-        sh("kim", [
-          "artifact",
-          "add",
-          session.id,
-          "--file",
-          file,
-          "--kind",
-          "mockup",
-          "--title",
-          "Factory floor",
-          "--description",
-          "Every item on the line, what waits for the owner first",
-          "--show",
-        ]),
-      );
-      s.floor = {
-        session: session.id,
-        artifact: art.id ?? art.artifact?.id,
-        url: session.url,
-        repo,
-      };
+      const created = JSON.parse(sh("kim", ["factory", "create"], { cwd: ROOT }));
+      // The hook's address and secret go to GitHub; neither is printed or kept here.
+      sh("kim", ["factory", "webhook", created.id, "--register", "--repo", repo], { cwd: ROOT });
+      s.kim = { id: created.id, url: created.url, repo, cursor: s.kim?.cursor ?? null };
+      delete s.floor;
       save(s);
-      return console.log(`The floor is at ${s.floor.url}`);
+      return console.log(`The factory is at ${s.kim.url} (the state goes there after this)`);
     }
-    if (!s.floor) throw new Error("no floor yet: factory floor --init");
-    refreshFloor(s);
-    console.log(s.floor.url);
+    if (!s.kim?.id) throw new Error("no factory in kim yet: factory kim --init");
+    if (f._[0] === "push") {
+      pushKim(s);
+      return console.log(`pushed to ${s.kim.url}`);
+    }
+    if (f._[0] === "events") {
+      if (!f.file) throw new Error("kim events needs --file <batch.json>");
+      return applyEvents(s, JSON.parse(readFileSync(f.file, "utf8")));
+    }
+    console.log(s.kim.url);
   },
 
   status(f) {
@@ -1423,14 +1568,20 @@ try {
     throw new TransitionError(
       `the ${role(caller)} of ${caller.id} may run only: factory ${(ROLE_COMMANDS[role(caller)] ?? []).join(", ")}`,
     );
-  const before = JSON.stringify(load().items);
+  const before = JSON.stringify(load());
   commands[cmd](flags(rest));
   const after = load();
   const finished = Object.values(after.items).filter(
     (i) => ["done", "dropped"].includes(i.station) && i.worktree && !i.worktree.startsWith("<"),
   );
   if (finished.length && !caller && !inRetro) {
-    for (const i of finished) after.items[i.id] = cleanUp(i);
+    for (const i of finished) {
+      after.items[i.id] = cleanUp(i);
+      // Its gates' files went with it (cleanUp), so its gates leave the floor too.
+      if (!after.items[i.id].worktree)
+        for (const [id, g] of Object.entries(after.gates ?? {}))
+          if (g.item === i.id) delete after.gates[id];
+    }
     save(after);
   }
   // An item that finished with trouble gets its quick retro, once.
@@ -1447,7 +1598,8 @@ try {
     }
     save(after);
   }
-  if (cmd !== "floor" && JSON.stringify(after.items) !== before) refreshFloor(after);
+  // Every change goes to kim's floor (best effort).
+  if (JSON.stringify(after) !== before) pushKim(after);
 } catch (err) {
   console.error(
     err instanceof TransitionError ? `refused: ${err.message}` : `factory ${cmd}: ${err.message}`,
