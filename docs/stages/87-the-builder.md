@@ -803,7 +803,7 @@ in parallel).
   gone, the authoring evals waiting for step 3; the plugin leftovers in PR #637 (migration
   1740: an agent started by a pack's code is started by `extension`)
 
-- **Step 11** — built — PR #TBD — Export and import carry the extension workspace: `cos client
+- **Step 11** — built — PR #653 — Export and import carry the extension workspace: `cos client
   export` takes each extension's git repository, working copy and flags (`workspace` in the
   manifest, `workspace/` in the folder) while the client is moving, and `cos client import` brings
   them into the new client while it is paused, through the runner's `WorkspaceTransfer` entry,
