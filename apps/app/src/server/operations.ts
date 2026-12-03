@@ -166,6 +166,11 @@ export function automationWiring(env: OperationsEnv): {
   return out;
 }
 
+const NO_RUNNER_CHECKS = {
+  state: "not_run" as const,
+  reason: "The runner offers no checks sandbox.",
+};
+
 /** The RPC stub's methods as a plain object (an RPC stub cannot be spread). */
 function rpcHost(stub: ExtensionHost): ExtensionHost {
   return {
@@ -184,6 +189,7 @@ function rpcHost(stub: ExtensionHost): ExtensionHost {
     runCode: (input) => stub.runCode(input),
     runProducer: (input) => stub.runProducer(input),
     describeChange: (input) => stub.describeChange(input),
+    runChecks: (input) => stub.runChecks?.(input) ?? Promise.resolve(NO_RUNNER_CHECKS),
   };
 }
 

@@ -1,0 +1,33 @@
+{
+  "name": "@composable-os/checks",
+  "version": "0.0.0",
+  "license": "FSL-1.1-ALv2",
+  "private": true,
+  "type": "module",
+  "description": "Stage 87 step 4 (ADR 1092): the checks sandbox. A container built from the platform's checkout that runs cos ext test and the screen lint on a business's extension with no network, and cos-checks, the Worker that holds it.",
+  "scripts": {
+    "dev": "node scripts/build.mjs && PORT=8788 node dist/server.mjs",
+    "image": "node scripts/build-image.mjs cos-checks",
+    "image:test": "node scripts/image-test.mjs",
+    "types": "wrangler types --strict-vars=false",
+    "typecheck": "wrangler types --strict-vars=false --check && tsc --noEmit && tsc --noEmit -p tsconfig.worker.json",
+    "test": "vitest run",
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "@cloudflare/containers": "0.3.7",
+    "@cloudflare/vitest-plugin": "1.5.1",
+    "@composable-os/config": "workspace:*",
+    "@composable-os/core": "workspace:*",
+    "@composable-os/extension-check": "workspace:*",
+    "@composable-os/sdk": "workspace:*",
+    "esbuild": "0.28.2",
+    "typescript": "6.0.3",
+    "vitest": "5.1.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261104.1",
+    "@types/node": "24.19.2",
+    "wrangler": "4.157.0"
+  }
+}

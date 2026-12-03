@@ -4,6 +4,7 @@
 import { spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { declaredNames, isTestFile, missingTests } from "../untested.ts";
 import { ExtCheckError } from "./check.ts";
 import { evaluateFiles, readExtensionFiles } from "./evaluate.ts";
 import { findPlatform } from "./platform.ts";
@@ -15,7 +16,7 @@ function testFiles(dir: string): Record<string, string> {
       const path = join(current, entry.name);
       if (entry.isDirectory()) {
         if (!["node_modules", "dist", ".turbo"].includes(entry.name)) walk(path);
-      } else if (/\.test\.(ts|js)$/.test(entry.name)) {
+      } else if (isTestFile(entry.name)) {
         files[path] = readFileSync(path, "utf8");
       }
     }
@@ -35,21 +36,7 @@ export async function untested(dir: string): Promise<string[]> {
       `${dir} does not evaluate (${evaluated.issues[0]?.message}); run cos ext check first`,
     );
   }
-  const manifest = evaluated.manifest as {
-    tools?: Record<string, unknown>;
-    automations?: Record<string, unknown>;
-  };
-  const tests = Object.values(testFiles(root)).join("\n");
-  const missing: string[] = [];
-  for (const [kind, names] of [
-    ["tool", Object.keys(manifest.tools ?? {})],
-    ["automation", Object.keys(manifest.automations ?? {})],
-  ] as const) {
-    for (const name of names) {
-      if (!new RegExp(`["'\`]${name}["'\`]`).test(tests)) missing.push(`${kind} ${name}`);
-    }
-  }
-  return missing;
+  return missingTests(declaredNames(evaluated.manifest), Object.values(testFiles(root)).join("\n"));
 }
 
 /** Runs `vitest run` in `dir` with the caller's terminal. Returns its exit code. */

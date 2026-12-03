@@ -106,9 +106,17 @@ export interface DeployablePackage {
  * deployed only by hand by .github/workflows/client-db-proof.yml. The Worker that holds clients'
  * databases (apps/client-db, stage 66 step 2, ADR 0614), the operator's Worker (apps/operator,
  * step 7, ADR 0618) and cos-front (apps/front, step 8, ADR 0619) are released as `fleet` Workers: optional, and deployed only on a deployment
- * whose state is a fleet's (packages/release fleet.ts), never on a single-client one.
+ * whose state is a fleet's (packages/release fleet.ts), never on a single-client one. The checks
+ * sandbox (apps/checks, stage 87 step 4, ADR 1092) is a container: release.yml builds and tests its
+ * image for each release, and it joins the manifest once the deploy engine makes container
+ * applications (until then a deployment has no CHECKS_SANDBOX, and Build says the tests did not run).
  */
-const NOT_RELEASED = new Set(["apps/marketing", "apps/docs", "apps/client-db-proof"]);
+const NOT_RELEASED = new Set([
+  "apps/marketing",
+  "apps/docs",
+  "apps/client-db-proof",
+  "apps/checks",
+]);
 
 /** Every wrangler.jsonc under apps/ and packages/, sorted by directory. */
 export function readDeployablePackages(root: string): DeployablePackage[] {

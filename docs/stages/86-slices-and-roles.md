@@ -1309,7 +1309,7 @@ to 8 and 10 widened. Steps 1 and 2 are as their own PRs record them.
 - **Step 16** — not built — needs: step 13, step 14, step 15 — Bindings for the packs with no
   screens: Leads, Deals, Offers, Equipment, Jobs
 
-- **Step 17** — not built — needs: step 13, the product's bindings field (stage 91) — A product
+- **Step 17** — not built — needs: step 13, stage 91 step 5 — A product
   changes a binding's words and order
 
 ## Questions for the owner
