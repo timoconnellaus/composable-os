@@ -7,6 +7,21 @@ happened on. Reliability comes before throughput.
 It runs locally, in Orca, on the owner's Claude subscription. The design and the reasons for it are
 in `.kim/plans/2026-12-03-software-factory-for-composable-os.md`.
 
+## Using it
+
+1. **Say what you want** to the coordinator, in a sentence or two. Today the coordinator is a
+   Claude session in this repo; later, the Factory bot. It interviews you in kim until you agree
+   5 to 15 examples, then adds the item: a GitHub issue, a stage step, or a private brief.
+2. **Watch the floor** in kim (`factory floor` prints its link). It puts what waits for you first.
+3. **Answer gates in kim** when the floor says so: agree a mockup, watch a walkthrough, or deal
+   with a stuck item. Each answer becomes the item's next event.
+4. **Keep the heartbeat running:** `factory watch` reconciles every two minutes. It reads CI and
+   merges, collects your answers from kim, and launches the next session.
+
+Everything else happens on its own: each station's session starts when the item reaches it, in
+the item's Orca workspace. `factory merge <id>` merges once the verdict and green CI are for the
+same commit.
+
 ## Two loops
 
 1. **Production:** request → intake → item contract → build → verify → merge.
