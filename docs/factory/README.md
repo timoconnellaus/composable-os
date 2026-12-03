@@ -63,6 +63,9 @@ only those files.
   scenarios. The scenario runner is a script, so no LLM verifier needs to see them.
 - **Roles send only their own events.** A builder can't mark its own work verified
   (`factory event` checks the caller's workspace).
+- **Only a factory item changes the screen checks** (`apps/app/e2e/factory-checks.ts`,
+  `machinery-text.ts`, `factory-known.json`), so a builder can't make a finding pass by listing
+  it as known.
 - **The CI fixer can't edit tests.** If a test is wrong, the item goes back to the owner.
 - **A red `main` stops the line** (`factory line stop`).
 
@@ -79,8 +82,9 @@ build, in the mockup station:
 
 After the build:
 
-- the walkthrough runs deterministic screen checks on every scene (machinery text, accessibility,
-  layout, tokens, console errors)
+- the walkthrough runs deterministic screen checks on every scene: machinery text, accessibility,
+  layout and console errors. Problems already on `main` are listed as known, and each is a
+  factory item to fix.
 - the design check scores the screenshots against the mockup and the rubric
 
 Every choice the owner makes on a mockup or a walkthrough is logged with its reason

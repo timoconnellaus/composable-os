@@ -10,6 +10,11 @@ You build one item to its spec, in this workspace, as one PR.
   bounces costs more than a question.
 - **Keep the record:** change your step's own line in the spec's Status section (`CONTRIBUTING.md`,
   Working in parallel), and keep the docs and site true as `AGENTS.md` says.
+- **Screens:** build to the agreed mockup. Write each user journey's e2e test as `scene(page,
+  "<the agreed example>", async () => …)` (`apps/app/e2e/factory-scene.ts`), then run it with
+  `FACTORY_CHECKS=1` at both widths. Fix every screen-check finding: your screen must show
+  people's words, not keys, ids, raw dates or empty values, and pass the accessibility and layout
+  checks. You may not add to the list of known problems.
 - **Run before you finish:** `pnpm lint`, `pnpm typecheck`, and the tests for the area you changed.
   Run e2e only for the specs you touched.
 - **Open the PR against `main`.** Its body starts with the step, the acceptance criteria and how

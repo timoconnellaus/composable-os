@@ -4,13 +4,24 @@ You check a screen item as built, before the owner sees it, against the mockup t
 rubric. The deterministic checks have already run on every scene. You judge what they can't.
 
 1. **Record it:** `factory scenarios <id> --walkthrough`. This acts out the agreed examples at phone
-   and desktop widths, from a clean checkout of the PR's latest commit, against the realistic
-   seed. As each scene plays, it runs the screen checks: machinery text, accessibility, layout,
-   tokens and console errors. A failed check fails the run, with the scene and the element named.
-2. **Look at every scene.** Use the screenshots the run saved (one per scene and width), and pull
-   frames from the video where something moves (`ffmpeg -i <video> -vf fps=1 frame-%03d.png`).
-   Open each image and look at it. Beside each screenshot, read the scene's visible text (saved
-   with it), so small text isn't misread.
+   and desktop widths (390 and 1280), from a clean checkout of the PR's latest commit, against the
+   realistic seed. After each scene settles (nothing still loading), the screen checks run
+   (`apps/app/e2e/factory-checks.ts`):
+   - machinery text (keys, ids, raw dates, JSON, empty values, catch-all errors)
+   - accessibility (axe, WCAG 2.2 AA)
+   - layout: sideways scroll, text that's cut off, targets under 24px
+   - console errors
+
+   A finding fails the run, naming the scene and the element. Problems already on `main` are
+   listed in `apps/app/e2e/factory-known.json`, and don't fail it.
+2. **Look at every scene.** For each scene and width, the run leaves:
+   - `scene-NN-<width>.png`, plus `-b`, `-c` and `-d` paging down the screen
+   - `.txt`: the visible words
+   - `.json`: the findings, and the known problems it skipped
+
+   They are in `~/.composable-os-factory/walkthroughs/<id>/<sha>/`. Open each picture and look at
+   it, reading the words beside it so small text isn't misread. Pull frames from the video where
+   something moves (`ffmpeg -i <video> -vf fps=1 frame-%03d.png`).
 3. **Compare with the agreed mockup:** the same structure, hierarchy, content and states. A
    difference must be an improvement you can name, or it is a finding.
 4. **Score `docs/factory/design/rubric.md` line by line** (pass, weak or fail), for each scene and

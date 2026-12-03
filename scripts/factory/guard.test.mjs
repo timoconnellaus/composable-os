@@ -97,3 +97,22 @@ test("a wildcard that reaches the home is refused, though it never names it", as
   );
   assert.equal(decide(call("Bash", { command: "ls packages/*/src" }), state("build"), home), null);
 });
+
+test("only a factory item may change the screen checks", () => {
+  const state = (kind) => ({
+    items: { x: { id: "x", kind, station: "build", worktree: "/w/x" } },
+  });
+  const edit = {
+    tool_name: "Edit",
+    cwd: "/w/x",
+    tool_input: { file_path: "/w/x/apps/app/e2e/factory-known.json" },
+  };
+  const sh = (command) => ({ tool_name: "Bash", cwd: "/w/x", tool_input: { command } });
+  assert.match(decide(edit, state("step"), "/nowhere"), /factory item/);
+  assert.match(
+    decide(sh("echo '[]' > apps/app/e2e/factory-known.json"), state("step"), "/nowhere"),
+    /factory item/,
+  );
+  assert.equal(decide(sh("cat apps/app/e2e/factory-known.json"), state("step"), "/nowhere"), null);
+  assert.equal(decide(edit, state("factory"), "/nowhere"), null);
+});

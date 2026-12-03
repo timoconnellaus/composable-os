@@ -15,6 +15,12 @@ import { fileURLToPath } from "node:url";
 import { role } from "./machine.mjs";
 import { home, isInside, itemAt, load, real } from "./store.mjs";
 
+const CHECK_FILES =
+  /apps\/app\/e2e\/(factory-checks\.ts|factory-scene\.ts|factory-known\.json|machinery-text\.ts)/;
+// A shell command that could change a file: redirection, in-place edits, moves, copies, git
+// checkouts and scripts.
+const BASH_WRITE =
+  /(>|\bsed\b|\btee\b|\bmv\b|\bcp\b|\brm\b|\bgit\s+(checkout|restore|apply)|\bnode\b|\bpython|\bperl\b|\bpatch\b)/;
 const TEST_FILE =
   /(\.test\.[cm]?[jt]sx?|\.spec\.[cm]?[jt]sx?|\/e2e\/|\/test\/|\/tests\/|\/__tests__\/|\/acceptance\/)/;
 const WRITE_TOOLS = new Set(["Edit", "Write", "MultiEdit", "NotebookEdit"]);
@@ -54,6 +60,17 @@ export function decide(input, state, factoryHome) {
   const path = input.tool_input?.file_path ?? input.tool_input?.notebook_path ?? "";
   if (WRITE_TOOLS.has(input.tool_name) && /(^|\/)\.claude\//.test(path))
     return "A factory session may not change its own Claude settings.";
+  // The screen checks and their list of known problems are the factory's, changed only by a
+  // factory item: a builder can't make a finding pass by listing it or loosening a check.
+  if (
+    item.kind !== "factory" &&
+    r !== "contract" &&
+    CHECK_FILES.test(
+      input.tool_name === "Bash" ? text : WRITE_TOOLS.has(input.tool_name) ? path : "",
+    ) &&
+    (input.tool_name !== "Bash" || BASH_WRITE.test(text))
+  )
+    return "The screen checks (apps/app/e2e/factory-*.ts, machinery-text.ts, factory-known.json) change only in a factory item. If a finding is wrong, stop and say so: the item goes back to the owner.";
   if (r === "ci-fixer" && WRITE_TOOLS.has(input.tool_name)) {
     if (TEST_FILE.test(path))
       return `The CI fixer may not change tests (${path}). If a test is wrong, stop and say so: the item goes back to the owner.`;

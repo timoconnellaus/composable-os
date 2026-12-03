@@ -1,0 +1,26 @@
+[
+  {
+    "match": ["color-contrast", "data-slot=\"kbd\""],
+    "why": "keyboard hints (⌘K, ⌘J) are too faint: the shared Kbd part"
+  },
+  {
+    "match": ["color-contrast", "data-slot=\"avatar-fallback\""],
+    "why": "avatar initials are too faint: the shared Avatar part"
+  },
+  {
+    "match": ["label-content-name-mismatch", "aria-label=\"Ask AI\""],
+    "why": "the Ask AI button's label doesn't contain its visible words (shell)"
+  },
+  {
+    "match": ["aria-valid-attr-value", "data-slot=\"tabs-trigger\""],
+    "why": "tab triggers point at panels that aren't mounted: the shared Tabs part"
+  },
+  {
+    "match": ["too small to tap (16×16px", "checkbox \""],
+    "why": "the shared Checkbox is 16px with no larger tap area"
+  },
+  {
+    "match": ["link-name", "data-testid=\"open-build\""],
+    "why": "on a phone the Build button is an icon with no name"
+  }
+]
