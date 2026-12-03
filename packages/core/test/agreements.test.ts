@@ -1173,7 +1173,7 @@ describe("core permission namespaces are reserved (review B5)", () => {
 
   it("an account holding a pack role is refused an agreements:manage grant", async () => {
     const coach = await createUser("viewer");
-    await env.DB.prepare("UPDATE core_user SET pack_role = 'bookings.coach' WHERE id = ?")
+    await env.DB.prepare("UPDATE core_user SET pack_role = 'bookings.staffmember' WHERE id = ?")
       .bind(coach.id)
       .run();
     expect(

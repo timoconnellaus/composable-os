@@ -151,6 +151,43 @@ export interface ShippedExtension {
   /** For the Available list before it is installed (package.json `composableOs`). */
   label?: string;
   description?: string;
+  /**
+   * The switchable parts of it the client's product turns on (stage 78 step 5; stage 91 fills it
+   * from `Product.features[id]` and `COS_ADDITIONS`). Absent: the install keeps those it had.
+   */
+  features?: readonly string[];
+  /**
+   * Parts of it the client's product dropped (`Product.retiredFeatures[id]`, stage 91 Part E):
+   * each stays on where the client has it on, and is turned on for none anew
+   * (`shippedFeatures`).
+   */
+  retiredFeatures?: readonly string[];
+}
+
+/** The parts a `core_extensions.features` value holds, or none. */
+export function partsList(text: string | null | undefined): string[] {
+  try {
+    const value = JSON.parse(text ?? "[]") as unknown;
+    return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The parts a shipped extension is installed with (stage 91 Part E), given those it has on now
+ * (`core_extensions.features`): the ones the host passes, and of its retired ones those it has;
+ * null when the host passes none (the install keeps those it had).
+ */
+export function shippedFeatures(
+  shipped: Pick<ShippedExtension, "features" | "retiredFeatures">,
+  stored: readonly string[],
+): string[] | null {
+  if (!shipped.features) return null;
+  const kept = (shipped.retiredFeatures ?? []).filter(
+    (part) => stored.includes(part) && !shipped.features?.includes(part),
+  );
+  return [...shipped.features, ...kept];
 }
 
 /** An extension's working copy in the workspace (stage 3b, ADR 0041): edited, not committed. */

@@ -1,5 +1,5 @@
 // Programs' coach role (ADR 0889) in the real host and sandbox: a staff account given
-// `programs.coach` reaches its own clients' training only, the People an active assignment names
+// `programs.staffmember` reaches its own clients' training only, the People an active assignment names
 // it coach of. It lists and opens their sessions, reads them with the tools, logs and marks for
 // them, and reads their history and progress; it reaches nobody else's sessions, sets or
 // assignments (not by a list, a get, a tool, or a nested call of a tool), no class session, and
@@ -95,7 +95,7 @@ beforeAll(async () => {
   admin = await createAdmin();
   await installPrograms(admin);
   kim = await staffAccount("Coach Kim");
-  await run("user.setPackRole", { id: kim.id, role: "programs.coach" }, staff(admin));
+  await run("user.setPackRole", { id: kim.id, role: "programs.staffmember" }, staff(admin));
   kim = { ...kim, role: "viewer" };
   plain = await staffAccount("Plain member");
   ada = await createCustomer(admin, "ada", "Ada");
@@ -331,7 +331,7 @@ describe("the coach role (ADR 0889)", () => {
 
   it("is refused every other operation in the registry, whatever its input", async () => {
     const COACH_MAY = new Set(
-      (roles.roles.find((r) => r.name === "programs.coach")?.operations ?? []) as string[],
+      (roles.roles.find((r) => r.name === "programs.staffmember")?.operations ?? []) as string[],
     );
     expect([...COACH_MAY].sort()).toEqual(
       [
@@ -388,7 +388,7 @@ describe("the coach role (ADR 0889)", () => {
     // Bookings is installed too (Programs requires it): the coach is one role with Bookings'
     // (ADR 0990), so its holder also has Bookings' part, the day's classes and ticking names.
     const BOOKINGS_PART = new Set(
-      (roles.roles.find((r) => r.name === "bookings.coach")?.operations ?? []) as string[],
+      (roles.roles.find((r) => r.name === "bookings.staffmember")?.operations ?? []) as string[],
     );
     expect([...BOOKINGS_PART].filter((n) => n.startsWith("x.bookings.")).sort()).toEqual([
       // Booking someone in (stage 79 step 12).
@@ -445,7 +445,7 @@ describe("the coach role (ADR 0889)", () => {
 
   it("ends with the assignment and follows its coach, on the next call", async () => {
     const other = await staffAccount("Coach Lee");
-    await run("user.setPackRole", { id: other.id, role: "programs.coach" }, staff(admin));
+    await run("user.setPackRole", { id: other.id, role: "programs.staffmember" }, staff(admin));
     const lee = { ...other, role: "viewer" as const };
     const list = async (who: ActingUser) =>
       (await run<Page>("record.list", { object: ASSIGNMENT }, staff(who))).items.map((a) => a.id);
@@ -666,7 +666,7 @@ describe("the coach role (ADR 0889)", () => {
     const broken = structuredClone(manifest);
     const assignment = broken.objects.assignment as { team?: Record<string, unknown> };
     assignment.team = { person: "classType", staff: ["assignedByName"], live: ["gone"] };
-    (broken.roles.coach as { looksAfter?: Record<string, string> }).looksAfter = {
+    (broken.roles.staffmember as { looksAfter?: Record<string, string> }).looksAfter = {
       "programs.session": "classType",
       "bookings.class": "person",
     };
@@ -678,8 +678,8 @@ describe("the coach role (ADR 0889)", () => {
         expect.stringMatching(/^objects\.assignment\.team\.person: .*relation field .* to person/),
         expect.stringMatching(/^objects\.assignment\.team\.staff\.0: .*user field/),
         expect.stringMatching(/^objects\.assignment\.team\.live\.0: "gone" is not a state/),
-        expect.stringMatching(/^roles\.coach\.looksAfter\.programs\.session: .*to person/),
-        expect.stringMatching(/^roles\.coach\.looksAfter\.bookings\.class: .*not an object/),
+        expect.stringMatching(/^roles\.staffmember\.looksAfter\.programs\.session: .*to person/),
+        expect.stringMatching(/^roles\.staffmember\.looksAfter\.bookings\.class: .*not an object/),
       ]),
     );
     const loose = structuredClone(manifest);
@@ -692,7 +692,7 @@ describe("the coach role (ADR 0889)", () => {
     const noTeam = structuredClone(manifest);
     delete (noTeam.objects.assignment as { team?: unknown }).team;
     expect(validateManifest(noTeam, BOOKINGS).issues.map((i) => i.path)).toContain(
-      "roles.coach.looksAfter",
+      "roles.staffmember.looksAfter",
     );
     // Code written in the app cannot say who looks after whom.
     const runtime = await checkManifest(
@@ -712,8 +712,8 @@ describe("the coach role (ADR 0889)", () => {
 
 // ADR 0990 and the review of #571 (L4): with Bookings installed too, the coach is one role. Each
 // part holds its own limit for whichever spelling the account holds, called end to end: Kim
-// (`programs.coach`) has Bookings' class list for today's classes only, and Lee
-// (`bookings.coach`) has Programs' client tools for the clients assigned to Lee only.
+// (`programs.staffmember`) has Bookings' class list for today's classes only, and Lee
+// (`bookings.staffmember`) has Programs' client tools for the clients assigned to Lee only.
 describe("one coach role with Bookings (ADR 0990)", () => {
   const HOUR = 3_600_000;
   const klass = (startsInMs: number) => {
@@ -727,7 +727,7 @@ describe("one coach role with Bookings (ADR 0990)", () => {
     });
   };
 
-  it("a programs.coach holder reads every day's class lists (stage 79 step 12)", async () => {
+  it("a programs.staffmember holder reads every day's class lists (stage 79 step 12)", async () => {
     // Running now: today's in any zone. Three days ahead: never today's, read all the same.
     const now = await klass(-10 * 60_000);
     const ahead = await klass(3 * 24 * HOUR);
@@ -754,9 +754,9 @@ describe("one coach role with Bookings (ADR 0990)", () => {
     expect(listed.items.map((c) => c.id)).toEqual(expect.arrayContaining([now, ahead]));
   });
 
-  it("a bookings.coach holder reaches only the clients assigned to them", async () => {
+  it("a bookings.staffmember holder reaches only the clients assigned to them", async () => {
     let lee = await staffAccount("Coach Lee");
-    await run("user.setPackRole", { id: lee.id, role: "bookings.coach" }, staff(admin));
+    await run("user.setPackRole", { id: lee.id, role: "bookings.staffmember" }, staff(admin));
     lee = { ...lee, role: "viewer" };
     const adaMon = (await sessionsOf(adaAssignment))[0];
     // Kim's client, not Lee's: nothing of hers, by a tool or a read.
@@ -942,7 +942,7 @@ describe("Programs for a coach: their clients' programs and adding to the bank (
 
   it("changes and publishes any client program (shared templates), never a class one, and assigns only to its clients", async () => {
     const lee = await staffAccount("Coach Lee B");
-    await run("user.setPackRole", { id: lee.id, role: "programs.coach" }, staff(admin));
+    await run("user.setPackRole", { id: lee.id, role: "programs.staffmember" }, staff(admin));
     const leeAsCoach = { ...lee, role: "viewer" as const };
     const theirs = await run<{ id: string }>(
       "record.create",

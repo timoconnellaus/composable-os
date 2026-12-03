@@ -164,7 +164,7 @@ async function draftedProcedure(title: string, notes: string) {
     {
       object: PROCEDURE,
       id: made.id,
-      values: { mustRead: { everyone: false, roles: ["bookings.coach", "admin"] } },
+      values: { mustRead: { everyone: false, roles: ["bookings.staffmember", "admin"] } },
     },
     staff(admin),
   );
@@ -190,7 +190,7 @@ beforeAll(async () => {
     staff(admin),
   );
   coach = await staffAccount("Coach Kim");
-  await run("user.setPackRole", { id: coach.id, role: "bookings.coach" }, staff(admin));
+  await run("user.setPackRole", { id: coach.id, role: "bookings.staffmember" }, staff(admin));
 }, 180_000);
 
 afterAll(() => setPreset("balanced"));

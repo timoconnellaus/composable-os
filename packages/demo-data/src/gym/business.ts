@@ -6,7 +6,7 @@ import { imports } from "../build.ts";
 import type { Random } from "../random.ts";
 import { addDays, localInstant, WEEKDAY_KEYS } from "../time.ts";
 import type { DemoOptions, DemoStep } from "../types.ts";
-import { me, ref } from "../types.ts";
+import { me, ref, setup } from "../types.ts";
 import type { Member } from "./members.ts";
 
 const doc = (...paragraphs: string[]) => ({
@@ -504,10 +504,8 @@ export function equipmentSteps(o: DemoOptions): DemoStep[] {
 export function websiteSteps(o: DemoOptions): DemoStep[] {
   const at = (days: number) => localInstant(addDays(o.anchor, days), "09:30", o.timeZone);
   const steps: DemoStep[] = [
-    ...imports("knowledge.section", [
-      { key: "section:safety", values: { name: "Safety", order: 1 } },
-      { key: "section:desk", values: { name: "Front desk", order: 2 } },
-    ]),
+    // The procedures' sections, the help pages' topics and the posts' category are the gym
+    // product's setup (products/gym/setup.ts): the demo files under them and makes none.
     ...imports(
       "knowledge.procedure",
       [
@@ -516,7 +514,7 @@ export function websiteSteps(o: DemoOptions): DemoStep[] {
           values: {
             title: "If someone is hurt",
             summary: "First aid, the incident form and who to call.",
-            section: ref("section:safety"),
+            section: setup("knowledge:section:safety"),
             body: doc(
               "Stop the class. Send someone for the first aid kit at the front desk.",
               "Fill in the incident form the same day.",
@@ -529,7 +527,7 @@ export function websiteSteps(o: DemoOptions): DemoStep[] {
           values: {
             title: "Opening the gym",
             summary: "From the alarm to the first class.",
-            section: ref("section:desk"),
+            section: setup("knowledge:section:desk"),
             body: doc("Disarm the alarm, lights and air on, then the opening checks."),
             reviewEvery: 12,
           },
@@ -539,7 +537,7 @@ export function websiteSteps(o: DemoOptions): DemoStep[] {
           values: {
             title: "Booking a trial",
             summary: "How to book someone's intro week.",
-            section: ref("section:desk"),
+            section: setup("knowledge:section:desk"),
             body: doc("Give the intro week pass, then book their first class."),
             reviewEvery: 6,
           },
@@ -547,16 +545,6 @@ export function websiteSteps(o: DemoOptions): DemoStep[] {
       ],
       { at: at(-35) },
     ),
-    ...imports("knowledge.helptopic", [
-      {
-        key: "helptopic:bookings",
-        values: { name: "Booking classes", order: 1, icon: "calendar" },
-      },
-      {
-        key: "helptopic:memberships",
-        values: { name: "Memberships and passes", order: 2, icon: "credit-card" },
-      },
-    ]),
     ...imports(
       "knowledge.helppage",
       [
@@ -565,7 +553,7 @@ export function websiteSteps(o: DemoOptions): DemoStep[] {
           values: {
             title: "Cancelling a class",
             summary: "Up to three hours before, your class comes back.",
-            topic: ref("helptopic:bookings"),
+            topic: setup("knowledge:helptopic:bookings"),
             body: doc(
               "Cancel from the app up to three hours before the class and the class is returned.",
             ),
@@ -576,14 +564,13 @@ export function websiteSteps(o: DemoOptions): DemoStep[] {
           values: {
             title: "Pausing your membership",
             summary: "Away for a while? Pause for one week to two months.",
-            topic: ref("helptopic:memberships"),
+            topic: setup("knowledge:helptopic:memberships"),
             body: doc("Ask at the desk or in the app to pause from one week to two months."),
           },
         },
       ],
       { at: at(-30) },
     ),
-    ...imports("content.category", [{ key: "category:news", values: { name: "News" } }]),
     ...imports(
       "content.post",
       [
@@ -596,7 +583,7 @@ export function websiteSteps(o: DemoOptions): DemoStep[] {
               "From this month there is a handstand class every Saturday at 11:30 in the rig room.",
             ),
             byline: "The coaches",
-            category: ref("category:news"),
+            category: setup("content:category:news"),
             date: at(-20),
           },
         },
@@ -609,7 +596,7 @@ export function websiteSteps(o: DemoOptions): DemoStep[] {
               "Book your place in the handstand workshop: three hours on balance and shapes.",
             ),
             byline: "The coaches",
-            category: ref("category:news"),
+            category: setup("content:category:news"),
             date: at(-4),
           },
         },
@@ -710,7 +697,7 @@ export function appointmentSteps(o: DemoOptions, r: Random, list: Member[]): Dem
         },
       },
     ]),
-    ...imports("bookings.coach", [
+    ...imports("bookings.staffmember", [
       { key: "coach:me", values: { name: "You (private coaching)", user: me, active: true } },
     ]),
   ];
@@ -729,7 +716,7 @@ export function appointmentSteps(o: DemoOptions, r: Random, list: Member[]): Dem
         serviceId: ref("service:pt"),
         startsAt,
         personId: ref(m.key),
-        coachId: ref("coach:me"),
+        staffMemberId: ref("coach:me"),
         paidAtDesk: true,
       },
       ...(day < 0 ? { at: localInstant(addDays(o.anchor, day - 3), "12:00", o.timeZone) } : {}),

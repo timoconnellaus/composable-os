@@ -97,7 +97,7 @@ export function mustReadIncludes(must: MustRead, account: StaffAccount): boolean
       return account.packRole === null && account.role === entry;
     }
     if (entry.includes(":")) return account.grants.includes(entry);
-    // A pack role by its key (ADR 0990): `programs.coach` is the coach role `bookings.coach` names.
+    // A pack role by its key (ADR 0990): `programs.staffmember` is the coach role `bookings.staffmember` names.
     return samePackRole(account.packRole, entry);
   });
 }

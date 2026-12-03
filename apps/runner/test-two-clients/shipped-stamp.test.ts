@@ -12,6 +12,10 @@ import { SHIPPED_STAMP_KEY } from "../src/extensions/shipped-stamp.ts";
 import Runner from "../src/index.ts";
 
 const { a, b } = TWO_CLIENTS;
+const PACKS = ["content", "knowledge", "ticketing"];
+const outcomes = (results: { id: string; outcome: string }[]) =>
+  Object.fromEntries(results.map((r) => [r.id, r.outcome]));
+const every = (outcome: string) => Object.fromEntries(PACKS.map((id) => [id, outcome]));
 const TEST_PROPS_KEY = (env as unknown as { COS_PROPS_KEY: string }).COS_PROPS_KEY;
 
 function entry(): Runner {
@@ -34,13 +38,14 @@ async function record(client: string): Promise<{ list: string } | null> {
 
 beforeAll(async () => {
   await setUpTwoClients(env);
-  // Both have the Ticketing pack (`cos client add … --setting COS_PACKS=ticketing`): the same
-  // list, so only the client tells their records apart (review of #559, S2).
+  // Both have the same packs (`cos client add … --setting COS_PACKS=…`): the same list, so only
+  // the client tells their records apart (review of #559, S2). Content and Knowledge are there
+  // for the gym's setup (stage 91), which makes records of theirs.
   for (const id of [a.id, b.id]) {
     await (env as unknown as { REGISTRY: D1Database }).REGISTRY.prepare(
-      "INSERT INTO registry_settings (client, name, value) VALUES (?, 'COS_PACKS', 'ticketing')",
+      "INSERT INTO registry_settings (client, name, value) VALUES (?, 'COS_PACKS', ?)",
     )
-      .bind(id)
+      .bind(id, PACKS.join(","))
       .run();
   }
 });
@@ -57,9 +62,9 @@ async function ledger(client: string): Promise<{ product: string; key: string; s
 
 describe("each client's record of its shipped install", () => {
   it("installs a client's packs once, then answers from its own record", async () => {
-    expect(await installShipped(a.id)).toEqual([{ id: "ticketing", outcome: "installed" }]);
-    expect(await installShipped(a.id)).toEqual([{ id: "ticketing", outcome: "unchanged" }]);
-    expect(await installShipped(b.id)).toEqual([{ id: "ticketing", outcome: "installed" }]);
+    expect(outcomes(await installShipped(a.id))).toEqual(every("installed"));
+    expect(outcomes(await installShipped(a.id))).toEqual(every("unchanged"));
+    expect(outcomes(await installShipped(b.id))).toEqual(every("installed"));
     const [ofA, ofB] = [await record(a.id), await record(b.id)];
     expect(ofA).not.toBeNull();
     expect(ofB).not.toBeNull();
@@ -69,11 +74,20 @@ describe("each client's record of its shipped install", () => {
   });
 
   it("runs each client's product's setup in the same install (stage 91), in its own ledger", async () => {
-    // Each was new on its product (nothing installed before its first install); neither product
-    // has setup yet, so the first run settled it: a later release's new entry reaches it only as
-    // an upgrade. Each client's ledger is its own.
+    // Each was new on its product (nothing installed before its first install): the gym's setup
+    // applied in full, the CRM has none, and the first clean run settled each as running, so a
+    // later release's new entry reaches it only as an upgrade. Each client's ledger is its own.
     const [ofA, ofB] = [await ledger(a.id), await ledger(b.id)];
-    expect(ofA).toEqual([{ product: "gym", key: "$start", state: "running" }]);
+    expect(ofA).toEqual([
+      { product: "gym", key: "$start", state: "running" },
+      ...[
+        "content:category:news",
+        "knowledge:helptopic:bookings",
+        "knowledge:helptopic:memberships",
+        "knowledge:section:desk",
+        "knowledge:section:safety",
+      ].map((key) => ({ product: "gym", key, state: "applied" })),
+    ]);
     expect(ofB).toEqual([{ product: "crm", key: "$start", state: "running" }]);
   });
 });

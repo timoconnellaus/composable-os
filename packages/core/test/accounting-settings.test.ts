@@ -120,7 +120,7 @@ describe("accounting:manage", () => {
     });
     // Never to a pack role.
     const coach = await createUser("viewer");
-    await env.DB.prepare("UPDATE core_user SET pack_role = 'bookings.coach' WHERE id = ?")
+    await env.DB.prepare("UPDATE core_user SET pack_role = 'bookings.staffmember' WHERE id = ?")
       .bind(coach.id)
       .run();
     expect(

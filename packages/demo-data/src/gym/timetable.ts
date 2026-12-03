@@ -201,7 +201,7 @@ export function timetableSteps(o: DemoOptions): DemoStep[] {
       { at: startedAt },
     ),
     ...imports(
-      "bookings.coach",
+      "bookings.staffmember",
       COACHES.map((c) => ({
         key: `coach:${c.key}`,
         values: { name: c.name, bio: c.bio, active: true },
@@ -218,7 +218,7 @@ export function timetableSteps(o: DemoOptions): DemoStep[] {
           time: s.time,
           length: s.length,
           room: ref(`room:${s.room}`),
-          coach: ref(`coach:${s.coach}`),
+          staffMember: ref(`coach:${s.coach}`),
           places: s.places,
           firstDate: first,
           timezone: o.timeZone,

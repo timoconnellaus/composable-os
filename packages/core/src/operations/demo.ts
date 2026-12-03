@@ -10,6 +10,12 @@
 // - Idempotent: every record a step made is kept in core_demo_records by the step's key, so a
 //   re-run (Load pressed again, a step retried) makes nothing twice; a dataset's records keep
 //   their import keys too (`record.import`).
+// - On top of setup (stage 91 Part G, ADR 1160): a client is offered its product's dataset only,
+//   and a step names a set-up record the product's setup made with `{ $setup: key }`, read from
+//   the client's setup ledger (`core_product_setup`) and kept as used, never made, so Clear leaves
+//   it. Where setup made nothing (a business already running when the entry shipped, or one that
+//   deleted the record), the demo makes the entry's record itself, as the entry says, and Clear
+//   removes that one: the set-up record is written once, in the product.
 // - History happens on its day: a step may run at a carried clock (ADR 1060, carried-clock.ts),
 //   so a booking eight weeks ago is made the day before its class and ticked during it, by the
 //   packs' own tools; every audit row keeps the real time beside it.
@@ -27,8 +33,16 @@ import {
   isFind,
   isMe,
   isRef,
+  isSetup,
   PAYMENTS_STEP,
 } from "@composable-os/demo-data";
+import {
+  asRef,
+  asSeedRef,
+  type Product,
+  SEED_REF_RE,
+  type SetupRecord,
+} from "@composable-os/products";
 import { z } from "zod";
 import { onTestEnvironment } from "../carried-clock.ts";
 import {
@@ -39,8 +53,10 @@ import {
   PendingApprovalError,
   ValidationError,
 } from "../errors.ts";
+import { seedRecordId } from "../extensions/seed.ts";
 import { defineOperation, type HandlerContext, type NestedInvocation } from "../operation.ts";
 import { paymentsTarget, payPretendCheckout, stepPretendSubscription } from "../orders/gateway.ts";
+import { currentProduct } from "../product.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { localDay } from "../time/local.ts";
 import { SYSTEM_USER } from "../users.ts";
@@ -55,7 +71,7 @@ const STEP_MAX = 200;
 const datasetKey = z
   .string()
   .regex(/^[a-z][a-z0-9-]{0,39}$/)
-  .describe("The dataset (`gym`)");
+  .describe("The dataset: the id of the product it is the demo of (`gym`)");
 
 class MissingRef extends Error {}
 
@@ -112,6 +128,7 @@ async function resolve(
   value: unknown,
 ): Promise<unknown> {
   if (isMe(value)) return ctx.user.id;
+  if (isSetup(value)) return setupRecord(ctx, dataset, made, value.$setup);
   if (isRef(value)) {
     const hit = made.get(value.$ref);
     if (!hit) throw new MissingRef(value.$ref);
@@ -152,6 +169,118 @@ async function resolve(
     return out;
   }
   return value;
+}
+
+/** What the demo keeps a `{ $setup }` under in its own list: apart from its steps' keys. */
+const setupMark = (key: string) => `$setup:${key}`;
+
+/** The client's product's `record` setup entry `key`, or a refusal saying why there is none. */
+function setupEntryOf(product: Product | null, key: string): SetupRecord {
+  const entry = product?.setup?.find((e) => e.key === key);
+  if (!product || !entry || !("record" in entry)) {
+    throw new ValidationError(
+      `The demo names the set-up record ${key}, which ${product ? `the ${product.id} product's setup does not make` : "no product's setup makes here"}`,
+    );
+  }
+  return entry.record;
+}
+
+/** Whether the record `id` of `object` is there (not deleted). */
+async function recordThere(ctx: HandlerContext, object: string, id: string): Promise<boolean> {
+  try {
+    const record = (await ctx.pipeline.invoke(
+      "record.get",
+      { object, id },
+      { actor: ctx.actor, user: ctx.user, origin: ctx.origin },
+    )) as { deletedAt?: string | null } | null;
+    return Boolean(record) && !record?.deletedAt;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The id of the record the client's product's setup entry `key` made: read from the setup ledger
+ * and kept as used (Clear leaves it); or, where setup made nothing here or the record is gone, made
+ * by the demo from the entry (its values' `$ref`s are set-up records too, `$seed`s pack seed
+ * records), and removed by Clear.
+ */
+async function setupRecord(
+  ctx: HandlerContext,
+  dataset: string,
+  made: Made,
+  key: string,
+): Promise<string> {
+  const mark = setupMark(key);
+  const hit = made.get(mark);
+  if (hit) return hit.id;
+  const product = currentProduct();
+  const record = setupEntryOf(product, key);
+  const row = await ctx.db
+    .selectFrom("core_product_setup")
+    .select("made")
+    .where("product", "=", (product as Product).id)
+    .where("key", "=", key)
+    .executeTakeFirst();
+  const ledgerId = (row?.made ? (JSON.parse(row.made) as { id?: unknown }) : null)?.id;
+  if (typeof ledgerId === "string" && (await recordThere(ctx, record.object, ledgerId))) {
+    await track(ctx, dataset, made, mark, "kept", ledgerId);
+    return ledgerId;
+  }
+  const resolveEntry = async (value: unknown): Promise<unknown> => {
+    const ref = asRef(value);
+    if (ref !== null) return setupRecord(ctx, dataset, made, ref);
+    const seed = asSeedRef(value);
+    if (seed !== null) {
+      const m = SEED_REF_RE.exec(seed);
+      if (!m) throw new ValidationError(`${seed} is not a pack seed record`);
+      return seedRecordId(m[1] as string, m[2] as string, m[3] as string);
+    }
+    if (Array.isArray(value)) return Promise.all(value.map(resolveEntry));
+    if (value && typeof value === "object") {
+      const out: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(value)) out[k] = await resolveEntry(v);
+      return out;
+    }
+    return value;
+  };
+  const values = await resolveEntry(record.values);
+  const nested = { actor: ctx.actor, user: ctx.user, origin: ctx.origin };
+  if (record.seed !== undefined) {
+    // A pack's seed record the entry renames: there whatever setup did; the demo only uses it.
+    const [pack, object] = record.object.split(".") as [string, string];
+    const id = seedRecordId(pack, object, record.seed);
+    await track(ctx, dataset, made, mark, "kept", id);
+    return id;
+  }
+  if (record.find) {
+    // An entry that finds one the business has: the demo uses that one, as setup would.
+    const where = (await resolveEntry(record.find)) as Record<string, unknown>;
+    const page = (await ctx.pipeline.invoke(
+      "record.list",
+      {
+        object: record.object,
+        filter: { and: Object.entries(where).map(([field, v]) => ({ field, op: "eq", value: v })) },
+        limit: 1,
+      },
+      nested,
+    )) as { items: { id: string }[] };
+    const found = page.items[0]?.id;
+    if (found) {
+      await track(ctx, dataset, made, mark, "kept", found);
+      return found;
+    }
+  }
+  const out = (await ctx.pipeline.invoke(
+    "record.create",
+    { object: record.object, values },
+    nested,
+  )) as { id?: unknown };
+  if (typeof out.id !== "string") {
+    throw new ValidationError(`record.create of ${record.object} answered no id`);
+  }
+  await track(ctx, dataset, made, mark, record.object, out.id);
+  return out.id;
 }
 
 /** Runs one step through the pipeline and keeps what it made. */
@@ -414,11 +543,24 @@ async function othersPeople(ctx: HandlerContext): Promise<number> {
   return Number(row?.n ?? 0);
 }
 
+/**
+ * The datasets a client is offered: its product's (stage 91 Part G), and any other a load left
+ * here (its product changed since), so Clear can remove it.
+ */
+async function offered(ctx: HandlerContext): Promise<string[]> {
+  const own = currentProduct()?.id;
+  const started = await ctx.db.selectFrom("core_demo_job").select("dataset").execute();
+  const loaded = new Set(started.map((r) => r.dataset));
+  return Object.keys(DEMO_DATASETS).filter((key) => key === own || loaded.has(key));
+}
+
 export const demoStatus = defineOperation({
   name: "demo.status",
   description:
-    "The demo datasets this host can load (the demo gym) and how far each has got: none, " +
-    "loading (steps done of the total) or loaded, with how many records it made. Also whether " +
+    "The demo dataset this client can load (its product's demo, such as the demo gym; none for " +
+    "a product without one) and how far it has got: none, loading (steps done of the total) or " +
+    "loaded, with how many records it made, and any other product's demo still loaded here " +
+    "(to clear). Also whether " +
     "this client may load one: never on a live client, and only with confirm on a client that " +
     "already holds more than a handful of people, and whether a load's paid parts go through a " +
     "pretend payment provider (connected by the demo when none is) or are skipped (a real one " +
@@ -443,7 +585,7 @@ export const demoStatus = defineOperation({
   mcp: { expose: false },
   async handler(_input, ctx) {
     return {
-      datasets: await Promise.all(Object.keys(DEMO_DATASETS).map((key) => jobState(ctx, key))),
+      datasets: await Promise.all((await offered(ctx)).map((key) => jobState(ctx, key))),
       refused: !onTestEnvironment() ? ("live" as const) : null,
       people: await othersPeople(ctx),
       busyAt: DEMO_BUSY_PEOPLE,
@@ -459,8 +601,9 @@ export const demoStatus = defineOperation({
 export const demoStep = defineOperation({
   name: "demo.step",
   description:
-    "Load a demo dataset (the demo gym) a part at a time: runs its next steps through the " +
-    "host's own operations, as you, for up to about 15 seconds, and says how far it has got; " +
+    "Load this client's product's demo dataset (the demo gym for a gym) a part at a time, on " +
+    "top of the product's setup: runs its next steps through the host's own operations, as " +
+    "you, for up to about 15 seconds, and says how far it has got; " +
     "call again until it says loaded. Every record it makes is kept so Clear removes exactly " +
     "those. Refused on a live client, and on a client already holding more than a handful of " +
     "people unless confirm. Human admins only.",
@@ -479,6 +622,15 @@ export const demoStep = defineOperation({
   async handler(input, ctx) {
     const dataset = demoDataset(input.dataset);
     if (!dataset) throw new NotFoundError("demo dataset", input.dataset);
+    // A product's demo runs on top of its setup: only the client's own product's loads.
+    const product = currentProduct();
+    if (product?.id !== dataset.key) {
+      throw new ValidationError(
+        product
+          ? `${dataset.label} is the ${dataset.key} product's demo: this business is on ${product.id}.`
+          : `${dataset.label} is the ${dataset.key} product's demo: this business has no product.`,
+      );
+    }
     if (!onTestEnvironment()) {
       throw new ForbiddenError(
         "Demo data is loaded only on a test environment (a staging client, or local development), never on a live one.",

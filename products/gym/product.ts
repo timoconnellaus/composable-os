@@ -4,6 +4,7 @@
 // only screens and lists that exist; a tab the mockups drew with nothing behind it yet (Overdue in
 // Payments, Mine and Unassigned in Inbox, Reports' own pages) is stage 80's.
 import { defineProduct } from "../src/product.ts";
+import { setup } from "./setup.ts";
 
 /** An owner's places, in order: the admin's menu. */
 const OWNER = [
@@ -188,7 +189,7 @@ export const gym = defineProduct({
       // to what they may open (the spec, "Decided by this spec").
       member: OWNER,
       viewer: OWNER,
-      coach: ["today", "classes", "members", "programs", "myShifts", "toRead"],
+      staffmember: ["today", "classes", "members", "programs", "myShifts", "toRead"],
     },
     absorbs: { bookings: "classes", people: "members" },
     settings: {
@@ -197,7 +198,7 @@ export const gym = defineProduct({
         lists: [
           "bookings.classtype",
           "bookings.room",
-          "bookings.coach",
+          "bookings.staffmember",
           "bookings.closure",
           "bookings.service",
         ],
@@ -240,4 +241,6 @@ export const gym = defineProduct({
       ],
     },
   },
+  // The set-up records every gym starts with (stage 91): its demo files under them.
+  setup,
 });

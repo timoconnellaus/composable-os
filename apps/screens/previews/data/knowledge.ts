@@ -243,7 +243,7 @@ export const readOne: Out<"x.knowledge.readStatus"> = {
     version: 4,
     publishedAt: at("09:00", dayAfter(-6)),
     everyone: false,
-    roles: ["bookings.coach", "admin"],
+    roles: ["bookings.staffmember", "admin"],
     people: [
       {
         account: "usr_1",

@@ -193,7 +193,7 @@ describe("enrolling a device (ADR 0780)", () => {
     }
     const coach = await createUser("member");
     await env.DB.prepare(
-      "UPDATE core_user SET pack_role = 'bookings.coach', role = 'viewer', granted_permissions = ? WHERE id = ?",
+      "UPDATE core_user SET pack_role = 'bookings.staffmember', role = 'viewer', granted_permissions = ? WHERE id = ?",
     )
       .bind(JSON.stringify(["agreements:desk"]), coach.id)
       .run();
@@ -329,7 +329,7 @@ describe("starting a session (agreements:desk, a person)", () => {
   it("a coach (a pack role) granted agreements:desk may start one, and reaches nothing more", async () => {
     const coach = await createUser("member");
     await env.DB.prepare(
-      "UPDATE core_user SET pack_role = 'bookings.coach', role = 'viewer', granted_permissions = ? WHERE id = ?",
+      "UPDATE core_user SET pack_role = 'bookings.staffmember', role = 'viewer', granted_permissions = ? WHERE id = ?",
     )
       .bind(JSON.stringify(["agreements:desk"]), coach.id)
       .run();
@@ -339,7 +339,7 @@ describe("starting a session (agreements:desk, a person)", () => {
     // Registry-wide: the grant opens exactly the agreements:desk operations.
     const rights = {
       packRole: {
-        name: "bookings.coach",
+        name: "bookings.staffmember",
         extension: "bookings",
         label: "Coach",
         permissions: [],

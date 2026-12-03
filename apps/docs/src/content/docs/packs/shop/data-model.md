@@ -444,7 +444,7 @@ What a paid order to post or collect gives staff to do: pack it, then send it or
 | View | Object | Label |
 | --- | --- | --- |
 | `onlineShop` | `shop.item` | Sold online |
-| `atTheGym` | `shop.item` | Sold in person |
+| `inPerson` | `shop.item` | Sold in person |
 | `stock` | `shop.variant` | Stock |
 | `toPack` | `shop.shipment` | To pack and send |
 | `readyToCollect` | `shop.shipment` | Ready to collect |

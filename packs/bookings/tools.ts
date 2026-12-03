@@ -7,7 +7,7 @@ import { defineTool, type ExtensionContext, OpsCallError, z } from "@composable-
 
 const CLASS = "bookings.class";
 const BOOKING = "bookings.booking";
-const COACH = "bookings.coach";
+const STAFF_MEMBER = "bookings.staffmember";
 const ROOM = "bookings.room";
 const CLASS_TYPE = "bookings.classtype";
 
@@ -51,7 +51,7 @@ const classOutput = z.object({
   endsAt: z.string().nullable(),
   timeZone,
   room: named,
-  coach: named.and(z.object({ photo: z.string().nullable() }).partial()).nullable(),
+  staffMember: named.and(z.object({ photo: z.string().nullable() }).partial()).nullable(),
   notes: z.string().nullable(),
   places,
 });
@@ -88,11 +88,11 @@ async function placesOf(ctx: Ctx, id: string): Promise<ClassOut["places"]> {
 
 async function describeClasses(ctx: Ctx, classes: RecordShape[]): Promise<ClassOut[]> {
   // Coaches and rooms are public (their names); a class's other people are never read here.
-  const coaches = await byIds(
+  const staffMembers = await byIds(
     ctx,
     "public.list",
-    COACH,
-    classes.map((c) => text(c.values.coach)),
+    STAFF_MEMBER,
+    classes.map((c) => text(c.values.staffMember)),
   );
   const rooms = await byIds(
     ctx,
@@ -103,9 +103,9 @@ async function describeClasses(ctx: Ctx, classes: RecordShape[]): Promise<ClassO
   const out: ClassOut[] = [];
   for (const klass of classes) {
     const v = klass.values;
-    const coachId = text(v.coach);
+    const staffMemberId = text(v.staffMember);
     const roomId = text(v.room);
-    const coach = coachId ? coaches.get(coachId) : undefined;
+    const staffMember = staffMemberId ? staffMembers.get(staffMemberId) : undefined;
     const room = roomId ? rooms.get(roomId) : undefined;
     out.push({
       id: klass.id,
@@ -115,7 +115,9 @@ async function describeClasses(ctx: Ctx, classes: RecordShape[]): Promise<ClassO
       endsAt: text(v.endsAt),
       timeZone: text(v.timezone),
       room: roomId ? { id: roomId, name: text(room?.name) } : null,
-      coach: coachId ? { id: coachId, name: text(coach?.name), photo: text(coach?.photo) } : null,
+      staffMember: staffMemberId
+        ? { id: staffMemberId, name: text(staffMember?.name), photo: text(staffMember?.photo) }
+        : null,
       notes: text(v.notes),
       places: await placesOf(ctx, klass.id),
     });
@@ -318,7 +320,7 @@ export const timetable = defineTool({
     from: z.string().datetime().optional().describe("From this time (ISO 8601). Default: now"),
     to: z.string().datetime().optional().describe("Until this time. Default: 7 days after from"),
     classType: z.string().min(1).max(64).optional(),
-    coach: z.string().min(1).max(64).optional(),
+    staffMember: z.string().min(1).max(64).optional(),
     limit: z.number().int().min(1).max(100).default(50),
   }),
   output: z.object({ classes: z.array(classOutput) }),
@@ -331,7 +333,7 @@ export const timetable = defineTool({
       { field: "startsAt", op: "gte", value: from },
       { field: "startsAt", op: "lt", value: to },
       ...(input.classType ? [{ field: "classType", op: "eq", value: input.classType }] : []),
-      ...(input.coach ? [{ field: "coach", op: "eq", value: input.coach }] : []),
+      ...(input.staffMember ? [{ field: "staffMember", op: "eq", value: input.staffMember }] : []),
     ];
     // The seam decides which classes: the public reads a class only while it is scheduled.
     const page = await ctx.ops.call<ListShape>("public.list", {
@@ -891,7 +893,7 @@ export const mine = defineTool({
         endsAt: z.string().nullable(),
         timeZone,
         classState: z.string().nullable().describe("scheduled, cancelled or done"),
-        coach: z.string().nullable(),
+        staffMember: z.string().nullable(),
         room: z.string().nullable(),
       }),
     ),
@@ -920,12 +922,12 @@ export const mine = defineTool({
       page.items.map((b) => text(b.values.class)),
     );
     const waitingIds = page.items.filter((b) => b.values.state === "waiting").map((b) => b.id);
-    const [coaches, rooms, waitingAt] = await Promise.all([
+    const [staffMembers, rooms, waitingAt] = await Promise.all([
       byIds(
         ctx,
         "public.list",
-        COACH,
-        [...classes.values()].map((c) => text(c.coach)),
+        STAFF_MEMBER,
+        [...classes.values()].map((c) => text(c.staffMember)),
       ),
       byIds(
         ctx,
@@ -941,7 +943,7 @@ export const mine = defineTool({
       .map((booking) => {
         const classId = text(booking.values.class);
         const klass = (classId && classes.get(classId)) || {};
-        const coachId = text(klass.coach);
+        const staffMemberId = text(klass.staffMember);
         const roomId = text(klass.room);
         return {
           id: booking.id,
@@ -956,7 +958,7 @@ export const mine = defineTool({
           endsAt: text(klass.endsAt),
           timeZone: text(klass.timezone),
           classState: text(klass.state),
-          coach: coachId ? text(coaches.get(coachId)?.name) : null,
+          staffMember: staffMemberId ? text(staffMembers.get(staffMemberId)?.name) : null,
           room: roomId ? text(rooms.get(roomId)?.name) : null,
         };
       })
@@ -982,7 +984,7 @@ export const findPeople = defineTool({
   risk: "read",
   // The front desk (ADR 0600): any staff member holds it as any tool. A coach finds people to
   // book in too (stage 79 step 12).
-  permission: ["bookings:desk", "bookings:coach"],
+  permission: ["bookings:desk", "bookings:staffmember"],
   // The desk's grant opens it with no coach limit, as it opens the rest of the desk.
   grantLiftsRoleLimits: true,
   async handler(input, ctx) {
@@ -1046,7 +1048,7 @@ export const bookFor = defineTool({
   risk: "write",
   // The front desk (ADR 0600): any staff member holds it as any tool; a coach is granted it.
   // A coach books someone in too (stage 79 step 12): through the role, held to its limits.
-  permission: ["bookings:desk", "bookings:coach"],
+  permission: ["bookings:desk", "bookings:staffmember"],
   // The desk's grant opens it with no coach limit, as it opens the rest of the desk.
   grantLiftsRoleLimits: true,
   async handler(input, ctx) {
@@ -1224,7 +1226,7 @@ const staffClass = z.object({
   startsAt: z.string().nullable(),
   endsAt: z.string().nullable(),
   timeZone,
-  coach: z.string().nullable(),
+  staffMember: z.string().nullable(),
   room: z.string().nullable(),
   places: z.number().nullable(),
   booked: z.number().describe("Places taken"),
@@ -1243,7 +1245,7 @@ async function staffClasses(ctx: Ctx, classes: RecordShape[]) {
       classes.map((c) => text(c.values[field])),
     );
   const types = await of(CLASS_TYPE, "classType");
-  const coaches = await of(COACH, "coach");
+  const staffMembers = await of(STAFF_MEMBER, "staffMember");
   const rooms = await of(ROOM, "room");
   const name = (found: Map<string, Record<string, unknown>>, id: unknown) =>
     text(found.get(text(id) ?? "")?.name);
@@ -1258,7 +1260,7 @@ async function staffClasses(ctx: Ctx, classes: RecordShape[]) {
       startsAt: text(v.startsAt),
       endsAt: text(v.endsAt),
       timeZone: text(v.timezone),
-      coach: name(coaches, v.coach),
+      staffMember: name(staffMembers, v.staffMember),
       room: name(rooms, v.room),
       places: num(v.places),
       booked: num(v.taken) ?? 0,
@@ -1291,7 +1293,7 @@ export const day = defineTool({
   risk: "read",
   // The coach role holds it (ADR 0436), today's only; the desk any day, so a coach granted the
   // desk reaches it through the grant (ADR 0600); staff hold it as any read tool.
-  permission: ["bookings:coach", "bookings:desk"],
+  permission: ["bookings:staffmember", "bookings:desk"],
   // On purpose: a coach granted the desk sees any day's classes here (ADR 0600).
   grantLiftsRoleLimits: true,
   async handler(input, ctx) {
@@ -1531,7 +1533,7 @@ export const markAttended = defineTool({
   input: z.object({ bookingId: z.string().min(1).max(64) }),
   output: markOutput,
   risk: "write",
-  permission: "bookings:coach",
+  permission: "bookings:staffmember",
   handler: (input, ctx) => markBooking(ctx, input.bookingId, "attended", ["booked", "no_show"]),
 });
 
@@ -1542,7 +1544,7 @@ export const undoAttended = defineTool({
   input: z.object({ bookingId: z.string().min(1).max(64) }),
   output: markOutput,
   risk: "write",
-  permission: "bookings:coach",
+  permission: "bookings:staffmember",
   handler: (input, ctx) => markBooking(ctx, input.bookingId, "booked", ["attended"]),
 });
 
@@ -1554,7 +1556,7 @@ export const markNoShow = defineTool({
   input: z.object({ bookingId: z.string().min(1).max(64) }),
   output: markOutput,
   risk: "write",
-  permission: "bookings:coach",
+  permission: "bookings:staffmember",
   handler: (input, ctx) => markBooking(ctx, input.bookingId, "no_show", ["booked"]),
 });
 
@@ -1575,7 +1577,7 @@ export const markAll = defineTool({
     listRefused,
   ]),
   risk: "write",
-  permission: "bookings:coach",
+  permission: "bookings:staffmember",
   async handler(input, ctx) {
     const page = await ctx.ops.call<ListShape>("record.list", {
       object: BOOKING,
@@ -1671,7 +1673,7 @@ export const roster = defineTool({
     ),
   }),
   risk: "read",
-  permission: "bookings:coach",
+  permission: "bookings:staffmember",
   async handler(input, ctx) {
     const { klass, bookings, names } = await listOf(ctx, input.classId);
     const notes = await healthNotesOf(ctx, klass.id, names);
@@ -1901,7 +1903,7 @@ const appointmentRefusal = z
     "double_booked",
     "room_taken",
     "no_account",
-    "no_coach_free",
+    "no_staff_member_free",
     "no_use",
     "not_offered",
     "not_booked",
@@ -1914,7 +1916,7 @@ const appointmentRefusal = z
   .describe(
     "double_booked: the coach is on something else then (a class, a duty or another session, " +
       "buffers included; see message). room_taken: no room the service may use is free then. " +
-      "no_account: the coach has no staff account, so cannot be booked. no_coach_free: nobody " +
+      "no_account: the coach has no staff account, so cannot be booked. no_staff_member_free: nobody " +
       "qualified is free at that time (any coach). no_use: nothing the client holds pays for this " +
       "service (see detail): book it paid at the desk. not_offered: the service is no longer " +
       "offered. not_booked: it is not booked (see state). too_late: it has started. started: it " +
@@ -2007,7 +2009,7 @@ function warningsIn(record: RecordShape & { warnings?: unknown }) {
 const appointmentBooked = z.object({
   result: z.literal("booked"),
   appointmentId: z.string(),
-  coachId: z.string().nullable(),
+  staffMemberId: z.string().nullable(),
   roomId: z.string().nullable().describe("The room it takes: the first of the service's free"),
   startsAt: z.string().nullable(),
   endsAt: z.string().nullable(),
@@ -2027,7 +2029,7 @@ function bookedAnswer(made: RecordShape & { warnings?: unknown }) {
   return {
     result: "booked" as const,
     appointmentId: made.id,
-    coachId: text(v.coach),
+    staffMemberId: text(v.staffMember),
     roomId: text(v.room),
     startsAt: text(v.startsAt),
     endsAt: text(v.endsAt),
@@ -2047,7 +2049,7 @@ async function serviceOf(ctx: Ctx, id: string) {
  * "Any coach": the first qualified coach the host says is free for the service at exactly that
  * start (open hours, time off, their other shifts with buffers, a room), or null.
  */
-async function firstFreeCoach(
+async function firstFreeStaffMember(
   ctx: Ctx,
   serviceId: string,
   startsAt: number,
@@ -2086,7 +2088,7 @@ export const bookAppointment = defineTool({
     serviceId: z.string().min(1).max(64),
     startsAt: z.string().datetime().describe("When it starts (ISO 8601)"),
     personId: z.string().min(1).max(64).describe("The client"),
-    coachId: z.string().min(1).max(64).optional().describe("Left out: any coach free then"),
+    staffMemberId: z.string().min(1).max(64).optional().describe("Left out: any coach free then"),
     roomId: z.string().min(1).max(64).optional(),
     holderId: z.string().min(1).max(64).optional().describe("A pass or membership to spend"),
     paidAtDesk: z.boolean().default(false).describe("Paid at the desk: it spends no session"),
@@ -2100,11 +2102,12 @@ export const bookAppointment = defineTool({
     try {
       const { length } = await serviceOf(ctx, input.serviceId);
       const starts = Date.parse(input.startsAt);
-      const coach =
-        input.coachId ?? (await firstFreeCoach(ctx, input.serviceId, starts, input.personId));
-      if (!coach) {
+      const staffMember =
+        input.staffMemberId ??
+        (await firstFreeStaffMember(ctx, input.serviceId, starts, input.personId));
+      if (!staffMember) {
         return noAppointment(
-          "no_coach_free",
+          "no_staff_member_free",
           "No qualified coach is free for this service at that time. Pick a coach to book them anyway.",
         );
       }
@@ -2114,7 +2117,7 @@ export const bookAppointment = defineTool({
         values: {
           service: input.serviceId,
           person: input.personId,
-          coach,
+          staffMember,
           startsAt: new Date(starts).toISOString(),
           endsAt: new Date(starts + length * MINUTE).toISOString(),
           ...(input.roomId ? { room: input.roomId } : {}),
@@ -2171,7 +2174,7 @@ export const moveAppointment = defineTool({
   input: z.object({
     appointmentId: z.string().min(1).max(64),
     startsAt: z.string().datetime().describe("The new start (ISO 8601)"),
-    coachId: z.string().min(1).max(64).optional().describe("Left out: the same coach"),
+    staffMemberId: z.string().min(1).max(64).optional().describe("Left out: the same coach"),
     note: z.string().max(2000).optional(),
   }),
   output: z.union([
@@ -2193,11 +2196,11 @@ export const moveAppointment = defineTool({
       );
     }
     const serviceId = text(old.values.service) as string;
-    const coach = input.coachId ?? text(old.values.coach);
+    const staffMember = input.staffMemberId ?? text(old.values.staffMember);
     const starts = Date.parse(input.startsAt);
     if (
       starts === Date.parse(text(old.values.startsAt) ?? "") &&
-      coach === text(old.values.coach)
+      staffMember === text(old.values.staffMember)
     ) {
       return noAppointment("same_time", "It is already at that time with that coach.");
     }
@@ -2207,7 +2210,7 @@ export const moveAppointment = defineTool({
       const values = {
         service: serviceId,
         person: text(old.values.person),
-        coach,
+        staffMember,
         startsAt: new Date(starts).toISOString(),
         endsAt: new Date(starts + length * MINUTE).toISOString(),
         movedFrom: old.id,
@@ -2454,7 +2457,7 @@ export const reassignAppointment = defineTool({
     "(The client's email comes in a later release.)",
   input: z.object({
     appointmentId: z.string().min(1).max(64),
-    coachId: z.string().min(1).max(64),
+    staffMemberId: z.string().min(1).max(64),
   }),
   output: z.union([appointmentBooked, appointmentRefused]),
   risk: "write",
@@ -2476,14 +2479,14 @@ export const reassignAppointment = defineTool({
     if (Date.parse(text(record.values.startsAt) ?? "") <= Date.now()) {
       return noAppointment("started", "It has started: it can no longer be reassigned.");
     }
-    if (text(record.values.coach) === input.coachId) {
+    if (text(record.values.staffMember) === input.staffMemberId) {
       return noAppointment("same_time", "It is already with that coach.");
     }
     try {
       const after = await ctx.ops.call<RecordShape>("record.update", {
         object: APPOINTMENT,
         id: record.id,
-        values: { coach: input.coachId },
+        values: { staffMember: input.staffMemberId },
       });
       return bookedAnswer(after);
     } catch (error) {
@@ -2517,9 +2520,9 @@ interface RosterShift {
   account: string | null;
 }
 
-export const coachDay = defineTool({
+export const staffMemberDay = defineTool({
   description:
-    "The coaches' day for staff: for each coach (or one, with coachId), their classes, " +
+    "The coaches' day for staff: for each coach (or one, with staffMemberId), their classes, " +
     "appointments (service, client, room, state) and other shifts (duties) on one local date " +
     "of the organisation, in start order. Classes and appointments cancelled, moved or done " +
     "are left out but for attended and no-show sessions. Read-only.",
@@ -2528,14 +2531,14 @@ export const coachDay = defineTool({
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .describe("The local date, YYYY-MM-DD"),
-    coachId: z.string().min(1).max(64).optional(),
+    staffMemberId: z.string().min(1).max(64).optional(),
   }),
   output: z.object({
     date: z.string(),
     timeZone: z.string(),
-    coaches: z.array(
+    staffMembers: z.array(
       z.object({
-        coachId: z.string(),
+        staffMemberId: z.string(),
         name: z.string().nullable(),
         items: z.array(dayItem),
       }),
@@ -2544,14 +2547,18 @@ export const coachDay = defineTool({
   risk: "read",
   permission: ["bookings:desk", "bookings:appointments"],
   async handler(input, ctx) {
-    const coachFilter = input.coachId ? [{ field: "id", op: "eq", value: input.coachId }] : [];
-    const coaches = await ctx.ops.call<ListShape>("record.list", {
-      object: COACH,
-      filter: input.coachId ? { and: coachFilter } : { field: "active", op: "eq", value: true },
+    const staffMemberFilter = input.staffMemberId
+      ? [{ field: "id", op: "eq", value: input.staffMemberId }]
+      : [];
+    const staffMembers = await ctx.ops.call<ListShape>("record.list", {
+      object: STAFF_MEMBER,
+      filter: input.staffMemberId
+        ? { and: staffMemberFilter }
+        : { field: "active", op: "eq", value: true },
       sort: { field: "name", direction: "asc" },
       limit: 100,
     });
-    const account = input.coachId ? text(coaches.items[0]?.values.user) : null;
+    const account = input.staffMemberId ? text(staffMembers.items[0]?.values.user) : null;
     // The roster (ADR 0626): every live shift of the day, whatever object, in the org's zone. A
     // coach's duties come from it; its appointments show their service, never the client.
     const roster = await ctx.ops.call<{ shifts: RosterShift[]; zone: string }>("staffing.week", {
@@ -2569,8 +2576,8 @@ export const coachDay = defineTool({
       },
       { field: "startsAt", op: "lt", value: new Date(localMidnight(next, zone)).toISOString() },
     ];
-    const ids = coaches.items.map((c) => c.id);
-    const byCoach = ids.length ? [{ field: "coach", op: "in", value: ids }] : [];
+    const ids = staffMembers.items.map((c) => c.id);
+    const byCoach = ids.length ? [{ field: "staffMember", op: "in", value: ids }] : [];
     const [classes, appointments] = ids.length
       ? await Promise.all(
           [CLASS, APPOINTMENT].map((object) =>
@@ -2620,11 +2627,11 @@ export const coachDay = defineTool({
     ] as const) {
       for (const r of page?.items ?? []) {
         const v = r.values;
-        const coachId = text(v.coach);
+        const staffMemberId = text(v.staffMember);
         const state = text(v.state);
-        if (!coachId || !shown(object, state)) continue;
+        if (!staffMemberId || !shown(object, state)) continue;
         const personId = text(v.person);
-        items.get(coachId)?.push({
+        items.get(staffMemberId)?.push({
           kind: object === CLASS ? "class" : "appointment",
           object,
           id: r.id,
@@ -2643,15 +2650,15 @@ export const coachDay = defineTool({
     }
     // Other packs' shifts (a duty), by the coach profile's staff account.
     const byAccount = new Map(
-      coaches.items
+      staffMembers.items
         .map((c) => [text(c.values.user), c.id] as const)
         .filter((pair): pair is readonly [string, string] => pair[0] !== null),
     );
     for (const s of roster.shifts) {
       if (s.object.startsWith("bookings.") || !s.account) continue;
-      const coachId = byAccount.get(s.account);
-      if (!coachId) continue;
-      items.get(coachId)?.push({
+      const staffMemberId = byAccount.get(s.account);
+      if (!staffMemberId) continue;
+      items.get(staffMemberId)?.push({
         kind: "shift",
         object: s.object,
         id: s.id,
@@ -2667,8 +2674,8 @@ export const coachDay = defineTool({
     return {
       date: input.date,
       timeZone: zone,
-      coaches: coaches.items.map((c) => ({
-        coachId: c.id,
+      staffMembers: staffMembers.items.map((c) => ({
+        staffMemberId: c.id,
         name: text(c.values.name),
         items: (items.get(c.id) ?? []).sort((a, b) =>
           (a.startsAt ?? "").localeCompare(b.startsAt ?? ""),

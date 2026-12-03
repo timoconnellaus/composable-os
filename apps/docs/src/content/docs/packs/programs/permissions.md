@@ -12,12 +12,12 @@ A tool with no permission of its own is held by admins and members as any tool i
 
 | Permission | Tools | Restricted | Grantable | Roles holding it | What a grant gives |
 | --- | --- | --- | --- | --- | --- |
-| `programs:assign` | [assign](/packs/programs/tools/#assign) |   |   | `programs.coach` |   |
-| `programs:coach` | [today](/packs/programs/tools/#today), [sessionGet](/packs/programs/tools/#sessionget), [logAdd](/packs/programs/tools/#logadd), [logRemove](/packs/programs/tools/#logremove), [logUpdate](/packs/programs/tools/#logupdate), [sessionComplete](/packs/programs/tools/#sessioncomplete), [history](/packs/programs/tools/#history), [progress](/packs/programs/tools/#progress) |   |   | `programs.coach` |   |
+| `programs:assign` | [assign](/packs/programs/tools/#assign) |   |   | `programs.staffmember` |   |
+| `programs:coach` | [today](/packs/programs/tools/#today), [sessionGet](/packs/programs/tools/#sessionget), [logAdd](/packs/programs/tools/#logadd), [logRemove](/packs/programs/tools/#logremove), [logUpdate](/packs/programs/tools/#logupdate), [sessionComplete](/packs/programs/tools/#sessioncomplete), [history](/packs/programs/tools/#history), [progress](/packs/programs/tools/#progress) |   |   | `programs.staffmember` |   |
 
 ## Roles
 
-### Coach (`programs.coach`)
+### Coach (`programs.staffmember`)
 
 Clients: sees the clients they coach (an active program naming them their coach), their sessions, sets, history and progress, and logs sets and marks sessions for them; builds and changes client programs (shared templates) and assigns them to their clients, and adds to the exercise bank; no other clients, and no class programs.
 

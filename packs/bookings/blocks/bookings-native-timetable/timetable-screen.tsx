@@ -197,7 +197,7 @@ function ClassItem({
       ) : null}
       <Row
         title={name}
-        detail={[classTime(klass), klass.coach?.name, placesLabel(klass.places)]
+        detail={[classTime(klass), klass.staffMember?.name, placesLabel(klass.places)]
           .filter(Boolean)
           .join(" · ")}
       />

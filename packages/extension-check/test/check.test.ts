@@ -128,6 +128,15 @@ describe("cos ext check on the shipped extensions", () => {
     expect(result.issues[0]?.message).toContain('Unknown object "owbase.visits"');
   });
 
+  it("installs the packs a declared part needs first, and checks every part at its path (stage 78 step 5)", async () => {
+    const result = await checkExtensionDir(fixture("parts/ptuser"));
+    expect(result.issues.map((i) => `${i.path}: ${i.message}`)).toEqual([
+      'parts.visits.views.visits.object: Unknown object "ptbase.visits"',
+      "parts.moods.fields.note.mood.options: Option values must be unique",
+    ]);
+    expect(result.issues[0]?.file).toBe("index.ts");
+  });
+
   it("reconciles the extension another one builds on first (Leads relates to deals.deal)", async () => {
     const result = await checkExtensionDir(shipped("leads"));
     expect(result.issues).toEqual([]);
@@ -238,7 +247,7 @@ describe("the staff roles an extension declares (stage 27, ADR 0436)", () => {
       rolesSummary({
         id: "programs",
         roles: {
-          coach: {
+          staffmember: {
             label: "Coach",
             permissions: ["programs:coach"],
             read: ["programs.session"],
@@ -248,7 +257,7 @@ describe("the staff roles an extension declares (stage 27, ADR 0436)", () => {
       }),
     ).toEqual([
       "This extension declares staff roles. An account given one may do this and nothing else:",
-      "  role programs.coach (Coach): tools with programs:coach; reads programs.session; only the people its holder looks after on programs.session, programs.log",
+      "  role programs.staffmember (Coach): tools with programs:coach; reads programs.session; only the people its holder looks after on programs.session, programs.log",
     ]);
   });
 
@@ -278,17 +287,17 @@ describe("the staff roles an extension declares (stage 27, ADR 0436)", () => {
     expect(
       rolesSummary({
         id: "bookings",
-        roles: { coach: { label: "Coach", permissions: ["bookings:coach"], read: [] } },
+        roles: { staffmember: { label: "Coach", permissions: ["bookings:staffmember"], read: [] } },
         grantable: ["bookings:desk"],
         tools: {
-          day: { permission: ["bookings:coach", "bookings:desk"] },
+          day: { permission: ["bookings:staffmember", "bookings:desk"] },
           bookFor: { permission: "bookings:desk" },
-          roster: { permission: "bookings:coach" },
+          roster: { permission: "bookings:staffmember" },
         },
       }),
     ).toEqual([
       "This extension declares staff roles. An account given one may do this, and what it is granted below, and nothing else:",
-      "  role bookings.coach (Coach): tools with bookings:coach; reads nothing",
+      "  role bookings.staffmember (Coach): tools with bookings:staffmember; reads nothing",
       "Permissions an admin may grant one by one (to an account with a role too):",
       "  bookings:desk: tools day, bookFor",
     ]);

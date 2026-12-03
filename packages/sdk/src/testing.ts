@@ -33,6 +33,7 @@ import { type AiModule, type Extension, GATEKEEPER_MODULES, type StartedBy } fro
 import { validateDocument } from "./document.ts";
 import type { ExtensionManifest, ManifestIssue, ValidateOptions } from "./manifest.ts";
 import { CORE_OBJECT_NAMES, toManifest, validateManifest } from "./manifest.ts";
+import { automationOf, mergeParts } from "./parts.ts";
 import { checkGrant } from "./permissions.ts";
 import { documentMaxBytesOf, documentSchemaOf } from "./rich-text.ts";
 import type { RoutineSendInput, RoutineSendResult } from "./routine-mail.ts";
@@ -51,6 +52,11 @@ export interface TestHostOptions {
   ai?: Partial<AiModule>;
   /** Passed to validateManifest. */
   validate?: ValidateOptions;
+  /**
+   * The declared parts on in this host (stage 78 step 5), by name. Default every part, so a
+   * pack's tests reach every tool; name some to test the pack with the others off.
+   */
+  parts?: readonly string[];
   /**
    * Users `notification.send` resolves (`{ role: "admin" }`, `managerOf`). Default one admin,
    * `usr_admin`.
@@ -225,7 +231,25 @@ let sequence = 0;
 
 export function createTestHost(extension: Extension, options: TestHostOptions = {}): TestHost {
   const { manifest: validated, issues } = validateManifest(toManifest(extension), options.validate);
-  const manifest = validated ?? toManifest(extension);
+  const declared = validated ?? toManifest(extension);
+  // The live manifest, as the host stores it: the parts on merged in (every part by default).
+  const manifest = mergeParts(
+    declared,
+    options.parts ?? Object.keys(declared.parts ?? {}),
+  ).manifest;
+  /** Refuses a tool or automation of a part that is off here, as the host never offers one. */
+  const offPart = (kind: "tools" | "automations", name: string) => {
+    if (Object.hasOwn(manifest[kind], name)) return;
+    const part = Object.entries(declared.parts ?? {}).find(
+      ([, p]) => p[kind] && Object.hasOwn(p[kind], name),
+    );
+    if (part) {
+      throw new ExtensionToolError(
+        kind === "tools" ? "unknown_tool" : "unknown_automation",
+        `${name} is in the part "${part[0]}", which is off in this test host (options.parts)`,
+      );
+    }
+  };
   const records = new Map<string, Map<string, Values>>();
   for (const [object, rows] of Object.entries(options.records ?? {})) {
     records.set(object, new Map(rows.map((row) => [row.id, { ...row }])));
@@ -844,7 +868,8 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
     name: string,
     run: AutomationRunOptions = {},
   ): Promise<AutomationRunResult> {
-    const automation = extension.automations?.[name];
+    offPart("automations", name);
+    const automation = automationOf(extension, name);
     if (!automation) {
       throw new ExtensionToolError("unknown_automation", `No automation named ${name}`);
     }
@@ -1053,6 +1078,7 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
       options: { caller?: StartedBy } = {},
     ): Promise<T> {
       const caller = options.caller ?? { kind: "staff", userId: "usr_admin", name: "Admin" };
+      offPart("tools", tool);
       runningTool = tool;
       const response = await runExtension(
         extension,

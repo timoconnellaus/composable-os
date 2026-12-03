@@ -21,7 +21,13 @@ import {
 } from "@composable-os/db/registry-writes";
 import { productById } from "@composable-os/products";
 import { beforeEach, describe, expect, it } from "vitest";
-import { addClient, type FleetContext, type PackCatalogue } from "../src/fleet/clients.ts";
+import {
+  addClient,
+  additionsProblems,
+  type FleetContext,
+  type PackCatalogue,
+  packCatalogue,
+} from "../src/fleet/clients.ts";
 import { nodeD1 } from "../src/fleet/node-d1.ts";
 import type { Operator } from "../src/fleet/operator-client.ts";
 import { registryMigrations } from "../src/fleet/run.ts";
@@ -288,6 +294,49 @@ describe("COS_ADDITIONS (G4; stage 81 step 3)", () => {
     expect(await set("COS_ADDITIONS", "ticketing,offers,memberships", { yes: true })).toBe(0);
     expect((await own("gym-a")).COS_ADDITIONS).toBe("ticketing,offers,memberships");
     expect(lines.join("\n")).toMatch(/installs each newly listed pack/);
+  });
+
+  it("turn on a switchable part of a pack the client has, as <pack>:<part> (stage 91 step 4)", async () => {
+    // A release whose Ticketing declares a switchable part (none shipped does yet).
+    const parts: PackCatalogue = { ...release, switchable: { ticketing: ["waitlist"] } };
+    const setParts = (value: string, over: Partial<FleetContext> = {}) =>
+      settingCommand(ctx({ packs: parts, ...over }), parts, "set", "gym-a", "COS_ADDITIONS", value);
+    await expect(setParts("ticketing:waitlist")).rejects.toThrow(
+      /a part of ticketing, which the client does not have: add the pack too/,
+    );
+    await expect(setParts("ticketing,ticketing:queue")).rejects.toThrow(
+      /not a switchable part of ticketing in this release \(it has waitlist\)/,
+    );
+    await expect(setParts("deals:waitlist")).rejects.toThrow(
+      /not a switchable part of deals in this release \(it has none\)/,
+    );
+    expect(await setParts("ticketing,ticketing:waitlist")).toBe(0);
+    expect((await own("gym-a")).COS_ADDITIONS).toBe("ticketing,ticketing:waitlist");
+    // Only wider: a part is never switched off by taking it out.
+    await expect(setParts("ticketing", { yes: true })).rejects.toThrow(
+      /only widen: ticketing:waitlist would be taken out/,
+    );
+    // The release's switchable parts are read from its client kit's roles.json.
+    const bytes = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
+    const kit = new Map([
+      ["packs.json", bytes(["bookings", "ticketing"])],
+      [
+        "contract/roles.json",
+        bytes({
+          requires: {},
+          parts: {
+            bookings: { waitlist: { label: "W", switchable: true }, notes: { label: "N" } },
+          },
+        }),
+      ],
+    ]);
+    expect(packCatalogue(kit)?.switchable).toEqual({ bookings: ["waitlist"] });
+    // A part the product turns on already is nothing to add.
+    expect(
+      additionsProblems("ticketing:waitlist", ["ticketing"], parts, { ticketing: ["waitlist"] }),
+    ).toEqual([
+      "COS_ADDITIONS turns on ticketing:waitlist, which the product already turns on: an addition adds a part it lacks",
+    ]);
   });
 
   it("are checked at add as the setting command checks them, every other name refused (S2)", async () => {

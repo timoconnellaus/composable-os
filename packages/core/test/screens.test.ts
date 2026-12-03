@@ -184,9 +184,9 @@ describe("screens.mine (ADR 0660)", () => {
   ].sort();
 
   it("a coach sees the class list, the desk, the client tab and their own shifts", async () => {
-    const coach = await account("viewer", "bookings.coach");
+    const coach = await account("viewer", "bookings.staffmember");
     expect(await mine(coach)).toEqual(COACH);
-    const desk = await account("viewer", "bookings.coach", ["bookings:desk"]);
+    const desk = await account("viewer", "bookings.staffmember", ["bookings:desk"]);
     expect(await mine(desk)).toEqual(COACH);
     // The grant removed: gone on the next ask.
     await env.DB.prepare("UPDATE core_user SET granted_permissions = NULL WHERE id = ?")
@@ -194,11 +194,11 @@ describe("screens.mine (ADR 0660)", () => {
       .run();
     expect(await mine(desk)).toEqual(COACH);
     // A coach is rostered without a grant (Rostering's part of the role): the grant adds nothing.
-    const rostered = await account("viewer", "bookings.coach", ["rostering:roster"]);
+    const rostered = await account("viewer", "bookings.staffmember", ["rostering:roster"]);
     expect(await mine(rostered)).toEqual(COACH);
     // A coach granted agreements:desk (core's one permission for a fixed-role account, ADR 0600
     // amended) gets core's Sign at the desk (stage 44 step 6).
-    const signing = await account("viewer", "bookings.coach", ["agreements:desk"]);
+    const signing = await account("viewer", "bookings.staffmember", ["agreements:desk"]);
     expect(await mine(signing)).toEqual([...COACH, "core/desk"].sort());
   });
 
@@ -214,14 +214,14 @@ describe("screens.mine (ADR 0660)", () => {
   it("a Programs coach passes the client tab's gate only (ADR 0889); its work is in the app", async () => {
     // A tab on a Person's page, which the role never opens (it reads no Person): no bank, no
     // builder. With Bookings installed too it is the one coach (ADR 0990): the class list too.
-    const coach = await account("viewer", "programs.coach");
+    const coach = await account("viewer", "programs.staffmember");
     expect(await mine(coach)).toEqual(COACH);
     await install("bookings", "disabled");
     try {
       const programsPart = ["programs/bank", "programs/builder", "programs/client", ...TEAM].sort();
       expect(await mine(coach)).toEqual(programsPart);
       // Bookings' spelling of it, held while Bookings is off: Programs' part still holds.
-      expect(await mine(await account("viewer", "bookings.coach"))).toEqual(programsPart);
+      expect(await mine(await account("viewer", "bookings.staffmember"))).toEqual(programsPart);
     } finally {
       await install("bookings");
     }
@@ -285,7 +285,7 @@ describe("screens.mine (ADR 0660)", () => {
       },
     });
     const counted = createCrmDb(metered);
-    const coach = await account("viewer", "bookings.coach", ["bookings:desk"]);
+    const coach = await account("viewer", "bookings.staffmember", ["bookings:desk"]);
     const ctx = {
       actor: "human",
       user: coach,
@@ -401,7 +401,9 @@ describe("what the admin's build holds (review of PR #303)", () => {
     // A screen gated by a write of its object: any member, never a viewer or a pack role.
     expect(await mine(member)).toContain("courses/builder");
     expect(await mine(viewer)).not.toContain("courses/builder");
-    expect(await mine(await account("viewer", "bookings.coach"))).not.toContain("courses/builder");
+    expect(await mine(await account("viewer", "bookings.staffmember"))).not.toContain(
+      "courses/builder",
+    );
   });
 });
 
@@ -451,7 +453,7 @@ describe("only a shipped pack declares screens (criterion 8)", () => {
 describe("a pack role reaches screens.mine, the every-staff tools and nothing else new (registry walk)", () => {
   const everything: AnyOperation[] = [...coreRegistry.list(), ...releasePackTools];
 
-  it.each([["bookings.coach"], ["rostering.team"], ["ticketing.door"]])(
+  it.each([["bookings.staffmember"], ["rostering.team"], ["ticketing.door"]])(
     "%s reaches its tools, its reads and screens.mine",
     async (name) => {
       const user = await account("viewer", name);
@@ -546,7 +548,7 @@ describe("Daily checklists' screens (ADR 0651)", () => {
       ),
     ).toEqual(both);
     // A cleaner's, a coach's or the door's account: today's, never the history.
-    for (const role of ["rostering.team", "bookings.coach", "ticketing.door"]) {
+    for (const role of ["rostering.team", "bookings.staffmember", "ticketing.door"]) {
       expect(
         (await mine(await account("viewer", role))).filter((s) => s.startsWith("dailychecks/")),
         role,

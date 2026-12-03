@@ -620,6 +620,25 @@ extension declares it; it never implements it. Each behaviour the platform has i
   (step 3's tier); Courses on Programs is the one dated exception, until stage 78 step 6. Require a pack whose blocks yours need too
   (Courses' player draws text lessons with Content's rich text, and its block.json `dependsOn`
   names that block).
+- **What exists only beside another pack, or when the product switches it on, is a declared part**
+  (`parts`, `PartSpec` in `contract.ts`, stage 78 step 5, ADR 1130), never `requires`: requiring a
+  pack for one feature makes every business install it. A part is a named group of fields (on the
+  pack's own objects or another's), `permissions` (read, write, operations), `grantable`,
+  `restricted`, roles or additions to the pack's own roles (`permissions` and `read` only), tools,
+  views, record tabs and panels, dashboards, automations, screens, Today items, sections of My
+  account and `documentVariants` (a variant added to a union of one of the pack's document fields,
+  by `<object>.<field>` and the union's path, `sections.lessons`). Give it a `label`, a
+  `description` and `needs: ["<pack>"]` (on whenever those packs are installed and on, with no
+  choice by anyone) or `switchable: true` (off unless the product lists it in its `features`,
+  stage 91), or both. Its name is camelCase (`sessionLesson`, `waitlist`) and never reused once
+  released. Never a whole object: an object a business may not want is a separate pack. Inside a
+  part, name the objects of the packs it needs freely; outside one, an object of a pack you do not
+  `require` is refused. Nothing the pack declares itself may lean on a part (a view of the pack's
+  grouped by a part's field is refused), and a name is declared once in the pack. The host merges
+  the parts that are on into the live manifest, re-checks and reconciles the pack when a pack it
+  needs is installed, disabled or enabled, and hides an off part's fields with their data kept.
+  `createTestHost` turns every part on; `createTestHost(ext, { parts: [] })` tests the pack with
+  them off. An automation's `onlyWith` (ADR 0812) is the same idea for one automation and stays.
 
 ### Roles
 

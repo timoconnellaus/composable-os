@@ -10,7 +10,7 @@ import type { CalendarEntrySpec } from "./calendar-entry.ts";
 import type { CapacitySpec, ClaimsSpec } from "./capacity.ts";
 import type { ChecklistsSpec } from "./checklists.ts";
 import type { DiscountSpec } from "./discount.ts";
-import type { DocumentPathSpec, DocumentSchema } from "./document.ts";
+import type { DocumentObjectNode, DocumentPathSpec, DocumentSchema } from "./document.ts";
 import type { FieldTypeName } from "./field-types.ts";
 import type { IntakeSpec } from "./intake.ts";
 import type { JourneySignalSpec } from "./journey-signals.ts";
@@ -867,7 +867,7 @@ export interface ToolSpec<In extends z.ZodType = z.ZodType, Out extends z.ZodTyp
    * (`deviceRoles`, ADR 0781), and no staff role, grant or restriction names it.
    *
    * Or a list: any one of them opens the tool (ADR 0600). Bookings' day view is the coach's and
-   * the desk's (`["bookings:coach", "bookings:desk"]`): a coach reaches it through the role, held
+   * the desk's (`["bookings:staffmember", "bookings:desk"]`): a coach reaches it through the role, held
    * to the role's limits, and a coach granted the desk's permission reaches it through the grant.
    */
   permission?: string | readonly string[];
@@ -948,7 +948,7 @@ export interface ToolSpec<In extends z.ZodType = z.ZodType, Out extends z.ZodTyp
  * extensions and an org's own may declare one.
  *
  * Its key in `roles` names it (ADR 0990): extensions declaring a role under the same key declare
- * parts of one role (Bookings' and Programs' `coach`), whose holder gets every installed part, each
+ * parts of one role (Bookings' and Programs' `staffmember`), whose holder gets every installed part, each
  * part's limits holding on its own extension's tools. They must give it the same label, and two
  * different keys never share a label (the release's test).
  */
@@ -1464,6 +1464,83 @@ export interface ExtensionSpec {
    * `portal` fails `cos ext check` and install, and the key is ignored at run time.
    */
   portal?: Record<string, PortalSectionSpec>;
+  /**
+   * Declared parts (stage 78 step 5, ADR 1130), by name: groups of what this pack declares that
+   * exist only sometimes. A part is on while every pack it `needs` is installed and on, and, when
+   * it is `switchable`, while the product lists it in `Product.features[<this pack>]` (stage 91).
+   * Off, its tools, views, screens, record tabs, permissions and automations are gone and its
+   * fields are neither read nor written; their data is kept, and turning it on again shows it.
+   * Never whole objects: an object a business may not want is a reason for a separate pack.
+   */
+  parts?: Record<string, PartSpec>;
+}
+
+/**
+ * One declared part (stage 78 step 5, ADR 1130): see `ExtensionSpec.parts`. Its name matches
+ * `^[a-z][a-zA-Z0-9]*$` and is stable once released (a retired part's name is never reused). It
+ * names other packs' objects freely when it `needs` them; outside a part, an object of a pack
+ * the extension does not `require` is refused, as before.
+ *
+ *   parts: {
+ *     sessionLesson: {
+ *       label: "Training sessions as lessons",
+ *       description: "A lesson that is a training session, assigned to the student.",
+ *       needs: ["programs"],
+ *       permissions: { read: ["programs.program"], operations: ["x.programs.assign"] },
+ *     },
+ *   }
+ */
+export interface PartSpec {
+  /** What the part is, for the admin and the product's author: "Waiting lists". */
+  label: string;
+  /** What it adds, in a sentence. */
+  description: string;
+  /**
+   * Other packs, by id, this part is on beside: on whenever every one is installed and on, with no
+   * choice by anyone. At most five; not this pack, and not one it `requires` (always there).
+   */
+  needs?: readonly string[];
+  /** Off unless the product lists it in `Product.features[<this pack>]` (stage 91). */
+  switchable?: boolean;
+  /**
+   * Fields the part adds, keyed by object: one of this pack's own (`course` or `courses.course`)
+   * or another's (`programs.program`, `person`), as `fields` and an object's `fields` declare them.
+   */
+  fields?: Record<string, FieldSpecs>;
+  /** Objects it reads and writes, and operations it calls, beside the pack's own permissions. */
+  permissions?: {
+    read?: readonly string[];
+    write?: readonly string[];
+    operations?: readonly string[];
+  };
+  /** Grantable tool permissions it adds (ADR 0449), with their words. */
+  grantable?: readonly string[];
+  grantableLabels?: Readonly<Record<string, string>>;
+  /** Restricted tool permissions it adds (ADR 0625). */
+  restricted?: readonly string[];
+  /**
+   * Roles it adds, or what it adds to a role of this pack: on a role the pack declares, only
+   * `permissions` and `read`, which join the role's while the part is on.
+   */
+  roles?: Record<string, Partial<RoleSpec>>;
+  views?: Record<string, ViewSpec>;
+  dashboards?: Record<string, DashboardDeclaration>;
+  recordTabs?: Record<string, RecordViewSpec>;
+  recordPanels?: Record<string, RecordPanelSpec>;
+  // biome-ignore lint/suspicious/noExplicitAny: tools of any input/output schema.
+  tools?: Record<string, ToolSpec<any, any>>;
+  // biome-ignore lint/suspicious/noExplicitAny: automations of any trigger type.
+  automations?: Record<string, AutomationSpec<any>>;
+  screens?: Record<string, ScreenSpec>;
+  todayItems?: Record<string, TodayItemSpec>;
+  portal?: Record<string, PortalSectionSpec>;
+  /**
+   * Variants it adds to a union of one of this pack's document fields, by `<object>.<field>`
+   * (the object's local name) and then the union's path from the document's root: its field
+   * names, through arrays (`sections.lessons`). The host checks a document against the schema
+   * with the variants of the parts that are on.
+   */
+  documentVariants?: Record<string, Record<string, Record<string, DocumentObjectNode>>>;
 }
 
 /**

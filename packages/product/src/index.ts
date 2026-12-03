@@ -177,7 +177,7 @@ export interface ClientProductDefinition {
    * (ADR 0451). The web app has none: its binding never serves staff (ADR 0421).
    *
    * A role may name grantable pack permissions its staff are given one by one (ADR 0600), as
-   * `{ role: "bookings.coach", grants: ["rostering:roster"] }`: its client then also holds the
+   * `{ role: "bookings.staffmember", grants: ["rostering:roster"] }`: its client then also holds the
    * tools those grants open (stage 45 step 7: a coach who is rostered). The host still decides
    * every call: the client only types what such an account may ask.
    */

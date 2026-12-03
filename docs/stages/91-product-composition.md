@@ -239,7 +239,9 @@ read the plain pipeline.
 
 ### Part E: features (decision 3)
 
-- `features: { bookings: ["waitlist"] }` lists the **switchable** parts of each listed pack
+- `features: { <pack>: ["<part>"] }` (for instance `{ bookings: ["waitlist"] }`, were Bookings'
+  waiting lists a part: today they are not, and no shipped pack declares a switchable part yet;
+  stage 78's later steps declare the first) lists the **switchable** parts of each listed pack
   the product turns on (stage 78's `parts`, `switchable: true`: [stage 78, Declared parts](78-general-packs.md#declared-parts-step-5),
   ADR [1130](../adr/1130-neutral-identifiers-declared-parts-and-the-stock-pack.md); a part is
   never a whole object). A part with `needs` and no
@@ -355,6 +357,12 @@ ADR 0405). Written last, from composing the first new product.
 7. Jobs seeds one plain pipeline; "Trades" and "Projects" are in no pack; Jobs' tests and e2e pass.
 8. A product listing a part that is not switchable, or of a pack it does not list, fails the
    check; an addition `bookings:waitlist` turns the part on for that client only.
+   *Amended 2026-12-03 (step 4, coordinator's answer):* no shipped pack declares a switchable
+   part yet, so `bookings:waitlist` is illustrative. The criterion is met with fixture parts: the
+   check's tests declare a switchable `waitlist` part on Bookings in a copy of the catalog
+   (`products/test/features.test.ts`), and the install's test a fixture pack `ptlists` with a
+   switchable `waitlist` part, which the addition `ptlists:waitlist` turns on for the client that
+   adds it only (`apps/runner/test/product-parts.test.ts`).
 9. A product binding an object not in its packs, a pattern the object lacks, or an override
    `checkBindingOverride` refuses fails the check.
 10. The demo job loads the client's product's dataset; a demo step may name `{ $setup }`; a
@@ -429,18 +437,18 @@ parallel).
 
 - **Step 1** — built — PR #671 — Setup in the product, checked: `Product.setup` (record, settings and call entries, `$ref`, `$seed`, `upgrade`), `checkSetup` in `checkProduct` over a catalog of packs' fields, seeds, settings and tools and core's operations, `released.json` as `{ packs, setup }` with `checkHistory` on setup keys; ADR 1160 note
 
-- **Step 2** — built — PR #674 — Setup at install, the ledger and the upgrade rule: `core_product_setup` (migration 1870, a `$start` row per product for new or running), `beginProductSetup`, `runProductSetup` and `dryRunProductSetup` (`packages/core/src/extensions/product-setup.ts`, the builder's `simulatedCall`) run from cos-runner's `installShipped` after the packs, origin `product-setup` with the entry's key, the install record's hash carrying `productSetupHash`; workerd tests of every row of Part C in `apps/runner/test/product-setup.test.ts`; ADR 1161
+- **Step 2** — built — PR #674 — Setup at install, the ledger and the upgrade rule: `core_product_setup` (migration 1870, a `$start` row per product for new or running), `beginProductSetup`, `runProductSetup` and `dryRunProductSetup` (`packages/core/src/extensions/product-setup.ts`, the builder's `simulatedCall`) run from cos-runner's `installShipped` after the packs, origin `product-setup` with the entry's key, the install record's hash carrying `productSetupHash`; workerd tests of every row of Part C in `apps/runner/test/product-setup.test.ts`; ADR 1161. Follow-up PR #681: an entry needing a pack the client lacks is skipped (`pack-missing`) and runs once the pack is installed, and a failed entry is retried with backoff (the install record's `retry`, five minutes doubling to six hours), never on every request (`apps/runner/test/product-setup-packs.test.ts`; ADR 1161 note)
 
 - **Step 3** — not built — needs: step 2, the trades product (stage 89) — Jobs' pipelines leave
   the pack
 
-- **Step 4** — not built — needs: step 1, stage 78 step 5 — Features: a product's parts
+- **Step 4** — built — PR #688 — Features: a product's parts: `Product.features` and `retiredFeatures`, checked against each pack's declared parts (the catalog's `parts`, `checkFeatures`); `released.json` holds each product's `features`, and `checkHistory` refuses a released part dropped without `retiredFeatures`; `COS_ADDITIONS` takes `<pack>:<part>` (`additionsOf`, `clientParts` in `packages/db/src/registry.ts`; the operator's checks in `cos client` read the release's switchable parts from `roles.json`); cos-runner's shipped list passes each pack the client's parts (`withParts`) and its install record's hash changes with them; a retired part stays on where it was on (`shippedFeatures`, in the boot install and `extension.install`); no shipped pack declares a switchable part yet, so the tests use fixture parts (criterion 8 amended); ADR 1160 note
 
 - **Step 5** — not built — needs: step 1, stage 86 step 11 — Bindings on the product
 
-- **Step 6** — not built — needs: step 2 — A demo per product, on top of setup
+- **Step 6** — built — PR #679 — A demo per product, on top of setup: datasets keyed by product id, `demo.status` and `demo.step` offer only the client's product's; `{ $setup: key }` read from `core_product_setup` and kept (Clear leaves it), made by the demo from the entry where setup made nothing (a running business, a deleted record); `checkProduct` requires a demo (`DEMO_PENDING`: crm) and holds each `$setup` to a record entry (`demoSetupKeys`); moved from the gym's demo into `products/gym/setup.ts`: knowledge sections Safety and Front desk, help topics Booking classes and Memberships and passes, content category News; workerd test in `apps/runner/test/demo-gym.test.ts`; ADR 1160 note
 
-- **Step 7** — not built — needs: step 2 — Scenarios and the product test harness
+- **Step 7** — built — PR #682 — Scenarios and the product test harness: `productHost(id, { demo, edits, upgradesLater })` (`products/src/testing`, `@composable-os/products/testing`) installs the product's packs, dry-runs, runs and re-runs its setup (failing with the entry's key), and gives an admin, a member of staff, a holder of each pack role and customers, each calling operations through the pipeline; built on cos-runner's test host, whose setup file gives it its runtime (`apps/runner/test/products/`; core depends on the products package, so the harness cannot import core), and run in workerd by a run of their own on cos-runner's host (`apps/runner/vitest.products.config.ts`, `test:products`, part of the runner's `test`); scenarios `products/gym/scenarios/a-day-at-the-gym.test.ts` (Bookings, Memberships, Knowledge: timetable, a pass at the desk, a member's booking, the coach's procedure and ticks) and `products/crm/scenarios/an-enquiry-becomes-a-sale.test.ts` (Leads and Deals: a lead to a won deal); the product test `productTest` per product (`products/test/workerd/<id>.test.ts`, and the fixture's for its upgrade entry): setup new and twice, every set-up record edited, the demo on top, then the upgrade entries on that running business; `checkProduct` requires a scenario (`SCENARIOS_PENDING`, empty), the catalog gaining `scenarios`
 
 - **Step 8** — not built — needs: step 2, step 4, step 5, step 6, step 7 — The compose-product
   skill, docs and ADR notes

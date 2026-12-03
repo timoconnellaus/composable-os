@@ -2,9 +2,9 @@
 // such as Ticketing's door role, which an admin gives to a staff account.
 //
 // A role is named by its key (ADR 0990): packs that declare a role with the same key (Bookings'
-// `coach` and Programs' `coach`) contribute to one role, whose holder gets what each installed
+// `staffmember` and Programs' `staffmember`) contribute to one role, whose holder gets what each installed
 // pack's part gives, added up, and each part's limits on that pack's records. Stored as
-// `<pack>.<key>` (`bookings.coach`), any pack's spelling of the key names the same role: a holder
+// `<pack>.<key>` (`bookings.staffmember`), any pack's spelling of the key names the same role: a holder
 // keeps it while any installed pack declares the key. An admin sees one role per key, under the
 // label every pack gives it (the release refuses two different roles under one label).
 //
@@ -70,7 +70,7 @@ export interface HeldPackRole {
   readonly name: string;
   /** The stored name's pack. */
   readonly extension: string;
-  /** The role's key (`coach`): what names it, whichever pack's spelling is stored. */
+  /** The role's key (`staffmember`): what names it, whichever pack's spelling is stored. */
   readonly key?: string;
   /** The installed packs declaring it, each with its limits; absent: the one pack, `extension`. */
   readonly parts?: readonly PackRolePart[];
@@ -241,14 +241,14 @@ function mineOf(
   );
 }
 
-/** The role's key: the part of a stored name after its pack (`coach` of `bookings.coach`). */
+/** The role's key: the part of a stored name after its pack (`staffmember` of `bookings.staffmember`). */
 export function packRoleKey(name: string): string | null {
   return PACK_ROLE_NAME_RE.exec(name)?.[2] ?? null;
 }
 
 /**
  * Whether `name` is a spelling of the listed role an admin may give (ADR 0990): its key, and a
- * pack that declares it (`programs.coach` for the coach listed as `bookings.coach`; never
+ * pack that declares it (`programs.staffmember` for the coach listed as `bookings.staffmember`; never
  * `nopack.coach`).
  */
 export function spells(

@@ -336,7 +336,9 @@ describe("a pack role's client with grants (stage 45 step 7, ADR 0600)", () => {
   const api = join(here, "..", "..", "core", "api", "v1");
   const staff = JSON.parse(readFileSync(join(api, "staff.json"), "utf8")) as ApiContract;
   const roles = JSON.parse(readFileSync(join(api, "roles.json"), "utf8")) as PackRolesFile;
-  const coach = roles.roles.find((r) => r.name === "bookings.coach") as PackRolesFile["roles"][0];
+  const coach = roles.roles.find(
+    (r) => r.name === "bookings.staffmember",
+  ) as PackRolesFile["roles"][0];
   const roster = roles.grants?.find((g) => g.permission === "rostering:roster");
   const withGrant = {
     ...coach,
@@ -364,8 +366,8 @@ describe("a pack role's client with grants (stage 45 step 7, ADR 0600)", () => {
         grants: ["rostering:roster"],
       }),
       "plain.ts": renderRoleClient(staff, coach, { product: "gym" }).replaceAll(
-        "createBookingsCoachClient",
-        "createPlainCoachClient",
+        "createBookingsStaffmemberClient",
+        "createPlainStaffmemberClient",
       ),
       "wire.ts": [
         'import { createRosteringHooks, type UseMutation, type UseQuery } from "@composable-os/pack-rostering/client";',
@@ -375,11 +377,11 @@ describe("a pack role's client with grants (stage 45 step 7, ADR 0600)", () => {
         `import type { MyAvailabilityScreen } from ${JSON.stringify(join(blocks, "rostering-native-my-availability", "my-availability-screen.tsx"))};`,
         `import type { MyCalendarScreen } from ${JSON.stringify(join(blocks, "rostering-native-my-calendar", "my-calendar-screen.tsx"))};`,
         `import { staffSession } from ${JSON.stringify(host)};`,
-        'import { createBookingsCoachClient } from "./coach.ts";',
-        'import { createPlainCoachClient } from "./plain.ts";',
+        'import { createBookingsStaffmemberClient } from "./coach.ts";',
+        'import { createPlainStaffmemberClient } from "./plain.ts";',
         "declare const react: { useQuery: UseQuery; useMutation: UseMutation };",
         "declare const staff: ReturnType<typeof staffSession>;",
-        "const rostering = createRosteringHooks(react, staff.client(createBookingsCoachClient));",
+        "const rostering = createRosteringHooks(react, staff.client(createBookingsStaffmemberClient));",
         'export const mine: Parameters<typeof MyShiftsScreen>[0]["rostering"] = rostering;',
         'export const offers: Parameters<typeof OffersScreen>[0]["rostering"] = rostering;',
         'export const week: Parameters<typeof RosterScreen>[0]["rostering"] = rostering;',
@@ -389,7 +391,7 @@ describe("a pack role's client with grants (stage 45 step 7, ADR 0600)", () => {
         "export const assign = rostering.useAssign();",
         "// @ts-expect-error: nor pay.",
         "export const pay = rostering.usePeriodTotals(null);",
-        "const plain = createRosteringHooks(react, staff.client(createPlainCoachClient));",
+        "const plain = createRosteringHooks(react, staff.client(createPlainStaffmemberClient));",
         "// @ts-expect-error: without the grant, a coach's client holds no roster.",
         "export const none = plain.useWeek({ from: '2026-06-01', to: '2026-06-07' });",
       ].join("\n"),

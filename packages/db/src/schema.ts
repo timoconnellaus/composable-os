@@ -554,6 +554,16 @@ export interface CoreExtensionsTable {
   installed_at: string;
   installed_by: string | null;
   updated_at: string;
+  /**
+   * The manifest as declared, parts and all (stage 78 step 5, migration 1810); null when it
+   * declares no parts, and `manifest` is the declaration. `manifest` is what is live: the
+   * declaration with the parts that are on merged in.
+   */
+  declared: ColumnType<string | null, string | null | undefined, string | null>;
+  /** The switchable parts the product turns on for it: a JSON array of part names. */
+  features: ColumnType<string, string | undefined, string>;
+  /** The parts on at its last install or reconcile: a JSON array of part names. */
+  parts_on: ColumnType<string, string | undefined, string>;
 }
 
 export interface CoreExtensionVersionsTable {

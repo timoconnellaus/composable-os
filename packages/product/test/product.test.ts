@@ -299,27 +299,32 @@ describe("the mobile app's pack roles (ADRs 0451 and 0600)", () => {
 
   it("takes a role by name, or with the grants its staff are given (stage 45 step 7)", () => {
     expect(mobileRole("rostering.team")).toEqual({ role: "rostering.team", grants: [] });
-    expect(mobileRole({ role: "bookings.coach", grants: ["rostering:roster"] })).toEqual({
-      role: "bookings.coach",
+    expect(mobileRole({ role: "bookings.staffmember", grants: ["rostering:roster"] })).toEqual({
+      role: "bookings.staffmember",
       grants: ["rostering:roster"],
     });
     const ok = withRoles([
       "rostering.team",
-      { role: "bookings.coach", grants: ["rostering:roster"] },
+      { role: "bookings.staffmember", grants: ["rostering:roster"] },
     ]);
     expect(defineClientProduct(ok)).toBe(ok);
   });
 
   it("refuses a grant that is not <pack>:<name>, one of a pack it does not list, and a role twice", () => {
     expect(() =>
-      defineClientProduct(withRoles([{ role: "bookings.coach", grants: ["roster"] }])),
+      defineClientProduct(withRoles([{ role: "bookings.staffmember", grants: ["roster"] }])),
     ).toThrow(/is not <pack>:<permission>/);
     expect(() =>
-      defineClientProduct(withRoles([{ role: "bookings.coach", grants: ["ticketing:door"] }])),
+      defineClientProduct(
+        withRoles([{ role: "bookings.staffmember", grants: ["ticketing:door"] }]),
+      ),
     ).toThrow(/which packs does not list/);
     expect(() =>
       defineClientProduct(
-        withRoles(["bookings.coach", { role: "bookings.coach", grants: ["rostering:roster"] }]),
+        withRoles([
+          "bookings.staffmember",
+          { role: "bookings.staffmember", grants: ["rostering:roster"] },
+        ]),
       ),
     ).toThrow(/listed twice/);
   });

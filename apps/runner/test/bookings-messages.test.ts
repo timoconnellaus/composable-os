@@ -325,8 +325,8 @@ describe("a change or a cancellation by the gym (criterion 13)", { timeout: 60_0
     await givePass(who.personId);
     await book(who, k);
     await mailsOnce(who.email, 1);
-    const coach = await create("bookings.coach", { name: unique("Coach") });
-    await run("record.update", { object: CLASS, id: k, values: { coach } }, staff());
+    const staffMember = await create("bookings.staffmember", { name: unique("Coach") });
+    await run("record.update", { object: CLASS, id: k, values: { staffMember } }, staff());
     // The coach swap's run finds nothing to tell (decision 16).
     await finished("classChanged", k);
     expect(await mailTo(who.email)).toHaveLength(1);
@@ -354,14 +354,14 @@ describe("a change or a cancellation by the gym (criterion 13)", { timeout: 60_0
     const day = new Date(Date.now() + 3 * DAY);
     const date = day.toISOString().slice(0, 10);
     const weekday = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][day.getUTCDay()];
-    const first = await create("bookings.coach", { name: unique("Series coach") });
+    const first = await create("bookings.staffmember", { name: unique("Series coach") });
     const series = await create("bookings.series", {
       classType: type,
       weekdays: [weekday],
       time: "12:00",
       length: 60,
       places: 8,
-      coach: first,
+      staffMember: first,
       firstDate: date,
       lastDate: date,
       timezone: "UTC",
@@ -383,8 +383,8 @@ describe("a change or a cancellation by the gym (criterion 13)", { timeout: 60_0
     await book(who, k);
     await mailsOnce(who.email, 1);
     // The coach swapped for that date: the class keeps it as its own, and nobody is emailed.
-    const other = await create("bookings.coach", { name: unique("Stand-in") });
-    await run("record.update", { object: CLASS, id: k, values: { coach: other } }, staff());
+    const other = await create("bookings.staffmember", { name: unique("Stand-in") });
+    await run("record.update", { object: CLASS, id: k, values: { staffMember: other } }, staff());
     await finished("classChanged", k);
     expect(await mailTo(who.email)).toHaveLength(1);
     const own = await run<{ detached: boolean; fields: { field: string }[] }>(
@@ -392,7 +392,7 @@ describe("a change or a cancellation by the gym (criterion 13)", { timeout: 60_0
       { object: CLASS, id: k },
       staff(),
     );
-    expect(own).toMatchObject({ detached: false, fields: [{ field: "coach" }] });
+    expect(own).toMatchObject({ detached: false, fields: [{ field: "staffMember" }] });
     // The series moves to 13:00 (a booked class: the count confirmed): the class moves, keeps
     // its stand-in, and the member is told once.
     await run(
@@ -401,7 +401,7 @@ describe("a change or a cancellation by the gym (criterion 13)", { timeout: 60_0
       staff(),
     );
     const moved = await get(CLASS, k);
-    expect(moved).toMatchObject({ coach: other, changed: null });
+    expect(moved).toMatchObject({ staffMember: other, changed: null });
     expect(moved.startsAt).toBe(`${date}T13:00:00.000Z`);
     const mails = await mailsOnce(who.email, 2);
     expect(mails[1]?.subject).toMatch(/^Class changed: /);

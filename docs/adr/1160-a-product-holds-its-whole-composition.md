@@ -91,3 +91,39 @@ nowhere to put "Matters".
   what the spec left open (how a business is known to be new, what "untouched" is measured
   against, the audit origin, the dry run's deferred entries) is ADR
   [1161](1161-product-setup-as-built.md).
+- **2026-12-03, stage 91 step 6 (a demo per product, on top of setup).** Built as Part G says, with
+  these choices the spec left open:
+  - A dataset is keyed by its product's id (`DEMO_DATASETS`); `demo.status` offers a client its
+    product's dataset, and any other still loaded here so it can be cleared; `demo.step` refuses
+    another product's.
+  - `{ $setup: key }` names a `record` entry of the product's setup. The demo job reads the id from
+    the client's ledger and keeps it as used, never made, so Clear leaves it. **Where setup made
+    nothing** (a running business the entry was not an upgrade for, such as a staging client
+    loaded before this release, or a business that deleted the record), the demo makes the record
+    from the entry itself (its `find` honoured, a `seed` entry's record used as it is) and Clear
+    removes it. So a set-up record is written once, in the product, and the demo loads on every
+    business of its product.
+  - The check reads each dataset's `$setup` keys (`demoSetupKeys`, the catalog's `demos`) and
+    refuses one naming no `record` entry; it refuses a product with no dataset unless on
+    `DEMO_PENDING`, and one on it that has a dataset.
+  - What moved from the gym's demo into the gym's setup (`products/gym/setup.ts`): the knowledge
+    sections Safety and Front desk, the help topics Booking classes and Memberships and passes,
+    and the content category News: the set-up records every gym starts with, in a gym's words.
+    The rooms, class types, coaches, plans, pass types, duties, course themes and the rest stay
+    the demo's: they are one business's, with its prices and names.
+- **2026-12-03, stage 91 step 4 (features, a product's parts).** Built as Part E says, with these
+  choices the spec left open:
+  - A part the product drops goes in `retiredFeatures` (by pack, as `features`); a part may not be
+    both. The install turns a retired part on only where the client has it on now
+    (`shippedFeatures`, packages/core/src/extensions/host.ts), in the boot's install and in an
+    admin's `extension.install` alike, so no business is given it anew.
+  - A client's parts are derived where its packs are, from its product and `COS_ADDITIONS`
+    (`clientParts`, packages/db/src/registry.ts), and cos-runner's shipped list gives them to every
+    pack of a client with a product (`withParts`); a client with no product gets none set, so the
+    install keeps what each pack had. They are part of the install record's list hash.
+  - An addition `<pack>:<part>` is refused by `cos client` for a pack the client does not have, a
+    part the product turns on already, and a name the release's `roles.json` does not list as a
+    switchable part of that pack; taking it out is refused as taking out a pack is.
+  - No pack the release carries declares a switchable part yet (stage 78 step 5 built the
+    mechanism; its later steps declare the first), so the gym and the CRM turn none on, and the
+    tests use fixture parts.

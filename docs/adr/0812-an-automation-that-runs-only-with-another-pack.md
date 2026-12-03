@@ -95,3 +95,13 @@ permissions, tools, views, screens, dashboards and automations that exist only b
 or when the product switches them on. `onlyWith` on an automation stays, read as a one-item part
 with the same meaning. When stage 78 step 5 is built, installing a needed pack re-checks and
 reconciles the extensions waiting for it, replacing "does not today" above.
+
+## Note, 2026-12-03 (stage 78 step 5 built)
+
+Declared parts are built (ADR 1130, its note of today). Installing, disabling or enabling a pack
+now re-checks and reconciles the extensions with a **part** that needs it. An automation with
+`onlyWith` keeps this ADR's behaviour (installed and `waiting`, then `broken` when what it names is
+missing) and is read as a one-item part only in what it means: `cos ext check` installs the packs
+it names beside it, as for a part's `needs`. An automation placed in a part is not in the registry
+while the part is off.
+

@@ -7961,7 +7961,7 @@
                   }
                 ]
               },
-              "coach": {
+              "staffMember": {
                 "anyOf": [
                   {
                     "allOf": [
@@ -8028,7 +8028,7 @@
               "endsAt",
               "timeZone",
               "room",
-              "coach",
+              "staffMember",
               "notes",
               "places"
             ],
@@ -8290,7 +8290,7 @@
                   "description": "scheduled, cancelled or done",
                   "type": ["string", "null"]
                 },
-                "coach": {
+                "staffMember": {
                   "type": ["string", "null"]
                 },
                 "room": {
@@ -8310,7 +8310,7 @@
                 "endsAt",
                 "timeZone",
                 "classState",
-                "coach",
+                "staffMember",
                 "room"
               ],
               "additionalProperties": false
@@ -8361,7 +8361,7 @@
             "minLength": 1,
             "maxLength": 64
           },
-          "coach": {
+          "staffMember": {
             "type": "string",
             "minLength": 1,
             "maxLength": 64
@@ -8424,7 +8424,7 @@
                     }
                   ]
                 },
-                "coach": {
+                "staffMember": {
                   "anyOf": [
                     {
                       "allOf": [
@@ -8491,7 +8491,7 @@
                 "endsAt",
                 "timeZone",
                 "room",
-                "coach",
+                "staffMember",
                 "notes",
                 "places"
               ],

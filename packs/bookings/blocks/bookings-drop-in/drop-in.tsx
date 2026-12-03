@@ -105,7 +105,7 @@ export function DropIn({
               <strong>{klass.title ?? "Class"}</strong>
               <span>{classTime(klass)}</span>
               <span className="text-muted-foreground text-sm">
-                {[klass.coach?.name, klass.room?.name, placesLabel(klass.places)]
+                {[klass.staffMember?.name, klass.room?.name, placesLabel(klass.places)]
                   .filter(Boolean)
                   .join(" · ")}
               </span>

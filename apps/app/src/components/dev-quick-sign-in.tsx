@@ -85,7 +85,7 @@ async function signInAsCoach() {
   await signInAsAdmin();
   await ensureAccount(COACH);
   const roles = await callOp("user.packRoles", {});
-  const coach = roles.items.find((role) => role.name.endsWith(".coach"));
+  const coach = roles.items.find((role) => role.name.endsWith(".staffmember"));
   if (!coach) {
     throw new Error(
       "No installed pack has a coach role. Load the demo gym (Settings → Your business → General), or install Bookings or Programs, then try again.",

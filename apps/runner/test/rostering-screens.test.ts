@@ -224,7 +224,7 @@ describe("who is reading (x.rostering.me)", () => {
     });
     // A coach's own shifts (stage 79 step 12): Rostering's part of the coach role gives the team's
     // own tools, and nothing of the rosterers' or pay.
-    const coach = await fixedRole(unique("Coach Cam"), "rostering.coach");
+    const coach = await fixedRole(unique("Coach Cam"), "rostering.staffmember");
     expect(await run("x.rostering.me", {}, asUser(coach))).toMatchObject({
       account: coach.id,
       rosters: false,

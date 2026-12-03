@@ -16,8 +16,16 @@
 //   - a retired pack the release does not carry, one the product still lists, or one whose
 //     requirements are neither listed nor retired (stage 81 step 4);
 //   - setup that names what does not exist or may not be called (stage 91, setup-check.ts);
+//   - a feature (stage 91 Part E) of a pack the product does not list, or that is not a
+//     switchable part of that pack; a part both on and retired, or listed twice;
+//   - a product with no demo dataset that is not on `DEMO_PENDING`, one on it that has one, and a
+//     demo that names (`{ $setup }`) what is not a record entry of the product's setup (stage 91
+//     Part G);
+//   - a product with no scenario (`products/<id>/scenarios/*.test.ts`) that is not on
+//     `SCENARIOS_PENDING`, and one on it that has one (stage 91 Part H);
 // and `checkHistory` refuses a pack that leaves a product without being retired, and a released
-// setup key reused for another kind or a released call changed (stage 91).
+// setup key reused for another kind or a released call changed, and a released part dropped
+// without `retiredFeatures` (stage 91).
 import type { Catalog } from "./catalog.ts";
 import { coreRecordSections } from "./core-pages.ts";
 import { itemRef, type PlaceItem, type Product, tabItems } from "./product.ts";
@@ -25,7 +33,7 @@ import { type SetupKind, setupEntryHash, setupKind } from "./setup.ts";
 import { checkSetup } from "./setup-check.ts";
 
 export interface ProductIssue {
-  /** Where in the product: `places.classes.holds[2]`, `menus.coach`, `packs.bookings`. */
+  /** Where in the product: `places.classes.holds[2]`, `menus.staffmember`, `packs.bookings`. */
   path: string;
   message: string;
 }
@@ -88,6 +96,80 @@ function packOf(item: PlaceItem): string | null {
 function missingLeft(ref: string, catalog: Catalog): string | null {
   if (ref.includes("/")) return missing({ screen: ref }, catalog);
   return missing({ list: ref }, catalog);
+}
+
+/**
+ * The products that ship with no demo dataset yet (stage 91 Part G, ADR 1160 decision 7). The
+ * list only shrinks: a product leaves it in the change that gives it a demo (the check refuses a
+ * product on it that has one), and a new product never joins it.
+ */
+export const DEMO_PENDING: readonly string[] = Object.freeze(["crm"]);
+
+/**
+ * The products that ship with no scenario yet (stage 91 Part H, ADR 1160 decision 7). Empty: the
+ * gym and the CRM each have theirs. The list only shrinks, as `DEMO_PENDING` does: a new product
+ * never joins it, so a product ships with at least one scenario.
+ */
+export const SCENARIOS_PENDING: readonly string[] = Object.freeze([]);
+
+/** What is wrong with `product`'s scenarios against the scenario files the repository holds. */
+function checkScenarios(product: Product, catalog: Catalog): ProductIssue[] {
+  const files = Object.hasOwn(catalog.scenarios, product.id)
+    ? (catalog.scenarios[product.id] ?? [])
+    : [];
+  const pending = SCENARIOS_PENDING.includes(product.id);
+  if (files.length === 0 && !pending) {
+    return [
+      {
+        path: "scenarios",
+        message: `product ${product.id} has no scenario: add a test in products/${product.id}/scenarios/ that walks a day of the business (products/src/testing)`,
+      },
+    ];
+  }
+  if (files.length > 0 && pending) {
+    return [
+      {
+        path: "scenarios",
+        message: `product ${product.id} has a scenario: take it off SCENARIOS_PENDING (the list only shrinks)`,
+      },
+    ];
+  }
+  return [];
+}
+
+/** What is wrong with `product`'s demo against the datasets the release carries. */
+function checkDemo(product: Product, catalog: Catalog): ProductIssue[] {
+  const named = Object.hasOwn(catalog.demos, product.id) ? catalog.demos[product.id] : undefined;
+  const pending = DEMO_PENDING.includes(product.id);
+  if (!named) {
+    return pending
+      ? []
+      : [
+          {
+            path: "demo",
+            message: `product ${product.id} has no demo: add its dataset in packages/demo-data/src/${product.id}/, keyed by the product's id`,
+          },
+        ];
+  }
+  const issues: ProductIssue[] = [];
+  if (pending) {
+    issues.push({
+      path: "demo",
+      message: `product ${product.id} has a demo: take it off DEMO_PENDING (the list only shrinks)`,
+    });
+  }
+  const records = new Set(
+    (product.setup ?? []).filter((e) => setupKind(e) === "record").map((e) => e.key),
+  );
+  for (const key of named) {
+    if (!records.has(key)) {
+      issues.push({
+        path: `demo.${key}`,
+        message: `the demo names { $setup: "${key}" }, which is not a record entry of the product's setup`,
+      });
+    }
+  }
+  return issues;
 }
 
 /** Every problem with `product` against `catalog`; empty when it passes. */
@@ -298,7 +380,65 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
     }
   }
 
+  issues.push(...checkFeatures(product, catalog));
   issues.push(...checkSetup(product, catalog));
+  issues.push(...checkDemo(product, catalog));
+  issues.push(...checkScenarios(product, catalog));
+  return issues;
+}
+
+/**
+ * What is wrong with `product`'s features (stage 91 Part E, ADR 1160): each pack one the product
+ * lists (a retired feature's, one it lists or retired), each name a switchable part of it, each
+ * once, and no part both on and retired.
+ */
+function checkFeatures(product: Product, catalog: Catalog): ProductIssue[] {
+  const issues: ProductIssue[] = [];
+  const listed = new Set(product.packs);
+  const retiredPacks = new Set(product.retired ?? []);
+  for (const [field, features] of [
+    ["features", product.features],
+    ["retiredFeatures", product.retiredFeatures],
+  ] as const) {
+    for (const [pack, parts] of Object.entries(features ?? {})) {
+      const at = `${field}.${pack}`;
+      const own = listed.has(pack) || (field === "retiredFeatures" && retiredPacks.has(pack));
+      if (!own) {
+        issues.push({
+          path: at,
+          message: `names pack ${pack}, which the product does not list`,
+        });
+        continue;
+      }
+      const declared = catalog.packs[pack]?.parts ?? {};
+      const seen = new Set<string>();
+      for (const part of parts) {
+        if (seen.has(part)) issues.push({ path: at, message: `part ${part} is named twice` });
+        seen.add(part);
+        const facts = Object.hasOwn(declared, part) ? declared[part] : undefined;
+        if (!facts) {
+          const switchable = Object.entries(declared)
+            .filter(([, p]) => p.switchable)
+            .map(([name]) => name);
+          issues.push({
+            path: at,
+            message: `pack ${pack} declares no part "${part}" (its switchable parts: ${switchable.join(", ") || "none"})`,
+          });
+        } else if (!facts.switchable) {
+          issues.push({
+            path: at,
+            message: `part ${pack}.${part} is not switchable: it turns on beside the packs it needs, and a product never lists it`,
+          });
+        }
+        if (field === "retiredFeatures" && product.features?.[pack]?.includes(part)) {
+          issues.push({
+            path: at,
+            message: `part ${pack}.${part} is both turned on and retired`,
+          });
+        }
+      }
+    }
+  }
   return issues;
 }
 
@@ -318,6 +458,11 @@ export interface ReleasedProduct {
    * a call's never changes (a changed call is a new key).
    */
   setup: Readonly<Record<string, ReleasedSetupEntry>>;
+  /**
+   * Every switchable part it has turned on (stage 91 Part E), by pack: what a business of it may
+   * have on. Only ever added to; a part the product drops is listed under `retiredFeatures`.
+   */
+  features?: Readonly<Record<string, readonly string[]>>;
 }
 
 /** What releases have shipped of each product, by id (`products/released.json`). */
@@ -333,6 +478,9 @@ export type Released = Readonly<Record<string, ReleasedProduct>>;
  *     changed call is a new key: it never re-runs), a key the record does not have yet, and a
  *     record's or settings' hash the record does not have (it is updated in the same change, so a
  *     release's change to setup shows in `released.json`).
+ *   - a part that was turned on and is now in neither `features` nor `retiredFeatures` (it would
+ *     go off for every business that has it), and a part turned on or retired that the record
+ *     does not have yet (it is added in the same change).
  * A setup key the product drops stays in the record: what it made stays with every business.
  */
 export function checkHistory(product: Product, released: Released): ProductIssue[] {
@@ -354,6 +502,34 @@ export function checkHistory(product: Product, released: Released): ProductIssue
         path: `packs.${pack}`,
         message: `pack ${pack} is not in products/released.json under ${product.id}: add it there (the record is only ever added to)`,
       });
+    }
+  }
+  const partsBefore = record?.features ?? {};
+  const partsNow = (pack: string) => [
+    ...(product.features?.[pack] ?? []),
+    ...(product.retiredFeatures?.[pack] ?? []),
+  ];
+  for (const [pack, parts] of Object.entries(partsBefore)) {
+    for (const part of parts) {
+      if (!partsNow(pack).includes(part)) {
+        issues.push({
+          path: `features.${pack}`,
+          message: `part ${pack}.${part} left the product without being retired: list it under retiredFeatures, so every business that has it on keeps it`,
+        });
+      }
+    }
+  }
+  for (const pack of new Set([
+    ...Object.keys(product.features ?? {}),
+    ...Object.keys(product.retiredFeatures ?? {}),
+  ])) {
+    for (const part of partsNow(pack)) {
+      if (!(Object.hasOwn(partsBefore, pack) && partsBefore[pack]?.includes(part))) {
+        issues.push({
+          path: `features.${pack}`,
+          message: `part ${pack}.${part} is not in products/released.json under ${product.id}.features.${pack}: add it there (the record is only ever added to)`,
+        });
+      }
     }
   }
   const shipped = record?.setup ?? {};

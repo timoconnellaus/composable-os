@@ -226,7 +226,7 @@ function neutralOrder(keys: string[], firstOrder: Map<string, number>): string[]
 export interface BuildPlacesInput {
   /** The product's menu, or null: the packs' suggestions alone. */
   menu: Menu | null;
-  /** The caller's role key: `admin`, `member`, `viewer`, or its pack role's key (`coach`). */
+  /** The caller's role key: `admin`, `member`, `viewer`, or its pack role's key (`staffmember`). */
   role: string;
   /** The caller holds a pack role. */
   packRole: boolean;

@@ -312,7 +312,7 @@ export default defineExtension({
       },
       requireOneOf: [["person", "classType"]],
       // Who looks after whom (ADR 0831): a client's coach while their program is live. What the
-      // coach role reaches through it is the host's (`roles.coach.looksAfter`, ADR 0889).
+      // coach role reaches through it is the host's (`roles.staffmember.looksAfter`, ADR 0889).
       team: { person: "person", staff: ["coach"], live: ["generating", "active"] },
       states: {
         field: "state",
@@ -741,7 +741,7 @@ export default defineExtension({
   // there. Only the People an active assignment names them coach of; no class sessions, no
   // settings. One role with Bookings' and Rostering's coach (ADR 0990: the same key).
   roles: {
-    coach: {
+    staffmember: {
       label: "Coach",
       description:
         "Clients: sees the clients they coach (an active program naming them their coach), " +

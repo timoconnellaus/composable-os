@@ -53,7 +53,7 @@ const at = (days: number, hour: number) => {
 
 async function klass(values: {
   classType: string;
-  coach?: string;
+  staffMember?: string;
   startsAt: string;
   places: number;
 }) {
@@ -94,13 +94,28 @@ beforeAll(async () => {
   }
   const strength = await create("bookings.classtype", { name: "Strength" });
   const yoga = await create("bookings.classtype", { name: "Yoga" });
-  const kim = await create("bookings.coach", { name: "Kim" });
-  const lee = await create("bookings.coach", { name: "Lee" });
-  classes.P1 = await klass({ classType: strength, coach: kim, startsAt: at(-3, 6), places: 4 });
-  classes.P2 = await klass({ classType: yoga, coach: lee, startsAt: at(-2, 18), places: 3 });
-  classes.F1 = await klass({ classType: strength, coach: kim, startsAt: at(2, 6), places: 1 });
-  classes.X = await klass({ classType: strength, coach: kim, startsAt: at(4, 6), places: 5 });
-  classes.O = await klass({ classType: strength, coach: kim, startsAt: at(-60, 6), places: 5 });
+  const kim = await create("bookings.staffmember", { name: "Kim" });
+  const lee = await create("bookings.staffmember", { name: "Lee" });
+  classes.P1 = await klass({
+    classType: strength,
+    staffMember: kim,
+    startsAt: at(-3, 6),
+    places: 4,
+  });
+  classes.P2 = await klass({ classType: yoga, staffMember: lee, startsAt: at(-2, 18), places: 3 });
+  classes.F1 = await klass({
+    classType: strength,
+    staffMember: kim,
+    startsAt: at(2, 6),
+    places: 1,
+  });
+  classes.X = await klass({ classType: strength, staffMember: kim, startsAt: at(4, 6), places: 5 });
+  classes.O = await klass({
+    classType: strength,
+    staffMember: kim,
+    startsAt: at(-60, 6),
+    places: 5,
+  });
   const P = people as Record<"Ann" | "Ben" | "Cara" | "Dan" | "Eve", string>;
 
   await mark(await desk(classes.O, P.Ann), "markAttended");
@@ -158,7 +173,7 @@ describe("the Bookings dashboard (criterion 16)", () => {
       "full",
       "by-type",
       "by-hour",
-      "by-coach",
+      "by-staff-member",
       "misses-by-month",
       "waitlist",
       "first-visits",
@@ -191,7 +206,7 @@ describe("the Bookings dashboard (criterion 16)", () => {
       { hour: "06:00", came: 2 },
       { hour: "18:00", came: 2 },
     ]);
-    expect(results["by-coach"]).toEqual([
+    expect(results["by-staff-member"]).toEqual([
       { coach: "Kim", came: 2 },
       { coach: "Lee", came: 2 },
     ]);
