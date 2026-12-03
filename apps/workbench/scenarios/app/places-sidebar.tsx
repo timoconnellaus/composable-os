@@ -1,3 +1,4 @@
+import type { MyPlaces } from "@composable-os/core";
 import {
   SidebarInset,
   SidebarProvider,
@@ -50,9 +51,39 @@ const TWELVE = [
   place("settings", "Settings", "settings", "/settings"),
 ];
 
-const mine = (places: Place[]) => ({
-  "places.mine": { preset: "gym", role: "admin", places, settings: [] },
+/** `places.mine` with no slices: every place across, as a product without a menu of slices. */
+const mine = (places: Place[], slices: MyPlaces["slices"] = []) => {
+  const inSlices = new Set(slices.flatMap((s) => s.places.map((p) => p.key)));
+  const answer: MyPlaces = {
+    preset: "gym",
+    role: "admin",
+    places,
+    landing: places.find((p) => p.key === "today") ?? null,
+    slices,
+    across: places.filter((p) => p.key !== "today" && !inSlices.has(p.key)),
+    objectSlices: {},
+    glossary: {},
+    messages: {},
+    settings: [],
+  };
+  return { "places.mine": answer };
+};
+
+const slice = (key: string, label: string, places: Place[]): MyPlaces["slices"][number] => ({
+  key,
+  label,
+  icon: null,
+  home: { route: `/home/${key}`, numbers: [], queue: null, screen: null },
+  places,
+  settingsRoute: `/settings/business/${key}`,
 });
+
+const byKey = (key: string) => TWELVE.find((p) => p.key === key) as Place;
+const SLICES = [
+  slice("classes", "Classes", [byKey("timetable"), byKey("programs"), byKey("courses")]),
+  slice("shop", "Shop", [byKey("shop"), byKey("payments")]),
+  slice("members", "Members", [byKey("people"), byKey("leads"), byKey("inbox")]),
+];
 
 /** The shell's sidebar beside an empty page, as the app lays it out. */
 const shell = (badges = false) => (
@@ -94,6 +125,13 @@ export default definePart({
       path: "/people",
       height: 640,
       note: "A long place name runs under its count.",
+    },
+    "A slice open": {
+      render: () => shell(true),
+      answers: mine(TWELVE, SLICES),
+      path: "/home/classes",
+      height: 640,
+      note: "Stage 86: the open slice's menu (its home, its places, its settings), then the places across.",
     },
     "Phone: the drawer open": {
       render: () => <Act steps={[{ click: '[data-sidebar="trigger"]' }]}>{shell(true)}</Act>,

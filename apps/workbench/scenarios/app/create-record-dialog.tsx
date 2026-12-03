@@ -29,6 +29,7 @@ const BOOKING = objectInfo({
     label: "Book someone in",
     help: "Books a member into a class as if they had booked it themselves: the class's places and the member's pass are checked.",
     fields: ["class", "person", "note"],
+    on: null,
     narrow: {},
     set: { source: "staff" },
     tool: null,
@@ -40,6 +41,7 @@ const MANY = objectInfo({
   byHand: {
     label: "New membership",
     help: null,
+    on: null,
     fields: [
       "name",
       "status",
