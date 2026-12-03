@@ -28,7 +28,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { home, paths } from "./store.mjs";
+import { takeSlot } from "./slots.mjs";
+import { browserSlots, home, load, paths } from "./store.mjs";
 
 export function readManifest(id) {
   const file = join(paths.scenarios(id), "manifest.json");
@@ -76,6 +77,8 @@ export function runScenarios({ id, sha, repoRoot, walkthrough = false, keep = fa
   });
   let passed = false;
   let videos = null;
+  // The run's e2e takes a browser slot (slots.mjs) for as long as it runs.
+  const slot = takeSlot(browserSlots(), load().browsers ?? 2, { label: `${id} scenarios` });
   try {
     // A clean checkout has no .dev.vars and no local D1: set it up the way a contributor would.
     passed = run(
@@ -97,6 +100,7 @@ export function runScenarios({ id, sha, repoRoot, walkthrough = false, keep = fa
       shrinkVideos(videos, log);
     }
   } finally {
+    slot.release();
     if (!keep)
       execFileSync("git", ["worktree", "remove", "--force", dir], {
         cwd: repoRoot,
