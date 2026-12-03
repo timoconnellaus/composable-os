@@ -46,7 +46,7 @@ test("drift holds the item for the owner at the contract", () => {
   assert.equal(apply(i, { type: "resolve" }).waiting, null);
 });
 
-test("the verifier may bounce an item twice; the third time it waits for the owner", () => {
+test("past its budget the verifier holds the item for the owner", () => {
   let i = toVerify();
   for (let n = 1; n <= LIMITS.bounces; n++) {
     i = run(i, "verify-fail");
@@ -292,4 +292,37 @@ test("a held item's choices: send back and pass the design check only where they
     ["retry", "drop"],
   );
   assert.equal(decisionOptions(drift).find((o) => o.primary).label, "Carry on");
+});
+
+test("a finding back unfixed twice in a row holds the item, well before the budget", () => {
+  let i = run(toVerify(), { type: "verify-fail", detail: "1. the total is wrong" }, "built");
+  i = run(i, { type: "verify-fail", repeat: true, detail: "1 again" }, "built");
+  assert.equal(i.station, "verify");
+  assert.equal(i.repeats, 1);
+  i = run(i, { type: "verify-fail", repeat: true, detail: "1 still" });
+  assert.equal(i.station, "verify");
+  assert.equal(i.waiting.reason, "stuck: the verifier found the same thing 3 times in a row");
+  assert.equal(i.bounces, 3);
+});
+
+test("a new finding between repeats, or a pass, starts the count again", () => {
+  let i = run(toVerify(), { type: "verify-fail", repeat: true }, "built");
+  i = run(i, { type: "verify-fail" }, "built");
+  i = run(i, { type: "verify-fail", repeat: true }, "built");
+  assert.equal(i.waiting, null);
+  assert.equal(i.repeats, 1);
+  i = run({ ...i, screens: true }, { type: "verify-pass", sha: SHA });
+  assert.equal(i.repeats, 0);
+  i = run(i, { type: "design-fail", repeat: true });
+  assert.equal(i.station, "build");
+});
+
+test("each check may send an item back ten times; the eleventh holds it", () => {
+  assert.equal(LIMITS.bounces, 10);
+  assert.equal(LIMITS.designBounces, 10);
+  let i = toVerify();
+  for (let n = 0; n < 10; n++) i = run(i, { type: "verify-fail" }, "built");
+  assert.equal(i.waiting, null);
+  i = run(i, { type: "verify-fail" });
+  assert.equal(i.waiting.reason, "stuck: the verifier sent it back 11 times");
 });

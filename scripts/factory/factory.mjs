@@ -1127,6 +1127,7 @@ const commands = {
       sha: f.sha,
       pr: f.pr ? Number(f.pr) : undefined,
       detail: f.detail,
+      repeat: f.repeat === true,
     });
     if (type === "verify-pass") next = adoptScenarios(next);
     // The owner's gates open in kim; the push after this command shows them.

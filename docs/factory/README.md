@@ -91,9 +91,11 @@ proved on small fixes: `factory screens proved` lets them in.
 | ci-fix | Sonnet (`roles/ci-fixer.md`) | `fixed --sha S`, which goes back to verify |
 | merge | `factory merge` | merged through the merge queue |
 
-**Limits:** two returns from the verifier, two from the design check (each its own count), and
-three CI fixes. Past any of them, the item waits for the owner, who decides in kim (a decision
-gate): send it back to the builder (counted apart, so it doesn't use up a check's returns), pass
+**Limits:** ten returns from the verifier and ten from the design check (each its own count), and
+three CI fixes. What can't be fixed stops sooner: a check marks a finding still there from its
+last return (`--repeat`), and one back unfixed twice in a row holds the item; a builder that
+can't fix a finding in the item says so (`blocked`). Past any of these, the item waits for the
+owner, who decides in kim (a decision gate): send it back to the builder (counted apart, so it doesn't use up a check's returns), pass
 the design check over its finding, try the station again, or drop it.
 
 **Verdicts are tied to a commit.** CI passing on a commit the verifier didn't see, or any new commit

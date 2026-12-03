@@ -14,6 +14,7 @@ export const SWITCHES = [
   "--poll",
   "--walkthrough",
   "--no-launch",
+  "--repeat",
 ];
 
 export function flags(argv) {

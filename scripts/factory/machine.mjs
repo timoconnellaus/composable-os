@@ -3,7 +3,9 @@
 // so every rule (bounce and fix limits, verdicts tied to a commit, where the owner is needed) is
 // tested directly in machine.test.mjs.
 
-export const LIMITS = { bounces: 2, designBounces: 2, ciFixes: 3, conflicts: 3 };
+// The checks' returns are many (the owner's budget, 2026-12-04), since each return is a fix; what
+// can't be fixed is caught by `repeat` instead (a check's finding back unfixed, twice in a row).
+export const LIMITS = { bounces: 10, designBounces: 10, ciFixes: 3, conflicts: 3, repeats: 2 };
 
 // Stations in order. `waiting` on an item says it is held for the owner at its station.
 export const STATIONS = [
@@ -38,6 +40,25 @@ function hold(item, reason, event, detail) {
 }
 
 export class TransitionError extends Error {}
+
+// A check's return to the builder, counted in `count`. `e.repeat` says a finding from the check's
+// last return is still there: the builder couldn't fix it. Back unfixed twice in a row, or past
+// the check's budget, the item is held for the owner instead.
+function sendBack(item, e, count, check) {
+  const n = (item[count] ?? 0) + 1;
+  const repeats = e.repeat ? (item.repeats ?? 0) + 1 : 0;
+  const counted = { ...item, [count]: n, repeats };
+  if (repeats >= LIMITS.repeats)
+    return hold(
+      counted,
+      `stuck: the ${check} found the same thing ${repeats + 1} times in a row`,
+      e.type,
+      e.detail,
+    );
+  if (n > LIMITS[count])
+    return hold(counted, `stuck: the ${check} sent it back ${n} times`, e.type, e.detail);
+  return move(item, "build", e.type, { [count]: n, repeats, verdict: null, detail: e.detail });
+}
 
 function expect(item, ...stations) {
   if (!stations.includes(item.station))
@@ -131,44 +152,30 @@ export function apply(item, e) {
       expect(item, "verify");
       needSha(e);
       const verdict = { sha: e.sha, model: e.model ?? verifierModel(item), at: at() };
-      return move(item, item.screens ? "design" : "ci", "verify-pass", { verdict, detail: e.sha });
+      return move(item, item.screens ? "design" : "ci", "verify-pass", {
+        verdict,
+        repeats: 0,
+        detail: e.sha,
+      });
     }
 
-    case "verify-fail": {
+    case "verify-fail":
       expect(item, "verify");
-      const bounces = item.bounces + 1;
-      if (bounces > LIMITS.bounces)
-        return hold(
-          { ...item, bounces },
-          `stuck: the verifier sent it back ${bounces} times`,
-          "verify-fail",
-          e.detail,
-        );
-      return move(item, "build", "verify-fail", { bounces, verdict: null, detail: e.detail });
-    }
+      return sendBack(item, e, "bounces", "verifier");
 
     case "design-pass":
       expect(item, "design");
       return hold(
-        move(item, "walkthrough", "design-pass"),
+        move(item, "walkthrough", "design-pass", { repeats: 0 }),
         "watch the walkthrough",
         "walkthrough-ready",
         e.detail,
       );
 
     // The design check has its own budget: the verifier's returns don't use it up.
-    case "design-fail": {
+    case "design-fail":
       expect(item, "design");
-      const designBounces = (item.designBounces ?? 0) + 1;
-      if (designBounces > LIMITS.designBounces)
-        return hold(
-          { ...item, designBounces },
-          `stuck: the design check sent it back ${designBounces} times`,
-          "design-fail",
-          e.detail,
-        );
-      return move(item, "build", "design-fail", { designBounces, verdict: null, detail: e.detail });
-    }
+      return sendBack(item, e, "designBounces", "design check");
 
     case "walkthrough-approve":
       expect(item, "walkthrough");

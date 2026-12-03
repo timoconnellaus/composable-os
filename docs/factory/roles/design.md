@@ -36,4 +36,7 @@ rubric. The deterministic checks have already run on every scene. You judge what
 7. **Verdict:**
    - Pass, only if every rubric line passes or is weak with a reason you'd defend to the owner:
      `factory event <id> design-pass`
-   - Otherwise: `factory event <id> design-fail --detail "<findings: scene, width, rule or rubric line, what to change>"`
+   - Otherwise: `factory event <id> design-fail --detail "<findings: scene, width, rule or rubric line, what to change>"`.
+     If a finding from your last return (in the item's history, `factory status`) is still there
+     unfixed, add `--repeat` and say which: a finding back unfixed twice in a row goes to the
+     owner, since the builder can't fix it.

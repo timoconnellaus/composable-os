@@ -35,3 +35,9 @@ test("a screen item's walkthrough records both widths", async () => {
     null,
   );
 });
+
+test("--repeat is a switch: the detail after it is still read", () => {
+  const f = flags(["s91-2", "verify-fail", "--repeat", "--detail", "1 again"]);
+  assert.equal(f.repeat, true);
+  assert.equal(f.detail, "1 again");
+});
