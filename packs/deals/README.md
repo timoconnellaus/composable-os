@@ -2,7 +2,9 @@
 
 Pipelines of ordered, typed stages; deals that move through them; and the people on each deal
 (ADR 0026). It is built only on the public contract (`@composable-os/sdk`) and runs through the same runtime
-and permission model as AI-written extensions, as principal `extension:deals`.
+and permission model as AI-written extensions, as principal `extension:deals`. The pipeline, the
+stage and a deal's pipeline, stage, status, closed date, lost reason and owner are the staged
+archetype's (`archetypes.staged`, ADR 1140), which Jobs takes too.
 
 ## Objects
 
@@ -10,7 +12,7 @@ and permission model as AI-written extensions, as principal `extension:deals`.
 | --- | --- | --- |
 | `deals.pipeline` | A sales process: name, order, description | `navigation: "settings"`; seeded: New business, Renewals |
 | `deals.stage` | A pipeline step: name, pipeline, order, type (`open`/`won`/`lost`), default probability, required fields | `navigation: "settings"`; seeded (below) |
-| `deals.deal` | name, value (base currency), pipeline (default: the Default pipeline setting), stage, status, expected close, probability, probability set by hand, weighted value (formula), owner, organisation, source, lost reason, next step and date, won/lost date | stage behaviour, `timelineLinks: ["organisation"]`, 7 indexes |
+| `deals.deal` | name, value (base currency), pipeline (default: the Default pipeline setting), stage, status, expected close, probability, probability set by hand, weighted value (formula), owner, organisation, source, lost reason, next step and date, closed (the won/lost date) | stage behaviour, `timelineLinks: ["organisation"]`, 7 indexes |
 
 The people on a deal are its **parties** (ADR 1141): core `core_party` records in the roles the deal
 declares (decision maker, champion, influencer, user, other), added and taken off on the deal's
@@ -37,7 +39,7 @@ multi-select of deal fields.
   `details: { rule: "stage_required_fields", field, fields, labels, stage }`. This holds for the UI,
   MCP, Code Mode, other extensions and CSV import.
 - Probability follows the stage unless set by hand; clear "Probability set by hand" to reset it.
-- Status mirrors the stage type; the won/lost date is set on entering Won/Lost and cleared on
+- Status mirrors the stage type; the closed date (won or lost) is set on entering Won/Lost and cleared on
   reopening. Both are read-only.
 - Every move is recorded in stage history (`rec_stage_history`) and posted as "Moved to <stage>" on
   the deal and its organisation.

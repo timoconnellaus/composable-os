@@ -32,7 +32,8 @@ roster as everyone's shifts.
   "On these records" (core parties, `party.add`, `party.list`). Being on a job gives them no access
   to it.
 - **Pipeline** and **job stage** (`jobs.pipeline`, `jobs.stage`): a kind of job and its steps,
-  edited under Settings. Seeded: **Trades** (Enquiry, Site visit, Quoting, Quote sent, Accepted,
+  edited under Settings. The pipeline, the stage, and the job's pipeline, stage, status, closed
+  date, lost reason and owner are the staged archetype's, the shape Deals takes too. Seeded: **Trades** (Enquiry, Site visit, Quoting, Quote sent, Accepted,
   Scheduled, In progress, Complete, Signed off, Invoiced, Paid, Lost, Cancelled) and **Projects**
   (Planning, In progress, Review, Done, Cancelled).
 - **Site** (`jobs.site`): where the work is: an address, its customer and any hazards the crew

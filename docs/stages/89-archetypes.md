@@ -124,7 +124,9 @@ objects: {
 
 ### Staged
 
-`archetypes.staged({ key, customer?, organisation? })` returns:
+`archetypes.staged({ object, noun, defaultPipeline, lostReasons, requirable })` returns (as built
+in step 2; `object` is the staged object's `<pack>.<object>`, and the customer and organisation
+stay the object's own fields, as each pack words and indexes them differently):
 
 - set-up objects `pipeline` (name, position, description) and `stage` (name, position, type
   open/won/lost, required fields, the pipeline), both role `setup`;
@@ -217,7 +219,13 @@ the next agreed brief can test them, not built:
 
 **Step 2, staged.**
 1. `archetypes.staged` exists; Deals and Jobs adopt it; their expanded manifests differ from the
-   snapshot only by the mark (the PR shows the snapshot diff).
+   snapshot only by the mark and the listed label/description changes (the PR shows the snapshot
+   diff). *Amended 2026-12-03 (coordinator, at the build): the two packs worded four parts
+   differently; the archetype words each once (a `noun` option fills in the record's name), so
+   Deals' closed date reads "Closed" (was "Won/lost date"), its stage's required fields "Required
+   to enter" / "What a deal must have to enter this stage.", and both packs' stage field "Defaults
+   to the pipeline's first stage. What a stage requires applies on entering it." Per-domain words
+   are the product's (stage 86 Part H, stage 91), not an archetype option.*
 2. The Jobs pack seeds no pipeline once stage 91 moves the Trades and Projects pipelines into the
    product; until then the seed stays in the pack.
 
@@ -290,7 +298,12 @@ parallel).
   the mark through to `schema.objects`, the expanded-objects snapshot
   (`products/test/expanded-objects.test.ts`), the skill; no migration, no ADR
 
-- **Step 2** — not built — needs: step 1 — Staged, adopted by Deals and Jobs
+- **Step 2** — built — PR #680 — `archetypes.staged` (the record's pipeline, stage, status,
+  closedAt, lostReason and owner wired to `stages`; the `pipeline` and `stage` set-up objects, the
+  default-pipeline setting, and the offered views board, open and mine) and `adoptAlongside`
+  (set-up objects, offered views and record tabs, settings, only adding) with `alongside` on
+  `defineArchetype`; Deals and Jobs adopt it, their snapshot diff the mark and the four agreed
+  words; Jobs keeps its seeds until stage 91; no migration, no ADR
 
 - **Step 3** — not built — needs: step 1 — Held, adopted by Memberships and Courses; "What they
   hold" on the person page
