@@ -3543,8 +3543,8 @@
         "type": "percent"
       },
       "requiredFields": {
-        "description": "Deal fields that must have a value to enter this stage.",
-        "label": "Required fields",
+        "description": "What a deal must have to enter this stage.",
+        "label": "Required to enter",
         "options": [
           {
             "label": "Value",
@@ -3730,6 +3730,9 @@
     "titleField": "name"
   },
   "deals.deal": {
+    "archetype": {
+      "name": "staged"
+    },
     "byHand": {
       "fields": [
         "name",
@@ -3760,7 +3763,7 @@
         "type": "relation"
       },
       "stage": {
-        "description": "Defaults to the pipeline's first stage. Stage rules apply on entering it.",
+        "description": "Defaults to the pipeline's first stage. What a stage requires applies on entering it.",
         "label": "Stage",
         "to": "deals.stage",
         "track": "timeline",
@@ -3895,7 +3898,7 @@
       },
       "closedAt": {
         "description": "Set when the deal enters a won or lost stage; cleared when it reopens.",
-        "label": "Won/lost date",
+        "label": "Closed",
         "readOnly": true,
         "type": "datetime"
       }
@@ -6053,6 +6056,9 @@
     "titleField": "name"
   },
   "jobs.job": {
+    "archetype": {
+      "name": "staged"
+    },
     "description": "A piece of work for a customer, or an internal project, moving through the stages of its pipeline. Charged at a fixed price (the accepted estimate and approved variations) or by the time and materials used.",
     "fields": {
       "title": {
@@ -6084,7 +6090,7 @@
         "type": "relation"
       },
       "stage": {
-        "description": "Defaults to the pipeline's first stage. What a stage requires applies.",
+        "description": "Defaults to the pipeline's first stage. What a stage requires applies on entering it.",
         "label": "Stage",
         "to": "jobs.stage",
         "track": "timeline",
