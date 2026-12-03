@@ -1426,8 +1426,29 @@ kind would install unchanged (Bookings, Memberships, Rostering, Forms, Shop and 
 **domain pack** serves one kind of business (Programs, a gym's exercise bank and training). A domain
 pack may require a general pack; a general pack never requires a domain pack. A gym is general
 packs, plus Programs, plus the gym's words. There is no parent pack: behaviours and base records
-are the layer packs share.
+are the layer packs share. The tier is to be declared in each manifest and checked (stage 78 step
+4, ADR 1130).
 _Avoid_: vertical pack, core pack (core is the host), parent pack
+
+**Declared part** (stage 78 step 5, ADR 1130, decided, not built)
+A named group in a pack's manifest (`parts`) of fields, permissions, tools, views, screens,
+dashboards or automations that exist only sometimes: when every pack it **needs** is installed
+(Courses' training-session lesson beside Programs), or, if **switchable**, when the product turns
+it on (`Product.features`, stage 91). Off, it is hidden and its data kept. Never a whole object.
+Widens an automation's `onlyWith` (ADR 0812).
+_Avoid_: optional pack, plugin, feature flag (for a part a pack declares)
+
+**Staff member** (Bookings' object, stage 78 step 3, decided, not built)
+The neutral identifier the coach takes before the first client: `bookings.staffmember` (today
+`bookings.coach`), with the role key `staffmember` (today `coach`). The gym's words still say
+"Coach". Not a **Practitioner** (an outside caller kind, stage 43).
+
+**Stock pack** and **stock place** (stage 78 steps 14 to 16, ADR 1130, decided, not built)
+A general pack, out of Shop, for stock that is kept and used, not only sold: **stock places**
+(the warehouse, each van, a second site; a place names who holds it), parts, transfers, counts,
+receipts, purchase orders and suppliers. It counts any object that declares `stock` per place:
+its own parts, and Shop's variants when both are installed. Neither requires the other.
+_Avoid_: stockroom (Shop's single place today, and the role), inventory (for the pack)
 
 **Block**
 A screen, or part of one, for a pack or the base layer, in a web skin or a native skin: a folder
@@ -2171,7 +2192,8 @@ _Avoid_: absence, missed class
 **Coach** (the fixed role)
 One pack role, `coach`, that Bookings, Programs and Rostering each give a part of (ADR 0990: a pack
 role is named by its key; stored as `bookings.coach`, `programs.coach` or `rostering.coach`, any
-names it). An account holds one pack role (ADR 0436); a coach gets the part of each installed pack,
+names it; to be renamed `staffmember`, the gym's label staying Coach, by stage 78 step 3, ADR
+1130). An account holds one pack role (ADR 0436); a coach gets the part of each installed pack,
 each held to its own limits (stage 79 step 12, the owner's decisions of 2026-11-30). Bookings'
 part: the whole timetable and every class's list, ticking names on today's classes only, booking
 someone in, and anyone by name with the **basics**; no cancelling, moving or money. Programs' part
