@@ -56,11 +56,10 @@ async function dealsOfLead(leadId: string) {
 
 /** The people on a deal: its parties (ADR 1141). */
 async function participants(dealId: string) {
-  const page = await call<{ items: { who: { id: string }; role: string }[] }>(
-    admin,
-    "party.list",
-    { object: "deals.deal", id: dealId },
-  );
+  const page = await call<{ items: { who: { id: string }; role: string }[] }>(admin, "party.list", {
+    object: "deals.deal",
+    id: dealId,
+  });
   return page.items;
 }
 

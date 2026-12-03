@@ -60,6 +60,8 @@ export interface CoreRecordSection {
 export const CORE_RECORD_SECTIONS = {
   person: [
     { id: "summary", tab: "overview", label: "Summary", order: 0 },
+    // Every record they are on and as what (ADR 1141): a tenant on a job, a champion on a deal.
+    { id: "parties", tab: "overview", label: "On these records", order: 60 },
     { id: "attention", tab: "overview", label: "Needs attention", order: 80 },
     { id: "timeline", tab: "messages", label: "Notes and calls", order: 10 },
     { id: "conversations", tab: "messages", label: "Conversations", order: 20 },
@@ -72,10 +74,13 @@ export const CORE_RECORD_SECTIONS = {
     { id: "attention", tab: "overview", label: "Needs attention", order: 80 },
     { id: "timeline", tab: "messages", label: "Notes and calls", order: 10 },
     { id: "people", tab: "people", label: "People", order: 10 },
+    { id: "parties", tab: "overview", label: "On these records", order: 60 },
     { id: "history", tab: "history", label: "Changes to this page", order: 90 },
   ],
   record: [
     { id: "fields", tab: "overview", label: "Details", order: 0 },
+    // Its parties, on an object that declares them (ADR 1141): the page leaves it out otherwise.
+    { id: "parties", tab: "people", label: "People", order: 10 },
     { id: "timeline", tab: "timeline", label: "Timeline", order: 900 },
     { id: "history", tab: "history", label: "History", order: 950 },
   ],

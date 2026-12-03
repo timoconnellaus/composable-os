@@ -52,7 +52,6 @@ import { checkFormula, type FormulaFieldRef, PUBLISHED_FORMULA_FIELDS } from "./
 import { checkObjectIntake, intakeManifestSchema } from "./intake.ts";
 import { journeySignalIssues, journeySignalsManifestSchema } from "./journey-signals.ts";
 import { checkLayouts } from "./layouts.ts";
-import { checkParties, partiesManifestSchema } from "./parties.ts";
 import {
   agreeManifestSchema,
   checkObjectLocated,
@@ -62,6 +61,7 @@ import {
 import { measureIssues, measuresManifestSchema } from "./measures.ts";
 import { checkRoleMine, mineManifestSchema } from "./mine.ts";
 import { checkObjectOccupies, occupiesManifestSchema } from "./occupies.ts";
+import { checkParties, partiesManifestSchema } from "./parties.ts";
 import { checkObjectRecurring, recurringManifestSchema } from "./recurring.ts";
 import { renamedMessage } from "./renamed.ts";
 import { checkRestrictedFields, isRestrictedField } from "./restricted-fields.ts";

@@ -44,10 +44,10 @@ import {
 } from "../records/erase.ts";
 import { organisationSubject } from "../records/erase-subject.ts";
 import { countLinks, queueClearTags, queueMoveLinks } from "../records/links.ts";
-import { queueMoveParties } from "./party.ts";
 import { queueRepointRelations } from "../records/relations.ts";
 import { loadTags, queueSetTags, tagsInputSchema } from "../records/tags.ts";
 import { type Reader, visibleTable } from "../visibility/index.ts";
+import { queueMoveParties } from "./party.ts";
 
 // --- Schemas -----------------------------------------------------------------------------------
 

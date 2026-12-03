@@ -106,7 +106,11 @@ describe("merge re-points extension relations", () => {
     );
     await invoke("person.merge", { survivorId: survivor.id, mergedId: merged.id }, context(member));
 
-    const parties = await invoke("party.list", { object: "deals.deal", id: deal.id }, context(member));
+    const parties = await invoke(
+      "party.list",
+      { object: "deals.deal", id: deal.id },
+      context(member),
+    );
     expect(parties.items.map((p) => [p.id, p.who.id, p.role])).toEqual([
       [party.id, survivor.id, "champion"],
     ]);

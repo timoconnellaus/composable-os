@@ -65,7 +65,6 @@ import {
 } from "../records/erase.ts";
 import { personSubject } from "../records/erase-subject.ts";
 import { countLinks, queueClearTags, queueMoveLinks } from "../records/links.ts";
-import { queueMoveParties } from "./party.ts";
 import {
   dependantsLeftAlone,
   planMergeLinks,
@@ -89,6 +88,7 @@ import {
   requireLiveOrganisation,
   today,
 } from "./affiliation.ts";
+import { queueMoveParties } from "./party.ts";
 
 export { TRASH_RETENTION_DAYS } from "../records/common.ts";
 

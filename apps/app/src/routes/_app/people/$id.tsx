@@ -64,6 +64,7 @@ import { AffiliationsCard } from "#/components/record/affiliations-card";
 import { CarersCard } from "#/components/record/carers-card";
 import { FamilyCard } from "#/components/record/family-card";
 import { HistoryList } from "#/components/record/history";
+import { PartiesOn } from "#/components/record/parties";
 import { RecordLayout, RecordLayoutSkeleton } from "#/components/record/record-layout";
 import {
   type CoreSections,
@@ -238,6 +239,8 @@ function PersonRecord({
         />
       ),
     },
+    // Every record they are on, across objects (ADR 1141).
+    parties: { content: <PartiesOn who="person" id={person.id} /> },
     timeline: { content: timelinePanel() },
     // The inbox's section, for an account that reads the inbox.
     conversations: inbox.reads ? { content: <PersonConversations personId={person.id} /> } : null,
