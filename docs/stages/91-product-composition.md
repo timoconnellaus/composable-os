@@ -427,7 +427,7 @@ parallel).
 
 - **Step 1** — built — PR #671 — Setup in the product, checked: `Product.setup` (record, settings and call entries, `$ref`, `$seed`, `upgrade`), `checkSetup` in `checkProduct` over a catalog of packs' fields, seeds, settings and tools and core's operations, `released.json` as `{ packs, setup }` with `checkHistory` on setup keys; ADR 1160 note
 
-- **Step 2** — not built — needs: step 1 — Setup at install, the ledger and the upgrade rule
+- **Step 2** — built — PR #PRNUM — Setup at install, the ledger and the upgrade rule: `core_product_setup` (migration 1870, a `$start` row per product for new or running), `beginProductSetup`, `runProductSetup` and `dryRunProductSetup` (`packages/core/src/extensions/product-setup.ts`, the builder's `simulatedCall`) run from cos-runner's `installShipped` after the packs, origin `product-setup` with the entry's key, the install record's hash carrying `productSetupHash`; workerd tests of every row of Part C in `apps/runner/test/product-setup.test.ts`; ADR 1161
 
 - **Step 3** — not built — needs: step 2, the trades product (stage 89) — Jobs' pipelines leave
   the pack

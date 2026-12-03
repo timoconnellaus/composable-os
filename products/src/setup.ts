@@ -156,7 +156,24 @@ export function setupEntryHash(entry: SetupEntry): string {
       : kind === "settings"
         ? (entry as { settings: SetupSettings }).settings
         : (entry as { call: SetupCall }).call;
-  const text = `${kind}:${canonicalJson(body)}`;
+  return setupHash(`${kind}:${canonicalJson(body)}`);
+}
+
+/**
+ * The hash of a product's whole setup as one client runs it: its id, and each entry's key, hash
+ * and whether it is an upgrade, in order. The host's record of a finished install keeps it, so a
+ * release that changes setup (or a client moved to another product) runs it again (step 2).
+ */
+export function productSetupHash(product: {
+  id: string;
+  setup?: readonly SetupEntry[] | undefined;
+}): string {
+  const entries = (product.setup ?? []).map((e) => [e.key, setupEntryHash(e), e.upgrade === true]);
+  return setupHash(canonicalJson({ product: product.id, entries }));
+}
+
+/** A 16-character hash of `text`, the same in Node and workerd. */
+export function setupHash(text: string): string {
   let out = "";
   for (const seed of [1, 2, 3, 4]) {
     let hash = fnv(text, seed);

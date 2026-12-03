@@ -11,6 +11,7 @@ import {
   crm,
   gym,
   type Product,
+  productSetupHash,
   type Released,
   type SetupEntry,
   setupEntryHash,
@@ -423,5 +424,24 @@ describe("setup in released.json (stage 91 step 1)", () => {
     expect(history(p, record())).toEqual([
       "setup.core:assistant: setup key core:assistant was released as a settings entry: a key is never reused for another kind, so give this entry a new key",
     ]);
+  });
+});
+
+describe("productSetupHash (the host's install record, step 2)", () => {
+  const base = { id: "fixture", setup: fixtureSetup };
+  it("is the same for the same setup, and changes with the product, an entry, its key or upgrade", () => {
+    const hash = productSetupHash(base);
+    expect(productSetupHash({ ...base })).toBe(hash);
+    expect(productSetupHash({ ...base, id: "other" })).not.toBe(hash);
+    expect(productSetupHash({ ...base, setup: fixtureSetup.slice(1) })).not.toBe(hash);
+    const [first, ...rest] = fixtureSetup;
+    expect(
+      productSetupHash({ ...base, setup: [{ ...first, key: "pipeline:other" }, ...rest] }),
+    ).not.toBe(hash);
+    expect(productSetupHash({ ...base, setup: [{ ...first, upgrade: true }, ...rest] })).not.toBe(
+      hash,
+    );
+    // A product with no setup still names itself: a client moved to it runs it.
+    expect(productSetupHash({ id: "crm" })).not.toBe(productSetupHash({ id: "gym" }));
   });
 });

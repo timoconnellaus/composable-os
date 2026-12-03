@@ -130,7 +130,25 @@ A value may be `{ $ref: "<key>" }`, the record an earlier entry made, or
 that also reaches businesses already running; an upgrade that makes a record needs `find`. Each
 key goes in the product's `setup` in `products/released.json` with its kind and hash (the check's
 message gives the line). A released `call` never changes: change it under a new key. Gym and CRM
-have no setup yet, and the host does not run setup at install yet.
+have no setup yet.
+
+**At install** the host runs the client's product's setup after its packs install, in the same
+run: each entry as one operation call, as the system user, audited with origin `product-setup`
+and the entry's key. The client's ledger (`core_product_setup`) keeps what each entry made and
+the hashes of the entry and of the values it wrote, so nothing runs twice. A business is **new**
+on its product when nothing was installed before its first install; then every entry applies.
+Any other business (one running before a release added setup, one moved with
+`cos client product set`, an imported one) is **running**. On a later release:
+
+| The business's copy | The product changes the entry | The product drops it | The product adds one |
+| --- | --- | --- | --- |
+| untouched | updated in place | kept | - |
+| edited or deleted | left | kept | - |
+| a new business | - | - | applied |
+| a running business | - | - | applied only with `upgrade: true` |
+
+A changed `call` never runs again. An entry that fails is recorded with why and tried again at
+the next request; the install is not recorded as done until none fails.
 
 **The check** (`checkProduct`, run by the package's tests over every pack the release carries)
 fails when:
