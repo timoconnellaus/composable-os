@@ -6,8 +6,8 @@ import {
   formatDay,
   formatMonth,
   monthName,
+  nameOfWeekday,
   todayIn,
-  weekdayName,
 } from "@composable-os/client";
 import { Button } from "@composable-os/ui/components/button";
 import { Input } from "@composable-os/ui/components/input";
@@ -136,7 +136,7 @@ export function parseTypedDate(
       continue;
     }
     const weekday = [0, 1, 2, 3, 4, 5, 6].some((d) =>
-      names([weekdayName(d, { locale }), weekdayName(d)]),
+      names([nameOfWeekday(d, { locale }), nameOfWeekday(d)]),
     );
     if (!weekday) return null;
   }
@@ -537,10 +537,10 @@ function MonthGrid({
               <th
                 key={weekday}
                 scope="col"
-                abbr={weekdayName(weekday, { locale })}
+                abbr={nameOfWeekday(weekday, { locale })}
                 className="h-8 text-xs font-normal text-muted-foreground"
               >
-                {weekdayName(weekday, { length: "short", locale }).slice(0, 2)}
+                {nameOfWeekday(weekday, { length: "short", locale }).slice(0, 2)}
               </th>
             ))}
           </tr>

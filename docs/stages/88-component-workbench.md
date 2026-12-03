@@ -544,7 +544,7 @@ parallel).
 
 Asked for by the owner in his first review (2026-12-02) and built with step 1, outside the steps:
 DateInput, PhoneInput and EmailInput in `packages/ui` (not yet in the base layer), and
-`weekdayName` in the display helpers.
+`nameOfWeekday` in the display helpers.
 
 ## Questions for the owner
 

@@ -391,7 +391,7 @@ export function monthName(
  * `short`, `M` when `narrow` (a calendar's column heads). English is written here; another
  * language's names are Intl's.
  */
-export function weekdayName(
+export function nameOfWeekday(
   weekday: number,
   options: { length?: "long" | "short" | "narrow"; locale?: string } = {},
 ): string {
