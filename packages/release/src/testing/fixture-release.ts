@@ -88,10 +88,12 @@ export interface FixtureOptions {
   fleet?: boolean;
   /**
    * With `fleet`, also carry cos-checks, the checks sandbox's Worker and its container (stage 87
-   * step 4, ADR 1092), its image tagged `checksImageTag` (the release's version by default).
+   * step 4, ADR 1092), its image tagged `checksImageTag` (the release's version by default), or
+   * no image with `checksImagePushed: false` (release.yml pushed none).
    */
   checks?: boolean;
   checksImageTag?: string;
+  checksImagePushed?: boolean;
   /**
    * Also declare these D1 databases, each bound by the app and the runner: as stage 87 step 2
    * added the preview copy's (`{ binding: "DRAFT_DB", name: "demo-draft" }`) to releases already
@@ -468,7 +470,9 @@ export async function buildFixtureRelease(options: FixtureOptions): Promise<Fixt
         containers: [
           {
             className: "ChecksContainer",
-            image: { name: "demo-checks", tag: options.checksImageTag ?? version },
+            ...(options.checksImagePushed === false
+              ? {}
+              : { image: { name: "demo-checks", tag: options.checksImageTag ?? version } }),
             instanceType: "standard-1",
             maxInstances: 20,
           },

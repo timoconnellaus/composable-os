@@ -1067,10 +1067,6 @@
       "containers": [
         {
           "className": "ChecksContainer",
-          "image": {
-            "name": "crm-checks",
-            "tag": "1.0.0"
-          },
           "instanceType": "standard-1",
           "maxInstances": 20
         }
@@ -1104,7 +1100,7 @@
       "queueConsumers": [],
       "role": "fleet",
       "secrets": [],
-      "sha256": "21a95b355d55800aa4fe91cff6f081adcb080c23d9f92df45b50014520e1e5c7"
+      "sha256": "5a5a9eaa5311460b209a7d2cc7f1769cf66dfbc6cab7ecd7b4f95114af91302b"
     },
     {
       "bindings": [

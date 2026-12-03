@@ -4,12 +4,14 @@
 // Cloudflare, then deleted. Run by hand only, from GitHub Actions.
 //
 //   node scripts/fleet-staging-check.mjs prepare  --run <id>            no secret: the throwaway
-//        product's files, and two releases built for it (0.1.0, then 0.1.1 with one more migration)
+//        product's files, and two releases built for it (0.1.0, then 0.1.1 with one more migration;
+//        0.1.1 names its checks image when CHECKS_IMAGE_PUSHED is true, 0.1.0 never does)
 //   node scripts/fleet-staging-check.mjs check    --run <id> [--location oc] [--zone z]
 //        [--client-zone z2] [--sending-domain d]                        steps 0 to 8, each timed
 //   node scripts/fleet-staging-check.mjs push-checks-image --run <id>   the throwaway product's
-//        checks image (cosstg-<run id>-checks, both versions) pushed to the account's registry,
-//        where its fleet's cos-checks pulls it (stage 87 step 4)
+//        checks image (cosstg-<run id>-checks:0.1.1) pushed to the account's registry, where its
+//        fleet's cos-checks pulls it after the upgrade (stage 87 step 4): the install runs without
+//        the sandbox, as a fleet does before its image is pushed, and the upgrade adds it
 //   node scripts/fleet-staging-check.mjs teardown --run <id>            step 9: delete it all
 //   node scripts/fleet-staging-check.mjs remove   --target <run id | cosstg-<run id>>
 //        [--zone z] [--client-zone z2]
@@ -396,13 +398,13 @@ export function checksImageOf(prefix) {
 }
 
 /**
- * Deletes the run's checks images from the account's registry (`wrangler containers images
- * delete`), both versions. The registry is not in the inventory (its listing needs the registry's
+ * Deletes the run's checks image from the account's registry (`wrangler containers images
+ * delete`), the upgrade's version, the one pushed. The registry is not in the inventory (its listing needs the registry's
  * own credentials), so an image left behind is said in the log and does not fail the teardown: it
  * holds no data and runs nothing.
  */
 function deleteChecksImages(prefix, log) {
-  for (const version of [VERSIONS.from, VERSIONS.to]) {
+  for (const version of [VERSIONS.to]) {
     const image = `${checksImageOf(prefix)}:${version}`;
     const gone = spawnSync(
       "pnpm",
@@ -2550,6 +2552,8 @@ async function prepare(opts) {
         join(dir, "product.ts"),
         "--out",
         out,
+        // Only the upgrade's release names the checks image, and only once it was pushed.
+        ...(i > 0 && process.env.CHECKS_IMAGE_PUSHED === "true" ? ["--images-pushed"] : []),
       ]);
     } finally {
       if (i > 0) {
@@ -2708,8 +2712,6 @@ async function main(argv) {
         "scripts/release/push-checks-image.ts",
         "--name",
         checksImageOf(prefix),
-        "--version",
-        VERSIONS.from,
         "--version",
         VERSIONS.to,
       ],

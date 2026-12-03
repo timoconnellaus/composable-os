@@ -4,8 +4,9 @@
 #   attest     GitHub build provenance for the bundle and the manifest
 #   draft      a draft GitHub Release with the assets, SHA256SUMS and the changelog
 #   smoke      install-test.yml against the built bundle (skips cleanly without the test account)
-#   checks     the checks sandbox's image built, tested with no network, and pushed to the fleet's
-#              account's registry (stage 87 step 4; skips the push cleanly until set up)
+#   checks     first: the checks sandbox's image built, tested with no network, and pushed to the
+#              fleet's account's registry (stage 87 step 4; skips the push cleanly until set up).
+#              build then writes into the manifest whether it was pushed (--images-pushed)
 #   publish    the draft goes public; stable releases become "latest", betas are pre-releases
 #   npm        the npm packages a client repo installs (stage 24, ADR 0423), built from this commit
 #              in `build` and checked there with `npm publish --dry-run`; published only when
@@ -33,6 +34,8 @@ permissions:
 jobs:
   build:
     name: Build, attest and draft
+    # The manifest says whether the checks image was pushed, so it is built after the push.
+    needs: checks-image-push
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -69,14 +72,19 @@ jobs:
       # Every product in hosts/index.ts, each its own bundle and manifest
       # (composable-os-<product>-<version>.*), one SHA256SUMS listing them all: the CRM, and the
       # hosted product a host of many clients is installed as (stage 66).
+      # Only when checks-image-push pushed this version's image does the manifest name it; else a
+      # fleet upgraded to it runs without the checks sandbox, and says so (ADR 1092).
       - name: Build the release
-        run: node scripts/release/build-release.ts --version "${{ steps.version.outputs.version }}" --hosts all --out release-out
+        env:
+          IMAGES: ${{ needs.checks-image-push.outputs.pushed == 'true' && '--images-pushed' || '' }}
+        run: node scripts/release/build-release.ts --version "${{ steps.version.outputs.version }}" --hosts all --out release-out $IMAGES
 
       - name: Reproducibility (a second, uncached build must hash identically)
         env:
           TURBO_FORCE: "true"
+          IMAGES: ${{ needs.checks-image-push.outputs.pushed == 'true' && '--images-pushed' || '' }}
         run: |
-          node scripts/release/build-release.ts --version "${{ steps.version.outputs.version }}" --hosts all --out release-check
+          node scripts/release/build-release.ts --version "${{ steps.version.outputs.version }}" --hosts all --out release-check $IMAGES
           diff release-out/SHA256SUMS release-check/SHA256SUMS
           echo "Reproducible:"; cat release-out/SHA256SUMS
 
@@ -158,13 +166,16 @@ jobs:
   # fleet's, which holds that fleet's keys. Its token needs only Containers Edit on that account.
   # Until the environment's secret CHECKS_IMAGE_ENVIRONMENT is `checks-image` nothing is pushed
   # and the job passes with a notice (repository secrets, or an environment GitHub makes on the
-  # fly, are never used); a fleet then upgraded to this version cannot make its container
-  # application (docs/deploying.md, "The checks sandbox on a fleet").
+  # fly, are never used). Its output `pushed` is true only after the push succeeded; build writes
+  # it into the manifest, and a fleet upgraded to a version without it runs without the checks
+  # sandbox (docs/deploying.md, "The checks sandbox on a fleet").
   checks-image-push:
     name: Push the checks sandbox image
-    needs: [build, checks-image]
+    needs: checks-image
     runs-on: ubuntu-latest
     environment: checks-image
+    outputs:
+      pushed: ${{ steps.push.outputs.pushed }}
     steps:
       - name: Configured?
         id: configured
@@ -189,11 +200,14 @@ jobs:
       - if: steps.configured.outputs.push == 'true'
         run: pnpm install --frozen-lockfile --filter "@composable-os/release-scripts..." --filter "@composable-os/checks"
       - name: Build for linux/amd64 and push
+        id: push
         if: steps.configured.outputs.push == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CHECKS_IMAGE_CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CHECKS_IMAGE_CLOUDFLARE_ACCOUNT_ID }}
-        run: node scripts/release/push-checks-image.ts --version "${{ needs.build.outputs.version }}"
+        run: |
+          node scripts/release/push-checks-image.ts --version "${GITHUB_REF_NAME#v}"
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
 
   smoke:
     name: Smoke install (real Cloudflare account)
@@ -206,8 +220,8 @@ jobs:
 
   publish:
     name: Publish
-    needs: [build, smoke, checks-image-push]
-    if: ${{ always() && needs.build.result == 'success' && needs.checks-image-push.result == 'success' && (needs.smoke.result == 'success' || needs.smoke.result == 'skipped') }}
+    needs: [build, smoke]
+    if: ${{ always() && needs.build.result == 'success' && (needs.smoke.result == 'success' || needs.smoke.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write

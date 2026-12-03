@@ -34,5 +34,6 @@ on a developer's machine has the machine's network; only the container has none.
 `pnpm build` writes the server's bundles to `bundle/` (what the image runs) and the Worker to
 `dist/` (`wrangler deploy --dry-run`, without the image). cos-checks is a fleet Worker: the release
 pushes the image to the fleet account's registry (`scripts/release/push-checks-image.ts`) and the
-deploy engine makes its container application (ADR 1092, "The release, and a fleet";
+deploy engine makes its container application. Without the image or a token that may use
+Containers, a fleet runs without the sandbox and says so (ADR 1092, "The release, and a fleet";
 docs/deploying.md, "The checks sandbox on a fleet").

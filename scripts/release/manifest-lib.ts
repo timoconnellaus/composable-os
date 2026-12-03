@@ -340,6 +340,8 @@ interface Context {
   /** The product the release is of: every Worker and resource is named from it. */
   product: HostDefinition;
   version: string;
+  /** Whether the release's container images were pushed (`ReleaseSources.imagesPushed`). */
+  imagesPushed: boolean;
   resources: Map<string, ResourceEntry>;
 }
 
@@ -639,7 +641,7 @@ export async function buildWorkerEntry(build: WorkerBuild, ctx: Context): Promis
     bindings.push({ type: "secret_text", name: secret.name, text: `$SECRET(${secret.name})` });
   }
 
-  const containers = containerEntries(config, name, ctx.version);
+  const containers = containerEntries(config, name, ctx.version, ctx.imagesPushed);
   const entry: Omit<WorkerEntry, "sha256"> = {
     name,
     package: pkg.dir,
@@ -669,14 +671,17 @@ export async function buildWorkerEntry(build: WorkerBuild, ctx: Context): Promis
 
 /**
  * A Worker's containers, as a release ships them: the class, the instance type and cap from
- * wrangler.jsonc, and the image named for the product's Worker (`composable-checks`) and tagged
- * with the version, as release.yml pushes it (apps/checks/scripts/push-image.mjs). wrangler.jsonc's
- * own `image` (a Dockerfile) is for a developer's `wrangler deploy` only.
+ * wrangler.jsonc, and, when release.yml pushed it (`imagesPushed`), the image named for the
+ * product's Worker (`composable-checks`) and tagged with the version
+ * (scripts/release/push-checks-image.ts). Without it the manifest names no image, and the engine
+ * makes no container application. wrangler.jsonc's own `image` (a Dockerfile) is for a
+ * developer's `wrangler deploy` only.
  */
 export function containerEntries(
   config: WranglerConfig,
   workerName: string,
   version: string,
+  imagesPushed: boolean,
 ): ManifestContainer[] {
   const list = (config.containers ?? []) as {
     class_name?: string;
@@ -687,7 +692,9 @@ export function containerEntries(
     if (!c.class_name) throw new Error(`${workerName}: containers[${i}] has no class_name`);
     return {
       className: c.class_name,
-      image: { name: imageName(workerName, list.length, i), tag: version },
+      ...(imagesPushed
+        ? { image: { name: imageName(workerName, list.length, i), tag: version } }
+        : {}),
       instanceType: c.instance_type ?? "standard-1",
       maxInstances: c.max_instances ?? 1,
     };
@@ -707,6 +714,11 @@ export interface ReleaseSources {
   commit: string;
   repository: string;
   wranglerVersion: string;
+  /**
+   * Whether release.yml pushed the release's container images (the checks sandbox's) to the
+   * fleet's registry before building it. Only then does the manifest name them.
+   */
+  imagesPushed?: boolean;
 }
 
 /** Core migrations, in order, with their SQL. */
@@ -751,6 +763,7 @@ export async function generateManifest(
   const ctx: Context = {
     product: sources.product,
     version: sources.version,
+    imagesPushed: sources.imagesPushed ?? false,
     resources: new Map(),
   };
   const workers: WorkerEntry[] = [];

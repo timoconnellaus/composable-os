@@ -1619,22 +1619,32 @@ makes its container application `composable-checks-checkscontainer` (staging:
 rolls the new image out to every container at once. A single-client install has no sandbox: Build
 says the tests did not run.
 
+Until the image is pushed and the token may use Containers, a fleet runs without it rather than
+failing: `composable-checks` is deployed with no container, the runner is not bound to it (Build
+says the tests did not run), and the install or upgrade logs one line saying which is missing,
+`this release has no container image` or `the token may not use Containers (HTTP 403)`. Set that
+up (below), then upgrade to a release made after it: the upgrade adds the application and the
+binding.
+
 - **The image** is the release's, in the fleet account's own registry:
   `registry.cloudflare.com/<account id>/composable-checks:<version>`. `release.yml` builds it from
   the tag's tracked files, tests it with no network, and pushes it (job "Push the checks sandbox
-  image", `scripts/release/push-checks-image.ts`). Until the push is set up, a fleet upgraded to
-  that version stops at the container application, before its runner switches.
+  image", `scripts/release/push-checks-image.ts`) before it builds the release, whose manifest
+  names the image only when it was pushed. A release made before the push was set up names none.
 - **Setting up the push, once** (the owner, in the repository's settings): an environment named
   `checks-image` with three secrets. `CHECKS_IMAGE_CLOUDFLARE_API_TOKEN` is an account API token on
   the fleet's account with **Containers: Edit** and nothing else. `CHECKS_IMAGE_CLOUDFLARE_ACCOUNT_ID`
   is that account's id. `CHECKS_IMAGE_ENVIRONMENT` is the word `checks-image`, as the staging check's
-  marker is. A release before that is published as before, with a notice that nothing was pushed.
-  To push a release that went out without it:
-  `CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… node scripts/release/push-checks-image.ts --version <version>`
-  from a checkout of its tag, with Docker running.
+  marker is. A release before that is published as before, with a notice that nothing was pushed,
+  and names no image, so pushing its image later does not give it the sandbox: the next release
+  does. (`node scripts/release/push-checks-image.ts --version <version>`, with
+  `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, from a checkout of its tag with Docker
+  running, pushes one by hand.)
 - **The fleet's own token** (`FLEET_CLOUDFLARE_API_TOKEN`, used by `cos fleet install|upgrade` and
   the staging check) also needs **Containers: Edit**: the engine makes and rolls out the container
-  application with it, and the staging check pushes and deletes its throwaway image.
+  application with it, and the staging check pushes and deletes its throwaway image. Without it
+  the fleet runs without the sandbox, as above, and the staging check's push fails without
+  failing the check.
 - **A check's time from a cold container.** Each run's times are in the runner's log, one line:
   `checks sandbox: 1 extension(s), cold container ready in 8421 ms, checks 5230 ms, total 14012 ms`
   (`cold` when the container was started for it, `warm` when it was running). The container sleeps

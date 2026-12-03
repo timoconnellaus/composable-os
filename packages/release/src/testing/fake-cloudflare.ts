@@ -118,6 +118,11 @@ export class FakeCloudflare {
       rollouts: { image: string }[];
     }
   >();
+  /**
+   * The Containers API refused with HTTP 403, as for a token without Containers: Edit: every
+   * request (`"all"`), or only making an application (`"create"`, a token that may read).
+   */
+  containersRefused: "all" | "create" | undefined = undefined;
   /** Workflows registered by script uploads (a workflow binding without script_name). */
   readonly workflows = new Map<string, { className: string; script: string }>();
   readonly scripts = new Map<string, FakeScript>();
@@ -1021,6 +1026,13 @@ export class FakeCloudflare {
       return ok(namespaces, { page: 1, total_pages: 1 });
     }
     // Container applications (the Containers API, as wrangler's deploy calls it).
+    if (
+      path.startsWith(`${a}/containers/`) &&
+      (this.containersRefused === "all" ||
+        (this.containersRefused === "create" && method !== "GET"))
+    ) {
+      return fail(403, 10000, "Authentication error");
+    }
     if (path === `${a}/containers/applications` && method === "GET") {
       const name = url.searchParams.get("name");
       const all = [...this.containerApplications.values()].filter((x) => !name || x.name === name);
