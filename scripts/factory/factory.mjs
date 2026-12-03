@@ -619,7 +619,7 @@ const commands = {
     // A commit defaults to the caller's HEAD, so no session needs `$(git rev-parse HEAD)`, which
     // would keep the call in the sandbox.
     if (["built", "verify-pass", "fixed"].includes(type) && !f.sha && caller)
-      f.sha = sh("git", ["rev-parse", "HEAD"]).trim();
+      f.sha = sh("git", ["rev-parse", "HEAD"], { cwd: process.cwd() }).trim();
     if (type === "verify-pass") {
       const ran = item.scenarioRun;
       if (!ran || ran.sha !== f.sha || !ran.passed)
