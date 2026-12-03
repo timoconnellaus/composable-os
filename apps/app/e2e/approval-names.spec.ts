@@ -33,6 +33,8 @@ test("Today's approval card names the variant and the items, never their ids", a
   const tee = unique("Club tee ");
   const hoodie = unique("Club hoodie ");
   const variantName = `${tee}, M`;
+  // Unique per run, so the card is this run's even when an earlier run's still waits.
+  const reason = `${variantName} is sold as part of the hoodie range now`;
   let variantId = "";
   let hoodieId = "";
 
@@ -58,14 +60,15 @@ test("Today's approval card names the variant and the items, never their ids", a
     const queued = await call(app.client, "call_operation", {
       name: "record.update",
       input: { object: "shop.variant", id: variantId, values: { item: to.id } },
-      reason: "The M tee is sold as part of the hoodie range now",
+      reason,
     });
     expect(queued.status).toBe("pending_approval");
+    // The variant's own page: the name the card must use for it.
+    await open(page, `/x/shop.variant/${variantId}`);
+    await expect(page.getByRole("heading", { name: variantName })).toBeVisible({ timeout: 30_000 });
   });
 
-  const card = page
-    .getByTestId("change-set")
-    .filter({ hasText: "The M tee is sold as part of the hoodie range now" });
+  const card = page.getByTestId("change-set").filter({ hasText: reason });
 
   await scene(page, "Today's card names the variant and both items in words", async () => {
     await open(page, "/");
