@@ -9,7 +9,9 @@ and send `fixed`. Otherwise:
 
 1. **Find the failure:** `gh pr checks <N>`, then `gh run view <run> --log-failed`.
 2. **Decide what it is:**
-   - **A real failure:** fix the code. The guard stops you editing tests, e2e specs or scenarios.
+   - **A real failure:** fix the code. Re-run a failing e2e test, the pictures or the docs with
+     `factory browser e2e <spec>`, `factory browser shoot` or `factory browser docs` (Chromium
+     can't start in your sandbox). The guard stops you editing tests, e2e specs or scenarios.
      If a test is wrong, send `factory event <id> blocked --summary "<one plain sentence for the
      owner>" --detail "<which test, and why>"`: the item goes to the owner. If the factory
      itself stops you (a tool, the sandbox, not the item), add `--factory`.
