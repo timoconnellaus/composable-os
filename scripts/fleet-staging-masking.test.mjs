@@ -59,7 +59,11 @@ test("1. a multi-line secret is masked line by line, and stdout holds only ::add
   const lines = stdout.split("\n");
   assert.equal(lines.pop(), "", "stdout ends with a line break");
   for (const line of lines)
-    assert.match(line, /^::add-mask::\S/, `only mask commands on stdout, not ${JSON.stringify(line)}`);
+    assert.match(
+      line,
+      /^::add-mask::\S/,
+      `only mask commands on stdout, not ${JSON.stringify(line)}`,
+    );
   assert.deepEqual(lines, [
     "::add-mask::-----BEGIN PRIVATE KEY-----",
     "::add-mask::MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcwggSjAgEAAoIBAQC7",
