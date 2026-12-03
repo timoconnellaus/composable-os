@@ -240,6 +240,10 @@ retros are still kim interviews. The engine (this script) stays the single sourc
   from `scripts/factory/kim.mjs`): the stations, the line, the measures, every item with its
   history, every unfinished stage with its steps (built, building, pulled forward or not built)
   in the working order, and the gates. A push that fails never stops the line; it is logged.
+- **Each item's time and tokens** go with it: when it started (its first event), when it reached
+  done or dropped, and the tokens its sessions used (`tokens.mjs`: the transcripts of every
+  session run in its workspace, each counted once; input, cache writes and output, not cache
+  reads, which re-read the same context every turn).
 - **Gates** are the factory's own: a walkthrough gate (the recording in parts, at desktop and
   phone width, with its scenes and their checks) and a mockup gate (the designer's options in
   rounds, with the critic's scores and pick, `roles/designer.md`), and a decision gate for any

@@ -5,6 +5,7 @@
 // (scenarios, private briefs) goes in it.
 
 import { order, role, STATIONS } from "./machine.mjs";
+import { workspaceTokens } from "./tokens.mjs";
 
 export const LABELS = {
   queued: "Queued",
@@ -21,6 +22,15 @@ export const LABELS = {
   dropped: "Dropped",
 };
 const TERMINAL = new Set(["done", "dropped"]);
+
+// An item's tokens, or null when they can't be read (no transcripts, or a test's made-up path).
+function tokens(worktree) {
+  try {
+    return workspaceTokens(worktree);
+  } catch {
+    return null;
+  }
+}
 
 // Each machine event as a line of history: its title, who did it, and whether it went wrong.
 const EVENTS = {
@@ -189,6 +199,10 @@ function toItem(item, { gates, repo, pulls }) {
     station: item.station,
     activity: activity(item),
     updatedAt: item.history?.at(-1)?.at ?? new Date(0).toISOString(),
+    // How long it has run and what its sessions used, for its card.
+    startedAt: item.history?.[0]?.at ?? null,
+    finishedAt: TERMINAL.has(item.station) ? (item.history?.at(-1)?.at ?? null) : null,
+    tokens: tokens(item.worktree),
     waiting: item.waiting
       ? {
           reason: cut(cap(item.waiting.reason), 1000),
