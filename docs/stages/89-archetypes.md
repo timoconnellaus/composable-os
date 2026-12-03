@@ -311,7 +311,7 @@ parallel).
   `defineArchetype`; Deals and Jobs adopt it, their snapshot diff the mark and the four agreed
   words; Jobs keeps its seeds until stage 91; no migration, no ADR
 
-- **Step 3** — built — PR #TBD — `archetypes.held` (holder, of, from, until and a status whose
+- **Step 3** — built — PR #683 — `archetypes.held` (holder, of, from, until and a status whose
   own state is active; the "Who holds it" record tab offered on what is held) and `adopt`'s field
   additions (an object gives an archetype's field only what it left out: label, description,
   readOnly); Memberships' membership and pass and Courses' enrolment adopt it, their snapshot diff
