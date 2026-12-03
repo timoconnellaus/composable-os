@@ -82,6 +82,9 @@ function packsListHash(env: ShippedListEnv): Promise<string> {
     env.COS_PACKS ?? "*",
     env.COS_RETIRED_PACKS ?? "",
     env.COS_ORG_EXTENSIONS ?? "",
+    // The client's parts (stage 91 Part E): its product's and its additions'.
+    env.COS_ADDITIONS ?? "",
+    currentProduct()?.id ?? "",
   ]);
   const held = listHashes.get(key);
   if (held?.settings === settings) return held.hash;
@@ -97,6 +100,7 @@ function packsListHash(env: ShippedListEnv): Promise<string> {
         ...(s.retired ? ["retired"] : []),
         // The product's switchable parts of it (stage 78 step 5), likewise only when it has some.
         ...(s.features?.length ? [["features", ...s.features]] : []),
+        ...(s.retiredFeatures?.length ? [["retiredFeatures", ...s.retiredFeatures]] : []),
       ]),
     );
     return sha256Hex(JSON.stringify({ client: clientStampOf(env), entries }));

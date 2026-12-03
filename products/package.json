@@ -6,7 +6,8 @@
   "type": "module",
   "description": "Products (stage 81, ADR 1002): what one kind of business runs, in code: its packs, its menu (stage 79, ADR 1000) and its words, and the check that holds each to every pack the release carries.",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

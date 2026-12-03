@@ -23,7 +23,7 @@ const CLASS = {
   endsAt: inHours(31),
   timezone: "Australia/Sydney",
   room: "room_1",
-  coach: "coach_1",
+  staffMember: "coach_1",
   state: "scheduled",
   places: 12,
 };
@@ -321,7 +321,7 @@ describe("a change or a cancellation by the gym", () => {
     const h = host(records);
     const run = await h.runAutomation("classChanged", {
       record: { object: "bookings.class", id: "cls_1" },
-      change: { action: "updated", diff: { coach: { before: "coach_1", after: "coach_2" } } },
+      change: { action: "updated", diff: { staffMember: { before: "coach_1", after: "coach_2" } } },
     });
     expect(run.undeclared).toEqual([]);
     expect(h.routineSends).toEqual([]);

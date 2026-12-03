@@ -117,7 +117,7 @@ function UsersPage() {
 
 /**
  * The listed role a stored pack role is (ADR 0990): by its key, whichever pack's spelling the
- * account holds (`programs.coach` is the one Coach, listed as `bookings.coach` while Bookings is
+ * account holds (`programs.staffmember` is the one Coach, listed as `bookings.staffmember` while Bookings is
  * installed).
  */
 function listedPackRole<T extends { name: string }>(

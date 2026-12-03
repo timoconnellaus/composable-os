@@ -22,7 +22,7 @@ const CLASS = {
   endsAt: "2026-12-01T20:00:00.000Z",
   timezone: "Australia/Sydney",
   room: "room_1",
-  coach: "coach_1",
+  staffMember: "coach_1",
   notes: "Bring a towel",
   state: "scheduled",
   places: 12,
@@ -39,7 +39,7 @@ function host(operations: Record<string, (input: Record<string, unknown>) => unk
   return createTestHost(bookings, {
     records: {
       "bookings.class": [CLASS],
-      "bookings.coach": [{ id: "coach_1", name: "Robin", photo: null }],
+      "bookings.staffmember": [{ id: "coach_1", name: "Robin", photo: null }],
       "bookings.room": [{ id: "room_1", name: "Main room" }],
       "bookings.classtype": [{ id: "ct_1", name: "Strength", staffOnly: true }],
       "bookings.booking": [
@@ -51,7 +51,7 @@ function host(operations: Record<string, (input: Record<string, unknown>) => unk
       "public.list": (input) => {
         const rows: Record<string, Record<string, unknown>[]> = {
           "bookings.class": [CLASS],
-          "bookings.coach": [{ id: "coach_1", name: "Robin", photo: null }],
+          "bookings.staffmember": [{ id: "coach_1", name: "Robin", photo: null }],
           "bookings.room": [{ id: "room_1", name: "Main room" }],
         };
         const items = (rows[String(input.object)] ?? []).map(({ id, ...values }) => ({
@@ -100,7 +100,7 @@ describe("bookings pack (test host)", () => {
     expect(Object.keys(h.manifest.objects)).toEqual([
       "classtype",
       "room",
-      "coach",
+      "staffmember",
       "series",
       "class",
       "closure",
@@ -529,7 +529,7 @@ describe("bookings pack (test host)", () => {
         endsAt: CLASS.endsAt,
         timeZone: "Australia/Sydney",
         room: { id: "room_1", name: "Main room" },
-        coach: { id: "coach_1", name: "Robin", photo: null },
+        staffMember: { id: "coach_1", name: "Robin", photo: null },
         notes: "Bring a towel",
         places: { status: "available", available: 9 },
       },
@@ -770,7 +770,7 @@ describe("bookings pack (test host)", () => {
         holderId: "pass_1",
         classId: "cls_1",
         title: "Strength",
-        coach: "Robin",
+        staffMember: "Robin",
         room: "Main room",
         classState: "scheduled",
       }),
@@ -911,7 +911,7 @@ describe("bookings pack (test host)", () => {
       expect.objectContaining({
         id: "cls_1",
         classType: { id: "ct_1", name: "Strength" },
-        coach: "Robin",
+        staffMember: "Robin",
         room: "Main room",
         booked: 3,
         available: 9,
@@ -955,14 +955,14 @@ describe("bookings pack (test host)", () => {
     const m = host().manifest;
     // The host refuses one account on two overlapping shifts (ADR 0621); no tool checks it.
     expect(m.objects.class?.staffed).toEqual({
-      who: { field: "coach", account: "user" },
+      who: { field: "staffMember", account: "user" },
       starts: "startsAt",
       ends: "endsAt",
       zone: "timezone",
       kind: "classType",
       live: ["scheduled", "done"],
       place: "room.name",
-      pattern: { link: "series", who: "coach" },
+      pattern: { link: "series", who: "staffMember" },
       // Pay (ADR 0627): the class type's set-up and pack-down minutes, and the list as evidence.
       payBefore: { field: "classType.rosterBeforeMinutes" },
       payAfter: { field: "classType.rosterAfterMinutes" },
@@ -972,7 +972,7 @@ describe("bookings pack (test host)", () => {
     const classtype = m.objects.classtype?.fields ?? {};
     expect(classtype.rosterBeforeMinutes?.personApproves).toBe(true);
     expect(classtype.rosterAfterMinutes?.personApproves).toBe(true);
-    expect(m.objects.coach?.unique).toEqual([{ fields: ["user"] }]);
+    expect(m.objects.staffmember?.unique).toEqual([{ fields: ["user"] }]);
   });
 
   it("declares a class taking its room while it is on, when the room takes one booking at a time", () => {
@@ -995,20 +995,20 @@ describe("bookings pack (test host)", () => {
 
   it("declares the coach role, the list's windows, no-shows after the class, and who cancels a class", () => {
     const m = host().manifest;
-    expect(m.roles?.coach).toMatchObject({
-      permissions: ["bookings:coach"],
+    expect(m.roles?.staffmember).toMatchObject({
+      permissions: ["bookings:staffmember"],
       read: ["bookings.class"],
       // Members by name with the basics (stage 79 step 12).
       people: "basics",
     });
     for (const tool of ["roster", "markAttended", "undoAttended", "markNoShow", "markAll"]) {
-      expect(m.tools[tool]?.permission).toBe("bookings:coach");
+      expect(m.tools[tool]?.permission).toBe("bookings:staffmember");
     }
     // The day view is the coach's and the desk's (ADR 0600); booking someone in and finding them
     // are the coach's too (stage 79 step 12).
-    expect(m.tools.day?.permission).toEqual(["bookings:coach", "bookings:desk"]);
+    expect(m.tools.day?.permission).toEqual(["bookings:staffmember", "bookings:desk"]);
     for (const tool of ["bookFor", "findPeople"]) {
-      expect(m.tools[tool]?.permission).toEqual(["bookings:desk", "bookings:coach"]);
+      expect(m.tools[tool]?.permission).toEqual(["bookings:desk", "bookings:staffmember"]);
     }
     // Not the coach's: the desk's (ADR 0600): its list (holders, desk payments), cancelling,
     // moving, giving a use back. Grantable, so a coach can be given it.
@@ -1309,7 +1309,7 @@ describe("bookings pack (test host)", () => {
       bindsStaff: true,
     });
     // Changes only (stage 79 step 12): every day is read, ticks are today's.
-    expect(m.roles?.coach?.today).toEqual({
+    expect(m.roles?.staffmember?.today).toEqual({
       "bookings.class": { at: "startsAt", until: "endsAt", zone: "timezone", only: "changes" },
       "bookings.booking": {
         at: "class.startsAt",

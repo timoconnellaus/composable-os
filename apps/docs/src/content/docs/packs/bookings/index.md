@@ -44,12 +44,12 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
   booked, waiting, held while paying, cancelled, cancelled late, attended, no-show, moved and the
   rest.
 - **Closure** (`bookings.closure`): dates on which a series makes no classes.
-- **Room** and **coach** (`bookings.room`, `bookings.coach`): where a class is and who coaches it.
+- **Room** and **coach** (`bookings.room`, `bookings.staffmember`): where a class is and who coaches it.
   A coach is a staff account with a coach profile.
-- **The coach role** (`bookings.coach`): a staff role that sees the whole timetable and every
+- **The coach role** (`bookings.staffmember`): a staff role that sees the whole timetable and every
   class's list, books someone in (someone on file or a walk-in), finds anyone by name with what they
   hold and their bookings, and ticks names on today's classes only; no cancelling, moving or money.
-  Programs and Rostering give parts of the same role (the same key, `coach`): with them installed,
+  Programs and Rostering give parts of the same role (the same key, `staffmember`): with them installed,
   a coach also sees the clients they coach and their own shifts, and an admin gives one Coach.
 - **Service** (`bookings.service`): a kind of one-to-one session: its length, a buffer before and
   after, the rooms it may use in order, the step its start times keep, and its own booking rules
@@ -156,7 +156,7 @@ classes and a service's appointments are tabs of their own (`classes`, `appointm
    or late by the clock), mark it attended or a no-show (`markAppointment`), excuse a late cancel
    or no-show (`excuseAppointment`, a person only), give it to another coach
    (`reassignAppointment`), or cancel it for the business (`cancelAppointmentByUs`, a person's
-   act); the coaches' day (`coachDay`) lists each coach's classes, appointments and duties.
+   act); the coaches' day (`staffMemberDay`) lists each coach's classes, appointments and duties.
 10. **Tell people.** The host emails confirmations, waitlist news, changes, cancellations, a
    reminder before the class with an add-to-calendar file, and drop-in refunds; staff are told of
    a class whose list was not taken.

@@ -902,7 +902,7 @@ describe("health answers are isolated", () => {
     expect(JSON.stringify(tab)).not.toContain(SECRET);
     // A coach (an account holding a pack role) reaches none of the core reads.
     const coach = await createUser("member");
-    await env.DB.prepare("UPDATE core_user SET pack_role = 'bookings.coach' WHERE id = ?")
+    await env.DB.prepare("UPDATE core_user SET pack_role = 'bookings.staffmember' WHERE id = ?")
       .bind(coach.id)
       .run();
     for (const [name, input] of [

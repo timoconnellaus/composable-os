@@ -116,6 +116,71 @@ describe("reconciler: objects", () => {
       .first<{ object_type: string }>();
     expect(search?.object_type).toBe(`${id}.initiative`);
   });
+
+  it("renames an object and the relation naming it in one change (stage 78 step 3)", async () => {
+    // Bookings' coach became its staff member: the object, and the field on a class naming it.
+    const id = extId("staff");
+    const person = {
+      label: "Coach",
+      plural: "Coaches",
+      titleField: "name",
+      fields: { name: { type: "text" as const, label: "Name", required: true } },
+    };
+    const klass = (field: Record<string, unknown>) => ({
+      label: "Class",
+      plural: "Classes",
+      titleField: "title",
+      fields: { title: { type: "text" as const, label: "Title", required: true }, ...field },
+    });
+    await reconcile(
+      manifest(id, {
+        objects: {
+          coach: person,
+          class: klass({ coach: { type: "relation", label: "Coach", to: `${id}.coach` } }),
+        },
+      }),
+    );
+    const coach = await invoke(
+      "record.create",
+      { object: `${id}.coach`, values: { name: unique("Robin") } },
+      context(admin),
+    );
+    const k = await invoke(
+      "record.create",
+      { object: `${id}.class`, values: { title: "Strength", coach: coach.id } },
+      context(admin),
+    );
+    const p = await reconcile(
+      manifest(id, {
+        objects: {
+          staffmember: { ...person, renamedFrom: "coach" },
+          class: klass({
+            staffMember: {
+              type: "relation",
+              label: "Coach",
+              to: `${id}.staffmember`,
+              renamedFrom: "coach",
+            },
+          }),
+        },
+      }),
+    );
+    expect(p.issues ?? []).toEqual([]);
+    expect(p.changes).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: "rename_object", object: `${id}.staffmember` }),
+        expect.objectContaining({ kind: "rename_field", field: "staffMember" }),
+      ]),
+    );
+    const got = await invoke("record.get", { object: `${id}.class`, id: k.id }, context(admin));
+    expect(got.values.staffMember).toBe(coach.id);
+    const profile = await invoke(
+      "record.get",
+      { object: `${id}.staffmember`, id: coach.id },
+      context(admin),
+    );
+    expect(profile.title).toBe(coach.title);
+  });
 });
 
 describe("reconciler: fields on core objects", () => {

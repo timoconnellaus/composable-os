@@ -21,7 +21,7 @@ describe("a role join is confirmed by the person installing (ADR 0990)", () => {
     const id = newId("user");
     const now = new Date().toISOString();
     await env.DB.prepare(
-      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role, pack_role) VALUES (?, 'Coach Kim', ?, 1, ?, ?, 'viewer', 'bookings.coach')",
+      "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role, pack_role) VALUES (?, 'Coach Kim', ?, 1, ?, ?, 'viewer', 'bookings.staffmember')",
     )
       .bind(id, `${id}@example.com`, now, now)
       .run();
@@ -32,7 +32,7 @@ describe("a role join is confirmed by the person installing (ADR 0990)", () => {
     expect(refused.message).toMatch(/adds its part to the Coach role, which 1 account holds/);
     expect(refused.details).toMatchObject({
       rule: "role_join",
-      joins: [{ key: "coach", label: "Coach", holders: 1 }],
+      joins: [{ key: "staffmember", label: "Coach", holders: 1 }],
     });
     const installed = await env.DB.prepare(
       "SELECT id FROM core_extensions WHERE id = 'programs'",
@@ -40,10 +40,10 @@ describe("a role join is confirmed by the person installing (ADR 0990)", () => {
     expect(installed).toBeNull();
     const done = await run<{ roleJoins: unknown[] }>(
       "extension.install",
-      { id: "programs", shipped: true, joins: ["coach"] },
+      { id: "programs", shipped: true, joins: ["staffmember"] },
       staff(admin),
     );
-    expect(done.roleJoins).toEqual([{ key: "coach", label: "Coach", holders: 1 }]);
+    expect(done.roleJoins).toEqual([{ key: "staffmember", label: "Coach", holders: 1 }]);
     // Installed again (an upgrade of a pack already giving its part): nothing to confirm.
     await run("extension.install", { id: "programs", shipped: true }, staff(admin));
   });

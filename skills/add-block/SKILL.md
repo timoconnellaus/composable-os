@@ -104,7 +104,7 @@ buttons, fields, lists, sheets, or a pack's screens. Blocks ship inside the plat
    Rostering's blocks (`rostering-*`) take `rostering`: `createRosteringHooks({ useQuery,
    useMutation }, api)` from `@composable-os/pack-rostering/client`. They are staff screens: in
    the app, `api` is a role client, `rostering.team`'s for someone rostered with no other access,
-   or a coach's generated with the grant (`mobile.roles: [{ role: "bookings.coach", grants:
+   or a coach's generated with the grant (`mobile.roles: [{ role: "bookings.staffmember", grants:
    ["rostering:roster"] }]` in `product.ts`, then `cos client generate`); on the web they need a
    staff client, which a client web app does not have (its binding never serves staff). Each asks
    the host who is reading first and shows the rosterers' and pay screens only to who may see

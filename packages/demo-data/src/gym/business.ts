@@ -697,7 +697,7 @@ export function appointmentSteps(o: DemoOptions, r: Random, list: Member[]): Dem
         },
       },
     ]),
-    ...imports("bookings.coach", [
+    ...imports("bookings.staffmember", [
       { key: "coach:me", values: { name: "You (private coaching)", user: me, active: true } },
     ]),
   ];
@@ -716,7 +716,7 @@ export function appointmentSteps(o: DemoOptions, r: Random, list: Member[]): Dem
         serviceId: ref("service:pt"),
         startsAt,
         personId: ref(m.key),
-        coachId: ref("coach:me"),
+        staffMemberId: ref("coach:me"),
         paidAtDesk: true,
       },
       ...(day < 0 ? { at: localInstant(addDays(o.anchor, day - 3), "12:00", o.timeZone) } : {}),

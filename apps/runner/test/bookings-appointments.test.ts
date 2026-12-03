@@ -85,7 +85,10 @@ const iso = (instant: number) => new Date(instant).toISOString();
 /** A coach with a staff account, qualified for `services`, open around the clock for 40 days. */
 async function newCoach(services: string[]) {
   const user = await createMember();
-  const coach = await create("bookings.coach", { name: unique("Coach "), user: user.id });
+  const staffMember = await create("bookings.staffmember", {
+    name: unique("Coach "),
+    user: user.id,
+  });
   const now = new Date().toISOString();
   for (const service of services) {
     await env.DB.prepare(
@@ -99,7 +102,7 @@ async function newCoach(services: string[]) {
   )
     .bind(unique("hrs_"), user.id, iso(Date.now() - DAY), iso(Date.now() + 40 * DAY), admin.id, now)
     .run();
-  return { user, coach };
+  return { user, staffMember };
 }
 
 async function newService(values: Record<string, unknown> = {}) {
@@ -115,7 +118,7 @@ interface Answer {
   result: string;
   reason?: string;
   appointmentId?: string;
-  coachId?: string | null;
+  staffMemberId?: string | null;
   roomId?: string | null;
   holderId?: string | null;
   paidAtDesk?: boolean;
@@ -176,7 +179,7 @@ describe("one claim across classes and appointments (criterion 1, 2)", () => {
     // A class the coach teaches.
     await create("bookings.class", {
       classType,
-      coach: a.coach,
+      staffMember: a.staffMember,
       startsAt: iso(t),
       endsAt: iso(t + HOUR),
       timezone: "UTC",
@@ -186,7 +189,7 @@ describe("one claim across classes and appointments (criterion 1, 2)", () => {
       serviceId: service,
       startsAt: iso(t),
       personId: person,
-      coachId: a.coach,
+      staffMemberId: a.staffMember,
       paidAtDesk: true,
     });
     expect(over).toMatchObject({ result: "refused", reason: "double_booked" });
@@ -198,14 +201,14 @@ describe("one claim across classes and appointments (criterion 1, 2)", () => {
       personId: person,
       paidAtDesk: true,
     });
-    expect(any).toMatchObject({ result: "booked", coachId: b.coach, paidAtDesk: true });
+    expect(any).toMatchObject({ result: "booked", staffMemberId: b.staffMember, paidAtDesk: true });
 
     // The buffer: 15 minutes after a 60-minute session are kept free in the coach's time.
     const first = await tool("bookAppointment", {
       serviceId: service,
       startsAt: iso(t + 2 * HOUR),
       personId: await client("buffer"),
-      coachId: a.coach,
+      staffMemberId: a.staffMember,
       paidAtDesk: true,
     });
     expect(first.result).toBe("booked");
@@ -213,14 +216,14 @@ describe("one claim across classes and appointments (criterion 1, 2)", () => {
       serviceId: service,
       startsAt: iso(t + 3 * HOUR),
       personId: await client("buffer2"),
-      coachId: a.coach,
+      staffMemberId: a.staffMember,
       paidAtDesk: true,
     });
     expect(tooSoon).toMatchObject({ result: "refused", reason: "double_booked" });
     // A class right after the session's buffer is fine; two classes back to back still are.
     await create("bookings.class", {
       classType,
-      coach: a.coach,
+      staffMember: a.staffMember,
       startsAt: iso(t + 3 * HOUR + 15 * MINUTE),
       endsAt: iso(t + 4 * HOUR + 15 * MINUTE),
       timezone: "UTC",
@@ -228,7 +231,7 @@ describe("one claim across classes and appointments (criterion 1, 2)", () => {
     });
     await create("bookings.class", {
       classType,
-      coach: a.coach,
+      staffMember: a.staffMember,
       startsAt: iso(t + 4 * HOUR + 15 * MINUTE),
       endsAt: iso(t + 5 * HOUR + 15 * MINUTE),
       timezone: "UTC",
@@ -238,12 +241,12 @@ describe("one claim across classes and appointments (criterion 1, 2)", () => {
 
   it("refuses a coach profile with no staff account (criterion 4)", async () => {
     const service = await newService();
-    const visiting = await create("bookings.coach", { name: unique("Visiting ") });
+    const visiting = await create("bookings.staffmember", { name: unique("Visiting ") });
     const answer = await tool("bookAppointment", {
       serviceId: service,
       startsAt: iso(at(4)),
       personId: await client("noaccount"),
-      coachId: visiting,
+      staffMemberId: visiting,
       paidAtDesk: true,
     });
     expect(answer).toMatchObject({ result: "refused", reason: "no_account" });
@@ -255,7 +258,7 @@ describe("rooms (criterion 3)", () => {
     const one = await create("bookings.room", { name: unique("Treatment 1 "), exclusive: true });
     const two = await create("bookings.room", { name: unique("Treatment 2 "), exclusive: true });
     const service = await newService({ rooms: [one, two] });
-    const coaches = [
+    const staffMembers = [
       await newCoach([service]),
       await newCoach([service]),
       await newCoach([service]),
@@ -266,7 +269,7 @@ describe("rooms (criterion 3)", () => {
       serviceId: service,
       startsAt: iso(t),
       personId: people[0],
-      coachId: coaches[0]?.coach,
+      staffMemberId: staffMembers[0]?.staffMember,
       paidAtDesk: true,
     });
     expect(first).toMatchObject({ result: "booked", roomId: one });
@@ -274,7 +277,7 @@ describe("rooms (criterion 3)", () => {
       serviceId: service,
       startsAt: iso(t),
       personId: people[1],
-      coachId: coaches[1]?.coach,
+      staffMemberId: staffMembers[1]?.staffMember,
       paidAtDesk: true,
     });
     expect(second).toMatchObject({ result: "booked", roomId: two });
@@ -282,7 +285,7 @@ describe("rooms (criterion 3)", () => {
       serviceId: service,
       startsAt: iso(t),
       personId: people[2],
-      coachId: coaches[2]?.coach,
+      staffMemberId: staffMembers[2]?.staffMember,
       paidAtDesk: true,
     });
     expect(third).toMatchObject({ result: "refused", reason: "room_taken" });
@@ -313,7 +316,7 @@ describe("paying (criterion 8, 9)", () => {
   it("a session pass pays for its service; a class pass never does; a session pass never pays a class", async () => {
     const service = await newService();
     const other = await newService();
-    const { coach } = await newCoach([service, other]);
+    const { staffMember } = await newCoach([service, other]);
     const person = await client("pays");
     const sessions = await passFor(person, { covers: ["sessions"], services: [service] });
     expect(await left(sessions)).toBe(10);
@@ -321,7 +324,7 @@ describe("paying (criterion 8, 9)", () => {
       serviceId: service,
       startsAt: iso(at(6)),
       personId: person,
-      coachId: coach,
+      staffMemberId: staffMember,
     });
     expect(booked).toMatchObject({ result: "booked", holderId: sessions, paidAtDesk: false });
     expect(await left(sessions)).toBe(9);
@@ -330,7 +333,7 @@ describe("paying (criterion 8, 9)", () => {
       serviceId: other,
       startsAt: iso(at(6, 3)),
       personId: person,
-      coachId: coach,
+      staffMemberId: staffMember,
     });
     expect(notCovered).toMatchObject({ result: "refused", reason: "no_use" });
 
@@ -341,7 +344,7 @@ describe("paying (criterion 8, 9)", () => {
       serviceId: service,
       startsAt: iso(at(6, 6)),
       personId: classOnly,
-      coachId: coach,
+      staffMemberId: staffMember,
     });
     expect(refused).toMatchObject({ result: "refused", reason: "no_use" });
 
@@ -366,7 +369,7 @@ describe("paying (criterion 8, 9)", () => {
       serviceId: service,
       startsAt: iso(at(6, 12)),
       personId: person,
-      coachId: coach,
+      staffMemberId: staffMember,
       paidAtDesk: true,
     });
     expect(desk).toMatchObject({ result: "booked", holderId: null, paidAtDesk: true });
@@ -375,7 +378,7 @@ describe("paying (criterion 8, 9)", () => {
 
   it("in time gives the session back; late keeps it with no fee; a person excuses it", async () => {
     const service = await newService();
-    const { coach } = await newCoach([service]);
+    const { staffMember } = await newCoach([service]);
     const person = await client("late");
     const pass = await passFor(person, { covers: ["sessions"] });
     // Three days ahead: in time.
@@ -383,7 +386,7 @@ describe("paying (criterion 8, 9)", () => {
       serviceId: service,
       startsAt: iso(at(3, 2)),
       personId: person,
-      coachId: coach,
+      staffMemberId: staffMember,
     });
     expect(await left(pass)).toBe(9);
     expect(await tool("cancelAppointment", { appointmentId: early.appointmentId })).toMatchObject({
@@ -400,7 +403,7 @@ describe("paying (criterion 8, 9)", () => {
       serviceId: service,
       startsAt: iso(at(0, 3)),
       personId: person,
-      coachId: coach,
+      staffMemberId: staffMember,
     });
     expect(soon.result).toBe("booked");
     expect(await left(pass)).toBe(9);
@@ -430,7 +433,7 @@ describe("paying (criterion 8, 9)", () => {
       serviceId: service,
       startsAt: iso(at(0, 5)),
       personId: person,
-      coachId: coach,
+      staffMemberId: staffMember,
     });
     await tool("cancelAppointment", { appointmentId: late2.appointmentId, confirm: true });
     expect(
@@ -447,7 +450,7 @@ describe("paying (criterion 8, 9)", () => {
 
   it("a no-show keeps the session; marked, corrected and excused", async () => {
     const service = await newService();
-    const { coach } = await newCoach([service]);
+    const { staffMember } = await newCoach([service]);
     const person = await client("noshow");
     const pass = await passFor(person, { covers: ["sessions"] });
     await backdate(pass);
@@ -457,7 +460,7 @@ describe("paying (criterion 8, 9)", () => {
       serviceId: service,
       startsAt: iso(started),
       personId: person,
-      coachId: coach,
+      staffMemberId: staffMember,
     });
     expect(made.result).toBe("booked");
     expect(await left(pass)).toBe(9);
@@ -481,7 +484,7 @@ describe("paying (criterion 8, 9)", () => {
       serviceId: service,
       startsAt: iso(at(2)),
       personId: person,
-      coachId: coach,
+      staffMemberId: staffMember,
     });
     expect(
       await tool("markAppointment", { appointmentId: ahead.appointmentId, mark: "attended" }),
@@ -501,7 +504,7 @@ describe("move, reassign and the coach's day (criterion 10)", () => {
       serviceId: service,
       startsAt: iso(t),
       personId: person,
-      coachId: a.coach,
+      staffMemberId: a.staffMember,
     });
     expect(await left(pass)).toBe(9);
     // Half an hour later, overlapping its own old time: the old one is moved in the same batch.
@@ -517,24 +520,31 @@ describe("move, reassign and the coach's day (criterion 10)", () => {
     // Coach B teaches a class then: reassigning to B is refused, nothing changed.
     await create("bookings.class", {
       classType,
-      coach: b.coach,
+      staffMember: b.staffMember,
       startsAt: iso(t + HOUR),
       endsAt: iso(t + 2 * HOUR),
       timezone: "UTC",
       places: 10,
     });
     expect(
-      await tool("reassignAppointment", { appointmentId: moved.appointmentId, coachId: b.coach }),
+      await tool("reassignAppointment", {
+        appointmentId: moved.appointmentId,
+        staffMemberId: b.staffMember,
+      }),
     ).toMatchObject({ result: "refused", reason: "double_booked" });
-    expect((await get(APPT, moved.appointmentId as string)).coach).toBe(a.coach);
+    expect((await get(APPT, moved.appointmentId as string)).staffMember).toBe(a.staffMember);
 
     // A third coach who is free takes it; the session stays paid as it was.
     const c = await newCoach([]);
     const reassigned = await tool("reassignAppointment", {
       appointmentId: moved.appointmentId,
-      coachId: c.coach,
+      staffMemberId: c.staffMember,
     });
-    expect(reassigned).toMatchObject({ result: "booked", coachId: c.coach, holderId: pass });
+    expect(reassigned).toMatchObject({
+      result: "booked",
+      staffMemberId: c.staffMember,
+      holderId: pass,
+    });
     // Not qualified for the service: made, and said so.
     expect(reassigned.warnings?.map((w) => w.code)).toContain("not_qualified");
     expect(await left(pass)).toBe(9);
@@ -542,10 +552,13 @@ describe("move, reassign and the coach's day (criterion 10)", () => {
     // The coach's day: their appointment, with its service and client, beside their classes.
     const date = iso(t + HOUR).slice(0, 10);
     const day = await run<{
-      coaches: { coachId: string; items: { kind: string; client: { id: string } | null }[] }[];
-    }>("x.bookings.coachDay", { date, coachId: c.coach }, staff());
-    expect(day.coaches).toHaveLength(1);
-    expect(day.coaches[0]?.items).toEqual([
+      staffMembers: {
+        staffMemberId: string;
+        items: { kind: string; client: { id: string } | null }[];
+      }[];
+    }>("x.bookings.staffMemberDay", { date, staffMemberId: c.staffMember }, staff());
+    expect(day.staffMembers).toHaveLength(1);
+    expect(day.staffMembers[0]?.items).toEqual([
       expect.objectContaining({
         kind: "appointment",
         client: expect.objectContaining({ id: person }),
@@ -568,7 +581,7 @@ describe("a used session never comes back by a change of time (B1, ADR 0764)", (
 
   it("refuses a retime by record.update, for staff and an AI alike", async () => {
     const service = await newService();
-    const { coach } = await newCoach([service]);
+    const { staffMember } = await newCoach([service]);
     const person = await client("retime");
     const pass = await passFor(person, { covers: ["sessions"] });
     const t = at(0, 3);
@@ -576,7 +589,7 @@ describe("a used session never comes back by a change of time (B1, ADR 0764)", (
       serviceId: service,
       startsAt: iso(t),
       personId: person,
-      coachId: coach,
+      staffMemberId: staffMember,
     });
     expect(await left(pass)).toBe(9);
     const later = { startsAt: iso(at(5)), endsAt: iso(at(5, 1)) };
@@ -611,7 +624,7 @@ describe("a used session never comes back by a change of time (B1, ADR 0764)", (
 
   it("a move keeps the original's late point: moved when late, cancelling it is late", async () => {
     const service = await newService();
-    const { coach } = await newCoach([service]);
+    const { staffMember } = await newCoach([service]);
     const person = await client("movelate");
     const pass = await passFor(person, { covers: ["sessions"] });
     const t = at(0, 3);
@@ -619,7 +632,7 @@ describe("a used session never comes back by a change of time (B1, ADR 0764)", (
       serviceId: service,
       startsAt: iso(t),
       personId: person,
-      coachId: coach,
+      staffMemberId: staffMember,
     });
     const moved = await tool("moveAppointment", {
       appointmentId: late.appointmentId,
@@ -642,7 +655,7 @@ describe("a used session never comes back by a change of time (B1, ADR 0764)", (
       serviceId: service,
       startsAt: iso(at(0, 5)),
       personId: person,
-      coachId: coach,
+      staffMemberId: staffMember,
     });
     const movedAgain = await tool("moveAppointment", {
       appointmentId: again.appointmentId,
@@ -660,7 +673,7 @@ describe("a used session never comes back by a change of time (B1, ADR 0764)", (
 
   it("moved in time, it is cancelled in time until the original's late point", async () => {
     const service = await newService();
-    const { coach } = await newCoach([service]);
+    const { staffMember } = await newCoach([service]);
     const person = await client("moveearly");
     const pass = await passFor(person, { covers: ["sessions"] });
     const t = at(5);
@@ -668,7 +681,7 @@ describe("a used session never comes back by a change of time (B1, ADR 0764)", (
       serviceId: service,
       startsAt: iso(t),
       personId: person,
-      coachId: coach,
+      staffMemberId: staffMember,
     });
     const moved = await tool("moveAppointment", {
       appointmentId: early.appointmentId,
@@ -685,7 +698,7 @@ describe("a used session never comes back by a change of time (B1, ADR 0764)", (
 describe("erase, leaving and the host's attended mark (S1, S2, F4)", () => {
   it("an appointment is made for a client, and erasing the client keeps it with no client", async () => {
     const service = await newService();
-    const { coach } = await newCoach([service]);
+    const { staffMember } = await newCoach([service]);
     expect(
       await refusal(
         run(
@@ -694,7 +707,7 @@ describe("erase, leaving and the host's attended mark (S1, S2, F4)", () => {
             object: APPT,
             values: {
               service,
-              coach,
+              staffMember,
               startsAt: iso(at(10)),
               endsAt: iso(at(10, 1)),
             },
@@ -708,13 +721,13 @@ describe("erase, leaving and the host's attended mark (S1, S2, F4)", () => {
       serviceId: service,
       startsAt: iso(Date.now() - 2 * DAY),
       personId: person,
-      coachId: coach,
+      staffMemberId: staffMember,
       paidAtDesk: true,
     });
     await tool("markAppointment", { appointmentId: past.appointmentId, mark: "attended" });
     await run("person.erase", { id: person }, staff());
     const kept = await get(APPT, past.appointmentId as string);
-    expect(kept).toMatchObject({ state: "attended", coach });
+    expect(kept).toMatchObject({ state: "attended", staffMember });
     expect(kept.person ?? null).toBeNull();
   });
 
@@ -727,7 +740,7 @@ describe("erase, leaving and the host's attended mark (S1, S2, F4)", () => {
       serviceId: service,
       startsAt: iso(ends - HOUR),
       personId: await client("attended"),
-      coachId: a.coach,
+      staffMemberId: a.staffMember,
       paidAtDesk: true,
     });
     // Not yet 30 minutes after its end: still booked.
@@ -743,7 +756,7 @@ describe("erase, leaving and the host's attended mark (S1, S2, F4)", () => {
       serviceId: service,
       startsAt: iso(start),
       personId: await client("leaver"),
-      coachId: leaver.coach,
+      staffMemberId: leaver.staffMember,
       paidAtDesk: true,
     });
     const asked = await run("user.deactivate", { id: leaver.user.id }, staff()).then(
@@ -758,7 +771,7 @@ describe("erase, leaving and the host's attended mark (S1, S2, F4)", () => {
       );
     }
     const uncovered = await get(APPT, ahead.appointmentId as string);
-    expect(uncovered.coach ?? null).toBeNull();
+    expect(uncovered.staffMember ?? null).toBeNull();
     expect(uncovered.state).toBe("booked");
     await runTimedMovesDue(db, { clock: () => new Date(start + 2 * HOUR) });
     expect((await get(APPT, ahead.appointmentId as string)).state).toBe("booked");
@@ -770,7 +783,7 @@ describe("booking is not rostering (ADR 0764, amending ADR 0626)", () => {
     await run("extension.install", { id: "rostering", shipped: true }, staff());
     await refreshSchemaRegistry(db.query);
     const service = await newService();
-    const { coach } = await newCoach([service]);
+    const { staffMember } = await newCoach([service]);
     const member = await createMember();
     const asMember = staff({ user: member });
     const booked = await tool(
@@ -779,12 +792,12 @@ describe("booking is not rostering (ADR 0764, amending ADR 0626)", () => {
         serviceId: service,
         startsAt: iso(at(9)),
         personId: await client("roster"),
-        coachId: coach,
+        staffMemberId: staffMember,
         paidAtDesk: true,
       },
       asMember,
     );
-    expect(booked).toMatchObject({ result: "booked", coachId: coach });
+    expect(booked).toMatchObject({ result: "booked", staffMemberId: staffMember });
     expect(
       await refusal(
         run(
@@ -793,7 +806,7 @@ describe("booking is not rostering (ADR 0764, amending ADR 0626)", () => {
             object: "bookings.class",
             values: {
               classType,
-              coach,
+              staffMember,
               startsAt: iso(at(9, 3)),
               endsAt: iso(at(9, 4)),
               timezone: "UTC",
@@ -822,7 +835,7 @@ describe("booking is not rostering (ADR 0764, amending ADR 0626)", () => {
             values: {
               service,
               person: await client("pastroster"),
-              coach: a.coach,
+              staffMember: a.staffMember,
               startsAt: iso(Date.now() - 2 * DAY),
               endsAt: iso(Date.now() - 2 * DAY + HOUR),
               state: "attended",
@@ -837,14 +850,14 @@ describe("booking is not rostering (ADR 0764, amending ADR 0626)", () => {
       serviceId: service,
       startsAt: iso(Date.now() - 10 * MINUTE),
       personId: await client("startedroster"),
-      coachId: a.coach,
+      staffMemberId: a.staffMember,
       paidAtDesk: true,
     });
     expect(
       await refusal(
         run(
           "record.update",
-          { object: APPT, id: started.appointmentId, values: { coach: b.coach } },
+          { object: APPT, id: started.appointmentId, values: { staffMember: b.staffMember } },
           asMember,
         ),
       ),
@@ -854,28 +867,31 @@ describe("booking is not rostering (ADR 0764, amending ADR 0626)", () => {
       serviceId: service,
       startsAt: iso(at(11)),
       personId: await client("aheadroster"),
-      coachId: a.coach,
+      staffMemberId: a.staffMember,
       paidAtDesk: true,
     });
     await run(
       "record.update",
-      { object: APPT, id: ahead.appointmentId, values: { coach: b.coach } },
+      { object: APPT, id: ahead.appointmentId, values: { staffMember: b.staffMember } },
       asMember,
     );
-    expect((await get(APPT, ahead.appointmentId as string)).coach).toBe(b.coach);
+    expect((await get(APPT, ahead.appointmentId as string)).staffMember).toBe(b.staffMember);
     expect(
       await refusal(
         run(
           "record.update",
-          { object: APPT, id: ahead.appointmentId, values: { coach: a.coach } },
+          { object: APPT, id: ahead.appointmentId, values: { staffMember: a.staffMember } },
           staff({ actor: "assistant", origin: { surface: "assistant" } }),
         ),
       ),
     ).toMatchObject({ code: "pending_approval" });
-    expect((await get(APPT, ahead.appointmentId as string)).coach).toBe(b.coach);
+    expect((await get(APPT, ahead.appointmentId as string)).staffMember).toBe(b.staffMember);
     // A person's reassignment through the tool is applied at once.
     expect(
-      await tool("reassignAppointment", { appointmentId: ahead.appointmentId, coachId: a.coach }),
-    ).toMatchObject({ result: "booked", coachId: a.coach });
+      await tool("reassignAppointment", {
+        appointmentId: ahead.appointmentId,
+        staffMemberId: a.staffMember,
+      }),
+    ).toMatchObject({ result: "booked", staffMemberId: a.staffMember });
   });
 });

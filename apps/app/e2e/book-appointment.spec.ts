@@ -37,7 +37,7 @@ test("staff book a personal-training session, paid at the desk", async ({
   const trainer = await staffAccount(browser, page, baseURL ?? "", unique("Coach "));
   const coach = unique("Coach ");
   await op(page, "record.create", {
-    object: "bookings.coach",
+    object: "bookings.staffmember",
     values: { name: coach, user: trainer.id },
   });
   const family = unique("Client");

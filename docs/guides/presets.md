@@ -86,7 +86,7 @@ export const studio = defineProduct({
   part's page (the gym's Today holds today's checklists under Today).
 - **`menus`** gives each role's places by role key:
   - `admin`, `member` and `viewer`;
-  - a pack role's key (`coach`).
+  - a pack role's key (`staffmember`).
 
   A pack role with no menu gets every place holding something it may open.
 - **`settings`** files each pack's typed settings (`packs`) and set-up lists (`lists`) under a place
@@ -154,6 +154,23 @@ pack is installed. An entry that fails is recorded with why and tried again late
 recorded with a time to try again, five minutes after the first failed run, doubling to six hours,
 or at once when a release or the client's packs change.
 
+## Features
+
+A pack may declare **switchable parts** (`parts` with `switchable: true`, stage 78 step 5, ADR
+1130): fields, tools, views, screens and the rest that are off unless a product turns them on.
+A product turns them on in `features`, by pack: `features: { bookings: ["waitlist"] }`. A part with
+`needs` and no `switchable` turns on beside the packs it needs and is never listed. Each part goes
+in the product's `features` in `products/released.json`. A part the product stops turning on moves
+to `retiredFeatures`: it stays on for every business that has it on, and no business is given it
+anew; dropped without that, it fails the check. No pack the release carries declares a switchable
+part yet, so the gym and the CRM turn none on.
+
+A client adds a part its product does not turn on as `<pack>:<part>` in `COS_ADDITIONS`
+(`--add bookings:waitlist`, `cos client setting set <client> COS_ADDITIONS …`), for a pack the
+client has. An addition turns a part on, never off. The host passes the client's parts (its
+product's and its additions') to the install with its packs, and installs a pack again when they
+change.
+
 ## The demo
 
 Every product ships a demo: a business's worth of fictional records in
@@ -166,6 +183,49 @@ nothing (a business already running when the entry shipped, or one that deleted 
 demo makes the entry's record itself, as the entry says, and Clear removes it; what setup made,
 Clear leaves. A product with no demo fails the check unless it is on `DEMO_PENDING`
 (`products/src/check.ts`; the CRM), a list that only shrinks.
+
+## Scenarios
+
+Every product ships **scenarios**: tests in `products/<id>/scenarios/*.test.ts` that walk one day
+of the business through operations across its packs, as the people who do it, and assert what
+each would see (a record's state, a list, something to read). The gym's walks a class from the
+timetable to the coach's ticks, with a pass sold at the desk and a procedure filed under a
+section its setup made; the CRM's walks an enquiry from a lead to a won deal. A scenario names
+operations, never tables, and runs in workerd in seconds; the Playwright suite tests screens.
+
+A scenario starts from the harness, `@composable-os/products/testing`:
+
+```ts
+import { beforeAll, expect, it } from "vitest";
+import { type ProductHost, productHost } from "../../src/testing/index.ts";
+
+let gym: ProductHost;
+beforeAll(async () => {
+  gym = await productHost("gym"); // or productHost("gym", { demo: true, edits: { ... } })
+}, 600_000);
+
+it("lets a member book a class", async () => {
+  const member = await gym.customer("member");
+  // ... the owner makes a class as gym.admin, then:
+  expect(await member.call("x.bookings.book", { classId })).toMatchObject({ result: "booked" });
+});
+```
+
+`productHost` installs the product's packs on a host of the test file's own, runs its setup by
+simulation, then for real, then again (any entry not applied, or changed by the second run, fails
+with its key), applies the business's own `edits` to set-up records and loads the demo when asked.
+It gives the people: `admin`, `staff` (a member of staff), `roles.<key>` (a member of staff
+holding each pack role the packs declare, `roles.staffmember` in the gym) and `customer()` (a new person
+with a customer account). Each calls operations with `call(op, input, { at })` and
+`refused(op, input)`; `setupId(key)` is the record a setup entry made. One product host per file.
+
+Scenarios and each product's **product test** (`products/test/workerd/<id>.test.ts`, one line:
+`productTest("<id>")`) run in workerd on cos-runner's test host, which the harness is built on, as a run of their own
+(`pnpm --filter @composable-os/runner test:products`; part of the runner's `test`). The product test sets up a new business, edits every
+set-up record, loads the demo on top, and then gives that running business the setup's `upgrade`
+entries: each must apply (or find the business's own and skip) and nothing else may change. A
+product with no scenario fails the check unless it is on `SCENARIOS_PENDING` (empty; it only
+shrinks).
 
 ## The check
 
@@ -184,8 +244,13 @@ fails when:
   key, repeats a key, or calls an operation setup may not call;
 - a setup key is not in `products/released.json`, was released as another kind, or is a released
   `call` that changed (`checkHistory`);
+- a feature names a pack the product does not list, or a part that is not a switchable part of
+  that pack; a part is both turned on and retired;
+- a part in `products/released.json` is in neither `features` nor `retiredFeatures`, or a part
+  turned on or retired is not in it (`checkHistory`);
 - the product has no demo dataset and is not on `DEMO_PENDING`, is on it and has one, or its demo
-  names (`{ $setup }`) what is not a `record` entry of its setup.
+  names (`{ $setup }`) what is not a `record` entry of its setup;
+- the product has no scenario in `products/<id>/scenarios/` and is not on `SCENARIOS_PENDING`.
 
 So a pack that adds a screen fails CI until each product listing it says where it goes. Never
 loosen the check to get a build through: place the screen.

@@ -11,7 +11,7 @@ function staffClass(c: Partial<StaffClass> & Pick<StaffClass, "id" | "title">): 
     startsAt: at("09:00"),
     endsAt: at("10:00"),
     timeZone: TIME_ZONE,
-    coach: "Sam Rivera",
+    staffMember: "Sam Rivera",
     room: "Studio 1",
     places: 16,
     booked: 0,
@@ -39,7 +39,7 @@ export const monday: Out<"x.bookings.day"> = {
       title: "Strength Foundations",
       startsAt: at("09:30"),
       endsAt: at("10:30"),
-      coach: "Alex Chen",
+      staffMember: "Alex Chen",
       booked: 8,
       available: 8,
     }),
@@ -49,7 +49,7 @@ export const monday: Out<"x.bookings.day"> = {
       startsAt: at("12:15"),
       endsAt: at("13:00"),
       room: "Studio 2",
-      coach: "Priya Shah",
+      staffMember: "Priya Shah",
       places: 20,
       booked: 20,
       available: 0,
@@ -137,7 +137,7 @@ function memberClass(
     day: number;
     from: string;
     to: string;
-    coach: string;
+    staffMember: string;
     room: string;
     left: number | null;
   },
@@ -151,7 +151,7 @@ function memberClass(
     endsAt: at(c.to, date),
     timeZone: TIME_ZONE,
     room: { id: `rm_${c.room}`, name: c.room },
-    coach: { id: `co_${c.coach}`, name: c.coach, photo: null },
+    staffMember: { id: `co_${c.staffMember}`, name: c.staffMember, photo: null },
     notes: null,
     places:
       c.left === 0
@@ -168,7 +168,7 @@ export const week: Out<"x.bookings.timetable"> = {
       day: 0,
       from: "18:00",
       to: "18:45",
-      coach: "Sam Rivera",
+      staffMember: "Sam Rivera",
       room: "Bike room",
       left: 5,
     }),
@@ -178,7 +178,7 @@ export const week: Out<"x.bookings.timetable"> = {
       day: 1,
       from: "06:30",
       to: "07:15",
-      coach: "Sam Rivera",
+      staffMember: "Sam Rivera",
       room: "Studio 1",
       left: 2,
     }),
@@ -188,7 +188,7 @@ export const week: Out<"x.bookings.timetable"> = {
       day: 1,
       from: "12:15",
       to: "13:00",
-      coach: "Priya Shah",
+      staffMember: "Priya Shah",
       room: "Studio 2",
       left: 11,
     }),
@@ -198,7 +198,7 @@ export const week: Out<"x.bookings.timetable"> = {
       day: 2,
       from: "07:00",
       to: "08:00",
-      coach: "Alex Chen",
+      staffMember: "Alex Chen",
       room: "Studio 1",
       left: 0,
     }),
@@ -208,7 +208,7 @@ export const week: Out<"x.bookings.timetable"> = {
       day: 2,
       from: "18:30",
       to: "19:30",
-      coach: "Dani Moreau",
+      staffMember: "Dani Moreau",
       room: "Studio 1",
       left: 7,
     }),
@@ -218,7 +218,7 @@ export const week: Out<"x.bookings.timetable"> = {
       day: 3,
       from: "12:15",
       to: "13:00",
-      coach: "Priya Shah",
+      staffMember: "Priya Shah",
       room: "Studio 2",
       left: 9,
     }),
@@ -254,7 +254,7 @@ function myBooking(id: string, klass: MemberClass): MyBooking {
     endsAt: klass.endsAt,
     timeZone: klass.timeZone,
     classState: "scheduled",
-    coach: klass.coach?.name ?? null,
+    staffMember: klass.staffMember?.name ?? null,
     room: klass.room?.name ?? null,
   };
 }
@@ -278,7 +278,7 @@ export const deskDay: Out<"x.bookings.day"> = {
       title: "Personal Training",
       startsAt: at("15:00"),
       endsAt: at("16:00"),
-      coach: "Alex Chen",
+      staffMember: "Alex Chen",
       places: 1,
       booked: 1,
       available: 0,

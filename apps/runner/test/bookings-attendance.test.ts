@@ -186,7 +186,7 @@ async function coach(name: string): Promise<ActingUser> {
   )
     .bind(id, name, email, now, now)
     .run();
-  await run("user.setPackRole", { id, role: "bookings.coach" }, staff());
+  await run("user.setPackRole", { id, role: "bookings.staffmember" }, staff());
   return { id, email, name, role: "viewer" };
 }
 const asCoach = (user: ActingUser, clock?: () => Date) =>

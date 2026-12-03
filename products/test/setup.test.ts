@@ -29,7 +29,11 @@ beforeAll(async () => {
   // The fixture's demo is not this file's subject (products.test.ts holds the demo's check): it is
   // taken as having one that names no set-up record.
   const carried = await carriedCatalog();
-  catalog = { ...carried, demos: { ...carried.demos, [fixtureProduct.id]: [] } };
+  catalog = {
+    ...carried,
+    demos: { ...carried.demos, [fixtureProduct.id]: [] },
+    scenarios: { ...carried.scenarios, [fixtureProduct.id]: ["fixture.test.ts"] },
+  };
 }, 60_000);
 
 /** The fixture with `setup` in place of its own. */
@@ -356,7 +360,7 @@ describe("setup in released.json (stage 91 step 1)", () => {
 
   it("holds each product's packs and setup hashes", () => {
     for (const id of Object.keys(released)) {
-      expect(Object.keys(released[id] ?? {}).sort()).toEqual(["packs", "setup"]);
+      expect(Object.keys(released[id] ?? {}).sort()).toEqual(["features", "packs", "setup"]);
     }
     expect(history(fixtureProduct, record())).toEqual([]);
   });

@@ -22,7 +22,7 @@
 //   - `rostering:team`: the team role's (a cleaner with no other access): the roster, their own
 //     shifts, offers and takes, their unavailability, their calendar feed;
 //   - `rostering:roster`: the same tools, grantable, for an account with another role (a coach's
-//     `bookings.coach`); ordinary staff hold the tools anyway;
+//     `bookings.staffmember`); ordinary staff hold the tools anyway;
 //   - `rostering:manage`: restricted, held by admins and by grant only (decision 16, nobody at
 //     first): put people on shifts, qualifications, others' unavailability, the uncovered shifts,
 //     marking a shift not worked. Its holders are the rosterers the host tells and lets roster
@@ -469,7 +469,7 @@ export default defineExtension({
     },
     // A coach's own shifts (stage 79 step 12, ADR 0990: one role with Bookings' and Programs'
     // coach): what the rostered team gets, so every coach is rostered without a grant.
-    coach: {
+    staffmember: {
       label: "Coach",
       description:
         "Shifts: sees the roster and their own shifts, offers and takes shifts, says when they " +

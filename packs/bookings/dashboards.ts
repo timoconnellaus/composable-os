@@ -101,12 +101,12 @@ GROUP BY hour ORDER BY hour`,
       layout: { w: 6, h: 2 },
     },
     {
-      id: "by-coach",
+      id: "by-staff-member",
       type: "bar",
       title: "Attendance by coach",
       description: "Who came, per coach of the class.",
       sql: `SELECT coalesce(co.name, 'No coach') AS coach, count(*) AS came
-${BOOKINGS.replace("WHERE", "LEFT JOIN rec_x_bookings_coach co ON co.id = c.coach WHERE")} AND b.state = 'attended'
+${BOOKINGS.replace("WHERE", "LEFT JOIN rec_x_bookings_staffmember co ON co.id = c.staff_member WHERE")} AND b.state = 'attended'
 GROUP BY co.id, co.name ORDER BY came DESC, coach LIMIT 20`,
       mapping: { x: "coach", y: ["came"] },
       layout: { w: 6, h: 2 },

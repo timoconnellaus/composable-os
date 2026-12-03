@@ -195,7 +195,7 @@ describe("places.mine with the gym preset and the first client's twelve packs", 
       "bookings",
       "bookings.classtype",
       "bookings.closure",
-      "bookings.coach",
+      "bookings.staffmember",
       "bookings.room",
       "bookings.service",
     ]);
@@ -274,8 +274,8 @@ describe("places.mine with the gym preset and the first client's twelve packs", 
   });
 
   it("gives a coach the preset's coach menu, cut down to what the coach may open", async () => {
-    const answer = await placesOf(await account("viewer", "bookings.coach"));
-    expect(answer.role).toBe("coach");
+    const answer = await placesOf(await account("viewer", "bookings.staffmember"));
+    expect(answer.role).toBe("staffmember");
     // Step 12: the coach's places, and nothing that would refuse them (U3): the preset's coach
     // menu whole. Programs holds the bank and the builder (ADR 1001), no record list.
     expect(labels(answer)).toEqual([
@@ -393,7 +393,7 @@ describe("places.mine with no preset", () => {
 
 describe("who reaches places.mine", () => {
   it("every pack role, as it reaches screens.mine", async () => {
-    const coach = await account("viewer", "bookings.coach");
+    const coach = await account("viewer", "bookings.staffmember");
     const role = await loadPackRole(db.query, coach.id);
     if (!role) throw new Error("no role");
     const op = coreRegistry.get("places.mine");

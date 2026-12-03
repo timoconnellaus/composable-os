@@ -614,8 +614,11 @@ _Avoid_: template, preset (stage 79's menu)
 
 **Scenario**
 A test in `products/<id>/scenarios/` that walks one day of a kind of business through operations
-across its packs, in workerd (stage 91). Not a **journey** (stage 53's automatic messages), and
-not an e2e test (which drives screens).
+across its packs, as the people who do it, in workerd (stage 91 step 7). It starts from the
+product harness (`productHost`, `@composable-os/products/testing`): a host with the product's
+packs and setup, and an admin, a member of staff, a holder of each pack role and customers. Every
+product has one, unless it is on `SCENARIOS_PENDING`. Not a **journey** (stage 53's automatic
+messages), and not an e2e test (which drives screens).
 
 **Quarantine**
 What happens to an extension after 3 consecutive failed runs: it is disabled (status
@@ -1306,7 +1309,8 @@ A deploy-time setting held in the registry for one client by its env name (`CLIE
 at `cos client add`, and on a running client only the few `cos client setting` changes, each
 checked (additions only ever wider). The client's **name** (`COS_CLIENT_NAME`, which was
 `COS_PRODUCT_LABEL`) is one: the name its screens and mail give the product. Its packs are not one:
-the client's environment derives `COS_PACKS` from `COS_PRODUCT` and `COS_ADDITIONS`.
+the client's environment derives `COS_PACKS` from `COS_PRODUCT` and `COS_ADDITIONS`. An addition
+is a pack, or a switchable part of one of its packs as `<pack>:<part>` (stage 91 step 4).
 
 **Client's environment** (stage 66; ADR 0613)
 What an entry of a host that serves many clients hands everything below it: an object shaped
@@ -1443,17 +1447,21 @@ A named group in a pack's manifest (`parts`) of fields, permissions, roles' addi
 views, record tabs, screens, sections, dashboards, automations or document variants that exist
 only sometimes: when every pack it **needs** is installed and on (Courses' training-session lesson
 beside Programs), or, if **switchable**, when the product turns it on (`Product.features`, stage
-91; the host passes it to the install). The host stores the manifest with the parts that are on
+91 step 4) or the client adds it (`<pack>:<part>` in `COS_ADDITIONS`; never off); the host passes
+the client's parts to the install, and a part the product retires (`retiredFeatures`) stays on
+where it was on. The host stores the manifest with the parts that are on
 merged in, so everything else sees only those; installing, disabling or enabling a needed pack
 re-checks and reconciles the packs waiting for it. Off, a part is hidden and its data kept (its
 fields are never dropped). Never a whole object. Widens an automation's `onlyWith` (ADR 0812),
 which stays.
 _Avoid_: optional pack, plugin, feature flag (for a part a pack declares)
 
-**Staff member** (Bookings' object, stage 78 step 3, decided, not built)
-The neutral identifier the coach takes before the first client: `bookings.staffmember` (today
-`bookings.coach`), with the role key `staffmember` (today `coach`). The gym's words still say
-"Coach". Not a **Practitioner** (an outside caller kind, stage 43).
+**Staff member** (Bookings' object, stage 78 step 3)
+Bookings' profile of who gives a class or an appointment: `bookings.staffmember` (a name, photo,
+bio and optionally their staff account), named on a series, a class and an appointment by its
+`staffMember` field, with the role key `staffmember` (ADR 1130; it was `bookings.coach` before the
+first client). The gym's words still say "Coach". Not a **Practitioner** (an outside caller kind,
+stage 43).
 
 **Stock pack** and **stock place** (stage 78 steps 14 to 16, ADR 1130, decided, not built)
 A general pack, out of Shop, for stock that is kept and used, not only sold: **stock places**
@@ -2202,10 +2210,10 @@ nothing else follows. A class whose list nobody took has no no-shows (stage 31, 
 _Avoid_: absence, missed class
 
 **Coach** (the fixed role)
-One pack role, `coach`, that Bookings, Programs and Rostering each give a part of (ADR 0990: a pack
-role is named by its key; stored as `bookings.coach`, `programs.coach` or `rostering.coach`, any
-names it; to be renamed `staffmember`, the gym's label staying Coach, by stage 78 step 3, ADR
-1130). An account holds one pack role (ADR 0436); a coach gets the part of each installed pack,
+The gym's label for one pack role, key `staffmember`, that Bookings, Programs and Rostering each
+give a part of (ADR 0990: a pack role is named by its key; stored as `bookings.staffmember`,
+`programs.staffmember` or `rostering.staffmember`, any names it; the key was `coach` until stage 78
+step 3, ADR 1130). An account holds one pack role (ADR 0436); a coach gets the part of each installed pack,
 each held to its own limits (stage 79 step 12, the owner's decisions of 2026-11-30). Bookings'
 part: the whole timetable and every class's list, ticking names on today's classes only, booking
 someone in, and anyone by name with the **basics**; no cancelling, moving or money. Programs' part
@@ -2214,7 +2222,7 @@ their sessions, logging and marking for them, their history and progress; making
 publishing any client program (shared templates, the owner's decision of 2026-12-01), assigning
 one to a client they look after, and adding to the exercise bank; never a class or course program,
 or changing the bank.
-Rostering's part: their own shifts. Their menu is the preset's coach menu (the gym's Today,
+Rostering's part: their own shifts. Their menu is the product's `staffmember` menu (the gym's Today,
 Classes, Members, Programs, My shifts, To read). With one pack installed, its part alone. A coach
 who also works the desk is granted the **Desk permission** on top (ADR 0600): cancelling, moving,
 giving a use back. Who a client's coach is, is the assignment's `coach`, the object's **team**.
@@ -2229,7 +2237,7 @@ _Avoid_: profile, summary (the person page's own)
 _Avoid_: two coach roles; "Bookings coach" or "Programs coach" as separate roles
 
 **Pack role key**
-The name of a pack role after its pack (`coach` of `bookings.coach`). Packs declaring a role with
+The name of a pack role after its pack (`staffmember` of `bookings.staffmember`). Packs declaring a role with
 the same key declare parts of one role, under one label; an admin is offered one role per key, and
 two different keys never share a label (ADR 0990, UI rule U13).
 

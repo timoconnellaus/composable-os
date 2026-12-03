@@ -57,7 +57,7 @@ const placesOut = z.object({
    * Named `preset` since stage 79 (the API keeps its fields, ADR 0417).
    */
   preset: z.string().nullable(),
-  /** The role whose menu this is: `admin`, `member`, `viewer`, or the pack role's key (`coach`). */
+  /** The role whose menu this is: `admin`, `member`, `viewer`, or the pack role's key (`staffmember`). */
   role: z.string(),
   places: z.array(
     z.object({

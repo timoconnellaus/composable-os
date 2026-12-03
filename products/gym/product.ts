@@ -189,7 +189,7 @@ export const gym = defineProduct({
       // to what they may open (the spec, "Decided by this spec").
       member: OWNER,
       viewer: OWNER,
-      coach: ["today", "classes", "members", "programs", "myShifts", "toRead"],
+      staffmember: ["today", "classes", "members", "programs", "myShifts", "toRead"],
     },
     absorbs: { bookings: "classes", people: "members" },
     settings: {
@@ -198,7 +198,7 @@ export const gym = defineProduct({
         lists: [
           "bookings.classtype",
           "bookings.room",
-          "bookings.coach",
+          "bookings.staffmember",
           "bookings.closure",
           "bookings.service",
         ],

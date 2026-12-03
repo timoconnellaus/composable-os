@@ -863,26 +863,26 @@ describe("with Bookings and Programs installed: one coach role (ADR 0990)", () =
     );
     // One Coach to choose, not one per pack.
     expect(choices.roles.filter((r) => r.label === "Coach")).toEqual([
-      { role: "bookings.coach", label: "Coach" },
+      { role: "bookings.staffmember", label: "Coach" },
     ]);
     const id = await scheduled([{ text: "Set out the mats" }], {
       kind: "role",
-      role: "programs.coach",
+      role: "programs.staffmember",
     });
     // Saved as the role is listed.
     const saved = await env.DB.prepare("SELECT doers_value FROM core_checklist WHERE id = ?")
       .bind(id)
       .first<{ doers_value: string }>();
-    expect(saved?.doers_value).toBe("bookings.coach");
-    const coach = await fixedRole(unique("Coach Co"), "programs.coach");
+    expect(saved?.doers_value).toBe("bookings.staffmember");
+    const coach = await fixedRole(unique("Coach Co"), "programs.staffmember");
     // Given as either pack's spelling, the account holds the role as it is listed.
     const stored = await env.DB.prepare("SELECT pack_role FROM core_user WHERE id = ?")
       .bind(coach.id)
       .first<{ pack_role: string }>();
-    expect(stored?.pack_role).toBe("bookings.coach");
+    expect(stored?.pack_role).toBe("bookings.staffmember");
     // An account that held Programs' spelling before (no row changes): a coach all the same.
-    const earlier = await fixedRole(unique("Coach Ea"), "bookings.coach");
-    await env.DB.prepare("UPDATE core_user SET pack_role = 'programs.coach' WHERE id = ?")
+    const earlier = await fixedRole(unique("Coach Ea"), "bookings.staffmember");
+    await env.DB.prepare("UPDATE core_user SET pack_role = 'programs.staffmember' WHERE id = ?")
       .bind(earlier.id)
       .run();
     await cron();

@@ -162,7 +162,7 @@ async function account(role: "admin" | "member" | "viewer", packRole?: string) {
 }
 
 /** The three shipped pack roles criterion 3 names. */
-const SHIPPED_ROLES = ["rostering.team", "bookings.coach", "ticketing.door"] as const;
+const SHIPPED_ROLES = ["rostering.team", "bookings.staffmember", "ticketing.door"] as const;
 
 beforeAll(async () => {
   admin = await createUser("admin");
