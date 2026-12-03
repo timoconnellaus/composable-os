@@ -1,0 +1,811 @@
+#!/usr/bin/env node
+// The factory's control (docs/factory/README.md). Run from the repo root: `pnpm factory <command>`.
+//
+//   queue                 ready stage steps and factory issues not yet items, in order
+//   add <stage>.<step> | issue <n>   [--kind bug|change|factory] [--screens] [--builder opus|fable] [--urgent]
+//   next                  the item to start next (respects the stopped line and parallelism)
+//   start <id>            create the item's Orca workspace and launch its contract session
+//   launch <id>           launch the session for the item's current station
+//   event <id> <type>     [--sha <sha>] [--pr <n>] [--detail <text>]   (machine.mjs lists the types)
+//   scenarios <id> [--sha <sha>] [--walkthrough]   run the hidden scenarios from a clean checkout
+//   reconcile             check every open item against GitHub
+//   merge <id>            merge, if the verdict and green CI are both for the PR's latest commit
+//   rework <id> --by <#> --cause <class>   record rework on a merged item (a bug, a follow-up, a revert)
+//   action <class> --fix <text>             record a retro's fix for a cause
+//   measures [--json]     escape rate, repeat-cause rate, first-pass yield, main health
+//   rank <stage> ...      set the owner's stage ranking
+//   line stop|run         stop or restart the whole line (a red main stops it)
+//   status [--json]       the floor; --json is what the Orca plugin reads
+//   install               copy the guard hook into the factory's home
+//   automations [--dry-run]  the Factory bot's standing GitHub automations (FACTORY_BOT names it)
+//   where <path>          the item and role for a path
+
+import { execFileSync } from "node:child_process";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { readSpecs, summarise } from "../stage-status.mjs";
+import { apply, newItem, order, role, TransitionError, verifierModel } from "./machine.mjs";
+import { measures, reworkLinks } from "./measures.mjs";
+import { readManifest, runScenarios } from "./scenarios.mjs";
+import { home, itemAt, load, paths, save } from "./store.mjs";
+
+// The checkout the factory reads specs, roles and docs from. The installed copy (`factory install`)
+// is told it by the shim, so item workspaces branched from an older main still get today's rules.
+const ROOT = resolve(process.env.FACTORY_REPO ?? join(import.meta.dirname, "../.."));
+const MODELS = {
+  opus: "claude-opus-5-5",
+  fable: "claude-fable-5-2",
+  sonnet: "claude-sonnet-5-5",
+  haiku: "claude-haiku-5-5",
+};
+function sh(cmd, args, opts = {}) {
+  return execFileSync(cmd, args, {
+    encoding: "utf8",
+    cwd: ROOT,
+    stdio: ["ignore", "pipe", "pipe"],
+    ...opts,
+  });
+}
+
+function flags(argv) {
+  const out = { _: [] };
+  for (let k = 0; k < argv.length; k++) {
+    const a = argv[k];
+    if (!a.startsWith("--")) out._.push(a);
+    else if (["--screens", "--urgent", "--json", "--dry-run", "--no-gh"].includes(a))
+      out[a.slice(2)] = true;
+    else out[a.slice(2)] = argv[++k];
+  }
+  return out;
+}
+
+// The first absolute "path" in Orca's JSON reply, wherever its shape puts it.
+function findPath(v) {
+  if (!v || typeof v !== "object") return null;
+  if (typeof v.path === "string" && v.path.startsWith("/")) return v.path;
+  for (const x of Object.values(v)) {
+    const p = findPath(x);
+    if (p) return p;
+  }
+  return null;
+}
+
+function stepId(stage, step) {
+  return `s${stage}-${step}`;
+}
+
+function readySteps() {
+  const { stages } = summarise(readSpecs(ROOT));
+  return stages.flatMap((s) =>
+    s.next
+      .filter((st) => /^\d+$/.test(String(st.id)))
+      .map((st) => ({
+        stage: s.stage,
+        step: Number(st.id),
+        title: `${s.name}: ${st.text.split(/(?<=[.:;])\s/)[0].replace(/[.:;]$/, "")}`,
+        file: s.file,
+      })),
+  );
+}
+
+function factoryIssues() {
+  try {
+    const raw = sh("gh", [
+      "issue",
+      "list",
+      "--state",
+      "open",
+      "--label",
+      "factory",
+      "--json",
+      "number,title,labels",
+      "--limit",
+      "100",
+    ]);
+    return JSON.parse(raw).map((i) => ({
+      issue: i.number,
+      title: i.title,
+      kind: i.labels.some((l) => l.name === "bug") ? "bug" : "change",
+    }));
+  } catch {
+    return [];
+  }
+}
+
+const open = (s) => Object.values(s.items).filter((i) => !["done", "dropped"].includes(i.station));
+
+function print(item) {
+  const wait = item.waiting ? `  ⏸ ${item.waiting.reason}` : "";
+  const pr = item.pr ? ` #${item.pr}` : "";
+  return `${item.id.padEnd(8)} ${item.station.padEnd(11)} ${item.title}${pr}${wait}`;
+}
+
+function rolePrompt(item, r) {
+  const file = join(ROOT, "docs/factory/roles", `${r}.md`);
+  const brief = existsSync(file) ? readFileSync(file, "utf8") : "";
+  const src = item.source?.stage
+    ? `Stage ${item.source.stage} step ${item.source.step} (docs/stages/, its Status section).`
+    : item.source?.issue
+      ? `GitHub issue #${item.source.issue}.`
+      : "";
+  return [
+    `You are the ${r} for factory item ${item.id}: ${item.title}. ${src}`,
+    `Read ${join(ROOT, "docs/factory/README.md")} and your role below before anything else. When you`,
+    `finish, run the event your role names (factory event ${item.id} <type> ...) and stop.`,
+    `\`factory\` is a command on your PATH; this workspace's branch may not have the factory's files.`,
+    "",
+    brief,
+  ].join("\n");
+}
+
+const ROLE_EVENTS = {
+  contract: ["contract-ok", "contract-drift"],
+  builder: ["built"],
+  verifier: ["verify-pass", "verify-fail"],
+  design: ["design-pass", "design-fail"],
+  "ci-fixer": ["fixed"],
+};
+
+const ROLE_MODEL = (item, r) =>
+  ({
+    contract: "opus",
+    builder: item.builderModel,
+    verifier: verifierModel(item),
+    design: "fable",
+    "ci-fixer": "sonnet",
+  })[r];
+
+function launch(item, { dryRun } = {}) {
+  const r = role(item);
+  if (!r || r === "idle") throw new Error(`${item.id} at ${item.station} has no session to launch`);
+  if (!item.worktree) throw new Error(`${item.id} has no workspace yet: run start`);
+  const model = MODELS[ROLE_MODEL(item, r)];
+  const args = [
+    "agent",
+    "launch",
+    "--agent",
+    "claude",
+    "--worktree",
+    `path:${item.worktree}`,
+    "--model",
+    model,
+    "--prompt",
+    rolePrompt(item, r),
+    "--json",
+  ];
+  if (dryRun) return { role: r, model, args };
+  sh("orca", args);
+  return { role: r, model };
+}
+
+// After the verdict, the verified scenarios join the PR as regression tests. That commit adds only
+// the scenario files, exactly as run, so the verdict moves to it; anything else means verifying again.
+function adoptScenarios(item) {
+  const m = readManifest(item.id);
+  const git = (...a) => sh("git", a, { cwd: item.worktree }).trim();
+  if (
+    git("rev-parse", "HEAD") !== item.verdict.sha &&
+    !git("rev-parse", "HEAD").startsWith(item.verdict.sha)
+  )
+    throw new Error(`${item.worktree} is not at the verified commit ${item.verdict.sha}`);
+  if (git("status", "--porcelain")) throw new Error(`${item.worktree} has uncommitted changes`);
+  for (const f of m.files) {
+    mkdirSync(dirname(join(item.worktree, f.to)), { recursive: true });
+    copyFileSync(join(paths.scenarios(item.id), f.from), join(item.worktree, f.to));
+  }
+  git("add", ...m.files.map((f) => f.to));
+  git(
+    "commit",
+    "-m",
+    `Factory ${item.id}: the agreed scenarios as regression tests`,
+    "-m",
+    `Factory-Item: ${item.id}`,
+  );
+  git("push", "origin", "HEAD");
+  const sha = git("rev-parse", "HEAD");
+  const changed = git("diff", "--name-only", `${item.verdict.sha}..${sha}`)
+    .split("\n")
+    .filter(Boolean)
+    .sort();
+  const expected = m.files.map((f) => f.to).sort();
+  if (JSON.stringify(changed) !== JSON.stringify(expected))
+    throw new Error(`the scenario commit changed ${changed.join(", ")}`);
+  return { ...item, verdict: { ...item.verdict, sha, scenariosAdded: true } };
+}
+
+// GitHub's ci_finished event follows one PR, so each item waiting on CI gets a one-off automation
+// that wakes the bot when its checks finish. Without a bot (FACTORY_BOT), run reconcile instead.
+function watchCi(item) {
+  const bot = process.env.FACTORY_BOT;
+  if (!bot || !item.pr) return;
+  const repo = sh("gh", ["repo", "view", "--json", "nameWithOwner", "-q", ".nameWithOwner"]).trim();
+  sh("orca", [
+    "automations",
+    "create",
+    "--bot",
+    bot,
+    "--name",
+    `CI for ${item.id} (#${item.pr})`,
+    "--once",
+    "--on",
+    `github.ci_finished subject=${repo}#${item.pr}`,
+    "--prompt",
+    `CI finished on factory item ${item.id}. Run pnpm factory reconcile, then act on pnpm factory status (docs/factory/roles/coordinator.md).`,
+  ]);
+  console.log(`the bot will wake when CI finishes on #${item.pr}`);
+}
+
+// The bot's standing automations. Run once, with the owner's agreement, after the bot exists.
+// Orca starts nothing on the owner's own labels or comments (the bot acts as them), so these wake
+// the bot for other people's issues, CI results and merges; the owner asks the bot in its chat.
+const STANDING = (repo) => [
+  [
+    "Factory: new request",
+    `github.labeled in=${repo} label=factory`,
+    "An issue was labelled factory. Read it; if its examples are agreed, add it (pnpm factory add issue <n>), otherwise interview the owner.",
+  ],
+  [
+    "Factory: bug filed",
+    `github.labeled in=${repo} label=bug`,
+    "A bug was filed. Trace it and take it through intake as a bug (docs/factory/roles/coordinator.md).",
+  ],
+  [
+    "Factory: main went red",
+    `github.ci_failed in=${repo}`,
+    "CI failed. If it is on main and not flaky, stop the line (pnpm factory line stop). If it is a factory item's PR, run pnpm factory reconcile.",
+  ],
+  [
+    "Factory: PR merged",
+    `github.pr_merged in=${repo}`,
+    "A PR merged. Run pnpm factory reconcile, then pnpm factory next.",
+  ],
+];
+
+// Every session in an item's workspace runs the guard (scripts/factory/guard.mjs) before each tool
+// call. It goes in the workspace's local Claude settings, which git ignores, so it needs nothing on
+// the branch and no change to the repo's shared settings.
+function guardWorkspace(worktree) {
+  const guard = join(home(), "bin", "guard.mjs");
+  if (!existsSync(guard)) throw new Error("the guard isn't installed: run factory install");
+  const file = join(worktree, ".claude", "settings.local.json");
+  const current = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+  const homeRel = home().startsWith(homedir()) ? `~${home().slice(homedir().length)}` : home();
+  // Three layers: the OS sandbox denies every Bash process the factory's home (globs, python and
+  // node included); permission rules cover the Read, Grep and Glob tools and this file; the guard
+  // hook checks every tool call against the item's role. Only the `factory` command runs outside
+  // the sandbox, and it checks the caller's role itself.
+  current.sandbox = {
+    enabled: true,
+    failIfUnavailable: true,
+    allowUnsandboxedCommands: false,
+    autoAllowBashIfSandboxed: true,
+    excludedCommands: ["factory *"],
+    filesystem: { denyRead: [homeRel] },
+  };
+  const deny = [`Read(${homeRel}/**)`, `Edit(${homeRel}/**)`, "Edit(.claude/**)"];
+  current.permissions = {
+    ...current.permissions,
+    deny: [...new Set([...(current.permissions?.deny ?? []), ...deny])],
+  };
+  current.hooks = {
+    ...current.hooks,
+    PreToolUse: [
+      { matcher: "*", hooks: [{ type: "command", command: `node ${JSON.stringify(guard)}` }] },
+    ],
+  };
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, `${JSON.stringify(current, null, 2)}\n`);
+  const exclude = join(
+    sh("git", ["rev-parse", "--git-common-dir"], { cwd: worktree }).trim(),
+    "info",
+    "exclude",
+  );
+  const lines = existsSync(exclude) ? readFileSync(exclude, "utf8") : "";
+  if (!lines.includes(".claude/settings.local.json"))
+    writeFileSync(exclude, `${lines}\n.claude/settings.local.json\n`);
+}
+
+const commands = {
+  queue(f) {
+    const s = load();
+    const have = new Set(Object.keys(s.items));
+    const steps = readySteps()
+      .filter((x) => !have.has(stepId(x.stage, x.step)))
+      .map((x) => ({
+        ...newItem({
+          id: stepId(x.stage, x.step),
+          kind: "step",
+          title: x.title,
+          source: { stage: x.stage, step: x.step },
+        }),
+      }));
+    const issues = f["no-gh"]
+      ? []
+      : factoryIssues()
+          .filter((x) => !have.has(`i${x.issue}`))
+          .map((x) =>
+            newItem({
+              id: `i${x.issue}`,
+              kind: x.kind,
+              title: x.title,
+              source: { issue: x.issue },
+            }),
+          );
+    const all = order([...issues, ...steps], s.ranking);
+    if (f.json) return console.log(JSON.stringify(all, null, 2));
+    for (const i of all) console.log(`${i.id.padEnd(8)} ${i.kind.padEnd(7)} ${i.title}`);
+    console.log(
+      `\n${all.length} not yet items. Add one: pnpm factory add <stage>.<step> | issue <n>`,
+    );
+  },
+
+  add(f) {
+    const s = load();
+    const [what, n] = f._;
+    let item;
+    if (what === "issue") {
+      const issue = Number(n);
+      const title = JSON.parse(sh("gh", ["issue", "view", String(issue), "--json", "title"])).title;
+      item = newItem({
+        id: `i${issue}`,
+        kind: f.kind ?? "change",
+        title,
+        source: { issue },
+        screens: !!f.screens,
+        builderModel: f.builder,
+      });
+    } else {
+      const [stage, step] = (what ?? "").split(".").map(Number);
+      const ready = readySteps().find((x) => x.stage === stage && x.step === step);
+      if (!ready)
+        throw new Error(`stage ${stage} step ${step} is not ready (pnpm stage:status --next)`);
+      item = newItem({
+        id: stepId(stage, step),
+        kind: f.kind ?? "step",
+        title: ready.title,
+        source: { stage, step },
+        screens: !!f.screens,
+        builderModel: f.builder,
+      });
+    }
+    if (s.items[item.id]) throw new Error(`${item.id} is already an item`);
+    item.urgent = !!f.urgent;
+    s.items[item.id] = item;
+    save(s);
+    console.log(print(item));
+  },
+
+  next() {
+    const s = load();
+    if (s.line !== "running")
+      return console.log(`The line is stopped (${s.line}). pnpm factory line run`);
+    const busy = open(s).filter((i) => i.station !== "queued");
+    if (busy.length >= s.parallel)
+      return console.log(
+        `At capacity (${busy.length}/${s.parallel}): ${busy.map((i) => i.id).join(", ")}`,
+      );
+    const [first] = order(
+      open(s).filter((i) => i.station === "queued"),
+      s.ranking,
+    );
+    console.log(
+      first ? print(first) : "Nothing queued. pnpm factory queue lists what can be added.",
+    );
+  },
+
+  start(f) {
+    const s = load();
+    const item = s.items[f._[0]];
+    if (!item) throw new Error(`no item ${f._[0]}`);
+    const branch = `factory/${item.id}`;
+    let worktree = f.worktree;
+    if (!worktree && !f["dry-run"]) {
+      // Under the Factory bot's home when it is set, so the bot owns every item's workspace.
+      const parent = process.env.FACTORY_PARENT_WORKTREE
+        ? ["--parent-worktree", process.env.FACTORY_PARENT_WORKTREE]
+        : ["--no-parent"];
+      const out = JSON.parse(
+        sh("orca", [
+          "worktree",
+          "create",
+          "--repo",
+          `path:${ROOT}`,
+          "--name",
+          `factory-${item.id}`,
+          "--branch",
+          branch,
+          "--base-branch",
+          "origin/main",
+          "--setup",
+          "run",
+          ...parent,
+          "--json",
+        ]),
+      );
+      worktree = findPath(out);
+      if (!worktree)
+        throw new Error(
+          `orca worktree create returned no path: ${JSON.stringify(out).slice(0, 300)}`,
+        );
+    }
+    s.items[item.id] = apply(item, {
+      type: "start",
+      branch,
+      worktree: worktree ?? `<worktree for ${item.id}>`,
+    });
+    if (!f["dry-run"]) {
+      guardWorkspace(s.items[item.id].worktree);
+      save(s);
+    }
+    const l = launch(s.items[item.id], { dryRun: f["dry-run"] });
+    console.log(`${print(s.items[item.id])}\nlaunched ${l.role} on ${l.model}`);
+  },
+
+  launch(f) {
+    const item = load().items[f._[0]];
+    if (!item) throw new Error(`no item ${f._[0]}`);
+    const l = launch(item, { dryRun: f["dry-run"] });
+    console.log(f["dry-run"] ? JSON.stringify(l, null, 2) : `launched ${l.role} on ${l.model}`);
+  },
+
+  event(f) {
+    const s = load();
+    const [id, type] = f._;
+    const item = s.items[id];
+    if (!item) throw new Error(`no item ${id}`);
+    // A session in an item's workspace may send only its own role's events: a builder cannot
+    // declare its own work verified. The owner and the bot, outside item workspaces, may send any.
+    const caller = itemAt(s, process.cwd());
+    if (caller) {
+      const r = role(caller);
+      if (caller.id !== id || !ROLE_EVENTS[r]?.includes(type))
+        throw new TransitionError(
+          `the ${r} of ${caller.id} may send only: ${(ROLE_EVENTS[r] ?? []).join(", ") || "nothing"}`,
+        );
+    }
+    if (type === "verify-pass") {
+      const ran = item.scenarioRun;
+      if (!ran || ran.sha !== f.sha || !ran.passed)
+        throw new TransitionError(
+          `no passing scenario run for ${f.sha}: pnpm factory scenarios ${id} first`,
+        );
+    }
+    let next = apply(item, {
+      type,
+      sha: f.sha,
+      pr: f.pr ? Number(f.pr) : undefined,
+      detail: f.detail,
+    });
+    if (type === "verify-pass") next = adoptScenarios(next);
+    s.items[id] = next;
+    save(s);
+    console.log(print(next));
+    // Moving to a station with a session launches it, unless the item is held for the owner.
+    if (
+      !next.waiting &&
+      next.station !== item.station &&
+      !["idle", null].includes(role(next)) &&
+      !f["no-launch"]
+    ) {
+      const l = launch(next);
+      console.log(`launched ${l.role} on ${l.model}`);
+    }
+    if (next.station === "ci" && item.station !== "ci" && !f["no-launch"]) watchCi(next);
+  },
+
+  scenarios(f) {
+    const s = load();
+    const item = s.items[f._[0]];
+    if (!item) throw new Error(`no item ${f._[0]}`);
+    const sha =
+      f.sha ??
+      (item.pr
+        ? JSON.parse(sh("gh", ["pr", "view", String(item.pr), "--json", "headRefOid"])).headRefOid
+        : null);
+    if (!sha) throw new Error("no --sha and the item has no PR");
+    console.log(
+      `running ${item.id}'s scenarios at ${sha} from a clean checkout (installs first; takes a while)`,
+    );
+    const result = runScenarios({ id: item.id, sha, repoRoot: ROOT, walkthrough: !!f.walkthrough });
+    const fresh = load();
+    fresh.items[item.id] = { ...fresh.items[item.id], scenarioRun: result };
+    save(fresh);
+    // The log may quote the scenarios; print only its tail, as CI would show a failing test.
+    const tail = readFileSync(result.log, "utf8").split("\n").slice(-40).join("\n");
+    console.log(result.passed ? `PASS at ${sha}` : `FAIL at ${sha}\n${tail}`);
+    if (result.videos) console.log(`walkthrough videos saved for the owner`);
+    if (!result.passed) process.exitCode = 1;
+  },
+
+  reconcile() {
+    const s = load();
+    for (const item of open(s).filter((i) => i.pr)) {
+      const pr = JSON.parse(
+        sh("gh", [
+          "pr",
+          "view",
+          String(item.pr),
+          "--json",
+          "state,headRefOid,statusCheckRollup,mergeCommit",
+        ]),
+      );
+      let next = item;
+      if (pr.state === "MERGED" && item.station !== "done")
+        next = {
+          ...apply({ ...item, station: "merge" }, { type: "merged", sha: pr.mergeCommit?.oid }),
+        };
+      else if (pr.state === "OPEN") {
+        next = apply(next, { type: "head-moved", sha: pr.headRefOid });
+        if (next.station === "ci" && !next.waiting) {
+          const checks = pr.statusCheckRollup ?? [];
+          const done =
+            checks.length > 0 && checks.every((c) => (c.status ?? "COMPLETED") === "COMPLETED");
+          const failed = checks.some((c) =>
+            ["FAILURE", "TIMED_OUT", "CANCELLED", "ERROR"].includes(c.conclusion ?? c.state),
+          );
+          if (done && failed) next = apply(next, { type: "ci-failed", sha: pr.headRefOid });
+          else if (done) next = apply(next, { type: "ci-passed", sha: pr.headRefOid });
+        }
+      }
+      if (next !== item) {
+        s.items[item.id] = next;
+        console.log(print(next));
+      }
+    }
+    save(s);
+  },
+
+  merge(f) {
+    const s = load();
+    const item = s.items[f._[0]];
+    if (!item) throw new Error(`no item ${f._[0]}`);
+    if (s.line !== "running") throw new Error("the line is stopped");
+    if (item.station !== "merge") throw new Error(`${item.id} is at ${item.station}, not merge`);
+    const pr = JSON.parse(
+      sh("gh", ["pr", "view", String(item.pr), "--json", "headRefOid,statusCheckRollup"]),
+    );
+    if (item.verdict?.sha !== pr.headRefOid)
+      throw new Error(
+        `the verdict is for ${item.verdict?.sha}, the PR is at ${pr.headRefOid}: verify again`,
+      );
+    const bad = (pr.statusCheckRollup ?? []).filter(
+      (c) => !["SUCCESS", "SKIPPED", "NEUTRAL"].includes(c.conclusion ?? c.state),
+    );
+    if (bad.length)
+      throw new Error(
+        `CI is not green on ${pr.headRefOid}: ${bad.map((c) => c.name ?? c.context).join(", ")}`,
+      );
+    if (f["dry-run"]) return console.log(`would merge #${item.pr} at ${pr.headRefOid}`);
+    // --match-head-commit makes GitHub refuse if anything was pushed since the check above.
+    sh("gh", [
+      "pr",
+      "merge",
+      String(item.pr),
+      "--squash",
+      "--auto",
+      "--match-head-commit",
+      pr.headRefOid,
+    ]);
+    console.log(`#${item.pr} queued to merge at ${pr.headRefOid}`);
+  },
+
+  rework(f) {
+    const s = load();
+    const item = s.items[f._[0]];
+    if (!item) throw new Error(`no item ${f._[0]}`);
+    if (!f.by || !f.cause) throw new Error("rework needs --by <PR or issue> and --cause <class>");
+    s.rework = [
+      ...(s.rework ?? []),
+      {
+        item: item.id,
+        pr: item.pr,
+        by: Number(String(f.by).replace("#", "")),
+        cause: f.cause,
+        at: new Date().toISOString(),
+      },
+    ];
+    save(s);
+    const seen = (s.actions ?? []).some((a) => a.cause === f.cause);
+    console.log(
+      `rework on ${item.id} (${f.cause})${seen ? ": a REPEAT, a retro already acted on this cause" : ""}`,
+    );
+  },
+
+  action(f) {
+    const s = load();
+    if (!f._[0] || !f.fix) throw new Error("action needs a cause and --fix <what changed>");
+    s.actions = [...(s.actions ?? []), { cause: f._[0], fix: f.fix, at: new Date().toISOString() }];
+    save(s);
+    console.log(`fix recorded for ${f._[0]}`);
+  },
+
+  measures(f) {
+    const s = load();
+    const prs = JSON.parse(
+      sh("gh", [
+        "pr",
+        "list",
+        "--state",
+        "all",
+        "--search",
+        "Reworks in:body",
+        "--json",
+        "number,body,createdAt",
+        "--limit",
+        "200",
+      ]),
+    );
+    const mainRuns = JSON.parse(
+      sh("gh", [
+        "run",
+        "list",
+        "--branch",
+        "main",
+        "--workflow",
+        "ci.yml",
+        "--limit",
+        "20",
+        "--json",
+        "conclusion",
+      ]),
+    );
+    const m = measures({
+      items: Object.values(s.items),
+      rework: s.rework,
+      actions: s.actions,
+      reworkPrs: reworkLinks(prs),
+      mainRuns,
+    });
+    if (f.json) return console.log(JSON.stringify(m, null, 2));
+    console.log(`Last ${m.window} merged items
+  escape rate        ${m.escapeRate}  (merged items needing any fix within 30 days)${m.escaped.length ? ` ${m.escaped.join(", ")}` : ""}
+  repeat-cause rate  ${m.repeatCauseRate}  (rework whose cause a retro had already fixed)
+  first-pass yield   ${m.firstPassYield}  (no bounce, no CI fix, no change asked, no drift stop)
+  bounces ${m.bounces} · CI fixes ${m.ciFixes} · drift stops ${m.contractStops}
+main: ${m.mainGreen} of the last finished CI runs green`);
+  },
+
+  rank(f) {
+    const s = load();
+    s.ranking = f._.map(Number);
+    save(s);
+    console.log(`ranking: ${s.ranking.join(", ") || "(none)"}`);
+  },
+
+  line(f) {
+    const s = load();
+    s.line = f._[0] === "run" ? "running" : `stopped${f.detail ? `: ${f.detail}` : ""}`;
+    save(s);
+    console.log(`line ${s.line}`);
+  },
+
+  status(f) {
+    const s = load();
+    if (f.json) return console.log(JSON.stringify({ ...s, home: paths.state() }, null, 2));
+    console.log(
+      `line ${s.line} · ${s.parallel} at a time · ranking ${s.ranking.join(", ") || "none"}`,
+    );
+    const items = order(open(s), s.ranking);
+    if (!items.length) console.log("No open items.");
+    for (const i of items) console.log(print(i));
+  },
+
+  // Copies the guard into the factory's home, where the hook runs it from. A builder could edit
+  // the guard in its own checkout; it cannot edit this copy (the guard closes the home to it).
+  // Installs the factory outside every checkout: its scripts in the factory's home, and a
+  // `factory` command on the PATH. Sessions run that command, so an item's workspace needs nothing
+  // from the branch it was cut from, and a builder can't edit the guard or the rules it runs under.
+  install() {
+    const bin = join(home(), "bin");
+    mkdirSync(bin, { recursive: true });
+    for (const f of readdirSync(import.meta.dirname).filter(
+      (f) => f.endsWith(".mjs") && !f.endsWith(".test.mjs"),
+    ))
+      copyFileSync(join(import.meta.dirname, f), join(bin, f));
+    copyFileSync(
+      join(import.meta.dirname, "../stage-status.mjs"),
+      join(home(), "stage-status.mjs"),
+    );
+    const shim = join(homedir(), ".local/bin/factory");
+    mkdirSync(dirname(shim), { recursive: true });
+    writeFileSync(
+      shim,
+      `#!/bin/sh\nFACTORY_REPO=${JSON.stringify(ROOT)} exec node ${JSON.stringify(join(bin, "factory.mjs"))} "$@"\n`,
+      { mode: 0o755 },
+    );
+    console.log(`installed: ${bin}, the factory command (${shim}), reading the rules from ${ROOT}`);
+  },
+
+  automations(f) {
+    const bot = process.env.FACTORY_BOT;
+    if (!bot) throw new Error("set FACTORY_BOT to the bot's name");
+    const repo = sh("gh", [
+      "repo",
+      "view",
+      "--json",
+      "nameWithOwner",
+      "-q",
+      ".nameWithOwner",
+    ]).trim();
+    for (const [name, on, prompt] of STANDING(repo)) {
+      const args = [
+        "automations",
+        "create",
+        "--bot",
+        bot,
+        "--name",
+        name,
+        "--on",
+        on,
+        "--prompt",
+        `${prompt} Read docs/factory/roles/coordinator.md first.`,
+      ];
+      if (f["dry-run"]) console.log(`orca ${args.map((a) => JSON.stringify(a)).join(" ")}`);
+      else {
+        sh("orca", args);
+        console.log(`created: ${name}`);
+      }
+    }
+  },
+
+  // Writes the sandbox, permission rules and guard hook into a workspace (start does this itself).
+  "guard-workspace"(f) {
+    guardWorkspace(resolve(f._[0] ?? process.cwd()));
+    console.log(`guarded ${resolve(f._[0] ?? process.cwd())}`);
+  },
+
+  where(f) {
+    const item = itemAt(load(), f._[0] ?? process.cwd());
+    console.log(
+      JSON.stringify(item ? { id: item.id, station: item.station, role: role(item) } : null),
+    );
+  },
+};
+
+const [cmd, ...rest] = process.argv.slice(2);
+if (!commands[cmd]) {
+  const lines = readFileSync(new URL(import.meta.url), "utf8")
+    .split("\n")
+    .slice(1);
+  console.log(
+    lines
+      .slice(
+        0,
+        lines.findIndex((l) => !l.startsWith("//")),
+      )
+      .map((l) => l.slice(3))
+      .join("\n"),
+  );
+  process.exit(cmd ? 1 : 0);
+}
+// From inside an item's workspace (where `factory` runs outside the sandbox), each role may use only
+// the subcommands it needs. Running the scenarios is for the roles that judge, never the builder.
+const ROLE_COMMANDS = {
+  contract: ["event", "scenarios", "status", "where"],
+  builder: ["event", "status", "where"],
+  verifier: ["event", "scenarios", "status", "where"],
+  design: ["event", "scenarios", "status", "where"],
+  "ci-fixer": ["event", "status", "where"],
+  idle: ["status", "where"],
+};
+try {
+  const caller = itemAt(load(), process.cwd());
+  if (caller && !(ROLE_COMMANDS[role(caller)] ?? []).includes(cmd))
+    throw new TransitionError(
+      `the ${role(caller)} of ${caller.id} may run only: factory ${(ROLE_COMMANDS[role(caller)] ?? []).join(", ")}`,
+    );
+  commands[cmd](flags(rest));
+} catch (err) {
+  console.error(
+    err instanceof TransitionError ? `refused: ${err.message}` : `factory ${cmd}: ${err.message}`,
+  );
+  process.exit(1);
+}

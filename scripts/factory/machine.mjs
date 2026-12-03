@@ -1,0 +1,236 @@
+// The factory's state machine (docs/factory/README.md, "Control is code"). Pure: given an item and
+// an event, it returns the next item or throws. Nothing here touches the disk, git, GitHub or Orca,
+// so every rule (bounce and fix limits, verdicts tied to a commit, where the owner is needed) is
+// tested directly in machine.test.mjs.
+
+export const LIMITS = { bounces: 2, ciFixes: 3 };
+
+// Stations in order. `waiting` on an item says it is held for the owner at its station.
+export const STATIONS = [
+  "queued", // examples agreed (or a ready stage step); not started
+  "contract", // pairing the item with its criteria and examples, checking drift, writing scenarios
+  "build",
+  "verify", // scenarios run by script from a clean checkout, plus the LLM verifier
+  "design", // screens only: Fable checks walkthrough frames against the mockup and screen rules
+  "walkthrough", // screens only: the owner watches the recorded walkthrough
+  "ci", // waiting for CI on the verified commit
+  "ci-fix",
+  "merge",
+  "done",
+  "dropped",
+];
+
+const at = () => new Date().toISOString();
+
+function log(item, event, detail) {
+  return [...(item.history ?? []), { at: at(), event, ...(detail ? { detail } : {}) }];
+}
+
+function move(item, station, event, extra = {}) {
+  const { detail, ...fields } = extra;
+  return { ...item, ...fields, station, waiting: null, history: log(item, event, detail) };
+}
+
+function hold(item, reason, event, detail) {
+  return { ...item, waiting: { reason, since: at() }, history: log(item, event, detail) };
+}
+
+export class TransitionError extends Error {}
+
+function expect(item, ...stations) {
+  if (!stations.includes(item.station))
+    throw new TransitionError(`${item.id} is at ${item.station}, not ${stations.join(" or ")}`);
+}
+
+function needSha(e) {
+  if (!/^[0-9a-f]{7,40}$/.test(e.sha ?? ""))
+    throw new TransitionError(`${e.type} needs a commit sha`);
+}
+
+export function newItem({ id, kind, title, source, screens = false, builderModel = "opus" }) {
+  if (!id || !kind || !title) throw new TransitionError("an item needs an id, a kind and a title");
+  return {
+    id,
+    kind, // "step" | "bug" | "change" | "factory"
+    title,
+    source: source ?? null, // e.g. { stage: 91, step: 2 } or { issue: 702 }
+    screens,
+    builderModel,
+    urgent: false,
+    station: "queued",
+    waiting: null,
+    bounces: 0,
+    ciFixes: 0,
+    branch: null,
+    worktree: null,
+    pr: null,
+    verdict: null, // { sha, model, at }: what was verified
+    reworks: null, // for a bug: the PR it repairs
+    history: [{ at: at(), event: "queued" }],
+  };
+}
+
+// The verifier must be the other model from the builder (Fable checks Opus's work and the reverse).
+export function verifierModel(item) {
+  return item.builderModel === "fable" ? "opus" : "fable";
+}
+
+// One event, one transition. Events that need the owner leave the item `waiting` at its station.
+export function apply(item, e) {
+  switch (e.type) {
+    case "start":
+      expect(item, "queued");
+      return move(item, "contract", "start", {
+        branch: e.branch ?? item.branch,
+        worktree: e.worktree ?? item.worktree,
+      });
+
+    case "contract-ok":
+      expect(item, "contract");
+      return move(item, "build", "contract-ok", { detail: e.detail });
+
+    case "contract-drift":
+      expect(item, "contract");
+      return hold(item, `spec drift: ${e.detail ?? "see the contract session"}`, "contract-drift");
+
+    case "built":
+      expect(item, "build", "ci-fix");
+      return move(item, "verify", "built", { pr: e.pr ?? item.pr, detail: e.sha });
+
+    case "verify-pass": {
+      expect(item, "verify");
+      needSha(e);
+      const verdict = { sha: e.sha, model: e.model ?? verifierModel(item), at: at() };
+      return move(item, item.screens ? "design" : "ci", "verify-pass", { verdict, detail: e.sha });
+    }
+
+    case "verify-fail": {
+      expect(item, "verify");
+      const bounces = item.bounces + 1;
+      if (bounces > LIMITS.bounces)
+        return hold(
+          { ...item, bounces },
+          `stuck: verifier bounced it ${bounces} times`,
+          "verify-fail",
+          e.detail,
+        );
+      return move(item, "build", "verify-fail", { bounces, verdict: null, detail: e.detail });
+    }
+
+    case "design-pass":
+      expect(item, "design");
+      return hold(
+        move(item, "walkthrough", "design-pass"),
+        "watch the walkthrough",
+        "walkthrough-ready",
+        e.detail,
+      );
+
+    case "design-fail": {
+      expect(item, "design");
+      const bounces = item.bounces + 1;
+      if (bounces > LIMITS.bounces)
+        return hold(
+          { ...item, bounces },
+          `stuck: design check bounced it ${bounces} times`,
+          "design-fail",
+          e.detail,
+        );
+      return move(item, "build", "design-fail", { bounces, verdict: null, detail: e.detail });
+    }
+
+    case "walkthrough-approve":
+      expect(item, "walkthrough");
+      return move(item, "ci", "walkthrough-approve");
+
+    case "walkthrough-comment":
+      // The owner asked for a change: that is rework, and the item goes back to the builder.
+      expect(item, "walkthrough");
+      return move(item, "build", "walkthrough-comment", {
+        verdict: null,
+        ownerRework: (item.ownerRework ?? 0) + 1,
+        detail: e.detail,
+      });
+
+    case "ci-passed":
+      expect(item, "ci");
+      needSha(e);
+      if (!item.verdict || item.verdict.sha !== e.sha)
+        // CI passed on a commit the verifier never saw: verify that commit first.
+        return move(item, "verify", "ci-passed-unverified", { verdict: null, detail: e.sha });
+      return move(item, "merge", "ci-passed", { detail: e.sha });
+
+    case "ci-failed": {
+      expect(item, "ci");
+      const ciFixes = item.ciFixes + 1;
+      if (ciFixes > LIMITS.ciFixes)
+        return hold(
+          { ...item, ciFixes },
+          `stuck: CI failed after ${LIMITS.ciFixes} fixes`,
+          "ci-failed",
+          e.detail,
+        );
+      return move(item, "ci-fix", "ci-failed", { ciFixes, detail: e.detail });
+    }
+
+    case "fixed":
+      // A CI fix is a new commit after the verdict, so it is verified again.
+      expect(item, "ci-fix");
+      return move(item, "verify", "fixed", { verdict: null, detail: e.sha });
+
+    case "head-moved":
+      // Reconcile saw a new commit on the PR that the verdict doesn't cover.
+      if (!item.verdict || item.verdict.sha === e.sha) return item;
+      if (!["ci", "merge", "design", "walkthrough"].includes(item.station)) return item;
+      return move(item, "verify", "head-moved", { verdict: null, detail: e.sha });
+
+    case "merged":
+      expect(item, "merge", "ci");
+      return move(item, "done", "merged", { detail: e.sha });
+
+    case "resolve":
+      // The owner dealt with whatever held the item; it carries on at its station.
+      if (!item.waiting) throw new TransitionError(`${item.id} is not waiting`);
+      return { ...item, waiting: null, history: log(item, "resolve", e.detail) };
+
+    case "drop":
+      return move(item, "dropped", "drop", { detail: e.detail });
+
+    default:
+      throw new TransitionError(`unknown event ${e.type}`);
+  }
+}
+
+// Which item goes next: bugs, then factory fixes from a retro, then items marked urgent, then
+// stages in the owner's ranking (unranked stages after, by number), then step number.
+export function order(items, ranking = []) {
+  const rank = (i) => {
+    const kind = { bug: 0, factory: 1 }[i.kind] ?? 2;
+    const urgent = i.urgent ? 0 : 1;
+    const stage = i.source?.stage;
+    const r =
+      stage === undefined ? 0 : ranking.includes(stage) ? ranking.indexOf(stage) : 1000 + stage;
+    return [kind, urgent, r, i.source?.step ?? 0];
+  };
+  return [...items].sort((a, b) => {
+    const ra = rank(a);
+    const rb = rank(b);
+    for (let k = 0; k < ra.length; k++) if (ra[k] !== rb[k]) return ra[k] - rb[k];
+    return 0;
+  });
+}
+
+// What a session in an item's workspace may do, from the item's station. Only the contract
+// session writes scenarios; no session may read them after that (the scenario runner is a script).
+export function role(item) {
+  if (!item) return null;
+  return (
+    {
+      contract: "contract",
+      build: "builder",
+      verify: "verifier",
+      design: "design",
+      "ci-fix": "ci-fixer",
+    }[item.station] ?? "idle"
+  );
+}

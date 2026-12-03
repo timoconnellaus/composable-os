@@ -24,7 +24,8 @@
     "upstream:check": "node scripts/upstream-sync-check.mjs",
     "ai:replay-cache": "node scripts/ai-replay-cache.mjs",
     "eval:calibrate": "pnpm --filter @composable-os/evals-judge calibrate",
-    "stage:status": "node scripts/stage-status.mjs"
+    "stage:status": "node scripts/stage-status.mjs",
+    "factory": "node scripts/factory/factory.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.4",
