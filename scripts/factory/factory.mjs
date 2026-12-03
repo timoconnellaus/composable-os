@@ -75,6 +75,7 @@ function flags(argv) {
         "--no-gh",
         "--mockup-agreed",
         "--init",
+        "--merge",
       ].includes(a)
     )
       out[a.slice(2)] = true;
