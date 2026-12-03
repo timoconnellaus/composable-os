@@ -442,7 +442,7 @@ build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 4** — not built — needs: step 2 — The tier, declared and checked
 
-- **Step 5** — in progress — branch `timoconnellaus/stage-78-parts` — Declared parts (`parts`, `needs`, `switchable`): the
+- **Step 5** — built — PR #678 — Declared parts (`parts`, `needs`, `switchable`): the
   manifest's `parts` in the SDK's schema and `validateManifest` (`packages/sdk/src/parts.ts`), the
   live manifest the merge of the parts on, `reconcileWaiting` on install, disable and enable,
   `ShippedExtension.features` for stage 91, `roles.json`'s `parts`, migration 1810, dated notes on
