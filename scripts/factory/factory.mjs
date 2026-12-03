@@ -328,7 +328,8 @@ function rolePrompt(item, r) {
   return [
     `You are the ${r} for factory item ${item.id}: ${item.title}. ${src}`,
     `Read ${join(ROOT, "docs/factory/README.md")} and your role below before anything else. When you`,
-    `finish, run the event your role names (factory event ${item.id} <type> ...) and stop.`,
+    `finish, run the event your role names (factory event ${item.id} <type> ...) and stop. If you`,
+    `can't finish your station, don't just stop: run factory event ${item.id} blocked --detail "<why, and what you need>".`,
     `\`factory\` is a command on your PATH; this workspace's branch may not have the factory's files. Run it as a plain command (no cd, pipe, redirect or $(...)): only a plain call runs outside the sandbox. It takes your commit from HEAD, and \`--sha main\` for main.`,
     ...request,
     "",
@@ -337,12 +338,12 @@ function rolePrompt(item, r) {
 }
 
 const ROLE_EVENTS = {
-  contract: ["contract-ok", "contract-drift"],
-  designer: ["mockup-ready"],
-  builder: ["built"],
-  verifier: ["verify-pass", "verify-fail"],
-  design: ["design-pass", "design-fail"],
-  "ci-fixer": ["fixed"],
+  contract: ["contract-ok", "contract-drift", "blocked"],
+  designer: ["mockup-ready", "blocked"],
+  builder: ["built", "blocked"],
+  verifier: ["verify-pass", "verify-fail", "blocked"],
+  design: ["design-pass", "design-fail", "blocked"],
+  "ci-fixer": ["fixed", "blocked"],
 };
 
 const ROLE_MODEL = (item, r) =>
@@ -401,6 +402,12 @@ function adoptScenarios(item) {
     ? registerScriptTests(readFileSync(pkgFile, "utf8"), targets)
     : null;
   if (pkg) writeFileSync(pkgFile, pkg);
+  // Formatted as the repo formats, so the copy matches what the builder formatted.
+  try {
+    sh("pnpm", ["exec", "biome", "format", "--write", ...targets], { cwd: item.worktree });
+  } catch {
+    // A file Biome doesn't format stays as it is.
+  }
   git("add", ...targets, ...(pkg ? ["package.json"] : []));
   git(
     "commit",

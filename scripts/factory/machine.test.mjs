@@ -146,3 +146,10 @@ test("a screen item whose mockup was agreed at intake goes straight to build", (
   const i = run({ ...step({ screens: true }), mockupAgreed: true }, "start", "contract-ok");
   assert.equal(i.station, "build");
 });
+
+test("a session that can't finish holds the item for the owner, saying why", () => {
+  const i = run(toVerify(), { type: "blocked", detail: "the failure is in a test" });
+  assert.equal(i.station, "verify");
+  assert.match(i.waiting.reason, /blocked: the failure is in a test/);
+  assert.equal(apply(i, { type: "resolve" }).waiting, null);
+});

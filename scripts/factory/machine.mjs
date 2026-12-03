@@ -217,6 +217,10 @@ export function apply(item, e) {
       expect(item, "merge", "ci");
       return move(item, "done", "merged", { detail: e.sha });
 
+    case "blocked":
+      // A session that can't finish its station hands the item to the owner, saying why.
+      return hold(item, `blocked: ${e.detail ?? "see the session"}`, "blocked", e.detail);
+
     case "resolve":
       // The owner dealt with whatever held the item; it carries on at its station.
       if (!item.waiting) throw new TransitionError(`${item.id} is not waiting`);
