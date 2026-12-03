@@ -195,6 +195,7 @@ export default defineExtension({
   id: "memberships",
   version: "0.1.0",
   contractVersion: 1,
+  tier: "general",
   label: "Memberships",
   description:
     "Membership plans paid every month and class passes bought once, with what each allows " +

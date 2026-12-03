@@ -25,6 +25,7 @@ import type { StaffedSpec } from "./staffed.ts";
 import type { StatesSpec } from "./states.ts";
 import type { StockMovesSpec, StockSpec } from "./stock.ts";
 import type { TeamSpec } from "./team.ts";
+import type { PackTier } from "./tier.ts";
 import type { UniqueSpec } from "./unique.ts";
 import type { WorkedOnSpec } from "./worked-on.ts";
 
@@ -1318,6 +1319,12 @@ export interface ExtensionSpec {
   contractVersion: number;
   label?: string;
   description?: string;
+  /**
+   * General or domain (ADR 0980, stage 78 step 4): would a business of a different kind install
+   * it unchanged? Every shipped pack declares one (the lint refuses one without). A general pack
+   * never requires a domain pack, nor names a domain pack's object outside a part that needs it.
+   */
+  tier?: PackTier;
   /**
    * Extensions this one needs installed first, by id (stage 42, ADR 0478): Courses requires
    * Programs. The host refuses to install it while one is missing, and installs shipped ones in

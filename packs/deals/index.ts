@@ -51,6 +51,7 @@ export default defineExtension({
   id: "deals",
   version: "1.2.0",
   contractVersion: 1,
+  tier: "general",
   label: "Deals",
   description:
     "Deals moving through pipelines of stages, with stage rules, probabilities, stage history " +

@@ -30,6 +30,7 @@ export default defineExtension({
   id: "ticketing",
   version: "0.1.0",
   contractVersion: 1,
+  tier: "general",
   label: "Ticketing",
   description:
     "Events, ticket types for sale and the tickets a paid order grants, with check-in at the " +

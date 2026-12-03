@@ -440,7 +440,10 @@ build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 - **Step 3** — not built — needs: step 2 — The coach's identifiers: `bookings.staffmember`, the
   `staffmember` role key, `staffMemberDay`; before the first client
 
-- **Step 4** — not built — needs: step 2 — The tier, declared and checked
+- **Step 4** — built — PR #677 — The tier, declared and checked: `tier` in the manifest (contract
+  version unchanged, an optional field), every pack declares one (Programs domain), the lint
+  refuses a pack without (`scripts/check-pack-tiers.mjs`), `tierIssues` in `cos ext check` and the
+  install check, `tiers` in `roles.json`, Courses' dated exception (`TIER_EXCEPTIONS`); no migration
 
 - **Step 5** — not built — needs: step 1 — Declared parts (`parts`, `needs`, `switchable`)
 

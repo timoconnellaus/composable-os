@@ -109,6 +109,7 @@ export default defineExtension({
   id: "rostering",
   version: "0.1.0",
   contractVersion: 1,
+  tier: "general",
   label: "Rostering",
   description:
     "Who works when: duties that are not classes, their weekly pattern and dated shifts, and the " +

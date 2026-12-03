@@ -66,6 +66,7 @@ export default defineExtension({
   id: "shop",
   version: "0.1.0",
   contractVersion: 1,
+  tier: "general",
   label: "Shop",
   description:
     "One list of the things the business sells, in their versions, sold online, in person or " +

@@ -3615,7 +3615,12 @@ pack's `requires` from the release's `roles.json`. Packs are in two tiers (stage
 [ADR 0980](adr/0980-general-and-domain-packs.md)): a **general** pack, which a business of another
 kind would install unchanged, never requires a **domain** pack, which serves one kind (Programs, a
 gym's training, requires Bookings; Bookings requires nothing). Courses still requires Programs
-until its session lesson is optional (stage 78 step 6); the tier is not yet declared or checked.
+until its session lesson is optional (stage 78 step 6), by an explicit, dated exception
+(`TIER_EXCEPTIONS`, `packages/sdk/src/tier.ts`). Each manifest declares its `tier` (stage 78 step 4):
+`pnpm lint` refuses a shipped pack without one (`scripts/check-pack-tiers.mjs`), and `cos ext check`
+and the install check (`tierIssues`, against the installed packs and those beside it) refuse a
+general pack that requires a domain pack or names a domain pack's object outside a part that needs
+it; `roles.json` carries each pack's `tiers`.
 
 **Screens in the admin** (stage 47, [ADR 0660](adr/0660-pack-screens-in-the-admin.md)): a shipped
 pack declares its staff screens (`screens` in its manifest: label, web block and export, the

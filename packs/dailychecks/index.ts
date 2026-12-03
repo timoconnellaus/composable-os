@@ -22,6 +22,7 @@ export default defineExtension({
   id: "dailychecks",
   version: "0.1.0",
   contractVersion: 1,
+  tier: "general",
   label: "Daily checklists",
   description:
     "Checklists done on their own: opening, closing and cleaning, due on set days by a set " +

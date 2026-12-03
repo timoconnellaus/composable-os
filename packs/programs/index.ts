@@ -77,6 +77,7 @@ export default defineExtension({
   id: "programs",
   version: "0.1.0",
   contractVersion: 1,
+  tier: "domain",
   label: "Programs",
   description:
     "An exercise bank, programs built from it as one layout (weeks, sessions, blocks, items, " +
