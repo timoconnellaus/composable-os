@@ -71,10 +71,13 @@ async function installOne(
     commit = (await options.host.commitShipped(shipped.id)).commit;
     const row = await options.db.query
       .selectFrom("core_extensions")
-      .select(["commit_oid"])
+      .select(["commit_oid", "features"])
       .where("id", "=", shipped.id)
       .executeTakeFirst();
-    if (row?.commit_oid === commit) {
+    // The product's switchable parts changed (stage 78 step 5): installed again to turn them.
+    const sameFeatures =
+      !shipped.features || row?.features === JSON.stringify([...shipped.features]);
+    if (row?.commit_oid === commit && sameFeatures) {
       return done({ id: shipped.id, outcome: "unchanged" });
     }
     await invokeByName(

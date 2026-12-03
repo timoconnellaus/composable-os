@@ -3,7 +3,7 @@
 // product does not include is not in its contract, so its client does not type it.
 import { buildContract, coreRegistry, forPacks, toolOperation } from "@composable-os/core";
 import type { ApiContract } from "@composable-os/core/http-contract";
-import { type Extension, toManifest } from "@composable-os/sdk";
+import { type Extension, toManifest, withAllParts } from "@composable-os/sdk";
 
 /**
  * A client repo's contract (stage 24, ADR 0422), from the release it deploys rather than from
@@ -55,7 +55,8 @@ export function productContract(extensions: readonly Extension[]): ApiContract {
 /** The operations the extensions' tools are, as a host that ships them serves them. */
 function extensionTools(extensions: readonly Extension[]) {
   return extensions.flatMap((extension) => {
-    const manifest = toManifest(extension);
+    // A declared part's tools too (stage 78 step 5): served where the part is on.
+    const manifest = withAllParts(toManifest(extension));
     return Object.entries(manifest.tools).map(([name, tool]) =>
       toolOperation(manifest, name, tool, "shipped"),
     );

@@ -165,3 +165,31 @@ glossary gives back today's words.
   orders and counts would be built for variants only.
 - **Stock places as a core base record**: the places, transfers and counts are a pack's objects
   over the host's `stock` behaviour, like every other pack.
+
+## Note, 2026-12-03 (stage 78 step 5 built)
+
+Decision 4 is built as written, with what the build had to settle:
+
+- **What is live is the merge.** The install merges the parts that are on into the manifest and
+  stores that as `core_extensions.manifest`, so every reader of the manifest (tools, views,
+  screens, permissions, roles, the automation registry, the reconciler) sees only what is on with
+  no change of its own. The declaration (`declared`), the product's `features` and `parts_on` are
+  kept beside it (migration 1810).
+- **The features come from the host.** `ShippedExtension.features` carries a pack's switchable
+  parts from the client's product to `extension.install`, as the host passes its packs; no person
+  switches a part. Stage 91 step 4 fills it from `Product.features` and `COS_ADDITIONS`. Until
+  then every switchable part is off.
+- **A part that turns on and fails its check refuses the change.** Installing or enabling a pack
+  re-checks the extensions with a part that needs it in the same batch; one that fails (it names
+  an object the pack does not have) refuses the install or enable, naming the extension and part,
+  rather than leaving the part off unseen. `cos ext check` checks every part whose packs are
+  beside it, switchable ones too, so a shipped pack cannot reach a deployment that way.
+- **Kept means kept.** An off part's fields are hidden like a removed field's, but
+  `extension.dropHidden` never drops them.
+- **`onlyWith` stays as built** (ADR 0812): its automation is in the registry and `waiting` while
+  the other pack is missing, and `broken` names what it misses once that pack is there. An
+  automation inside a part is instead absent while the part is off.
+- **Not followed:** a quarantined pack does not turn parts off (its tools are refused anyway), and
+  a part that adds to a role accounts already hold is not asked to be confirmed as a pack install
+  is (ADR 0990); no shipped pack declares one yet (stage 78 step 17 will).
+

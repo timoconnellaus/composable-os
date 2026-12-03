@@ -1,7 +1,7 @@
 // Every pack the release carries (every packs/<id>/, ADR 0420 as amended), for the tests that
 // generate and check the release's committed files: open-operations.json and api/v1/*.json. A
 // pack added to the repository is in those files without anyone listing it here.
-import { toManifest } from "@composable-os/sdk";
+import { toManifest, withAllParts } from "@composable-os/sdk";
 import { toolOperation } from "../src/extensions/tools.ts";
 import type { AnyOperation } from "../src/index.ts";
 
@@ -30,7 +30,8 @@ export const releasePackExtensions: PackExtension[] = Object.entries(entries)
 
 /** Every carried pack's tools as operations (`x.<pack>.<tool>`), as a host that installs it has. */
 export const releasePackTools: AnyOperation[] = releasePackExtensions.flatMap((extension) => {
-  const manifest = toManifest(extension);
+  // A declared part's tools are the release's too (stage 78 step 5): on where the part is on.
+  const manifest = withAllParts(toManifest(extension));
   return Object.entries(manifest.tools).map(([name, tool]) =>
     toolOperation(manifest, name, tool, "shipped"),
   );

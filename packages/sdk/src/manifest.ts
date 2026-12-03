@@ -62,6 +62,7 @@ import {
 import { measureIssues, measuresManifestSchema } from "./measures.ts";
 import { checkRoleMine, mineManifestSchema } from "./mine.ts";
 import { checkObjectOccupies, occupiesManifestSchema } from "./occupies.ts";
+import { declaredPath, mergeParts, partIssues } from "./parts.ts";
 import { checkObjectRecurring, recurringManifestSchema } from "./recurring.ts";
 import { renamedMessage } from "./renamed.ts";
 import { checkRestrictedFields, isRestrictedField } from "./restricted-fields.ts";
@@ -897,6 +898,69 @@ const BLOCK_NAME_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)+$/;
 /** A component a block exports: `Desk`, `RosterWeek`. */
 const COMPONENT_NAME_RE = /^[A-Z][A-Za-z0-9]{0,59}$/;
 
+/** A declared part's name (stage 78 step 5, ADR 1130): `sessionLesson`, `waitlist`. */
+export const PART_NAME_RE = /^[a-z][a-zA-Z0-9]{0,39}$/;
+/** At most this many packs a part needs. */
+export const MAX_PART_NEEDS = 5;
+
+/** A role a part adds, or what it adds to one of the pack's roles: checked once merged. */
+const partRoleSchema = z
+  .object({
+    label: z.string().min(1).max(60).optional(),
+    description: z.string().min(10).max(500).optional(),
+    permissions: z.array(z.string().max(80)).max(20).optional(),
+    read: z.array(z.string().max(80)).max(20).optional(),
+  })
+  .catchall(z.unknown());
+
+/** One declared part (stage 78 step 5, ADR 1130): see `PartSpec`. */
+export const partManifestSchema = z
+  .object({
+    label: z.string().min(1).max(100),
+    description: z.string().min(1).max(1000),
+    needs: z
+      .array(z.string().max(30))
+      .max(MAX_PART_NEEDS, `A part needs at most ${MAX_PART_NEEDS} packs`)
+      .optional(),
+    switchable: z.boolean().optional(),
+    objects: z
+      .never({
+        error:
+          "A part holds no whole objects: an object a business may not want is a reason for a separate pack (ADR 1130)",
+      })
+      .optional(),
+    fields: z.record(z.string(), z.record(z.string(), fieldManifestSchema)).optional(),
+    permissions: z
+      .object({
+        read: z.array(z.string().max(80)).max(100).optional(),
+        write: z.array(z.string().max(80)).max(100).optional(),
+        operations: z.array(z.string().max(100)).max(200).optional(),
+      })
+      .strict()
+      .optional(),
+    grantable: z.array(z.string().max(80)).max(20).optional(),
+    grantableLabels: z.record(z.string().max(80), z.string().min(10).max(300)).optional(),
+    restricted: z.array(z.string().max(80)).max(20).optional(),
+    roles: z.record(z.string(), partRoleSchema).optional(),
+    views: z.record(z.string(), viewManifestSchema).optional(),
+    recordTabs: z.record(z.string(), recordViewManifestSchema).optional(),
+    recordPanels: z.record(z.string(), recordViewManifestSchema).optional(),
+    dashboards: z.record(z.string(), dashboardManifestSchema).optional(),
+    tools: z.record(z.string(), toolManifestSchema).optional(),
+    automations: z.record(z.string(), automationManifestSchema).optional(),
+    screens: z.record(z.string(), screenManifestSchema).optional(),
+    todayItems: z.record(z.string(), todayItemManifestSchema).optional(),
+    portal: z.record(z.string(), portalSectionManifestSchema).optional(),
+    documentVariants: z
+      .record(
+        z.string().max(81),
+        z.record(z.string().max(200), z.record(z.string(), z.record(z.string(), z.unknown()))),
+      )
+      .optional(),
+  })
+  .strict();
+export type PartManifest = z.infer<typeof partManifestSchema>;
+
 export const manifestSchema = z.object({
   id: z.string(),
   version: z.string(),
@@ -974,6 +1038,8 @@ export const manifestSchema = z.object({
   portal: z.record(z.string(), portalSectionManifestSchema).optional(),
   /** A shipped pack's numbers on the owner's Today (stage 60, ADR 0870). */
   todayItems: z.record(z.string(), todayItemManifestSchema).optional(),
+  /** Declared parts (stage 78 step 5, ADR 1130): on beside the packs they need, or switched on. */
+  parts: z.record(z.string(), partManifestSchema).optional(),
 });
 export type ExtensionManifest = z.infer<typeof manifestSchema>;
 
@@ -1339,6 +1405,9 @@ export function toManifest(extension: Extension): ExtensionManifest {
         },
       ]),
     ),
+    ...(extension.parts && Object.keys(extension.parts).length
+      ? { parts: partsToManifest(extension) }
+      : {}),
   };
   const parsed = manifestSchema.safeParse(raw);
   if (!parsed.success) {
@@ -1346,6 +1415,65 @@ export function toManifest(extension: Extension): ExtensionManifest {
     return raw as unknown as ExtensionManifest;
   }
   return parsed.data;
+}
+
+/**
+ * A live extension's declared parts as manifest JSON (stage 78 step 5): each part's fields, tools,
+ * automations, screens, Today items and sections converted as the extension's own are (the same
+ * conversion, on the part's contents alone), the rest copied as plain data.
+ */
+function partsToManifest(extension: Extension): Record<string, unknown> {
+  const plain = (value: unknown) => JSON.parse(JSON.stringify(value)) as unknown;
+  return Object.fromEntries(
+    Object.entries(extension.parts ?? {}).map(([name, part]) => {
+      const inner = toManifest({
+        id: extension.id,
+        version: extension.version,
+        contractVersion: extension.contractVersion,
+        ...(part.fields ? { fields: part.fields } : {}),
+        ...(part.tools ? { tools: part.tools } : {}),
+        ...(part.automations ? { automations: part.automations } : {}),
+        ...(part.screens ? { screens: part.screens } : {}),
+        ...(part.todayItems ? { todayItems: part.todayItems } : {}),
+        ...(part.portal ? { portal: part.portal } : {}),
+      } as Extension);
+      const copied = (
+        [
+          "permissions",
+          "grantable",
+          "grantableLabels",
+          "restricted",
+          "roles",
+          "views",
+          "recordTabs",
+          "recordPanels",
+          "dashboards",
+          "documentVariants",
+          // Carried only so the check refuses it by name: a part holds no whole objects.
+          "objects",
+        ] as const
+      ).flatMap((key) => {
+        const value = (part as unknown as Record<string, unknown>)[key];
+        return value === undefined ? [] : [[key, plain(value)] as const];
+      });
+      return [
+        name,
+        {
+          label: part.label,
+          description: part.description,
+          ...(part.needs ? { needs: [...part.needs] } : {}),
+          ...(part.switchable !== undefined ? { switchable: part.switchable } : {}),
+          ...(part.fields ? { fields: inner.fields } : {}),
+          ...(part.tools ? { tools: inner.tools } : {}),
+          ...(part.automations ? { automations: inner.automations } : {}),
+          ...(part.screens ? { screens: inner.screens ?? {} } : {}),
+          ...(part.todayItems ? { todayItems: inner.todayItems ?? {} } : {}),
+          ...(part.portal ? { portal: inner.portal ?? {} } : {}),
+          ...Object.fromEntries(copied),
+        },
+      ];
+    }),
+  );
 }
 
 /**
@@ -1437,6 +1565,13 @@ export interface ValidateOptions {
    * declare a core permission such as `agreements:manage` as its own grantable one.
    */
   reservedIds?: readonly string[];
+  /**
+   * Packs installed (or beside it, for `cos ext check`) whose objects are in `knownObjects`: a
+   * declared part that needs only these is checked in full; one that needs another is checked
+   * for its shape and names only, and in full once that pack is installed (stage 78 step 5).
+   * Default: the packs `knownObjects` names an object of.
+   */
+  packs?: readonly string[];
 }
 
 /**
@@ -1828,6 +1963,57 @@ function schemaKeys(schema: unknown, into: Set<string> = new Set()): Set<string>
 }
 
 export function validateManifest(
+  input: unknown,
+  options: ValidateOptions = {},
+): { manifest: ExtensionManifest | null; issues: ManifestIssue[] } {
+  const whole = validateWhole(input, options);
+  const declared = whole.manifest;
+  if (!declared?.parts || !Object.keys(declared.parts).length) return whole;
+  // Declared parts (stage 78 step 5, ADR 1130). The pack alone, every part off, is checked above:
+  // nothing of the pack's own may lean on what a part adds. Each part is then checked merged in
+  // on its own, and all of them together, and what the check finds in what a part added is
+  // reported at the part. A part needing a pack that is not here is checked for its shape and
+  // names only; its contents are checked when that pack is installed (the install re-checks it).
+  const issues: ManifestIssue[] = [...whole.issues];
+  const seen = new Set(issues.map((i) => `${i.path}|${i.message}`));
+  const push = (issue: ManifestIssue) => {
+    const key = `${issue.path}|${issue.message}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    issues.push(issue);
+  };
+  for (const issue of partIssues(declared)) push({ code: "contract", ...issue });
+  const packs = new Set([
+    ...(options.packs ?? []),
+    ...(options.knownObjects ?? []).filter((o) => o.includes(".")).map((o) => o.split(".")[0]),
+  ]);
+  const ready = Object.entries(declared.parts)
+    .filter(([, part]) => (part.needs ?? []).every((id) => packs.has(id)))
+    .map(([name]) => name);
+  const sets = [...ready.map((name) => [name]), ...(ready.length > 1 ? [ready] : [])];
+  for (const names of sets) {
+    const withParts = mergeParts(declared, names);
+    for (const issue of withParts.issues) push({ code: "contract", ...issue });
+    const result = validateWhole({ ...withParts.manifest, parts: undefined }, options);
+    for (const issue of result.issues) {
+      if (whole.issues.some((w) => w.path === issue.path && w.message === issue.message)) continue;
+      const at = declaredPath(withParts.origins, issue.path);
+      push(
+        at
+          ? { ...issue, path: at }
+          : {
+              ...issue,
+              path: `parts.${names.join(", parts.")}`,
+              message: `${issue.path}: ${issue.message}`,
+            },
+      );
+    }
+  }
+  return { manifest: declared, issues };
+}
+
+/** The contract check of one manifest as it is, parts aside (`validateManifest` adds them). */
+function validateWhole(
   input: unknown,
   options: ValidateOptions = {},
 ): { manifest: ExtensionManifest | null; issues: ManifestIssue[] } {

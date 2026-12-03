@@ -80,6 +80,8 @@ function packsListHash(env: ShippedListEnv): Promise<string> {
         await contentHash(s.files),
         // Only a retired pack's entry says so, so every other client's record stays as it was.
         ...(s.retired ? ["retired"] : []),
+        // The product's switchable parts of it (stage 78 step 5), likewise only when it has some.
+        ...(s.features?.length ? [["features", ...s.features]] : []),
       ]),
     );
     return sha256Hex(JSON.stringify({ client: clientStampOf(env), entries }));

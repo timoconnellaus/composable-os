@@ -237,10 +237,18 @@ const raw = (text: string) => CompiledQuery.raw(text);
 export async function planReconcile(
   db: Kysely<CoreDatabase>,
   manifest: ExtensionManifest,
-  options: { now: string },
+  options: {
+    now: string;
+    /**
+     * The schema state to plan from, when another plan earlier in the same batch changes it (a
+     * pack installed, then the extensions whose parts wait for it: stage 78 step 5). Default: the
+     * database's.
+     */
+    current?: SchemaState;
+  },
 ): Promise<ReconcilePlan> {
   const { timezone } = await loadGeneralSettings(db);
-  const current = await loadSchemaState(db);
+  const current = options.current ?? (await loadSchemaState(db));
   const plan = planFromState(db, current, manifest, options.now, timezone);
   plan.issues.push(...(await dataIssues(db, current, plan.next, manifest.id, options.now, plan)));
   plan.changes.push(...(await locationFillNotices(db, plan)));
@@ -1411,7 +1419,16 @@ function finishPlan(
 export async function planDropHidden(
   db: Kysely<CoreDatabase>,
   ext: string,
-  options: { now: string; minAgeDays?: number; only?: string[] },
+  options: {
+    now: string;
+    minAgeDays?: number;
+    only?: string[];
+    /**
+     * `<object>.<local field name>` never dropped: the fields of the extension's declared parts, hidden
+     * while a part is off and kept for when it is on again (stage 78 step 5).
+     */
+    keep?: ReadonlySet<string>;
+  },
 ): Promise<ReconcilePlan> {
   const current = await loadSchemaState(db);
   const next = clone(current);
@@ -1435,7 +1452,10 @@ export async function planDropHidden(
     (f) =>
       f.extensionId === ext &&
       (droppedTables.has(f.tableName) ||
-        (f.status === "hidden" && due(f.hiddenAt) && wanted(`${f.object}.${f.name}`))),
+        (f.status === "hidden" &&
+          due(f.hiddenAt) &&
+          wanted(`${f.object}.${f.name}`) &&
+          !options.keep?.has(`${f.object}.${f.localName}`))),
   );
   for (const field of droppedFields) {
     if (droppedTables.has(field.tableName)) continue;

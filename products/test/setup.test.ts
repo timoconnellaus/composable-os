@@ -23,12 +23,13 @@ import { carriedCatalog, carriedOperations } from "./carried.ts";
 import { fixtureProduct, fixtureReleased, fixtureSetup } from "./fixtures/fixture-product.ts";
 
 let catalog: Catalog;
+// Loading every pack and core's registry takes seconds; more on a busy CI runner.
 beforeAll(async () => {
   // The fixture's demo is not this file's subject (products.test.ts holds the demo's check): it is
   // taken as having one that names no set-up record.
   const carried = await carriedCatalog();
   catalog = { ...carried, demos: { ...carried.demos, [fixtureProduct.id]: [] } };
-});
+}, 60_000);
 
 /** The fixture with `setup` in place of its own. */
 const withSetup = (setup: readonly SetupEntry[]): Product => ({
