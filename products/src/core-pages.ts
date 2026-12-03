@@ -63,6 +63,8 @@ export const CORE_RECORD_SECTIONS = {
     { id: "attention", tab: "overview", label: "Needs attention", order: 80 },
     { id: "timeline", tab: "messages", label: "Notes and calls", order: 10 },
     { id: "conversations", tab: "messages", label: "Conversations", order: 20 },
+    // Every record they hold for a period, from every held object (stage 89 step 3, ADR 1140).
+    { id: "holdings", tab: "payments", label: "What they hold", order: 30 },
     { id: "subscriptions", tab: "payments", label: "Recurring payments", order: 90 },
     { id: "agreements", tab: "paperwork", label: "Agreements", order: 10 },
     { id: "history", tab: "paperwork", label: "Changes to this page", order: 90 },

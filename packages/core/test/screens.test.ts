@@ -390,7 +390,7 @@ describe("what the admin's build holds (review of PR #303)", () => {
     expect(tab(await invoke("screens.mine", {}, context(member)))).toEqual({
       pack: "memberships",
       key: "holdings",
-      label: "What they hold",
+      label: "Memberships and passes",
       place: null,
       nav: null,
       route: "/s/memberships/holdings",

@@ -36,6 +36,8 @@ interface ActiveManifest {
     settings?: Record<string, SettingManifest>;
     tools?: Record<string, ToolManifest>;
     screens?: Record<string, ScreenManifest>;
+    /** Only each object's archetype mark is read here (stage 89). */
+    objects?: Record<string, { archetype?: { name: string } }>;
   };
 }
 
@@ -286,14 +288,20 @@ export const viewRecordViews = defineOperation({
     const byOrder = (a: RecordView, b: RecordView) => a.order - b.order || a.id.localeCompare(b.id);
     tabs.sort(byOrder);
     panels.sort(byOrder);
+    // "What they hold" is drawn only beside an installed object that is held (stage 89 step 3).
+    const holds = manifests.some(({ manifest }) =>
+      Object.values(manifest.objects ?? {}).some((o) => o.archetype?.name === "held"),
+    );
     const sections: (PageSection & { tab: string })[] = [
-      ...coreRecordSections(input.object).map((s) => ({
-        kind: "core" as const,
-        id: s.id,
-        label: s.label,
-        order: s.order,
-        tab: s.tab,
-      })),
+      ...coreRecordSections(input.object)
+        .filter((s) => s.id !== "holdings" || holds)
+        .map((s) => ({
+          kind: "core" as const,
+          id: s.id,
+          label: s.label,
+          order: s.order,
+          tab: s.tab,
+        })),
       // A declaration the host could not turn into a view is not drawn.
       ...[...tabs, ...panels]
         .filter((view): view is RecordView & { tab: string } => Boolean(view.spec && view.tab))

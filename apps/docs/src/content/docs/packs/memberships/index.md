@@ -65,9 +65,11 @@ too. Where they sit is the client's preset's (the gym's Members), each place a f
 2. **Spend it.** Booking a class, or staff booking a one-to-one session for a client, spends a
    use from the holder whose use would lapse first; a cancel in time gives it back.
 3. **See what is left.** A member reads their own and a linked child's (`mine`); staff read a
-   person's (`holdings`). On a person's page the holdings screen ("What they hold") is a section
-   of the `overview` tab, and the lists of their memberships and passes are sections of the
-   `payments` tab (ADR 1000).
+   person's (`holdings`). On a person's page the holdings screen ("Memberships and passes") is a
+   section of the `overview` tab; their memberships and passes are listed in "What they hold" on
+   the `payments` tab, with everything else they hold (a course enrolment). A membership and a
+   pass are each `held` (stage 89, ADR 1140), so a plan's and a pass type's page lists who holds
+   it ("Who holds it").
 4. **Give or void a pass by hand.** A person on the staff with `memberships:passes` gives a pass
    (`givePass`, with what its type pays for) or voids one (`voidPass`).
 5. **Change, pause or cool off a membership.** A member upgrades or downgrades; staff pause it for

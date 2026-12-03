@@ -44,6 +44,7 @@ import { CoachPersonBasics } from "#/components/people/coach-members";
 import { CustomerAccountCard } from "#/components/people/customer-account-card";
 import { PersonAttention } from "#/components/people/person-attention";
 import { PersonDetailsCard } from "#/components/people/person-details-card";
+import { PersonHoldings, useHeldObjects } from "#/components/people/person-holdings";
 import {
   type ActivityType,
   type AffiliationItem,
@@ -161,6 +162,7 @@ function PersonRecord({
   const taskActions = useTaskActions("person", person.id);
   const affiliations = useAffiliations("person", person.id);
   const history = useRecordHistory("person", person.id);
+  const held = useHeldObjects();
   const restore = useOpMutation("person.restore", { invalidates: ["affiliation."] });
   const { create } = useAppCommands();
   const [dialog, setDialog] = useState<"add" | "changeJob" | null>(null);
@@ -241,6 +243,10 @@ function PersonRecord({
     timeline: { content: timelinePanel() },
     // The inbox's section, for an account that reads the inbox.
     conversations: inbox.reads ? { content: <PersonConversations personId={person.id} /> } : null,
+    // What they hold: drawn once an object that is held is installed (stage 89 step 3).
+    holdings: held.objects.length
+      ? { content: <PersonHoldings personId={person.id} held={held.objects} /> }
+      : null,
     subscriptions: {
       titled: true,
       content: <PersonSubscriptionsCard personId={person.id} showNone />,

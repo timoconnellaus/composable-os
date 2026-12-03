@@ -3157,6 +3157,12 @@
         "terms"
       ]
     },
+    "archetype": {
+      "fields": {
+        "of": "course"
+      },
+      "name": "held"
+    },
     "byHand": {
       "fields": [
         "holder",
@@ -8212,6 +8218,13 @@
         "uses": "uses"
       }
     },
+    "archetype": {
+      "fields": {
+        "holder": "person",
+        "of": "plan"
+      },
+      "name": "held"
+    },
     "customer": {
       "field": "person",
       "guardians": {},
@@ -8385,12 +8398,12 @@
         "label": "Status",
         "options": [
           {
-            "label": "On trial",
-            "value": "trialing"
-          },
-          {
             "label": "Active",
             "value": "active"
+          },
+          {
+            "label": "On trial",
+            "value": "trialing"
           },
           {
             "label": "Past due",
@@ -8829,6 +8842,13 @@
         "until": "until",
         "uses": "uses"
       }
+    },
+    "archetype": {
+      "fields": {
+        "holder": "person",
+        "of": "passtype"
+      },
+      "name": "held"
     },
     "customer": {
       "field": "person",
