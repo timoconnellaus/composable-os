@@ -457,6 +457,7 @@
 - [organisation.* operations](https://docs.composableos.dev/reference/operations/organisation/): The core operations named organisation.*
 - [outbound.* operations](https://docs.composableos.dev/reference/operations/outbound/): The core operations named outbound.*
 - [outside.* operations](https://docs.composableos.dev/reference/operations/outside/): The core operations named outside.*
+- [party.* operations](https://docs.composableos.dev/reference/operations/party/): The core operations named party.*
 - [person.* operations](https://docs.composableos.dev/reference/operations/person/): The core operations named person.*
 - [personCode.* operations](https://docs.composableos.dev/reference/operations/personcode/): The core operations named personCode.*
 - [places.* operations](https://docs.composableos.dev/reference/operations/places/): The core operations named places.*

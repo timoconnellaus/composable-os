@@ -30,6 +30,11 @@ roster as everyone's shifts.
   **time and materials**), default rate, owner, description and lost reason. It keeps three facts
   the host sets: **accepted** (when, and whether by a quote or by the office on the customer's
   word), **signed off** and **invoiced**.
+- **Who else is on a job**: its parties, people and organisations in a role: the **agency** that
+  sent the work order, its **property manager**, the **landlord** it acts for and the **tenant**
+  who gives access. They are added on the job's People tab and listed on each person's page under
+  "On these records" (core parties, `party.add`, `party.list`). Being on a job gives them no access
+  to it.
 - **Pipeline** and **job stage** (`jobs.pipeline`, `jobs.stage`): a kind of job and its steps,
   edited under Settings. Seeded: **Trades** (Enquiry, Site visit, Quoting, Quote sent, Accepted,
   Scheduled, In progress, Complete, Signed off, Invoiced, Paid, Lost, Cancelled) and **Projects**

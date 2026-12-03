@@ -129,6 +129,12 @@ Read these before writing. They are the source of truth; this skill only gives t
    record that is about a time (a class, an event, a shift), `board: true` on a select its records
    move through (a status, a stage; never a category), an `image` field for a gallery. A state or
    stage already makes a board.
+   People or organisations on a record in a role (a job's tenant and landlord, a deal's decision
+   maker) are **parties** (ADR 1141): declare `parties: { roles: [{ value, label }] }` on the object,
+   never a child object of a person, a role and a note. They are core: the record page lists them,
+   the person page lists every record someone is on, and erase and merge carry them. A tool puts
+   someone on a record with `party.add` (`{ object, id, who: { object: "person", id }, role }`),
+   with the object in the pack's `permissions.write`.
 9. **Add behaviours** the request needs (below).
 10. **Write a README and a first test**: `test/<id>.test.ts` with `createTestHost(extension)` and
    `expect(host.issues).toEqual([])` (Deals: `test/deals.test.ts`, first test).

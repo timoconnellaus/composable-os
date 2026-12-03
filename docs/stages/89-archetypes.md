@@ -294,7 +294,7 @@ parallel).
 
 - **Step 4** — not built — needs: step 1 — Scheduled, adopted by Bookings and Jobs
 
-- **Step 5** — not built — Parties, a core record;
+- **Step 5** — in progress — branch `timoconnellaus/stage-89-parties` — Parties, a core record;
   Deals' participants moved onto it; Jobs' roles
 
 - **Step 6** — not built — needs: step 2, step 3, step 4, stage 86 step 1 — Roles and screen

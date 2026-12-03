@@ -3,7 +3,7 @@ title: Jobs
 summary: Jobs and projects moving through pipelines of stages, with sites, visits booked with a crew who are never in two places at once, lines of what is quoted, added and used, variations, charge-out rates and a download of what is unbilled.
 stage: 39
 spec: docs/stages/39-jobs.md
-adrs: [0100, 0507, 0513, 0621, 0626, 0650, 0750, 0751, 0755, 0756, 0863]
+adrs: [0100, 0507, 0513, 0621, 0626, 0650, 0750, 0751, 0755, 0756, 0863, 1141]
 ---
 
 ## What it is for
@@ -26,6 +26,11 @@ roster as everyone's shifts.
   **time and materials**), default rate, owner, description and lost reason. It keeps three facts
   the host sets: **accepted** (when, and whether by a quote or by the office on the customer's
   word), **signed off** and **invoiced**.
+- **Who else is on a job**: its parties, people and organisations in a role: the **agency** that
+  sent the work order, its **property manager**, the **landlord** it acts for and the **tenant**
+  who gives access. They are added on the job's People tab and listed on each person's page under
+  "On these records" (core parties, `party.add`, `party.list`). Being on a job gives them no access
+  to it.
 - **Pipeline** and **job stage** (`jobs.pipeline`, `jobs.stage`): a kind of job and its steps,
   edited under Settings. Seeded: **Trades** (Enquiry, Site visit, Quoting, Quote sent, Accepted,
   Scheduled, In progress, Complete, Signed off, Invoiced, Paid, Lost, Cancelled) and **Projects**

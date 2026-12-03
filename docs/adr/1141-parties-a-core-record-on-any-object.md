@@ -29,3 +29,15 @@ conflict search (law) looks across every record, and a party may one day see the
 - The person page shows "On these records" across every object, and the record page its people.
 - Erase, merge and the Trash carry parties with their person and their record.
 - A law product's conflict check can search one table.
+
+## Amendment, 2026-12-03: how the data step is built
+
+Built by stage 89 step 5. "A pack data step" is a declaration, not code a pack runs:
+`parties: { roles, movedFrom: { object, record, party, role, note? } }` on the object taking the
+parties names its pack's retired object and which of its fields play each part. The reconciler,
+at the upgrade that hides that object, moves its live records onto `core_party` in the same batch
+(each keeping its id's time as `pty_<ulid>`, who made it and when), reports the count as a
+`move_parties` change, so `cos ext check` is the dry run, and stops the plan if a record's role is
+one the object does not declare. A later upgrade moves nothing; the retired object's records stay
+hidden with it until its table is dropped. No data is copied by a migration (core migrations never
+touch `x_*` tables).
