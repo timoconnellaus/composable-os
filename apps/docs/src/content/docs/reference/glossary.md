@@ -1686,6 +1686,22 @@ MIT, inside the release; copied into a client app with `cos add`, recorded in
 holds no rules; the block lint refuses one that does (stage 24, ADRs 0401, 0424).
 _Avoid_: component (too general), widget (a widget is a dashboard tile), template
 
+### Shared part
+
+A piece screens are built from and never hand-write: a web primitive (`packages/ui`, copied into
+the blocks' base layer), a native base part (`blocks/native-base`) or one of the app's generic
+parts (`apps/app/src/components`: DataTable, the views, the field widgets, the record page).
+_Avoid_: component library, widget
+
+### Workbench
+
+`apps/workbench` (stage 88, ADR 1110): a dev server of its own that draws every shared part in
+every **scenario** (a state worth seeing: empty, long, invalid, busy, failed), at every width and in
+every look, where the owner pins comments the agent session receives and approves a part. A part's
+**approval** is tied to its **fingerprint** (its files and what they import); a change makes it
+**stale**. An agent records an approval only on the owner's word.
+_Avoid_: Storybook, preview (a preview is `apps/screens`' docs picture of a block)
+
 ### Docs site
 
 The technical documentation at docs.composableos.dev, `apps/docs` (ADR 0930). Its **reference
