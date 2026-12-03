@@ -4,7 +4,7 @@
 // git does not track (a local settings file, an .npmrc, a key, a .dev.vars) never reaches an image
 // that runs a business's tests. A new file is built in once it is added (`git add`).
 //
-//   node apps/checks/scripts/build-image.mjs [tag]     (default cos-checks:test)
+//   node apps/checks/scripts/build-image.mjs [tag] [--platform linux/amd64]   (default cos-checks:test)
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -28,15 +28,20 @@ export function contextFiles() {
     .filter((f) => f && existsSync(join(root, f)));
 }
 
-/** Builds the image as `tag`; resolves with docker's exit code. */
-export function buildImage(tag) {
+/**
+ * Builds the image as `tag`; resolves with docker's exit code. `platform` is the one Containers
+ * runs (linux/amd64) when the image is to be pushed; a local test builds for the machine's own.
+ */
+export function buildImage(tag, { platform } = {}) {
   const files = contextFiles();
   return new Promise((done, fail) => {
     const tar = spawn("tar", ["-cf", "-", "--null", "-T", "-"], {
       cwd: root,
       stdio: ["pipe", "pipe", "inherit"],
     });
-    const docker = spawn("docker", ["build", "-f", "apps/checks/Dockerfile", "-t", tag, "-"], {
+    const args = ["build", "-f", "apps/checks/Dockerfile", "-t", tag];
+    if (platform) args.push("--platform", platform);
+    const docker = spawn("docker", [...args, "-"], {
       cwd: root,
       stdio: ["pipe", "inherit", "inherit"],
     });
@@ -49,5 +54,8 @@ export function buildImage(tag) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  process.exit(await buildImage(process.argv[2] ?? "cos-checks:test"));
+  const args = process.argv.slice(2);
+  const at = args.indexOf("--platform");
+  const platform = at >= 0 ? args.splice(at, 2)[1] : undefined;
+  process.exit(await buildImage(args[0] ?? "cos-checks:test", { platform }));
 }

@@ -23414,13 +23414,33 @@
           },
           "versions": {
             "type": "number"
+          },
+          "business": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "startedFrom": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "startedFrom"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
           "draft",
           "changes",
           "canPublish",
-          "versions"
+          "versions",
+          "business"
         ],
         "additionalProperties": false
       },

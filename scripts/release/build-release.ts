@@ -13,8 +13,12 @@
 // building twice). Nothing about the output depends on time, the machine or build order.
 //
 // Usage: node scripts/release/build-release.ts --version 1.2.3 [--host crm] [--out release-out]
-//          [--repository owner/repo] [--skip-build]
+//          [--repository owner/repo] [--skip-build] [--images-pushed]
 //        node scripts/release/build-release.ts --version 1.2.3 --hosts all [--out release-out]
+//
+// --images-pushed: release.yml pushed this version's container images (the checks sandbox's) to
+// the fleet's registry, so the manifest names them; without it, it names none and a fleet runs
+// without the sandbox (ADR 1092).
 //
 // --host is a product id (hosts/<id>/host.ts) or the path of a product.ts; the default is
 // the repository's default product. The Workers, their resources, the release files and the
@@ -294,7 +298,16 @@ async function buildOne(
 
   const migrations = readMigrations(ROOT);
   const manifest = await generateManifest(
-    { root: ROOT, product, version, commit, repository, wranglerVersion },
+    {
+      root: ROOT,
+      product,
+      version,
+      commit,
+      repository,
+      wranglerVersion,
+      // release.yml passes it only when its checks-image-push job pushed this version's image.
+      imagesPushed: args["images-pushed"] === true,
+    },
     builds,
     migrations,
   );

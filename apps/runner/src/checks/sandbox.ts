@@ -144,6 +144,7 @@ export async function runChecks(
           state: "not_run",
           reason: `The local checks server at ${devUrl} did not answer (${reason}): start it with pnpm --filter @composable-os/checks dev.`,
         };
+  const began = Date.now();
   let response: Response;
   try {
     response = bound
@@ -160,5 +161,28 @@ export async function runChecks(
   } catch {
     return fail("its answer was not JSON");
   }
-  return readAnswer(parsed) ?? fail("its answer was not a checks answer");
+  const run = readAnswer(parsed);
+  if (!run) return fail("its answer was not a checks answer");
+  console.log(timingLine(extensions.length, response.headers.get("cos-checks-start"), run, began));
+  return run;
+}
+
+/**
+ * The run's times, in the runner's log: whether the container was started for it and how long it
+ * took to be ready (cos-checks' `cos-checks-start` header), the checks' own time in the container,
+ * and the whole, as the builder waited for it. What a check costs from a cold container is read
+ * from this line (docs/deploying.md, "The checks sandbox on a fleet").
+ */
+export function timingLine(
+  count: number,
+  start: string | null,
+  run: SandboxRun,
+  began: number,
+): string {
+  const container = /^(cold|warm);ms=(\d+)$/.exec(start ?? "");
+  const ready = container
+    ? `${container[1]} container ready in ${container[2]} ms`
+    : "container n/a";
+  const checks = run.state === "ran" ? `checks ${run.ms} ms` : "checks n/a";
+  return `checks sandbox: ${count} extension(s), ${ready}, ${checks}, total ${Date.now() - began} ms`;
 }

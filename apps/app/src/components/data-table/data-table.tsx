@@ -168,6 +168,25 @@ export interface DataTableProps<Row extends { id: string }> {
   pendingObject?: string;
 }
 
+/**
+ * What a row is called when it is pointed at in Build's preview (stage 87 step 6): the record's
+ * title (the object's title field, else the first column), never the text of every cell run
+ * together; the object's label when the row has no words for it.
+ */
+export function rowTitle(
+  object: ObjectDefinition,
+  visible: readonly FieldDefinition[],
+  row: { id: string },
+): string {
+  const values = row as unknown as Record<string, unknown>;
+  const names = [object.titleField, visible[0]?.name, "displayName", "title", "name"];
+  for (const name of names) {
+    const value = name ? values[name] : undefined;
+    if (typeof value === "string" && value.trim()) return value.trim().slice(0, 120);
+  }
+  return object.label;
+}
+
 /** Column widths: grid tracks by field type, so every (absolutely positioned) row lines up. */
 function track(field: FieldDefinition, first: boolean): { min: number; css: string } {
   if (first) return { min: 240, css: "minmax(240px,2fr)" };
@@ -556,6 +575,7 @@ export function DataTable<Row extends { id: string }>({
                     key={item.key}
                     row={row}
                     object={object.name}
+                    title={rowTitle(object, visible, row)}
                     index={item.index}
                     offset={item.start - HEADER_HEIGHT}
                     gridTemplateColumns={gridTemplateColumns}
@@ -629,6 +649,8 @@ interface DataTableRowProps<Row extends { id: string }> {
   row: Row;
   /** The row's object, for pointing at it in Build's preview. */
   object: string;
+  /** The record's title, which the row is named by when pointed at. */
+  title: string;
   index: number;
   /** Where the row sits in the body, in px (it is absolutely positioned). */
   offset: number;
@@ -654,6 +676,7 @@ interface DataTableRowProps<Row extends { id: string }> {
 function DataTableRowImpl<Row extends { id: string }>({
   row,
   object,
+  title,
   index,
   offset,
   gridTemplateColumns,
@@ -681,7 +704,7 @@ function DataTableRowImpl<Row extends { id: string }>({
       style={{ gridTemplateColumns, transform: `translateY(${offset}px)` }}
       onClick={() => onActivate(index)}
       onDoubleClick={() => onOpen?.(row)}
-      {...pointAt({ kind: "record", object, record: row.id })}
+      {...pointAt({ kind: "record", object, record: row.id, label: title })}
     >
       {selectable && (
         <td className={cn("left-0 flex min-h-10 items-center pl-4", STICKY_CELL)}>

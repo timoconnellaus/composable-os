@@ -15,6 +15,7 @@ import {
   formatMinuteOfDay,
   formatMinutes,
   formatMonth,
+  plural,
   sameWallClock,
   weekOf,
 } from "../src/display.ts";
@@ -167,5 +168,14 @@ describe("durations", () => {
     expect(formatMinutes(90)).toBe("1 h 30 min");
     expect(formatMinutes(0)).toBe("");
     expect(formatMinutes(null)).toBe("");
+  });
+});
+
+describe("counts", () => {
+  it("say the noun for one and for many", () => {
+    expect(plural(1, "record")).toBe("1 record");
+    expect(plural(2, "record")).toBe("2 records");
+    expect(plural(0, "setting")).toBe("0 settings");
+    expect(plural(3, "row stays", "rows stay")).toBe("3 rows stay");
   });
 });

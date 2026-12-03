@@ -497,11 +497,26 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   them as `COS_RETIRED_PACKS` (`clientRetiredPacks`, never a registry row), cos-runner's shipped
   list marks each `retired`, and the boot's install updates one where the client has it and
   installs it nowhere else (outcome `retired`; `extension.list` never offers it).
-  `checkHistory` holds each product to `products/released.json`, every pack it has listed, so
-  no pack leaves unmarked. A release's client kit carries `products.json` (each product's packs
+  `checkHistory` holds each product to `products/released.json` (each product's `packs`, every
+  pack it has listed, and its `setup`, every setup key a release shipped with its kind and
+  hash), so no pack leaves unmarked, no released key is reused for another kind and no released
+  `call` changes. A product's **setup** (stage 91 step 1, ADR 1160; `setup?: SetupEntry[]`,
+  `products/src/setup.ts`) lists the set-up records and settings a business starts with, as
+  `record`, `settings` and `call` entries with `{ $ref }` to earlier entries and `{ $seed }` to a
+  pack's seed records; `checkSetup` (part of `checkProduct`) refuses an object, field, seed or
+  setting no listed pack declares, a reference to a later key, a repeated key, and a call that
+  sends or touches identity, approval policy, billing, extension authoring or starters
+  (`setupRefusal`), against a catalog that carries each pack's fields, seeds, settings and tools
+  and core's operations. Running setup at install is step 2, not built. A release's client kit carries `products.json` (each product's packs
   and retired packs), and `cos fleet upgrade` refuses, before it pauses anyone, a release that
   lacks a client's product or one of its additions. The package's tests run it. A client runs a product by the client setting `COS_PRODUCT` (stage 81
   step 3; `currentProduct` in core reads it per request).
+- **Archetypes** (stage 89, ADR 1140; not built): shapes a pack's object adopts from
+  `packages/sdk/src/archetypes/` (staged, held, scheduled), each a function returning part of a
+  manifest the object only adds to; no base table, no parent pack, nothing at run time. Every
+  shipped object's expanded manifest is snapshot-tested, so an archetype change shows its effect on
+  each object. **Parties** (ADR 1141) are a core record, `core_party`, on any object that declares
+  its roles.
 - **`places.mine`** (stage 79 step 5; `packages/core/src/operations/places.ts`, the arranging in
   `packages/core/src/places.ts`): the caller's menu, the one answer the sidebar, a place's tab
   strip, search, Settings → Your business and the fixed-role shell render. Places in the preset's
@@ -582,8 +597,10 @@ How stage 3b added authoring ([ADR 0041](adr/0041-extension-authoring-and-propos
   automations from the manifest it evaluated, and sends them over `CHECKS_SANDBOX` (kept apart:
   the client names its container); `build.extension` and Publish run it, and its issues join the
   draft's checks. Extension code runs only in workerd: in the runner, and in the container only
-  as its tests, each run a process group killed at its five-minute deadline. A deployment without
-  the binding says the tests did not run.
+  as its tests, each run a process group killed at its five-minute deadline. cos-checks is a
+  fleet Worker: the release pushes its image to the fleet account's registry, the deploy engine
+  makes its container application and gives the runner the binding (`ensureContainers`,
+  `fleetBindings`). A deployment without the binding says the tests did not run.
 - **Code Mode** ([ADR 0042](adr/0042-code-mode.md)): the MCP `code` tool (operation `code.run`)
   runs a client model's script in a throwaway Dynamic Worker as the connected user's `mcp` actor.
   - **Calls.** Each `ops.call` goes through the pipeline with that user's role, scopes and
@@ -953,7 +970,7 @@ app's frame, reached from a Build link the frame draws for `extensions:manage`.
   preview hostname, where the app runs in the client's draft scope (every store the draft's own,
   every gatekeeper refused and recorded). Build shows it in a frame (`BuildPreview`, with
   `PreviewBridge` inside the frame for outlines and renewed tickets).
-- **Not yet** (later steps): extensions through the builder, the checks sandbox, starting a
+- **Not yet** (later steps): extensions through the builder, starting a
   product, pointing, the monthly limit.
 
 ### 7. Identity
@@ -1403,6 +1420,9 @@ docs/
   roadmap.md           stage order and status
   adr/                 one record per significant decision
   stages/              per-stage agreed spec + acceptance criteria
+  domains/             a brief per kind of business (trades, insurance, law): who uses it, its words,
+                       objects and roles, journeys, and each need met by a pack, the platform, the
+                       product or nothing yet
   spikes/              time-boxed experiments and their findings
   deploying.md         install, secrets, Deploy button, upgrades
   guides/              cross-cutting guides, published on the docs site (ADR 0930)

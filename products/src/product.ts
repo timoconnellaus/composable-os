@@ -8,6 +8,7 @@
 // A product names what packs offer; it declares nothing. The check (check.ts) holds it to what
 // the release's packs really declare.
 import type { CorePageId } from "./core-pages.ts";
+import type { SetupEntry } from "./setup.ts";
 
 /**
  * One thing a tab shows:
@@ -114,6 +115,14 @@ export interface Product {
    * None yet: the menu's labels are the words a business reads today.
    */
   words?: Readonly<Record<string, string>>;
+  /**
+   * The set-up records and settings a business starts with, in order (stage 91 Part B, ADR 1160):
+   * written in `products/<id>/setup.ts`. Each entry makes a record of a listed pack's object (or
+   * renames one of its seed records), sets a listed pack's or core's settings, or calls another
+   * operation setup may call. The check holds it to what the packs declare; `released.json`
+   * keeps every key a release shipped. Left out: none.
+   */
+  setup?: readonly SetupEntry[];
 }
 
 /** Declares a product. The check, not this, holds it to the packs. */

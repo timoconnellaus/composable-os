@@ -1,5 +1,5 @@
 # The checks sandbox (stage 87 step 4, ADR 1092): the platform's own checkout with the test
-# toolchain installed, running the checks server (src/server.ts, bundled to dist/server.mjs). Built
+# toolchain installed, running the checks server (src/server.ts, bundled to bundle/server.mjs). Built
 # for each release from the checkout's tracked files (scripts/build-image.mjs: a tar of `git
 # ls-files`, never an untracked file), so a business's extension is tested against the platform
 # version it runs on. Everything is installed here, at build time: the container runs with no
@@ -40,4 +40,4 @@ ENV PORT=8080
 EXPOSE 8080
 WORKDIR /platform/apps/checks
 ENTRYPOINT ["/usr/bin/tini", "--"]
-CMD ["node", "dist/server.mjs"]
+CMD ["node", "bundle/server.mjs"]

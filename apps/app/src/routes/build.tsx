@@ -1,8 +1,9 @@
 // Build (stage 87, ADR 1090; `the-builder.html`): the business's owner and admins change how their
 // app is designed (its screens) by talking to the builder. A full-screen page of its own, outside the app's frame,
 // reached from the Build link the frame draws for anyone with `extensions:manage` (so no menu can
-// remove it). The top bar: Build, the business, the draft with its count, History, Changes, Back
-// to the app, Publish, and Build's menu (the builder's allowance this month, step 7). The chat on
+// remove it). The top bar: Build, the business and the product it started from, the draft with its
+// count, History, Changes, Back to the app, Publish, and Build's menu (the builder's allowance this
+// month, step 7); on a phone one row of Build, the draft and Publish, the rest in the menu. The chat on
 // the left; on the right the preview, the business's app on its draft's copy (step 2,
 // `BuildPreview`). On a phone Chat and Preview are two tabs. Pointing at something in the preview
 // (step 6) puts a chip in the message box, and on a phone goes back to the chat. An editor
@@ -10,8 +11,11 @@
 // Publish.
 //
 // `?ask=` carries a request the Assistant handed over: it is sent as the first message.
+
+import { plural } from "@composable-os/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
+import { DropdownMenuItem } from "@composable-os/ui/components/dropdown-menu";
 import {
   Sheet,
   SheetContent,
@@ -32,6 +36,7 @@ import { BuildUsageMenu } from "#/components/build/build-usage-menu";
 import { HistorySheet } from "#/components/build/history-sheet";
 import { PublishDialog } from "#/components/build/publish-dialog";
 import { useBuildChat } from "#/components/build/use-build-chat";
+import { currentProductName } from "#/components/product-name";
 import { MAX_POINTED, type Pointed } from "#/lib/point";
 import { useOp } from "#/lib/query";
 import { getSession } from "#/server/session.public";
@@ -77,7 +82,10 @@ function BuildPage() {
 
   const draft = draftQuery.data;
   const count = draft?.changes.length ?? 0;
-  const business = settings.data?.orgName?.trim() || "your business";
+  // The business's name (Settings' organisation name, else the deployment's label) and the product
+  // it started from, as `build.draft` answers them; the settings' name while the draft loads.
+  const business = draft?.business.name ?? (settings.data?.orgName?.trim() || currentProductName());
+  const startedFrom = draft?.business.startedFrom ?? null;
 
   // A request the Assistant handed over (Part B): sent once, then dropped from the address.
   useEffect(() => {
@@ -95,31 +103,46 @@ function BuildPage() {
 
   return (
     <div className="flex h-dvh flex-col bg-background" data-testid="build-page">
-      <header className="flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
+      {/* One row at every width: on a phone, Build, the draft and Publish, with History, Changes
+          and Back to the app in the menu (`the-builder-on-a-phone.html`). */}
+      <header className="flex shrink-0 items-center gap-2 border-b px-4 py-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
         <h1 className="font-semibold" data-page-title tabIndex={-1}>
           Build
         </h1>
-        <span className="hidden truncate text-sm text-muted-foreground sm:inline">{business}</span>
+        <span
+          className="hidden min-w-0 truncate text-sm text-muted-foreground sm:inline"
+          data-testid="build-business"
+        >
+          {business}
+          {startedFrom ? ` · started from ${startedFrom}` : ""}
+        </span>
         {count ? (
-          <Badge variant="secondary" data-testid="build-draft-pill">
-            Draft · {count} {count === 1 ? "change" : "changes"}
+          <Badge variant="secondary" className="shrink-0" data-testid="build-draft-pill">
+            <span className="max-sm:hidden">Draft · </span>
+            {plural(count, "change")}
           </Badge>
         ) : null}
         <div className="flex-1" />
-        <Button variant="ghost" size="sm" onClick={() => setHistoryOpen(true)}>
-          <HistoryIcon /> <span className="hidden sm:inline">History</span>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="max-sm:hidden"
+          onClick={() => setHistoryOpen(true)}
+        >
+          <HistoryIcon /> History
         </Button>
         <Button
           variant="ghost"
           size="sm"
+          className="max-sm:hidden"
           onClick={() => setChangesOpen(true)}
           data-testid="build-open-changes"
         >
           <ListChecksIcon /> Changes {count ? <Badge variant="outline">{count}</Badge> : null}
         </Button>
-        <Button variant="outline" size="sm" asChild>
+        <Button variant="outline" size="sm" className="max-sm:hidden" asChild>
           <Link to="/">
-            <ArrowLeftIcon /> <span className="hidden sm:inline">Back to the app</span>
+            <ArrowLeftIcon /> Back to the app
           </Link>
         </Button>
         <Button
@@ -130,7 +153,23 @@ function BuildPage() {
         >
           Publish
         </Button>
-        <BuildUsageMenu />
+        <BuildUsageMenu
+          phoneItems={
+            <>
+              <DropdownMenuItem onSelect={() => setHistoryOpen(true)}>
+                <HistoryIcon /> History
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => setChangesOpen(true)}>
+                <ListChecksIcon /> Changes{count ? ` (${count})` : ""}
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/">
+                  <ArrowLeftIcon /> Back to the app
+                </Link>
+              </DropdownMenuItem>
+            </>
+          }
+        />
       </header>
       {notice ? (
         <p className="border-b bg-muted px-4 py-2 text-sm" role="status" data-testid="build-notice">

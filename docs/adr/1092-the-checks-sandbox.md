@@ -20,7 +20,7 @@ said the tests did not run.
 
 ### What runs, and where
 
-- **`apps/checks`**: a Node server (`src/server.ts`, bundled to `dist/server.mjs`) with one route,
+- **`apps/checks`**: a Node server (`src/server.ts`, bundled to `bundle/server.mjs`) with one route,
   `POST /run { extensions: [{ id, files, declares }] }` (at most ten), answering `{ tests, screens,
   ms }`, each check `{ ok, issues }` and each issue `{ extension, check, file?, line?, message }`.
   One run at a time.
@@ -28,7 +28,7 @@ said the tests did not run.
   the names of its tools and automations, from the manifest the runner evaluated under Worker
   Loader; its tests run in workerd; its files are otherwise read as text. `cos ext check`'s own
   evaluation in Node stays the command's, on a developer's own code.
-- **Each run is a job process** (`src/job.ts`, `dist/job.mjs`) started in a process group of its
+- **Each run is a job process** (`src/job.ts`, `bundle/job.mjs`) started in a process group of its
   own (`src/supervise.ts`). The group is killed when the job answers, at the run's deadline (five
   minutes for the whole run), and when the caller goes (the runner's own timeout closes the
   request): vitest, workerd and anything they started end with it, and a request waiting its turn
@@ -101,26 +101,70 @@ said the tests did not run.
 - **The dialog's checks line**, with an extension in the draft and the sandbox passed: "Checks
   passed: the extension check, its tests, and the screen rules."
 
-### The release
+### The release, and a fleet
 
 - `release.yml`'s `checks-image` job builds the image for each release from the tag's checkout and
   proves it (`apps/checks/scripts/image-test.mjs`): run with `--network none`, it cannot reach the
   internet, its user cannot write the toolchain, the checkout or the server, it passes a tested
   extension, refuses a tool no test names, and a test that fetches from the internet fails.
-- `apps/checks` is left out of the release manifest (`NOT_RELEASED` in
-  `scripts/release/manifest-lib.ts`): the deploy engine uploads Workers over the REST API and does
-  not yet make container applications.
+- **cos-checks is a fleet Worker** (role `fleet`, `FLEET_PACKAGES.checks`): Containers need the
+  Workers Paid plan, which the fleet's account has and a self-hosted install may not, so it is
+  deployed on a host of many clients only. A single-client deployment has no `CHECKS_SANDBOX`,
+  and Build says the tests did not run.
+- **The image is in the fleet account's own registry** (Cloudflare's, `registry.cloudflare.com`),
+  named as the release names cos-checks for the fleet's host and tagged with the version
+  (`composable-checks:1.2.3`). The release manifest's cos-checks entry carries it
+  (`containers: [{ className, image: { name, tag }, instanceType, maxInstances }]`, from
+  wrangler.jsonc; its `image`, a Dockerfile, is for a developer's own `wrangler deploy`), never
+  an account, and only when it was pushed: `build-release.ts --images-pushed`, which release.yml
+  passes only when its push job pushed this version's image. The engine pulls
+  `registry.cloudflare.com/<the deployment's account>/<name>:<tag>`.
+- **`release.yml` pushes it** (`checks-image-push`, `scripts/release/push-checks-image.ts`:
+  built from the tracked files for linux/amd64, then `wrangler containers push`), in a
+  `checks-image` environment of its own, whose token has only Containers Edit on the fleet's
+  account: never a fleet's environment, which holds that fleet's keys. It runs before the build,
+  which writes its outcome into the manifest. Until that environment is set up (its marker
+  secret, as the staging check's), nothing is pushed, the job passes with a notice, and the
+  release names no image.
+- **The deploy engine makes the container application** (`ensureContainers` in
+  `packages/release/src/deploy.ts`, called by `deployWorkers`, which install, `cos install`,
+  `runUpdate` and `cos fleet upgrade` all run). After cos-checks is uploaded (the container's
+  Durable Object namespace exists only then), and before the runner that binds it switches, it
+  makes `<cos-checks' deployed name>-checkscontainer` (wrangler's own name for it) tied to that
+  namespace with the release's image, or, when it exists, changes it and rolls a new image or
+  instance type out to every container at once; unchanged, it makes no request. A Worker that runs
+  a container is uploaded whole while staging (as wrangler's deploy does), its upload naming its
+  container class (`containers: [{ class_name }]`), and its application is made then, before the
+  runner's version is staged. It is in `deployWorkers`, not `provisionDeployment`, because it
+  needs the namespace the upload makes; every path that provisions also deploys, so an upgrade of
+  a fleet installed before it gets the Worker, the application and the runner's binding in one
+  run.
+- **Without the image or the permission, a fleet degrades; it does not fail**
+  (`containersUnavailable`). When the release names no image, or the Containers API refuses the
+  token (HTTP 401 or 403, listing or making the application), cos-checks is deployed without its
+  container, no Worker is bound to it (the runner has no `CHECKS_SANDBOX`, so Build says the tests
+  did not run), and the deploy logs one line naming what to set up: the `checks-image`
+  environment, or Containers: Edit on the deploy token. Any other error still fails the deploy.
+  The next upgrade with both makes the application and binds the runner. (Without this, an
+  upgrade before the owner set either up failed, or made an application whose image no registry
+  held.)
+- **The runner's binding** is a fleet binding (`fleetBindings`): `CHECKS_SANDBOX`, a service
+  binding to cos-checks, when the release carries it and its container was made.
+- **The fleet staging check** pushes its throwaway product's image for the upgrade's version
+  (`cosstg-<run id>-checks:0.1.1`) before it builds its releases, so its install runs without the
+  sandbox and its upgrade adds it, the path a fleet takes when the push is first set up; a refused
+  push leaves both without it and the check goes on. Its teardown deletes the container
+  application with the run's Workers (its inventory lists them) and the image after.
+- **A check's time from a cold container** is in the runner's log: cos-checks' answer says
+  whether the container was started for it and how long it took to be ready (`cos-checks-start`),
+  and the runner logs that beside the checks' own time and the whole (`checks sandbox: …`).
+  docs/deploying.md ("The checks sandbox on a fleet") says how to read it on staging.
 
-### What staging still needs
-
-1. A registry the deployment's container can pull from (Cloudflare's own, Docker Hub or ECR), and
-   the release pushing the image it built there.
-2. The deploy engine making cos-checks' container application with that image, deploying
-   cos-checks, and adding `CHECKS_SANDBOX` (a service binding to it) to the runner's bindings, as
-   it adds the fleet's.
-3. A run on staging measuring a check's time from a cold container.
-
-Until then a deployment has no `CHECKS_SANDBOX`, and Build says the tests did not run.
+Amended 2026-12-03 (the stacked PR "Stage 87 step 4: the checks sandbox on a deployment"): this
+section replaces "What staging still needs", which listed the registry, the deploy engine and the
+cold-container measurement as still to come. Not yet run on Cloudflare: the engine's requests
+follow wrangler 4.157's own (the Containers API, as its deploy calls it) and are proved against
+the fake API.
 
 ## Consequences
 

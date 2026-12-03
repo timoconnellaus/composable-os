@@ -107,12 +107,32 @@ it: each client's host derives its packs from the product at every request and i
 product gains at that client's next request, as it installs a new release's packs.
 
 - **Adding a pack:** list it in `packs`, place what it offers in the menu, and add it to the
-  product's line in `products/released.json`, the record of every pack each product has listed.
+  product's `packs` in `products/released.json`, the record of every pack each product has listed.
 - **Dropping a pack:** move it from `packs` to `retired`. A pack that is in `released.json` and in
   neither list fails the check: dropped silently, it would stay installed and no longer be updated
   in every client that has it. `released.json` is only ever added to.
 - `cos fleet upgrade` refuses, before anything changes, a release that does not carry a client's
   product or one of its additions.
+
+## Setup
+
+A product's `setup` (ADR 1160) lists the set-up records and settings a business starts with, in
+order, written in `products/<id>/setup.ts`. Each entry has a `key`, unique for ever, and is one of:
+
+- `record`: a record of a listed pack's object (`object: "jobs.stage"`, `values`), or with `seed`
+  that pack's seed record, renamed or changed; `find` names fields that find one the business
+  already has;
+- `settings`: values of a listed pack's settings (`pack: "jobs"`), or core's assistant name,
+  currency, country and time zone (`pack: "core"`; never the organisation's name or logo);
+- `call`: another operation, for what has no record or setting shape. Nothing that sends, and
+  nothing about identity, approval policy, billing, extension authoring or starters.
+
+A value may be `{ $ref: "<key>" }`, the record an earlier entry made, or
+`{ $seed: "<pack>.<object>.<seedKey>" }`, a pack's seed record. `upgrade: true` marks an entry
+that also reaches businesses already running; an upgrade that makes a record needs `find`. Each
+key goes in the product's `setup` in `products/released.json` with its kind and hash (the check's
+message gives the line). A released `call` never changes: change it under a new key. Gym and CRM
+have no setup yet, and the host does not run setup at install yet.
 
 **The check** (`checkProduct`, run by the package's tests over every pack the release carries)
 fails when:
@@ -125,6 +145,10 @@ fails when:
 - a role is unknown;
 - a record page's tabs share a label;
 - a listed pack's screen, list with a place, set-up list or settings are neither held nor left.
+- a setup entry names an object, field, seed or setting that does not exist, refers to a later
+  key, repeats a key, or calls an operation setup may not call;
+- a setup key is not in `products/released.json`, was released as another kind, or is a released
+  `call` that changed (`checkHistory`).
 
 So a pack that adds a screen fails CI until each product listing it says where it goes. Never
 loosen the check to get a build through: place the screen.

@@ -2,6 +2,7 @@
 // gets them and when, the list with Undo on each, what the checks said, and what happens to live
 // data. Publish replays the list on live as the person publishing; a change that fails there stops
 // it, and the dialog says which and why while the rest stays in the draft.
+import { plural } from "@composable-os/client";
 import type { CoreOutput } from "@composable-os/core";
 import { Alert, AlertDescription, AlertTitle } from "@composable-os/ui/components/alert";
 import { Button } from "@composable-os/ui/components/button";
@@ -22,27 +23,30 @@ import { type BuildDraft, ChangeRow, ChecksLine, useUndo } from "./build-changes
 
 type Published = CoreOutput<"build.publish">;
 
-/** What publishing does to live data, worked out from the dry run (Part G). */
-function liveDataLine(draft: BuildDraft): string {
+/**
+ * What publishing does to live data, worked out from the dry run (Part G): one line for each thing
+ * that changes (a new kind of record, a field hidden, the records the list makes or changes,
+ * settings set), counted as listed, and what stays as it is.
+ */
+export function liveData(draft: BuildDraft): { lead: string; items: string[]; after: string } {
   const touched = draft.changes.reduce((n, c) => n + c.touches, 0);
   const settings = draft.changes.filter((c) => c.label === "Setting").length;
-  const parts = [
-    touched
-      ? `${touched} ${touched === 1 ? "thing changes" : "things change"} in your live data, as listed`
-      : "Nothing in your live data changes but what is listed",
-    settings ? `${settings} ${settings === 1 ? "setting is" : "settings are"} set` : null,
-  ].filter(Boolean);
+  // What an extension change does to live data's shape (stage 87 step 3).
+  const shape = [...new Set(draft.changes.flatMap((c) => c.live))];
+  const items = [
+    ...shape,
+    touched ? `${plural(touched, "record")} made, changed or removed, as the changes say` : null,
+    settings ? `${plural(settings, "setting")} set` : null,
+  ].filter((line): line is string => Boolean(line));
+  const lead = items.length
+    ? `${plural(items.length, "thing changes", "things change")} in your live data:`
+    : "Nothing in your live data changes.";
   const samples = draft.draft?.copy?.samples ?? 0;
   // Made-up rows exist only in the preview (stage 87 step 2, Part D).
   const staying = samples
-    ? ` The ${samples} made-up ${samples === 1 ? "row stays" : "rows stay"} in the preview.`
+    ? ` The ${plural(samples, "made-up row stays", "made-up rows stay")} in the preview.`
     : "";
-  return `${parts.join("; ")}. Data people wrote stays as it is.${staying}`;
-}
-
-/** New records, fields added and fields hidden, from the draft's extension changes. */
-function shapeLines(draft: BuildDraft): string[] {
-  return [...new Set(draft.changes.flatMap((c) => c.live))];
+  return { lead, items, after: `Data people wrote stays as it is.${staying}` };
 }
 
 export function PublishDialog({
@@ -63,7 +67,7 @@ export function PublishDialog({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const count = draft.changes.length;
-  const shape = shapeLines(draft);
+  const live = liveData(draft);
   const goingBack = draft.draft?.goingBackTo ?? null;
   const publish = async () => {
     const through = draft.changes.at(-1)?.seq;
@@ -111,16 +115,16 @@ export function PublishDialog({
         <ChecksLine draft={draft} />
         <Alert variant="warning">
           <AlertTitle>What happens to your live data</AlertTitle>
-          <AlertDescription>
-            {liveDataLine(draft)}
-            {shape.length ? (
-              // What an extension change does to live data's shape (stage 87 step 3).
-              <ul className="mt-1 list-disc pl-4" data-testid="publish-live-shape">
-                {shape.map((line) => (
+          <AlertDescription data-testid="publish-live-data">
+            <p data-testid="publish-live-lead">{live.lead}</p>
+            {live.items.length ? (
+              <ul className="list-disc pl-4" data-testid="publish-live-shape">
+                {live.items.map((line) => (
                   <li key={line}>{line}</li>
                 ))}
               </ul>
             ) : null}
+            <p>{live.after}</p>
           </AlertDescription>
         </Alert>
         {error ? (

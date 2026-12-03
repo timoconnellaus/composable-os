@@ -5,7 +5,7 @@
 // Reads `{ tag, workRoot, extensions }` from stdin (the server removes `workRoot` after the run,
 // however it ended). Writes `<tag> started <id>` as each extension's checks
 // start and `<tag> answer <json>` at the end, one line each; the server reads only lines with its
-// tag. Bundled to dist/job.mjs by scripts/build.mjs.
+// tag. Bundled to bundle/job.mjs by scripts/build.mjs.
 import { checkExtensions, type SandboxExtension } from "./run.ts";
 
 const chunks: Buffer[] = [];
