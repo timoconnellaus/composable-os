@@ -284,7 +284,7 @@ Steps 2, 3 and 4 may run at once after step 1. Step 5 needs only the spec, and m
 Spec agreed (owner, 2026-12-03). Each build step changes its own line here (CONTRIBUTING.md, Working in
 parallel).
 
-- **Step 1** — not built — needs: the owner's agreement to this spec — The mechanism: `adopt`, the
+- **Step 1** — not built — The mechanism: `adopt`, the
   mark, field maps, the expanded-objects snapshot, the skill
 
 - **Step 2** — not built — needs: step 1 — Staged, adopted by Deals and Jobs
@@ -294,7 +294,7 @@ parallel).
 
 - **Step 4** — not built — needs: step 1 — Scheduled, adopted by Bookings and Jobs
 
-- **Step 5** — not built — needs: the owner's agreement to this spec — Parties, a core record;
+- **Step 5** — not built — Parties, a core record;
   Deals' participants moved onto it; Jobs' roles
 
 - **Step 6** — not built — needs: step 2, step 3, step 4, stage 86 step 1 — Roles and screen
