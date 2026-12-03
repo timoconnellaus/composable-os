@@ -1,10 +1,12 @@
 // Filter builder: and/or groups of conditions over an object's field registry, emitting filter
 // JSON (`Filter`, ADR 0016). Controlled by `value`/`onChange`; edits apply as you type (debounced)
 // and only complete conditions reach the filter. `/` opens it and focuses the first input.
+
 import type { FieldDefinition, Filter, ObjectDefinition } from "@composable-os/core/client";
 import { getField } from "@composable-os/core/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
+import { TimePicker } from "@composable-os/ui/components/date-time-picker";
 import { Input } from "@composable-os/ui/components/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@composable-os/ui/components/popover";
 import {
@@ -407,13 +409,12 @@ function ValueInput({
     !isListOp(condition.op)
   ) {
     const time = (key: "value" | "value2", label: string) => (
-      <Input
-        type="time"
+      <TimePicker
         value={condition[key] === "" ? "" : timeInputOf(Number(condition[key]))}
         aria-label={label}
         className="h-8 w-32"
-        onChange={(event) => {
-          const minutes = minutesOf(event.target.value);
+        onValueChange={(time) => {
+          const minutes = minutesOf(time);
           onChange({ ...condition, [key]: minutes === null ? "" : String(minutes) });
         }}
       />

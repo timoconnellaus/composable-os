@@ -335,7 +335,7 @@ function OrganisationRecord({
           />
           <OrganisationFamilyCard
             parent={
-              org.parentId ? { id: org.parentId, name: org.parentName ?? org.parentId } : null
+              org.parentId ? { id: org.parentId, name: org.parentName ?? "An organisation" } : null
             }
             childOrganisations={children.data}
             isPending={children.isPending}

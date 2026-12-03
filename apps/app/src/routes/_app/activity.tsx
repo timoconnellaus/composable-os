@@ -96,11 +96,33 @@ function ActivityPage() {
           onRetry={() => void feed.refetch()}
         />
       ) : !items.length ? (
-        <EmptyState
-          icon={MessageSquareTextIcon}
-          title={filter ? "No matching activity" : "No activity yet"}
-          description="Notes, emails, calls, meetings and changes show up here."
-        />
+        filter ? (
+          <EmptyState
+            icon={MessageSquareTextIcon}
+            title="No matching activity"
+            description="Nothing on record matches these filters."
+            action={
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setTypes([]);
+                  setMineOnly(false);
+                  if (linked) void navigate({ search: {}, replace: true });
+                }}
+              >
+                Clear filters
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={MessageSquareTextIcon}
+            title="No activity yet"
+            noFirstStep="made-elsewhere"
+            description="Notes, emails, calls, meetings and changes on your records show up here as they happen."
+          />
+        )
       ) : (
         <VirtualFeed
           label="Timeline"

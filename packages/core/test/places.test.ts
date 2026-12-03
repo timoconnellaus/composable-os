@@ -16,6 +16,9 @@ import {
   packRoleReaches,
   setBuiltScreens,
   setDeployedProduct,
+  splitRoute,
+  tabTitle,
+  whereIs,
 } from "../src/index.ts";
 import type { MyPlaces } from "../src/operations/places.ts";
 import { context, createUser, db } from "./helpers.ts";
@@ -226,6 +229,60 @@ describe("places.mine with the gym preset and the first client's twelve packs", 
     expect(core("team")).toEqual(["checklists"]);
     expect(core("payments")).toEqual(["orders"]);
     expect(core("inbox")).toEqual(["inbox"]);
+    // Every card says what it governs, in the business's words (S2): never empty, never filler
+    // such as "Set up and change.", and never two cards with one line.
+    const cards = answer.settings.flatMap((s) =>
+      s.entries.filter((e) => e.kind !== "packSettings"),
+    );
+    expect(cards.length).toBeGreaterThanOrEqual(13);
+    for (const card of cards) {
+      expect([card.ref, card.description.trim().length > 20]).toEqual([card.ref, true]);
+      expect([card.ref, /set up and change|see how it is set up/i.test(card.description)]).toEqual([
+        card.ref,
+        false,
+      ]);
+    }
+    expect(new Set(cards.map((c) => c.description)).size).toBe(cards.length);
+  });
+
+  it("titles every tab's page with the tab's own words, for every role (never the object's)", async () => {
+    // A page opened from a tab is titled with that tab's words (the admin's PageLayout reads
+    // `tabTitle`), so each tab's route must find that tab again, not a sibling over the same list
+    // (Stock and the variants, To send and the shipments). A place of one tab is titled as its
+    // menu item.
+    const callers = [
+      await account("admin"),
+      await account("member"),
+      await account("viewer"),
+      await account("viewer", "bookings.coach"),
+    ];
+    for (const caller of callers) {
+      const answer = await placesOf(caller);
+      for (const place of answer.places) {
+        for (const tab of place.tabs) {
+          const route = splitRoute(tab.parts[0]?.route ?? "/");
+          const where = whereIs(answer.places, route.path, route.view);
+          const want = place.tabs.length > 1 ? tab.label : place.label;
+          const name = `${place.label} > ${tab.label}`;
+          expect({ name, title: tabTitle(where) }).toEqual({ name, title: want });
+        }
+      }
+    }
+    // The words the reviews found wrong are now the pages' titles.
+    const admin = await placesOf(await account("admin"));
+    const titleOf = (route: string) => {
+      const { path, view } = splitRoute(route);
+      return tabTitle(whereIs(admin.places, path, view));
+    };
+    expect(titleOf("/x/bookings.class")).toBe("Timetable");
+    expect(titleOf("/x/shop.shipment?view=vw_x_shop_toPack")).toBe("To send");
+    expect(titleOf("/x/shop.variant?view=vw_x_shop_stock")).toBe("Stock");
+    expect(titleOf("/x/courses.enrolment")).toBe("Students");
+    expect(titleOf("/x/forms.submission")).toBe("Answers");
+    expect(titleOf("/subscriptions")).toBe("Recurring payments");
+    expect(titleOf("/approvals")).toBe("Waiting for you");
+    // A record under a list keeps its own name.
+    expect(titleOf("/x/bookings.class/rec_1")).toBeNull();
   });
 
   it("gives a member the owner's places cut down to what a member may open", async () => {

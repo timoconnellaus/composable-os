@@ -43,7 +43,15 @@ export function PostList({
   });
   if (isPending) return <p aria-busy="true">Loading posts…</p>;
   if (error) return <FieldError>We could not load the posts. Try again in a moment.</FieldError>;
-  if (!data?.items.length) return <EmptyState title="Nothing has been posted yet." />;
+  if (!data?.items.length) {
+    return (
+      <EmptyState
+        title="Nothing has been posted yet"
+        noFirstStep="someone-else-adds"
+        description="Posts show here, newest first, as they are published."
+      />
+    );
+  }
   return (
     <div className="grid gap-6">
       <ul className="grid gap-4">

@@ -5,6 +5,7 @@ import { Badge } from "@composable-os/ui/components/badge";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { WorkflowIcon } from "lucide-react";
+import { AskAssistantButton } from "#/components/assistant/ask-buttons";
 import { type AutomationItem, useAutomations } from "#/components/automations/hooks";
 import { KillSwitchBanner } from "#/components/automations/kill-switch-banner";
 import {
@@ -63,7 +64,12 @@ function AutomationsPage() {
         <EmptyState
           icon={WorkflowIcon}
           title="No automations yet"
-          description="Ask Claude to automate something, e.g. “when a deal is won, create onboarding tasks”."
+          description="Work that happens on its own, like “when a deal is won, create onboarding tasks”."
+          action={
+            <AskAssistantButton options={{ prompt: "Automate this: " }}>
+              Ask for an automation
+            </AskAssistantButton>
+          }
         />
       ) : (
         <VirtualFeed

@@ -172,7 +172,8 @@ export function BuildChanges({ draft }: { draft: BuildDraft | undefined }) {
       <EmptyState
         icon={ListChecksIcon}
         title="No changes yet"
-        description="What the builder changes for you is listed here, in plain words, until someone publishes it."
+        noFirstStep="made-elsewhere"
+        description="Ask the builder for a change and it is listed here, in plain words, until someone publishes it."
       />
     );
   }

@@ -278,6 +278,7 @@ export default defineExtension({
         "A kind of class (Strength, Yoga, Kids): what a series and its classes are of, with its " +
         "booking rules when they differ from the organisation's.",
       navigation: "settings",
+      settingsLine: "The kinds of class you run, each with its colour and its booking rules.",
       place: { key: "bookings" },
       // Every signed-in member reads a class type's name and order (a class program assigned to
       // it, a member's timetable); its rules are read through the class by the host.
@@ -377,6 +378,7 @@ export default defineExtension({
       byHand: { label: "New room", fields: ["name", "places", "exclusive"] },
       description: "Where classes are held.",
       navigation: "settings",
+      settingsLine: "Where classes are held, and how many people fit in each.",
       place: { key: "bookings" },
       fields: {
         name: { type: "text", label: "Name", required: true },
@@ -410,6 +412,7 @@ export default defineExtension({
       byHand: { label: "New coach", fields: ["name", "user"] },
       description: "Who teaches classes. Name, photo and bio are shown on the timetable.",
       navigation: "settings",
+      settingsLine: "Who teaches classes, with the photo and bio shown on the timetable.",
       place: { key: "bookings" },
       fields: {
         name: { type: "text", label: "Name", required: true },
@@ -685,6 +688,7 @@ export default defineExtension({
         "Dates the gym is closed (holidays): no classes are made on them, and classes already " +
         "made are cancelled (a person confirms when any have bookings).",
       navigation: "settings",
+      settingsLine: "Days you are closed, when no classes run.",
       place: { key: "bookings" },
       fields: {
         name: { type: "text", label: "Reason", required: true },
@@ -1066,6 +1070,8 @@ export default defineExtension({
         "length, buffers, the rooms it may use and its booking rules. Who gives it is a " +
         "qualification, not a list here.",
       navigation: "settings",
+      settingsLine:
+        "The one-to-one sessions you offer, with their length, price and booking rules.",
       place: { key: "bookings" },
       fields: {
         title: { type: "text", label: "Title", required: true },

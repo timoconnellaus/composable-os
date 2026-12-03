@@ -21,6 +21,7 @@ import {
 } from "@composable-os/pack-rostering/client";
 import { useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { useForgetOnLeave } from "../ui-hooks/use-forget-on-leave.ts";
 import { ItemButton } from "../ui-item/item.tsx";
@@ -208,7 +209,12 @@ function PeriodHours({
               </Table>
             </div>
           ) : (
-            <p className="text-sm">You have no counted shifts in this period.</p>
+            <EmptyState
+              title="You have no counted shifts in this period"
+              noFirstStep="made-elsewhere"
+              description="Shifts you work in this pay period are counted here once they are on the roster."
+              className="py-4 md:py-4"
+            />
           )}
           <p className="text-sm font-medium">All my hours: {data.hours}</p>
           {data.lines.length ? (

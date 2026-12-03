@@ -93,11 +93,9 @@ export default defineExtension({
       place: { key: "team", order: 140 },
       fields: {
         title: { type: "text", label: "Title", required: true },
-        slug: {
-          type: "slug",
-          label: "Address",
-          description: "How a link names the procedure. Made from the title.",
-        },
+        // How a link names the procedure: the host makes it from the title, and staff never see
+        // it (U14).
+        slug: { type: "slug", label: "Web name", internal: true },
         summary: {
           type: "text",
           label: "Summary",
@@ -185,6 +183,7 @@ export default defineExtension({
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New section", fields: ["name"] },
       navigation: "settings",
+      settingsLine: "The groups staff procedures sit in, such as opening and closing or safety.",
       place: { key: "team" },
       description:
         "A group of procedures (opening and closing, safety, the front desk). Staff only.",
@@ -209,8 +208,9 @@ export default defineExtension({
         title: { type: "text", label: "Title", required: true },
         slug: {
           type: "slug",
-          label: "Address",
-          description: "Where the page is read: /help/<address>. Made from the title.",
+          label: "Web address",
+          path: "/help/",
+          description: "Where the page is read on the site. Made from the title.",
         },
         summary: {
           type: "text",
@@ -273,11 +273,13 @@ export default defineExtension({
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New help topic", fields: ["name"] },
       navigation: "settings",
+      settingsLine: "The groups help pages sit in on your help centre's menu.",
       place: { key: "website" },
       description: "A group of help pages, as the help centre's menu shows them.",
       fields: {
         name: { type: "text", label: "Name", required: true },
-        slug: { type: "slug", label: "Address" },
+        // How the site names the topic: the host makes it from the name, and staff never see it.
+        slug: { type: "slug", label: "Web name", internal: true },
         order: { type: "number", label: "Order", step: 1 },
         icon: { type: "select", label: "Icon", options: HELP_ICONS },
       },

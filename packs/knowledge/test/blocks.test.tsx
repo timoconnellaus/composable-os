@@ -301,7 +301,7 @@ describe("to read, web and native", () => {
     const empty = web(
       <ToRead knowledge={hooks({ toRead: { data: { toRead: [], confirmed: [] } } })} />,
     );
-    expect(empty).toContain("Nothing to read: you are up to date.");
+    expect(empty).toContain("Nothing to read: you are up to date");
   });
 });
 

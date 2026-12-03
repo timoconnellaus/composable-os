@@ -2,9 +2,12 @@
 // first, in a virtualised list that loads more as you scroll, filtered by user, actor, operation,
 // outcome, record and date (the filters fold into the fixed header). Each entry expands to its
 // field diffs per record.
+
+import { addDays, momentIn, todayIn } from "@composable-os/client";
 import { getObject } from "@composable-os/core/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
+import { DateRangePicker } from "@composable-os/ui/components/date-time-picker";
 import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import {
@@ -74,13 +77,12 @@ const EMPTY: Filters = {
   to: "",
 };
 
-/** `YYYY-MM-DD` (local) → ISO start of that day; `to` is exclusive, so it takes the next day. */
-function dayStart(date: string, addDays = 0): string | undefined {
-  if (!date) return undefined;
-  const d = new Date(`${date}T00:00:00`);
-  if (Number.isNaN(d.getTime())) return undefined;
-  d.setDate(d.getDate() + addDays);
-  return d.toISOString();
+/**
+ * The start of a day (`YYYY-MM-DD`) where the business is, as ISO; `to` is exclusive, so it takes
+ * the next day.
+ */
+function dayStart(date: string, days = 0): string | undefined {
+  return (date && momentIn(addDays(date, days), "00:00")) || undefined;
 }
 
 function AuditPage() {
@@ -88,7 +90,12 @@ function AuditPage() {
   if (!isAdmin) {
     return (
       <PageLayout title="Audit log" width="xl" back={{ to: "/settings", label: "Settings" }}>
-        <EmptyState icon={LockIcon} title="Admins only" description="Ask an admin for access." />
+        <EmptyState
+          icon={LockIcon}
+          title="Admins only"
+          noFirstStep="someone-else-adds"
+          description="Only admins can read the audit log. Ask an admin for access."
+        />
       </PageLayout>
     );
   }
@@ -105,6 +112,10 @@ function AuditLog() {
     if (pendingActionId) setFilters((f) => ({ ...f, pendingActionId }));
   }, [pendingActionId]);
   const set = (key: keyof Filters, value: string) => setFilters((f) => ({ ...f, [key]: value }));
+  const clearFilters = () => {
+    setFilters(EMPTY);
+    if (pendingActionId) navigate({ search: {}, replace: true });
+  };
   const showPending = (id: string) => {
     navigate({ search: { pendingActionId: id } });
     set("pendingActionId", id);
@@ -270,24 +281,14 @@ function AuditLog() {
               />,
             )}
             {filter(
-              "audit-from",
-              "From",
-              <Input
-                id="audit-from"
-                type="date"
-                value={filters.from}
-                onChange={(e) => set("from", e.target.value)}
-                className="h-8"
-              />,
-            )}
-            {filter(
-              "audit-to",
-              "To",
-              <Input
-                id="audit-to"
-                type="date"
-                value={filters.to}
-                onChange={(e) => set("to", e.target.value)}
+              "audit-days",
+              "Days",
+              <DateRangePicker
+                id="audit-days"
+                value={{ from: filters.from, to: filters.to }}
+                onValueChange={(range) => setFilters((f) => ({ ...f, ...range }))}
+                placeholder="Any day"
+                max={todayIn()}
                 className="h-8"
               />,
             )}
@@ -297,10 +298,7 @@ function AuditLog() {
                 variant="ghost"
                 size="sm"
                 className="col-span-2 justify-self-start sm:col-span-4"
-                onClick={() => {
-                  setFilters(EMPTY);
-                  if (pendingActionId) navigate({ search: {}, replace: true });
-                }}
+                onClick={clearFilters}
               >
                 Clear filters
               </Button>
@@ -322,10 +320,25 @@ function AuditLog() {
           onRetry={() => void log.refetch()}
         />
       ) : !entries.length ? (
-        <EmptyState
-          icon={ScrollTextIcon}
-          title={filtered ? "No matching entries" : "No entries yet"}
-        />
+        filtered ? (
+          <EmptyState
+            icon={ScrollTextIcon}
+            title="No matching entries"
+            description="Nothing in the log matches these filters."
+            action={
+              <Button variant="outline" size="sm" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={ScrollTextIcon}
+            title="No entries yet"
+            noFirstStep="made-elsewhere"
+            description="Every change made in the app is written here as it happens."
+          />
+        )
       ) : (
         <VirtualFeed
           label="Audit entries"
@@ -444,7 +457,7 @@ function AuditRow({
         <code className="font-mono text-xs font-medium">{entry.operation}</code>
         <Badge variant={entry.outcome === "ok" ? "outline" : "destructive"}>{entry.outcome}</Badge>
         <span className="text-muted-foreground">
-          {entry.userName ?? entry.userId ?? "unknown"}
+          {entry.userName ?? (entry.userId ? "A former staff member" : "Unknown")}
           {entry.actor !== "human" ? ` via ${entry.actor}` : ""}
         </span>
         {changed.length > 0 && (

@@ -45,7 +45,7 @@ test("assign a lead by a rule, then convert it into a deal", async ({ page }) =>
   await expect(page.getByRole("heading", { level: 1, name: "Assignment rules" })).toBeVisible();
   await pickRecords(page, "Leads");
   await expectNoHorizontalScroll(page);
-  await page.getByRole("button", { name: "Add rule" }).click();
+  await page.getByRole("button", { name: "Add rule" }).first().click();
   const editor = page.getByRole("dialog");
   await editor.getByLabel("Name").fill(rule);
   await editor.getByRole("button", { name: "Add condition" }).click();

@@ -7,15 +7,16 @@
 //
 // Every button is an operation and the host decides it: a member without the publish permission
 // is refused by the host and told so, and an AI actor never publishes (ADR 0446).
+
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
+import { DateTimePicker } from "@composable-os/ui/components/date-time-picker";
 import { FieldLabel } from "@composable-os/ui/components/field";
-import { Input } from "@composable-os/ui/components/input";
 import { ToggleGroup, ToggleGroupItem } from "@composable-os/ui/components/toggle-group";
 import { useState } from "react";
 import { toast } from "sonner";
-import { formatDateTime, localDateTimeInput } from "#/lib/format";
+import { formatDateTime, localDay } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
 const STATE_LABEL: Record<string, string> = {
@@ -30,6 +31,7 @@ export function PublishCard({
   id,
   values,
   slugField,
+  slugPath,
   hasPreview,
   acknowledged = false,
 }: {
@@ -37,6 +39,8 @@ export function PublishCard({
   id: string;
   values: Record<string, unknown>;
   slugField: string | null;
+  /** Where the slug's page is on the site (`/blog/`): a preview link is that address. */
+  slugPath?: string | undefined;
   /** Whether the public reads it: then a preview link shows its working copy. */
   hasPreview: boolean;
   /** Whether staff confirm they have read it: then a later version asks "read again?". */
@@ -49,7 +53,10 @@ export function PublishCard({
   const unpublish = useOpMutation("record.unpublish", { invalidates });
   const restore = useOpMutation("record.restoreVersion", { invalidates });
   const versions = useOp("record.versions", { object, id });
-  const [at, setAt] = useState(() => localDateTimeInput(new Date(Date.now() + 3_600_000)));
+  // An hour from now, on the hour: the business's time (the picker's), kept as a moment.
+  const [at, setAt] = useState(() =>
+    new Date(Math.ceil((Date.now() + 3_600_000) / 3_600_000) * 3_600_000).toISOString(),
+  );
   const [compareWith, setCompareWith] = useState<number | null>(null);
   const [readAgain, setReadAgain] = useState<boolean | null>(null);
   const compare = useOp(
@@ -86,7 +93,7 @@ export function PublishCard({
           {STATE_LABEL[state] ?? state}
         </Badge>
       </CardHeader>
-      <CardContent className="grid gap-4 text-sm">
+      <CardContent className="grid grid-cols-[minmax(0,1fr)] gap-4 text-sm">
         <p className="text-muted-foreground">
           {live !== null
             ? `Readers see version ${live}${values.publishedAt ? `, published ${formatDateTime(String(values.publishedAt))}` : ""}. Edits wait for the next publish.`
@@ -139,7 +146,7 @@ export function PublishCard({
           ) : null}
         </div>
         <form
-          className="grid gap-1.5"
+          className="grid grid-cols-[minmax(0,1fr)] gap-1.5"
           onSubmit={(event) => {
             event.preventDefault();
             void run("Scheduled", () =>
@@ -149,11 +156,13 @@ export function PublishCard({
         >
           <FieldLabel htmlFor="publish-at">Publish at</FieldLabel>
           <div className="flex gap-2">
-            <Input
+            <DateTimePicker
               id="publish-at"
-              type="datetime-local"
+              className="min-w-0 flex-1"
               value={at}
-              onChange={(e) => setAt(e.target.value)}
+              onValueChange={setAt}
+              min={localDay()}
+              required
             />
             <Button type="submit" variant="outline" disabled={schedule.isPending || waiting}>
               Schedule
@@ -228,20 +237,36 @@ export function PublishCard({
           )}
         </div>
         {hasPreview ? (
-          <PreviewLinks object={object} id={id} slug={slugField ? values[slugField] : null} />
+          <PreviewLinks
+            object={object}
+            id={id}
+            slug={slugField ? values[slugField] : null}
+            path={slugPath ?? ""}
+          />
         ) : null}
       </CardContent>
     </Card>
   );
 }
 
-function PreviewLinks({ object, id, slug }: { object: string; id: string; slug: unknown }) {
+function PreviewLinks({
+  object,
+  id,
+  slug,
+  path,
+}: {
+  object: string;
+  id: string;
+  slug: unknown;
+  path: string;
+}) {
   const links = useOp("content.previewLinks", { object, id });
   const make = useOpMutation("content.previewLink", { invalidates: ["content."] });
   const revoke = useOpMutation("content.revokePreview", { invalidates: ["content."] });
   const [made, setMade] = useState<{ token: string; expiresAt: string } | null>(null);
   const address = (token: string) =>
-    `${typeof slug === "string" ? slug : "<address>"}?preview=${encodeURIComponent(token)}`;
+    `${path}${typeof slug === "string" ? slug : "<address>"}?preview=${encodeURIComponent(token)}`;
+
   return (
     <div className="grid gap-2" data-testid="preview-links">
       <h3 className="font-medium">Preview links</h3>

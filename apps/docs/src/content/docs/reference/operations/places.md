@@ -50,3 +50,4 @@ No fields.
 | `settings[].entries[].label` | string | yes |   |   |
 | `settings[].entries[].route` | string | yes |   |   |
 | `settings[].entries[].mayChange` | boolean | yes |   |   |
+| `settings[].entries[].description` | string | yes |   |   |

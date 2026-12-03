@@ -10,6 +10,7 @@ import {
   ALLOW,
   baselineText,
   handWritten,
+  PARTS,
   problems,
   readBaseline,
   survey,
@@ -99,7 +100,8 @@ test("a shared part, a control with no part and words in copy are not hand-writt
         <Field>
           <Select><SelectItem value="a">A</SelectItem></Select>
           <Button>Save</Button>
-          <Input type="date" />
+          <Input type="email" />
+          <DatePicker name="day" />
           <input type="file" />
           <input type="hidden" name="x" />
           <input type="range" />
@@ -109,6 +111,29 @@ test("a shared part, a control with no part and words in copy are not hand-writt
       );
     }`);
   assert.deepEqual(found, []);
+});
+
+test("the browser's date and time boxes are refused, as <input> or as the shared Input", () => {
+  const found = handWritten(`
+    export function Screen({ kind }) {
+      return (
+        <Field>
+          <Input type="date" />
+          <Input type="time" name="from" />
+          <Input type={"datetime-local"} />
+          <Input type="month" />
+          <input type="week" />
+          <Input type={kind} />
+          <Input type="number" />
+          <TimePicker name="from" />
+        </Field>
+      );
+    }`);
+  assert.deepEqual(
+    found.map((f) => f.element),
+    ["date input", "date input", "date input", "date input", "date input"],
+  );
+  assert.match(PARTS["date input"], /DateTimePicker/);
 });
 
 test("web blocks and the app are read; native blocks and the base layer are not", () => {

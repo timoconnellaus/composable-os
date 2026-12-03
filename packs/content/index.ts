@@ -41,8 +41,9 @@ export default defineExtension({
         title: { type: "text", label: "Title", required: true },
         slug: {
           type: "slug",
-          label: "Address",
-          description: "Where the post is read: /blog/<address>. Made from the title.",
+          label: "Web address",
+          path: "/blog/",
+          description: "Where the post is read on the site. Made from the title.",
         },
         excerpt: {
           type: "text",
@@ -122,10 +123,13 @@ export default defineExtension({
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: { label: "New category", fields: ["name"] },
       navigation: "settings",
+      settingsLine: "What your website's posts are grouped by.",
       place: { key: "website" },
       fields: {
         name: { type: "text", label: "Name", required: true },
-        slug: { type: "slug", label: "Address" },
+        // How the site names the category (a filter, not a page of its own): the host makes it
+        // from the name, and staff never see it (U14).
+        slug: { type: "slug", label: "Web name", internal: true },
       },
       // Every live category is public: a site's menu and a post's label.
       public: { read: ["name", "slug"] },

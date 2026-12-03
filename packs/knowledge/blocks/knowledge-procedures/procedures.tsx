@@ -358,8 +358,15 @@ function SearchResults({
   if (found.error) {
     return <FieldError>{knowledgeRefusal(found.error).message}</FieldError>;
   }
-  if (!found.data?.items.length)
-    return <EmptyState title={`No published procedure matches "${q}".`} />;
+  if (!found.data?.items.length) {
+    return (
+      <EmptyState
+        title={`No published procedure matches "${q}"`}
+        noFirstStep="nothing-matched"
+        description="Try other words, or clear the search to see every procedure."
+      />
+    );
+  }
   return (
     <ul className="grid gap-2" aria-label="Search results">
       {found.data.items.map((hit) => (
@@ -410,7 +417,15 @@ function ProcedureList({
   if (list.isPending) return <p aria-busy="true">Loading the procedures…</p>;
   if (list.error) return <FieldError>{knowledgeRefusal(list.error).message}</FieldError>;
   const items = list.data?.items ?? [];
-  if (!items.length) return <EmptyState title="No procedure has been published yet." />;
+  if (!items.length) {
+    return (
+      <EmptyState
+        title="No procedure has been published yet"
+        noFirstStep="made-elsewhere"
+        description="How the gym does things (opening, closing, cleaning) shows here, by section, once a procedure is published."
+      />
+    );
+  }
   // Sections only once they are known; an account refused them sees one list.
   const groups = bySection(items);
   const due = new Set((mine.data?.toRead ?? []).map((r) => r.id));

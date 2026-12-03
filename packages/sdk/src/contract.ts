@@ -218,6 +218,13 @@ export type FieldSpec =
        * on a new record, the host makes one from the title. Name it as `publishable.slug`.
        */
       type: "slug";
+      /**
+       * Where the record's page is on the business's site: the path its address follows, such
+       * as `/blog/` (ADR 0442, amended 2026-12-02). Staff see the slug as that address
+       * (`/blog/my-post`), labelled "Web address", never a bare slug. A slug with no page of its
+       * own (a category the site only filters by) is `internal`: the host still makes it.
+       */
+      path?: string;
     })
   | (Omit<FieldBase, "default" | "defaultSetting" | "track"> & {
       /**
@@ -258,7 +265,32 @@ export type FieldSpecs = Record<string, FieldSpec>;
 // ---------------------------------------------------------------------------------------------
 // Objects, views
 
-export interface ObjectSpec {
+/**
+ * Where an object is listed, and what its card in Settings says. A set-up object
+ * (`navigation: "settings"`) must say, in one line in the business's words, what it governs: its
+ * card on Settings → Your business shows that line (UI rule U36, screen standard S2), never a
+ * generic "Set up and change". Any other object may give one too, for when a product files its
+ * list under Settings (membership plans).
+ */
+export type ObjectNavigation =
+  | {
+      /**
+       * `settings` for set-up records such as pipelines: listed in Settings, never in the menu.
+       */
+      navigation: "settings";
+      /** What its card in Settings says it governs: "The kinds of class you run and how each is booked." */
+      settingsLine: string;
+    }
+  | {
+      /** `none` (the default): in the menu only when it suggests a `place`. */
+      navigation?: "none";
+      /** What its card in Settings says, when a product files its list there. */
+      settingsLine?: string;
+    };
+
+export type ObjectSpec = ObjectSpecBase & ObjectNavigation;
+
+export interface ObjectSpecBase {
   label: string;
   plural: string;
   /** A lucide icon name, e.g. `folder-kanban`. */
@@ -277,11 +309,6 @@ export interface ObjectSpec {
    * sits under in Settings.
    */
   place?: PlaceSuggestion;
-  /**
-   * `settings` for set-up records such as pipelines: listed in Settings, never in the menu.
-   * `none` (the default) for everything else: in the menu only when it suggests a `place`.
-   */
-  navigation?: "settings" | "none";
   /**
    * Indexes on the object's table, each a list of up to 4 own, single-valued, non-formula fields
    * (or `createdAt` / `updatedAt`). They cover live rows only. Declare one for every field the
@@ -477,7 +504,8 @@ export interface ObjectSpec {
   requireOneOf?: readonly (readonly string[])[];
   /**
    * Names a record created without a title (ADR 0246): the title of the first of these relation
-   * fields that has a value, then `suffix` (a lead is "Ada Lovelace lead"). The title field can
+   * fields that has a value, then `suffix` as a word of its own (a lead is "Ada Lovelace lead",
+   * a fault "Floor mats fault": the host puts the space). The title field can
    * then be left blank in the create form.
    */
   titleDefault?: { from: readonly string[]; suffix?: string };

@@ -1,7 +1,9 @@
 // "New task" quick-add, from anywhere: `c` on Tasks, "+ Task" on a record page, the record's
 // Tasks card, or the command palette. Creates via task.create, linked to the record it was
 // opened from (if any), assigned to the chosen user (default: you).
+
 import { Button } from "@composable-os/ui/components/button";
+import { DatePicker } from "@composable-os/ui/components/date-time-picker";
 import {
   Dialog,
   DialogContent,
@@ -87,7 +89,7 @@ export function CreateTaskDialog({ open, onOpenChange, link }: CreateTaskDialogP
           <div className="grid gap-4 sm:grid-cols-2">
             <Field className="grid gap-2">
               <FieldLabel htmlFor="new-task-due">Due date</FieldLabel>
-              <Input id="new-task-due" name="dueAt" type="date" />
+              <DatePicker id="new-task-due" name="dueAt" />
             </Field>
             <Field className="grid gap-2">
               <FieldLabel htmlFor="new-task-assignee">Assignee</FieldLabel>

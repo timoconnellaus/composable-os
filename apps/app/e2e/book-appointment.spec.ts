@@ -3,7 +3,7 @@
 // and the room, whether they paid at the desk and a note; it calls Bookings' bookAppointment, so
 // the coach must be free and what the client holds is spent, as the desk's booking does.
 import { expect, type Page, test } from "@playwright/test";
-import { choose, open, staffAccount, unique } from "./helpers.ts";
+import { businessZone, choose, dayIn, open, pickMoment, staffAccount, unique } from "./helpers.ts";
 
 async function op<T>(page: Page, name: string, input: unknown, ok = true): Promise<T> {
   const response = await page.request.post(`/api/v1/op/${name}`, {
@@ -13,13 +13,6 @@ async function op<T>(page: Page, name: string, input: unknown, ok = true): Promi
   const body = (await response.json()) as { data?: T; error?: unknown };
   if (ok) expect(response.status(), `${name}: ${JSON.stringify(body).slice(0, 300)}`).toBe(200);
   return body.data as T;
-}
-
-/** Tomorrow at 10:00 in this browser's zone, as a datetime-local value. */
-function tomorrowAtTen(): string {
-  const day = new Date(Date.now() + 86_400_000);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}T10:00`;
 }
 
 test("staff book a personal-training session, paid at the desk", async ({
@@ -55,7 +48,9 @@ test("staff book a personal-training session, paid at the desk", async ({
   await page.getByRole("combobox", { name: "Search for client" }).fill(family);
   await page.getByRole("option", { name: new RegExp(family) }).click();
   await choose(dialog.getByLabel(/^Service/), service);
-  await dialog.getByLabel(/^Starts/).fill(tomorrowAtTen());
+  // Tomorrow at 10:00, by the business's clock.
+  const tomorrow = dayIn(await businessZone(page), Date.now() + 86_400_000);
+  await pickMoment(dialog.getByLabel(/^Starts/), tomorrow, "10:00");
   await choose(dialog.getByLabel(/^Coach/), coach);
   await dialog.getByLabel(/^Paid at the desk/).check();
   await dialog.getByRole("button", { name: "Book an appointment" }).click();

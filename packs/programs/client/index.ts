@@ -9,7 +9,7 @@
 // where the builder shows it); who may publish is the host's (`usePublish` is offered from what
 // `user.me` says the account holds, and the host still decides); the dates, targets and last
 // numbers are the tools'. The editing functions below only move parts of a layout around.
-import { type ClientHolding, type PackClient, packHooks } from "@composable-os/client";
+import { type ClientHolding, type PackClient, packHooks, todayIn } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import type {
   Block,
@@ -1188,10 +1188,10 @@ function allProgramsHooks(
     },
     /**
      * A member's own past sessions, newest first (`loadPastSessions`): dated `until` (the
-     * person's local date; default today, UTC) or before. Pass a page's `nextCursor` for older.
+     * person's local date; default today where the page's times are) or before. Pass a page's `nextCursor` for older.
      */
     usePastSessions(options: { until?: string; cursor?: string } = {}) {
-      const until = options.until ?? new Date().toISOString().slice(0, 10);
+      const until = options.until ?? todayIn();
       return useQuery({
         // The client's own key for the page of sessions (under my.list, and under a screen's
         // scope where the app gives one), so what makes those stale or forgets them does here too.
@@ -1208,7 +1208,7 @@ function allProgramsHooks(
     },
     /** A client's past sessions, newest first (staff): as `usePastSessions`, naming the client. */
     useClientPastSessions(personId: string, options: { until?: string; cursor?: string } = {}) {
-      const until = options.until ?? new Date().toISOString().slice(0, 10);
+      const until = options.until ?? todayIn();
       return useQuery({
         queryKey: [
           ...api.query("record.list", { object: SESSION }).queryKey,

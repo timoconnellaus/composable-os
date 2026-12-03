@@ -83,7 +83,11 @@ export function OffersToMe({ rostering, locale = "en-AU" }: { rostering: Hooks; 
       ) : null}
       {offers.error ? <FieldError>{rosterRefusal(offers.error).message}</FieldError> : null}
       {offers.data && !open.length ? (
-        <EmptyState title="No shifts are offered to you right now." />
+        <EmptyState
+          title="No shifts are offered to you right now"
+          noFirstStep="someone-else-adds"
+          description="When someone offers a shift you could take, it shows here for you to take."
+        />
       ) : null}
       <ul className="grid gap-2">
         {open.map((o) => (

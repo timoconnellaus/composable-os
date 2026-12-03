@@ -23,9 +23,10 @@ import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { PlusIcon, UsersIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { EmptyState } from "#/components/empty-state";
 import { RecordPicker } from "#/components/record-picker";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
-import { RecordLink } from "./timeline.tsx";
+import { linkName, RecordLink } from "./timeline.tsx";
 
 type Link = CoreOutput<"person.link.list">["items"][number];
 
@@ -89,7 +90,7 @@ export function FamilyCard({
       <UsersIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       <span className="flex min-w-0 flex-1 items-center gap-2 truncate">
         <RecordLink object="person" id={shown.id}>
-          {shown.name ?? shown.id}
+          {linkName({ object: "person", title: shown.name })}
         </RecordLink>
         <Badge variant="secondary">{label}</Badge>
       </span>
@@ -131,9 +132,26 @@ export function FamilyCard({
         ) : links.error ? (
           <FieldError>{errorMessage(links.error)}</FieldError>
         ) : guardians.length + dependants.length === 0 && !adding ? (
-          <p className="text-sm text-muted-foreground">
-            No parent or child linked. A linked parent books classes for their child.
-          </p>
+          readOnly ? (
+            <EmptyState
+              title="No parent or child linked"
+              noFirstStep="someone-else-adds"
+              description="A linked parent books classes for their child. Staff who may change this record link them."
+              className="border-0 p-2 md:p-2"
+            />
+          ) : (
+            <EmptyState
+              title="No parent or child linked"
+              description="A linked parent books classes for their child."
+              action={
+                <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
+                  <PlusIcon />
+                  Add a family link
+                </Button>
+              }
+              className="border-0 p-2 md:p-2"
+            />
+          )
         ) : (
           <ul className="grid gap-1">
             {guardians.map((l) => row(l, l.guardian, "Parent or guardian"))}

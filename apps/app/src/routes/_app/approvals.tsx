@@ -74,7 +74,14 @@ function HistoryTab({ highlight, isAdmin }: { highlight?: string; isAdmin: boole
   }
   const sets = list.data.items.filter((s) => s.status !== "empty");
   if (!sets.length) {
-    return <EmptyState icon={HistoryIcon} title="No change sets yet" />;
+    return (
+      <EmptyState
+        icon={HistoryIcon}
+        title="No approvals yet"
+        noFirstStep="made-elsewhere"
+        description="Changes the assistant asks you to approve are kept here, with what you decided."
+      />
+    );
   }
   return (
     <div className="grid gap-3" data-testid="approval-history">

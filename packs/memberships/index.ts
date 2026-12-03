@@ -228,6 +228,8 @@ export default defineExtension({
         "A membership paid every month: unlimited classes, or a number a week or a month, of " +
         "the class types and times it allows. One free trial per person per plan.",
       place: { key: "people", order: 30 },
+      settingsLine:
+        "The memberships people pay for each month: what each allows, and its free trial.",
       fields: {
         title: { type: "text", label: "Title", required: true },
         summary: {
@@ -444,6 +446,7 @@ export default defineExtension({
         "A pass bought once: a class pack of N that expires, a drop-in (a pass of one), or an " +
         "intro offer, one per person.",
       place: { key: "people", order: 32 },
+      settingsLine: "The class packs, drop-ins and intro offers people buy once.",
       fields: {
         title: { type: "text", label: "Title", required: true },
         summary: { type: "text", label: "What it gives, in a line" },

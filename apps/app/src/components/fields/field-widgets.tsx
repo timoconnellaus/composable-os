@@ -19,6 +19,11 @@ import {
 } from "@composable-os/core/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
+import {
+  DatePicker,
+  DateTimePicker,
+  TimePicker,
+} from "@composable-os/ui/components/date-time-picker";
 import { FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import {
@@ -177,14 +182,13 @@ function EndTimeEditor({
   const atEnd = value === 1440;
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <Input
+      <TimePicker
         id={id}
-        type="time"
         className="w-36"
         disabled={atEnd}
         value={typeof value === "number" && !atEnd ? timeInputOf(value) : ""}
-        onChange={(e) => {
-          const minutes = minutesOf(e.target.value);
+        onValueChange={(time) => {
+          const minutes = minutesOf(time);
           onChange(minutes === 0 ? 1440 : minutes);
         }}
       />
@@ -211,7 +215,10 @@ function UserName({ id, kept }: { id: string; kept?: string }) {
 /** A checklist template's name (stage 45 step 4b, ADR 0650), from one cached list. */
 function ChecklistName({ id }: { id: string }) {
   const list = useOp("checklist.list", {}, { staleTime: 60_000 });
-  return <>{list.data?.items.find((c) => c.id === id)?.name ?? id}</>;
+  if (!list.data) return null;
+  const name = list.data.items.find((c) => c.id === id)?.name;
+  // A checklist no longer in the list: said so, never its id (U14).
+  return name ? <>{name}</> : <span className="text-muted-foreground">No longer here</span>;
 }
 
 /** Picks one of the checklists in use, or none. */
@@ -270,6 +277,9 @@ export function FieldDisplay({
   ) {
     return <Empty />;
   }
+  // A record's address: the web address people type or click (`/blog/my-post`), never a bare
+  // slug (U14).
+  if (field.fieldType === "slug") return <>{`${slugPath(field)}${String(value)}`}</>;
   switch (kind) {
     case "currency":
       return typeof value === "number" ? (
@@ -362,7 +372,8 @@ export function FieldDisplay({
     case "video": {
       // A video from the media library (stage 42, ADR 0475): it plays only with a signed token.
       const video = value as { media?: string } | null;
-      return video?.media ? <span className="font-mono text-xs">{video.media}</span> : <>—</>;
+      // Said in words: the media item's id means nothing to a person (U14).
+      return video?.media ? <>A video</> : <>—</>;
     }
     case "document":
       // A structured document (ADR 0445): its summary in words; a pack's screen edits it.
@@ -381,16 +392,29 @@ export function FieldDisplay({
       if (formatOf(field) === "reason") return <>{reasonWords(String(value))}</>;
       // A state or region by its code (`NSW`): its name where its country's list is known.
       if (formatOf(field) === "region") return <RegionName code={String(value)} />;
-      // An order's id (an order has no name of its own): a link to the order, never the id.
-      if (formatOf(field) === "order") {
-        return (
-          <HrefLink href={recordHref("order", String(value))} className="hover:underline">
-            View order
-          </HrefLink>
-        );
-      }
+      // An order's id (an order has no name of its own): a link to the order by the name staff
+      // know it by (the buyer and what was bought), never the id.
+      if (formatOf(field) === "order") return <OrderName id={String(value)} />;
       return <>{String(value)}</>;
   }
+}
+
+/** An order by its name (`order.get`'s title: "Jess Tran · Ten-class pass"), linked to it. */
+function OrderName({ id }: { id: string }) {
+  const order = useOp("order.get", { id }, { staleTime: 60_000, retry: false });
+  if (order.error) return <span className="text-muted-foreground">No longer here</span>;
+  if (!order.data) return null;
+  return (
+    <HrefLink href={recordHref("order", id)} className="hover:underline">
+      {order.data.title ?? "Order"}
+    </HrefLink>
+  );
+}
+
+/** The path a slug field's address follows on the site (`/blog/`), declared by its pack. */
+function slugPath(field: FieldInfo): string {
+  const path = field.options?.path;
+  return typeof path === "string" ? path : "";
 }
 
 /** A region's name (`New South Wales` for `NSW`), from whichever country's list holds the code. */
@@ -472,7 +496,15 @@ function CoreRecordEditor({
       object={to}
       label={field.label}
       placeholder={to === "organisation" ? "Choose an organisation" : "Choose a person"}
-      value={current ? { id: current, name: record.data?.title ?? current } : null}
+      value={
+        current
+          ? {
+              id: current,
+              // Its name; while it loads, nothing; gone, said so: never its id (U14).
+              name: record.data?.title ?? (record.isError ? "No longer here" : ""),
+            }
+          : null
+      }
       onChange={(picked) => onChange(picked?.id ?? null)}
     />
   );
@@ -510,7 +542,13 @@ function ExtensionRelationEditor({
     { object: to, limit: 200, ...(filter ? { filter } : {}) },
     { staleTime: 30_000, enabled: !waiting },
   );
-  const options = waiting ? [] : (query.data?.items ?? []);
+  const objects = useOp("schema.objects", {}, { staleTime: 60_000 });
+  // A record with no title is named by its kind ("Membership"), never by its id (U14).
+  const kind = objects.data?.objects.find((o) => o.name === to)?.label ?? "";
+  const options = (waiting ? [] : (query.data?.items ?? [])).map((o) => ({
+    ...o,
+    name: o.title?.trim() || kind,
+  }));
   if (many) {
     const selected = new Set((value as string[] | null) ?? []);
     return (
@@ -518,7 +556,7 @@ function ExtensionRelationEditor({
         {options.map((o) => (
           <div key={o.id} className="flex items-center gap-2 text-sm">
             <Checkbox
-              aria-label={o.title ?? o.id}
+              aria-label={o.name}
               checked={selected.has(o.id)}
               onCheckedChange={(on) => {
                 const next = new Set(selected);
@@ -527,7 +565,7 @@ function ExtensionRelationEditor({
                 onChange(next.size ? [...next] : null);
               }}
             />
-            <span aria-hidden>{o.title ?? o.id}</span>
+            <span aria-hidden>{o.name}</span>
           </div>
         ))}
       </div>
@@ -546,7 +584,7 @@ function ExtensionRelationEditor({
         <SelectItem value={NONE}>None</SelectItem>
         {options.map((o) => (
           <SelectItem key={o.id} value={o.id}>
-            {o.title ?? o.id}
+            {o.name}
           </SelectItem>
         ))}
       </SelectContent>
@@ -681,14 +719,6 @@ function ChoicePicker({
   );
 }
 
-function toLocalInput(value: unknown): string {
-  if (typeof value !== "string" || !value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  const offset = date.getTimezoneOffset() * 60_000;
-  return new Date(date.getTime() - offset).toISOString().slice(0, 16);
-}
-
 /**
  * An input for a writable field. `onChange` receives the API value (null clears). `object` is the
  * record's object: given (a record's form), an admin can add to a field's editable options from
@@ -721,6 +751,15 @@ export function FieldEditor({
   // A record's id is chosen by the host or a pack's screen, never typed: shown by its name.
   if (formatOf(field) === "record") return <FieldDisplay field={field} value={value} />;
   const format = formatOf(field);
+  // A record's address, typed after the path it follows on the site: `/blog/` [my-post].
+  if (field.fieldType === "slug" && slugPath(field)) {
+    return (
+      <div className="flex items-center gap-1">
+        <span className="shrink-0 text-sm text-muted-foreground">{slugPath(field)}</span>
+        <Input id={id} value={(value as string) ?? ""} onChange={(e) => text(e.target.value)} />
+      </div>
+    );
+  }
   if (kind === "text" && (format === "region" || format === "postcode")) {
     const countryField = field.options?.countryField as string | undefined;
     const raw = countryField ? values?.[countryField] : undefined;
@@ -774,11 +813,10 @@ export function FieldEditor({
     case "percent":
       if (formatOf(field) === "timeOfDay") {
         return (
-          <Input
+          <TimePicker
             id={id}
-            type="time"
             value={typeof value === "number" ? timeInputOf(value) : ""}
-            onChange={(e) => onChange(minutesOf(e.target.value))}
+            onValueChange={(time) => onChange(minutesOf(time))}
           />
         );
       }
@@ -817,20 +855,18 @@ export function FieldEditor({
       );
     case "date":
       return (
-        <Input
+        <DatePicker
           id={id}
-          type="date"
-          value={(value as string) ?? ""}
-          onChange={(e) => text(e.target.value)}
+          value={typeof value === "string" ? value.slice(0, 10) : ""}
+          onValueChange={text}
         />
       );
     case "datetime":
       return (
-        <Input
+        <DateTimePicker
           id={id}
-          type="datetime-local"
-          value={toLocalInput(value)}
-          onChange={(e) => onChange(e.target.value ? new Date(e.target.value).toISOString() : null)}
+          value={typeof value === "string" ? value : ""}
+          onValueChange={(iso) => onChange(iso || null)}
         />
       );
     case "checkbox":

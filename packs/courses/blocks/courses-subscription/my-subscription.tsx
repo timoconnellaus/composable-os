@@ -12,7 +12,7 @@ import { MySubscriptions } from "../web-account-subscriptions/subscriptions.tsx"
 
 export function MySubscription({
   courses,
-  empty = "You have no course subscription.",
+  empty = "You have no course subscription",
 }: {
   courses: Pick<
     CoursesHooks,

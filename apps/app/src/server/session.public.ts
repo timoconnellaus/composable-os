@@ -8,6 +8,7 @@ import {
 } from "@composable-os/auth";
 import {
   holdsPermission,
+  loadGeneralSettings,
   loadStaffRights,
   loadSupportGrant,
   resolveActingUser,
@@ -45,6 +46,9 @@ export const getSession = createServerFn({ method: "GET" }).handler(async ({ con
       user && rights && !packRole
         ? NAV_PERMISSIONS.filter((p) => holdsPermission(user, rights.grants, p))
         : [],
+    // Where the business is (Settings → General): every time on a staff page is shown in this
+    // zone, never the device's (UI rule U34.9), so it is known before the first page is drawn.
+    zone: user ? (await loadGeneralSettings(db.query)).timezone : null,
     // A support session (ADR 0212): the app shows a banner with when access ends.
     support: user ? await supportSession(db, user) : null,
     signOutUrl: provider.signOutUrl,

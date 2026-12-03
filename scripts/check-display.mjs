@@ -11,6 +11,14 @@
 // A count's `toLocaleString()` and a plain `Intl.NumberFormat` (a percentage, a number) are not
 // money or a time, and pass.
 //
+// Times are the business's, and no zone is shown (UI rule U34.9; the page's zone is said once,
+// `setDisplayZone`, and every helper reads it). So it also refuses, in the same code:
+//
+// - the device's clock: `getHours()`, `setDate()` and the rest of Date's local parts, and
+//   `viewerTimeZone()` used as where times are shown;
+// - the machine's clock: `toISOString().slice(0, 10)` for a day, `.slice(11, 16)` for a time;
+// - a zone named to the reader: "Times are in …", a bare `{zone}` in a sentence, "… UTC".
+//
 //   node scripts/check-display.mjs    fails on a local money or clock formatter
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
@@ -41,6 +49,14 @@ export const ALLOW = [
     file: "packages/ui/src/lib/places.ts",
     why: "a time zone's UTC offset (GMT+11) beside its name in the zone picker: no date or time is shown, and the display helpers have no offset",
   },
+  {
+    file: "packages/ui/src/components/place-inputs.tsx",
+    why: "the time zone picker itself (Settings → General, a record's own zone): the one control whose options are zones, named as places",
+  },
+  {
+    file: "apps/app/src/routes/_app/setup.tsx",
+    why: "the setup wizard's guess at where the business is, from the device, before it has said: the one place the device's zone is right",
+  },
 ];
 
 /** What is refused, and what to use instead. */
@@ -67,6 +83,34 @@ export const RULES = [
   },
 ];
 
+/** The same for a time: the business's, with no zone said (U34.9). Checked like the formatters. */
+RULES.push(
+  {
+    name: "use of the device's clock",
+    plain: true,
+    test: /\.(?:get|set)(?:Hours|Minutes|Seconds|Date|Day|Month|FullYear)\s*\(/,
+    use: "dateIn, timeIn, momentIn, addDays or weekOf from @composable-os/client: the business's day and time, wherever the device is",
+  },
+  {
+    name: "use of the device's time zone",
+    plain: true,
+    test: /\b(?:viewerTimeZone|browserTimeZone)\s*\(|useMemo\(\s*(?:viewerTimeZone|browserTimeZone)\b/,
+    use: "displayZone from @composable-os/client (the business's zone), or no zone at all: the helpers read it",
+  },
+  {
+    name: "day or time read off the machine's clock (UTC)",
+    plain: true,
+    test: /\.toISOString\(\)\s*\.slice\(\s*(?:0,\s*10|11,\s*16)\s*\)/,
+    use: "todayIn, dateIn or timeIn from @composable-os/client",
+  },
+  {
+    name: "time zone named to the reader",
+    plain: true,
+    test: /\bTimes are in\b|(?:^|[^=])\{(?:zone|timeZone|timezone|tz)\}|[a-z0-9}] \(?UTC\b/,
+    use: "nothing: times are the business's, and a screen never says a zone (formatClock, formatDayTime)",
+  },
+);
+
 /** Comments blanked (kept as spaces, so line numbers hold): a comment may name what it refuses. */
 function code(source) {
   return source
@@ -84,7 +128,8 @@ export function localFormatters(source) {
     .split("\n")
     .forEach((text, i) => {
       for (const rule of RULES) {
-        if (rule.test.test(text)) found.push({ line: i + 1, rule: rule.name, use: rule.use });
+        if (rule.test.test(text))
+          found.push({ line: i + 1, rule: rule.name, use: rule.use, plain: rule.plain === true });
       }
     });
   return found;
@@ -119,7 +164,8 @@ export function check(root) {
   for (const file of files(root)) {
     if (allowed.has(file)) continue;
     for (const f of localFormatters(readFileSync(join(root, file), "utf8"))) {
-      problems.push(`${file}:${f.line}: a local ${f.rule}; use ${f.use}`);
+      // A formatter is "a local …"; the clock and zone rules say themselves.
+      problems.push(`${file}:${f.line}: ${f.plain ? "a" : "a local"} ${f.rule}; use ${f.use}`);
     }
   }
   return problems;
@@ -130,11 +176,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const problems = check(root);
   if (problems.length) {
     console.error(
-      `Money and times read one way (issue #577): ${problems.length} local formatter(s).\n` +
+      `Money and times read one way (issue #577, U34.9): ${problems.length} problem(s).\n` +
         problems.map((p) => `  ${p}`).join("\n") +
         "\nUse the display helpers in @composable-os/client, or add the file to ALLOW in scripts/check-display.mjs with why.",
     );
     process.exit(1);
   }
-  console.log("Display check passed: money, clock times and dates use the shared helpers.");
+  console.log(
+    "Display check passed: money, clock times and dates use the shared helpers, in the business's time.",
+  );
 }

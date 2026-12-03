@@ -41,7 +41,7 @@ function useRecordSearch(object: string, titleField: string | null, query: strin
         fields: titleField ? [titleField] : [],
         ...(q && titleField ? { filter: { field: titleField, op: "contains", value: q } } : {}),
       });
-      return page.items.map((r) => ({ id: r.id, title: r.title ?? r.id }));
+      return page.items.map((r) => ({ id: r.id, title: r.title ?? "A record" }));
     },
     enabled: Boolean(object),
     staleTime: 5_000,

@@ -78,7 +78,7 @@ export function ChangeSetCard({
       return (
         <Alert variant="destructive">
           <AlertDescription>
-            Could not load change set {changeSetId}: {errorMessage(detail.error)}
+            Could not load these changes: {errorMessage(detail.error)}
           </AlertDescription>
         </Alert>
       );
@@ -294,7 +294,7 @@ function ChangeSetView({
             <ul className="grid gap-0.5 text-xs">
               {outcome.problems.map((p) => (
                 <li key={p.actionId}>
-                  <span className="font-medium">{titles.get(p.actionId) ?? p.actionId}</span>{" "}
+                  <span className="font-medium">{titles.get(p.actionId) ?? "A change"}</span>{" "}
                   {p.status}: {p.statusReason?.replace(/^(Failed|Skipped): /, "")}
                 </li>
               ))}

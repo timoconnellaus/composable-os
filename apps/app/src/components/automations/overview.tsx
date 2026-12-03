@@ -19,6 +19,7 @@ import { cn } from "@composable-os/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
 import { SparklesIcon } from "lucide-react";
 import { Fragment, useState } from "react";
+import { EmptyState } from "#/components/empty-state";
 import { errorMessage, useOpMutation } from "#/lib/query";
 import { useObjectInfo } from "#/lib/schema";
 import { ConnectionSlots } from "./connections.tsx";
@@ -270,7 +271,12 @@ function RecentRunsCard({
       ) : query.error ? (
         <FieldError>{errorMessage(query.error)}</FieldError>
       ) : !runs.length ? (
-        <p className="text-sm text-muted-foreground">No runs yet.</p>
+        <EmptyState
+          title="No runs yet"
+          noFirstStep="made-elsewhere"
+          description="Each time this starts on its own, the run shows here with what it did."
+          className="border-0 p-2 md:p-2"
+        />
       ) : (
         <Table className="w-full text-sm" data-testid="recent-runs">
           <TableHeader>

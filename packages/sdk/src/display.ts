@@ -110,7 +110,10 @@ export function formatMinor(
 
 // --- Zones and calendar dates ----------------------------------------------------------------------
 
-/** The viewer's own IANA time zone, as their device reports it, else UTC. */
+/**
+ * The device's own IANA time zone, as it reports it, else UTC. Not where times are shown (that is
+ * `displayZone`): only a guess at where a business is, before it has said (the setup wizard).
+ */
 export function viewerTimeZone(): string {
   try {
     return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -130,6 +133,36 @@ export function isTimeZone(zone: string | null | undefined): zone is string {
   }
 }
 
+/**
+ * The zone a page shows its times in when a call names none: the business's (UI rule U34.9: a
+ * gym's 6:00 am class reads 6:00 am on every device, wherever its owner is today). Null until a
+ * page says, and always null in a Worker, where the zone is each call's own.
+ */
+let pageZone: string | null = null;
+
+/** A Worker serves many businesses from one isolate: nothing of one may be kept at module level. */
+const inWorker = () =>
+  (globalThis as { navigator?: { userAgent?: string } }).navigator?.userAgent ===
+  "Cloudflare-Workers";
+
+/**
+ * Says which zone this page's times are in: the business's (Settings → General). The app calls it
+ * once it knows who is signed in, and again when the setting changes; null goes back to the
+ * device's zone. It does nothing in a Worker, which names the zone on every call instead.
+ */
+export function setDisplayZone(zone: string | null | undefined): void {
+  if (inWorker()) return;
+  pageZone = isTimeZone(zone) ? zone : null;
+}
+
+/**
+ * The zone a time is shown in when none is named: the business's once the page has said it
+ * (`setDisplayZone`), else the device's.
+ */
+export function displayZone(): string {
+  return pageZone ?? viewerTimeZone();
+}
+
 const CALENDAR_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
@@ -140,16 +173,18 @@ function instant(value: string | Date | null | undefined): Date | null {
 }
 
 /**
- * A moment's wall clock in a zone, read from Intl in one fixed shape (`en-US`, 24 hours) so no
- * locale's own wording of a time or a date reaches the screen. Null for a zone Intl does not know.
+ * A moment's wall clock in a zone (the page's when none is named), read from Intl in one fixed
+ * shape (`en-US`, 24 hours) so no locale's own wording of a time or a date reaches the screen.
+ * Null for a zone Intl does not know.
  */
 function wallClock(
   at: Date,
   zone: string | null | undefined,
 ): { date: string; hour: number; minute: number } | null {
+  const named = zone || pageZone;
   try {
     const parts = new Intl.DateTimeFormat("en-US", {
-      ...(zone ? { timeZone: zone } : {}),
+      ...(named ? { timeZone: named } : {}),
       hourCycle: "h23",
       year: "numeric",
       month: "2-digit",
@@ -168,14 +203,14 @@ function wallClock(
   }
 }
 
-/** A moment's calendar date in a zone (`2027-03-01`); the device's zone when none is named. */
+/** A moment's calendar date in a zone (`2027-03-01`); the page's zone when none is named. */
 export function dateIn(iso: string | Date | null | undefined, zone?: string | null): string {
   const at = instant(iso);
   if (!at) return "";
   return wallClock(at, zone)?.date ?? at.toISOString().slice(0, 10);
 }
 
-/** Today's date (`YYYY-MM-DD`) in a zone, by this device's clock; the device's zone when none. */
+/** Today's date (`YYYY-MM-DD`) in a zone, by this device's clock; the page's zone when none. */
 export function todayIn(zone?: string | null): string {
   return dateIn(new Date(), zone);
 }
@@ -184,6 +219,18 @@ export function todayIn(zone?: string | null): string {
 export function addDays(date: string, days: number): string {
   const [y, m, d] = date.split("-").map(Number);
   return new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1, (d ?? 1) + days)).toISOString().slice(0, 10);
+}
+
+/**
+ * A `YYYY-MM-DD` date `months` later (or earlier): the same day of that month, or its last day
+ * (31 January and a month is 28 February).
+ */
+export function addMonths(date: string, months: number): string {
+  const [y, m, d] = date.split("-").map(Number);
+  const first = new Date(Date.UTC(y ?? 1970, (m ?? 1) - 1 + months, 1));
+  const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
+  first.setUTCDate(Math.min(d ?? 1, last));
+  return first.toISOString().slice(0, 10);
 }
 
 /** The Monday on or before a `YYYY-MM-DD` date (the week a date is in). */
@@ -207,6 +254,41 @@ export function sameWallClock(iso: string | Date, a: string, b: string): boolean
   );
 }
 
+/** A moment's time of day in a zone as a form holds it (`18:30`); the page's zone when none. */
+export function timeIn(iso: string | Date | null | undefined, zone?: string | null): string {
+  const at = instant(iso);
+  if (!at) return "";
+  const wall = wallClock(at, zone) ?? wallClock(at, "UTC");
+  return wall ? `${pad2(wall.hour)}:${pad2(wall.minute)}` : "";
+}
+
+/**
+ * The moment (ISO) a calendar date and a time of day (`18:30`) name in a zone: what a person
+ * picked, as the host keeps it. The page's zone when none is named. Empty for what does not parse.
+ * A time the clocks skip (2:30 am on the night they go forward) is the moment an hour later; one
+ * they repeat is one of the two.
+ */
+export function momentIn(date: string, time: string, zone?: string | null): string {
+  const clock = /^(\d{1,2}):(\d{2})/.exec(time);
+  if (!CALENDAR_DATE.test(date) || !clock) return "";
+  const [y, m, d] = date.split("-").map(Number);
+  const wanted = Date.UTC(y ?? 1970, (m ?? 1) - 1, d ?? 1, Number(clock[1]), Number(clock[2]));
+  if (Number.isNaN(wanted)) return "";
+  // How far the zone's wall clock is ahead of UTC at a moment, in milliseconds.
+  const ahead = (at: number): number => {
+    const wall = wallClock(new Date(at), zone);
+    if (!wall) return 0;
+    const [wy, wm, wd] = wall.date.split("-").map(Number);
+    return (
+      Date.UTC(wy ?? 1970, (wm ?? 1) - 1, wd ?? 1, wall.hour, wall.minute) -
+      Math.floor(at / 60_000) * 60_000
+    );
+  };
+  // The offset at the guess, then once more for a day the offset changes on.
+  const first = wanted - ahead(wanted);
+  return new Date(wanted - ahead(first)).toISOString();
+}
+
 // --- Clock times -------------------------------------------------------------------------------------
 
 /** What an upper bound of 1440 minutes reads as: the end of the day, not 12:00 am. */
@@ -217,7 +299,7 @@ const twelveHour = (hour: number, minute: number) =>
 
 /**
  * A moment's time of day in a zone: `6:00 am`, `12:00 pm` at noon, `12:00 am` at midnight. The
- * device's zone when none is named. Empty for no moment.
+ * page's zone when none is named. Empty for no moment.
  */
 export function formatClock(iso: string | Date | null | undefined, zone?: string | null): string {
   const at = instant(iso);
@@ -265,10 +347,31 @@ export function formatClockValue(value: string): string {
   return hour > 23 || minute > 59 ? value : twelveHour(hour, minute);
 }
 
+/**
+ * A clock time as a person types it (`6pm`, `6:30 pm`, `630pm`, `18:30`, `noon`) as a form holds
+ * it (`18:30`); null for what is not a time. A bare hour with no am or pm is read on the 24-hour
+ * clock (`6` is 6:00 am, `18` is 6:00 pm).
+ */
+export function parseClock(text: string): string | null {
+  const typed = text.trim().toLowerCase().replace(/[.\s]/g, "");
+  if (typed === "noon" || typed === "midday") return "12:00";
+  if (typed === "midnight") return "00:00";
+  const match = /^(\d{1,2})(?::?(\d{2}))?(am?|pm?)?$/.exec(typed);
+  if (!match) return null;
+  const minute = Number(match[2] ?? 0);
+  let hour = Number(match[1]);
+  const half = match[3]?.[0];
+  if (half) {
+    if (hour < 1 || hour > 12) return null;
+    hour = (hour % 12) + (half === "p" ? 12 : 0);
+  }
+  return hour > 23 || minute > 59 ? null : `${pad2(hour)}:${pad2(minute)}`;
+}
+
 // --- Dates -------------------------------------------------------------------------------------------
 
 export type DayOptions = {
-  /** The zone a moment's day is read in; the device's when none. A calendar date has no zone. */
+  /** The zone a moment's day is read in; the page's when none. A calendar date has no zone. */
   zone?: string | null;
   /** The weekday before the date: `Tue 3 Dec 2026`, `Tuesday 3 December`. */
   weekday?: "short" | "long";
@@ -281,7 +384,7 @@ export type DayOptions = {
 
 /**
  * A day as a reader sees it: `3 Dec 2026`. From a calendar date (`YYYY-MM-DD`, shown as given and
- * never shifted by a zone) or a moment (its day in `zone`, or on the device). Empty for none or
+ * never shifted by a zone) or a moment (its day in `zone`, or the page's). Empty for none or
  * for what does not parse.
  */
 export function formatDay(
@@ -353,7 +456,7 @@ function dayNames(at: Date, options: DayOptions): { weekday: string; month: stri
   };
 }
 
-/** A moment as a reader sees it: `3 Dec 2026, 9:30 am`, in `zone` or on the device. */
+/** A moment as a reader sees it: `3 Dec 2026, 9:30 am`, in `zone` or the page's. */
 export function formatDayTime(
   iso: string | Date | null | undefined,
   options: DayOptions = {},

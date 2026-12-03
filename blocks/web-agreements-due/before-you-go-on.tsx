@@ -35,7 +35,16 @@ export function BeforeYouGoOn({
   }, [nothingAtAll, onDone]);
 
   if (due.isPending) return <p aria-busy="true">Loading…</p>;
-  if (nothingAtAll) return <EmptyState role="status" title="Nothing to agree to." />;
+  if (nothingAtAll) {
+    return (
+      <EmptyState
+        role="status"
+        title="Nothing to agree to"
+        noFirstStep="all-done"
+        description="You have agreed to everything asked of you."
+      />
+    );
+  }
   if (due.error || !steps) {
     return (
       <section className="grid gap-3" aria-label="Before you go on">

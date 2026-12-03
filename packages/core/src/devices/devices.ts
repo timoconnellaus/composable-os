@@ -25,6 +25,7 @@
 // counted) writes it at once with `runNow`, before the call is refused: a refused call commits
 // nothing of its own batch.
 import type { CoreDatabase } from "@composable-os/db";
+import { formatDayTime } from "@composable-os/sdk/display";
 import type { Compilable, CompiledQuery, Kysely } from "kysely";
 import { ForbiddenError } from "../errors.ts";
 import { notifyStatements } from "../notifications/send.ts";
@@ -343,9 +344,9 @@ export function useWords(use: DeviceUse, role: string | null): string {
   return `the device role ${role ?? ""}`.trim();
 }
 
-/** A time in UTC to the minute, as a notice says it. */
-export function noticeTime(iso: string): string {
-  return `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
+/** A moment as a notice says it, in the business's time (`2 Dec 2026, 6:15 pm`): never a zone. */
+export function noticeTime(iso: string, zone: string): string {
+  return formatDayTime(iso, { zone });
 }
 
 /**

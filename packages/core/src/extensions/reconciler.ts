@@ -21,6 +21,7 @@ import {
   isRestrictedField,
   type ObjectManifest,
 } from "@composable-os/sdk";
+import { formatDayTime } from "@composable-os/sdk/display";
 import { CompiledQuery, type Kysely, sql } from "kysely";
 import { dropAllowanceStatements, termsSyncStatements } from "../allowance/index.ts";
 import { releaseAllClaimsStatements } from "../capacity/claimants.ts";
@@ -1623,12 +1624,23 @@ function titleBackfill(state: SchemaState, ext: string): CompiledQuery[] {
     }
     if (!sources.length) continue;
     const named = sources.length === 1 ? sources[0] : `coalesce(${sources.join(", ")})`;
-    const suffix = titleDefault.suffix ? ` || ${sqlString(titleDefault.suffix)}` : "";
+    // The suffix is a word of its own after the name (titleWithSuffix), however it is spaced.
+    const word = titleDefault.suffix?.trim();
+    const suffix = word ? ` || ${sqlString(` ${word}`)}` : "";
     statements.push(
       CompiledQuery.raw(
         `UPDATE ${ident(object.tableName)} AS t SET ${ident(title)} = ${named}${suffix} WHERE coalesce(t.${ident(title)}, '') = '' AND t.deleted_at IS NULL AND ${named} IS NOT NULL`,
       ),
     );
+    // A title the host made before the suffix was spaced ("Floor matsfault") is made again. A
+    // title a person wrote is left alone: it is not exactly the name with the word glued on.
+    if (word && titleDefault.suffix === word) {
+      statements.push(
+        CompiledQuery.raw(
+          `UPDATE ${ident(object.tableName)} AS t SET ${ident(title)} = ${named}${suffix} WHERE t.${ident(title)} = ${named} || ${sqlString(word)} AND t.deleted_at IS NULL AND ${named} IS NOT NULL`,
+        ),
+      );
+    }
   }
   return statements;
 }
@@ -1745,7 +1757,7 @@ function allowanceBackfill(
   return statements;
 }
 
-/** A shift as a reconcile message names it: its title and its start (UTC). */
+/** A shift as a reconcile message names it: its title and its start, in the business's time. */
 async function shiftLabel(
   db: Kysely<CoreDatabase>,
   objectName: string,
@@ -1765,8 +1777,14 @@ async function shiftLabel(
       .executeTakeFirst()) as { title?: unknown } | undefined;
     title = typeof row?.title === "string" && row.title ? row.title : null;
   }
-  const when = new Date(starts * 1000).toISOString().slice(0, 16).replace("T", " ");
-  return `${title ?? object?.label ?? "a shift"} (${when} UTC)`;
+  // In the business's time, as every screen says a time: never a zone.
+  const { timezone } = await loadGeneralSettings(db);
+  const when = formatDayTime(new Date(starts * 1000), {
+    zone: timezone,
+    weekday: "short",
+    year: false,
+  });
+  return `${title ?? object?.label ?? "a shift"} (${when})`;
 }
 
 /**

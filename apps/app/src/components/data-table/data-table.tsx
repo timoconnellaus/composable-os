@@ -156,8 +156,12 @@ export interface DataTableProps<Row extends { id: string }> {
   onOpen?: (row: Row) => void;
   /** Rendered in a toolbar while rows are selected. */
   bulkActions?: (context: BulkActionContext<Row>) => ReactNode;
-  /** Shown when there are no rows and no filter. */
-  empty?: ReactNode;
+  /**
+   * Shown when there are no rows and no filter: an EmptyState written for this list, with its
+   * first step (the page's own "New …" action) or the reason there is none. Required, so no
+   * list falls back to a generic "No … yet".
+   */
+  empty: ReactNode;
   pageSize?: number;
   /** Keyboard navigation on (default true). Turn off for a second table on the page. */
   keyboard?: boolean;
@@ -591,10 +595,11 @@ export function DataTable<Row extends { id: string }>({
               <EmptyState
                 icon={SearchXIcon}
                 title="No matches"
-                description="Nothing matches this filter. Change or clear it."
+                noFirstStep="nothing-matched"
+                description={`No ${label.toLowerCase()} match this filter. Change or clear it.`}
               />
             ) : (
-              (empty ?? <EmptyState title={`No ${label.toLowerCase()} yet`} />)
+              empty
             )}
           </div>
         )}

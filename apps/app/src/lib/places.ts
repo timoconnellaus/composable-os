@@ -2,6 +2,7 @@
 // once per account and shared by the sidebar and a place's tab strip. Nothing here decides what
 // a person sees; it only finds which place and tab the current page is.
 import type { MyPlaces } from "@composable-os/core";
+import { tabTitle, type Where, whereIs } from "@composable-os/core/client";
 import { useQuery } from "@tanstack/react-query";
 import { useRouteContext, useRouterState } from "@tanstack/react-router";
 import {
@@ -30,6 +31,9 @@ import { callOp } from "./operations.ts";
 
 export type Place = MyPlaces["places"][number];
 export type PlaceTab = Place["tabs"][number];
+// Which place and tab a page is, and the words it is titled with: pure, and shared with the host's
+// tests over a product's menu (packages/core/src/where.ts).
+export { splitRoute, tabTitle, type Where, whereIs } from "@composable-os/core/client";
 
 /** Every account's `places.mine` (the key's prefix). */
 export const MY_PLACES_KEY = ["op", "places.mine"] as const;
@@ -84,61 +88,32 @@ export function useWhere(): Where | null {
 }
 
 /**
- * A list page's title in the business's words: the label its tab has in the preset (the gym's
- * Shop → "Suppliers" for the organisations list), else the page's own name.
+ * A page's title in the business's words (`tabTitle`), else the page's own name. PageLayout
+ * titles every page with it, so a page need not ask.
  */
 export function useTabTitle(fallback: string): string {
-  const here = useWhere();
-  return here?.exact ? here.tab.label : fallback;
-}
-
-/** A route's path and the saved view it names (`?view=`), if any. */
-export function splitRoute(route: string): { path: string; view: string | null } {
-  const [path = route, query = ""] = route.split("?");
-  return { path, view: new URLSearchParams(query).get("view") };
-}
-
-/** Whether `pathname` is the route's page (`exact`) or a page under it (a record of a list). */
-function within(path: string, pathname: string): "exact" | "under" | null {
-  const clean = pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
-  if (clean === path) return "exact";
-  if (path !== "/" && clean.startsWith(`${path}/`)) return "under";
-  return null;
-}
-
-export interface Where {
-  place: Place;
-  tab: PlaceTab;
-  /** The page is the tab's own route, not a page under it. */
-  exact: boolean;
+  return tabTitle(useWhere()) ?? fallback;
 }
 
 /**
- * The place and tab the page at `pathname` (with its saved view, `view`) is in: the tab one of
- * whose parts routes there, preferring the one naming the same saved view, then an exact page
- * over a page under it. Null: a page no place holds (a record screen, the machinery's pages).
+ * A link's words for the page at `to` (a back link): the words of the tab that opens that page,
+ * else `fallback`, so "‹ Timetable" above a class goes back to the page titled Timetable. `to` may
+ * be a route pattern (`/x/$object`) filled from `params`.
  */
-export function whereIs(
-  places: readonly Place[],
-  pathname: string,
-  view: string | null = null,
-): Where | null {
-  let best: (Where & { score: number }) | null = null;
-  for (const place of places) {
-    for (const tab of place.tabs) {
-      for (const part of tab.parts) {
-        const route = splitRoute(part.route);
-        const how = within(route.path, pathname);
-        if (!how) continue;
-        const score = (how === "exact" ? 2 : 0) + (route.view === view ? 1 : 0);
-        if (!best || score > best.score) {
-          best = { place, tab, exact: how === "exact", score };
-        }
-      }
-    }
-  }
-  if (!best) return null;
-  return { place: best.place, tab: best.tab, exact: best.exact };
+export function useLinkTitle(
+  to: string,
+  fallback: string,
+  params?: Record<string, unknown> | true,
+): string {
+  const mine = useMyPlaces();
+  const path =
+    params && params !== true
+      ? to.replace(/\$([A-Za-z0-9_]+)/g, (whole, name: string) =>
+          typeof params[name] === "string" ? (params[name] as string) : whole,
+        )
+      : to;
+  if (path.includes("$")) return fallback;
+  return tabTitle(whereIs(mine.data?.places ?? [], path)) ?? fallback;
 }
 
 /** One thing search can open from the menu: a place, one of its tabs, or a settings entry. */

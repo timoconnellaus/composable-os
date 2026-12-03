@@ -221,7 +221,7 @@ describe("display helpers", () => {
     expect(compactRelative(iso(NOW - 2 * 3600_000), NOW)).toBe("2h ago");
     expect(compactRelative(iso(NOW - 30 * 3600_000), NOW)).toBe("yesterday");
     expect(compactRelative(iso(NOW - 3 * DAY), NOW)).toBe("3d ago");
-    expect(compactRelative(iso(NOW - 60 * DAY), NOW)).toBe("2026-09-06");
+    expect(compactRelative(iso(NOW - 60 * DAY), NOW)).toBe("6 Sep 2026");
     expect(compactRelative(null, NOW)).toBe("");
   });
 

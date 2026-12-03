@@ -6,6 +6,30 @@ sidebar:
 editUrl: false
 ---
 
+## intake.answers
+
+One submission's answers as a person reads them (an answer's record page, stage 29): each question the person was shown, in the order and the words of the version of the form they answered, with what they answered in words (choices by their words, a date as a day, yes or no; null when left blank), and the form's headings between them. For any object that keeps a form's answers (an intake `submission`, e.g. forms.submission). Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 | The submission object, e.g. forms.submission |
+| `id` | string | yes | min length 1, max length 64 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `version` | integer or null | yes |   |   |
+| `lines` | array of object | yes |   |   |
+
 ## intake.open
 
 From a pack's tool: one of its forms as the caller may answer it now (published, open, within its dates and open to them; otherwise not found, whatever the reason). Returns the published version's number and content (its questions, title and thank-you words) and, for a caller who is not signed in, `shown`: the host's token of when the form was shown, which intake.submit needs to tell a person from a script. Give the form's id, or its address (`slug`) when the form object has one: a link or a QR code names a form by its address. Or give a personal link (`link`, its token, or `linkId` for a signed-in customer's own): the form it is for, if it is live; one answer whatever is wrong with it, and opening it uses nothing. Read-only.

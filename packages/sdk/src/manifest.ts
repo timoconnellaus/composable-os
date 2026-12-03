@@ -203,6 +203,14 @@ export const fieldManifestSchema = z.object({
   // generic record pages, lists or forms (ADR 0023, amended 2026-11-30). Operations, MCP and a
   // pack's blocks still read it.
   internal: z.boolean().optional(),
+  // A slug field's place on the business's site (ADR 0442, amended 2026-12-02): the path its
+  // address follows, `/blog/`. The admin shows the slug as that address (`/blog/my-post`), never
+  // as a bare slug (U14). A slug with no page of its own is `internal` instead.
+  path: z
+    .string()
+    .max(60)
+    .regex(/^\/(?:[a-z0-9-]+\/)*$/, "A path such as /blog/: lowercase words, each ending in /")
+    .optional(),
   // Number fields' bounds (stage 41).
   min: z.number().finite().optional(),
   max: z.number().finite().optional(),
@@ -375,6 +383,8 @@ const objectManifestSchema = z.object({
           : 'navigation is "settings" or "none"',
     })
     .optional(),
+  // What its card in Settings says it governs (required of a set-up object, checked below).
+  settingsLine: z.string().trim().min(1).max(160).optional(),
   indexes: z
     .array(z.array(z.string().max(40)).min(1).max(4))
     .max(16)
@@ -1814,6 +1824,31 @@ function schemaKeys(schema: unknown, into: Set<string> = new Set()): Set<string>
   return into;
 }
 
+/** Lines that say nothing about what a setting governs: a card never shows one (S2). */
+const FILLER_LINES = new Set(["set up and change", "see how it is set up", "settings", "set up"]);
+
+/**
+ * A set-up object's card in Settings says what it governs (U36, S2): a set-up object must give its
+ * `settingsLine`, and no object's line may be filler.
+ */
+export function checkSettingsLine(
+  path: string,
+  object: Pick<ObjectManifest, "navigation" | "settingsLine">,
+  contract: (path: string, message: string) => void,
+): void {
+  const line = object.settingsLine?.trim() ?? "";
+  if (object.navigation === "settings" && !line) {
+    contract(
+      `${path}.settingsLine`,
+      'a set-up object (navigation: "settings") says in settingsLine what it governs, in the business\'s words: its card in Settings shows it',
+    );
+    return;
+  }
+  if (line && FILLER_LINES.has(line.toLowerCase().replace(/[.!]+$/, ""))) {
+    contract(`${path}.settingsLine`, `"${line}" says nothing about what it governs`);
+  }
+}
+
 export function validateManifest(
   input: unknown,
   options: ValidateOptions = {},
@@ -1989,6 +2024,9 @@ export function validateManifest(
           "An internal field cannot be required: no form shows it to fill in",
         );
       }
+      if (field.path !== undefined && field.type !== "slug") {
+        contract(`${path}.path`, "Only a slug field has a path: where its address is on the site");
+      }
       checkDocumentField(path, name, field, fields, known, contract);
       if (["number", "currency", "percent"].includes(field.type)) {
         if (field.min !== undefined && field.max !== undefined && field.min > field.max) {
@@ -2092,6 +2130,7 @@ export function validateManifest(
       }
     }
     checkObjectByHand(m, name, object, contract);
+    checkSettingsLine(path, object, contract);
     for (const [fieldName, field] of Object.entries(object.fields)) {
       const fieldPath = `${path}.fields.${fieldName}`;
       if (field.default !== undefined) {

@@ -113,6 +113,7 @@ export function PersonAttention({
             {...tasks}
             openOnly
             emptyTitle={nothing ? "Nothing needs attention" : "No open tasks"}
+            emptyDescription="No paperwork to agree, payment that failed or task left open."
           />
         )}
       </CardContent>

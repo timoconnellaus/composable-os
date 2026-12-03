@@ -23,22 +23,17 @@ const pad2 = (n: number) => String(n).padStart(2, "0");
 // Dates and clock times read as `@composable-os/client`'s display helpers word them (issue #577):
 // `3 Dec 2026`, `6:00 am`. Nothing here formats one itself.
 
-/** A moment's local calendar day, `YYYY-MM-DD`: today's when none is given. */
+/** A moment's calendar day where the business is, `YYYY-MM-DD`: today's when none is given. */
 export function localDay(date: Date = new Date()): string {
   return dateIn(date);
 }
 
-/** A moment as a `datetime-local` input's value (`YYYY-MM-DDTHH:mm`), in local time. */
-export function localDateTimeInput(date: Date): string {
-  return `${localDay(date)}T${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
-}
-
-/** A moment on this device (`3 Dec 2026, 9:30 am`); what does not parse as itself. */
+/** A moment in the business's time (`3 Dec 2026, 9:30 am`); what does not parse as itself. */
 export function formatDateTime(value: string | null | undefined): string {
   return formatDayTime(value) || (value ?? "");
 }
 
-/** A date, or an instant's local day. A date-only value (YYYY-MM-DD) is that calendar day. */
+/** A date, or an instant's day where the business is. A date-only value (YYYY-MM-DD) is that calendar day. */
 export function formatDate(value: string | null | undefined): string {
   return formatDay(value) || (value ?? "");
 }
@@ -52,8 +47,8 @@ export function isEndOfUtcDay(value: string): boolean {
 }
 
 /**
- * The day a deadline falls on: the UTC day for a whole-day marker (in local time it would be the
- * day after east of UTC), else the moment's local day, as any other instant.
+ * The day a deadline falls on: the UTC day for a whole-day marker (in the business's time it
+ * would be the day after east of UTC), else the moment's day there, as any other instant.
  */
 export function formatDueDay(value: string | null | undefined): string {
   if (!value || !isEndOfUtcDay(value)) return formatDate(value);

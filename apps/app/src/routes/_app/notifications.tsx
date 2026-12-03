@@ -85,11 +85,21 @@ function NotificationsPage() {
           onRetry={() => void query.refetch()}
         />
       ) : !items.length ? (
-        <EmptyState
-          icon={BellIcon}
-          title={unreadOnly ? "No unread notifications" : "No notifications yet"}
-          description="Automations, approvals and the system notify you here."
-        />
+        unreadOnly ? (
+          <EmptyState
+            icon={BellIcon}
+            title="No unread notifications"
+            noFirstStep="all-done"
+            description="You have read everything sent to you."
+          />
+        ) : (
+          <EmptyState
+            icon={BellIcon}
+            title="No notifications yet"
+            noFirstStep="made-elsewhere"
+            description="Changes waiting for your approval, work done for you and your daily summary arrive here."
+          />
+        )
       ) : (
         <VirtualFeed
           as="ul"

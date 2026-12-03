@@ -4,10 +4,11 @@
 // what a booking spends and whether a walk-in is already on file are the host's, and this shows
 // its answers.
 import type { BookForResult, BookingsHooks } from "@composable-os/pack-bookings/client";
-import { classTime, todayIn, viewerTimeZone } from "@composable-os/pack-bookings/client";
+import { classTime, displayZone, todayIn } from "@composable-os/pack-bookings/client";
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
+import { DatePicker } from "../ui-date-time-picker/date-time-picker.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import { RadioGroup, RadioGroupItem } from "../ui-radio-group/radio-group.tsx";
@@ -22,24 +23,17 @@ import {
 type Hooks = Pick<BookingsHooks, "useDay" | "useBookFor" | "useFindPeople">;
 
 /**
- * The front desk as the product's admin shows it (stage 47): today in the desk's own zone (the
- * browser's), with a day to choose. The admin passes it nothing but the hooks.
+ * The front desk as the product's admin shows it (stage 47): today where the business is (the
+ * page's zone), with a day to choose. The admin passes it nothing but the hooks.
  */
 export function FrontDesk({ bookings }: { bookings: Hooks }) {
-  const timeZone = viewerTimeZone();
+  const timeZone = displayZone();
   const [date, setDate] = useState(() => todayIn(timeZone));
   return (
     <div className="grid gap-4">
       <Field className="max-w-xs gap-1">
         <FieldLabel htmlFor="desk-date">Day</FieldLabel>
-        <Input
-          id="desk-date"
-          type="date"
-          value={date}
-          onChange={(event) => {
-            if (event.target.value) setDate(event.target.value);
-          }}
-        />
+        <DatePicker id="desk-date" value={date} onValueChange={setDate} required />
       </Field>
       <Desk bookings={bookings} date={date} timeZone={timeZone} />
     </div>

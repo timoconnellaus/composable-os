@@ -72,6 +72,7 @@ List every object in the field registry (core objects and extension objects) wit
 | `objects[].publishable.date` | string or null | yes |   |   |
 | `objects[].publishable.public` | boolean | yes |   |   |
 | `objects[].publishable.acknowledged` | boolean | yes |   |   |
+| `objects[].answersField` | string or null | yes |   |   |
 | `objects[].timelineLinks` | array of string | yes |   |   |
 | `objects[].ownerField` | string or null | yes |   |   |
 | `objects[].navigationOrder` | number | yes |   |   |

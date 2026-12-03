@@ -91,10 +91,14 @@ export default defineExtension({
       byHand: { label: "New theme", fields: ["name"] },
       description: "What courses are grouped by in the catalogue: handstands, mobility.",
       navigation: "settings",
+      settingsLine: "What courses are grouped by in the catalogue, such as handstands or mobility.",
       place: { key: "courses" },
       fields: {
         name: { type: "text", label: "Name", required: true },
-        slug: { type: "slug", label: "Slug" },
+        // How the site names it (the client app's own page decides the path): the host makes
+        // it from the title, and staff never see it (U14).
+        slug: { type: "slug", label: "Web name", internal: true },
+
         order: { type: "number", label: "Order", min: 0, max: 1000, step: 1 },
         summary: { type: "text", label: "Short description" },
         picture: { type: "image", label: "Picture" },
@@ -113,7 +117,10 @@ export default defineExtension({
       place: { key: "courses", order: 15 },
       fields: {
         title: { type: "text", label: "Title", required: true },
-        slug: { type: "slug", label: "Slug" },
+        // How the site names it (the client app's own page decides the path): the host makes
+        // it from the title, and staff never see it (U14).
+        slug: { type: "slug", label: "Web name", internal: true },
+
         theme: { type: "relation", label: "Theme", to: "courses.theme" },
         level: {
           type: "number",
@@ -206,7 +213,10 @@ export default defineExtension({
       place: { key: "courses", order: 16 },
       fields: {
         title: { type: "text", label: "Title", required: true },
-        slug: { type: "slug", label: "Slug" },
+        // How the site names it (the client app's own page decides the path): the host makes
+        // it from the title, and staff never see it (U14).
+        slug: { type: "slug", label: "Web name", internal: true },
+
         summary: { type: "text", label: "Summary" },
         description: { type: "richText", label: "Description" },
         cover: { type: "image", label: "Cover" },
@@ -264,6 +274,7 @@ export default defineExtension({
         "A subscription to every published course, paid every month, with a free trial when it " +
         "has trial days. One trial per person per plan; the payment provider charges each month.",
       place: { key: "courses", order: 18 },
+      settingsLine: "The subscription to every course: its monthly price and free trial.",
       fields: {
         title: { type: "text", label: "Title", required: true },
         description: { type: "text", label: "Description" },
@@ -402,6 +413,7 @@ export default defineExtension({
       description:
         "One student's progress on one lesson: started or done, and where a video was left.",
       navigation: "settings",
+      settingsLine: "Where each student is up to in each lesson.",
       place: { key: "courses" },
       fields: {
         holder: { type: "relation", label: "Student", to: "person", required: true },

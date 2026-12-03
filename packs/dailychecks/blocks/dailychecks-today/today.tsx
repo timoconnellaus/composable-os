@@ -66,8 +66,8 @@ export function TodaysChecklists({
   );
   const data = hidden ? undefined : answer.data;
   return (
+    // The page or section holding the screen names it: no heading says its name again here.
     <section className="grid gap-3" aria-label="Today's checklists">
-      <h2 className="text-lg font-semibold">Today's checklists</h2>
       {answer.isPending || hidden ? <p aria-busy="true">Loading today's checklists…</p> : null}
       {answer.error ? (
         <FieldError data-refusal={dayRefusal(answer.error).kind}>
@@ -75,7 +75,12 @@ export function TodaysChecklists({
         </FieldError>
       ) : null}
       {data && !data.items.length ? (
-        <EmptyState data-empty="today" title="Nothing is due for you today." />
+        <EmptyState
+          data-empty="today"
+          title="Nothing is due for you today"
+          noFirstStep="all-done"
+          description="Checklists due today that you may do show here."
+        />
       ) : null}
       {data?.items.map((item) => (
         <DayChecklist

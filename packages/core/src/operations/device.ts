@@ -40,6 +40,7 @@ import {
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { newId } from "../ids.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
+import { loadGeneralSettings } from "../settings.ts";
 
 const id = (what: string) => z.string().min(1).max(64).describe(what);
 const name = z
@@ -242,7 +243,7 @@ export const deviceEnrol = defineOperation({
         enrol_expires_at: expiresAt,
       }),
       ...(await adminNotice(ctx.db, ctx.now, {
-        title: `${ctx.user.name} enrolled a device, ${input.name}, for ${useWords(input.use, roleName)}, at ${noticeTime(ctx.now)}`,
+        title: `${ctx.user.name} enrolled a device, ${input.name}, for ${useWords(input.use, roleName)}, at ${noticeTime(ctx.now, (await loadGeneralSettings(ctx.db)).timezone)}`,
         body:
           "Every admin is told when a device is enrolled as the business's own. If you did not " +
           "expect it, revoke it in Settings, Devices.",
@@ -309,7 +310,7 @@ export const deviceSetUse = defineOperation({
         .where("id", "=", input.deviceId)
         .where("revoked_at", "is", null),
       ...(await adminNotice(ctx.db, ctx.now, {
-        title: `${ctx.user.name} changed the device ${before.name} from ${useWords(before.use, before.role)} to ${useWords(input.use, roleName)}, at ${noticeTime(ctx.now)}`,
+        title: `${ctx.user.name} changed the device ${before.name} from ${useWords(before.use, before.role)} to ${useWords(input.use, roleName)}, at ${noticeTime(ctx.now, (await loadGeneralSettings(ctx.db)).timezone)}`,
         body: "Every admin is told when a device's use changes. Settings, Devices lists them.",
       })),
     );
@@ -337,7 +338,7 @@ export const deviceRevoke = defineOperation({
     ctx.write(
       ...revokeStatements(ctx.db, input.deviceId, "admin", ctx.user.id, ctx.now),
       ...(await adminNotice(ctx.db, ctx.now, {
-        title: `${ctx.user.name} revoked the device ${before.name}, at ${noticeTime(ctx.now)}`,
+        title: `${ctx.user.name} revoked the device ${before.name}, at ${noticeTime(ctx.now, (await loadGeneralSettings(ctx.db)).timezone)}`,
         body: "Its credential opens nothing again, and any signing session on it ended.",
       })),
     );

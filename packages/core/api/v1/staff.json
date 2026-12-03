@@ -47347,6 +47347,124 @@
       ]
     },
     {
+      "name": "intake.answers",
+      "description": "One submission's answers as a person reads them (an answer's record page, stage 29): each question the person was shown, in the order and the words of the version of the form they answered, with what they answered in words (choices by their words, a date as a day, yes or no; null when left blank), and the form's headings between them. For any object that keeps a form's answers (an intake `submission`, e.g. forms.submission). Read-only.",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "object": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 81,
+            "description": "The submission object, e.g. forms.submission"
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "object",
+          "id"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "const": "heading"
+                    },
+                    "key": {
+                      "type": "string"
+                    },
+                    "text": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "key",
+                    "text"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "text",
+                        "email",
+                        "phone",
+                        "number",
+                        "choice",
+                        "date",
+                        "rating",
+                        "yesNo",
+                        "consent"
+                      ]
+                    },
+                    "key": {
+                      "type": "string"
+                    },
+                    "question": {
+                      "type": "string"
+                    },
+                    "answer": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "key",
+                    "question",
+                    "answer"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          }
+        },
+        "required": [
+          "version",
+          "lines"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "integration.call",
       "description": "Call a method on a connected gatekeeper's session, e.g. Gmail `searchMessages('from:ada')` or email sending `send({...})`. Find connections and resources with connection.list and the session's TypeScript API with integration.types. Reads are recorded as observations. Side effects (sending, posting) are NOT applied at once: each becomes an outbound action that a person approves in the Approvals inbox (unless an admin let that kind auto-apply), returned in `pending`; until then the gatekeeper simulates it. Cursor results return the first page. For several steps or nested objects (a message's thread, replies), use the Code Mode tool with `import { connect } from \"codemode:<gatekeeper>\"`.",
       "risk": "read",
@@ -65371,6 +65489,17 @@
               "public",
               "staff"
             ]
+          },
+          "title": {
+            "description": "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought (\"Jess Tran · Ten-class pass\", \"Jess Tran · 3 items\"). An order has no number: show this, never its id",
+            "type": "string"
+          },
+          "buyerName": {
+            "description": "Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -65673,6 +65802,17 @@
               "customer",
               "public",
               "staff"
+            ]
+          },
+          "title": {
+            "description": "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought (\"Jess Tran · Ten-class pass\", \"Jess Tran · 3 items\"). An order has no number: show this, never its id",
+            "type": "string"
+          },
+          "buyerName": {
+            "description": "Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither",
+            "type": [
+              "string",
+              "null"
             ]
           },
           "deal": {
@@ -66108,6 +66248,17 @@
               "customer",
               "public",
               "staff"
+            ]
+          },
+          "title": {
+            "description": "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought (\"Jess Tran · Ten-class pass\", \"Jess Tran · 3 items\"). An order has no number: show this, never its id",
+            "type": "string"
+          },
+          "buyerName": {
+            "description": "Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither",
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
@@ -66697,6 +66848,17 @@
               "public",
               "staff"
             ]
+          },
+          "title": {
+            "description": "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought (\"Jess Tran · Ten-class pass\", \"Jess Tran · 3 items\"). An order has no number: show this, never its id",
+            "type": "string"
+          },
+          "buyerName": {
+            "description": "Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -66987,6 +67149,17 @@
               "public",
               "staff"
             ]
+          },
+          "title": {
+            "description": "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought (\"Jess Tran · Ten-class pass\", \"Jess Tran · 3 items\"). An order has no number: show this, never its id",
+            "type": "string"
+          },
+          "buyerName": {
+            "description": "Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -67266,6 +67439,17 @@
               "customer",
               "public",
               "staff"
+            ]
+          },
+          "title": {
+            "description": "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought (\"Jess Tran · Ten-class pass\", \"Jess Tran · 3 items\"). An order has no number: show this, never its id",
+            "type": "string"
+          },
+          "buyerName": {
+            "description": "Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither",
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
@@ -67608,6 +67792,17 @@
                     "public",
                     "staff"
                   ]
+                },
+                "title": {
+                  "description": "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought (\"Jess Tran · Ten-class pass\", \"Jess Tran · 3 items\"). An order has no number: show this, never its id",
+                  "type": "string"
+                },
+                "buyerName": {
+                  "description": "Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -67850,6 +68045,17 @@
                     "public",
                     "staff"
                   ]
+                },
+                "title": {
+                  "description": "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought (\"Jess Tran · Ten-class pass\", \"Jess Tran · 3 items\"). An order has no number: show this, never its id",
+                  "type": "string"
+                },
+                "buyerName": {
+                  "description": "Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 }
               },
               "required": [
@@ -67940,6 +68146,10 @@
                 },
                 "orderTotal": {
                   "type": "number"
+                },
+                "orderTitle": {
+                  "type": "string",
+                  "description": "The order as staff name it: the buyer and what was bought, never its id"
                 }
               },
               "required": [
@@ -67950,7 +68160,8 @@
                 "currency",
                 "receivedAt",
                 "orderState",
-                "orderTotal"
+                "orderTotal",
+                "orderTitle"
               ],
               "additionalProperties": false
             }
@@ -68937,6 +69148,17 @@
                   "public",
                   "staff"
                 ]
+              },
+              "title": {
+                "description": "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought (\"Jess Tran · Ten-class pass\", \"Jess Tran · 3 items\"). An order has no number: show this, never its id",
+                "type": "string"
+              },
+              "buyerName": {
+                "description": "Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither",
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -69280,6 +69502,17 @@
                   "customer",
                   "public",
                   "staff"
+                ]
+              },
+              "title": {
+                "description": "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought (\"Jess Tran · Ten-class pass\", \"Jess Tran · 3 items\"). An order has no number: show this, never its id",
+                "type": "string"
+              },
+              "buyerName": {
+                "description": "Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither",
+                "type": [
+                  "string",
+                  "null"
                 ]
               }
             },
@@ -69821,6 +70054,17 @@
               "staff"
             ]
           },
+          "title": {
+            "description": "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought (\"Jess Tran · Ten-class pass\", \"Jess Tran · 3 items\"). An order has no number: show this, never its id",
+            "type": "string"
+          },
+          "buyerName": {
+            "description": "Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "deal": {
             "anyOf": [
               {
@@ -70167,6 +70411,17 @@
                   "public",
                   "staff"
                 ]
+              },
+              "title": {
+                "description": "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought (\"Jess Tran · Ten-class pass\", \"Jess Tran · 3 items\"). An order has no number: show this, never its id",
+                "type": "string"
+              },
+              "buyerName": {
+                "description": "Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither",
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
@@ -70469,6 +70724,17 @@
               "customer",
               "public",
               "staff"
+            ]
+          },
+          "title": {
+            "description": "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought (\"Jess Tran · Ten-class pass\", \"Jess Tran · 3 items\"). An order has no number: show this, never its id",
+            "type": "string"
+          },
+          "buyerName": {
+            "description": "Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither",
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
@@ -71379,6 +71645,17 @@
               "staff"
             ]
           },
+          "title": {
+            "description": "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought (\"Jess Tran · Ten-class pass\", \"Jess Tran · 3 items\"). An order has no number: show this, never its id",
+            "type": "string"
+          },
+          "buyerName": {
+            "description": "Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "token": {
             "description": "A guest's key to this order. Null for everyone else.",
             "type": [
@@ -71727,6 +72004,17 @@
               "public",
               "staff"
             ]
+          },
+          "title": {
+            "description": "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought (\"Jess Tran · Ten-class pass\", \"Jess Tran · 3 items\"). An order has no number: show this, never its id",
+            "type": "string"
+          },
+          "buyerName": {
+            "description": "Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -72023,6 +72311,17 @@
               "customer",
               "public",
               "staff"
+            ]
+          },
+          "title": {
+            "description": "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the buyer and what was bought (\"Jess Tran · Ten-class pass\", \"Jess Tran · 3 items\"). An order has no number: show this, never its id",
+            "type": "string"
+          },
+          "buyerName": {
+            "description": "Staff only, with title: the buyer's name (the person's, else the address the order was placed with); null when there is neither",
+            "type": [
+              "string",
+              "null"
             ]
           }
         },
@@ -81116,6 +81415,9 @@
                       },
                       "mayChange": {
                         "type": "boolean"
+                      },
+                      "description": {
+                        "type": "string"
                       }
                     },
                     "required": [
@@ -81123,7 +81425,8 @@
                       "ref",
                       "label",
                       "route",
-                      "mayChange"
+                      "mayChange",
+                      "description"
                     ],
                     "additionalProperties": false
                   }
@@ -92485,6 +92788,13 @@
                 "recordId": {
                   "type": "string"
                 },
+                "recordTitle": {
+                  "description": "The record's name as staff know it (a person's name, an order's buyer and what was bought); show it, never recordId. Null when it has none",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "channel": {
                   "type": "string",
                   "enum": [
@@ -92610,6 +92920,7 @@
                 "message",
                 "object",
                 "recordId",
+                "recordTitle",
                 "channel",
                 "recipient",
                 "recipientRule",
@@ -94056,6 +94367,12 @@
                     }
                   ]
                 },
+                "answersField": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
                 "timelineLinks": {
                   "type": "array",
                   "items": {
@@ -94241,6 +94558,7 @@
                 "sellable",
                 "states",
                 "publishable",
+                "answersField",
                 "timelineLinks",
                 "ownerField",
                 "navigationOrder",
@@ -95165,7 +95483,7 @@
     },
     {
       "name": "search.global",
-      "description": "Search everything by name, email, domain or text: people (names, emails), organisations (name, domains), activities (subject, body) and tasks (title, notes). Every word must match the start of a word in the record, so partial input works ('ada lov', 'acme.co'). Best matches first, titles weighted over body text. Restrict with objects. Returns typed hits with title, subtitle and highlighted parts. Read-only.",
+      "description": "Search everything by name, email, domain or text: people (names, emails), organisations (name, domains), activities (subject, body), tasks (title, notes) and every pack's records (by name). Every word must match the start of a word in the record, so partial input works ('ada lov', 'acme.co'); a word of three letters or more also finds people whose name holds it ('ess' finds Jess). People named as typed come first, each with what they hold; then other matches by how well the name matches; bookings, notes and set-up items last, at most three. related adds up to three hits related by meaning after the word matches, never when nothing matched. Restrict with objects. Returns typed hits with title, subtitle, how each matched and highlighted parts. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -95195,6 +95513,11 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 50
+          },
+          "related": {
+            "default": false,
+            "description": "Also hits related by meaning, after the word matches (slower: ask once typing pauses)",
+            "type": "boolean"
           }
         },
         "required": [
@@ -95269,6 +95592,48 @@
                       "type": "null"
                     }
                   ]
+                },
+                "match": {
+                  "type": "string",
+                  "enum": [
+                    "exact",
+                    "prefix",
+                    "substring",
+                    "text",
+                    "meaning"
+                  ],
+                  "description": "How it matched: a word of its name is a typed word (exact), starts with one (prefix), holds the typed letters (substring), only its other text matched (text), or it is related by meaning (only when asked for, and only after word matches)"
+                },
+                "holds": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "object": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "kind": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "object",
+                      "id",
+                      "kind",
+                      "title"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "A person's: each pass or membership they hold now. Empty for other records"
                 }
               },
               "required": [
@@ -95277,7 +95642,9 @@
                 "title",
                 "subtitle",
                 "titleHighlight",
-                "snippet"
+                "snippet",
+                "match",
+                "holds"
               ],
               "additionalProperties": false
             }
@@ -97437,6 +97804,20 @@
               "null"
             ]
           },
+          "holderName": {
+            "description": "Staff only: the holder's name, to show in place of holderPersonId; null: no holder",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "payerName": {
+            "description": "Staff only: the payer's name, else the address they paid with; show it, never payerPersonId",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "endReason": {
             "type": [
               "string",
@@ -97845,6 +98226,20 @@
                   ]
                 },
                 "email": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "holderName": {
+                  "description": "Staff only: the holder's name, to show in place of holderPersonId; null: no holder",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "payerName": {
+                  "description": "Staff only: the payer's name, else the address they paid with; show it, never payerPersonId",
                   "type": [
                     "string",
                     "null"

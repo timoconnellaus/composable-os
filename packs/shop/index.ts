@@ -119,7 +119,8 @@ export default defineExtension({
       place: { key: "shop", order: 10 },
       fields: {
         name: { type: "text", label: "Name", required: true },
-        slug: { type: "slug", label: "Address" },
+        slug: { type: "slug", label: "Web address", path: "/shop/" },
+
         description: { type: "richText", label: "Description" },
         image: { type: "image", label: "Picture" },
         image2: { type: "image", label: "Second picture" },
@@ -321,6 +322,8 @@ export default defineExtension({
         "A way an order's goods reach the buyer: posted, collected, or taken now at the gym. Its " +
         "price is the host's postage; a paid post or collect order gets a shipment to pack.",
       navigation: "settings",
+      settingsLine:
+        "How orders reach buyers (posted, collected or taken there and then) and what each costs.",
       place: { key: "shop" },
       fields: {
         name: { type: "text", label: "Name", required: true },

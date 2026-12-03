@@ -39,6 +39,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { EmptyState } from "#/components/empty-state";
 import { Markdown } from "#/components/markdown";
 
 export type Row = Record<string, unknown>;
@@ -143,7 +144,14 @@ export function WidgetBody({
   if (widget.type === "markdown")
     return <Markdown className="h-full overflow-y-auto">{widget.markdown ?? ""}</Markdown>;
   if (!data.rows.length) {
-    return <p className="grid h-full place-items-center text-sm text-muted-foreground">No data</p>;
+    return (
+      <EmptyState
+        title="Nothing to show yet"
+        noFirstStep="made-elsewhere"
+        description="It fills in as the records it counts are added."
+        className="h-full border-0 p-2 md:p-2"
+      />
+    );
   }
   switch (widget.type) {
     case "kpi":

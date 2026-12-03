@@ -6,9 +6,11 @@
 // or guardian staff pick, ADR 0648); the minor mark; and Sign at the desk (stage 44 step 6), with a
 // desk acceptance shown as its session records it and its marks. The host decides every one of these:
 // what the buttons show only follows what agreement.person says the caller may do.
+
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
+import { DatePicker } from "@composable-os/ui/components/date-time-picker";
 import {
   Dialog,
   DialogContent,
@@ -26,6 +28,7 @@ import { Textarea } from "@composable-os/ui/components/textarea";
 import { type FormEvent, useId, useState } from "react";
 import { toast } from "sonner";
 import { SignAtDesk } from "#/components/agreements/sign-at-desk";
+import { EmptyState } from "#/components/empty-state";
 import { formatDate, formatDateTime, localDay } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
@@ -153,7 +156,12 @@ export function PersonAgreements({
               ))}
             </ul>
           ) : (
-            <p className="text-muted-foreground text-sm">No document is needed anywhere yet.</p>
+            <EmptyState
+              title="No documents to agree to yet"
+              noFirstStep="made-elsewhere"
+              description="Documents people agree to, such as a waiver, are written in Settings, under Agreements."
+              className="border-0 p-2 md:p-2"
+            />
           )}
         </CardContent>
       </Card>
@@ -195,7 +203,12 @@ export function PersonAgreements({
               ))}
             </ul>
           ) : (
-            <p className="text-muted-foreground text-sm">Nothing agreed yet.</p>
+            <EmptyState
+              title="Nothing agreed yet"
+              noFirstStep="customers-fill-it"
+              description="Each time they agree to a document, online or at the desk, it is kept here."
+              className="border-0 p-2 md:p-2"
+            />
           )}
         </CardContent>
       </Card>
@@ -580,11 +593,11 @@ function PaperDialog({
           </Field>
           <Field className="grid gap-1">
             <FieldLabel htmlFor="paper-date">Date on the form</FieldLabel>
-            <Input
+            <DatePicker
               id="paper-date"
-              type="date"
               value={signedOn}
-              onChange={(e) => setSignedOn(e.target.value)}
+              onValueChange={setSignedOn}
+              max={localDay()}
               required
             />
           </Field>

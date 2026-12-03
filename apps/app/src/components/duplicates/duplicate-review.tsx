@@ -203,6 +203,7 @@ export function Review({ object }: { object: DuplicateObject }) {
         <EmptyState
           icon={CopyIcon}
           title="No possible duplicates"
+          noFirstStep="all-done"
           description="A scan runs every night and after each import. Anything that looks like a duplicate shows up here."
         />
       ) : (
@@ -302,7 +303,7 @@ function BulkOutcome({
         <ul className="grid gap-1">
           {failed.map((f) => (
             <li key={f.id}>
-              <span className="font-medium">{titles.get(f.id) ?? f.id}</span>: {f.message}
+              <span className="font-medium">{titles.get(f.id) ?? "A record"}</span>: {f.message}
             </li>
           ))}
         </ul>

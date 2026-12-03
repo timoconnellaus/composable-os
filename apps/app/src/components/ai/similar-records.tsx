@@ -21,6 +21,7 @@ import {
   UserIcon,
 } from "lucide-react";
 import { type MouseEvent, type ReactNode, useRef } from "react";
+import { EmptyState } from "#/components/empty-state";
 import { errorMessage, useOp } from "#/lib/query";
 import { hrefFor } from "#/lib/search-adapter";
 
@@ -111,7 +112,12 @@ export function SimilarRecordsCard({ object, id }: { object: string; id: string 
         ) : data.status === "not_indexed" ? (
           <p className="text-muted-foreground">Not indexed yet. Check back in a moment.</p>
         ) : data.hits.length === 0 ? (
-          <p className="text-muted-foreground">Nothing similar yet.</p>
+          <EmptyState
+            title="Nothing similar yet"
+            noFirstStep="made-elsewhere"
+            description="Records like this one show here as more are added."
+            className="border-0 p-2 md:p-2"
+          />
         ) : (
           <ul className="grid gap-2" aria-label="Similar records">
             {data.hits.map((hit) => {

@@ -118,7 +118,7 @@ export type BookingsClient = PackClient<BookingsOperations>;
  * Today's date in a zone and the viewer's own zone, as every screen reads them
  * (`@composable-os/client`, issue #577).
  */
-export { todayIn, viewerTimeZone } from "@composable-os/client";
+export { displayZone, todayIn, viewerTimeZone } from "@composable-os/client";
 
 /** A class's start and end in its own zone ("Tue 3 Mar, 6:00 am–7:00 am"), for display. */
 export function classTime(

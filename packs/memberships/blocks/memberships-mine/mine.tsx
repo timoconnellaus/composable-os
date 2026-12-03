@@ -37,6 +37,7 @@ import {
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import {
   Select,
@@ -222,7 +223,13 @@ export function MyMemberships({
 
   return (
     <section className="grid gap-4" aria-label="My memberships">
-      {mine.data.holdings.length ? null : <p>You have no membership or pass yet.</p>}
+      {mine.data.holdings.length ? null : (
+        <EmptyState
+          title="You have no membership or pass yet"
+          noFirstStep="made-elsewhere"
+          description="Memberships and passes you buy show here, with what each allows and what is left."
+        />
+      )}
       <Holdings holdings={mine.data.holdings} />
       <MySubscriptions
         account={{

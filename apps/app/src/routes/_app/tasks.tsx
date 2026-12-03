@@ -1,9 +1,10 @@
-// Tasks: "My tasks" (task.listMine, grouped by due date in the browser's timezone) and all tasks
+// Tasks: "My tasks" (task.listMine, grouped by due date in the business's time zone) and all tasks
 // (task.list, virtualised with infinite scroll) as a table, a board by status or a calendar by
 // due date, with status/assignee quick filters, the filter builder and saved views. The view
 // (filter, sort, type) lives in the URL, so dashboard click-throughs land on a filtered list.
 // The header (title, live count, tabs, filters) stays fixed. Quick-add with `c`, the New task
 // button or the command palette.
+import { displayZone } from "@composable-os/client";
 import { type Filter, type Sort, taskObject } from "@composable-os/core/client";
 import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
@@ -31,7 +32,7 @@ import { FilterBuilder } from "#/components/filter-builder/filter-builder";
 import { PageCount, PageLayout } from "#/components/layout/page-layout";
 import { toTaskItem, useTaskActions } from "#/components/record/adapters";
 import { formatDue, isOverdue, TaskList } from "#/components/record/tasks";
-import { RecordLink } from "#/components/record/timeline";
+import { linkName, RecordLink } from "#/components/record/timeline";
 import { ObjectViewBody, scrollFor, ViewTypeSwitcher } from "#/components/views/object-views";
 import { SavedViewsMenu } from "#/components/views/saved-views-menu";
 import {
@@ -44,7 +45,6 @@ import { countQueryOptions } from "#/lib/count";
 import { callOp } from "#/lib/operations";
 import { errorMessage, useOp } from "#/lib/query";
 import { useObjectInfo } from "#/lib/schema";
-import { browserTimeZone } from "#/lib/time-zones";
 import { useUserLabel, useUsers } from "#/lib/users-adapter";
 
 type TasksTab = "mine" | "all";
@@ -73,7 +73,7 @@ function TasksPage() {
   // Made by hand as its declaration says (ADR 1050): no declaration, no New button.
   const mayCreate = !info || Boolean(info.byHand);
   const newLabel = info?.byHand?.label ?? "New task";
-  const timezone = useMemo(browserTimeZone, []);
+  const timezone = useMemo(displayZone, []);
   // Only the My tasks tab shows its count (MyTasks reads the same query).
   const mine = useOp("task.listMine", { timezone }, { enabled: tab !== "all" });
   const allCount = useQuery({ ...countQueryOptions("task", all.combined), enabled: tab === "all" });
@@ -140,7 +140,12 @@ function TasksPage() {
       {tab !== "all" ? (
         <MyTasks />
       ) : view.state.type === "table" ? (
-        <AllTasks state={all} total={allCount.data} />
+        <AllTasks
+          state={all}
+          total={allCount.data}
+          onNew={mayCreate ? () => create("task") : undefined}
+          newLabel={newLabel}
+        />
       ) : (
         info && (
           <ObjectViewBody
@@ -162,7 +167,7 @@ const BUCKETS = [
 ] as const;
 
 function MyTasks() {
-  const timezone = useMemo(browserTimeZone, []);
+  const timezone = useMemo(displayZone, []);
   const mine = useOp("task.listMine", { timezone });
   const actions = useTaskActions(null, null);
   const { create } = useAppCommands();
@@ -328,9 +333,14 @@ function AllTasksFilters({ state }: { state: AllTasksState }) {
 function AllTasks({
   state,
   total,
+  onNew,
+  newLabel,
 }: {
   state: AllTasksState;
   total: { count: number; capped: boolean } | undefined;
+  /** Opens the new task form; absent when tasks are not made by hand. */
+  onNew: (() => void) | undefined;
+  newLabel: string;
 }) {
   const userLabel = useUserLabel();
   const actions = useTaskActions(null, null);
@@ -389,7 +399,7 @@ function AllTasks({
                     .filter((l) => l.object === "person" || l.object === "organisation")
                     .map((l) => (
                       <RecordLink key={l.id} object={l.object} id={l.id}>
-                        {l.title ?? l.id}
+                        {linkName(l)}
                       </RecordLink>
                     ))}
                 </span>
@@ -410,7 +420,65 @@ function AllTasks({
             <span className="text-muted-foreground">Unassigned</span>
           ),
       }}
-      empty={<EmptyState icon={CheckSquareIcon} title="No tasks yet" />}
+      empty={<AllTasksEmpty state={state} onNew={onNew} newLabel={newLabel} />}
+    />
+  );
+}
+
+/** All tasks with none to show: filters that match nothing, or no open task at all. */
+function AllTasksEmpty({
+  state,
+  onNew,
+  newLabel,
+}: {
+  state: AllTasksState;
+  onNew: (() => void) | undefined;
+  newLabel: string;
+}) {
+  const narrowed = state.status === "done" || state.assignee !== ANY || Boolean(state.filter);
+  if (narrowed) {
+    return (
+      <EmptyState
+        icon={CheckSquareIcon}
+        title="No tasks match"
+        description="No task matches these filters."
+        action={
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              state.setStatus("open");
+              state.setAssignee(ANY);
+              state.setFilter(undefined);
+            }}
+          >
+            Clear filters
+          </Button>
+        }
+      />
+    );
+  }
+  if (!onNew) {
+    return (
+      <EmptyState
+        icon={CheckSquareIcon}
+        title="No open tasks"
+        noFirstStep="made-elsewhere"
+        description="Tasks show here as they are set from people, bookings and other records."
+      />
+    );
+  }
+  return (
+    <EmptyState
+      icon={CheckSquareIcon}
+      title="No open tasks"
+      description="The follow-ups you and your team have to do, with who has each and when it is due."
+      action={
+        <Button variant="outline" size="sm" onClick={onNew}>
+          <ListPlusIcon />
+          {newLabel}
+        </Button>
+      }
     />
   );
 }

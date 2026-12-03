@@ -79,8 +79,16 @@ export function TodayPage({ isAdmin, fixedRole }: { isAdmin: boolean; fixedRole:
         {!fixedRole && <TodayTasks />}
         {!fixedRole && <Waiting isAdmin={isAdmin} />}
         {screens.map((screen) => (
-          // The screen brings its own heading, loading line and empty state.
-          <ScreenView key={`${screen.pack}/${screen.key}`} screen={screen} />
+          // Today names each screen it holds, as the page holding a screen does (a screen does not
+          // name itself, so on its own page its name is said once); the screen brings its loading
+          // line and empty state.
+          <TodaySection
+            key={`${screen.pack}/${screen.key}`}
+            id={`today-${screen.pack}-${screen.key}`}
+            title={screen.label}
+          >
+            <ScreenView screen={screen} />
+          </TodaySection>
         ))}
       </div>
     </PageLayout>
@@ -110,6 +118,7 @@ function Waiting({ isAdmin }: { isAdmin: boolean }) {
           <EmptyState
             icon={CheckCheckIcon}
             title="Nothing is waiting for you"
+            noFirstStep="all-done"
             description="A change that needs your say-so before it happens shows here, to approve or reject."
             className="py-8"
           />

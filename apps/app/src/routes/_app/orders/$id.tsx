@@ -2,6 +2,7 @@
 // (order.payments): checkouts opened, payments the provider confirmed and refunds asked for. The
 // actions are the ones that apply to its state. None of them marks an order paid: only the
 // provider's confirmation does.
+
 import type { CoreOutput } from "@composable-os/core";
 import {
   AlertDialog,
@@ -15,6 +16,7 @@ import {
 } from "@composable-os/ui/components/alert-dialog";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
+import { DatePicker } from "@composable-os/ui/components/date-time-picker";
 import {
   Dialog,
   DialogContent,
@@ -24,7 +26,6 @@ import {
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
 import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
-import { Input } from "@composable-os/ui/components/input";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import {
   Table,
@@ -37,7 +38,7 @@ import {
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { toast } from "sonner";
-import { ErrorState } from "#/components/empty-state";
+import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { OrderStateBadge } from "#/components/orders/order-state-badge";
 import { RefundDialog } from "#/components/orders/refund-dialog";
@@ -84,7 +85,7 @@ function OrderPage() {
 
   if (order.isPending) {
     return (
-      <PageLayout title={`Order ${id}`} width="lg" back={{ to: "/orders", label: "Orders" }}>
+      <PageLayout title="Order" width="lg" back={{ to: "/orders", label: "Orders" }}>
         <div className="grid gap-3" aria-busy="true">
           <Skeleton className="h-32" />
           <Skeleton className="h-48" />
@@ -94,7 +95,7 @@ function OrderPage() {
   }
   if (order.isError) {
     return (
-      <PageLayout title={`Order ${id}`} width="lg" back={{ to: "/orders", label: "Orders" }}>
+      <PageLayout title="Order" width="lg" back={{ to: "/orders", label: "Orders" }}>
         <ErrorState
           title="Could not load this order"
           error={order.error}
@@ -112,7 +113,7 @@ function OrderPage() {
 
   return (
     <PageLayout
-      title={`Order ${o.id}`}
+      title={o.title ?? "Order"}
       titleAddon={<OrderStateBadge state={o.state} testId="order-state" />}
       width="lg"
       back={{ to: "/orders", label: "Orders" }}
@@ -156,7 +157,7 @@ function OrderPage() {
                     params={{ id: o.personId }}
                     className="font-medium hover:underline"
                   >
-                    Open person
+                    {o.buyerName ?? "A person no longer here"}
                   </Link>
                 ) : (
                   "No one yet"
@@ -293,7 +294,7 @@ function OrderActions({
       <AlertDialog open={cancelOpen} onOpenChange={setCancelOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Cancel order {order.id}?</AlertDialogTitle>
+            <AlertDialogTitle>Cancel {order.title ?? "this order"}?</AlertDialogTitle>
             <AlertDialogDescription>
               {order.state === "part_paid"
                 ? "Its places go back. What was paid is not refunded by this: refund it as a separate step."
@@ -350,16 +351,15 @@ function ExtendDialog({
         <DialogHeader>
           <DialogTitle>Extend due date</DialogTitle>
           <DialogDescription>
-            The buyer pays the rest from their order link by the end of this day (UTC).
+            The buyer pays the rest from their order link by the end of this day.
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={onSubmit} className="grid gap-4">
           <Field className="grid gap-2">
             <FieldLabel htmlFor="balance-due">Balance due</FieldLabel>
-            <Input
+            <DatePicker
               id="balance-due"
               name="due"
-              type="date"
               required
               defaultValue={order.balanceDueAt?.slice(0, 10)}
             />
@@ -475,7 +475,12 @@ function Money({
                   </TableBody>
                 </Table>
               ) : (
-                <p className="text-sm text-muted-foreground">No checkout opened yet.</p>
+                <EmptyState
+                  title="No checkout opened yet"
+                  noFirstStep="customers-fill-it"
+                  description="Each payment page opened for this order shows here."
+                  className="border-0 p-4 md:p-4"
+                />
               )}
             </CardContent>
           </Card>
@@ -513,9 +518,12 @@ function Money({
                   </TableBody>
                 </Table>
               ) : (
-                <p className="text-sm text-muted-foreground" data-testid="order-payments">
-                  No payment confirmed by the provider yet.
-                </p>
+                <EmptyState
+                  title="No payments yet"
+                  noFirstStep="customers-fill-it"
+                  description="Payments show here once the payment provider confirms them."
+                  className="border-0 p-4 md:p-4"
+                />
               )}
             </CardContent>
           </Card>
@@ -557,9 +565,12 @@ function Money({
                   </TableBody>
                 </Table>
               ) : (
-                <p className="text-sm text-muted-foreground" data-testid="order-refunds">
-                  No refunds.
-                </p>
+                <EmptyState
+                  title="No refunds"
+                  noFirstStep="made-elsewhere"
+                  description="Refunds given with Refund at the top of the order show here, with their status."
+                  className="border-0 p-4 md:p-4"
+                />
               )}
             </CardContent>
           </Card>

@@ -4,7 +4,15 @@
   "skin": "web",
   "operations": ["x.bookings.day", "x.bookings.bookFor", "x.bookings.findPeople"],
   "files": ["desk.tsx", "LICENSE"],
-  "dependsOn": ["ui-button", "ui-input", "ui-select", "ui-radio-group", "ui-checkbox", "ui-field"],
+  "dependsOn": [
+    "ui-button",
+    "ui-input",
+    "ui-select",
+    "ui-radio-group",
+    "ui-checkbox",
+    "ui-field",
+    "ui-date-time-picker"
+  ],
   "packages": {
     "@composable-os/pack-bookings": "*"
   }

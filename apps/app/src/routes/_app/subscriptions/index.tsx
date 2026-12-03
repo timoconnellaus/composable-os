@@ -18,7 +18,7 @@ import { Tabs, TabsList, TabsTrigger } from "@composable-os/ui/components/tabs";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { RepeatIcon } from "lucide-react";
 import { useMemo } from "react";
-import { EmptyState, ErrorState } from "#/components/empty-state";
+import { EmptyState, ErrorState, type NoFirstStep } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { OffersTable } from "#/components/subscriptions/offers-table";
 import { SubscriptionStateBadge } from "#/components/subscriptions/subscription-state-badge";
@@ -45,11 +45,28 @@ const FILTERS: Record<ListView, ListInput["filter"] | undefined> = {
   },
 };
 
-const EMPTY: Record<ListView, string> = {
-  all: "No subscriptions yet",
-  trials: "No one is on a trial",
-  failing: "No payments are failing",
-  ending: "No subscriptions are set to end",
+/** Each view's empty state: its title, why there is no first step here, and what fills it. */
+const EMPTY: Record<ListView, { title: string; reason: NoFirstStep; description: string }> = {
+  all: {
+    title: "No subscriptions yet",
+    reason: "customers-fill-it",
+    description: "Subscriptions show here as members sign up to a plan and pay.",
+  },
+  trials: {
+    title: "No one is on a trial",
+    reason: "customers-fill-it",
+    description: "Members who start a plan with a free trial show here until it ends.",
+  },
+  failing: {
+    title: "No payments are failing",
+    reason: "all-done",
+    description: "Every member's last payment went through.",
+  },
+  ending: {
+    title: "No subscriptions are set to end",
+    reason: "all-done",
+    description: "Members who cancel show here until their paid period runs out.",
+  },
 };
 
 export const Route = createFileRoute("/_app/subscriptions/")({
@@ -125,7 +142,17 @@ function SubscriptionsTable({ view }: { view: ListView }) {
       />
     );
   }
-  if (!items.length) return <EmptyState icon={RepeatIcon} title={EMPTY[view]} />;
+  if (!items.length) {
+    const empty = EMPTY[view];
+    return (
+      <EmptyState
+        icon={RepeatIcon}
+        title={empty.title}
+        noFirstStep={empty.reason}
+        description={empty.description}
+      />
+    );
+  }
   return (
     <div className="grid gap-3">
       <div className="rounded-md border">

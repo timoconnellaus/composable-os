@@ -127,11 +127,23 @@ export function OffersTable() {
           error={list.error}
           onRetry={() => void list.refetch()}
         />
+      ) : !items.length && status !== "all" ? (
+        <EmptyState
+          icon={MailIcon}
+          title="No offers with this status"
+          description="Offers with another status are kept: show them all again."
+          action={
+            <Button size="sm" variant="outline" onClick={() => setStatus("all")}>
+              Show every offer
+            </Button>
+          }
+        />
       ) : !items.length ? (
         <EmptyState
           icon={MailIcon}
-          title="No continuation offers"
-          description="Import them with cos subscriptions offers import (docs/importing.md)."
+          title="No continuation offers yet"
+          noFirstStep="made-elsewhere"
+          description="Offers to subscribers moving from your old platform are loaded with the rest of your data when you move. Each shows here with whether it was taken."
         />
       ) : (
         <div className="rounded-md border">

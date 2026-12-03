@@ -3,6 +3,7 @@
 // them (ADR 0540), so linking a child is a sentence here, not a form. Who is linked is the host's
 // answer (me.family).
 import type { AccountHooks } from "@composable-os/client";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 
 export function YourFamily({ account }: { account: Pick<AccountHooks, "useFamily"> }) {
@@ -33,7 +34,12 @@ export function YourFamily({ account }: { account: Pick<AccountHooks, "useFamily
         </div>
       ) : null}
       {!dependants.length && !guardians.length ? (
-        <p className="text-muted-foreground text-sm">Nobody is linked to your account.</p>
+        <EmptyState
+          title="Nobody is linked to your account"
+          noFirstStep="someone-else-adds"
+          description="A child you act for, or a parent or guardian who acts for you, shows here."
+          className="py-4 md:py-4"
+        />
       ) : null}
       <p className="text-sm">
         To book for a child or agree for them, ask the business to link them to your account.

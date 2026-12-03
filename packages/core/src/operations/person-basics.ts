@@ -135,27 +135,54 @@ async function about(ctx: HandlerContext, object: ObjectDefinition, relation: st
   return page.rows.map((row) => fromRow(object, row as Record<string, unknown>));
 }
 
-async function holdingsOf(ctx: HandlerContext, id: string): Promise<z.infer<typeof holding>[]> {
-  const out: z.infer<typeof holding>[] = [];
+export type Holding = z.infer<typeof holding>;
+
+/**
+ * What each of these People holds now (each pass or membership in a state it can be spent in),
+ * keyed by person id, newest first: every installed object that holds uses, by its relation to
+ * the Person. The search's people rows show it too (`search.global`), so it is read for many at
+ * once: one list per holder object, never one per person.
+ */
+export async function holdingsOfPeople(
+  ctx: HandlerContext,
+  ids: readonly string[],
+): Promise<Map<string, Holding[]>> {
+  const out = new Map<string, Holding[]>();
+  if (!ids.length) return out;
   for (const object of listObjects()) {
     const def = holderOf(object);
     if (!def) continue;
-    for (const record of await about(ctx, object, def.person, id)) {
+    const page = await runListQuery<{ id: string }>(ctx, object, {
+      filter: { field: def.person, op: "in", value: [...ids] },
+      sort: { field: "createdAt", direction: "desc" },
+      limit: Math.min(100 * ids.length, 1000),
+    });
+    for (const row of page.rows) {
+      const record = fromRow(object, row as Record<string, unknown>);
+      const person = record.values[def.person];
+      if (typeof person !== "string") continue;
       const state = stateOf(object, record.values);
       // Ended, used up or void: not something they hold now.
       if (def.live && (state === null || !def.live.includes(state))) continue;
       const left = record.values.left;
-      out.push({
-        object: object.name,
-        kind: object.label,
-        id: record.id,
-        title: record.title,
-        state,
-        left: typeof left === "number" ? left : null,
-      });
+      out.set(person, [
+        ...(out.get(person) ?? []),
+        {
+          object: object.name,
+          kind: object.label,
+          id: record.id,
+          title: record.title,
+          state,
+          left: typeof left === "number" ? left : null,
+        },
+      ]);
     }
   }
   return out;
+}
+
+async function holdingsOf(ctx: HandlerContext, id: string): Promise<Holding[]> {
+  return (await holdingsOfPeople(ctx, [id])).get(id) ?? [];
 }
 
 async function bookingsOf(ctx: HandlerContext, id: string): Promise<z.infer<typeof booking>[]> {

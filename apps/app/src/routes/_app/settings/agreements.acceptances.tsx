@@ -18,6 +18,7 @@ import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { MARK_WORDS } from "#/components/agreements/person-agreements";
+import { EmptyState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { formatDateTime } from "#/lib/format";
 import { useOp } from "#/lib/query";
@@ -66,6 +67,15 @@ function AcceptancesPage() {
     ...(deskBy?.deviceId ? { deviceId: deskBy.deviceId } : {}),
     ...(deskBy?.startedBy ? { startedBy: deskBy.startedBy } : {}),
   });
+  const filtered =
+    documentId !== ALL || by !== ALL || where !== ALL || mark !== ALL || deskBy !== null;
+  const clearFilters = () => {
+    setDocumentId(ALL);
+    setBy(ALL);
+    setWhere(ALL);
+    setMark(ALL);
+    setDeskBy(null);
+  };
   return (
     <PageLayout
       title="Acceptances"
@@ -171,7 +181,12 @@ function AcceptancesPage() {
               ))}
             </ul>
           ) : (
-            <p className="text-muted-foreground text-sm">Nobody has anything due.</p>
+            <EmptyState
+              title="Nobody has anything due"
+              noFirstStep="all-done"
+              description="Everyone has agreed to what they need to."
+              className="border-0 p-4 md:p-4"
+            />
           )}
         </CardContent>
       </Card>
@@ -193,7 +208,7 @@ function AcceptancesPage() {
                       search={{ tab: "agreements" }}
                       className="font-medium hover:underline"
                     >
-                      {a.personName ?? a.personId}
+                      {a.personName ?? "A person"}
                     </Link>
                   ) : (
                     <span>No longer on file</span>
@@ -247,8 +262,24 @@ function AcceptancesPage() {
                 </li>
               ))}
             </ul>
+          ) : filtered ? (
+            <EmptyState
+              title="No acceptances match"
+              description="Nothing agreed matches these choices."
+              action={
+                <Button variant="outline" size="sm" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              }
+              className="border-0 p-4 md:p-4"
+            />
           ) : (
-            <p className="text-muted-foreground text-sm">Nothing agreed yet.</p>
+            <EmptyState
+              title="Nothing agreed yet"
+              noFirstStep="customers-fill-it"
+              description="What people agree to shows here as they agree, online, at the desk or on paper."
+              className="border-0 p-4 md:p-4"
+            />
           )}
           {list.data?.next && (
             <p className="text-muted-foreground mt-2 text-sm">

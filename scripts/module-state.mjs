@@ -111,6 +111,10 @@ export const MODULE_STATE = {
     "independent",
     "decimal places of a currency code, from Intl",
   ],
+  "packages/sdk/src/display.ts#pageZone": [
+    "call",
+    "the zone a page shows its times in, set in a browser or a phone app only: setDisplayZone does nothing in a Worker, so it is always null there",
+  ],
   "packages/client/src/session.ts#byStore": [
     "client",
     "keyed by a device app's own token store object (one person's sessions on one device); the host never makes a tokenSession",

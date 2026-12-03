@@ -45,6 +45,11 @@ test("Settings: your business by place, people and access, the platform, and you
   await expect(deals.getByLabel("Default pipeline")).toHaveValue("New business");
   await expect(page.getByTestId("settings-list-deals.stage")).toBeVisible();
   await expect(page.getByTestId("settings-list-deals.pipeline")).toBeVisible();
+  // Each card says what it governs (S2), never "Set up and change.".
+  await expect(page.getByTestId("settings-list-deals.pipeline")).toContainText(
+    "Your sales processes, each the stages its deals move through.",
+  );
+  await expect(page.getByText("Set up and change.")).toHaveCount(0);
 
   // Platform: what is installed, by its new name; its old URL still opens it.
   await open(page, "/settings");

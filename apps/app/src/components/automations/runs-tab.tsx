@@ -94,11 +94,25 @@ function RunsList({
           onRetry={() => void query.refetch()}
         />
       ) : !items.length ? (
-        <EmptyState
-          icon={WorkflowIcon}
-          title="No runs yet"
-          description="Runs appear here when the trigger fires."
-        />
+        status !== ALL ? (
+          <EmptyState
+            icon={WorkflowIcon}
+            title="No runs with this status"
+            description="Runs with another status are kept: show them all again."
+            action={
+              <Button variant="outline" size="sm" onClick={() => setStatus(ALL)}>
+                Show every status
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            icon={WorkflowIcon}
+            title="No runs yet"
+            noFirstStep="made-elsewhere"
+            description="Each time this starts on its own, the run shows here with what it did."
+          />
+        )
       ) : (
         <VirtualFeed
           as="ul"
@@ -229,7 +243,7 @@ export function RunDetail({
                 href={recordHref(run.record.object, run.record.id)}
                 className="hover:underline"
               >
-                {run.record.title ?? run.record.id}
+                {run.record.title ?? "A record"}
               </HrefLink>
             ) : (
               runLabel(run)
@@ -335,7 +349,12 @@ export function RunDetail({
       <section className="grid gap-2" aria-label="Steps">
         <h3 className="text-sm font-medium">Steps</h3>
         {!steps.length ? (
-          <p className="text-sm text-muted-foreground">No steps have run yet.</p>
+          <EmptyState
+            title="No steps have run yet"
+            noFirstStep="made-elsewhere"
+            description="Each step shows here as the run reaches it."
+            className="border-0 p-2 md:p-2"
+          />
         ) : (
           <ol className="grid gap-2">
             {steps.map((step, i) => (

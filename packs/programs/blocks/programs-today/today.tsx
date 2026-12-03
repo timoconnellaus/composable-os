@@ -4,9 +4,9 @@ import type { ProgramsHooks } from "@composable-os/pack-programs/client";
 import { useState } from "react";
 import { SessionView } from "../programs-session/session-view.tsx";
 import { Button } from "../ui-button/button.tsx";
+import { DatePicker } from "../ui-date-time-picker/date-time-picker.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
-import { Input } from "../ui-input/input.tsx";
 
 export function Today({
   programs,
@@ -24,18 +24,22 @@ export function Today({
   return (
     <div className="grid gap-4" data-testid="today">
       <div className="flex items-center gap-2">
-        <Input
+        <DatePicker
           aria-label="Date"
-          type="date"
           value={day || today.data?.date || ""}
-          onChange={(e) => setDay(e.target.value)}
+          onValueChange={setDay}
           className="w-44"
+          required
         />
       </div>
       {today.isPending ? <p aria-busy="true">Loading your day…</p> : null}
       {today.error ? <FieldError>We could not load your sessions.</FieldError> : null}
       {today.data && !today.data.sessions.length ? (
-        <EmptyState title="Nothing planned for this day." />
+        <EmptyState
+          title="Nothing planned for this day"
+          noFirstStep="someone-else-adds"
+          description="Sessions your coach plans for you show here on their day."
+        />
       ) : null}
       <ul className="grid gap-2">
         {(today.data?.sessions ?? []).map((s) => (

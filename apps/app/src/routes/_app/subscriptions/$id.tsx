@@ -9,10 +9,12 @@
 // Stage 44 step 7 (ADR 0647): whether a new member may still cool off (the host says, with the
 // last day), and a cooling off asked for: staff end it for them (subscriptions:manage, a person),
 // and ask the provider again when its answer was lost or refused. Its refunds wait in Approvals.
-import { formatDay } from "@composable-os/client";
+
+import { formatDay, momentIn, todayIn } from "@composable-os/client";
 import type { CoreOutput } from "@composable-os/core";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
+import { DatePicker } from "@composable-os/ui/components/date-time-picker";
 import {
   Dialog,
   DialogContent,
@@ -42,7 +44,7 @@ import {
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { toast } from "sonner";
-import { ErrorState } from "#/components/empty-state";
+import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { OrderStateBadge } from "#/components/orders/order-state-badge";
 import { SubscriptionStateBadge } from "#/components/subscriptions/subscription-state-badge";
@@ -91,7 +93,9 @@ function SubscriptionPage() {
       <div className="grid gap-4">
         <Card>
           <CardHeader>
-            <CardTitle>Subscription {s.id}</CardTitle>
+            <CardTitle>
+              {s.holderName ? `${s.holderName}'s subscription` : "Subscription"}
+            </CardTitle>
           </CardHeader>
           <CardContent>
             <dl className="grid gap-2 text-sm">
@@ -99,10 +103,10 @@ function SubscriptionPage() {
                 {`${formatMoney(s.amount, s.currency)} every ${s.interval}${s.taxed ? ", tax included" : ""}`}
               </Detail>
               <Detail label="Payer">
-                <PersonLink id={s.payerPersonId ?? null} fallback={s.email ?? ""} />
+                <PersonLink id={s.payerPersonId ?? null} name={s.payerName ?? s.email ?? null} />
               </Detail>
               <Detail label="Holder">
-                <PersonLink id={s.holderPersonId} fallback="" />
+                <PersonLink id={s.holderPersonId} name={s.holderName ?? null} />
               </Detail>
               {s.trialEnd && <Detail label="Trial ends">{formatDateTime(s.trialEnd)}</Detail>}
               <Detail label="Period">
@@ -183,11 +187,12 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function PersonLink({ id, fallback }: { id: string | null; fallback: string }) {
-  if (!id) return <>{fallback}</>;
+/** A person by name, linked to their page; never their id (U14, R5). */
+function PersonLink({ id, name }: { id: string | null; name: string | null }) {
+  if (!id) return <>{name ?? "None"}</>;
   return (
     <Link to="/people/$id" params={{ id }} className="hover:underline">
-      {fallback || id}
+      {name ?? "A person no longer here"}
     </Link>
   );
 }
@@ -209,9 +214,12 @@ function PeriodOrders({ subscriptionId }: { subscriptionId: string }) {
         ) : orders.isError ? (
           <FieldError>{errorMessage(orders.error)}</FieldError>
         ) : !orders.data.items.length ? (
-          <p className="text-sm text-muted-foreground" data-testid="subscription-orders">
-            No period has been paid yet.
-          </p>
+          <EmptyState
+            title="No period paid yet"
+            noFirstStep="customers-fill-it"
+            description="Each period the member pays for shows here with its order."
+            className="border-0 p-4 md:p-4"
+          />
         ) : (
           <Table aria-label="Paid periods" data-testid="subscription-orders">
             <TableHeader>
@@ -226,12 +234,8 @@ function PeriodOrders({ subscriptionId }: { subscriptionId: string }) {
               {orders.data.items.map((o) => (
                 <TableRow key={o.id}>
                   <TableCell>
-                    <Link
-                      to="/orders/$id"
-                      params={{ id: o.id }}
-                      className="font-mono text-xs hover:underline"
-                    >
-                      {o.id}
+                    <Link to="/orders/$id" params={{ id: o.id }} className="hover:underline">
+                      {o.title ?? "Order"}
                     </Link>
                   </TableCell>
                   <TableCell>
@@ -590,7 +594,8 @@ function ChangePlanDialog({
       setError(errorMessage(err));
     }
   }
-  const options = (plans.data?.items ?? []).filter((p) => p.id !== s.planId);
+  // A plan is offered by its name; one without a name has nothing to be picked by (U14).
+  const options = (plans.data?.items ?? []).filter((p) => p.id !== s.planId && p.title);
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onDone()}>
       <DialogContent>
@@ -612,7 +617,7 @@ function ChangePlanDialog({
               <SelectContent>
                 {options.map((p) => (
                   <SelectItem key={p.id} value={p.id}>
-                    {p.title ?? p.id}
+                    {p.title}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -663,8 +668,9 @@ function PauseDialog({
     try {
       await pause.mutateAsync({
         id: s.id,
-        ...(from ? { from: new Date(`${from}T00:00:00`).toISOString() } : {}),
-        until: new Date(`${until}T00:00:00`).toISOString(),
+        // The start of each day where the business is.
+        ...(from ? { from: momentIn(from, "00:00") } : {}),
+        until: momentIn(until, "00:00"),
         reason: reason.trim(),
       });
       toast.success("Asked the payment provider to pause it");
@@ -689,21 +695,22 @@ function PauseDialog({
             </DialogDescription>
           </DialogHeader>
           <Field className="grid gap-2">
-            <FieldLabel htmlFor="subscription-pause-from">From (empty: now)</FieldLabel>
-            <Input
+            <FieldLabel htmlFor="subscription-pause-from">From</FieldLabel>
+            <DatePicker
               id="subscription-pause-from"
-              type="date"
               value={from}
-              onChange={(e) => setFrom(e.target.value)}
+              onValueChange={setFrom}
+              min={todayIn()}
+              placeholder="Now"
             />
           </Field>
           <Field className="grid gap-2">
             <FieldLabel htmlFor="subscription-pause-until">Until</FieldLabel>
-            <Input
+            <DatePicker
               id="subscription-pause-until"
-              type="date"
               value={until}
-              onChange={(e) => setUntil(e.target.value)}
+              onValueChange={setUntil}
+              min={from || todayIn()}
               required
             />
           </Field>

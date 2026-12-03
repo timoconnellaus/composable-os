@@ -35,7 +35,7 @@ import { Textarea } from "@composable-os/ui/components/textarea";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ErrorState } from "#/components/empty-state";
+import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { formatDate } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
@@ -102,7 +102,12 @@ function AssistantMemoryPage() {
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-sm text-muted-foreground">Nothing yet.</p>
+                  <EmptyState
+                    title="Nothing saved here yet"
+                    noFirstStep="made-elsewhere"
+                    description="Your assistant saves lines here as you chat. Tell it in the chat what to remember."
+                    className="border-0 p-4 md:p-4"
+                  />
                 )}
               </section>
             );
@@ -437,7 +442,12 @@ function TeamMemory({ memory }: { memory: Memory }) {
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted-foreground">Nothing yet.</p>
+        <EmptyState
+          title="No team memory yet"
+          noFirstStep="made-elsewhere"
+          description="Lines saved for the whole team in a chat with the assistant show here."
+          className="border-0 p-4 md:p-4"
+        />
       )}
     </section>
   );

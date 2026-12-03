@@ -39,7 +39,6 @@ import {
 import { countQueryOptions, useRecordCount } from "#/lib/count";
 import { initials } from "#/lib/format";
 import { callOp } from "#/lib/operations";
-import { useTabTitle } from "#/lib/places";
 import { useObjectInfo } from "#/lib/schema";
 import { useUserLabel } from "#/lib/users-adapter";
 
@@ -97,12 +96,11 @@ function OrganisationsPage() {
   const mayCreate = !info || Boolean(info.byHand);
   const newLabel = info?.byHand?.label ?? "New organisation";
   const type = view.state.type;
-  // Its tab's label in the preset: the gym's Shop calls this list "Suppliers".
-  const title = useTabTitle("Organisations");
 
   return (
     <PageLayout
-      title={title}
+      // PageLayout shows its tab's words: the gym's Shop calls this list "Suppliers".
+      title="Organisations"
       width="fluid"
       scroll={scrollFor(type)}
       count={
@@ -196,7 +194,7 @@ function OrganisationsPage() {
                   params={{ id: row.parentId }}
                   className="hover:underline"
                 >
-                  {row.parentName ?? row.parentId}
+                  {row.parentName ?? "An organisation"}
                 </Link>
               ) : (
                 <span className="text-muted-foreground">—</span>
@@ -212,19 +210,37 @@ function OrganisationsPage() {
             />
           )}
           empty={
-            <EmptyState
-              icon={Building2Icon}
-              title="No organisations yet"
-              description="Add an organisation, or import a CSV of companies."
-              action={
-                mayCreate && (
+            view.state.filter ? (
+              <EmptyState
+                icon={Building2Icon}
+                title="No organisations match"
+                description="No organisation matches these filters."
+                action={
+                  <Button variant="outline" onClick={() => view.setFilter(undefined)}>
+                    Clear filters
+                  </Button>
+                }
+              />
+            ) : mayCreate ? (
+              <EmptyState
+                icon={Building2Icon}
+                title="No organisations yet"
+                description="The companies your people work for. Add one, or import a CSV of companies."
+                action={
                   <Button onClick={() => create("organisation")}>
                     <PlusIcon />
                     {newLabel}
                   </Button>
-                )
-              }
-            />
+                }
+              />
+            ) : (
+              <EmptyState
+                icon={Building2Icon}
+                title="No organisations yet"
+                noFirstStep="made-elsewhere"
+                description="Organisations are added from the people who work for them."
+              />
+            )
           }
         />
       )}

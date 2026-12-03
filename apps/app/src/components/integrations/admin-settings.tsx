@@ -108,8 +108,9 @@ export function OutboundKinds() {
   if (!kinds.data.items.length) {
     return (
       <EmptyState
-        title="No outbound action kinds yet"
-        description="Kinds appear once a gatekeeper has submitted an action of that kind."
+        title="No outgoing actions yet"
+        noFirstStep="made-elsewhere"
+        description="Each kind of thing a connection sends out shows here the first time it sends one."
       />
     );
   }

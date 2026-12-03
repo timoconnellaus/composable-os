@@ -54,7 +54,17 @@ function DashboardsPage() {
           onRetry={() => void list.refetch()}
         />
       ) : !list.data.items.length ? (
-        <EmptyState icon={LayoutDashboardIcon} title="No dashboards yet" />
+        <EmptyState
+          icon={LayoutDashboardIcon}
+          title="No dashboards yet"
+          description="A dashboard puts the numbers you check often on one page."
+          action={
+            <Button variant="outline" size="sm" onClick={() => setCreating(true)}>
+              <PlusIcon />
+              New dashboard
+            </Button>
+          }
+        />
       ) : (
         <ul className="grid gap-2" aria-label="Dashboards">
           {list.data.items.map((d) => (

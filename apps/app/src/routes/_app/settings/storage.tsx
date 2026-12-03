@@ -37,6 +37,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { LockIcon, RefreshCwIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { EmptyState } from "#/components/empty-state";
 import { PageLayout, SaveBar } from "#/components/layout/page-layout";
 import { formatDate, formatDateTime } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
@@ -409,7 +410,12 @@ function EraseRequestsCard() {
         ) : requests.isError ? (
           <FieldError>{errorMessage(requests.error)}</FieldError>
         ) : items.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No open erase requests.</p>
+          <EmptyState
+            title="No open erase requests"
+            noFirstStep="customers-fill-it"
+            description="Customers who delete their account and ask to be erased show here, to erase or decline."
+            className="border-0 p-4 md:p-4"
+          />
         ) : (
           <ul className="grid gap-2" data-testid="erase-requests">
             {items.map((item) => (
@@ -423,7 +429,7 @@ function EraseRequestsCard() {
                     params={{ id: item.personId }}
                     className="font-medium underline-offset-4 hover:underline"
                   >
-                    {item.personName ?? item.personId}
+                    {item.personName ?? "A person"}
                   </Link>
                   <span className="text-muted-foreground">
                     Asked {formatDate(item.requestedAt)} · due {formatDate(item.dueAt)}
@@ -436,7 +442,7 @@ function EraseRequestsCard() {
                     variant="outline"
                     size="sm"
                     onClick={() =>
-                      setDeclining({ id: item.id, name: item.personName ?? item.personId })
+                      setDeclining({ id: item.id, name: item.personName ?? "A person" })
                     }
                   >
                     Decline

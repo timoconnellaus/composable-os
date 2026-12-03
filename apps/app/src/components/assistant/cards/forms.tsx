@@ -1,5 +1,6 @@
 // Forms and input. A form's values go to one operation, so it is a change set where review applies;
 // a choice answers the assistant as the person's message.
+
 import type { FormField, FormSubmit } from "@composable-os/agent-a2ui";
 import {
   type RendererProps,
@@ -9,6 +10,7 @@ import {
 } from "@composable-os/agent-a2ui/react";
 import { Button } from "@composable-os/ui/components/button";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
+import { DatePicker } from "@composable-os/ui/components/date-time-picker";
 import { FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import {
@@ -128,12 +130,13 @@ function Control({ field, form, id }: { field: FormField; form: FormState; id: s
       );
     case "date":
       return (
-        <Input
-          {...common}
+        <DatePicker
+          id={id}
           className="h-8"
-          type="date"
           value={text.slice(0, 10)}
-          onChange={(e) => set(e.target.value)}
+          onValueChange={set}
+          required={field.required}
+          placeholder={field.placeholder ?? "Pick a day"}
         />
       );
     case "select":

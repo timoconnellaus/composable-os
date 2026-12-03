@@ -4,6 +4,7 @@
 // holds the plan's shortest and longest pause and asks the provider; the membership shows paused
 // once the provider confirms). Both are a person's own act: the host refuses the assistant, an MCP client and an
 // automation (the tools are human only), and staff without the memberships:passes permission.
+import { momentIn, todayIn } from "@composable-os/client";
 import type { MembershipsHooks } from "@composable-os/pack-memberships/client";
 import {
   allowsWords,
@@ -15,6 +16,7 @@ import {
 import { useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../ui-card/card.tsx";
+import { DatePicker } from "../ui-date-time-picker/date-time-picker.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import {
@@ -148,7 +150,8 @@ export function PersonHoldings({
                       () =>
                         pause.mutateAsync({
                           id: s.id,
-                          until: new Date(`${until}T00:00:00`).toISOString(),
+                          // The start of that day where the business is.
+                          until: momentIn(until, "00:00"),
                           reason,
                         }),
                       "Asked to pause it. It shows paused once the payment provider confirms.",
@@ -157,12 +160,12 @@ export function PersonHoldings({
                 >
                   <Field className="gap-1 w-auto">
                     <FieldLabel htmlFor={`pause-until-${s.id}`}>Pause until</FieldLabel>
-                    <Input
+                    <DatePicker
                       id={`pause-until-${s.id}`}
-                      type="date"
                       required
                       value={until}
-                      onChange={(e) => setUntil(e.target.value)}
+                      onValueChange={setUntil}
+                      min={todayIn()}
                     />
                   </Field>
                   <Button

@@ -19,6 +19,7 @@ export function NoInboxAccess({ what = "the inbox" }: { what?: string }) {
     <EmptyState
       icon={LockIcon}
       title={`You do not have access to ${what}`}
+      noFirstStep="someone-else-adds"
       description="An admin decides who reads and works the shared inbox."
     />
   );

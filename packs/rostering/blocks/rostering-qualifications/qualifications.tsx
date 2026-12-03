@@ -13,6 +13,7 @@ import {
 } from "@composable-os/pack-rostering/client";
 import { useId, useState } from "react";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import {
   Table,
@@ -76,7 +77,11 @@ export function Qualifications({ rostering }: { rostering: Hooks }) {
       {people.isPending || ticks.isPending ? <p aria-busy="true">Loading…</p> : null}
       {people.error ? <FieldError>{rosterRefusal(people.error).message}</FieldError> : null}
       {people.data && !kinds.length ? (
-        <p>There are no class types or duties yet. Add them first.</p>
+        <EmptyState
+          title="There are no class types or duties yet"
+          noFirstStep="made-elsewhere"
+          description="Each class type and duty shows here as a kind of work to tick people for. Add them first."
+        />
       ) : null}
       {people.data && kinds.length ? (
         <div

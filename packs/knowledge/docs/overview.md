@@ -21,7 +21,8 @@ the assistant or by an MCP client, with a person publishing each. It requires no
 
 ## Concepts
 
-- **Procedure** (`knowledge.procedure`): a title, an address (its slug), a summary, a body in rich
+- **Procedure** (`knowledge.procedure`): a title, an address the host makes from it (its slug,
+  which staff never see), a summary, a body in rich
   text whose headings are its sections, a section, who keeps it right (its owner), who must read
   it, a review period in months (12 unless set, 0 for never) and its next review date (its last
   publish plus the period). Staff only: it is never public.
@@ -34,9 +35,11 @@ the assistant or by an MCP client, with a person publishing each. It requires no
 - **Read again** and **small fix**: what a person publishing a later version chooses. Read again
   asks everyone who must read it to confirm this version; a small fix keeps their confirmations.
   The first version always asks.
-- **Help page** (`knowledge.helppage`): a title, an address, a summary, a body, a topic, an order
+- **Help page** (`knowledge.helppage`): a title, a web address (staff see `/help/<slug>`), a summary,
+ a body, a topic, an order
   in the topic, related pages, and what search engines are shown. Public as published.
-- **Help topic** (`knowledge.helptopic`): a group of help pages, with an address, an order and an
+- **Help topic** (`knowledge.helptopic`): a group of help pages, with an address the host makes
+  from its name (staff never see it), an order and an
   icon, public as it is.
 
 ## How the pieces fit

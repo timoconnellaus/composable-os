@@ -67,4 +67,4 @@ Web. Read status (stage 38 step 6, ADR 0708): for those who manage procedures, e
 
 Web. To read (stage 38 step 6, ADR 0708): the procedures I must read and have not confirmed, oldest first, each with the version to read and since when, and what I have confirmed and when. [The block](/reference/blocks/knowledge-to-read/).
 
-<img class="cos-screen" src="/screens/knowledge-to-read.png" alt="knowledge-to-read, drawn with dummy data" width="760" height="436" loading="lazy" decoding="async" />
+<img class="cos-screen" src="/screens/knowledge-to-read.png" alt="knowledge-to-read, drawn with dummy data" width="760" height="400" loading="lazy" decoding="async" />

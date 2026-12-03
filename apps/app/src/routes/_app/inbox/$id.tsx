@@ -50,6 +50,7 @@ import {
   StatusBadge,
 } from "#/components/inbox/labels";
 import { PageLayout } from "#/components/layout/page-layout";
+import { linkName } from "#/components/record/timeline";
 import { RecordPicker } from "#/components/record-picker";
 import { formatDateTime, formatRelative } from "#/lib/format";
 import { callOp, OperationCallError } from "#/lib/operations";
@@ -73,14 +74,14 @@ function ConversationPage() {
     () =>
       (users.data?.items ?? [])
         .filter((u) => u.packRole === null && (u.role === "admin" || u.role === "member"))
-        .map((u) => ({ id: u.id, name: u.name || u.email || u.id })),
+        .map((u) => ({ id: u.id, name: u.name || u.email || "A staff member" })),
     [users.data],
   );
   const readers: StaffOption[] = useMemo(
     () =>
       (users.data?.items ?? [])
         .filter((u) => u.packRole === null && u.id !== user.id)
-        .map((u) => ({ id: u.id, name: u.name || u.email || u.id })),
+        .map((u) => ({ id: u.id, name: u.name || u.email || "A staff member" })),
     [users.data, user.id],
   );
 
@@ -110,6 +111,11 @@ function ConversationPage() {
             icon={InboxIcon}
             title="Conversation not found"
             description="It may have been removed, or it is private."
+            action={
+              <Button asChild variant="outline">
+                <Link to="/inbox">Back to the inbox</Link>
+              </Button>
+            }
           />
         ) : (
           <ErrorState
@@ -225,7 +231,15 @@ function Thread({
           {loading ? "Loading…" : "Show earlier messages"}
         </Button>
       )}
-      {all.length === 0 && <p className="text-sm text-muted-foreground">No messages yet.</p>}
+      {all.length === 0 && (
+        <EmptyState
+          icon={InboxIcon}
+          title="No messages yet"
+          noFirstStep="made-elsewhere"
+          description="Messages with them show here. Write the first one in the reply box below."
+          className="border-0 p-4 md:p-4"
+        />
+      )}
       <ol className="grid gap-3">
         {all.map((m) => (
           <MessageItem key={m.id} message={m} them={them} />
@@ -596,7 +610,7 @@ function PersonCard({
             className="font-medium hover:underline"
             data-testid="conversation-person"
           >
-            {conversation.person.name ?? "Open person"}
+            {linkName({ object: "person", title: conversation.person.name })}
           </Link>
         ) : (
           <>
@@ -748,7 +762,7 @@ function AboutCard({ conversation, works }: { conversation: Conversation; works:
       </CardHeader>
       <CardContent className="grid gap-2 text-sm">
         <a href={recordHref(about.object, about.id)} className="font-medium hover:underline">
-          {about.title ?? `${about.object} ${about.id}`}
+          {linkName(about)}
         </a>
         {works && (
           <Button

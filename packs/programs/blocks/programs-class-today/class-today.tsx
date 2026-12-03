@@ -5,8 +5,8 @@
 import type { ProgramsHooks } from "@composable-os/pack-programs/client";
 import { useState } from "react";
 import { SessionView } from "../programs-session/session-view.tsx";
+import { DatePicker } from "../ui-date-time-picker/date-time-picker.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
-import { Input } from "../ui-input/input.tsx";
 import {
   Select,
   SelectContent,
@@ -45,22 +45,26 @@ export function ClassToday({
           <SelectContent>
             {(types.data?.items ?? []).map((t) => (
               <SelectItem key={t.id} value={t.id}>
-                {String(t.values.name ?? t.id)}
+                {String(t.values.name ?? "A class type")}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
-        <Input
+        <DatePicker
           aria-label="Date"
-          type="date"
           value={day || classes.data?.date || ""}
-          onChange={(e) => setDay(e.target.value)}
+          onValueChange={setDay}
           className="w-44"
+          required
         />
       </div>
       {classes.isPending ? <p aria-busy="true">Loading the class…</p> : null}
       {classes.data && !classes.data.sessions.length ? (
-        <EmptyState title="No class session on this day." />
+        <EmptyState
+          title="No class session on this day"
+          noFirstStep="made-elsewhere"
+          description="The class's plan shows here on each day its program has a session."
+        />
       ) : null}
       {(classes.data?.sessions ?? []).map((s) => (
         <SessionView key={s.id} programs={programs} sessionId={s.id} />

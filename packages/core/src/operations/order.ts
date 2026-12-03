@@ -65,6 +65,7 @@ import {
 } from "../orders/guests.ts";
 import { EXPIRE_BATCH, expireDueOrders, honourLatePayment, paidLate } from "../orders/late.ts";
 import { movesFollowPerson, releaseUnsettledGuest, startHeld } from "../orders/moves.ts";
+import { orderNames, orderTitle } from "../orders/names.ts";
 import {
   changeOrder,
   createOrder,
@@ -243,8 +244,40 @@ export const orderSchema = z.object({
   personId: z.string().nullable().optional(),
   email: z.string().nullable().optional(),
   placedAs: z.enum(["customer", "public", "staff"]).optional(),
+  title: z
+    .string()
+    .optional()
+    .describe(
+      "Staff only, from order.get, order.list and order.overdue: the order as staff name it, the " +
+        'buyer and what was bought ("Jess Tran · Ten-class pass", "Jess Tran · 3 items"). An ' +
+        "order has no number: show this, never its id",
+    ),
+  buyerName: z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      "Staff only, with title: the buyer's name (the person's, else the address the order was " +
+        "placed with); null when there is neither",
+    ),
 });
 export type Order = z.infer<typeof orderSchema>;
+
+/** The orders with their names (`title`, `buyerName`), for staff. */
+async function withNames<T extends Omit<Order, "lines"> & { lines?: Order["lines"] }>(
+  ctx: HandlerContext,
+  orders: T[],
+): Promise<T[]> {
+  if (!isStaff(ctx)) return orders;
+  const names = await orderNames(
+    ctx.db,
+    orders.map((o) => ({ id: o.id, personId: o.personId ?? null, email: o.email ?? null })),
+  );
+  return orders.map((o) => {
+    const name = names.get(o.id);
+    return name ? { ...o, title: name.title, buyerName: name.buyerName } : o;
+  });
+}
 
 const isStaff = (ctx: HandlerContext) => ctx.principal.kind === "staff";
 
@@ -869,7 +902,8 @@ export const orderGet = defineOperation({
   audiences: ["staff", "customer"],
   mcp: { idempotent: true },
   async handler(input, ctx) {
-    return throughSeam(ctx, input.id);
+    const [order] = await withNames(ctx, [await throughSeam(ctx, input.id)]);
+    return order as Order;
   },
 });
 
@@ -896,7 +930,10 @@ export const orderList = defineOperation({
   async handler(input, ctx) {
     const page = await ctx.records.list("order", input);
     return {
-      items: page.items.map((record) => fromRecord(record, true)),
+      items: await withNames(
+        ctx,
+        page.items.map((record) => fromRecord(record, true)),
+      ),
       nextCursor: page.nextCursor,
     };
   },
@@ -1065,10 +1102,13 @@ export const orderOverdue = defineOperation({
   async handler(input, ctx) {
     const rows = await overdueOrders(ctx.db, ctx.now, input.limit);
     return {
-      items: rows.map((row) => {
-        const { lines: _lines, ...rest } = fromRow(row, [], true);
-        return rest;
-      }),
+      items: await withNames(
+        ctx,
+        rows.map((row) => {
+          const { lines: _lines, ...rest } = fromRow(row, [], true);
+          return rest;
+        }),
+      ),
     };
   },
 });
@@ -1202,6 +1242,9 @@ const latePaymentSchema = z.object({
   receivedAt: z.string(),
   orderState: z.enum(ORDER_STATES),
   orderTotal: z.number(),
+  orderTitle: z
+    .string()
+    .describe("The order as staff name it: the buyer and what was bought, never its id"),
 });
 
 export const orderPaidLate = defineOperation({
@@ -1216,7 +1259,17 @@ export const orderPaidLate = defineOperation({
   risk: "read",
   mcp: { idempotent: true },
   async handler(input, ctx) {
-    return { items: await paidLate(ctx.db, input.limit) };
+    const items = await paidLate(ctx.db, input.limit);
+    const names = await orderNames(
+      ctx.db,
+      items.map((p) => ({ id: p.orderId, personId: p.personId, email: p.email })),
+    );
+    return {
+      items: items.map(({ personId: _p, email: _e, ...p }) => ({
+        ...p,
+        orderTitle: names.get(p.orderId)?.title ?? orderTitle(null, []),
+      })),
+    };
   },
 });
 

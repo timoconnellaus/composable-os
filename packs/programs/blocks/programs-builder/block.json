@@ -25,7 +25,8 @@
     "ui-textarea",
     "ui-table",
     "ui-checkbox",
-    "ui-field"
+    "ui-field",
+    "ui-date-time-picker"
   ],
   "packages": {
     "@composable-os/pack-programs": "*"

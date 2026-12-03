@@ -11,6 +11,7 @@
 
 import { SCREENS } from "virtual:cos-screens";
 import type { HookCalls } from "@composable-os/client";
+import { Button } from "@composable-os/ui/components/button";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouteContext } from "@tanstack/react-router";
@@ -57,6 +58,15 @@ export const MY_SCREENS_KEY = ["op", "screens.mine"] as const;
 const REFUSAL_ASK_MS = 5_000;
 let lastRefusalAsk = 0;
 
+/** The first step after a screen fails: load the page again. */
+function ReloadButton() {
+  return (
+    <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
+      Reload the page
+    </Button>
+  );
+}
+
 /** One screen's failure, kept to the screen: the shell and the navigation stay. */
 class ScreenBoundary extends Component<
   { label: string; children: ReactNode },
@@ -78,7 +88,8 @@ class ScreenBoundary extends Component<
       <EmptyState
         icon={TriangleAlertIcon}
         title={`${this.props.label} stopped working`}
-        description="Reload the page to try again. The rest of the app still works."
+        description="The rest of the app still works."
+        action={<ReloadButton />}
         className="my-6"
       />
     );
@@ -132,7 +143,8 @@ function CoreScreenView({ screen }: { screen: MyScreen }) {
       <EmptyState
         icon={TriangleAlertIcon}
         title={`${screen.label} could not be loaded`}
-        description="Reload the page to try again."
+        description="The rest of the app still works."
+        action={<ReloadButton />}
         className="my-6"
       />
     );
@@ -220,7 +232,8 @@ function PackScreenView({ screen, recordId }: { screen: MyScreen; recordId?: str
       <EmptyState
         icon={TriangleAlertIcon}
         title={`${screen.label} could not be loaded`}
-        description="Reload the page to try again."
+        description="The rest of the app still works."
+        action={<ReloadButton />}
         className="my-6"
       />
     );

@@ -71,6 +71,7 @@ export default defineExtension({
       byHand: { label: "New pipeline", fields: ["name"] },
       description: "A sales process: an ordered set of stages deals move through.",
       navigation: "settings",
+      settingsLine: "Your sales processes, each the stages its deals move through.",
       place: { key: "sales" },
       fields: {
         name: { type: "text", label: "Name", required: true },
@@ -94,6 +95,8 @@ export default defineExtension({
         "One step of a pipeline: its order, whether deals in it are open, won or lost, the " +
         "default probability, and the deal fields required to enter it (stage rules).",
       navigation: "settings",
+      settingsLine:
+        "The steps of each pipeline: open, won or lost, and what a deal needs to move into each.",
       place: { key: "sales" },
       fields: {
         name: { type: "text", label: "Name", required: true },

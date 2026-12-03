@@ -22,7 +22,7 @@ import { Input } from "@composable-os/ui/components/input";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute } from "@tanstack/react-router";
 import { CopyIcon, PlugIcon, UnplugIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
@@ -67,7 +67,14 @@ function ConnectedAppsPage() {
         <AppList
           query={mine}
           label="Your connected apps"
-          empty="No apps connected yet. Add the address above as a custom connector in your MCP client."
+          empty={
+            <EmptyState
+              icon={PlugIcon}
+              title="No apps connected yet"
+              noFirstStep="made-elsewhere"
+              description="Connect one from your AI app: add the address above as a custom connector and sign in."
+            />
+          }
           showUser={false}
         />
       </section>
@@ -122,7 +129,14 @@ function EveryonesApps({ includeRevoked }: { includeRevoked: boolean }) {
       <AppList
         query={all}
         label="Every user's connected apps"
-        empty="Nobody has connected an app yet."
+        empty={
+          <EmptyState
+            icon={PlugIcon}
+            title="Nobody has connected an app yet"
+            noFirstStep="made-elsewhere"
+            description="Each person connects their own AI app from its settings, with the address above."
+          />
+        }
         showUser
       />
     </section>
@@ -137,7 +151,8 @@ function AppList({
 }: {
   query: ReturnType<typeof useOp<"connectedApp.list">>;
   label: string;
-  empty: string;
+  /** The empty state written for this list. */
+  empty: ReactNode;
   showUser: boolean;
 }) {
   if (query.isPending) return <Skeleton className="h-24" />;
@@ -151,7 +166,7 @@ function AppList({
     );
   }
   if (!query.data.items.length) {
-    return <EmptyState icon={PlugIcon} title="No connected apps" description={empty} />;
+    return empty;
   }
   return (
     <ul className="grid divide-y rounded-md border" aria-label={label}>
@@ -198,7 +213,7 @@ function AppRow({ app, showUser }: { app: App; showUser: boolean }) {
           )}
         </div>
         <span className="text-xs text-muted-foreground">
-          {showUser && `${app.userName ?? app.userEmail ?? app.userId} · `}
+          {showUser && `${app.userName ?? app.userEmail ?? "A former staff member"} · `}
           Connected <time dateTime={app.createdAt}>{formatDate(app.createdAt)}</time> · last used{" "}
           {app.lastUsedAt ? (
             <time dateTime={app.lastUsedAt} title={formatDateTime(app.lastUsedAt)}>

@@ -32,6 +32,7 @@ import {
   packHooks,
   type UseMutation,
   type UseQuery,
+  timeIn as wallTimeIn,
   weekOf,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
@@ -293,7 +294,39 @@ export function awayWhen(item: AwayItem, locale = "en-AU"): string {
     return `Every ${days}, ${formatClockValue(item.startTime ?? "")}–${formatClockValue(item.endTime ?? "")}, ${range}`;
   }
   if (!item.startsAt || !item.endsAt) return "";
+  // Whole days are said as days: "Sun 8 Mar – Wed 11 Mar", never "12:00 am–11:59 pm".
+  const endClock = wallTimeIn(item.endsAt, item.zone);
+  if (
+    wallTimeIn(item.startsAt, item.zone) === "00:00" &&
+    (endClock === "23:59" || endClock === "00:00")
+  ) {
+    const first = dateIn(item.startsAt, item.zone);
+    const lastDay = dateIn(item.endsAt, item.zone);
+    const last = endClock === "00:00" && lastDay > first ? addDays(lastDay, -1) : lastDay;
+    return last === first
+      ? `${dayLabel(first, locale)}, all day`
+      : `${dayLabel(first, locale)} – ${dayLabel(last, locale)}`;
+  }
   return `${shiftTime({ startsAt: item.startsAt, endsAt: item.endsAt }, item.zone, { withDate: true, locale })}`;
+}
+
+/**
+ * A start and an end as picked (two moments) as the host takes a one-off time off: each a local
+ * date and time in the roster's zone. Whole days run from the first day's start to the last
+ * day's last minute; the moments are then midnights, the end the midnight after the last day.
+ */
+export function awayTimes(
+  span: { startsAt: string; endsAt: string },
+  allDay: boolean,
+  zone?: string | null,
+): { startsAt: string; endsAt: string } {
+  if (!span.startsAt || !span.endsAt) return { startsAt: "", endsAt: "" };
+  const local = (iso: string) => `${dateIn(iso, zone)}T${wallTimeIn(iso, zone)}`;
+  if (!allDay) return { startsAt: local(span.startsAt), endsAt: local(span.endsAt) };
+  return {
+    startsAt: `${dateIn(span.startsAt, zone)}T00:00`,
+    endsAt: `${addDays(dateIn(span.endsAt, zone), -1)}T23:59`,
+  };
 }
 
 /** A time off's kind as a person reads it. */

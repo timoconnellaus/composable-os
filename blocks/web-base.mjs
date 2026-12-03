@@ -30,6 +30,7 @@ export const COMPONENTS = [
   "button",
   "card",
   "checkbox",
+  "date-time-picker",
   "empty",
   "empty-state",
   "field",
@@ -37,6 +38,7 @@ export const COMPONENTS = [
   "item",
   "label",
   "picker",
+  "popover",
   "radio-group",
   "select",
   "separator",
@@ -54,6 +56,12 @@ export const HOOKS = ["use-forget-on-leave"];
 
 /** What the app has that a block never imports: a client app has its own. */
 const PROVIDED = new Set(["react", "react-dom"]);
+
+/**
+ * The packages of ours a client app has too, so a base-layer component may import them: the typed
+ * client's runtime, for the display helpers (how a day and a time are worded, the page's zone).
+ */
+const OURS = new Set(["@composable-os/client"]);
 
 const IMPORT = /(\bfrom\s+|\bimport\s+)"([^"]+)"/g;
 
@@ -85,6 +93,10 @@ export function asBlock(source, { components = COMPONENTS, versions = uiPackage.
       dependsOn.add(`ui-${component}`);
       return `${keyword}"../ui-${component}/${component}.tsx"`;
     }
+    if (OURS.has(specifier)) {
+      packages.add(specifier);
+      return whole;
+    }
     if (specifier.startsWith("@composable-os/") || specifier.startsWith("."))
       throw new Error(`imports ${specifier}, which a client app does not have`);
     const name = packageOf(specifier);
@@ -106,7 +118,10 @@ function block(name, files, packages, dependsOn) {
       operations: [],
       files: [...files, "LICENSE"],
       dependsOn,
-      packages: Object.fromEntries(packages.map((p) => [p, uiPackage.dependencies[p]])),
+      // One of ours is whatever version the client app has, as a pack's block says it.
+      packages: Object.fromEntries(
+        packages.map((p) => [p, OURS.has(p) ? "*" : uiPackage.dependencies[p]]),
+      ),
     },
     null,
     2,

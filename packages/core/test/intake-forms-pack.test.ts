@@ -238,6 +238,52 @@ describe("a submission to the Forms pack's form", () => {
     await expect(staffWrite).rejects.toMatchObject({ details: { rule: "intake_host_only" } });
   });
 
+  it("reads as each question in the version's own words with the answer in words (intake.answers)", async () => {
+    const form = await makeForm();
+    const email = `${unique("reader")}@example.com`;
+    expect(await send(PUBLIC, form.slug, { email, keen: 4, news: true })).toMatchObject({
+      ok: true,
+    });
+    const [submission] = await submissionsOf(form.id);
+    const id = String(submission?.id);
+    // A later version renames a question and drops another: the answer still reads as asked.
+    await invoke(
+      "record.update",
+      {
+        object: FORM,
+        id: form.id,
+        values: {
+          questions: {
+            items: [{ kind: "email", key: "email", label: "Your email address", required: true }],
+          },
+        },
+      },
+      context(admin),
+    );
+    await invoke("record.publish", { object: FORM, id: form.id }, context(admin));
+
+    const read = await invoke("intake.answers", { object: SUBMISSION, id }, context(admin));
+    expect(read).toEqual({
+      version: 1,
+      lines: [
+        { kind: "text", key: "name", question: "Name", answer: null },
+        { kind: "email", key: "email", question: "Email", answer: email },
+        { kind: "rating", key: "keen", question: "How keen?", answer: "4 of 5" },
+        { kind: "consent", key: "news", question: "Keep me updated by email", answer: "Ticked" },
+      ],
+    });
+    // The record page knows which field holds them, and asks for nothing else.
+    const info = await invoke("schema.objects", { object: SUBMISSION }, context(admin));
+    expect(info.objects[0]).toMatchObject({ answersField: "answers" });
+    // Only an object that keeps answers has them; a record the caller cannot open is not found.
+    await expect(
+      invoke("intake.answers", { object: FORM, id: form.id }, context(admin)),
+    ).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(
+      invoke("intake.answers", { object: SUBMISSION, id: "rec_nope" }, context(admin)),
+    ).rejects.toMatchObject({ code: "not_found" });
+  });
+
   it("is turned away over the pack's hourly cap, a setting a person approves", async () => {
     expect(pack.settings.hourlyCap).toMatchObject({ default: 200, personApproves: true });
     const form = await makeForm();

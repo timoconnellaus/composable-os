@@ -27,7 +27,7 @@ How the business does something, for staff: read by every staff account in the w
 | Field | Type | Label | Required | Details | Description |
 | --- | --- | --- | --- | --- | --- |
 | `title` | `text` | Title | yes |   |   |
-| `slug` | `slug` | Address |   |   | How a link names the procedure. Made from the title. |
+| `slug` | `slug` | Web name |   |   |   |
 | `summary` | `text` | Summary |   |   | One or two sentences for lists and search results. |
 | `body` | `richText` | Body |   |   | The procedure. Each heading is a section that search and the assistant link to. Name a role, not a person ('the duty manager', not 'Sam'). |
 | `section` | `relation` | Section |   | to `knowledge.section` |   |
@@ -158,7 +158,7 @@ An answer to a customer's question, on the business's website for anyone. The pu
 | Field | Type | Label | Required | Details | Description |
 | --- | --- | --- | --- | --- | --- |
 | `title` | `text` | Title | yes |   |   |
-| `slug` | `slug` | Address |   |   | Where the page is read: /help/&lt;address&gt;. Made from the title. |
+| `slug` | `slug` | Web address |   |   | Where the page is read on the site. Made from the title. |
 | `summary` | `text` | Summary |   |   | One or two sentences for lists, search results and link previews. |
 | `body` | `richText` | Body |   |   |   |
 | `topic` | `relation` | Topic |   | to `knowledge.helptopic` |   |
@@ -239,7 +239,7 @@ A group of help pages, as the help centre's menu shows them.
 | Field | Type | Label | Required | Details | Description |
 | --- | --- | --- | --- | --- | --- |
 | `name` | `text` | Name | yes |   |   |
-| `slug` | `slug` | Address |   |   |   |
+| `slug` | `slug` | Web name |   |   |   |
 | `order` | `number` | Order |   |   |   |
 | `icon` | `select` | Icon |   | one of `calendar`, `credit-card`, `user-round`, `smartphone`, `map-pin`, `baby`, `shield-check`, `wrench`, `circle-help` |   |
 

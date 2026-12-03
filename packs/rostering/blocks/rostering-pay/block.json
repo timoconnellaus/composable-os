@@ -20,7 +20,8 @@
     "ui-table",
     "ui-item",
     "ui-hooks",
-    "ui-field"
+    "ui-field",
+    "ui-date-time-picker"
   ],
   "packages": {
     "@composable-os/pack-rostering": "*"

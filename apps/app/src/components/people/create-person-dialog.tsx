@@ -13,7 +13,7 @@ import {
 import { Field, FieldError, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { useNavigate } from "@tanstack/react-router";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { errorMessage, useOpMutation } from "#/lib/query";
 import { DuplicateWarnings, useDuplicateCheck } from "../duplicates/duplicate-warnings.tsx";
@@ -21,13 +21,28 @@ import { DuplicateWarnings, useDuplicateCheck } from "../duplicates/duplicate-wa
 export interface CreatePersonDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** A name to start with (searched for and not found): its first word, then the rest. */
+  name?: string;
 }
 
-export function CreatePersonDialog({ open, onOpenChange }: CreatePersonDialogProps) {
+/** A typed name as given and family names: an email-looking one is the email instead. */
+export function draftFromName(name: string | undefined) {
+  const text = (name ?? "").trim();
+  if (text.includes("@")) return { givenName: "", familyName: "", email: text, phone: "" };
+  const [given = "", ...rest] = text.split(/\s+/);
+  return { givenName: given, familyName: rest.join(" "), email: "", phone: "" };
+}
+
+export function CreatePersonDialog({ open, onOpenChange, name }: CreatePersonDialogProps) {
   const navigate = useNavigate();
   const create = useOpMutation("person.create");
   const [error, setError] = useState<string | null>(null);
-  const [draft, setDraft] = useState({ givenName: "", familyName: "", email: "", phone: "" });
+  const [draft, setDraft] = useState(() => draftFromName(name));
+  // Each opening starts from the name it was opened with (or empty).
+  useEffect(() => {
+    if (open) setDraft(draftFromName(name));
+  }, [open, name]);
+  const start = draftFromName(name);
   const check = useDuplicateCheck(
     {
       object: "person",
@@ -100,16 +115,33 @@ export function CreatePersonDialog({ open, onOpenChange }: CreatePersonDialogPro
           <div className="grid gap-4 sm:grid-cols-2">
             <Field className="grid gap-2">
               <FieldLabel htmlFor="new-given-name">Given name</FieldLabel>
-              <Input id="new-given-name" name="givenName" maxLength={100} autoFocus />
+              <Input
+                id="new-given-name"
+                name="givenName"
+                maxLength={100}
+                defaultValue={start.givenName}
+                autoFocus
+              />
             </Field>
             <Field className="grid gap-2">
               <FieldLabel htmlFor="new-family-name">Family name</FieldLabel>
-              <Input id="new-family-name" name="familyName" maxLength={100} />
+              <Input
+                id="new-family-name"
+                name="familyName"
+                maxLength={100}
+                defaultValue={start.familyName}
+              />
             </Field>
           </div>
           <Field className="grid gap-2">
             <FieldLabel htmlFor="new-email">Email</FieldLabel>
-            <Input id="new-email" name="email" type="email" maxLength={320} />
+            <Input
+              id="new-email"
+              name="email"
+              type="email"
+              maxLength={320}
+              defaultValue={start.email}
+            />
           </Field>
           <Field className="grid gap-2">
             <FieldLabel htmlFor="new-phone">Phone</FieldLabel>

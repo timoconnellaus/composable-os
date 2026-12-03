@@ -16,6 +16,7 @@ import { Input } from "@composable-os/ui/components/input";
 import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
+import { EmptyState } from "#/components/empty-state";
 import { formatDate, formatDateTime } from "#/lib/format";
 import { errorMessage, useOp, useOpMutation } from "#/lib/query";
 
@@ -64,7 +65,12 @@ export function CustomerAccountCard({ personId }: { personId: string }) {
             />
           </>
         ) : (
-          <p className="text-muted-foreground">No customer account</p>
+          <EmptyState
+            title="No customer account"
+            noFirstStep="customers-fill-it"
+            description="They get one when they sign up in your app or on your website."
+            className="border-0 p-2 md:p-2"
+          />
         )}
       </CardContent>
     </Card>

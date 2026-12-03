@@ -21,6 +21,7 @@ import {
 } from "@composable-os/pack-rostering/client";
 import { type FormEvent, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { DateRangePicker } from "../ui-date-time-picker/date-time-picker.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
@@ -112,12 +113,13 @@ export function ChecklistRuns({
         }}
       >
         <Field className="gap-1">
-          <FieldLabel htmlFor={`${id}-from`}>From</FieldLabel>
-          <Input id={`${id}-from`} name="from" type="date" defaultValue={current?.from} />
-        </Field>
-        <Field className="gap-1">
-          <FieldLabel htmlFor={`${id}-to`}>To</FieldLabel>
-          <Input id={`${id}-to`} name="to" type="date" defaultValue={current?.to} />
+          <FieldLabel htmlFor={`${id}-days`}>Days</FieldLabel>
+          <DateRangePicker
+            id={`${id}-days`}
+            names={{ from: "from", to: "to" }}
+            defaultValue={current ? { from: current.from, to: current.to } : undefined}
+            required
+          />
         </Field>
         <Field className="gap-1">
           <FieldLabel htmlFor={`${id}-tpl`}>Checklist</FieldLabel>
@@ -138,7 +140,6 @@ export function ChecklistRuns({
           Show
         </Button>
       </form>
-      <p className="text-sm text-muted-foreground">Times are in {zone}.</p>
       {runs.isPending ? <p aria-busy="true">Loading the checklists…</p> : null}
       {runs.error ? (
         <FieldError data-refusal={rosterRefusal(runs.error).kind}>
@@ -154,7 +155,13 @@ export function ChecklistRuns({
         </p>
       ) : null}
       {refusal ? <FieldError data-refusal={refusal.kind}>{refusal.message}</FieldError> : null}
-      {runs.data && !list.length ? <EmptyState title="No checklists in these dates." /> : null}
+      {runs.data && !list.length ? (
+        <EmptyState
+          title="No checklists in these dates"
+          noFirstStep="nothing-matched"
+          description="Each checklist run on a shift shows here. Try other dates."
+        />
+      ) : null}
       {[...byTemplate].map(([tid, dates]) => (
         <section key={tid} className="grid gap-2" aria-label={templates.get(tid)}>
           <h3 className="font-medium">{templates.get(tid)}</h3>

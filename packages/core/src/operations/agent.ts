@@ -6,6 +6,7 @@
 import { a2uiPartSchema, prepareCard } from "@composable-os/agent-a2ui";
 import { type JobBudget, ordinal } from "@composable-os/agent-core";
 import type { AgentJobState, CoreDatabase } from "@composable-os/db";
+import { formatDayTime } from "@composable-os/sdk/display";
 import type { Kysely } from "kysely";
 import { z } from "zod";
 import { isModelRole, MODEL_ROLES, type ModelRole } from "../ai/roles.ts";
@@ -38,6 +39,7 @@ import { judgeUsageStatement } from "../judge/usage.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { jsonList } from "../records/common.ts";
+import { loadGeneralSettings } from "../settings.ts";
 
 const jobId = z.string().startsWith("job_").max(64).describe("The agent's id (job_…)");
 
@@ -247,9 +249,10 @@ function capWords(caps: Grant["caps"]): string {
   return parts.length ? parts.join(", ") : "nothing without review";
 }
 
-function grantWords(grant: Grant): string[] {
+function grantWords(grant: Grant, zone: string): string[] {
   const can = [`${capWords(grant.caps)}, on ${targetWords(grant.target)}`];
-  can.push(`Until ${grant.expiresAt.slice(0, 16).replace("T", " ")} UTC`);
+  // When it ends, in the business's time: never a zone.
+  can.push(`Until ${formatDayTime(grant.expiresAt, { zone, weekday: "short", year: false })}`);
   return can;
 }
 
@@ -261,6 +264,8 @@ function grantCard(job: {
   grant: Grant;
   budget: JobBudget;
   note?: string | undefined;
+  /** The business's time zone: when the grant ends is said in it. */
+  zone: string;
 }) {
   return prepareCard(
     {
@@ -270,7 +275,7 @@ function grantCard(job: {
         jobId: job.id,
         title: job.title,
         brief: job.brief.slice(0, 2_000),
-        can: grantWords(job.grant),
+        can: grantWords(job.grant, job.zone),
         aside: [
           "Changing a value that's already filled in",
           "Anything else, like emails or deleting",
@@ -487,7 +492,15 @@ export const agentStart = defineOperation({
     if (state === "awaiting_confirm") {
       return {
         status: CARD_STATUS,
-        part: grantCard({ id, title: input.title, brief: input.brief, grant, budget, note }),
+        part: grantCard({
+          id,
+          title: input.title,
+          brief: input.brief,
+          grant,
+          budget,
+          note,
+          zone: (await loadGeneralSettings(ctx.db)).timezone,
+        }),
         jobId: id,
         state,
       };

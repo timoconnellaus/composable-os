@@ -23,8 +23,8 @@ It requires no other pack.
 
 ## Concepts
 
-- **Form** (`forms.form`): questions in the platform's question schema, with a title, an address
-  (its slug), thank-you words, who may answer (anyone, signed-in customers, a personal link, or
+- **Form** (`forms.form`): questions in the platform's question schema, with a title, a web
+  address (its slug, which staff see as `/f/<slug>`), thank-you words, who may answer (anyone, signed-in customers, a personal link, or
   staff only), whether it is anonymous, and when it is open. Published as versions: people answer
   the version last published.
 - **Kind**: enquiry, sign-up, survey, feedback or staff. A staff form (an incident report) is
@@ -32,7 +32,10 @@ It requires no other pack.
 - **Submission** (`forms.submission`): one set of answers to one version of a form, made only by
   the host's door. It points at the form and the version answered, the Person and how sure the
   host is of them (signed in, personal link, entered by staff, or an unconfirmed address), and
-  keeps the answers and the first rating.
+  keeps the answers and the first rating. Its page shows each question it was asked, in the form's
+  order and in the words of the version answered, with the answer in words (a choice by its words,
+  a date as a day, Yes or No, "Not answered" for one left blank): the host reads them against that
+  version (`intake.answers`), so a later edit to the form does not change what was asked.
 - **Inbox**: the submission's states, new, in hand, done and spam.
 - **Asked to hear from us**: a submission whose "keep me updated" line was ticked. The host marks
   it; the words are the version's.

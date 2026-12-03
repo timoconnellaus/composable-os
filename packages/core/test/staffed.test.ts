@@ -1101,8 +1101,8 @@ describe("installing over records that already clash", () => {
     expect(planned.issues).toEqual([
       expect.objectContaining({ code: "staffed_conflict", path: "objects.klass.staffed" }),
     ]);
-    expect(planned.issues[0]?.message).toContain("One (2026-06-15 06:00 UTC)");
-    expect(planned.issues[0]?.message).toContain("Two (2026-06-15 06:30 UTC)");
+    expect(planned.issues[0]?.message).toContain("One (Mon 15 Jun, 6:00 am)");
+    expect(planned.issues[0]?.message).toContain("Two (Mon 15 Jun, 6:30 am)");
     // Once both have ended: installed; the later one claims no time, and the plan says so.
     const later = "2026-07-01T00:00:00.000Z";
     const installed = await reconcile(roster(id), later);
@@ -1110,7 +1110,7 @@ describe("installing over records that already clash", () => {
       expect.arrayContaining([
         expect.objectContaining({
           kind: "skip_claims",
-          detail: expect.stringContaining("Two (2026-06-15 06:30 UTC)"),
+          detail: expect.stringContaining("Two (Mon 15 Jun, 6:30 am)"),
         }),
       ]),
     );

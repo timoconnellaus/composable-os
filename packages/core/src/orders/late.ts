@@ -60,6 +60,9 @@ export interface LatePayment {
   receivedAt: string;
   orderState: OrderRow["state"];
   orderTotal: number;
+  /** Whose the order is, for its name (orders/names.ts). */
+  personId: string | null;
+  email: string | null;
 }
 
 /** Late payments staff have not decided on, oldest first (core_order_payment_late_idx). */
@@ -76,6 +79,8 @@ export async function paidLate(db: CrmDb["query"], limit = 200): Promise<LatePay
       "p.received_at",
       "o.state",
       "o.total",
+      "o.person_id",
+      "o.email",
     ])
     .where("p.outcome", "=", "late")
     .where("p.resolved", "is", null)
@@ -91,6 +96,8 @@ export async function paidLate(db: CrmDb["query"], limit = 200): Promise<LatePay
     receivedAt: r.received_at,
     orderState: r.state,
     orderTotal: r.total,
+    personId: r.person_id,
+    email: r.email,
   }));
 }
 

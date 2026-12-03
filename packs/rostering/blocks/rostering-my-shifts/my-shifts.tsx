@@ -20,8 +20,9 @@ import {
   shiftName,
   shiftTime,
 } from "@composable-os/pack-rostering/client";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { FieldError } from "../ui-field/field.tsx";
 import { MyHours, type MyHoursHooks } from "./my-hours.tsx";
 
@@ -58,7 +59,6 @@ export function MyShifts({
   const withdraw = rostering.useWithdraw();
   const [refusal, setRefusal] = useState<{ id: string; refusal: RosterRefusal } | null>(null);
   const [said, setSaid] = useState<string | null>(null);
-  const headingId = useId();
   if (me.isPending) return <p aria-busy="true">Loading your shifts…</p>;
   if (me.error || !me.data) return <FieldError>{rosterRefusal(me.error).message}</FieldError>;
   const zone = mine.data?.zone ?? me.data.zone;
@@ -83,13 +83,11 @@ export function MyShifts({
     byDate.set(date, [...(byDate.get(date) ?? []), s]);
   }
   return (
-    <section className="grid gap-4" aria-labelledby={headingId}>
-      <h2 id={headingId} className="text-lg font-medium">
-        My shifts
-      </h2>
+    // The page holding the screen names it ("My shifts"): no heading says its name again here.
+    <section className="grid gap-4" aria-label="My shifts">
       {calendar}
       <p className="text-sm text-muted-foreground">
-        Times are in {zone}. Offers close {me.data.cutoffMinutes} minutes before a shift starts.
+        Offers close {me.data.cutoffMinutes} minutes before a shift starts.
       </p>
       {said ? (
         <p role="status" className="text-sm">
@@ -103,7 +101,13 @@ export function MyShifts({
           You have more shifts than one screen shows: the first ones are shown.
         </p>
       ) : null}
-      {mine.data && !shifts.length ? <p>You have no shifts in the next {days} days.</p> : null}
+      {mine.data && !shifts.length ? (
+        <EmptyState
+          title={`You have no shifts in the next ${days} days`}
+          noFirstStep="someone-else-adds"
+          description="Shifts whoever rosters gives you show here, day by day."
+        />
+      ) : null}
       <ol className="grid gap-3" aria-label="Days">
         {[...byDate.entries()].map(([date, list]) => (
           <li key={date} className="grid gap-2">

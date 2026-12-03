@@ -65,7 +65,6 @@ export function RosterScreen({
       {me.error || week.error ? (
         <Text accessibilityRole="alert">{rosterRefusal(me.error ?? week.error).message}</Text>
       ) : null}
-      {week.data ? <Text>Times are in {zone}.</Text> : null}
       {week.data?.truncated ? (
         <Text>This week has more shifts than one screen shows: the first ones are shown.</Text>
       ) : null}

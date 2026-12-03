@@ -3,6 +3,7 @@
 // fixed header and single scroll region (PageLayout), and the assistant docked on the right when
 // open (a sheet on phones). It sits outside the page, so it stays put across page changes. Plus
 // the app-wide command palette, shortcut sheet and create dialogs.
+import { setDisplayZone } from "@composable-os/client";
 import { Button } from "@composable-os/ui/components/button";
 import { Kbd } from "@composable-os/ui/components/kbd";
 import {
@@ -90,6 +91,7 @@ export const Route = createFileRoute("/_app")({
     const {
       principal,
       user,
+      zone,
       packRole,
       navPermissions,
       signOutUrl,
@@ -122,6 +124,7 @@ export const Route = createFileRoute("/_app")({
     return {
       principal,
       user,
+      zone,
       packRole,
       navPermissions,
       signOutUrl,
@@ -135,7 +138,11 @@ export const Route = createFileRoute("/_app")({
 });
 
 function AppLayout() {
-  const { packRole } = Route.useRouteContext();
+  const { packRole, zone } = Route.useRouteContext();
+  // Every time below is the business's (U34.9): said before any page draws one, and again when
+  // the setting changes (the session is read on each navigation). In the browser only: a Worker
+  // keeps nothing of a business between requests, and `setDisplayZone` does nothing there.
+  setDisplayZone(zone);
   if (packRole) return <FixedRoleLayout />;
   return <FullLayout />;
 }
@@ -355,6 +362,7 @@ function AppOverlays() {
       <CreatePersonDialog
         open={state.creating === "person"}
         onOpenChange={(open) => state.setCreating(open ? "person" : null)}
+        {...(state.createOptions.name ? { name: state.createOptions.name } : {})}
       />
       <CreateOrganisationDialog
         open={state.creating === "organisation"}

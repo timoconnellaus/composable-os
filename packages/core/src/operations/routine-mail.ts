@@ -18,6 +18,10 @@ import { z } from "zod";
 import { ValidationError } from "../errors.ts";
 import { evaluateGate } from "../gate.ts";
 import { defineOperation } from "../operation.ts";
+import { orderNames } from "../orders/names.ts";
+import { jsonList } from "../records/common.ts";
+import { loadRecordTitles } from "../records/links.ts";
+
 import {
   loadRoutineMailSettings,
   ROUTINE_MAIL_SETTING,
@@ -248,6 +252,13 @@ const logEntry = z.object({
   message: z.string(),
   object: z.string(),
   recordId: z.string(),
+  recordTitle: z
+    .string()
+    .nullable()
+    .describe(
+      "The record's name as staff know it (a person's name, an order's buyer and what was " +
+        "bought); show it, never recordId. Null when it has none",
+    ),
   channel: z.enum(ROUTINE_CHANNELS),
   recipient: z.string().describe("The address an email went to; always empty for a text or push"),
   recipientRule: z
@@ -325,6 +336,26 @@ export const routineMailLog = defineOperation({
     if (input.status) query = query.where("status", "=", input.status);
     if (input.channel) query = query.where("channel", "=", input.channel);
     const rows = await query.execute();
+    // What each message is about, by name (U14): titles in one read per object, orders by buyer.
+    const titles = await loadRecordTitles(
+      ctx.db,
+      rows.map((r) => ({ object: r.record_object, id: r.record_id })),
+    );
+    const orderIds = [
+      ...new Set(rows.filter((r) => r.record_object === "order").map((r) => r.record_id)),
+    ];
+    if (orderIds.length) {
+      const orders = await ctx.db
+        .selectFrom("core_order")
+        .select(["id", "person_id", "email"])
+        .where("id", "in", jsonList(orderIds))
+        .execute();
+      const names = await orderNames(
+        ctx.db,
+        orders.map((o) => ({ id: o.id, personId: o.person_id, email: o.email })),
+      );
+      for (const [id, name] of names) titles.set(`order:${id}`, name.title);
+    }
     return {
       items: rows.map((r) => {
         let by: { actor: string; userId: string | null; approved: boolean } | null = null;
@@ -338,6 +369,7 @@ export const routineMailLog = defineOperation({
           message: r.message,
           object: r.record_object,
           recordId: r.record_id,
+          recordTitle: titles.get(`${r.record_object}:${r.record_id}`)?.trim() || null,
           channel: r.channel,
           // A text's number or a push's device is never shown, even while it waits (ADR 0670).
           recipient: r.channel === "email" ? r.recipient : "",

@@ -32,6 +32,7 @@ import { type KeyboardEvent, type ReactNode, useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
 import { Card, CardContent, CardHeader, CardTitle } from "../ui-card/card.tsx";
 import { Checkbox } from "../ui-checkbox/checkbox.tsx";
+import { DatePicker } from "../ui-date-time-picker/date-time-picker.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
 import { Input } from "../ui-input/input.tsx";
 import {
@@ -1402,11 +1403,11 @@ function Assign({
                     size="xs"
                     variant="secondary"
                     onClick={() => {
-                      setPerson({ id: p.id, name: p.name ?? p.email ?? p.id });
+                      setPerson({ id: p.id, name: p.name ?? p.email ?? "A person" });
                       setClassType("");
                     }}
                   >
-                    {p.name ?? p.email ?? p.id}
+                    {p.name ?? p.email ?? "A person"}
                   </Button>
                 </li>
               ))}
@@ -1430,7 +1431,7 @@ function Assign({
               <SelectContent>
                 {(classTypes.data?.items ?? []).map((c) => (
                   <SelectItem key={c.id} value={c.id}>
-                    {String(c.values.name ?? c.id)}
+                    {String(c.values.name ?? "A class type")}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -1439,12 +1440,7 @@ function Assign({
         ) : null}
         <Field className="gap-1">
           <FieldLabel htmlFor="assign-start">Starts</FieldLabel>
-          <Input
-            id="assign-start"
-            type="date"
-            value={startDate}
-            onChange={(e) => setStartDate(e.target.value)}
-          />
+          <DatePicker id="assign-start" value={startDate} onValueChange={setStartDate} required />
         </Field>
         <Button
           disabled={assign.isPending || !startDate || (!person && !classType)}
@@ -1500,7 +1496,7 @@ export function ProgramList({
         {(list.data?.items ?? []).map((p) => (
           <li key={p.id} className="flex items-center gap-2">
             <Button variant="link" onClick={() => onOpen(p.id)}>
-              {String(p.values.title ?? p.id)}
+              {String(p.values.title ?? "A program")}
             </Button>
             <span className="text-xs text-muted-foreground">
               {p.values.publishedVersion ? `version ${p.values.publishedVersion}` : "not published"}

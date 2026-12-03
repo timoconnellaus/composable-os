@@ -18,7 +18,7 @@ import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
-import { ErrorState } from "#/components/empty-state";
+import { EmptyState, ErrorState } from "#/components/empty-state";
 import { PageLayout } from "#/components/layout/page-layout";
 import { KIND_LABELS } from "#/components/settings/agreement-labels";
 import { formatDateTime } from "#/lib/format";
@@ -95,7 +95,12 @@ function AgreementsPage() {
               ))}
             </ul>
           ) : (
-            <p className="text-muted-foreground text-sm">No documents yet.</p>
+            <EmptyState
+              title={showRetired ? "No documents yet" : "No documents in use"}
+              noFirstStep="made-elsewhere"
+              description="The terms, waivers and forms people agree to. Start your first one under New document above."
+              className="border-0 p-4 md:p-4"
+            />
           )}
         </CardContent>
       </Card>

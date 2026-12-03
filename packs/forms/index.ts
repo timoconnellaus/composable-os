@@ -64,9 +64,10 @@ export default defineExtension({
         title: { type: "text", label: "Title", required: true },
         slug: {
           type: "slug",
-          label: "Address",
+          label: "Web address",
+          path: "/f/",
           description:
-            "How a link or a QR code names the form. Made from the title. Changed after " +
+            "Where a link or a QR code opens the form. Made from the title. Changed after " +
             "publishing, the old address still finds the form.",
           // Printed QR codes and shared links name it: a person's to change (an AI may ask).
           personApproves: true,

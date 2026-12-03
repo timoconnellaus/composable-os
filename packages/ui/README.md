@@ -17,7 +17,9 @@ What a screen is built from, and the hand-written element each replaces:
 | Part | In place of |
 | --- | --- |
 | `select` (`none="…"` for no choice) | `<select>` |
-| `input`, `textarea` | `<input>`, `<input type="date">`, `<textarea>` |
+| `input`, `textarea` | `<input>`, `<textarea>` |
+| `date-time-picker` (ours: `DatePicker`, `TimePicker`, `DateTimePicker`, `DateRangePicker`, `DateTimeRangePicker` with "All day") | `<input type="date">`, `type="time"`, `type="datetime-local"`: the browser's dd/mm/yyyy and --:-- boxes |
+| `popover` | a floating panel placed by hand |
 | `checkbox`, `radio-group`, `switch` | `<input type="checkbox">`, `<input type="radio">` |
 | `button` (`variant="link"`, `ghost`, `size="icon"`) | `<button>` |
 | `table` (`scroll={false}`, ours, in a scroller of its own) | `<table>` |
@@ -27,7 +29,7 @@ What a screen is built from, and the hand-written element each replaces:
 | `picker` (ours: several from a list of any length; a search beyond seven, U5) | a wall of toggling buttons |
 | `item` (`ItemButton`, ours, for a row that is pressed; `asChild` for a link) | a bordered `<li>` or a `<button>` row |
 | `empty` (`Empty`, `EmptyHeader`, `EmptyMedia`, `EmptyTitle`, `EmptyDescription`, `EmptyContent`) | a hand-built empty panel |
-| `empty-state` (ours, on `empty`: `title`, `description`, `icon`, `action`) | a "No … yet" line |
+| `empty-state` (ours, on `empty`: `title`, `description`, `icon`, and the first step: `action`, or `noFirstStep` naming why there is none — `nothing-matched`, `customers-fill-it`, `made-elsewhere`, `someone-else-adds`, `all-done` — with a `description` saying what fills it; U7, U34.6, L6) | a "No … yet" line |
 | `button` `size="inline"` (ours) | a `<button>` styled as words in a sentence ("Try again") |
 | `badge`, `tabs`, `alert-dialog`, `skeleton`, `separator`, `card`, `label` | their hand-rolled versions |
 
@@ -41,6 +43,14 @@ hand-write in a screen an element one of these holds.
 Money, dates and clock times are written with the display helpers (`formatMinor`, `formatDay`,
 `formatClock` and the rest, `packages/sdk/src/display.ts`, from `@composable-os/client`), never a
 formatter of the screen's own: `pnpm lint` refuses one (`scripts/check-display.mjs`).
+
+Times are the business's (ADR 1083). A page says its zone once (`setDisplayZone`, which the staff
+app does from the session) and every helper reads it when a call names none, so a screen passes a
+zone only for a record that has its own. A day and a time are picked with `date-time-picker` and
+read in words ("Wed 2 Dec, 6:00 pm"); a moment comes back as an ISO instant, worked out in the
+page's zone. No screen names a zone, reads the device's clock (`getHours()`) or slices a day off
+`toISOString()`: the same check refuses each. A base-layer component may import
+`@composable-os/client` (a client app has it), and nothing else of ours.
 
 The hooks a block may use are `src/hooks` (`useForgetOnLeave`: forget what was typed or shown when
 the page is left), written to one block, `ui-hooks`, from `HOOKS` in `blocks/web-base.mjs`.

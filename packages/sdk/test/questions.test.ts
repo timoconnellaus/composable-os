@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 import {
   ANSWERS_SCHEMA,
+  answerLines,
   checkAnswers,
   checkDocumentSchema,
   checkQuestions,
@@ -399,5 +400,56 @@ describe("checking answers", () => {
     const result = checkAnswers(enquiry(), good());
     expect(result.ok).toBe(true);
     if (result.ok) expect(redactDocument(ANSWERS_SCHEMA, result.answers)).toBeNull();
+  });
+});
+
+describe("answerLines (an answer's page)", () => {
+  const stored = (input: Record<string, unknown>) => {
+    const result = checkAnswers(enquiry(), input);
+    if (!result.ok) throw new Error(JSON.stringify(result.issues));
+    return result.answers;
+  };
+
+  it("reads every question shown in the form's order, in its own words, with the answer in words", () => {
+    const lines = answerLines(enquiry(), stored(good()));
+    expect(lines).toEqual([
+      { kind: "heading", key: "intro", text: "Ask about a trial" },
+      { kind: "text", key: "name", question: "Your name", answer: "Sam" },
+      { kind: "email", key: "email", question: "Email", answer: "sam@example.com" },
+      { kind: "phone", key: "phone", question: "Phone", answer: "+61 400 000 000" },
+      { kind: "number", key: "age", question: "Age", answer: "30" },
+      { kind: "choice", key: "interest", question: "Interested in", answer: "Adults" },
+      { kind: "choice", key: "days", question: "Days", answer: "Mon, Sat" },
+      { kind: "date", key: "start", question: "When could you start?", answer: "1 Dec 2026" },
+      { kind: "rating", key: "keen", question: "How keen?", answer: "4 of 5" },
+      { kind: "yesNo", key: "before", question: "Trained before?", answer: "Yes" },
+      {
+        kind: "text",
+        key: "more",
+        question: "Anything else",
+        answer: "Two years of judo.\nSome boxing.",
+      },
+      { kind: "consent", key: "news", question: "Keep me updated by email", answer: "Ticked" },
+      { kind: "consent", key: "contact", question: "You may call me back", answer: "Ticked" },
+    ]);
+  });
+
+  it("says plainly what was left blank, and leaves out what was never shown", () => {
+    const lines = answerLines(
+      enquiry(),
+      stored({ name: "Sam", email: "sam@example.com", before: false, contact: true }),
+    );
+    const byKey = Object.fromEntries(
+      lines.flatMap((l) => (l.kind === "heading" ? [] : [[l.key, l.answer]])),
+    );
+    expect(byKey).toMatchObject({ phone: null, age: null, days: null, before: "No" });
+    expect(byKey.news).toBe("Not ticked");
+    // "Child's first name" shows only for Kids and "Anything else" only after a yes.
+    expect(Object.keys(byKey)).not.toContain("childName");
+    expect(Object.keys(byKey)).not.toContain("more");
+    // No answers at all: every question shown, none answered.
+    expect(answerLines(enquiry(), null).filter((l) => l.kind === "text")).toEqual([
+      { kind: "text", key: "name", question: "Your name", answer: null },
+    ]);
   });
 });

@@ -26,7 +26,7 @@ Questions the business asks, published as versions: an enquiry, a sign-up, a sur
 | Field | Type | Label | Required | Details | Description |
 | --- | --- | --- | --- | --- | --- |
 | `title` | `text` | Title | yes |   |   |
-| `slug` | `slug` | Address |   | a person's to change | How a link or a QR code names the form. Made from the title. Changed after publishing, the old address still finds the form. |
+| `slug` | `slug` | Web address |   | a person's to change | Where a link or a QR code opens the form. Made from the title. Changed after publishing, the old address still finds the form. |
 | `kind` | `select` | Kind |   | one of `enquiry`, `signup`, `survey`, `feedback`, `staff`; default `"enquiry"` | What the form is for. A staff form (an incident report) is answered by staff only: set who may answer to Staff. |
 | `questions` | `document` | Questions |   |   | What the form asks. No health questions, signatures or waivers: those are agreements. |
 | `thanks` | `longText` | Thank-you words |   |   | Shown once the answers are sent. |

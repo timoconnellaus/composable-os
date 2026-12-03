@@ -53,11 +53,13 @@ test("two staff work one conversation: take it, see who has it, file it, note it
   const existing = page.getByTestId("saved-reply").filter({ hasText: savedTitle });
   await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
   if ((await existing.count()) === 0) {
-    await page.getByRole("button", { name: "New saved reply" }).click();
+    await page.getByRole("button", { name: "New saved reply" }).first().click();
     const dialog = page.getByRole("dialog", { name: "New saved reply" });
     await dialog.getByLabel("Title").fill(savedTitle);
     await dialog.getByLabel("Words").fill("Hi ");
     await dialog.getByRole("button", { name: "Their first name" }).click();
+    // The dialog puts the cursor after the placeholder on the next frame: type once it has.
+    await expect(dialog.getByLabel("Words")).toBeFocused();
     await dialog.getByLabel("Words").press("End");
     await dialog.getByLabel("Words").pressSequentially(", of course: which class suits you?");
     await dialog.getByLabel("Shared with everyone on the inbox").check();

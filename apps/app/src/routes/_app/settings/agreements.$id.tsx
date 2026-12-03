@@ -7,6 +7,7 @@
 // drafting) is refused. Publish waits for unsaved edits, and a copy someone else saved is never
 // swapped in silently: the page says who changed it and offers to load it.
 
+import { todayIn } from "@composable-os/client";
 import type { CoreOutput } from "@composable-os/core";
 import { Alert, AlertDescription } from "@composable-os/ui/components/alert";
 import {
@@ -23,6 +24,7 @@ import { Badge } from "@composable-os/ui/components/badge";
 import { Button } from "@composable-os/ui/components/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@composable-os/ui/components/card";
 import { Checkbox } from "@composable-os/ui/components/checkbox";
+import { DateTimePicker } from "@composable-os/ui/components/date-time-picker";
 import { Field, FieldLabel } from "@composable-os/ui/components/field";
 import { Input } from "@composable-os/ui/components/input";
 import { RadioGroup, RadioGroupItem } from "@composable-os/ui/components/radio-group";
@@ -39,6 +41,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { PlusIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { EmptyState } from "#/components/empty-state";
 import { RichTextEditor } from "#/components/fields/rich-text-editor";
 import { PageLayout } from "#/components/layout/page-layout";
 import { AgreementBody } from "#/components/settings/agreement-body";
@@ -420,7 +423,7 @@ function Publish({
     const snapshot = reviewing;
     if (!snapshot) return;
     try {
-      const effectiveFrom = when ? new Date(when).toISOString() : undefined;
+      const effectiveFrom = when || undefined;
       const out = await publish.mutateAsync({
         documentId: doc.id,
         change,
@@ -490,13 +493,14 @@ function Publish({
               </RadioGroup>
             )}
             <Field className="grid gap-1">
-              <FieldLabel htmlFor="publish-when">Takes effect (empty: now)</FieldLabel>
-              <Input
+              <FieldLabel htmlFor="publish-when">Takes effect</FieldLabel>
+              <DateTimePicker
                 id="publish-when"
-                type="datetime-local"
                 className="max-w-64"
                 value={when}
-                onChange={(e) => setWhen(e.target.value)}
+                onValueChange={setWhen}
+                min={todayIn()}
+                placeholder="Now"
               />
             </Field>
             {blocked && (
@@ -517,8 +521,8 @@ function Publish({
             <AlertDialogDescription>
               This is exactly what will be published:{" "}
               {reviewing?.first ? CHANGE_LABELS.first : CHANGE_LABELS[change]},{" "}
-              {when ? `taking effect ${formatDateTime(new Date(when).toISOString())}` : "now"}. It
-              cannot be changed or withdrawn afterwards.
+              {when ? `taking effect ${formatDateTime(when)}` : "now"}. It cannot be changed or
+              withdrawn afterwards.
             </AlertDialogDescription>
           </AlertDialogHeader>
           {reviewing && shownRev !== null && reviewing.draftRev !== shownRev && (
@@ -639,7 +643,12 @@ function Points({ doc }: { doc: Doc }) {
           <p className="text-muted-foreground text-sm">Publish the document first.</p>
         )}
         {items.length === 0 && (
-          <p className="text-muted-foreground text-sm">No installed pack marks a place yet.</p>
+          <EmptyState
+            title="No places to ask for it yet"
+            noFirstStep="made-elsewhere"
+            description="Places that can ask for an agreement, like booking a class, show here once a feature that has them is installed."
+            className="border-0 p-4 md:p-4"
+          />
         )}
         {items.map((point) => (
           <FieldLabel key={point.point} className="flex items-center gap-2">

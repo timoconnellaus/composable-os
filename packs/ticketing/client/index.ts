@@ -11,11 +11,11 @@ import {
   type ClientHolding,
   currencyDigits,
   dateIn,
+  displayZone,
   formatDayTime,
   type PackClient,
   packHooks,
   sameWallClock,
-  viewerTimeZone,
 } from "@composable-os/client";
 import type { z } from "@composable-os/sdk";
 import type { checkIn, eventsOnSale, myTickets, orderStart, undoCheckIn } from "../tools.ts";
@@ -98,14 +98,15 @@ export {
  * When an event starts (or ends, with `at: "endsAt"`), as a buyer or holder reads it: the day and
  * time in the event's own zone (ADR 0460), never the device's, so a camp in Bangkok reads as
  * Bangkok's time on a phone in Sydney (`1 Mar 2027, 9:00 am`). When the event's zone is not the
- * viewer's, the zone is said (`… (Bangkok time)`). Display only.
+ * viewer's (the page's zone: the business's on a staff page, else the device's), the place is
+ * said (`… (Bangkok time)`). Display only.
  */
 export function eventTime(
   event: { startsAt: string | null; endsAt?: string | null; timeZone: string | null },
   options: { at?: "startsAt" | "endsAt"; viewer?: string; locale?: string } = {},
 ): string {
   const iso = options.at === "endsAt" ? (event.endsAt ?? null) : event.startsAt;
-  const viewer = options.viewer ?? viewerTimeZone();
+  const viewer = options.viewer ?? displayZone();
   const zone = event.timeZone ?? viewer;
   const text = formatDayTime(iso, { zone, locale: options.locale });
   if (!iso || !text) return "";

@@ -2,7 +2,7 @@
 // dialog and a record tab's "link one"), `RecordPicker` the same list in a popover behind a button
 // (the parent-organisation field). A person or an organisation is searched by name, email or
 // domain; any other object by its title field (`record.list`).
-import type { Filter } from "@composable-os/core/client";
+import { type Filter, getObject } from "@composable-os/core/client";
 import { Button } from "@composable-os/ui/components/button";
 import {
   Command,
@@ -27,7 +27,13 @@ export interface PickedRecord {
   subtitle: string | null;
 }
 
+/** A record with no title, named by its kind ("Membership"), never by its id (U14). */
+export function untitled(object: string): string {
+  return getObject(object)?.label ?? "Record";
+}
+
 /** Live records matching `query` (name, email or domain), at most `limit`. */
+
 export async function searchRecords(
   object: PickableObject,
   query: string,
@@ -42,7 +48,11 @@ export async function searchRecords(
       fields: titleField ? [titleField] : [],
       ...(q && titleField ? { filter: { field: titleField, op: "contains", value: q } } : {}),
     });
-    return page.items.map((r) => ({ id: r.id, title: r.title ?? r.id, subtitle: null }));
+    return page.items.map((r) => ({
+      id: r.id,
+      title: r.title ?? untitled(object),
+      subtitle: null,
+    }));
   }
   if (object === "person") {
     const filter: Filter | undefined = q
@@ -60,7 +70,7 @@ export async function searchRecords(
     });
     return page.items.map((p) => ({
       id: p.id,
-      title: p.displayName ?? p.id,
+      title: p.displayName ?? "A person",
       subtitle: [p.primaryEmail, p.organisationName].filter(Boolean).join(" · ") || null,
     }));
   }
@@ -79,7 +89,7 @@ export async function searchRecords(
   });
   return page.items.map((o) => ({
     id: o.id,
-    title: o.name ?? o.id,
+    title: o.name ?? "An organisation",
     subtitle: o.primaryDomain ?? null,
   }));
 }

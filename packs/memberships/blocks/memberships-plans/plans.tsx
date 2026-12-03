@@ -108,7 +108,15 @@ export function Plans({
   const asCustomer = signedIn || confirmed;
   if (isPending) return <p aria-busy="true">Loading the memberships…</p>;
   if (error || !data) return <FieldError>We could not load the memberships.</FieldError>;
-  if (!data.plans.length) return <EmptyState title="No memberships are on sale yet." />;
+  if (!data.plans.length) {
+    return (
+      <EmptyState
+        title="No memberships are on sale yet"
+        noFirstStep="someone-else-adds"
+        description="Memberships you can join show here once the gym puts one on sale."
+      />
+    );
+  }
 
   async function onSubscribe(
     planId: string,

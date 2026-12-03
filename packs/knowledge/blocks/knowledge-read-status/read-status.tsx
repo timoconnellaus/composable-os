@@ -170,7 +170,13 @@ export function ReadStatus({ knowledge, locale }: { knowledge: ReadStatusHooks; 
   if (all.error) return <Refused error={all.error} />;
   const procedures = all.data?.procedures ?? [];
   if (!procedures.length) {
-    return <EmptyState title="No published procedure asks anyone to confirm it yet." />;
+    return (
+      <EmptyState
+        title="No published procedure asks anyone to confirm it yet"
+        noFirstStep="made-elsewhere"
+        description="A procedure shows here, with who has confirmed it, once it is published for staff to read."
+      />
+    );
   }
   return (
     <div className="grid max-w-3xl gap-2">

@@ -19,9 +19,9 @@ import {
 } from "@composable-os/pack-dailychecks/client";
 import { useId, useState } from "react";
 import { Button } from "../ui-button/button.tsx";
+import { DatePicker } from "../ui-date-time-picker/date-time-picker.tsx";
 import { EmptyState } from "../ui-empty-state/empty-state.tsx";
 import { Field, FieldError, FieldLabel } from "../ui-field/field.tsx";
-import { Input } from "../ui-input/input.tsx";
 import {
   Table,
   TableBody,
@@ -52,19 +52,13 @@ export function ChecklistHistory({
   const [open, setOpen] = useState<HistoryDay | null>(null);
   const data = answer.data;
   return (
-    <section className="grid gap-3" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`} className="text-lg font-semibold">
-        Checklist history
-      </h2>
+    // The page holding the screen names it ("Checklist history"): the section is named for
+    // assistive tech, with no heading that says the page's name again.
+    <section className="grid gap-3" aria-label="Checklist history">
       <div className="flex flex-wrap items-end gap-2">
         <Field className="gap-1 text-sm">
           <FieldLabel htmlFor={`${id}-to`}>Up to</FieldLabel>
-          <Input
-            id={`${id}-to`}
-            type="date"
-            value={to}
-            onChange={(e) => e.target.value && setTo(e.target.value)}
-          />
+          <DatePicker id={`${id}-to`} value={to} onValueChange={setTo} required />
         </Field>
         <Button type="button" variant="outline" onClick={() => setTo(addDays(to, -span))}>
           Earlier
@@ -77,7 +71,12 @@ export function ChecklistHistory({
         </FieldError>
       ) : null}
       {data && !data.days.length ? (
-        <EmptyState data-empty="history" title="No checklist was due in these days." />
+        <EmptyState
+          data-empty="history"
+          title="No checklist was due in these days"
+          noFirstStep="nothing-matched"
+          description="Each day a checklist was due shows here. Look at earlier days."
+        />
       ) : null}
       {data?.days.length ? (
         <Table className="w-full text-sm">
