@@ -33,7 +33,7 @@ import { type SetupKind, setupEntryHash, setupKind } from "./setup.ts";
 import { checkSetup } from "./setup-check.ts";
 
 export interface ProductIssue {
-  /** Where in the product: `places.classes.holds[2]`, `menus.coach`, `packs.bookings`. */
+  /** Where in the product: `places.classes.holds[2]`, `menus.staffmember`, `packs.bookings`. */
   path: string;
   message: string;
 }
