@@ -1,0 +1,189 @@
+# The factory
+
+The factory is how Composable OS gets built by agents. The owner says what they want, and it comes
+out the end needing no rework. Each failure makes the factory better, not just the one PR it
+happened on. Reliability comes before throughput.
+
+It runs locally, in Orca, on the owner's Claude subscription. The design and the reasons for it are
+in `.kim/plans/2026-12-03-software-factory-for-composable-os.md`.
+
+## Using it
+
+1. **Say what you want** to the coordinator, in a sentence or two. Today the coordinator is a
+   Claude session in this repo; later, the Factory bot. It interviews you in kim until you agree
+   5 to 15 examples, then adds the item: a GitHub issue, a stage step, or a private brief.
+2. **Watch the floor** in kim (`factory floor` prints its link). It puts what waits for you first.
+3. **Answer gates in kim** when the floor says so: agree a mockup, watch a walkthrough, or deal
+   with a stuck item. Each answer becomes the item's next event.
+4. **Keep the heartbeat running:** `factory watch --merge` reconciles every two minutes and merges what is ready. It reads CI and
+   merges, collects your answers from kim, and launches the next session.
+
+Everything else happens on its own: each station's session starts when the item reaches it, in
+the item's Orca workspace. `factory merge <id>` merges once the verdict and green CI are for the
+same commit.
+
+## Two loops
+
+1. **Production:** request → intake → item contract → build → verify → merge.
+2. **Improvement:** every rework event → root cause → the strongest fix that works → replayed
+   against the failure.
+
+## Items
+
+An item is one PR. It is either:
+
+- a ready stage step (`pnpm stage:status --next`, whose spec the owner has already agreed), or
+- a GitHub issue labelled `factory`: a bug (also labelled `bug`) or a small change.
+- a private brief (`factory add brief <id>`), for work that shouldn't be described on GitHub
+  before it ships, such as a security fix. The brief stays in the factory's home and goes into
+  each session's prompt.
+
+Nothing becomes an item until the owner has agreed its examples. Every item gets its own Orca
+workspace, and each role runs as a session tab in it, taking turns.
+
+**Order** (`factory next`): bugs first, then factory fixes picked in a retro, then items the
+owner marks urgent, then stages in the owner's ranking (`factory rank 91 29 …`), then step
+number. The factory runs one item at a time (`parallel` in the state file), and the owner raises
+that number when ready.
+
+## Stations
+
+`scripts/factory/machine.mjs` is the state machine. A script owns the state, not a model.
+
+| Station | Who | Ends with |
+|---|---|---|
+| intake | the Factory bot (Opus), with the owner | 5 to 15 examples the owner agrees, plus a mockup for screens; then an issue or a stage |
+| contract | Opus (`roles/contract.md`) | `contract-ok`, or `contract-drift`, which holds the item for the owner |
+| mockup | screens without a mockup agreed at intake: the designer (Fable; `roles/designer.md`) writes a brief from the job, draws 2 or 3 real options, has an Opus critic score them against `design/rubric.md`, and revises | `mockup-ready`, which holds the item for the owner: `mockup-approve`, or `mockup-change` (design rework) |
+| build | the builder (Opus, or Fable for screens; `roles/builder.md`) | `built --pr N --sha S` |
+| verify | the scenario runner (a script) plus the verifier (the other model; `roles/verifier.md`) | `verify-pass --sha S` (needs a passing scenario run at S) or `verify-fail` |
+| design | Fable (`roles/design.md`), screens only | `design-pass` or `design-fail` |
+| walkthrough | the owner watches the recorded walkthrough | `walkthrough-approve`, or `walkthrough-comment` (counts as rework) |
+| ci | GitHub Actions; `factory reconcile` reads the result | `ci-passed` on the verified commit, or `ci-failed` |
+| ci-fix | Sonnet (`roles/ci-fixer.md`) | `fixed --sha S`, which goes back to verify |
+| merge | `factory merge` | merged through the merge queue |
+
+**Limits:** two bounces from the verifier or the design check, and three CI fixes. Past either, the
+item waits for the owner.
+
+**Verdicts are tied to a commit.** CI passing on a commit the verifier didn't see, or any new commit
+on the PR after the verdict, sends the item back to verify. The one exception is the commit that
+adds the verified scenarios as regression tests: the factory makes it itself, and it may change
+only those files.
+
+## Guards
+
+- **Hidden scenarios.** Scenarios live in the factory's home (`~/.composable-os-factory/scenarios/`),
+  outside every checkout, until merge. The guard hook (`scripts/factory/guard.mjs`, installed
+  with `factory install` and written into each item workspace's `.claude/settings.local.json` by
+  `factory start`) refuses every session in an
+  item's workspace any reference to that home, except the contract session, which writes the
+  scenarios. The scenario runner is a script, so no LLM verifier needs to see them.
+- **Roles send only their own events.** A builder can't mark its own work verified
+  (`factory event` checks the caller's workspace).
+- **Only a factory item changes the screen checks** (`apps/app/e2e/factory-checks.ts`,
+  `machinery-text.ts`, `factory-known.json`), so a builder can't make a finding pass by listing
+  it as known.
+- **The CI fixer can't edit tests.** If a test is wrong, the item goes back to the owner.
+- **A red `main` stops the line** (`factory line stop`).
+
+## Design
+
+Screens should be well designed, not just free of broken rules. That work happens before the
+build, in the mockup station:
+
+- **The brief** starts from the job: who uses the screen, in what moment, and the one thing it must
+  make easy.
+- **Options:** two or three that really differ, with real content.
+- **A critic on another model** scores them against the rubric (`design/rubric.md`) and the owner's
+  exemplars (`design/exemplars.md`).
+
+After the build:
+
+- the walkthrough runs deterministic screen checks on every scene: machinery text, accessibility,
+  layout and console errors. Problems already on `main` are listed as known, and each is a
+  factory item to fix.
+- the design check scores the screenshots against the mockup and the rubric
+
+Every choice the owner makes on a mockup or a walkthrough is logged with its reason
+(`design/decisions.md`). A reason that comes up twice becomes a rubric line, or a check if it can
+be one. The owner's gates on mockups and walkthroughs come off one screen kind at a time, once the
+checks have caught everything the owner raised on 10 screen items of that kind in a row.
+
+## Rework and the improvement loop
+
+**Rework** is any corrective change to a merged item within 30 days:
+
+- a PR or issue whose body has `Reworks: #N`, naming the PR it repairs
+- a revert
+- a change the owner asks for in review or in a walkthrough
+
+A bug item must name its source once it has been traced. Record rework with
+`factory rework <item> --by <#> --cause <class>`.
+
+For each rework event, find the root cause and fix it at the strongest level that works:
+
+1. a deterministic check (a lint script, a test, the guard, a CI job)
+2. a template or a skill
+3. prose in a role prompt, as a last resort
+
+Replay the fix against the commit that failed, to show it would have caught it. Record it with
+`factory action <class> --fix "<what changed>"`. The owner approves each fix.
+
+**Retros** happen after each feature. They draw on the state file, the measures, PR comments and
+the sessions' transcripts (`roles/retro.md`).
+
+## Measures
+
+`factory measures`, over the last 20 merged items:
+
+- **Escape rate (the headline):** the share of merged items with any rework within 30 days.
+- **Repeat-cause rate:** the share of rework whose cause a retro had already acted on. This is the
+  direct measure of "more reliable over time".
+- **First-pass yield:** the share of items merged with no bounce, no CI fix, no change asked by the
+  owner and no drift stop.
+- **`main` health:** the share of recent `main` CI runs that are green.
+
+## Models
+
+| Job | Model |
+|---|---|
+| State, ordering, scenarios, merging, measures | none: scripts |
+| Intake, item contract, retro root cause | Opus |
+| Building: plumbing, operations, importers, migrations | Opus |
+| Building: screens, components | Fable |
+| Verifier | the other model from the builder (Fable ↔ Opus), always a fresh session |
+| Design check of the walkthrough | Fable |
+| CI fixes | Sonnet |
+| Summarising transcripts, searching | Haiku |
+
+The factory proposes changes to this table from the measures. The owner approves each one.
+
+## Commands
+
+`pnpm factory install` puts the factory outside every checkout: its scripts in
+`~/.local/share/composable-os-factory/bin/` and a `factory` command on the PATH that reads its rules from this
+checkout. Sessions use that command, so an item's workspace needs nothing from its branch, and a
+builder can't change the rules it runs under. Run it again after changing `scripts/factory/`.
+`factory` with no arguments lists the commands. The commands used most:
+
+```sh
+factory queue            # what could become an item
+factory add 91.2         # a ready stage step becomes an item (or: add issue 702 --kind bug)
+factory next             # what to start
+factory start s91-2      # its Orca workspace and contract session
+factory status           # the floor
+factory floor --init     # the floor in kim, redrawn on every change (once)
+factory reconcile        # catch up with GitHub (run on every wake)
+factory merge s91-2      # only when the verdict and green CI are for the latest commit
+factory measures
+```
+
+The state file is `~/.local/share/composable-os-factory/state.json`, next to the walkthroughs (`$FACTORY_SHARED` moves them). The hidden scenarios, private briefs and scenario runs are in `~/.composable-os-factory/` (`$FACTORY_HOME`), closed to every session but the contract.
+
+## Where the owner sees it
+
+Orca runs the sessions; Keep it moving (kim) is where the owner sees the floor and answers every
+gate: requests, mockups, walkthroughs, stuck items and retros. The engine (this script) stays the
+single source of truth. It pushes the floor to kim, and the owner's answers come back as
+`factory event`s. Hidden scenarios never go to kim.

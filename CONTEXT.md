@@ -612,8 +612,11 @@ _Avoid_: template, preset (stage 79's menu)
 
 **Scenario**
 A test in `products/<id>/scenarios/` that walks one day of a kind of business through operations
-across its packs, in workerd (stage 91). Not a **journey** (stage 53's automatic messages), and
-not an e2e test (which drives screens).
+across its packs, as the people who do it, in workerd (stage 91 step 7). It starts from the
+product harness (`productHost`, `@composable-os/products/testing`): a host with the product's
+packs and setup, and an admin, a member of staff, a holder of each pack role and customers. Every
+product has one, unless it is on `SCENARIOS_PENDING`. Not a **journey** (stage 53's automatic
+messages), and not an e2e test (which drives screens).
 
 **Quarantine**
 What happens to an extension after 3 consecutive failed runs: it is disabled (status

@@ -11,6 +11,13 @@ import { defineConfig, devices } from "@playwright/test";
 const PORT = Number(process.env.E2E_PORT ?? 5179);
 const baseURL = `http://localhost:${PORT}`;
 const storageState = "e2e/.auth/user.json";
+// The factory's recorded walkthrough (docs/factory/README.md): a video of every test, slowed so a
+// person can follow it, at desktop and phone widths alike.
+const walkthrough = process.env.FACTORY_VIDEO === "1";
+// Recorded at the screen's own size, so its words are readable; the factory shrinks the file
+// before it is uploaded (scripts/factory/scenarios.mjs).
+const video = (width: number, height: number) =>
+  walkthrough ? { video: { mode: "on" as const, size: { width, height } } } : {};
 
 export default defineConfig({
   testDir: "./e2e",
@@ -28,24 +35,34 @@ export default defineConfig({
   // The first page load on a cold `vite dev` can take a while (dependency optimisation).
   expect: { timeout: 15_000 },
   timeout: 90_000,
-  use: { baseURL, trace: "retain-on-failure" },
+  use: {
+    baseURL,
+    trace: "retain-on-failure",
+    ...(walkthrough ? { video: "on" as const, launchOptions: { slowMo: 250 } } : {}),
+  },
   projects: [
     { name: "smoke", testMatch: "smoke.spec.ts", use: { ...devices["Desktop Chrome"] } },
     {
       name: "desktop",
       testIgnore: ["smoke.spec.ts", "live/**"],
-      use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 900 }, storageState },
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1280, height: 900 },
+        storageState,
+        ...video(1280, 900),
+      },
     },
     {
       name: "phone",
       testIgnore: ["smoke.spec.ts", "live/**"],
-      grep: /@phone/,
+      grep: walkthrough ? undefined : /@phone/,
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 390, height: 844 },
         isMobile: true,
         hasTouch: true,
         storageState,
+        ...video(390, 844),
       },
     },
   ],
