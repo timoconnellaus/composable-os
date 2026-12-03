@@ -230,6 +230,35 @@ factory measures
 
 The state file is `~/.local/share/composable-os-factory/state.json`, next to the walkthroughs, the gates' files and the last snapshot sent to kim (`kim/`; `$FACTORY_SHARED` moves them). The hidden scenarios, private briefs and scenario runs are in `~/.composable-os-factory/` (`$FACTORY_HOME`), closed to every session but the contract.
 
+## Sessions in kim
+
+The owner can open any factory session in kim, watch it live, approve what it asks to do and
+reply when it stops, while Orca still runs it as a chat. Orca starts each chat as
+`claude --input-format stream-json …`. `factory install` writes a stand-in `claude`
+(`scripts/factory/session.mjs`) to `~/.local/share/composable-os-factory/shim`; with that folder
+first on the PATH Orca reads (`export PATH="$HOME/.local/share/composable-os-factory/shim:$PATH"`
+last in `~/.zshrc`, then restart Orca), every `claude` Orca starts goes through it.
+
+- **Anything that isn't a factory chat** (a terminal, `claude -p`, a chat outside an item's
+  workspace) is handed straight to the real `claude`, the next one on the PATH, by the shell
+  script, without starting Node.
+- **A factory chat** runs through `kim factory relay` (kim's `docs/factory.md`). It passes the
+  stream through untouched both ways and connects the session to kim:
+  - **Always, as small events:** the session started or resumed, an approval needed (and who
+    settled it), a turn stopped, the session ended.
+  - **At every stop:** a snapshot of the conversation, to kim's file storage, not its Durable
+    Object.
+  - **Only while the owner has the session open:** the live stream.
+  - **From kim:** the owner's approvals, denials and replies go into Claude's input.
+- **Secrets stay out.** The contract's and the verifier's sessions read the hidden scenarios, and
+  a private item's brief is in all of its sessions' prompts. Those sessions send events with no
+  content (a tool's name and description, not its input), and no snapshot or live stream.
+- **A restart is the same session** (Orca resumes it with the same id): kim marks it resumed, and
+  an approval still pending from before is expired. A relaunched station is a new session under
+  the same item.
+- **kim never holds a session up.** If kim is slow or down, the stream between Orca and Claude
+  goes on. If the relay can't start, the stand-in runs the real `claude`.
+
 ## Where the owner sees it
 
 Orca runs the sessions; Keep it moving (kim) is where the owner sees the floor and answers its
