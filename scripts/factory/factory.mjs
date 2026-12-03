@@ -417,7 +417,7 @@ function guardWorkspace(worktree, { role: r, id } = {}) {
     failIfUnavailable: true,
     allowUnsandboxedCommands: false,
     autoAllowBashIfSandboxed: true,
-    excludedCommands: ["factory *"],
+    excludedCommands: ["factory *", "gh *"],
     filesystem: {
       denyRead: [homeRel],
       ...(own ? { allowRead: [own], allowWrite: [own] } : {}),
