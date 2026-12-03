@@ -16,6 +16,7 @@ import {
   type SetupEntry,
   setupEntryHash,
   setupKind,
+  setupPacks,
   setupReferences,
   setupRefusal,
 } from "../src/index.ts";
@@ -23,12 +24,17 @@ import { carriedCatalog, carriedOperations } from "./carried.ts";
 import { fixtureProduct, fixtureReleased, fixtureSetup } from "./fixtures/fixture-product.ts";
 
 let catalog: Catalog;
+// Loading every pack and core's registry takes seconds; more on a busy CI runner.
 beforeAll(async () => {
   // The fixture's demo is not this file's subject (products.test.ts holds the demo's check): it is
   // taken as having one that names no set-up record.
   const carried = await carriedCatalog();
-  catalog = { ...carried, demos: { ...carried.demos, [fixtureProduct.id]: [] } };
-});
+  catalog = {
+    ...carried,
+    demos: { ...carried.demos, [fixtureProduct.id]: [] },
+    scenarios: { ...carried.scenarios, [fixtureProduct.id]: ["fixture.test.ts"] },
+  };
+}, 60_000);
 
 /** The fixture with `setup` in place of its own. */
 const withSetup = (setup: readonly SetupEntry[]): Product => ({
@@ -354,7 +360,7 @@ describe("setup in released.json (stage 91 step 1)", () => {
 
   it("holds each product's packs and setup hashes", () => {
     for (const id of Object.keys(released)) {
-      expect(Object.keys(released[id] ?? {}).sort()).toEqual(["packs", "setup"]);
+      expect(Object.keys(released[id] ?? {}).sort()).toEqual(["features", "packs", "setup"]);
     }
     expect(history(fixtureProduct, record())).toEqual([]);
   });
@@ -446,5 +452,26 @@ describe("productSetupHash (the host's install record, step 2)", () => {
     );
     // A product with no setup still names itself: a client moved to it runs it.
     expect(productSetupHash({ id: "crm" })).not.toBe(productSetupHash({ id: "gym" }));
+  });
+});
+
+describe("the packs a setup entry needs (setupPacks)", () => {
+  it("names its object's, settings', tool's and seeds' packs, and none for core", () => {
+    expect(
+      setupPacks({
+        key: "a",
+        record: {
+          object: "jobs.stage",
+          values: { name: "Booked", pipeline: { $seed: "leads.source.board" } },
+        },
+      }),
+    ).toEqual(["jobs", "leads"]);
+    expect(setupPacks({ key: "b", settings: { pack: "jobs", values: {} } })).toEqual(["jobs"]);
+    expect(setupPacks({ key: "c", settings: { pack: "core", values: {} } })).toEqual([]);
+    expect(setupPacks({ key: "d", call: { op: "x.jobs.setReminder", input: {} } })).toEqual([
+      "jobs",
+    ]);
+    expect(setupPacks({ key: "e", call: { op: "fieldOptions.add", input: {} } })).toEqual([]);
+    expect(new Set(gym.setup?.flatMap(setupPacks))).toEqual(new Set(["knowledge", "content"]));
   });
 });

@@ -5,7 +5,13 @@ import type { ExtensionManifest } from "@composable-os/sdk";
 import { EXTENSION_ID_RE } from "@composable-os/sdk";
 import { z } from "zod";
 import { NotFoundError, ValidationError } from "../errors.ts";
-import { checkExtension, installExtension, requireHost } from "../extensions/install.ts";
+import { partsList, shippedFeatures } from "../extensions/host.ts";
+import {
+  checkExtension,
+  installExtension,
+  reconcileWaiting,
+  requireHost,
+} from "../extensions/install.ts";
 import { authoringIntent, intentRequestInput } from "../extensions/intent.ts";
 import { HIDDEN_RETENTION_DAYS, planDropHidden } from "../extensions/reconciler.ts";
 import { loadSchemaState } from "../extensions/schema.ts";
@@ -67,6 +73,19 @@ export const extensionSummarySchema = z.object({
   permissions: permissionsSchema,
   objects: z.array(z.string()),
   tools: z.array(z.string()),
+  /**
+   * Its declared parts (stage 78 step 5, ADR 1130) and whether each is on: on beside the packs
+   * it needs, and, if switchable, when the product turns it on.
+   */
+  parts: z.array(
+    z.object({
+      name: z.string(),
+      label: z.string(),
+      needs: z.array(z.string()),
+      switchable: z.boolean(),
+      on: z.boolean(),
+    }),
+  ),
   installedAt: z.string(),
   updatedAt: z.string(),
 });
@@ -84,6 +103,9 @@ interface ExtensionRow {
   failure_count: number;
   installed_at: string;
   updated_at: string;
+  declared: string | null;
+  features: string;
+  parts_on: string;
 }
 
 function summary(row: ExtensionRow): ExtensionSummary {
@@ -102,9 +124,27 @@ function summary(row: ExtensionRow): ExtensionSummary {
     permissions: manifest.permissions,
     objects: Object.keys(manifest.objects ?? {}).map((name) => `${row.id}.${name}`),
     tools: Object.keys(manifest.tools ?? {}).map((name) => `x.${row.id}.${name}`),
+    parts: partsOf(row),
     installedAt: row.installed_at,
     updatedAt: row.updated_at,
   };
+}
+
+/** An installed extension's declared parts and which are on (stage 78 step 5). */
+function partsOf(row: ExtensionRow): ExtensionSummary["parts"] {
+  try {
+    const declared = JSON.parse(row.declared ?? row.manifest) as ExtensionManifest;
+    const on = JSON.parse(row.parts_on ?? "[]") as string[];
+    return Object.entries(declared.parts ?? {}).map(([name, part]) => ({
+      name,
+      label: part.label,
+      needs: [...(part.needs ?? [])],
+      switchable: part.switchable === true,
+      on: on.includes(name),
+    }));
+  } catch {
+    return [];
+  }
 }
 
 async function loadRow(ctx: HandlerContext, id: string): Promise<ExtensionRow> {
@@ -394,20 +434,22 @@ export const extensionInstall = defineOperation({
       if (!shipped) throw new NotFoundError("shipped extension", input.id);
       // A pack the client's product dropped is updated where installed, never installed anew
       // (stage 81 step 4): an admin cannot widen the product by installing it.
-      if (shipped.retired) {
-        const installed = await ctx.db
-          .selectFrom("core_extensions")
-          .select("id")
-          .where("id", "=", input.id)
-          .executeTakeFirst();
-        if (!installed) throw new NotFoundError("shipped extension", input.id);
-      }
+      const installed = await ctx.db
+        .selectFrom("core_extensions")
+        .select(["id", "features"])
+        .where("id", "=", input.id)
+        .executeTakeFirst();
+      if (shipped.retired && !installed) throw new NotFoundError("shipped extension", input.id);
       const { commit } = await host.commitShipped(input.id);
+      // The switchable parts the client turns on (stage 78 step 5, stage 91 Part E), with the
+      // retired ones it has on kept.
+      const features = shippedFeatures(shipped, partsList(installed?.features));
       return installExtension(ctx, {
         id: input.id,
         commit,
         source: "shipped",
         confirmedJoins: input.joins,
+        ...(features ? { features } : {}),
       });
     }
     const { commit } = await host.commit({
@@ -464,7 +506,7 @@ function statusOperation(name: "extension.disable" | "extension.enable") {
     risk: "extension",
     actors: ["human"],
     async handler(input, ctx) {
-      await loadRow(ctx, input.id);
+      const row = await loadRow(ctx, input.id);
       ctx.write(
         ctx.db
           .updateTable("core_extensions")
@@ -476,6 +518,22 @@ function statusOperation(name: "extension.disable" | "extension.enable") {
           })
           .where("id", "=", input.id),
       );
+      // The parts of other extensions that need it go off, or on again (stage 78 step 5): hidden
+      // with their data kept, then shown with it.
+      if ((row.status === "active") === disable) {
+        const active = new Set(
+          (
+            await ctx.db
+              .selectFrom("core_extensions")
+              .select("id")
+              .where("status", "=", "active")
+              .execute()
+          ).map((r) => r.id),
+        );
+        if (disable) active.delete(input.id);
+        else active.add(input.id);
+        await reconcileWaiting(ctx, { pack: input.id, active });
+      }
       return ctx.afterCommit(async () => summary(await loadRow(ctx, input.id)));
     },
   });
@@ -502,14 +560,42 @@ export const extensionDropHidden = defineOperation({
   actors: ["human", "mcp", "assistant"],
   alwaysReview: ["mcp", "assistant"],
   async handler(input, ctx) {
+    const row = await ctx.db
+      .selectFrom("core_extensions")
+      .select("declared")
+      .where("id", "=", input.id)
+      .executeTakeFirst();
     const plan = await planDropHidden(ctx.db, input.id, {
       now: ctx.now,
       ...(input.only ? { only: input.only } : {}),
+      keep: partFields(input.id, row?.declared ?? null),
     });
     if (plan.changes.length) ctx.write(...plan.statements);
     return { changes: plan.changes, ddl: plan.changes.length ? plan.ddl : [] };
   },
 });
+
+/**
+ * The fields a declared part adds (stage 78 step 5), as `<object>.<field>`: hidden while the part
+ * is off and kept for when it is on again, so never dropped as a removed field's are.
+ */
+function partFields(id: string, declared: string | null): Set<string> {
+  const keep = new Set<string>();
+  if (!declared) return keep;
+  try {
+    const manifest = JSON.parse(declared) as ExtensionManifest;
+    for (const part of Object.values(manifest.parts ?? {})) {
+      for (const [target, fields] of Object.entries(part.fields ?? {})) {
+        const own = !target.includes(".") && Object.hasOwn(manifest.objects ?? {}, target);
+        const object = own ? `${id}.${target}` : target;
+        for (const field of Object.keys(fields)) keep.add(`${object}.${field}`);
+      }
+    }
+  } catch {
+    // A declaration that does not parse protects nothing more than a plain extension's.
+  }
+  return keep;
+}
 
 export const extensionOperations = [
   extensionList,

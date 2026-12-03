@@ -612,8 +612,11 @@ _Avoid_: template, preset (stage 79's menu)
 
 **Scenario**
 A test in `products/<id>/scenarios/` that walks one day of a kind of business through operations
-across its packs, in workerd (stage 91). Not a **journey** (stage 53's automatic messages), and
-not an e2e test (which drives screens).
+across its packs, as the people who do it, in workerd (stage 91 step 7). It starts from the
+product harness (`productHost`, `@composable-os/products/testing`): a host with the product's
+packs and setup, and an admin, a member of staff, a holder of each pack role and customers. Every
+product has one, unless it is on `SCENARIOS_PENDING`. Not a **journey** (stage 53's automatic
+messages), and not an e2e test (which drives screens).
 
 **Quarantine**
 What happens to an extension after 3 consecutive failed runs: it is disabled (status
@@ -1304,7 +1307,8 @@ A deploy-time setting held in the registry for one client by its env name (`CLIE
 at `cos client add`, and on a running client only the few `cos client setting` changes, each
 checked (additions only ever wider). The client's **name** (`COS_CLIENT_NAME`, which was
 `COS_PRODUCT_LABEL`) is one: the name its screens and mail give the product. Its packs are not one:
-the client's environment derives `COS_PACKS` from `COS_PRODUCT` and `COS_ADDITIONS`.
+the client's environment derives `COS_PACKS` from `COS_PRODUCT` and `COS_ADDITIONS`. An addition
+is a pack, or a switchable part of one of its packs as `<pack>:<part>` (stage 91 step 4).
 
 **Client's environment** (stage 66; ADR 0613)
 What an entry of a host that serves many clients hands everything below it: an object shaped
@@ -1436,12 +1440,18 @@ part that needs it. The release's `roles.json` carries each pack's tier. Courses
 one dated exception until stage 78 step 6.
 _Avoid_: vertical pack, core pack (core is the host), parent pack
 
-**Declared part** (stage 78 step 5, ADR 1130, decided, not built)
-A named group in a pack's manifest (`parts`) of fields, permissions, tools, views, screens,
-dashboards or automations that exist only sometimes: when every pack it **needs** is installed
-(Courses' training-session lesson beside Programs), or, if **switchable**, when the product turns
-it on (`Product.features`, stage 91). Off, it is hidden and its data kept. Never a whole object.
-Widens an automation's `onlyWith` (ADR 0812).
+**Declared part** (stage 78 step 5, ADR 1130)
+A named group in a pack's manifest (`parts`) of fields, permissions, roles' additions, tools,
+views, record tabs, screens, sections, dashboards, automations or document variants that exist
+only sometimes: when every pack it **needs** is installed and on (Courses' training-session lesson
+beside Programs), or, if **switchable**, when the product turns it on (`Product.features`, stage
+91 step 4) or the client adds it (`<pack>:<part>` in `COS_ADDITIONS`; never off); the host passes
+the client's parts to the install, and a part the product retires (`retiredFeatures`) stays on
+where it was on. The host stores the manifest with the parts that are on
+merged in, so everything else sees only those; installing, disabling or enabling a needed pack
+re-checks and reconciles the packs waiting for it. Off, a part is hidden and its data kept (its
+fields are never dropped). Never a whole object. Widens an automation's `onlyWith` (ADR 0812),
+which stays.
 _Avoid_: optional pack, plugin, feature flag (for a part a pack declares)
 
 **Staff member** (Bookings' object, stage 78 step 3, decided, not built)

@@ -23,7 +23,11 @@ calls operations through `ctx.ops`.
 A pack is a shipped extension in `packs/<id>/`: the extension (`index.ts`), its headless client
 hooks (`client/`) and its blocks (`blocks/`), released with the platform and turned on per
 product ([ADR 0420](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0420-packs-as-packages-as-built.md)). A pack composes behaviours and
-does not hook writes; a new behaviour is platform work. Every pack has its own pages under
+does not hook writes; a new behaviour is platform work. What a pack has only beside another pack,
+or only when the product switches it on, is a **declared part** (`parts`, each with `needs` or
+`switchable`): the host merges the parts that are on into the live manifest, turns a part on or off
+when a pack it needs is installed, disabled or enabled, and keeps an off part's data
+([ADR 1130](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/1130-neutral-identifiers-declared-parts-and-the-stock-pack.md)). Every pack has its own pages under
 [Packs](/packs/), generated from its manifest, and an overview written beside it in
 `packs/<id>/docs/overview.md`.
 

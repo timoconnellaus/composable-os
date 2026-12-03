@@ -294,8 +294,9 @@ export class ClientRunner implements RunnerRpc {
       : null;
     const failed = setup?.results.filter((r) => r.outcome === "failed") ?? [];
     if (failed.length) console.error(`product setup ${setup?.product} failed`, failed);
-    // A failed entry writes no record of the install, so the next request runs setup again.
-    if (!failed.length) await recordInstall(db, this.#env, results);
+    // A failed setup entry is recorded with a time to try again, backing off, never every
+    // request (shipped-stamp.ts); an entry needing a pack the client lacks is skipped, not failed.
+    await recordInstall(db, this.#env, results, { setupFailed: failed.length > 0 });
     return results;
   }
 

@@ -96,8 +96,9 @@ the steps are in [docs/deploying.md](../deploying.md), "A host of many clients")
   running host serves the change within 10 seconds. A client's product changes only by `cos
   client product set <id> <product>`, which prints the client's packs, menu and name before and
   after, and refuses when any would change (`--dry-run` first).
-  `COS_ADDITIONS` only widens, with packs the release carries and those they require; the host installs
-  a new pack at the client's next request. The approval floor, the identity provider and open
+  `COS_ADDITIONS` only widens, with packs the release carries and those they require, and parts of
+  the client's packs as `<pack>:<part>` (a switchable part its product does not turn on; stage 91);
+  the host installs a new pack, or turns a new part on, at the client's next request. The approval floor, the identity provider and open
   sign-up are not changed this way.
 - **A client's own name.** `--name <name>` at `add` (`--label` for one more release), or the
   `COS_CLIENT_NAME` setting: the client's screens, sign-in page and mail name it so, never

@@ -111,3 +111,19 @@ nowhere to put "Matters".
     and the content category News: the set-up records every gym starts with, in a gym's words.
     The rooms, class types, coaches, plans, pass types, duties, course themes and the rest stay
     the demo's: they are one business's, with its prices and names.
+- **2026-12-03, stage 91 step 4 (features, a product's parts).** Built as Part E says, with these
+  choices the spec left open:
+  - A part the product drops goes in `retiredFeatures` (by pack, as `features`); a part may not be
+    both. The install turns a retired part on only where the client has it on now
+    (`shippedFeatures`, packages/core/src/extensions/host.ts), in the boot's install and in an
+    admin's `extension.install` alike, so no business is given it anew.
+  - A client's parts are derived where its packs are, from its product and `COS_ADDITIONS`
+    (`clientParts`, packages/db/src/registry.ts), and cos-runner's shipped list gives them to every
+    pack of a client with a product (`withParts`); a client with no product gets none set, so the
+    install keeps what each pack had. They are part of the install record's list hash.
+  - An addition `<pack>:<part>` is refused by `cos client` for a pack the client does not have, a
+    part the product turns on already, and a name the release's `roles.json` does not list as a
+    switchable part of that pack; taking it out is refused as taking out a pack is.
+  - No pack the release carries declares a switchable part yet (stage 78 step 5 built the
+    mechanism; its later steps declare the first), so the gym and the CRM turn none on, and the
+    tests use fixture parts.

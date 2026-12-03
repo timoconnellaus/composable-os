@@ -100,7 +100,7 @@ export async function readPackScreens(root: string): Promise<PackScreens> {
     const sdkEntry = join(out, "sdk-entry.ts");
     writeFileSync(
       sdkEntry,
-      `export { screenGateFingerprint, toManifest } from ${JSON.stringify(SDK_ENTRY)};\n`,
+      `export { screenGateFingerprint, toManifest, withAllParts } from ${JSON.stringify(SDK_ENTRY)};\n`,
     );
     await build({
       entryPoints: [
@@ -117,17 +117,30 @@ export async function readPackScreens(root: string): Promise<PackScreens> {
     });
     const sdk = (await import(pathToFileURL(join(out, "cos-sdk.mjs")).href)) as {
       toManifest: (extension: unknown) => unknown;
+      withAllParts: (manifest: unknown) => unknown;
       screenGateFingerprint: (manifest: unknown) => string | null;
     };
     const screens: DeclaredScreen[] = [];
     const fingerprints: Record<string, string> = {};
     for (const id of ids) {
       const module = (await import(pathToFileURL(join(out, `${id}.mjs`)).href)) as {
-        default?: { id?: string; screens?: ScreensOf };
+        default?: {
+          id?: string;
+          screens?: ScreensOf;
+          parts?: Record<string, { screens?: ScreensOf }>;
+        };
       };
       const extension = module.default;
       if (!extension) throw new Error(`packs/${id}/index.ts has no default export`);
-      for (const [key, screen] of Object.entries(extension.screens ?? {})) {
+      // A declared part's screens are built in too (stage 78 step 5): `screens.mine` lists one
+      // only while its part is on.
+      const declared = [
+        ...Object.entries(extension.screens ?? {}),
+        ...Object.values(extension.parts ?? {}).flatMap((part) =>
+          Object.entries(part.screens ?? {}),
+        ),
+      ];
+      for (const [key, screen] of declared) {
         screens.push({
           pack: id,
           key,
@@ -135,7 +148,7 @@ export async function readPackScreens(root: string): Promise<PackScreens> {
           export: String(screen.export ?? ""),
         });
       }
-      const fingerprint = sdk.screenGateFingerprint(sdk.toManifest(extension));
+      const fingerprint = sdk.screenGateFingerprint(sdk.withAllParts(sdk.toManifest(extension)));
       if (fingerprint) fingerprints[id] = fingerprint;
     }
     screens.sort((a, b) => `${a.pack}/${a.key}`.localeCompare(`${b.pack}/${b.key}`));

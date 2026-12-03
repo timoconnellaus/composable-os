@@ -8,7 +8,6 @@ import {
   type AutomationEvent,
   type AutomationJournalEntry,
   type AutomationRunRequest,
-  type AutomationSpec,
   type AutomationStep,
   type AutomationStepApi,
   type AutomationTestStep,
@@ -29,6 +28,7 @@ import type {
   StorageModule,
 } from "./contract.ts";
 import { toManifest } from "./manifest.ts";
+import { automationOf, toolOf } from "./parts.ts";
 import type { RoutineMailModule, RoutineSendResult } from "./routine-mail.ts";
 
 type HostFn = (...args: unknown[]) => Promise<unknown>;
@@ -207,7 +207,7 @@ export async function runExtension(
   const pending: Promise<unknown>[] = [];
   try {
     if (request.kind === "manifest") return { ok: true, value: plain(toManifest(extension)) };
-    const tool = extension.tools?.[request.tool];
+    const tool = toolOf(extension, request.tool);
     if (!tool) {
       return {
         ok: false,
@@ -308,7 +308,7 @@ export async function runAutomation(
   request: AutomationRunRequest,
   raw: RawHostModules,
 ): Promise<RunResponse> {
-  const spec = extension.automations?.[request.automation] as AutomationSpec | undefined;
+  const spec = automationOf(extension, request.automation);
   if (!spec) {
     return {
       ok: false,

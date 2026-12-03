@@ -197,7 +197,8 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
   client's product (`COS_PRODUCT`, stage 81 step 3; required at `cos client add --product`) is
   carried on its scope the same way and read by `currentProduct` (packages/core/src/product.ts):
   each client's menu follows its own product, and its environment derives `COS_PACKS` from the
-  product's packs and its `COS_ADDITIONS` (`clientPacks`, packages/db/src/registry.ts). A client
+  product's packs and its `COS_ADDITIONS` (`clientPacks`, packages/db/src/registry.ts); an
+  addition `<pack>:<part>` is a part, not a pack (`clientParts`, stage 91 step 4). A client
   added before stage 81 keeps its `COS_PACKS` and `COS_PRESET` rows until `cos client product
   set` moves it (step 5: before and after compared, `setClientProduct` writing all four rows in
   one registry batch); a
@@ -526,10 +527,21 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   back. A later run updates an untouched record or settings entry, leaves an edited or deleted
   one, keeps a dropped one, never re-runs a `call`, and gives a running business only `upgrade`
   entries. The install record's list hash includes `productSetupHash`, so a release that changes
-  setup, or a client moved to another product, runs it once; a failed entry writes no record and
-  is retried. `dryRunProductSetup` runs the setup over the builder's simulation (`simulatedCall`,
+  setup, or a client moved to another product, runs it once. An entry needing a pack the client
+  lacks (`setupPacks`) is skipped as `pack-missing` and runs once the pack is installed; a failed
+  entry is recorded with the install's `retry` time (from five minutes, doubling, to six hours),
+  so it is tried again then, never on every request. `dryRunProductSetup` runs the setup over the builder's simulation (`simulatedCall`,
   ADR 0022) with nothing written; an entry naming a pack record an earlier entry would make is
-  `deferred` to the real run, as the simulation's overlay holds core's records only. A release's client kit carries `products.json` (each product's packs
+  `deferred` to the real run, as the simulation's overlay holds core's records only. **Scenarios**
+  (stage 91 step 7, Part H) are tests in `products/<id>/scenarios/` walking a day of the business
+  through operations; they and each product's product test (`products/test/workerd/<id>.test.ts`,
+  `productTest`: setup new, twice, the demo on top of an edited setup, then the upgrade entries)
+  start from the harness `productHost` (`products/src/testing`, `@composable-os/products/testing`)
+  and run in workerd on cos-runner's test host, in a run of their own (`vitest.products.config.ts`,
+  `test:products`), whose setup file gives the harness its runtime (the
+  runner's host, install, setup runner and pipeline; `apps/runner/test/products/`), since core
+  depends on the products package. `checkProduct` fails a product with no scenario unless it is on
+  `SCENARIOS_PENDING` (empty; only shrinks). A release's client kit carries `products.json` (each product's packs
   and retired packs), and `cos fleet upgrade` refuses, before it pauses anyone, a release that
   lacks a client's product or one of its additions. The package's tests run it. A client runs a product by the client setting `COS_PRODUCT` (stage 81
   step 3; `currentProduct` in core reads it per request).
@@ -665,7 +677,9 @@ How stage 5 runs automations ([ADR 0130](adr/0130-automation-runtime.md), test m
   `core_extensions` by id, only when an automation names one) and `automation.list` shows it
   `waiting` with `waitingFor`. Once they are on, an object of theirs it names that does not
   exist makes it `broken` with `unknownObjects` (`unknownOnlyWithObjects`, against the schema
-  registry). Nothing is stored for either.
+  registry). Nothing is stored for either. A pack's **declared parts** (below, stage 78 step 5)
+  widen this to anything a pack declares; an automation in a part that is off is not in the
+  registry at all (marked removed, its on or off kept for when the part is on again).
 - **Replay.** Each advance replays the extension's `run` with the journal of finished steps in the
   extension's tool worker; one new `step.do` runs per advance, sleeps and waits are Workflow
   sleeps and waits. Steps act as actor `automation` under the extension principal, with cascade
@@ -1433,6 +1447,9 @@ packages/
 products/
   crm/                 the CRM: its definition (product.ts) and its apps
     apps/control/      hosted SaaS control plane and dispatch Worker (stage 10)  → "crm-control", "crm-dispatch"
+  gym/                 the gym: product.ts, setup.ts and scenarios/ (stage 91)
+  src/                 Product, the check, setup; testing/ the scenario harness (stage 91 Part H)
+  test/workerd/        each product's product test, run on cos-runner's test host
 skills/                agent skills for building on the platform (stage 21, ADR 0405) and in client repos (stage 24)
 templates/client/      the client repo `cos create` writes (stage 24): apps/web, apps/mobile, product.ts
 blocks/                the platform's blocks (stage 24, MIT): ui-* (web base layer), native-base, sign-in
@@ -3631,6 +3648,30 @@ until its session lesson is optional (stage 78 step 6), by an explicit, dated ex
 and the install check (`tierIssues`, against the installed packs and those beside it) refuse a
 general pack that requires a domain pack or names a domain pack's object outside a part that needs
 it; `roles.json` carries each pack's `tiers`.
+
+**Declared parts** (stage 78 step 5, [ADR 1130](adr/1130-neutral-identifiers-declared-parts-and-the-stock-pack.md)):
+a manifest's `parts` are named groups of fields (on its own objects or another pack's), permissions,
+grantable and restricted permissions, roles and additions to its roles, tools, views, record tabs
+and panels, dashboards, automations, screens, Today items, sections of My account and document
+variants, each on while every pack it `needs` is installed and on and, when `switchable`, while the
+product turns it on (`ShippedExtension.features`, which cos-runner's shipped list fills, stage
+91 step 4, from the client's product's `features[packId]` and its additions' `<pack>:<part>`:
+`clientParts` in packages/db/src/registry.ts, `withParts` in apps/runner; a part the product
+retired, `retiredFeatures`, stays on where the client has it on: `shippedFeatures` in
+packages/core/src/extensions/host.ts). A change to a client's parts changes its install record's
+list hash, so the pack is installed again at its next request. `validateManifest` (`packages/sdk/src/parts.ts`) checks the pack alone,
+then each part merged in, reporting what a part adds at `parts.<name>…`; a part whose packs are not
+here is checked for its shape and names only. The install stores the manifest **with the parts
+that are on merged in** as `core_extensions.manifest` (migration 1810), so tools, views, screens,
+permissions, the automation registry and the reconciler see only those, and keeps the declaration
+(`declared`), the product's `features` and `parts_on` beside it. Installing a pack, disabling or
+enabling one re-checks and reconciles, in the same batch, every installed extension with a part
+that needs it (`reconcileWaiting` in `extensions/install.ts`): a part that turns on and fails its
+check refuses the change that turned it on, naming the part; a part that turns off has its fields
+hidden with their data kept, never dropped by `extension.dropHidden`. A quarantined pack does not
+turn parts off (its tools are refused anyway). A release counts every part as on (`withAllParts`)
+for its contract files, its roles file (which lists each pack's parts with `needs` and
+`switchable`, for stage 91's product check) and the admin's screens.
 
 **Screens in the admin** (stage 47, [ADR 0660](adr/0660-pack-screens-in-the-admin.md)): a shipped
 pack declares its staff screens (`screens` in its manifest: label, web block and export, the
