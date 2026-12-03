@@ -50,6 +50,7 @@ export default defineExtension({
   id: "knowledge",
   version: "0.1.0",
   contractVersion: 1,
+  tier: "general",
   label: "Knowledge",
   description:
     "Staff procedures read in their published wording and confirmed as read and understood, " +

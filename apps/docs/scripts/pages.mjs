@@ -186,6 +186,16 @@ function dataModelPage(id, m, ctx) {
   const behaviourKeys = new Set(ctx.facts.behaviours.map((b) => b.key));
   const parts = [];
   const requires = list(m.requires);
+  // Its tier (ADR 0980, stage 78 step 4).
+  if (m.tier === "domain") {
+    parts.push(
+      "A domain pack: it serves one kind of business. It may require general packs; no general pack requires it.",
+    );
+  } else if (m.tier === "general") {
+    parts.push(
+      "A general pack: a business of another kind installs it unchanged. It requires no domain pack.",
+    );
+  }
   parts.push(
     requires.length
       ? `Requires ${requires.map((r) => `[${r}](/packs/${r}/)`).join(", ")}: the host refuses to install it while one is missing.`
@@ -1030,12 +1040,13 @@ export function buildPages(ctx) {
         content: page(
           { title: "Packs", order: 0, label: "All packs" },
           `A pack is a shipped extension with its headless client hooks and its blocks, released with the platform and turned on per product. Each one's pages are generated from its manifest (${code("packs/<id>/index.ts")}), with an overview written beside it.\n\n${table(
-            ["Pack", "What it is", "Requires"],
+            ["Pack", "What it is", "Tier", "Requires"],
             ctx.packIds.map((id) => {
               const m = ctx.facts.packs[id];
               return [
                 `[${ctx.packOverviews[id]?.title ?? m.label ?? id}](/packs/${id}/)`,
                 cell(firstSentence(m.description ?? "")),
+                m.tier ?? "",
                 list(m.requires)
                   .map((r) => `[${r}](/packs/${r}/)`)
                   .join(", "),

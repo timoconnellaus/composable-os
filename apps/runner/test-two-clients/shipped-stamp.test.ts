@@ -45,6 +45,16 @@ beforeAll(async () => {
   }
 });
 
+/** The client's product setup ledger: key and state. */
+async function ledger(client: string): Promise<{ product: string; key: string; state: string }[]> {
+  const found = await environmentFor(env as unknown as Env, client);
+  if (!found.served) throw new Error(`${client} is not served`);
+  const { results } = await found.env.DB.prepare(
+    "SELECT product, key, state FROM core_product_setup ORDER BY product, key",
+  ).all<{ product: string; key: string; state: string }>();
+  return results;
+}
+
 describe("each client's record of its shipped install", () => {
   it("installs a client's packs once, then answers from its own record", async () => {
     expect(await installShipped(a.id)).toEqual([{ id: "ticketing", outcome: "installed" }]);
@@ -56,5 +66,14 @@ describe("each client's record of its shipped install", () => {
     // The same packs, the same release: each record still names its own client, so one copied
     // into the other's database would not match.
     expect(ofA?.list).not.toBe(ofB?.list);
+  });
+
+  it("runs each client's product's setup in the same install (stage 91), in its own ledger", async () => {
+    // Each was new on its product (nothing installed before its first install); neither product
+    // has setup yet, so the first run settled it: a later release's new entry reaches it only as
+    // an upgrade. Each client's ledger is its own.
+    const [ofA, ofB] = [await ledger(a.id), await ledger(b.id)];
+    expect(ofA).toEqual([{ product: "gym", key: "$start", state: "running" }]);
+    expect(ofB).toEqual([{ product: "crm", key: "$start", state: "running" }]);
   });
 });

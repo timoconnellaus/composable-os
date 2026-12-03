@@ -217,6 +217,7 @@ export default defineExtension({
   id: "bookings",
   version: "0.1.0",
   contractVersion: 1,
+  tier: "general",
   label: "Bookings",
   description:
     "A timetable of classes made from weekly series, rooms and coaches, and the bookings members " +

@@ -6,6 +6,8 @@ sidebar:
 editUrl: false
 ---
 
+A domain pack: it serves one kind of business. It may require general packs; no general pack requires it.
+
 Requires [bookings](/packs/bookings/): the host refuses to install it while one is missing.
 
 ## Exercise (`programs.exercise`)

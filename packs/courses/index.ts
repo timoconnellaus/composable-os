@@ -53,6 +53,10 @@ export default defineExtension({
   id: "courses",
   version: "0.1.0",
   contractVersion: 1,
+  // General, with the one known breach of the tier rule: it requires Programs, a domain pack, for
+  // the session lesson. The dated exception is the SDK's (`TIER_EXCEPTIONS`, 2026-12-03); stage 78
+  // step 6 makes the session lesson a part that needs Programs and removes it.
+  tier: "general",
   label: "Courses",
   description:
     "Video courses sold one at a time or in bundles, watched lesson by lesson, with progress. " +

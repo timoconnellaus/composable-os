@@ -7,8 +7,10 @@ import {
   type AutomationQueueMessage,
   type AutomationTestInput,
   type AutomationTestReport,
+  beginProductSetup,
   CATALOGUE,
   type CodeResult,
+  currentProduct,
   type EvaluateResult,
   type ExtensionHost,
   type ExtensionVersion,
@@ -31,6 +33,7 @@ import {
   runDuplicateCron,
   runOutsideListsDue,
   runPayoutsDue,
+  runProductSetup,
   runPublishDue,
   runRecurringDue,
   runReindexDue,
@@ -279,12 +282,20 @@ export class ClientRunner implements RunnerRpc {
       extensionWorkspace(this.#env).holdsShipped(commits),
     );
     if (stamped) return stamped;
-    const results = await installShippedExtensions({
-      db,
-      host: extensionHost(this.#env),
-      floor: parseFloor(this.#env.APPROVAL_FLOOR),
-    });
-    await recordInstall(db, this.#env, results);
+    // The client's product's setup (stage 91, ADR 1161): whether it is a new business on its
+    // product is decided before its packs install; setup runs once they have.
+    const product = currentProduct();
+    if (product) await beginProductSetup(db, product.id);
+    const host = extensionHost(this.#env);
+    const floor = parseFloor(this.#env.APPROVAL_FLOOR);
+    const results = await installShippedExtensions({ db, host, floor });
+    const setup = product
+      ? await runProductSetup({ db, product, floor, extensionHost: host })
+      : null;
+    const failed = setup?.results.filter((r) => r.outcome === "failed") ?? [];
+    if (failed.length) console.error(`product setup ${setup?.product} failed`, failed);
+    // A failed entry writes no record of the install, so the next request runs setup again.
+    if (!failed.length) await recordInstall(db, this.#env, results);
     return results;
   }
 

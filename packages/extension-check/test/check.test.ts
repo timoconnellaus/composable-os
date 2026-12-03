@@ -96,6 +96,32 @@ describe("cos ext check on the shipped extensions", () => {
     });
   }
 
+  it("refuses a general pack that requires a domain pack, naming both (ADR 0980)", async () => {
+    const result = await checkExtensionDir(fixture("tiers/tgeneral"));
+    expect(result.issues.map((i) => `${i.path}: ${i.message}`)).toEqual([
+      "requires.0: tgeneral is a general pack and may not require tdomain, a domain pack (ADR 0980): name what it needs of tdomain in a part that needs it",
+    ]);
+    expect(result.issues[0]?.file).toBe("index.ts");
+  });
+
+  it("refuses a general pack that names a domain pack's object outside a part (ADR 0980)", async () => {
+    const result = await checkExtensionDir(fixture("tiers/tnames"));
+    expect(result.issues.map((i) => `${i.path}: ${i.message}`)).toEqual([
+      "objects.note.fields.drill.to: tnames is a general pack and names tdomain.drill, an object of the domain pack tdomain, outside a part that needs tdomain (ADR 0980)",
+    ]);
+  });
+
+  it("passes Courses, the one known breach, by its dated exception, and Programs, the domain pack", async () => {
+    for (const name of ["courses", "programs"]) {
+      const result = await checkExtensionDir(shipped(name));
+      expect(result.manifest?.tier, name).toBe(name === "programs" ? "domain" : "general");
+      expect(
+        result.issues.filter((i) => i.message.includes("general pack")),
+        name,
+      ).toEqual([]);
+    }
+  }, 180_000);
+
   it("installs the extension an automation runs only with first, and checks against it (ADR 0812)", async () => {
     const result = await checkExtensionDir(fixture("onlywith/owuser"));
     expect(result.issues.map((i) => i.path)).toEqual(["automations.afterVisit.trigger.object"]);

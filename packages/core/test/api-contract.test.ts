@@ -119,6 +119,16 @@ const computedRoles: PackRolesFile = {
       .map((manifest): [string, string[]] => [manifest.id, [...(manifest.requires ?? [])]])
       .sort(([a], [b]) => a.localeCompare(b)),
   ),
+  // Each pack's tier (ADR 0980, stage 78 step 4), for a product's check and a client repo's tools.
+  tiers: Object.fromEntries(
+    releasePackExtensions
+      .map((extension) => toManifest(extension))
+      .map((manifest): [string, "general" | "domain"] => {
+        if (!manifest.tier) throw new Error(`packs/${manifest.id} declares no tier`);
+        return [manifest.id, manifest.tier];
+      })
+      .sort(([a], [b]) => a.localeCompare(b)),
+  ),
   // The owner's client (stage 60, ADR 0872): the listed operations this release serves to staff.
   owner: { operations: ownerClientOperations(computed.staff) },
 };

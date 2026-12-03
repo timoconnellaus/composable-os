@@ -21,7 +21,12 @@
 // what a full run would do changes one of the two: a new release or a changed COS_PACKS or
 // COS_ORG_EXTENSIONS (the list), an admin's install, rollback, eject or uninstall (the table).
 // A run with a failure writes nothing, so the next isolate tries again, as before.
-import { type ShippedInstallResult, sha256Hex } from "@composable-os/core";
+import {
+  currentProduct,
+  productSetupHash,
+  type ShippedInstallResult,
+  sha256Hex,
+} from "@composable-os/core";
 import type { CrmDb } from "@composable-os/db";
 import { clientStampOf } from "@composable-os/db/client-environment";
 import { sql } from "kysely";
@@ -44,8 +49,19 @@ interface Stamp {
 // from, so a changed COS_PACKS on the same environment object is hashed again.
 const listHashes = new WeakMap<object, { settings: string; hash: Promise<string> }>();
 
-/** The hash of what this deployment installs as shipped, for this client. Once per isolate. */
-export function shippedListHash(env: ShippedListEnv): Promise<string> {
+/**
+ * The hash of what this deployment installs as shipped, for this client, with its product's setup
+ * (stage 91, ADR 1161): a release that changes the setup, or a client moved to another product,
+ * runs the install and its setup again.
+ */
+export async function shippedListHash(env: ShippedListEnv): Promise<string> {
+  const product = currentProduct();
+  const setup = product ? productSetupHash(product) : "";
+  return setup ? sha256Hex(`${await packsListHash(env)}:${setup}`) : packsListHash(env);
+}
+
+/** The hash of the packs and extensions this deployment installs for this client. Once per isolate. */
+function packsListHash(env: ShippedListEnv): Promise<string> {
   const key = clientKeyOf(env);
   const settings = JSON.stringify([
     env.COS_PACKS ?? "*",

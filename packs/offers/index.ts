@@ -44,6 +44,7 @@ export default defineExtension({
   id: "offers",
   version: "0.1.0",
   contractVersion: 1,
+  tier: "general",
   label: "Offers",
   description:
     "Discounts the host applies when it prices an order: promo codes for a campaign, batches of " +

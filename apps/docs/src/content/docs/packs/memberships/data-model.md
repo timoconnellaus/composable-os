@@ -6,6 +6,8 @@ sidebar:
 editUrl: false
 ---
 
+A general pack: a business of another kind installs it unchanged. It requires no domain pack.
+
 Requires [bookings](/packs/bookings/): the host refuses to install it while one is missing.
 
 ## Membership plan (`memberships.plan`)

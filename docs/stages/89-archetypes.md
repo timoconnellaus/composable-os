@@ -114,7 +114,8 @@ objects: {
   `person` is the holder). New objects use the archetype's names. No data moves for adopting.
 - **One version, snapshot-tested.** Packs, products and the host ship from one repository, so an
   archetype has no versions. Every pack object's expanded manifest is committed as a snapshot
-  (`packs/test/__snapshots__/expanded-objects.json`); changing an archetype changes the snapshot of
+  (`products/test/__snapshots__/expanded-objects.json`, not `packs/test/` as first written: every
+  folder under `packs/` is a pack to the release); changing an archetype changes the snapshot of
   every object that took it, and the PR shows each diff. A change that removes or renames a field
   an installed object has is refused as the same change in a pack would be (the reconciler's
   rule, unchanged).
@@ -284,8 +285,10 @@ Steps 2, 3 and 4 may run at once after step 1. Step 5 needs only the spec, and m
 Spec agreed (owner, 2026-12-03). Each build step changes its own line here (CONTRIBUTING.md, Working in
 parallel).
 
-- **Step 1** — not built — The mechanism: `adopt`, the
-  mark, field maps, the expanded-objects snapshot, the skill
+- **Step 1** — built — PR #675 — The mechanism: `adopt` (only adds; refuses a field, state,
+  move or behaviour setting named again, by name), `defineArchetype` with field maps, `own.order`,
+  the mark through to `schema.objects`, the expanded-objects snapshot
+  (`products/test/expanded-objects.test.ts`), the skill; no migration, no ADR
 
 - **Step 2** — not built — needs: step 1 — Staged, adopted by Deals and Jobs
 
