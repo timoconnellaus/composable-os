@@ -817,6 +817,8 @@ function guardWorkspace(worktree, { role: r, id } = {}) {
     allowUnsandboxedCommands: false,
     autoAllowBashIfSandboxed: true,
     excludedCommands: ["factory *", "gh *"],
+    // Tests need local servers: workerd, the dev server for e2e and the screen checks.
+    network: { allowLocalBinding: true },
     filesystem: {
       denyRead: [homeRel],
       ...(own ? { allowRead: [own], allowWrite: [own] } : {}),
