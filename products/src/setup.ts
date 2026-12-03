@@ -119,6 +119,33 @@ export function setupReferences(value: unknown): { refs: string[]; seeds: string
   return { refs, seeds };
 }
 
+/**
+ * The packs `entry` needs installed to run: its record's object's pack, its settings' pack (not
+ * `core`), its call's pack (`x.<pack>.<tool>`), and the pack of every `$seed` it names. Core's
+ * own operations and settings need none. The host skips an entry a client lacks one of
+ * (product-setup.ts, ADR 1161 as amended 2026-12-03) rather than failing it.
+ */
+export function setupPacks(entry: SetupEntry): string[] {
+  const packs = new Set<string>();
+  let value: unknown;
+  if ("record" in entry) {
+    packs.add(entry.record.object.split(".")[0] as string);
+    value = [entry.record.values, entry.record.find];
+  } else if ("settings" in entry) {
+    if (entry.settings.pack !== "core") packs.add(entry.settings.pack);
+    value = entry.settings.values;
+  } else {
+    const tool = /^x\.([a-z][a-z0-9]*)\./.exec(entry.call.op);
+    if (tool) packs.add(tool[1] as string);
+    value = entry.call.input;
+  }
+  for (const seed of setupReferences(value).seeds) {
+    const pack = SEED_REF_RE.exec(seed)?.[1];
+    if (pack) packs.add(pack);
+  }
+  return [...packs];
+}
+
 /** `value` as JSON with every object's keys sorted, so equal values have one text. */
 export function canonicalJson(value: unknown): string {
   if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
