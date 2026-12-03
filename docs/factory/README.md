@@ -94,7 +94,10 @@ proved on small fixes: `factory screens proved` lets them in.
 **Limits:** ten returns from the verifier and ten from the design check (each its own count), and
 three CI fixes. What can't be fixed stops sooner: a check marks a finding still there from its
 last return (`--repeat`), and one back unfixed twice in a row holds the item; a builder that
-can't fix a finding in the item says so (`blocked`). Past any of these, the item waits for the
+can't fix a finding in the item says so (`blocked`). Every return or block carries a
+`--summary`, one plain sentence that kim shows the owner, with the agents' Markdown detail folded
+under it; a block the factory caused (`--factory`) files a `factory-fix` issue and is shown as a
+factory problem. Past any of these, the item waits for the
 owner, who decides in kim (a decision gate): send it back to the builder (counted apart, so it doesn't use up a check's returns), pass
 the design check over its finding, try the station again, or drop it.
 

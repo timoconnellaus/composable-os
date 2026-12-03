@@ -342,6 +342,18 @@ export function troubles(item) {
   ].filter(Boolean);
 }
 
+// The events a session must explain to the owner in one plain sentence (`--summary`): the item
+// went back, or stopped. The detail stays for the agents.
+export const NEEDS_SUMMARY = ["verify-fail", "design-fail", "blocked"];
+
+// Facts about the event just logged (its summary for the owner; a factory problem and its issue),
+// added to the item's last history entry.
+export function noteLast(item, facts) {
+  const kept = Object.fromEntries(Object.entries(facts).filter(([, v]) => v != null && v !== ""));
+  if (!Object.keys(kept).length || !item.history?.length) return item;
+  return { ...item, history: [...item.history.slice(0, -1), { ...item.history.at(-1), ...kept }] };
+}
+
 // Each decision option's event in the machine.
 export const DECISION_EVENTS = {
   "send-back": "owner-send-back",

@@ -25,7 +25,7 @@
 //   kim [--init | push | events --file <batch.json>]   the factory in Keep it moving: its link;
 //                         --init makes it and its GitHub webhook (once); push sends the state now;
 //                         events applies a batch from `kim factory wait` (watch does this)
-//   status [--json]       the items on the line; --json is the whole state file
+//   status [<id>] [--json] the items on the line; with an id, its history; --json the state file
 //   install               copy the guard hook into the factory's home
 //   automations [--dry-run]  the Factory bot's standing GitHub automations (FACTORY_BOT names it)
 //   where <path>          the item and role for a path
@@ -60,7 +60,9 @@ import {
 import { gateFiles, ownerEvent, toSnapshot } from "./kim.mjs";
 import {
   apply,
+  NEEDS_SUMMARY,
   newItem,
+  noteLast,
   order,
   role,
   TransitionError,
@@ -360,6 +362,34 @@ function syncDecisions(s) {
     }
   }
   return changed;
+}
+
+// A factory-fix issue for a factory problem a session hit. The repository is public, so the issue
+// carries only the summary and where to read the rest (`factory status`), never the detail, which
+// may quote a hidden scenario or a private brief. Null when it couldn't be filed.
+function factoryIssue(item, summary) {
+  try {
+    const url = sh("gh", [
+      "issue",
+      "create",
+      "--label",
+      "factory-fix",
+      "--title",
+      `Factory: ${summary ?? `a session on ${item.id} was blocked`}`.slice(0, 200),
+      "--body",
+      [
+        `The ${item.station} session on factory item ${item.id} was blocked by the factory itself, not by the item.`,
+        "",
+        `> ${summary ?? "(no summary)"}`,
+        "",
+        `The full report is in the item's history: \`factory status ${item.id}\`.`,
+      ].join("\n"),
+    ]).trim();
+    return Number(url.split("/").at(-1)) || null;
+  } catch (err) {
+    console.error(`(couldn't file the factory-fix issue: ${err.message.split("\n")[0]})`);
+    return null;
+  }
 }
 
 // The owner's decision on a gate, from kim (`gate.decided`): the item's next event, the gate
@@ -1121,14 +1151,35 @@ const commands = {
           `no passing scenario run for ${f.sha}: factory scenarios ${id} first`,
         );
     }
+    // A flag given with no words is no words (a bare `--detail` reads as true).
+    const words = (v) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+    const summary = words(f.summary);
+    if (caller && NEEDS_SUMMARY.includes(type) && !summary)
+      throw new TransitionError(
+        `${type} needs --summary "<one plain sentence for the owner: what is wrong, no paths or ids>"`,
+      );
     const round = type === "mockup-ready" ? mockupRoundOf(item) : null;
     let next = apply(item, {
       type,
       sha: f.sha,
       pr: f.pr ? Number(f.pr) : undefined,
-      detail: f.detail,
+      detail: words(f.detail),
       repeat: f.repeat === true,
     });
+    next = noteLast(next, { summary: summary?.slice(0, 500) });
+    // A session blocked by the factory itself (its tools, sandbox or manifest), not by the item:
+    // a factory-fix issue, which goes first in the queue, and the owner told it is the factory's.
+    if (type === "blocked" && f.factory === true) {
+      const issue = factoryIssue(next, summary);
+      next = noteLast(next, { factory: true, issue });
+      next = {
+        ...next,
+        waiting: {
+          ...next.waiting,
+          reason: `factory problem: ${summary ?? "see the session"}${issue ? ` (#${issue})` : ""}`,
+        },
+      };
+    }
     if (type === "verify-pass") next = adoptScenarios(next);
     // The owner's gates open in kim; the push after this command shows them.
     if (next.waiting?.reason === "watch the walkthrough")
@@ -1463,6 +1514,18 @@ main: ${m.mainGreen} of the last finished CI runs green`);
   status(f) {
     const s = load();
     if (f.json) return console.log(JSON.stringify({ ...s, home: paths.state() }, null, 2));
+    // One item: its line, then its history, each event with its summary and detail.
+    if (f._[0]) {
+      const item = s.items[f._[0]];
+      if (!item) throw new Error(`no item ${f._[0]}`);
+      console.log(print(item));
+      for (const h of item.history ?? []) {
+        console.log(`\n${h.at}  ${h.event}${h.station ? ` (${h.station})` : ""}`);
+        if (h.summary) console.log(`  ${h.summary}`);
+        if (h.detail) console.log(h.detail.replace(/^/gm, "    "));
+      }
+      return;
+    }
     console.log(
       `line ${s.line} · ${s.parallel} at a time · ranking ${s.ranking.join(", ") || "none"}`,
     );

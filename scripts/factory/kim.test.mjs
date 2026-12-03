@@ -146,7 +146,13 @@ test("items: source, stage, PR, counts, tags, activity and history in kim's word
       actor: fail.actor,
       station: fail.station,
     },
-    { title: "Verify failed", outcome: "fail", tag: "Bounce 1", actor: "agent", station: "build" },
+    {
+      title: "Verify failed",
+      outcome: "fail",
+      tag: "Sent back 1",
+      actor: "agent",
+      station: "build",
+    },
   );
   const built = done.history.find((h) => h.type === "built");
   assert.equal(built.detail, "Commit abcdef123456");
@@ -271,4 +277,44 @@ test("the owner's ranking and line from kim become the state's", () => {
   assert.equal(stopped.lineSince, "2026-12-03T01:00:00.000Z");
   assert.equal(ownerEvent(stopped, { type: "line.running", payload: {} }).line, "running");
   assert.equal(ownerEvent(s, { type: "github.push", payload: {} }), s);
+});
+
+test("history: the owner's summary, each check's returns counted apart, a factory problem named", () => {
+  const s = state();
+  const at = (n) => `2026-12-03T0${n}:00:00.000Z`;
+  s.items["s91-1"] = {
+    ...s.items["s91-1"],
+    history: [
+      {
+        at: at(1),
+        event: "verify-fail",
+        station: "build",
+        summary: "A total is wrong.",
+        detail: "## Findings\n\n1. x",
+      },
+      { at: at(2), event: "design-fail", station: "build", detail: "raw date" },
+      { at: at(3), event: "verify-fail", station: "build", detail: "again" },
+      {
+        at: at(4),
+        event: "blocked",
+        detail: "sandbox",
+        summary: "The walkthrough wasn't recorded.",
+        factory: true,
+        issue: 706,
+      },
+    ],
+  };
+  const h = toSnapshot(s, { plan, repo: "o/r" }).items.find((i) => i.id === "s91-1").history;
+  assert.deepEqual(
+    h.map((e) => [e.title, e.tag, e.summary]),
+    [
+      ["Verify failed", "Sent back 1", "A total is wrong."],
+      ["Design check failed", "Sent back 1", null],
+      ["Verify failed", "Sent back 2", null],
+      ["Factory problem", null, "The walkthrough wasn't recorded."],
+    ],
+  );
+  assert.deepEqual(h[3].links, [
+    { label: "Issue #706", url: "https://github.com/o/r/issues/706", gate: null },
+  ]);
 });

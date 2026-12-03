@@ -23,9 +23,28 @@ model from the builder. Don't trust its PR description: check.
    - No test was weakened to pass.
 4. **Verdict:**
    - Pass: `factory event <id> verify-pass --sha <SHA>`
-   - Fail: `factory event <id> verify-fail --detail "<numbered findings, each with file:line and what the spec says>"`.
+   - Fail: `factory event <id> verify-fail --summary "<one plain sentence>" --detail "<Markdown, below>"`.
      If a finding from your last return (in the item's history, `factory status`) is still there
      unfixed, add `--repeat` and say which: a finding back unfixed twice in a row goes to the
      owner, since the builder can't fix it.
+
+**How the owner reads it.** kim shows the owner your `--summary` and folds your `--detail` away
+under "Full finding", for the builder.
+
+- **`--summary`:** one plain sentence saying what is wrong, as the owner would see it on the
+  screen or in the product ("The Delete person card shows a raw timestamp"). No paths, ids, commit
+  hashes, rule numbers or tool names. A fail or `blocked` without one is refused.
+- **`--detail`:** Markdown in these sections, each one left out when it is empty:
+  - `## Findings`: a numbered list. Each finding gives **Where** (scene and width, or
+    file:line), **What's wrong**, and **Change**.
+  - `## What passed`: a short list.
+  - `## Not checked`: what you couldn't look at, and why.
+- **Problems older than this PR** (they're on `main` too) are not findings. File them as one
+  issue (`gh issue create --label bug --title "<what>" --body "<the problems, Markdown>"`), and
+  put its number in the detail: "Older problems noticed: #N".
+- **A problem with the factory itself** (a tool, the sandbox, the manifest or a missing
+  recording, not the item) is `factory event <id> blocked --factory --summary "<what failed>"
+  --detail "<the error, and what's needed>"`. The factory files the fix issue and tells the
+  owner it is the factory's problem.
 
 **Don't fix anything yourself.** Report only what you can point to, and don't bounce on taste.

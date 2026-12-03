@@ -36,7 +36,27 @@ rubric. The deterministic checks have already run on every scene. You judge what
 7. **Verdict:**
    - Pass, only if every rubric line passes or is weak with a reason you'd defend to the owner:
      `factory event <id> design-pass`
-   - Otherwise: `factory event <id> design-fail --detail "<findings: scene, width, rule or rubric line, what to change>"`.
+   - Otherwise: `factory event <id> design-fail --summary "<one plain sentence>" --detail "<Markdown, below>"`.
      If a finding from your last return (in the item's history, `factory status`) is still there
      unfixed, add `--repeat` and say which: a finding back unfixed twice in a row goes to the
      owner, since the builder can't fix it.
+
+**How the owner reads it.** kim shows the owner your `--summary` and folds your `--detail` away
+under "Full finding", for the builder.
+
+- **`--summary`:** one plain sentence saying what is wrong, as the owner would see it on the
+  screen or in the product ("The Delete person card shows a raw timestamp"). No paths, ids, commit
+  hashes, rule numbers or tool names. A fail or `blocked` without one is refused.
+- **`--detail`:** Markdown in these sections, each one left out when it is empty:
+  - `## Findings`: a numbered list. Each finding gives **Where** (scene and width, or
+    file:line), **What's wrong**, and **Change**.
+  - `## What passed`: a short list.
+  - `## Not checked`: what you couldn't look at, and why.
+- **Problems older than this PR** (they're on `main` too) are not findings. File them as one
+  issue (`gh issue create --label bug --title "<what>" --body "<the problems, Markdown>"`), and
+  put its number in the detail: "Older problems noticed: #N".
+- **A problem with the factory itself** (a tool, the sandbox, the manifest or a missing
+  recording, not the item) is `factory event <id> blocked --factory --summary "<what failed>"
+  --detail "<the error, and what's needed>"`. The factory files the fix issue and tells the
+  owner it is the factory's problem.
+

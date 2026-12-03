@@ -10,8 +10,9 @@ and send `fixed`. Otherwise:
 1. **Find the failure:** `gh pr checks <N>`, then `gh run view <run> --log-failed`.
 2. **Decide what it is:**
    - **A real failure:** fix the code. The guard stops you editing tests, e2e specs or scenarios.
-     If a test is wrong, send `factory event <id> blocked --detail "<which test, and why>"`: the
-     item goes to the owner.
+     If a test is wrong, send `factory event <id> blocked --summary "<one plain sentence for the
+     owner>" --detail "<which test, and why>"`: the item goes to the owner. If the factory
+     itself stops you (a tool, the sandbox, not the item), add `--factory`.
    - **A flaky or unrelated failure** (it fails on `main` too, or passes on a re-run): say so, and
      re-run with `gh run rerun <run> --failed`. Don't change code for it. Name the test, so the
      retro can fix the flake.

@@ -5,7 +5,9 @@ import {
   DECISION_EVENTS,
   decisionOptions,
   LIMITS,
+  NEEDS_SUMMARY,
   newItem,
+  noteLast,
   order,
   role,
   TransitionError,
@@ -325,4 +327,14 @@ test("each check may send an item back ten times; the eleventh holds it", () => 
   assert.equal(i.waiting, null);
   i = run(i, { type: "verify-fail" });
   assert.equal(i.waiting.reason, "stuck: the verifier sent it back 11 times");
+});
+
+test("noteLast adds facts to the event just logged, leaving out empty ones", () => {
+  const i = run(toVerify(), { type: "verify-fail", detail: "1. x" });
+  const noted = noteLast(i, { summary: "A total is wrong.", factory: undefined, issue: null });
+  assert.equal(noted.history.at(-1).summary, "A total is wrong.");
+  assert.equal(noted.history.at(-1).detail, "1. x");
+  assert.equal("factory" in noted.history.at(-1), false);
+  assert.equal(noteLast(i, { summary: "" }), i);
+  assert.deepEqual(NEEDS_SUMMARY, ["verify-fail", "design-fail", "blocked"]);
 });
