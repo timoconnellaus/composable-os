@@ -169,6 +169,10 @@ function factoryIssues() {
         : i.labels.some((l) => l.name === "factory-fix")
           ? "factory"
           : "change",
+      // `screens`: the item changes a screen, so it gets the design check and a walkthrough.
+      // `mockup-agreed`: a small screen fix that needs no mockup round.
+      screens: i.labels.some((l) => l.name === "screens"),
+      mockupAgreed: i.labels.some((l) => l.name === "mockup-agreed"),
     }));
   } catch {
     return [];
@@ -463,6 +467,7 @@ function rolePrompt(item, r) {
         "",
       ]
     : [];
+  const last = item.history.at(-1);
   return [
     `You are the ${r} for factory item ${item.id}: ${item.title}. ${src}`,
     `Read ${join(ROOT, "docs/factory/README.md")} and your role below before anything else. When you`,
@@ -470,6 +475,7 @@ function rolePrompt(item, r) {
     `can't finish your station, don't just stop: run factory event ${item.id} blocked --detail "<why, and what you need>".`,
     `\`factory\` is a command on your PATH; this workspace's branch may not have the factory's files. Run it as a plain command (no cd, pipe, redirect or $(...)): only a plain call runs outside the sandbox. It takes your commit from HEAD, and \`--sha main\` for main.`,
     ...request,
+    ...(last?.detail ? ["", `Why you were called: ${last.event}: ${last.detail}`] : []),
     "",
     brief,
   ].join("\n");
@@ -693,6 +699,8 @@ const commands = {
               kind: x.kind,
               title: x.title,
               source: { issue: x.issue },
+              screens: x.screens,
+              mockupAgreed: x.mockupAgreed,
             }),
           );
     const all = order([...issues, ...steps], plan.ranking, plan.pulls);
@@ -728,14 +736,17 @@ const commands = {
       });
     } else if (what === "issue") {
       const issue = Number(n);
-      const title = JSON.parse(sh("gh", ["issue", "view", String(issue), "--json", "title"])).title;
+      const { title, labels } = JSON.parse(
+        sh("gh", ["issue", "view", String(issue), "--json", "title,labels"]),
+      );
+      const has = (name) => labels.some((l) => l.name === name);
       item = newItem({
         id: `i${issue}`,
-        kind: f.kind ?? "change",
+        kind: f.kind ?? (has("bug") ? "bug" : has("factory-fix") ? "factory" : "change"),
         title,
         source: { issue },
-        screens: !!f.screens,
-        mockupAgreed: !!f["mockup-agreed"],
+        screens: !!f.screens || has("screens"),
+        mockupAgreed: !!f["mockup-agreed"] || has("mockup-agreed"),
         builderModel: f.builder,
       });
     } else {
@@ -818,6 +829,8 @@ const commands = {
                 kind: x.kind,
                 title: x.title,
                 source: { issue: x.issue },
+                screens: x.screens,
+                mockupAgreed: x.mockupAgreed,
               }),
             );
       [item] = order([...issues, ...candidates], plan.ranking, plan.pulls);
@@ -1001,7 +1014,7 @@ const commands = {
           "view",
           String(item.pr),
           "--json",
-          "state,headRefOid,statusCheckRollup,mergeCommit",
+          "state,headRefOid,statusCheckRollup,mergeCommit,mergeable",
         ]),
       );
       let next = item;
@@ -1011,14 +1024,29 @@ const commands = {
         };
       else if (pr.state === "OPEN") {
         next = apply(next, { type: "head-moved", sha: pr.headRefOid });
-        if (next.station === "ci" && !next.waiting) {
+        if (
+          ["ci", "merge"].includes(next.station) &&
+          !next.waiting &&
+          pr.mergeable === "CONFLICTING"
+        )
+          next = apply(next, {
+            type: "conflict",
+            detail: "the PR conflicts with main, so CI can't run: merge origin/main and resolve it",
+          });
+        else if (next.station === "ci" && !next.waiting) {
           const checks = pr.statusCheckRollup ?? [];
           const done =
             checks.length > 0 && checks.every((c) => (c.status ?? "COMPLETED") === "COMPLETED");
           const failed = checks.some((c) =>
             ["FAILURE", "TIMED_OUT", "CANCELLED", "ERROR"].includes(c.conclusion ?? c.state),
           );
-          if (done && failed) next = apply(next, { type: "ci-failed", sha: pr.headRefOid });
+          const since = Date.now() - new Date(next.history.at(-1)?.at ?? Date.now());
+          if (checks.length === 0 && since > 30 * 60_000)
+            next = apply(next, {
+              type: "ci-silent",
+              detail: `no check started in ${Math.round(since / 60_000)} min`,
+            });
+          else if (done && failed) next = apply(next, { type: "ci-failed", sha: pr.headRefOid });
           else if (done) next = apply(next, { type: "ci-passed", sha: pr.headRefOid });
         }
       }

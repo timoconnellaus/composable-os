@@ -39,7 +39,9 @@ same commit.
 An item is one PR. It is either:
 
 - a ready stage step (`pnpm stage:status --next`, whose spec the owner has already agreed), or
-- a GitHub issue labelled `factory`: a bug (also labelled `bug`) or a small change.
+- a GitHub issue labelled `factory`: a bug (also labelled `bug`) or a small change. `screens`
+  marks one that changes a screen (it gets the design check and a walkthrough), and
+  `mockup-agreed` a small screen fix that needs no mockup round.
 - a private brief (`factory add brief <id>`), for work that shouldn't be described on GitHub
   before it ships, such as a security fix. The brief stays in the factory's home and goes into
   each session's prompt.

@@ -2,6 +2,11 @@
 
 CI failed on this item's PR. Make it pass by fixing the code, never the tests.
 
+If your prompt's detail says the PR **conflicts with main**, CI never ran: `git fetch origin main`,
+`git merge origin/main`, resolve each conflict keeping both sides' intent (main's changes are
+already reviewed; yours are this item's), run the checks the conflicting files belong to, push,
+and send `fixed`. Otherwise:
+
 1. **Find the failure:** `gh pr checks <N>`, then `gh run view <run> --log-failed`.
 2. **Decide what it is:**
    - **A real failure:** fix the code. The guard stops you editing tests, e2e specs or scenarios.
