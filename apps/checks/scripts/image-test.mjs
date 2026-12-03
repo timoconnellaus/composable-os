@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // Builds the checks image from the checkout and proves it (stage 87 step 4, ADR 1092): run with no
 // network (`--network none`, as the container runs with `enableInternet = false`), it passes a
-// tested extension, refuses a tool no test names, and a test that reaches the internet fails.
+// tested extension, refuses a tool no test names, a test that reaches the internet fails, and the
+// checkout and its toolchain cannot be written by the user the checks run as. Built from the
+// tracked files only (build-image.mjs).
 // Run by the release workflow for each release, and by hand:
 //
 //   pnpm --filter @composable-os/checks image:test            build, then test
@@ -9,20 +11,22 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { contractOnlyTest, projectsIndex, projectsTest } from "../test/fixtures.ts";
+import {
+  contractOnlyTest,
+  projectsDeclares,
+  projectsIndex,
+  projectsTest,
+} from "../test/fixtures.ts";
+import { buildImage } from "./build-image.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const tag = process.env.CHECKS_IMAGE ?? "cos-checks:test";
-const port = Number(process.env.CHECKS_IMAGE_PORT ?? 18080);
 
 const docker = (...args) => execFileSync("docker", args, { cwd: root, encoding: "utf8" }).trim();
 
 if (!process.argv.includes("--no-build")) {
-  const built = spawnSync("docker", ["build", "-f", "apps/checks/Dockerfile", "-t", tag, "."], {
-    cwd: root,
-    stdio: "inherit",
-  });
-  if (built.status !== 0) process.exit(built.status ?? 1);
+  const code = await buildImage(tag);
+  if (code !== 0) process.exit(code);
 }
 
 // No network: the container's only way in is the published port, through Docker's proxy.
@@ -66,15 +70,31 @@ try {
   ]);
   if (network.status === 0) fail("the container reached the internet");
 
+  // The checks' user writes only its work folder: never the toolchain, the checkout or the server.
+  for (const path of ["node_modules/.cos-probe", "dist/.cos-probe", "/platform/.cos-probe"]) {
+    const wrote = spawnSync("docker", ["exec", id, "sh", "-c", `touch ${path}`]);
+    if (wrote.status === 0) fail(`the checks' user could write ${path}`);
+  }
+  const work = spawnSync("docker", [
+    "exec",
+    id,
+    "sh",
+    "-c",
+    "touch work/.cos-probe && rm work/.cos-probe",
+  ]);
+  if (work.status !== 0) fail("the checks' user cannot write its work folder");
+
   const answer = post({
     extensions: [
       {
         id: "projects",
         files: { "index.ts": projectsIndex("projects"), "index.test.ts": projectsTest() },
+        declares: projectsDeclares,
       },
       {
         id: "untested",
         files: { "index.ts": projectsIndex("untested"), "index.test.ts": contractOnlyTest },
+        declares: projectsDeclares,
       },
       {
         id: "online",
@@ -86,6 +106,7 @@ it("reaches the internet", async () => {
 });
 `,
         },
+        declares: projectsDeclares,
       },
     ],
   });

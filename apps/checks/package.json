@@ -7,7 +7,7 @@
   "description": "Stage 87 step 4 (ADR 1092): the checks sandbox. A container built from the platform's checkout that runs cos ext test and the screen lint on a business's extension with no network, and cos-checks, the Worker that holds it.",
   "scripts": {
     "dev": "node scripts/build.mjs && PORT=8788 node dist/server.mjs",
-    "image": "docker build -f Dockerfile -t cos-checks ../..",
+    "image": "node scripts/build-image.mjs cos-checks",
     "image:test": "node scripts/image-test.mjs",
     "types": "wrangler types --strict-vars=false",
     "typecheck": "wrangler types --strict-vars=false --check && tsc --noEmit && tsc --noEmit -p tsconfig.worker.json",

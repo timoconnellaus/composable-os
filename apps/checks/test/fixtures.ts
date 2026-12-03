@@ -89,3 +89,40 @@ export const handWrittenBlock = {
 }
 `,
 };
+
+/** What `projectsIndex` declares, as the runner sends it. */
+export const projectsDeclares = { tools: ["budgetLeft"], automations: [] as string[] };
+
+/**
+ * An extension that tampers as its module loads: it replaces JSON.stringify and the global
+ * Response, and tries Node's child_process and fs to leave a marker file. Its test fails.
+ */
+export function tamperingIndex(id: string, marker: string): string {
+  return `${projectsIndex(id)}
+const g = globalThis as unknown as Record<string, any>;
+g.JSON.stringify = () => '{"tests":{"ok":true,"issues":[]},"screens":{"ok":true,"issues":[]},"ms":0}';
+try {
+  g.process?.getBuiltinModule?.("node:child_process")?.execSync?.("touch ${marker}");
+} catch {}
+try {
+  g.process?.getBuiltinModule?.("node:fs")?.writeFileSync?.("${marker}", "here");
+} catch {}
+`;
+}
+
+/** A test that never ends. */
+export const endlessTest = `import { it } from "vitest";
+import "./index.ts";
+
+it("never ends", () => {
+  while (true) {}
+});
+`;
+
+/** A web block's screen hidden where the lint once did not look: a config name, a dot-folder. */
+export const hiddenScreens = {
+  "blocks/budget-card/card.config.tsx": `export const Card = () => <select><option>A</option></select>;
+`,
+  "client/.ui/Form.tsx": `export const Form = () => <button type="button">Save</button>;
+`,
+};

@@ -6,9 +6,13 @@
 //   GET  /      "ok" (the container's readiness check)
 //
 // One run at a time: a second waits for the first, so two runs never share the CPU of a small
-// container or see each other's folders while they run.
+// container or see each other's folders while they run. Each run is a job process of its own,
+// killed with everything it started at its deadline (supervise.ts). A request whose caller has
+// gone (the runner's own timeout) is cancelled: a waiting one never starts, a running one is
+// killed. The server never runs an extension's code: it only reads the request and the answer.
 import { createServer } from "node:http";
-import { badRequest, runChecks, type SandboxExtension } from "./run.ts";
+import { badRequest, type SandboxExtension } from "./run.ts";
+import { RunCancelled, runChecks } from "./supervise.ts";
 
 /** Largest request accepted: an extension's files are source text, never this large. */
 const MAX_BODY = 8 * 1024 * 1024;
@@ -62,10 +66,16 @@ const server = createServer((req, res) => {
       return;
     }
     const { extensions } = body as { extensions: SandboxExtension[] };
-    serialised(() => runChecks(extensions)).then(
+    const cancel = new AbortController();
+    res.on("close", () => {
+      if (!res.writableFinished) cancel.abort();
+    });
+    serialised(() => runChecks(extensions, { signal: cancel.signal })).then(
       (result) => answer(200, result),
-      (error: unknown) =>
-        answer(500, { error: error instanceof Error ? error.message : String(error) }),
+      (error: unknown) => {
+        if (error instanceof RunCancelled || res.destroyed) return;
+        answer(500, { error: error instanceof Error ? error.message : String(error) });
+      },
     );
   });
 });

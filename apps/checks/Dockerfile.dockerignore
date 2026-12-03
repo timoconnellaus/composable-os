@@ -1,11 +1,16 @@
-# What the checks image leaves out of the checkout (BuildKit reads <Dockerfile>.dockerignore).
+# What the checks image leaves out of the checkout. scripts/build-image.mjs builds from the tracked
+# files less these; BuildKit reads it too (<Dockerfile>.dockerignore) for a build from a folder.
 # Every workspace package's package.json stays, so pnpm's frozen install matches the lockfile.
 **/node_modules
 **/.turbo
 **/.wrangler
 **/dist
-**/.dev.vars
+**/.dev.vars*
 **/.env*
+**/.npmrc
+**/*.pem
+**/*.key
+.claude
 .git
 .kim
 .scratch

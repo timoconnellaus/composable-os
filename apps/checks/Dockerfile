@@ -1,8 +1,9 @@
 # The checks sandbox (stage 87 step 4, ADR 1092): the platform's own checkout with the test
-# toolchain installed, running the checks server (src/server.ts, bundled to dist/server.mjs). Built for each release from the repository's root
-# (`docker build -f apps/checks/Dockerfile .`; wrangler builds it so from wrangler.jsonc), so a
-# business's extension is tested against the platform version it runs on. Everything is installed
-# here, at build time: the container runs with no network.
+# toolchain installed, running the checks server (src/server.ts, bundled to dist/server.mjs). Built
+# for each release from the checkout's tracked files (scripts/build-image.mjs: a tar of `git
+# ls-files`, never an untracked file), so a business's extension is tested against the platform
+# version it runs on. Everything is installed here, at build time: the container runs with no
+# network.
 FROM node:24-slim
 
 ENV CI=1 \
@@ -26,10 +27,11 @@ RUN pnpm install --frozen-lockfile --prod=false \
     && node apps/checks/scripts/build.mjs
 
 # The extensions' folders are written under apps/checks/work and removed after each run; nothing
-# else is written. A user of its own, never root.
+# else can be written. A user of its own, never root, which owns only that folder: the checkout,
+# its node_modules and the server stay root's, read-only to every run.
 RUN useradd --create-home --uid 10001 checks \
     && mkdir -p /platform/apps/checks/work \
-    && chown -R checks /platform/apps/checks/work /platform/apps/checks/node_modules
+    && chown checks /platform/apps/checks/work
 USER checks
 
 ENV PORT=8080

@@ -26,25 +26,31 @@ const sandbox = {
   mode: "answers" as Mode,
   runs: [] as {
     instance: string | null;
-    extensions: { id: string; files: Record<string, string> }[];
+    extensions: Sent[];
   }[],
 };
 
+type Sent = {
+  id: string;
+  files: Record<string, string>;
+  declares: { tools: string[]; automations: string[] };
+};
+
 /** The container's answer, from the files: as `cos ext test` and the screen lint would say. */
-function answer(extensions: { id: string; files: Record<string, string> }[]) {
+function answer(extensions: Sent[]) {
   const tests: SandboxIssue[] = [];
   const screens: SandboxIssue[] = [];
-  for (const { id, files } of extensions) {
+  for (const { id, files, declares } of extensions) {
     const tested = Object.entries(files)
       .filter(([path]) => path.endsWith(".test.ts"))
       .map(([, text]) => text)
       .join("\n");
-    for (const tool of (files["index.ts"] ?? "").matchAll(/(\w+): defineTool\(/g)) {
-      if (!tested.includes(`"${tool[1]}"`)) {
+    for (const tool of declares.tools) {
+      if (!tested.includes(`"${tool}"`)) {
         tests.push({
           extension: id,
           check: "tests",
-          message: `The tool ${tool[1]} is named in no test: add a test for it`,
+          message: `The tool ${tool} is named in no test: add a test for it`,
         });
       }
     }
@@ -78,9 +84,7 @@ function answer(extensions: { id: string; files: Record<string, string> }[]) {
 const standIn = {
   async fetch(input: RequestInfo | URL, init?: RequestInit) {
     const request = new Request(input, init);
-    const body = (await request.json()) as {
-      extensions: { id: string; files: Record<string, string> }[];
-    };
+    const body = (await request.json()) as { extensions: Sent[] };
     sandbox.runs.push({
       instance: request.headers.get("cos-checks-instance"),
       extensions: body.extensions,
@@ -95,14 +99,19 @@ const realHost = extensionHost(env);
 const withSandbox: ExtensionHost = {
   ...realHost,
   runChecks: (input) =>
-    runChecks({ CHECKS_SANDBOX: standIn }, input.extensions, (id, commit) =>
-      realHost.files(id, commit),
-    ),
+    runChecks({ CHECKS_SANDBOX: standIn }, input.extensions, {
+      files: (id, commit) => realHost.files(id, commit),
+      evaluate: (target) => realHost.evaluate(target),
+    }),
 };
 /** A deployment with no sandbox (no binding, no local server). */
 const withoutSandbox: ExtensionHost = {
   ...realHost,
-  runChecks: (input) => runChecks({}, input.extensions, (id, c) => realHost.files(id, c)),
+  runChecks: (input) =>
+    runChecks({}, input.extensions, {
+      files: (id, c) => realHost.files(id, c),
+      evaluate: (target) => realHost.evaluate(target),
+    }),
 };
 
 let owner: ActingUser;
@@ -231,6 +240,12 @@ describe("a tested extension (criterion 1)", () => {
       [id, ["index.test.ts", "index.ts"]],
     ]);
     expect(sandbox.runs[0]?.extensions[0]?.files["index.test.ts"]).toBe(TESTED);
+    // The names its tests must mention, from the manifest the runner evaluated (Worker Loader):
+    // the sandbox never runs the extension's code to find them.
+    expect(sandbox.runs[0]?.extensions[0]?.declares).toEqual({
+      tools: ["budgetLeft"],
+      automations: [],
+    });
     expect((await draft()).canPublish).toBe(true);
 
     // A screen's change leaves the extensions as they were: the sandbox is not asked again.

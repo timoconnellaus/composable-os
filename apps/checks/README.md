@@ -5,10 +5,18 @@ need Node, run on a business's own extension in a container with no network: `co
 (every tool and automation named in a test, then the tests in workerd) and the screen lint (the
 shared parts, the block lint, the display lint, from the checkout's `scripts/`).
 
-- `src/run.ts`, `src/screens.ts`: the checks, on `{ id, files }` for each extension.
-- `src/server.ts`: `POST /run { extensions }` → `{ tests, screens, ms }`. Bundled to
-  `dist/server.mjs` (`scripts/build.mjs`).
-- `Dockerfile`: the image, built from the repository's root, so the checks are the release's own.
+- `src/run.ts`, `src/screens.ts`: the checks, on `{ id, files, declares }` for each extension
+  (`declares`: its tools' and automations' names, from the manifest the runner evaluated).
+- `src/server.ts`: `POST /run { extensions }` → `{ tests, screens, ms }`. Each run is a job
+  process (`src/job.ts`) in a process group of its own, killed with everything it started at its
+  five-minute deadline or when the caller goes (`src/supervise.ts`). Bundled to `dist/server.mjs`
+  and `dist/job.mjs` (`scripts/build.mjs`).
+- An extension's code never runs in Node here: its tests run in workerd, and its files are read
+  as text. The tests see only its source files (no config file, no dot-file); the lint reads every
+  file.
+- `Dockerfile`: the image, built from the checkout's tracked files (`scripts/build-image.mjs`), so
+  the checks are the release's own and no untracked file is in it. The checks' user writes only
+  `work/`.
 - `src/worker.ts`, `wrangler.jsonc`: cos-checks, the Worker holding the container
   (`enableInternet = false`, one per client by the `cos-checks-instance` header). cos-runner reaches
   it over `CHECKS_SANDBOX`.

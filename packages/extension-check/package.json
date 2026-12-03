@@ -11,7 +11,7 @@
     "./typecheck": "./src/typecheck.ts",
     "./sdk-artifacts": "./src/sdk-artifacts.ts",
     "./cli": "./src/node/cli.ts",
-    "./test": "./src/node/test.ts"
+    "./untested": "./src/untested.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

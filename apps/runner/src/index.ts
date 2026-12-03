@@ -165,7 +165,10 @@ export function extensionHost(env: Env, options: ExecutorOptions = {}): Extensio
     runProducer: (input) => executor.runProducer(input),
     describeChange: (input) => executor.describeChange(input),
     runChecks: (input) =>
-      runChecks(env as ChecksEnv, input.extensions, (id, commit) => ws().files(id, commit)),
+      runChecks(env as ChecksEnv, input.extensions, {
+        files: (id, commit) => ws().files(id, commit),
+        evaluate: (target) => executor.evaluate(target),
+      }),
   };
 }
 
@@ -256,10 +259,11 @@ export class ClientRunner implements RunnerRpc {
     return extensionHost(this.#env).describeChange(input);
   }
   runChecks(input: { extensions: { id: string; commit: string }[] }): Promise<SandboxRun> {
-    const ws = extensionWorkspace(this.#env);
-    return runChecks(this.#env as ChecksEnv, input.extensions, (id, commit) =>
-      ws.files(id, commit),
-    );
+    const host = extensionHost(this.#env);
+    return runChecks(this.#env as ChecksEnv, input.extensions, {
+      files: (id, commit) => host.files(id, commit),
+      evaluate: (target) => host.evaluate(target),
+    });
   }
 
   /**

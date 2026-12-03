@@ -21,24 +21,36 @@ said the tests did not run.
 ### What runs, and where
 
 - **`apps/checks`**: a Node server (`src/server.ts`, bundled to `dist/server.mjs`) with one route,
-  `POST /run { extensions: [{ id, files }] }`, answering `{ tests, screens, ms }`, each check
-  `{ ok, issues }` and each issue `{ extension, check, file?, line?, message }`. For each extension
-  it writes the files into a folder of their own under `apps/checks/work/`, inside the checkout, so
-  the platform is found above it and the test toolchain resolves from the package, and removes the
-  folder after. One run at a time.
-- **`cos ext test`**, as the command does it (`@composable-os/extension-check/test`): every tool
-  and automation named in a test file, then the extension's Vitest tests in workerd, under the
-  platform's own vitest config (a pack's; one the extension sent is replaced). Each failing test is
-  an issue naming it; no test at all is an issue; tests running past three minutes are stopped.
-- **The screen lint**, from the checkout's own scripts, on the extension's screen code (a `.tsx`,
-  `client/`, `blocks/`): the shared parts (`check-shared-parts.mjs`, with no baseline: a business's
-  code has no allowance), the block lint (`check-blocks.mjs`) and the display lint
-  (`check-display.mjs`). An extension with no screen code passes.
-- **The image** (`apps/checks/Dockerfile`) is `node:24-slim`, the checkout copied in, `pnpm
-  install --frozen-lockfile` for the checks package and what it needs (the SDK, extension-check,
-  vitest, the Workers pool with workerd) and the root's (TypeScript), the server bundled, run as a
-  user of its own. Everything is installed at build: the container has no network. It needs the
-  system's CA certificates even so, because workerd loads them as it starts.
+  `POST /run { extensions: [{ id, files, declares }] }` (at most ten), answering `{ tests, screens,
+  ms }`, each check `{ ok, issues }` and each issue `{ extension, check, file?, line?, message }`.
+  One run at a time.
+- **An extension's code never runs in Node** (the security review of PR #665). `declares` holds
+  the names of its tools and automations, from the manifest the runner evaluated under Worker
+  Loader; its tests run in workerd; its files are otherwise read as text. `cos ext check`'s own
+  evaluation in Node stays the command's, on a developer's own code.
+- **Each run is a job process** (`src/job.ts`, `dist/job.mjs`) started in a process group of its
+  own (`src/supervise.ts`). The group is killed when the job answers, at the run's deadline (five
+  minutes for the whole run), and when the caller goes (the runner's own timeout closes the
+  request): vitest, workerd and anything they started end with it, and a request waiting its turn
+  never starts. A run stopped at its deadline answers with an issue on the extension it stopped in
+  ("The checks took longer than 300 s and were stopped"), so the builder is told, as for a
+  failing test. The server reads only the request and the job's answer.
+- **The files**: each run writes into a folder of its own under `apps/checks/work/`, inside the
+  checkout so the test toolchain resolves from the package, and the server removes it after,
+  however the run ended. The tests see only the extension's source files: never a dot-file or a
+  dot-folder, a config file (`*.config.*`), a `package.json` or a `tsconfig`, so nothing it sends
+  is loaded by vite or vitest as configuration. The platform's vitest config (a pack's, PostCSS
+  off, vite's cache in the run's folder) and vitest's report sit in the run's folder, outside the
+  extension's.
+- **The image** (`apps/checks/Dockerfile`) is `node:24-slim`, the checkout's tracked files copied
+  in (`scripts/build-image.mjs` builds from a tar of `git ls-files`, so no untracked file, a local
+  setting, a key or a `.dev.vars`, is ever in it), `pnpm install --frozen-lockfile` for the checks
+  package and what it needs (the SDK, extension-check, vitest, the Workers pool with workerd) and
+  the root's (TypeScript), the server bundled, run as a user of its own that owns only `work/`: the
+  checkout, its `node_modules` and the server are read-only to every run (vitest loads its config
+  with `--configLoader=runner`, writing no bundled copy). Everything is installed at build: the
+  container has no network. It needs the system's CA certificates even so, because workerd loads
+  them as it starts.
 - **`cos-checks`** (`apps/checks/src/worker.ts`, `wrangler.jsonc`) holds the container
   (`@cloudflare/containers`, `enableInternet = false`, no allowed host, `standard` instance, asleep
   after ten idle minutes). It has no public URL. **One container per client**: the request's
@@ -51,7 +63,8 @@ said the tests did not run.
 - **The runner** (`apps/runner/src/checks/sandbox.ts`) offers `runChecks({ extensions: [{ id,
   commit }] })` on its extension host (`ExtensionHost.runChecks`, optional so a test's fake host
   needs none, and on `RUNNER_METHODS`). It reads each extension's files at its commit from the
-  workspace and sends them. Where:
+  workspace, evaluates its manifest there (the executor, as `extension.check` does) for the names
+  its tests must mention, and sends both. Where:
   - `CHECKS_SANDBOX`, a service binding to cos-checks. On a host of many clients it is kept apart
     (`keepChecksApart`): the client's id is set as the instance header on every request, whatever
     the request carried, so one business's files never share a container with another's. A bound
@@ -92,8 +105,8 @@ said the tests did not run.
 
 - `release.yml`'s `checks-image` job builds the image for each release from the tag's checkout and
   proves it (`apps/checks/scripts/image-test.mjs`): run with `--network none`, it cannot reach the
-  internet, passes a tested extension, refuses a tool no test names, and a test that fetches from
-  the internet fails.
+  internet, its user cannot write the toolchain, the checkout or the server, it passes a tested
+  extension, refuses a tool no test names, and a test that fetches from the internet fails.
 - `apps/checks` is left out of the release manifest (`NOT_RELEASED` in
   `scripts/release/manifest-lib.ts`): the deploy engine uploads Workers over the REST API and does
   not yet make container applications.
