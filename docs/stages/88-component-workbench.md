@@ -486,7 +486,7 @@ step 2). Step 14 once stage 86 step 1 is in. Step 15 last.
 Spec agreed (2026-12-03). Each build step changes its own line here (CONTRIBUTING.md, Working in
 parallel).
 
-- **Step 1** — in progress — branch `timoconnellaus/generic-components-quality-stocktake` — The workbench, with web primitives and native base:
+- **Step 1** — built — PR #654 — The workbench, with web primitives and native base:
   `apps/workbench` (`pnpm workbench start`, a port from the worktree's path), the sidebar, the grid
   of scenarios × widths, the looks (app light and dark, the client template; native light and dark
   brands), the fixed clock, react-native-web, scenarios for every file in
@@ -495,12 +495,12 @@ parallel).
   a 1280 page; the coarse pointer is not emulated at 390 and 768; `Math.random` is not seeded;
   `apps/screens`' `ui-*` previews do not yet draw the default scenario
 
-- **Step 2** — in progress — branch `timoconnellaus/generic-components-quality-stocktake` — The app's parts in the workbench: the operations fake by Vite
+- **Step 2** — built — PR #654 — The app's parts in the workbench: the operations fake by Vite
   alias (`src/fake/call-operation.ts`, `pending()` and `OperationError`), the memory router with
   `_app`'s context, `Act` for states reached by a person's steps, and scenarios for 27 of the
   app's generic parts
 
-- **Step 3** — in progress — branch `timoconnellaus/generic-components-quality-stocktake` — Comments and hooks: comments pinned to an element of a frame,
+- **Step 3** — built — PR #654 — Comments and hooks: comments pinned to an element of a frame,
   threads in `review/<part>.json`, live updates over Vite's socket, `review start | stop`, `wait`,
   `seen`, `fixed`, `reply`, `say`, and the hooks in `.claude/settings.json` that hold only the
   session with the review open. Differs from the spec: a thread goes open → seen → fixed →
