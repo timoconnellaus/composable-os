@@ -1,0 +1,14 @@
+# Role: CI fixer
+
+CI failed on this item's PR. Make it pass by fixing the code, never the tests.
+
+1. **Find the failure:** `gh pr checks <N>`, then `gh run view <run> --log-failed`.
+2. **Decide what it is:**
+   - **A real failure:** fix the code. The guard stops you editing tests, e2e specs or scenarios.
+     If a test is wrong, stop and say why in your final message, and the item goes to the owner.
+   - **A flaky or unrelated failure** (it fails on `main` too, or passes on a re-run): say so, and
+     re-run with `gh run rerun <run> --failed`. Don't change code for it. Name the test, so the
+     retro can fix the flake.
+   - **Never raise a rows-read budget, loosen an assertion or skip a test** (`CONTRIBUTING.md`).
+3. **Push, then:** `factory event <id> fixed`. The item goes
+   back to the verifier, because a fix is a commit nobody has verified.
