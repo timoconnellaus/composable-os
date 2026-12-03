@@ -25,6 +25,7 @@ import {
   TRANSFER_PAGE_FILES,
   type TransferFile,
   transferPathProblem,
+  transferSizeProblem,
   type WorkspaceExportPage,
   type WorkspaceFlags,
   type WorkspaceImportInput,
@@ -513,6 +514,8 @@ export class ExtensionWorkspace extends ClientDurableObject(DurableObject<Env>, 
         if (files.length >= TRANSFER_PAGE_FILES || (files.length && size >= TRANSFER_PAGE_BYTES)) {
           break;
         }
+        const tooLarge = transferSizeProblem(path, (await this.workspace.fs.stat(`/${path}`)).size);
+        if (tooLarge) throw new Error(tooLarge);
         const bytes = await bytesOf(await this.workspace.fs.readFile(`/${path}`));
         files.push({ path, bytes });
         size += bytes.byteLength;
@@ -539,6 +542,8 @@ export class ExtensionWorkspace extends ClientDurableObject(DurableObject<Env>, 
       const problem = transferPathProblem(file?.path);
       if (problem) throw new Error(problem);
       if (!(file.bytes instanceof Uint8Array)) throw new Error(`${file.path} has no bytes`);
+      const tooLarge = transferSizeProblem(file.path, file.bytes.byteLength);
+      if (tooLarge) throw new Error(tooLarge);
     }
     if (input?.flags !== undefined) {
       const problem = flagsProblem(input.flags);

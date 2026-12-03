@@ -7,16 +7,22 @@ import { createExecutionContext, env, runInDurableObject } from "cloudflare:test
 import { clientObjectName } from "@composable-os/db/client-bindings";
 import { runnerCallerProps } from "@composable-os/db/client-entries";
 import { environmentFor } from "@composable-os/db/client-environment";
-import { operatorCallerProps } from "@composable-os/db/client-proofs";
+import {
+  CLIENT_OBJECT,
+  ClientDurableObject,
+  type ClientObject,
+  refreshOnEachCall,
+} from "@composable-os/db/client-objects";
+import { operatorCallerProps, PROOF, propsProof } from "@composable-os/db/client-proofs";
 import type { ClientId } from "@composable-os/db/registry";
-import { addClientRows, readClient } from "@composable-os/db/registry-writes";
+import { addClientRows, beginOperation, readClient } from "@composable-os/db/registry-writes";
 import { setUpTwoClients, TWO_CLIENTS } from "@composable-os/db/testing/two-clients";
 import type { TransferFile, WorkspaceFlags } from "@composable-os/db/workspace-transfer";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { WorkspaceTransfer } from "../src/extensions/transfer.ts";
 import type { ExtensionWorkspace } from "../src/extensions/workspace.ts";
 
-const { a, b, paused } = TWO_CLIENTS;
+const { a, b, paused, moving } = TWO_CLIENTS;
 /** The suite's object-naming key (vitest.two-client.config.ts). */
 const KEY = "two-client-suite-binding-key-0123456789abcdef";
 const PROPS_KEY = (env as unknown as { COS_PROPS_KEY: string }).COS_PROPS_KEY;
@@ -96,7 +102,9 @@ beforeAll(async () => {
   });
   versions = await workspace.versions("notes");
   expect(versions).toHaveLength(2);
-  // The new client an import makes: paused until the import ends, added as imported.
+  // The new client an import makes: paused until the import ends, added as imported, its import
+  // run open (`cos client import` begins it before it adds the client).
+  await beginOperation(registry, "import", NEW, { step: "rows" });
   await addClientRows(registry, {
     id: NEW,
     environment: "live",
@@ -105,6 +113,46 @@ beforeAll(async () => {
     hostnames: [{ hostname: "gym-new.test", surface: "staff" }],
   });
 });
+
+/** A proof of one transfer as `WorkspaceTransfer` mints it, for any client and generation. */
+const transferProof = (client: string, generation: string, direction: "export" | "import") =>
+  propsProof(env, PROOF.workspaceTransfer, client, generation, direction);
+
+/** A stand-in for a client object's base: keeps `ctx` and `env` (entries.test.ts's `ProbeBase`). */
+class ProbeBase {
+  ctx: DurableObjectState;
+  env: unknown;
+  constructor(ctx: DurableObjectState, env: unknown) {
+    this.ctx = ctx;
+    this.env = env;
+  }
+}
+
+/** A class with one transfer method, an ordinary one, and an ordinary one that calls the transfer. */
+class TransferProbe extends ClientDurableObject(ProbeBase, { transfers: { out: "export" } }) {
+  out(_proof: string): string {
+    return "carried";
+  }
+  ordinary(): string {
+    return "ran";
+  }
+  nested(proof: string): string {
+    return this.out(proof);
+  }
+}
+refreshOnEachCall(TransferProbe);
+
+const probeOf = async (client: string, generation: string) => {
+  const probe = new TransferProbe(
+    {
+      id: { name: clientObjectName(client as ClientId, generation, "probe", KEY) },
+      blockConcurrencyWhile: (run: () => Promise<unknown>) => run(),
+    } as unknown as DurableObjectState,
+    env,
+  );
+  const owner = (probe as unknown as Record<symbol, ClientObject<Env>>)[CLIENT_OBJECT];
+  return { probe, owner: owner as ClientObject<Env> };
+};
 
 afterAll(async () => {
   await setStatus(a.id, "active");
@@ -160,6 +208,124 @@ describe("carrying a client's extension workspace (stage 87 step 11)", () => {
       /not served now/,
     );
   }, 30_000);
+
+  it("refuses a real proof of another client, of another generation, or under another generation's name", async () => {
+    // gym-moving is held still (moving): its workspace would take an export with its own proof.
+    const held = await rawWorkspace(moving.id);
+    // gym-a's valid export proof, presented to gym-moving's workspace.
+    await refused(
+      () => held.exportTransfer(transferProof(a.id, a.generation, "export"), null),
+      /no proof of a transfer/,
+    );
+    // gym-moving's own id and direction, under a previous generation.
+    await refused(
+      () => held.exportTransfer(transferProof(moving.id, "f0".repeat(16), "export"), null),
+      /no proof of a transfer/,
+    );
+    // gym-moving's own import proof for an export.
+    await refused(
+      () => held.exportTransfer(transferProof(moving.id, moving.generation, "import"), null),
+      /no proof of a transfer/,
+    );
+    // The object of a previous generation (a client id removed and added again): its name is no
+    // longer the host's for the client, whatever proof it is shown.
+    const old = (
+      env as unknown as { EXTENSION_WORKSPACE: DurableObjectNamespace<ExtensionWorkspace> }
+    ).EXTENSION_WORKSPACE.getByName(
+      clientObjectName(moving.id as ClientId, "f0".repeat(16), "workspace", KEY),
+    );
+    await refused(
+      () => old.exportTransfer(transferProof(moving.id, moving.generation, "export"), null),
+      /name is not the host's/,
+    );
+    // Its own current proof is admitted.
+    await expect(
+      held.exportTransfer(transferProof(moving.id, moving.generation, "export"), null),
+    ).resolves.toMatchObject({ next: null });
+  });
+
+  it("admits a transfer method only at the call that enters the object, and drops the admission it held", async () => {
+    // gym-b is served: an ordinary call is admitted, and the transfer it makes from inside is not.
+    const served = await probeOf(b.id, b.generation);
+    expect(await served.probe.ordinary()).toBe("ran");
+    await refused(
+      async () => served.probe.nested(transferProof(b.id, b.generation, "export")),
+      /never called from inside another call/,
+    );
+    // gym-moving is held: its transfer method is admitted on its proof, its ordinary one is not.
+    const held = await probeOf(moving.id, moving.generation);
+    await refused(async () => held.probe.ordinary(), /not served now/);
+    expect(await held.probe.out(transferProof(moving.id, moving.generation, "export"))).toBe(
+      "carried",
+    );
+    // After the transfer the object holds no admission: no environment, and the next ordinary call
+    // reads the admission again (and is refused while the client is held).
+    expect(held.owner.fresh).toBe(false);
+    expect(() => held.owner.env).toThrow(/not decided/);
+    await refused(async () => held.probe.ordinary(), /not served now/);
+    // An object of gym-b, warm and admitted a moment ago, gives up that admission at a transfer
+    // call, even one that is refused.
+    expect(served.owner.fresh).toBe(true);
+    await refused(
+      async () => served.probe.out(transferProof(b.id, b.generation, "export")),
+      /only while the client is moving/,
+    );
+    expect(served.owner.fresh).toBe(false);
+  });
+
+  it("never imports into an imported client that has been served, even paused again", async () => {
+    // Imported, served (its import finished), then paused by the operator or an update.
+    const OLD = "gym-old";
+    const run = await beginOperation(registry, "import", OLD, { step: "rows" });
+    await addClientRows(registry, {
+      id: OLD,
+      environment: "live",
+      tier: "standard",
+      imported: true,
+      hostnames: [{ hostname: "gym-old.test", surface: "staff" }],
+    });
+    await setStatus(OLD, "active");
+    await setStatus(OLD, "paused");
+    // Even with an import run still open, the registry remembers it was served.
+    await refused(
+      () => fromOperator().importPage(OLD, { files: [] }),
+      /has been served: nothing is imported/,
+    );
+    const firstServed = await registry
+      .prepare("SELECT first_served_at FROM registry_clients WHERE id = ?")
+      .bind(OLD)
+      .first<{ first_served_at: string | null }>();
+    expect(firstServed?.first_served_at).not.toBeNull();
+    // And it is never cleared.
+    await expect(
+      registry
+        .prepare("UPDATE registry_clients SET first_served_at = NULL WHERE id = ?")
+        .bind(OLD)
+        .run(),
+    ).rejects.toThrow(/written once/);
+    // A paused, imported client never served but with no import running is refused too.
+    await registry
+      .prepare("UPDATE registry_operations SET finished_at = CURRENT_TIMESTAMP WHERE id = ?")
+      .bind(run.id)
+      .run();
+    const IDLE = "gym-idle";
+    await addClientRows(registry, {
+      id: IDLE,
+      environment: "live",
+      tier: "standard",
+      imported: true,
+      hostnames: [{ hostname: "gym-idle.test", surface: "staff" }],
+    });
+    await refused(() => fromOperator().importPage(IDLE, { files: [] }), /no import running/);
+  });
+
+  it("refuses a file too large for one call, naming it", async () => {
+    const big = { path: "extensions/notes/big.bin", bytes: new Uint8Array(24 * 1024 * 1024 + 1) };
+    await refused(
+      () => fromOperator().importPage(NEW, { files: [big] }),
+      /extensions\/notes\/big.bin is 24.0 MiB: a workspace file over 24 MiB is not carried/,
+    );
+  });
 
   it("imports the export into a new client's workspace: the same commits, working copy and flags", async () => {
     await setStatus(a.id, "moving");

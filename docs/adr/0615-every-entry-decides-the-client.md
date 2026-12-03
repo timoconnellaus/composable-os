@@ -430,8 +430,13 @@ admission refuses every call. This is the one exception, and it is narrow:
   (`runnerCaller`) is not the operator's, and the runner's other entries are unchanged.
 - **The client read from the registry itself, held still.** The entry and the object each read the
   client's row from the registry (never the directory's cached snapshot): an export only while it is
-  `moving`; an import only while it is `paused` **and** was added as imported (`cos client import`
-  adds a new client so; nothing is ever imported into a client that has been served). Its other
+  `moving`; an import only while it is `paused`, was added as imported, has its `cos client import`
+  run still open, **and** has never been served. `imported` alone could not say the last: it is set
+  for good, and a served client can be paused again (`cos client pause`, the update). So the
+  registry keeps `first_served_at` (registry migration 1738), written by its own triggers the
+  first time the client's status is `active` and never changed after; clients from before the
+  migration count as served unless part-way through an import. Nothing is ever imported into a
+  client that has been served. Its other
   environment, or a served client, is refused.
 - **A proof of the one transfer.** The entry opens the client's workspace by the name its
   EXTENSION_WORKSPACE wrapper gives it (the binding key, the client's generation) and passes a
@@ -447,15 +452,21 @@ admission refuses every call. This is the one exception, and it is narrow:
 - **Nothing else runs.** A transfer runs with no client environment (`this.env` throws) and no client
   scope: it reads and writes the object's own storage only. It drops any admission the object held,
   so the next ordinary call reads the admission again and is refused while the client is held.
+- **Constructors.** A class that declares transfers is built while its client is held, with no
+  environment, so its constructor must not read `env`; the lint already allows a client object's
+  constructor only to pass `env` to `super`.
 - **What it carries.** Every file under `/extensions` (repositories whole, so commit ids survive and
   the database's recorded commits still name them) and the two flags; not the caches (builds,
   summaries, source hashes), which the new host fills. Paths are `extensions/<id>/…` with no empty,
-  `.` or `..` part, checked on both sides.
+  `.` or `..` part, checked on both sides. A file goes in one call whole, so one over 24 MiB
+  (Workers RPC holds 32 MiB a call) is refused by name, before the page is carried.
 - **Accepted:** as for the client's files, an ordinary call already admitted in the ten seconds
   before the directory sees `moving` may still write the workspace; the export reads it after the
   database and the files, so in practice after that window. Tested in apps/runner's
-  `test-two-clients/workspace-transfer.test.ts` (the refusals, an export and an import through the
-  real entry and objects, the commits the same) and packages/db's `operator.test.ts`.
+  `test-two-clients/workspace-transfer.test.ts` (the refusals, among them real proofs of another
+  client, of another generation and under an old generation's name, a transfer called from inside
+  another call, an imported client served then paused; an export and an import through the real
+  entry and objects, the commits the same) and packages/db's `operator.test.ts`.
 
 ### What is accepted
 - The memory fix of M6 reads the latest `active_since` and writes in two statements: two writes to

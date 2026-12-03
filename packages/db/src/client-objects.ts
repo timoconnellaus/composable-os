@@ -236,7 +236,14 @@ export function ClientDurableObject<B extends ObjectBase>(
   const transfers = Object.freeze({ ...(options.transfers ?? {}) });
   const hasTransfers = Object.keys(transfers).length > 0;
   abstract class Client extends Base {
-    /** The class's transfer methods (stage 87 step 11): only the extension workspace has any. */
+    /**
+     * The class's transfer methods (stage 87 step 11): only the extension workspace has any. Such
+     * an object is built even while its client is held still (`moving`, `paused`), with no client
+     * environment: its constructor must not read `env` (nor `this.env`), which throws then. The
+     * lint already allows a client object's constructor only to pass `env` to `super`
+     * (scripts/check-module-env.mjs); keep anything that needs the environment in the methods,
+     * which the ordinary admission guards.
+     */
     static readonly [TRANSFER_METHODS]: Readonly<Record<string, TransferDirection>> = transfers;
     readonly [CLIENT_OBJECT]: ClientObject<HostBindings>;
     // biome-ignore lint/suspicious/noExplicitAny: a mixin's constructor takes its base's arguments

@@ -64,6 +64,7 @@ import type { ExportPart } from "@composable-os/db/sql-export";
 import {
   flagsProblem,
   transferPathProblem,
+  transferSizeProblem,
   type WorkspaceFlags,
 } from "@composable-os/db/workspace-transfer";
 import { PRODUCT_IDS, productById } from "@composable-os/products";
@@ -1623,6 +1624,8 @@ export function readExportFolder(dir: string): {
         if (sha256(bytes) !== file.sha256) {
           throw new FleetError(`workspace file ${file.path} is not what was exported`);
         }
+        const tooLarge = transferSizeProblem(file.path, bytes.byteLength);
+        if (tooLarge) throw new FleetError(`Cannot import: ${tooLarge}`);
         return { path: file.path, bytes };
       }),
     };

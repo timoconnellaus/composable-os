@@ -8,7 +8,8 @@
 //
 // A transfer is admitted only while the client is held still: an export while the client is
 // `moving` (served nowhere, as for its database and files), an import while it is `paused` and
-// was added as imported (`cos client import`, a new client never served yet). Nothing else of the
+// was added as imported, is part-way through its `cos client import` and has never been served
+// (`first_served_at`, registry migration 1738). Nothing else of the
 // client's runs then: every other call of its objects is refused as before (`refreshOnEachCall`).
 //
 // Exported as `@composable-os/db/workspace-transfer`.
@@ -21,7 +22,7 @@ import {
   PROOF,
 } from "./client-proofs.ts";
 import { type ClientId, type ClientRecord, clientIdProblem } from "./registry.ts";
-import { readClient } from "./registry-writes.ts";
+import { readClient, unfinishedOperation } from "./registry-writes.ts";
 
 /** Which way a transfer goes. */
 export type TransferDirection = "export" | "import";
@@ -69,6 +70,19 @@ export interface WorkspaceTransferRpc {
 /** At most this many files in one page, and about this many bytes (inside Workers RPC's 32 MiB). */
 export const TRANSFER_PAGE_FILES = 200;
 export const TRANSFER_PAGE_BYTES = 8 * 1024 * 1024;
+/**
+ * The largest file a transfer carries: one file goes in one call whole, and a call is at most
+ * 32 MiB (Workers RPC); an import sends it as base64 in one request. A larger file is refused,
+ * naming it, before anything of the page is carried.
+ */
+export const TRANSFER_FILE_MAX_BYTES = 24 * 1024 * 1024;
+
+/** Why a file of `size` bytes at `path` is not carried, or null. */
+export function transferSizeProblem(path: string, size: number): string | null {
+  if (size <= TRANSFER_FILE_MAX_BYTES) return null;
+  const mib = (size / (1024 * 1024)).toFixed(1);
+  return `${path} is ${mib} MiB: a workspace file over ${TRANSFER_FILE_MAX_BYTES / (1024 * 1024)} MiB is not carried (one call of Workers RPC holds at most 32 MiB); take it out of the extension, commit, and export again`;
+}
 
 const EXTENSION_ID = /^[a-z][a-z0-9]{1,29}$/;
 
@@ -140,8 +154,23 @@ export async function transferClient(
       why: `an ${direction} of the workspace is made only while the client is ${wanted} (${client} is ${record.status})`,
     };
   }
-  if (direction === "import" && !record.imported) {
-    return { ok: false, why: `${client} was not added as imported: nothing is imported into it` };
+  if (direction === "import") {
+    if (!record.imported) {
+      return { ok: false, why: `${client} was not added as imported: nothing is imported into it` };
+    }
+    // Never a client that has been served, even paused again since (`cos client pause`, the
+    // update): only a new one, its import still running.
+    const served = await host.REGISTRY.prepare(
+      "SELECT first_served_at FROM registry_clients WHERE id = ?",
+    )
+      .bind(record.id)
+      .first<{ first_served_at: string | null }>();
+    if (!served || served.first_served_at !== null) {
+      return { ok: false, why: `${client} has been served: nothing is imported into it` };
+    }
+    if (!(await unfinishedOperation(host.REGISTRY, "import", record.id))) {
+      return { ok: false, why: `${client} has no import running: nothing is imported into it` };
+    }
   }
   return { ok: true, client: record };
 }

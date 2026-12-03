@@ -808,7 +808,8 @@ in parallel).
   manifest, `workspace/` in the folder) while the client is moving, and `cos client import` brings
   them into the new client while it is paused, through the runner's `WorkspaceTransfer` entry,
   which only the operator's Worker binds; ADR 0615's admission amended (transfer methods admitted
-  on a proof of the one transfer) and ADR 0618; `cos install --import` does not load it
+  on a proof of the one transfer; an import only into a client never served, registry migration
+  1738 `first_served_at`) and ADR 0618; `cos install --import` does not load it
 
 ## Questions for the owner
 
