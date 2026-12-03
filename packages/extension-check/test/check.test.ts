@@ -115,7 +115,10 @@ describe("cos ext check on the shipped extensions", () => {
     for (const name of ["courses", "programs"]) {
       const result = await checkExtensionDir(shipped(name));
       expect(result.manifest?.tier, name).toBe(name === "programs" ? "domain" : "general");
-      expect(result.issues.filter((i) => i.message.includes("general pack")), name).toEqual([]);
+      expect(
+        result.issues.filter((i) => i.message.includes("general pack")),
+        name,
+      ).toEqual([]);
     }
   }, 180_000);
 
