@@ -23,9 +23,10 @@ import { carriedCatalog, carriedOperations } from "./carried.ts";
 import { fixtureProduct, fixtureReleased, fixtureSetup } from "./fixtures/fixture-product.ts";
 
 let catalog: Catalog;
+// Loading every pack and core's registry takes seconds; more on a busy CI runner.
 beforeAll(async () => {
   catalog = await carriedCatalog();
-});
+}, 60_000);
 
 /** The fixture with `setup` in place of its own. */
 const withSetup = (setup: readonly SetupEntry[]): Product => ({
