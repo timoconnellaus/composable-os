@@ -54,11 +54,22 @@ Record one change in the builder's draft: a builder tool's call (an operation wh
 | `checks.issues[].words` | string or null | yes |   |   |
 | `checks.issues[].message` | string | yes |   |   |
 | `checks.at` | string | yes |   |   |
-| `checks.testsRan` | `false` | yes |   |   |
+| `checks.sandbox` | object | yes |   |   |
+| `checks.sandbox.tests` | `"passed"`, `"failed"`, `"not_run"`, `"none"` | yes |   |   |
+| `checks.sandbox.screens` | `"passed"`, `"failed"`, `"not_run"`, `"none"` | yes |   |   |
+| `checks.sandbox.reason` | string or null | yes |   |   |
+| `checks.sandbox.key` | string or null | yes |   |   |
+| `checks.sandbox.issues` | array of object | yes |   |   |
+| `checks.sandbox.issues[].extension` | string | yes |   |   |
+| `checks.sandbox.issues[].check` | `"tests"`, `"screens"` | yes |   |   |
+| `checks.sandbox.issues[].file` | string |   |   |   |
+| `checks.sandbox.issues[].line` | number |   |   |   |
+| `checks.sandbox.issues[].message` | string | yes |   |   |
+| `checks.sandbox.issues[].change` | string or null | yes |   |   |
 
 ## build.check
 
-Run the builder draft's checks again (admins): the whole list is dry-run in order, a change that no longer applies is marked failed with the reason, and Publish is enabled only when every change passes. Changes nothing live.
+Run the builder draft's checks again (admins): the whole list is dry-run in order, a change that no longer applies is marked failed with the reason, and the draft's extensions go to the checks sandbox again (their tests, every tool and automation named in a test, and the screen rules). Publish is enabled only when every change passes. Changes nothing live.
 
 |  |  |
 | --- | --- |
@@ -84,7 +95,18 @@ No fields.
 | `checks.issues[].words` | string or null | yes |   |   |
 | `checks.issues[].message` | string | yes |   |   |
 | `checks.at` | string | yes |   |   |
-| `checks.testsRan` | `false` | yes |   |   |
+| `checks.sandbox` | object | yes |   |   |
+| `checks.sandbox.tests` | `"passed"`, `"failed"`, `"not_run"`, `"none"` | yes |   |   |
+| `checks.sandbox.screens` | `"passed"`, `"failed"`, `"not_run"`, `"none"` | yes |   |   |
+| `checks.sandbox.reason` | string or null | yes |   |   |
+| `checks.sandbox.key` | string or null | yes |   |   |
+| `checks.sandbox.issues` | array of object | yes |   |   |
+| `checks.sandbox.issues[].extension` | string | yes |   |   |
+| `checks.sandbox.issues[].check` | `"tests"`, `"screens"` | yes |   |   |
+| `checks.sandbox.issues[].file` | string |   |   |   |
+| `checks.sandbox.issues[].line` | number |   |   |   |
+| `checks.sandbox.issues[].message` | string | yes |   |   |
+| `checks.sandbox.issues[].change` | string or null | yes |   |   |
 
 ## build.discard
 
@@ -141,7 +163,18 @@ No fields.
 | `draft.checks.issues[].words` | string or null | yes |   |   |
 | `draft.checks.issues[].message` | string | yes |   |   |
 | `draft.checks.at` | string | yes |   |   |
-| `draft.checks.testsRan` | `false` | yes |   |   |
+| `draft.checks.sandbox` | object | yes |   |   |
+| `draft.checks.sandbox.tests` | `"passed"`, `"failed"`, `"not_run"`, `"none"` | yes |   |   |
+| `draft.checks.sandbox.screens` | `"passed"`, `"failed"`, `"not_run"`, `"none"` | yes |   |   |
+| `draft.checks.sandbox.reason` | string or null | yes |   |   |
+| `draft.checks.sandbox.key` | string or null | yes |   |   |
+| `draft.checks.sandbox.issues` | array of object | yes |   |   |
+| `draft.checks.sandbox.issues[].extension` | string | yes |   |   |
+| `draft.checks.sandbox.issues[].check` | `"tests"`, `"screens"` | yes |   |   |
+| `draft.checks.sandbox.issues[].file` | string |   |   |   |
+| `draft.checks.sandbox.issues[].line` | number |   |   |   |
+| `draft.checks.sandbox.issues[].message` | string | yes |   |   |
+| `draft.checks.sandbox.issues[].change` | string or null | yes |   |   |
 | `draft.copy` | object or null | yes |   |   |
 | `draft.copy.filledAt` | string or null | yes |   |   |
 | `draft.copy.made` | array of string | yes |   |   |
@@ -166,7 +199,7 @@ No fields.
 
 ## build.extension
 
-Put a business's own extension in the builder's draft (the builder's turns only), in place of extension.propose: commits the working copy written with extension.write, checks it as extension.check does, and records ONE change in the draft. When the check passes the change is installed on the preview copy at once (the business sees it beside the chat) and reaches live data only when a person presses Publish. When it fails, the answer is status 'check_failed' with the issues, and the change is recorded as needing a fix: fix the files with extension.write and call build.extension again, which replaces it. A standard pack's id is refused: write your own extension that adds to it. `words` is the plain-words line people see ("New record: Project, linked to Organisation"). Bump `version` in defineExtension for each change.
+Put a business's own extension in the builder's draft (the builder's turns only), in place of extension.propose: commits the working copy written with extension.write, checks it as extension.check does, runs its tests and the screen rules in the checks sandbox (every tool and automation must be named in a test, and the tests must pass), and records ONE change in the draft. When the check passes the change is installed on the preview copy at once (the business sees it beside the chat) and reaches live data only when a person presses Publish. When it fails, the answer is status 'check_failed' with the issues, and the change is recorded as needing a fix: fix the files with extension.write and call build.extension again, which replaces it. A standard pack's id is refused: write your own extension that adds to it. `words` is the plain-words line people see ("New record: Project, linked to Organisation"). Bump `version` in defineExtension for each change.
 
 |  |  |
 | --- | --- |

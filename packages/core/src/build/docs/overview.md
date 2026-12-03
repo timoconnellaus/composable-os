@@ -45,6 +45,12 @@ is not the builder's: that is done on the app's own screens or with the Assistan
   check that fails is recorded as a failed change with its issues, which keeps Publish disabled
   until a passing commit replaces it; a change that uses the extension's objects (a board of its
   records) is checked after it on the copy.
+- **The checks sandbox**: a container with the platform's own checkout and no network, where an
+  extension's files at their commit get what `cos ext test` and the screen lint give a pack:
+  every tool and automation named in a test, the tests passing in workerd, and no hand-written
+  shared part, local money or date formatter, or rule in a block. `build.extension` runs it with
+  the extension check, so a tool no test names or a failing test fails the change and the builder
+  is told which; Publish runs it again. One container per business.
 - **A reverse**: what undoes a change once live: a named operation (a view made is deleted, a
   dashboard changed is changed back to what it held, a dashboard deleted is made again).
 - **A version**: what one Publish applied, with what undoes each change.
@@ -106,7 +112,8 @@ it applies, the reverse is recorded with the version.
    longer applies is marked as needing fixing.
 3. **Undo.** Undo on a change takes it out of the draft, and the copy is rebuilt without it. A change that later changes use asks
    first ("Undo this and the 2 changes that use it?") and takes them with it.
-4. **Publish.** The dialog lists every change with Undo on each, says the checks passed, and says
+4. **Publish.** The dialog lists every change with Undo on each, says the checks passed (with an
+   extension in the draft, "the extension check, its tests, and the screen rules"), and says
    what happens to live data. Publish applies them; everyone sees them the next time they open a
    page. A change that fails on live data stops the publish there: what applied is a version, and
    the failed change and those after it stay in the draft with the reason.
@@ -137,8 +144,9 @@ The draft, its checks by dry run, Undo, Discard, Publish, History and going back
 agent and its chat; the Build page; the Build link; the Assistant's hand-off; the preview of
 the app on a copy of the business's data, with its viewers, widths, outlines, Refresh, sample rows
 and the would-have-sent list; the monthly limit; pointing at something in the preview; and
-extensions written through the builder. The checks sandbox (an extension's own tests and the
-screen rules before Publish), export and import of the extension workspace, and starting a
-product are not built yet. Without a
+extensions written through the builder; and the checks sandbox. Export and import of the
+extension workspace and starting a product are not built yet. On a deployment without the
+checks sandbox (it needs Containers, and the deploy engine does not make it yet), the checks pass
+without an extension's tests and screen rules, and the dialog says they did not run. Without a
 copy (a deployment that has none), a change to something another change in the draft makes
 (renaming a dashboard the draft adds) is checked when it is published.

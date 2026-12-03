@@ -581,6 +581,15 @@ How stage 3b added authoring ([ADR 0041](adr/0041-extension-authoring-and-propos
   (the call from the Assistant or MCP still is); its reverse reinstalls the earlier commit or
   disables a new extension. A change that names an extension's objects is checked after it on the
   copy, not by the dry run on live.
+- **The checks sandbox** (stage 87 step 4, [ADR 1092](adr/1092-the-checks-sandbox.md)):
+  `cos ext test` and the screen lint need Node, so they run in a container (`apps/checks`,
+  cos-checks) built for each release from the checkout, with no network and one per client. The
+  runner's `runChecks` reads an extension's files at its commit, and the names of its tools and
+  automations from the manifest it evaluated, and sends them over `CHECKS_SANDBOX` (kept apart:
+  the client names its container); `build.extension` and Publish run it, and its issues join the
+  draft's checks. Extension code runs only in workerd: in the runner, and in the container only
+  as its tests, each run a process group killed at its five-minute deadline. A deployment without
+  the binding says the tests did not run.
 - **Code Mode** ([ADR 0042](adr/0042-code-mode.md)): the MCP `code` tool (operation `code.run`)
   runs a client model's script in a throwaway Dynamic Worker as the connected user's `mcp` actor.
   - **Calls.** Each `ops.call` goes through the pipeline with that user's role, scopes and

@@ -16,7 +16,9 @@ stage 24) client apps. Stage 81 (ADR 1002) makes a product what a business runs 
 menu and its words) and calls what is deployed the **host**; until its step 2 the packs and names
 are in the host definition, `hosts/<id>/host.ts`, and in a client repo's `product.ts`. The CRM
 is sold to many orgs; Ghetto Movement (stage 27) is a product for one org. Nothing in the data
-model knows about products.
+model knows about products. Stage 91 (ADR 1160) widens it to the whole composition: also its
+glossary and messages, starters, **product setup**, the switchable parts of packs it turns on
+(`features`), the order of its objects' bindings (`bindings`), a demo dataset and **scenarios**.
 
 **Host definition**
 What a **host** is deployed as (stage 81, ADR 1002): `hosts/<id>/host.ts` (`defineHost`,
@@ -593,7 +595,23 @@ show in it. Changing it relabels amounts; there is no FX.
 
 **Seed record**
 A record an extension declares to be created once when its object is installed (the default
-pipelines and stages), with a deterministic id.
+pipelines and stages), with a deterministic id. A pack seeds only what it cannot work without, in
+neutral words; anything named for a kind of business is a product's **setup** (ADR 1160).
+
+**Product setup**
+The set-up records and settings a business starts with, listed in its product
+(`products/<id>/setup.ts`, stage 91, ADR 1160): **setup entries** of three kinds
+(`record`, `settings`, `call`), each run once per client as an operation call by the host after
+its packs install, recorded by key in the client's ledger. An untouched copy follows the
+product's later changes; an edited one is left. An **upgrade entry** (`upgrade: true`) is a new
+entry that also reaches businesses already running. Not a **starter** (stage 82: a rule,
+automation or pipeline the product ships), and not a **seed record**.
+_Avoid_: template, preset (stage 79's menu)
+
+**Scenario**
+A test in `products/<id>/scenarios/` that walks one day of a kind of business through operations
+across its packs, in workerd (stage 91). Not a **journey** (stage 53's automatic messages), and
+not an e2e test (which drives screens).
 
 **Quarantine**
 What happens to an extension after 3 consecutive failed runs: it is disabled (status
@@ -1476,6 +1494,14 @@ standard: a shipped pack, a block's code or a product in `products/`. Running th
 classes, settings, records, rules and automations) is not the builder's: the normal screens and the
 Assistant do it.
 _Avoid_: studio, editor (for the whole page), the assistant (a person's own thread, ADR 0340)
+
+**Checks sandbox** (stage 87 step 4, ADR 1092)
+The container where a business's own extension gets the checks a pack gets in a checkout that need
+Node: `cos ext test` (every tool and automation named in a test, and the tests passing) and the
+screen lint. Built for each release from the platform's checkout, with no network, one per
+business. The builder's extension changes and Publish run it; extension code itself still runs in
+the runner.
+_Avoid_: test runner, CI (for this)
 
 **Draft** (of a build)
 The one list of **changes** a business has not yet published: each an operation call, an extension

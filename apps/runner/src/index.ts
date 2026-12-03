@@ -37,6 +37,7 @@ import {
   runStaffingDue,
   runTimedMovesDue,
   runWaitlistDue,
+  type SandboxRun,
   type ShippedExtension,
   type ShippedInstallResult,
   type StartRunInput,
@@ -75,6 +76,7 @@ import { dispatchAutomationMessages, runDeferredDue } from "./automations/dispat
 import { automationHost } from "./automations/host.ts";
 import { pollIntegrationEvents } from "./automations/integration-events.ts";
 import { runAutomationCron } from "./automations/schedule.ts";
+import { type ChecksEnv, runChecks } from "./checks/sandbox.ts";
 import { inClientScope, provideRunnerClientScope } from "./client-scope.ts";
 import { deploymentEnv as workerEnv } from "./deployment-env.ts";
 import { Executor, type ExecutorOptions } from "./executor/executor.ts";
@@ -163,6 +165,11 @@ export function extensionHost(env: Env, options: ExecutorOptions = {}): Extensio
     runCode: (input) => executor.runCode(input),
     runProducer: (input) => executor.runProducer(input),
     describeChange: (input) => executor.describeChange(input),
+    runChecks: (input) =>
+      runChecks(env as ChecksEnv, input.extensions, {
+        files: (id, commit) => ws().files(id, commit),
+        evaluate: (target) => executor.evaluate(target),
+      }),
   };
 }
 
@@ -251,6 +258,13 @@ export class ClientRunner implements RunnerRpc {
   }
   describeChange(input: Parameters<ExtensionHost["describeChange"]>[0]) {
     return extensionHost(this.#env).describeChange(input);
+  }
+  runChecks(input: { extensions: { id: string; commit: string }[] }): Promise<SandboxRun> {
+    const host = extensionHost(this.#env);
+    return runChecks(this.#env as ChecksEnv, input.extensions, {
+      files: (id, commit) => host.files(id, commit),
+      evaluate: (target) => host.evaluate(target),
+    });
   }
 
   /**
@@ -539,6 +553,9 @@ export default class Runner extends WorkerEntrypoint<Env> implements RunnerRpc {
   }
   describeChange(input: Parameters<ExtensionHost["describeChange"]>[0]) {
     return this.#self().describeChange(input);
+  }
+  runChecks(input: { extensions: { id: string; commit: string }[] }) {
+    return this.#self().runChecks(input);
   }
   installShipped() {
     const result = this.#self().installShipped();
