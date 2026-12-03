@@ -66,13 +66,12 @@ function main() {
   const packs = readdirSync(dir, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && existsSync(join(dir, entry.name, "index.ts")))
     .map((entry) => [entry.name, readFileSync(join(dir, entry.name, "index.ts"), "utf8")]);
-  const exceptions = readExceptions(
-    readFileSync(join(root, "packages", "sdk", "src", "tier.ts"), "utf8"),
-  );
-  if (!exceptions.size) {
+  const tierSource = readFileSync(join(root, "packages", "sdk", "src", "tier.ts"), "utf8");
+  if (!/export const TIER_EXCEPTIONS[\s\S]*?\n\}\);/.test(tierSource)) {
     console.error("packages/sdk/src/tier.ts: TIER_EXCEPTIONS could not be read");
     process.exit(1);
   }
+  const exceptions = readExceptions(tierSource);
   const problems = checkPackTiers(packs, exceptions);
   if (problems.length) {
     for (const problem of problems) console.error(problem);
