@@ -4,7 +4,14 @@
 // install's DDL, state rows and audit commit in the operation's single D1 batch.
 
 import type { CoreDatabase } from "@composable-os/db";
-import { type ExtensionManifest, type ManifestIssue, validateManifest } from "@composable-os/sdk";
+import {
+  type ExtensionManifest,
+  type ManifestIssue,
+  type TieredPack,
+  tierIssues,
+  tierOf,
+  validateManifest,
+} from "@composable-os/sdk";
 import { type Kysely, sql } from "kysely";
 import { allowanceHostIssues } from "../allowance/check.ts";
 import { automationSyncStatements } from "../automations/registry.ts";
@@ -164,6 +171,14 @@ export async function checkManifest(
       }
     });
   }
+  // The tier rule (ADR 0980, stage 78 step 4): a general pack requires no domain pack and names a
+  // domain pack's object only inside a part that needs it. Against what is installed and on here,
+  // and the packs `cos ext check` installed beside it.
+  if (manifest && tierOf(manifest) === "general") {
+    for (const issue of tierIssues(manifest, await tieredPacks(db, options.beside ?? []))) {
+      all.push({ stage: "contract", code: "contract", path: issue.path, message: issue.message });
+    }
+  }
   // An allowance declaration against what is installed (ADR 0494): another extension's spender
   // must let this holder pay, and fields one relation away must exist with the right type.
   if (manifest) {
@@ -227,10 +242,42 @@ export interface CheckOptions {
    */
   installed?: readonly string[];
   /**
+   * Packs beside it, with their tiers and objects, for the tier rule (ADR 0980), as well as the
+   * installed ones: `cos ext check` passes the ones it installed before this one.
+   */
+  beside?: readonly TieredPack[];
+  /**
    * Packs beside it to check its roles with (ADR 0990), as well as the installed ones:
    * `cos ext check` passes its sibling packs that declare roles.
    */
   peers?: readonly RolePack[];
+}
+
+/** The installed, active extensions' tiers and objects, and `beside` (which wins on an id). */
+async function tieredPacks(
+  db: Kysely<CoreDatabase>,
+  beside: readonly TieredPack[],
+): Promise<TieredPack[]> {
+  const rows = await db
+    .selectFrom("core_extensions")
+    .select(["id", "manifest"])
+    .where("status", "=", "active")
+    .execute();
+  const packs = new Map<string, TieredPack>();
+  for (const row of rows) {
+    try {
+      const parsed = JSON.parse(row.manifest) as { objects?: Record<string, unknown> };
+      packs.set(row.id, {
+        id: row.id,
+        tier: tierOf(parsed),
+        objects: Object.keys(parsed.objects ?? {}),
+      });
+    } catch {
+      // A manifest that does not parse declares no tier.
+    }
+  }
+  for (const pack of beside) packs.set(pack.id, pack);
+  return [...packs.values()];
 }
 
 /** The pack's roles against the installed, active, shipped packs and `peers` (rolePartProblems). */

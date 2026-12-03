@@ -68,6 +68,7 @@ export default defineExtension({
   id: "equipment",
   version: "0.1.0",
   contractVersion: 1,
+  tier: "general",
   label: "Equipment",
   description:
     "A register of what the business owns and looks after, with tags, suppliers, costs and " +

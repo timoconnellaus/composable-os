@@ -456,6 +456,25 @@
     "memberships": ["bookings"],
     "programs": ["bookings"]
   },
+  "tiers": {
+    "bookings": "general",
+    "content": "general",
+    "courses": "general",
+    "dailychecks": "general",
+    "deals": "general",
+    "equipment": "general",
+    "forms": "general",
+    "jobs": "general",
+    "knowledge": "general",
+    "leads": "general",
+    "lifecycle": "general",
+    "memberships": "general",
+    "offers": "general",
+    "programs": "domain",
+    "rostering": "general",
+    "shop": "general",
+    "ticketing": "general"
+  },
   "owner": {
     "operations": [
       "approval.approve",

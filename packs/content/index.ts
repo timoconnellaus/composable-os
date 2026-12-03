@@ -16,6 +16,7 @@ export default defineExtension({
   id: "content",
   version: "0.2.0",
   contractVersion: 1,
+  tier: "general",
   label: "Content",
   description:
     "Blog posts and their categories: staff write and schedule them, a person publishes them, " +

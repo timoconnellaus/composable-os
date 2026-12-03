@@ -6,6 +6,8 @@ sidebar:
 editUrl: false
 ---
 
+A general pack: a business of another kind installs it unchanged. It requires no domain pack.
+
 Requires [programs](/packs/programs/), [content](/packs/content/): the host refuses to install it while one is missing.
 
 ## Theme (`courses.theme`)
