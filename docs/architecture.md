@@ -529,7 +529,15 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   setup, or a client moved to another product, runs it once; a failed entry writes no record and
   is retried. `dryRunProductSetup` runs the setup over the builder's simulation (`simulatedCall`,
   ADR 0022) with nothing written; an entry naming a pack record an earlier entry would make is
-  `deferred` to the real run, as the simulation's overlay holds core's records only. A release's client kit carries `products.json` (each product's packs
+  `deferred` to the real run, as the simulation's overlay holds core's records only. **Scenarios**
+  (stage 91 step 7, Part H) are tests in `products/<id>/scenarios/` walking a day of the business
+  through operations; they and each product's product test (`products/test/workerd/<id>.test.ts`,
+  `productTest`: setup new, twice, the demo on top of an edited setup, then the upgrade entries)
+  start from the harness `productHost` (`products/src/testing`, `@composable-os/products/testing`)
+  and run in cos-runner's workerd suite, whose test setup gives the harness its runtime (the
+  runner's host, install, setup runner and pipeline; `apps/runner/test/products/`), since core
+  depends on the products package. `checkProduct` fails a product with no scenario unless it is on
+  `SCENARIOS_PENDING` (empty; only shrinks). A release's client kit carries `products.json` (each product's packs
   and retired packs), and `cos fleet upgrade` refuses, before it pauses anyone, a release that
   lacks a client's product or one of its additions. The package's tests run it. A client runs a product by the client setting `COS_PRODUCT` (stage 81
   step 3; `currentProduct` in core reads it per request).
@@ -1433,6 +1441,9 @@ packages/
 products/
   crm/                 the CRM: its definition (product.ts) and its apps
     apps/control/      hosted SaaS control plane and dispatch Worker (stage 10)  → "crm-control", "crm-dispatch"
+  gym/                 the gym: product.ts, setup.ts and scenarios/ (stage 91)
+  src/                 Product, the check, setup; testing/ the scenario harness (stage 91 Part H)
+  test/workerd/        each product's product test, run in cos-runner's workerd suite
 skills/                agent skills for building on the platform (stage 21, ADR 0405) and in client repos (stage 24)
 templates/client/      the client repo `cos create` writes (stage 24): apps/web, apps/mobile, product.ts
 blocks/                the platform's blocks (stage 24, MIT): ui-* (web base layer), native-base, sign-in

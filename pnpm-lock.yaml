@@ -442,6 +442,9 @@ importers:
       '@composable-os/config':
         specifier: workspace:*
         version: link:../../packages/config
+      '@composable-os/products':
+        specifier: workspace:*
+        version: link:../../products
       esbuild:
         specifier: 0.28.2
         version: 0.28.2

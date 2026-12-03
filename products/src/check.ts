@@ -19,6 +19,8 @@
 //   - a product with no demo dataset that is not on `DEMO_PENDING`, one on it that has one, and a
 //     demo that names (`{ $setup }`) what is not a record entry of the product's setup (stage 91
 //     Part G);
+//   - a product with no scenario (`products/<id>/scenarios/*.test.ts`) that is not on
+//     `SCENARIOS_PENDING`, and one on it that has one (stage 91 Part H);
 // and `checkHistory` refuses a pack that leaves a product without being retired, and a released
 // setup key reused for another kind or a released call changed (stage 91).
 import type { Catalog } from "./catalog.ts";
@@ -99,6 +101,38 @@ function missingLeft(ref: string, catalog: Catalog): string | null {
  * product on it that has one), and a new product never joins it.
  */
 export const DEMO_PENDING: readonly string[] = Object.freeze(["crm"]);
+
+/**
+ * The products that ship with no scenario yet (stage 91 Part H, ADR 1160 decision 7). Empty: the
+ * gym and the CRM each have theirs. The list only shrinks, as `DEMO_PENDING` does: a new product
+ * never joins it, so a product ships with at least one scenario.
+ */
+export const SCENARIOS_PENDING: readonly string[] = Object.freeze([]);
+
+/** What is wrong with `product`'s scenarios against the scenario files the repository holds. */
+function checkScenarios(product: Product, catalog: Catalog): ProductIssue[] {
+  const files = Object.hasOwn(catalog.scenarios, product.id)
+    ? (catalog.scenarios[product.id] ?? [])
+    : [];
+  const pending = SCENARIOS_PENDING.includes(product.id);
+  if (files.length === 0 && !pending) {
+    return [
+      {
+        path: "scenarios",
+        message: `product ${product.id} has no scenario: add a test in products/${product.id}/scenarios/ that walks a day of the business (products/src/testing)`,
+      },
+    ];
+  }
+  if (files.length > 0 && pending) {
+    return [
+      {
+        path: "scenarios",
+        message: `product ${product.id} has a scenario: take it off SCENARIOS_PENDING (the list only shrinks)`,
+      },
+    ];
+  }
+  return [];
+}
 
 /** What is wrong with `product`'s demo against the datasets the release carries. */
 function checkDemo(product: Product, catalog: Catalog): ProductIssue[] {
@@ -345,6 +379,7 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
 
   issues.push(...checkSetup(product, catalog));
   issues.push(...checkDemo(product, catalog));
+  issues.push(...checkScenarios(product, catalog));
   return issues;
 }
 

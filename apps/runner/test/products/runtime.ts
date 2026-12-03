@@ -1,0 +1,154 @@
+// The product harness's runtime (stage 91 Part H): what `@composable-os/products/testing` is built
+// on, from this suite's own host (helpers.ts): the real extension host shipping the product's
+// packs as a release does (`shippedExtensions`, COS_PACKS), the real install, the real setup
+// runner and its ledger, and operation calls through the pipeline as a staff account or a
+// customer. Loaded by the products harness only (harness.ts registers it), so the other files of
+// the suite pay nothing for it.
+import { env } from "cloudflare:workers";
+import {
+  type ActingUser,
+  beginProductSetup,
+  type CustomerPrincipal,
+  dryRunProductSetup,
+  type ExtensionHost,
+  type InvocationContext,
+  installShippedExtensions,
+  invokeByName,
+  newId,
+  refreshSchemaRegistry,
+  runProductSetup,
+  setDeployedProduct,
+  setDeployedTestEnvironment,
+} from "@composable-os/core";
+import type {
+  CustomerHandle,
+  HarnessRuntime,
+  LedgerRow,
+  StaffHandle,
+} from "@composable-os/products/testing";
+import { automationHost } from "../../src/automations/host.ts";
+import { shippedExtensions } from "../../src/extensions/shipped-list.ts";
+import { integrationRuntime } from "../../src/integrations/runtime.ts";
+import { db, host, unique } from "../helpers.ts";
+
+/** The extension host of a deployment whose product lists `packs`. */
+function deployment(packs: readonly string[]): ExtensionHost {
+  const list = { COS_PACKS: packs.join(",") };
+  return {
+    ...host,
+    shipped: async () => (await shippedExtensions(list)).map(({ files: _files, ...meta }) => meta),
+    commitShipped: async (id) => {
+      const pack = (await shippedExtensions(list)).find((p) => p.id === id);
+      if (!pack) throw new Error(`No shipped extension ${id}`);
+      return host.commit({
+        id,
+        files: pack.files,
+        message: `Shipped ${id} ${pack.version}`,
+        author: { name: "Composable OS", email: "release@composableos.dev" },
+      });
+    },
+  };
+}
+
+export function harnessRuntime(): HarnessRuntime {
+  let extensionHost: ExtensionHost = host;
+  const integrations = integrationRuntime(env);
+  const staffContext = (user: ActingUser, at?: Date): InvocationContext => ({
+    actor: "human",
+    user,
+    origin: { surface: "ui" },
+    db,
+    integrations,
+    extensionHost,
+    automationHost: automationHost(env),
+    ...(at ? { clock: () => at } : {}),
+  });
+  /** The account as the pipeline reads it now (its role changes with a pack role). */
+  async function acting(handle: StaffHandle): Promise<ActingUser> {
+    const row = await env.DB.prepare("SELECT id, name, email, role FROM core_user WHERE id = ?")
+      .bind(handle.id)
+      .first<ActingUser>();
+    if (!row) throw new Error(`No user ${handle.id}`);
+    return row;
+  }
+  return {
+    async deploy(product) {
+      extensionHost = deployment(product.packs);
+      setDeployedProduct({ COS_PRODUCT: product.id });
+      setDeployedTestEnvironment({ COS_TEST_ENVIRONMENT: "true" });
+      await refreshSchemaRegistry(db.query);
+      const installed = await installShippedExtensions({ db, host: extensionHost });
+      const failed = installed.filter((r) => r.outcome === "failed");
+      if (failed.length) {
+        throw new Error(`${product.id}'s packs did not install: ${JSON.stringify(failed)}`);
+      }
+      await refreshSchemaRegistry(db.query);
+    },
+    async beginSetup(product, as) {
+      await beginProductSetup(db, product, { as });
+    },
+    dryRunSetup: (product) => dryRunProductSetup({ db, product, extensionHost }),
+    runSetup: (product) => runProductSetup({ db, product, extensionHost }),
+    async ledger(product) {
+      const { results } = await env.DB.prepare(
+        "SELECT key, kind, state, made FROM core_product_setup WHERE product = ? ORDER BY key",
+      )
+        .bind(product)
+        .all<{ key: string; kind: string; state: string; made: string | null }>();
+      return results.map(
+        (r): LedgerRow => ({
+          key: r.key,
+          kind: r.kind,
+          state: r.state,
+          id: (JSON.parse(r.made ?? "null") as { id?: string | null } | null)?.id ?? null,
+        }),
+      );
+    },
+    async staffAccount(name, role) {
+      const id = newId("user");
+      const email = `${unique("staff")}@example.com`;
+      const now = new Date().toISOString();
+      await env.DB.prepare(
+        "INSERT INTO core_user (id, name, email, email_verified, created_at, updated_at, role) VALUES (?, ?, ?, 1, ?, ?, ?)",
+      )
+        .bind(id, name, email, now, now, role)
+        .run();
+      return { id, name };
+    },
+    async customerAccount(by, label) {
+      const tag = unique(label).toLowerCase();
+      const email = `${tag}@members.test`;
+      const person = (await invokeByName(
+        "person.create",
+        { givenName: `Given-${tag}`, familyName: "Customer", emails: [{ email }] },
+        staffContext(await acting(by)),
+      )) as { id: string };
+      const customerId = `cus_${tag}`;
+      const now = new Date().toISOString();
+      await env.DB.prepare(
+        "INSERT INTO core_customer (id, person_id, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, ?, ?)",
+      )
+        .bind(customerId, person.id, email, now, now)
+        .run();
+      return { personId: person.id, customerId, email };
+    },
+    async callAsStaff(as, op, input, at) {
+      return invokeByName(op, input, staffContext(await acting(as), at));
+    },
+    async callAsCustomer(as: CustomerHandle, op, input, at) {
+      const principal: CustomerPrincipal = {
+        kind: "customer",
+        customerId: as.customerId,
+        personId: as.personId,
+      };
+      return invokeByName(op, input, {
+        principal,
+        db,
+        integrations,
+        extensionHost,
+        ...(at ? { clock: () => at } : {}),
+      });
+    },
+    wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+  };
+}

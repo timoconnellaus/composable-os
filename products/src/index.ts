@@ -23,6 +23,7 @@ export {
   type Released,
   type ReleasedProduct,
   type ReleasedSetupEntry,
+  SCENARIOS_PENDING,
 } from "./check.ts";
 export {
   CORE_PAGES,

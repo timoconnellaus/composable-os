@@ -33,6 +33,7 @@
     "@cloudflare/vitest-plugin": "1.5.1",
     "@composable-os/agent-a2ui": "workspace:*",
     "@composable-os/config": "workspace:*",
+    "@composable-os/products": "workspace:*",
     "esbuild": "0.28.2",
     "vitest": "5.1.0",
     "wrangler": "4.157.0"

@@ -159,5 +159,14 @@ export default defineWorkersTestConfig({
       ],
     }),
   }),
-  setupFiles: clientDbSetupFiles(["./test/apply-migrations.ts"]),
+  // The product harness's runtime (stage 91 Part H), loaded only by a file that asks for it.
+  setupFiles: clientDbSetupFiles(["./test/apply-migrations.ts", "./test/products/harness.ts"]),
+  // The products' scenarios and the product test run here, on this suite's host: the harness
+  // (`@composable-os/products/testing`) is built on it, and core depends on the products package.
+  include: [
+    "src/**/*.test.ts",
+    "test/**/*.test.ts",
+    "../../products/*/scenarios/**/*.test.ts",
+    "../../products/test/workerd/**/*.test.ts",
+  ],
 });

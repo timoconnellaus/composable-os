@@ -97,6 +97,11 @@ export interface Catalog {
    * `demoSetupKeys()`, read where the check runs.
    */
   demos: Readonly<Record<string, readonly string[]>>;
+  /**
+   * Each product's scenarios (stage 91 Part H): the test files in `products/<id>/scenarios/`, by
+   * product id, read from the repository where the check runs.
+   */
+  scenarios: Readonly<Record<string, readonly string[]>>;
 }
 
 /** A field's facts for setup. */
@@ -190,13 +195,14 @@ export function packFacts(manifest: ExtensionManifest): PackFacts {
 /**
  * The catalog of a set of packs, with core's own pages, screens and roles, core's operations
  * (`coreRegistry.list()`; `@composable-os/core` depends on this package, so the caller passes them)
- * and the demo datasets the release carries (`demos`, by product id: what demo-data's
- * `demoSetupKeys` gives).
+ * the demo datasets the release carries (`demos`, by product id: what demo-data's
+ * `demoSetupKeys` gives) and each product's scenario files (`scenarios`, by product id).
  */
 export function catalogOf(
   manifests: readonly ExtensionManifest[],
   coreOperations: readonly CarriedOperation[],
   demos: Readonly<Record<string, readonly string[]>>,
+  scenarios: Readonly<Record<string, readonly string[]>>,
 ): Catalog {
   const packs = Object.fromEntries(manifests.map((m) => [m.id, packFacts(m)]));
   const recordTabKeys: Record<string, string[]> = {};
@@ -221,6 +227,7 @@ export function catalogOf(
     coreRoles: CORE_ROLE_KEYS,
     recordTabKeys,
     demos,
+    scenarios,
     operations: Object.fromEntries(
       coreOperations.map((op) => [
         op.name,
