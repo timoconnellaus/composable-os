@@ -23,6 +23,9 @@ model from the builder. Don't trust its PR description: check.
    - No test was weakened to pass.
 4. **Verdict:**
    - Pass: `factory event <id> verify-pass --sha <SHA>`
-   - Fail: `factory event <id> verify-fail --detail "<numbered findings, each with file:line and what the spec says>"`
+   - Fail: `factory event <id> verify-fail --detail "<numbered findings, each with file:line and what the spec says>"`.
+     If a finding from your last return (in the item's history, `factory status`) is still there
+     unfixed, add `--repeat` and say which: a finding back unfixed twice in a row goes to the
+     owner, since the builder can't fix it.
 
 **Don't fix anything yourself.** Report only what you can point to, and don't bounce on taste.

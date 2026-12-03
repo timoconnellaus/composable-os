@@ -191,9 +191,9 @@ function toItem(item, { gates, repo, pulls }) {
     stage: item.source?.stage !== undefined ? String(item.source.stage) : null,
     pr: prOf(item, repo),
     counts: {
-      bounces: item.bounces ?? 0,
+      bounces: (item.bounces ?? 0) + (item.designBounces ?? 0),
       ciFixes: item.ciFixes ?? 0,
-      changesAsked: (item.ownerRework ?? 0) + (item.designRework ?? 0),
+      changesAsked: (item.ownerRework ?? 0) + (item.designRework ?? 0) + (item.ownerSendBacks ?? 0),
     },
     tags,
     history: history(item, gates, repo),

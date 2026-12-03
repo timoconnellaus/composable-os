@@ -36,8 +36,10 @@ export function measures({ items, rework = [], actions = [], reworkPrs = [], mai
   const firstPass = merged.filter(
     (i) =>
       !i.bounces &&
+      !i.designBounces &&
       !i.ciFixes &&
       !i.ownerRework &&
+      !i.ownerSendBacks &&
       !i.history.some((h) => h.event === "contract-drift"),
   );
   const finished = mainRuns.filter((r) => ["success", "failure"].includes(r.conclusion));
@@ -49,7 +51,7 @@ export function measures({ items, rework = [], actions = [], reworkPrs = [], mai
     escaped: [...escaped].filter(Boolean),
     repeatCauseRate: pct(repeats.length, rework.length),
     firstPassYield: pct(firstPass.length, merged.length),
-    bounces: merged.reduce((n, i) => n + (i.bounces ?? 0), 0),
+    bounces: merged.reduce((n, i) => n + (i.bounces ?? 0) + (i.designBounces ?? 0), 0),
     ciFixes: merged.reduce((n, i) => n + (i.ciFixes ?? 0), 0),
     contractStops: merged.filter((i) => i.history.some((h) => h.event === "contract-drift")).length,
     mainGreen: pct(green.length, finished.length),

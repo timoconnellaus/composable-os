@@ -26,5 +26,8 @@ You build one item to its spec, in this workspace, as one PR.
 - **Commit everything, then finish with:**
   `factory event <id> built --pr <N>`
 
-**On a bounce,** the verifier's findings are in the item's history (`factory status`). Fix
-the cause, not the symptom, then send `built` again.
+**On a bounce,** the verifier's or the design check's findings are in the item's history
+(`factory status`). Fix the cause, not the symptom, then send `built` again. If a finding can't
+be fixed in this item (it needs platform work, it contradicts the spec or the agreed mockup, or
+the check is wrong), don't try again: send `factory event <id> blocked --detail "<the finding,
+and why it can't be fixed here>"`, and the owner decides.

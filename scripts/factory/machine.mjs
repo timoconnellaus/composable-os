@@ -3,7 +3,9 @@
 // so every rule (bounce and fix limits, verdicts tied to a commit, where the owner is needed) is
 // tested directly in machine.test.mjs.
 
-export const LIMITS = { bounces: 2, ciFixes: 3, conflicts: 3 };
+// The checks' returns are many (the owner's budget, 2026-12-04), since each return is a fix; what
+// can't be fixed is caught by `repeat` instead (a check's finding back unfixed, twice in a row).
+export const LIMITS = { bounces: 10, designBounces: 10, ciFixes: 3, conflicts: 3, repeats: 2 };
 
 // Stations in order. `waiting` on an item says it is held for the owner at its station.
 export const STATIONS = [
@@ -38,6 +40,25 @@ function hold(item, reason, event, detail) {
 }
 
 export class TransitionError extends Error {}
+
+// A check's return to the builder, counted in `count`. `e.repeat` says a finding from the check's
+// last return is still there: the builder couldn't fix it. Back unfixed twice in a row, or past
+// the check's budget, the item is held for the owner instead.
+function sendBack(item, e, count, check) {
+  const n = (item[count] ?? 0) + 1;
+  const repeats = e.repeat ? (item.repeats ?? 0) + 1 : 0;
+  const counted = { ...item, [count]: n, repeats };
+  if (repeats >= LIMITS.repeats)
+    return hold(
+      counted,
+      `stuck: the ${check} found the same thing ${repeats + 1} times in a row`,
+      e.type,
+      e.detail,
+    );
+  if (n > LIMITS[count])
+    return hold(counted, `stuck: the ${check} sent it back ${n} times`, e.type, e.detail);
+  return move(item, "build", e.type, { [count]: n, repeats, verdict: null, detail: e.detail });
+}
 
 function expect(item, ...stations) {
   if (!stations.includes(item.station))
@@ -131,43 +152,30 @@ export function apply(item, e) {
       expect(item, "verify");
       needSha(e);
       const verdict = { sha: e.sha, model: e.model ?? verifierModel(item), at: at() };
-      return move(item, item.screens ? "design" : "ci", "verify-pass", { verdict, detail: e.sha });
+      return move(item, item.screens ? "design" : "ci", "verify-pass", {
+        verdict,
+        repeats: 0,
+        detail: e.sha,
+      });
     }
 
-    case "verify-fail": {
+    case "verify-fail":
       expect(item, "verify");
-      const bounces = item.bounces + 1;
-      if (bounces > LIMITS.bounces)
-        return hold(
-          { ...item, bounces },
-          `stuck: verifier bounced it ${bounces} times`,
-          "verify-fail",
-          e.detail,
-        );
-      return move(item, "build", "verify-fail", { bounces, verdict: null, detail: e.detail });
-    }
+      return sendBack(item, e, "bounces", "verifier");
 
     case "design-pass":
       expect(item, "design");
       return hold(
-        move(item, "walkthrough", "design-pass"),
+        move(item, "walkthrough", "design-pass", { repeats: 0 }),
         "watch the walkthrough",
         "walkthrough-ready",
         e.detail,
       );
 
-    case "design-fail": {
+    // The design check has its own budget: the verifier's returns don't use it up.
+    case "design-fail":
       expect(item, "design");
-      const bounces = item.bounces + 1;
-      if (bounces > LIMITS.bounces)
-        return hold(
-          { ...item, bounces },
-          `stuck: design check bounced it ${bounces} times`,
-          "design-fail",
-          e.detail,
-        );
-      return move(item, "build", "design-fail", { bounces, verdict: null, detail: e.detail });
-    }
+      return sendBack(item, e, "designBounces", "design check");
 
     case "walkthrough-approve":
       expect(item, "walkthrough");
@@ -248,6 +256,29 @@ export function apply(item, e) {
       if (!item.waiting) throw new TransitionError(`${item.id} is not waiting`);
       return { ...item, waiting: null, history: log(item, "resolve", e.detail) };
 
+    // The owner's choices on an item held for them (decisionOptions lists which apply).
+    case "owner-send-back":
+      // Back to the builder with the last finding and the owner's note. The owner chose it, so it
+      // is counted on its own and doesn't use up the verifier's or the design check's returns.
+      if (!item.waiting) throw new TransitionError(`${item.id} is not waiting for the owner`);
+      if (["queued", "contract", "mockup", "done", "dropped"].includes(item.station))
+        throw new TransitionError(`${item.id} at ${item.station} has nothing built to send back`);
+      return move(item, "build", "owner-send-back", {
+        ownerSendBacks: (item.ownerSendBacks ?? 0) + 1,
+        verdict: null,
+        detail: e.detail,
+      });
+
+    case "owner-pass-design":
+      // The owner overrules the design check's finding: on to the walkthrough, where they watch it.
+      expect(item, "design");
+      if (!item.waiting) throw new TransitionError(`${item.id} is not waiting for the owner`);
+      return hold(
+        move(item, "walkthrough", "owner-pass-design", { detail: e.detail }),
+        "watch the walkthrough",
+        "walkthrough-ready",
+      );
+
     case "drop":
       return move(item, "dropped", "drop", { detail: e.detail });
 
@@ -302,9 +333,63 @@ export function troubles(item) {
     item.bounces ? `${item.bounces} verifier bounce${item.bounces > 1 ? "s" : ""}` : "",
     item.ciFixes ? `${item.ciFixes} CI fix${item.ciFixes > 1 ? "es" : ""}` : "",
     item.ownerRework ? `the owner asked for changes ${item.ownerRework} time(s)` : "",
-    item.designRework ? `${item.designRework} design check failure(s)` : "",
+    item.designBounces ? `the design check sent it back ${item.designBounces} time(s)` : "",
+    item.designRework ? `the owner changed the mockup ${item.designRework} time(s)` : "",
+    item.ownerSendBacks ? `the owner sent it back ${item.ownerSendBacks} time(s)` : "",
     seen("blocked") ? `a session was blocked ${seen("blocked")} time(s)` : "",
     seen("contract-drift") ? "the contract drifted from the spec" : "",
     item.station === "dropped" ? "the item was dropped" : "",
   ].filter(Boolean);
+}
+
+// Each decision option's event in the machine.
+export const DECISION_EVENTS = {
+  "send-back": "owner-send-back",
+  "pass-design": "owner-pass-design",
+  retry: "resolve",
+  drop: "drop",
+};
+
+// The choices an item held for the owner offers when no walkthrough or mockup gate covers it
+// (kim shows them as a decision gate), each with its event in DECISION_EVENTS: retry is `resolve`
+// with the owner's note, send-back returns it to the builder, pass-design overrules the design
+// check, drop ends it.
+export function decisionOptions(item) {
+  if (!item.waiting || ["walkthrough", "mockup"].includes(item.station)) return [];
+  const stuck = /^stuck/.test(item.waiting.reason);
+  const options = [];
+  // Past the builder: what it built can go back to it.
+  if (["verify", "design", "ci", "ci-fix", "merge"].includes(item.station))
+    options.push({
+      id: "send-back",
+      label: "Send it back to the builder",
+      detail: "With the last finding and your note. It doesn't count against the limit.",
+      primary: stuck,
+      needsComment: false,
+    });
+  if (item.station === "design")
+    options.push({
+      id: "pass-design",
+      label: "Pass the design check",
+      detail: "The finding is wrong or not worth fixing: on to the walkthrough.",
+      primary: false,
+      needsComment: true,
+    });
+  options.push({
+    id: "retry",
+    label: stuck ? "Try this station again" : "Carry on",
+    detail: stuck
+      ? "A fresh session at this station, with your note."
+      : "You've dealt with what held it: the station's session runs again, with your note.",
+    primary: !stuck,
+    needsComment: stuck,
+  });
+  options.push({
+    id: "drop",
+    label: "Drop it",
+    detail: "End the item. Its workspace is removed and the retro runs.",
+    primary: false,
+    needsComment: true,
+  });
+  return options;
 }

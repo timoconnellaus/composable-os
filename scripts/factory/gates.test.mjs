@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   closeGate,
+  decisionGate,
   gateEvent,
   mockupGate,
   mockupRound,
@@ -197,4 +198,50 @@ test("a mockup's pick is mockup-approve with the option; another round is mockup
   assert.equal(more.type, "mockup-change");
   assert.equal(more.request, "Less scrolling");
   assert.equal(gateEvent(gate, { round: 1, decision: "pick", option: "zz" }), null);
+});
+
+const held = {
+  ...item,
+  station: "design",
+  waiting: { reason: "stuck: the design check sent it back 3 times", since: now },
+  history: [
+    { at: now, event: "built", detail: "a1b2c3d" },
+    { at: now, event: "design-fail", detail: "The card prints `+ Deleted at: 2026-12-03T19:58Z`." },
+  ],
+};
+
+test("a held item's decision gate asks why it's held, with the finding and its choices", () => {
+  const g = decisionGate(held, { now });
+  assert.equal(g.id, "s91-5-decision");
+  assert.equal(g.type, "decision");
+  assert.equal(g.round, 1);
+  assert.equal(g.decision.question, "Stuck: the design check sent it back 3 times. What next?");
+  assert.match(g.decision.context, /Deleted at/);
+  assert.deepEqual(
+    g.decision.options.map((o) => o.id),
+    ["send-back", "pass-design", "retry", "drop"],
+  );
+  assert.equal(decisionGate(held, { previous: g, now }).round, 2);
+  assert.equal(decisionGate({ ...held, waiting: null }, { now }), null);
+});
+
+test("choosing an option is its event, with the owner's note and what held it", () => {
+  const g = decisionGate(held, { now });
+  const back = gateEvent(g, { decision: "choose", option: "send-back", round: 1 });
+  assert.equal(back.type, "owner-send-back");
+  assert.match(back.detail, /^The owner chose: Send it back to the builder\./);
+  assert.match(back.detail, /What held it:[\s\S]*Deleted at/);
+  const retry = gateEvent(g, { decision: "choose", option: "retry", round: 1, comment: "again" });
+  assert.equal(retry.type, "resolve");
+  assert.match(retry.detail, /again/);
+  // An option that needs a note refuses none; a stale round, an unknown option or a closed gate
+  // is no event.
+  assert.equal(gateEvent(g, { decision: "choose", option: "drop", round: 1 }), null);
+  assert.equal(gateEvent(g, { decision: "choose", option: "send-back", round: 2 }), null);
+  assert.equal(gateEvent(g, { decision: "choose", option: "nope", round: 1 }), null);
+  assert.equal(
+    gateEvent(closeGate(g, now), { decision: "choose", option: "send-back", round: 1 }),
+    null,
+  );
+  assert.equal(gateEvent(g, { decision: "drop", option: "drop", round: 1 }), null);
 });
