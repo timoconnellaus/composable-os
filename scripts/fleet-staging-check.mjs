@@ -34,7 +34,8 @@
 //
 // CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID are read from the environment of `check`,
 // `teardown` and `remove` only. Nothing here prints them, the account's workers.dev subdomain, a
-// key or a password: each is masked in the log (`::add-mask::`) and cut out of every line written.
+// key or a password: each is masked in the log, a multi-line one line by line, and cut out of every
+// line written, through fleet-operate's helpers (`githubMask`, `sanitize`).
 // The keys file and the exports are in RUNNER_TEMP, outside the checkout, and deleted at the end.
 import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
@@ -52,6 +53,7 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { CloudflareClient, isSaasNotEnabled } from "../packages/release/src/cloudflare.ts";
+import { githubMask, sanitize } from "./fleet-operate.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 /** The workflow's environment: RUNNER_TEMP, GITHUB_*, and the two Cloudflare secrets. */
@@ -154,14 +156,11 @@ export function workerName(prefix, role) {
 
 // --- output ---------------------------------------------------------------------------------------
 
-/** Cuts every secret out of a text; each is masked in the Actions log as well. */
-export function sanitize(text, secrets) {
-  let out = String(text);
-  for (const secret of secrets) {
-    if (secret && secret.length >= 4) out = out.split(secret).join("***");
-  }
-  return out;
-}
+/**
+ * Cuts every secret, and every line of a multi-line one, out of a text; each is masked in the
+ * Actions log as well. The one helper `fleet-operate` uses.
+ */
+export { sanitize };
 
 /**
  * What a failed command most likely needed, in a line: a feature the account may not have, or a
@@ -2493,9 +2492,11 @@ function summary(text) {
   if (ENV.GITHUB_STEP_SUMMARY) appendFileSync(ENV.GITHUB_STEP_SUMMARY, `${text}\n\n`);
 }
 
-const mask = (value) => {
-  if (value && ENV.GITHUB_ACTIONS === "true") process.stdout.write(`::add-mask::${value}\n`);
-};
+/**
+ * Masks a secret in the Actions log through `fleet-operate`'s helper: one mask command per line
+ * of a multi-line value (GitHub masks only a value's first line), and nothing outside Actions.
+ */
+export const mask = githubMask(ENV, (text) => process.stdout.write(text));
 
 /** The account's client, and what names it (the token, its id, its workers.dev subdomain), masked. */
 async function account() {
