@@ -445,7 +445,11 @@ build step changes its own line here (CONTRIBUTING.md, Working in parallel).
   refuses a pack without (`scripts/check-pack-tiers.mjs`), `tierIssues` in `cos ext check` and the
   install check, `tiers` in `roles.json`, Courses' dated exception (`TIER_EXCEPTIONS`); no migration
 
-- **Step 5** — not built — needs: step 1 — Declared parts (`parts`, `needs`, `switchable`)
+- **Step 5** — built — PR #678 — Declared parts (`parts`, `needs`, `switchable`): the
+  manifest's `parts` in the SDK's schema and `validateManifest` (`packages/sdk/src/parts.ts`), the
+  live manifest the merge of the parts on, `reconcileWaiting` on install, disable and enable,
+  `ShippedExtension.features` for stage 91, `roles.json`'s `parts`, migration 1810, dated notes on
+  ADRs 1130 and 0812
 
 - **Step 6** — not built — needs: step 5 — Courses without Programs and Content
 

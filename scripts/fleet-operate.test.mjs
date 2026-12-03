@@ -35,6 +35,8 @@ import {
   COMMANDS,
   childEnv,
   chooseProduct,
+  githubMask,
+  jwkSecrets,
   MODEL_ROLE_CHOICES,
   NOT_ANSWERING,
   notAnswering,
@@ -43,6 +45,7 @@ import {
   readInputs,
   recordedModelRoles,
   redactEmail,
+  sanitize,
   TAKEN,
   takeSecrets,
   withSecretFiles,
@@ -1354,6 +1357,133 @@ test("fleet-install with Stream: five flags, the token and key by 0600 file remo
     FLEET_STREAM_SIGNING_JWK: Buffer.from(JWK).toString("base64"),
   });
   assert.ok(!everythingOf(b64).includes("private-exponent-never-printed"));
+});
+
+// A JWK as a person might paste it: pretty-printed, with every RSA private part.
+const PRETTY_JWK = JSON.stringify(
+  {
+    kty: "RSA",
+    kid: "b".repeat(32),
+    n: "modulus-never-printed-AAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    e: "AQAB",
+    d: "private-exponent-never-printed-BBBBBBBBBBBBBBBBBBBB",
+    p: "prime-p-never-printed-CCCCCCCCCCCCCCCCCCCCCCCC",
+    q: "prime-q-never-printed-DDDDDDDDDDDDDDDDDDDDDDDD",
+    dp: "dp-never-printed-EEEEEEEEEEEEEEEEEEEEEEEEEEEE",
+    dq: "dq-never-printed-FFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+    qi: "qi-never-printed-GGGGGGGGGGGGGGGGGGGGGGGGGGGG",
+  },
+  null,
+  2,
+);
+const PRIVATE_PARTS = ["n", "d", "p", "q", "dp", "dq", "qi"].map((k) => JSON.parse(PRETTY_JWK)[k]);
+
+/** What the runner's mask writes to stdout, inside or outside GitHub Actions. */
+function stdoutOfMasking(values, env = { GITHUB_ACTIONS: "true" }) {
+  let out = "";
+  const mask = githubMask(env, (text) => {
+    out += text;
+  });
+  for (const v of values) mask(v);
+  return out;
+}
+
+/** The values the `::add-mask::` lines mask; fails on any other line. */
+function maskedBy(stdout) {
+  const lines = stdout.split("\n");
+  assert.equal(lines.pop(), "", "stdout ends with a line break");
+  return lines.map((l) => {
+    assert.match(l, /^::add-mask::\S/, `not an add-mask line: ${l}`);
+    return l.slice("::add-mask::".length);
+  });
+}
+
+for (const [name, secret] of [
+  ["base64 of pretty-printed JSON", Buffer.from(PRETTY_JWK).toString("base64")],
+  ["raw pretty-printed JSON", PRETTY_JWK],
+]) {
+  test(`a JWK stored as ${name}: masking writes only add-mask lines, each private part on its own`, () => {
+    const stdout = stdoutOfMasking(jwkSecrets(secret));
+    const masked = maskedBy(stdout);
+    // No line of the JSON is ever outside an add-mask line, and every one long enough is masked.
+    for (const line of PRETTY_JWK.split("\n").map((l) => l.trim())) {
+      if (line.length >= 4) assert.ok(masked.includes(line), `${line} was not masked`);
+    }
+    for (const part of PRIVATE_PARTS) assert.ok(masked.includes(part), `${part} not on its own`);
+    // Before anything else is written: the parts come first, the text after.
+    assert.ok(masked.indexOf(PRIVATE_PARTS[1]) < masked.indexOf(`"d": "${PRIVATE_PARTS[1]}",`));
+  });
+}
+
+test("a compact single-line JWK is masked as before: the whole value and each part", () => {
+  const masked = maskedBy(stdoutOfMasking(jwkSecrets(JWK)));
+  assert.ok(masked.includes(JWK));
+  for (const k of ["n", "d", "p", "q"])
+    assert.ok(masked.includes(JSON.parse(JWK)[k]), `${k} not masked`);
+  assert.equal(
+    maskedBy(stdoutOfMasking(["one-line-secret-value"])).join(),
+    "one-line-secret-value",
+  );
+});
+
+test("any multi-line secret is masked line by line, and no line of it is printed", () => {
+  const secret =
+    "-----BEGIN KEY-----\r\n  line-one-of-the-key  \nline-two-of-the-key\n\nab\n-----END KEY-----\n";
+  const stdout = stdoutOfMasking([secret]);
+  assert.deepEqual(maskedBy(stdout), [
+    "-----BEGIN KEY-----",
+    "line-one-of-the-key",
+    "line-two-of-the-key",
+    "-----END KEY-----",
+  ]);
+  assert.ok(!/::add-mask::[^\n]*\n(?!::add-mask::|$)/.test(stdout), "a line break inside a mask");
+});
+
+test("sanitize cuts every line of a multi-line secret, whole or alone", () => {
+  const secret = "first-secret-line\nsecond-secret-line";
+  assert.equal(sanitize(`a ${secret} b`, [secret]), "a *** b");
+  assert.equal(sanitize("got second-secret-line here", [secret]), "got *** here");
+  const b64 = Buffer.from(PRETTY_JWK).toString("base64");
+  const cut = sanitize(`echo:\n${PRETTY_JWK}\n  "dq": "x",`, jwkSecrets(b64));
+  for (const part of PRIVATE_PARTS) assert.ok(!cut.includes(part), `${part} left in`);
+  assert.ok(!cut.includes('"kty": "RSA"'));
+});
+
+test("outside GitHub Actions, masking writes nothing", () => {
+  for (const env of [{}, { GITHUB_ACTIONS: "false" }, { GITHUB_ACTIONS: "1" }]) {
+    assert.equal(stdoutOfMasking([PRETTY_JWK, "single-line-secret"], env), "");
+  }
+});
+
+test("fleet-install with a pretty-printed base64 JWK: the log and summary hold no line of it", async () => {
+  const leaky = ({ argv, files }) => ({
+    code: 0,
+    out: [argv.join(" "), ...Object.values(files).map((f) => f.text)].join("\n"),
+  });
+  const h = harness({ cosAnswer: leaky });
+  let stdout = "";
+  h.deps.mask = githubMask({ GITHUB_ACTIONS: "true" }, (t) => {
+    stdout += t;
+  });
+  const b64 = Buffer.from(PRETTY_JWK).toString("base64");
+  assert.equal(
+    await h.run(realInstall, {
+      FLEET_KEYS: keys64(),
+      ...STREAM_IDS,
+      ...STREAM_SECRETS,
+      FLEET_STREAM_SIGNING_JWK: b64,
+    }),
+    0,
+    h.written.summary,
+  );
+  const masked = maskedBy(stdout);
+  for (const part of PRIVATE_PARTS) assert.ok(masked.includes(part), `${part} not masked`);
+  const everything = everythingOf(h);
+  for (const part of PRIVATE_PARTS) assert.ok(!everything.includes(part), `${part} was written`);
+  for (const line of PRETTY_JWK.split("\n")
+    .map((l) => l.trim())
+    .filter((l) => l.length >= 4))
+    assert.ok(!everything.includes(line), `${line} was written`);
 });
 
 test("fleet-install: Stream's five or none; without Stream an install still runs", async () => {

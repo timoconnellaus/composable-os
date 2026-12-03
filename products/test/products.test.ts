@@ -21,6 +21,7 @@ import {
 import { carriedCatalog } from "./carried.ts";
 
 let catalog: Catalog;
+// Loading every pack and core's registry takes seconds; more on a busy CI runner.
 beforeAll(async () => {
   catalog = await carriedCatalog();
 }, 60_000);

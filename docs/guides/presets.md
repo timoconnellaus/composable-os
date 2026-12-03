@@ -148,8 +148,11 @@ Any other business (one running before a release added setup, one moved with
 | a new business | - | - | applied |
 | a running business | - | - | applied only with `upgrade: true` |
 
-A changed `call` never runs again. An entry that fails is recorded with why and tried again at
-the next request; the install is not recorded as done until none fails.
+A changed `call` never runs again. An entry that needs a pack the client does not have (its own
+pack list narrower than its product's) is skipped as `pack-missing`, not failed, and runs once the
+pack is installed. An entry that fails is recorded with why and tried again later: the install is
+recorded with a time to try again, five minutes after the first failed run, doubling to six hours,
+or at once when a release or the client's packs change.
 
 ## The demo
 
