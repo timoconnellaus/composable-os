@@ -437,7 +437,7 @@ build step changes its own line here (CONTRIBUTING.md, Working in parallel).
   requires nothing, Programs and Memberships require Bookings; no migration; routine mail's tie
   ignores read-only relations; the tier field (step 4) not added
 
-- **Step 3** — built — PR #TBD — The coach's identifiers: `bookings.staffmember` (object, with
+- **Step 3** — built — PR #689 — The coach's identifiers: `bookings.staffmember` (object, with
   `renamedFrom: "coach"`) and the `staffMember` field on a series, a class and an appointment
   (`renamedFrom: "coach"`), the `staffmember` role key in Bookings, Programs and Rostering,
   `bookings:staffmember`, `staffMemberId`, `staffMemberDay`, `no_staff_member_free`, Shop's
