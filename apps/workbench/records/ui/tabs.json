@@ -1,0 +1,12 @@
+{
+  "part": "ui/tabs",
+  "name": "Tabs",
+  "source": "packages/ui/src/components/tabs.tsx",
+  "approval": {
+    "fingerprint": "f18f9b34b51f84ac",
+    "by": "owner",
+    "at": "2026-12-02T04:56:08.625Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/tabs (Tabs), as it looks now at f18f9b34b51f84ac. (the workbench's approve button)"
+  }
+}

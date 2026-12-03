@@ -1,0 +1,12 @@
+{
+  "part": "ui/toggle-group",
+  "name": "ToggleGroup",
+  "source": "packages/ui/src/components/toggle-group.tsx",
+  "approval": {
+    "fingerprint": "45dbe9ada08ea8dc",
+    "by": "owner",
+    "at": "2026-12-02T04:53:45.933Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/toggle-group (ToggleGroup), as it looks now at 45dbe9ada08ea8dc. (the workbench's approve button)"
+  }
+}

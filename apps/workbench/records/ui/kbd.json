@@ -1,0 +1,12 @@
+{
+  "part": "ui/kbd",
+  "name": "Kbd",
+  "source": "packages/ui/src/components/kbd.tsx",
+  "approval": {
+    "fingerprint": "0afb3decc3c77c64",
+    "by": "owner",
+    "at": "2026-12-02T04:55:40.489Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/kbd (Kbd), as it looks now at 0afb3decc3c77c64. (the workbench's approve button)"
+  }
+}

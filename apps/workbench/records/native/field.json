@@ -1,0 +1,12 @@
+{
+  "part": "native/field",
+  "name": "Field",
+  "source": "blocks/native-base/field.tsx",
+  "approval": {
+    "fingerprint": "c0cf00c5b7e1d3ad",
+    "by": "owner",
+    "at": "2026-12-02T04:58:16.671Z",
+    "commit": "1158230a3",
+    "words": "Approved: native/field (Field), as it looks now at c0cf00c5b7e1d3ad. (the workbench's approve button)"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "part": "ui/table",
+  "name": "Table",
+  "source": "packages/ui/src/components/table.tsx",
+  "approval": {
+    "fingerprint": "4df12d48182eeaeb",
+    "by": "owner",
+    "at": "2026-12-02T04:55:56.188Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/table (Table), as it looks now at 4df12d48182eeaeb. (the workbench's approve button)"
+  }
+}

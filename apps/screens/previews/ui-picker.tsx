@@ -1,7 +1,11 @@
 import { useState } from "react";
+import { Label } from "../../../blocks/ui-label/label.tsx";
 import { Picker } from "../../../blocks/ui-picker/picker.tsx";
 
 export const width = 480;
+// The list open on the long one: a search, what was chosen pinned first with its check mark.
+// Pressing its label opens it, as pressing the field does.
+export const click = "Harder versions (more";
 
 const FEW = [
   { value: "knee", label: "Knee push-up" },
@@ -25,14 +29,20 @@ export default function Preview() {
   const [few, setFew] = useState(["knee", "incline"]);
   const [many, setMany] = useState(["archer-push-up", "ring-push-up"]);
   return (
-    <div className="grid gap-5">
+    <div className="grid gap-5 pb-80">
       <div className="grid gap-2">
         <span className="font-medium text-sm">Easier versions (up to seven: all shown)</span>
         <Picker label="Easier versions" options={FEW} value={few} onValueChange={setFew} />
       </div>
       <div className="grid gap-2">
-        <span className="font-medium text-sm">Harder versions (more: a search)</span>
-        <Picker label="Harder versions" options={MANY} value={many} onValueChange={setMany} />
+        <Label htmlFor="harder">Harder versions (more: a field that opens a list)</Label>
+        <Picker
+          id="harder"
+          label="Harder versions"
+          options={MANY}
+          value={many}
+          onValueChange={setMany}
+        />
       </div>
     </div>
   );

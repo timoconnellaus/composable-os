@@ -1,0 +1,12 @@
+{
+  "part": "native/sheet",
+  "name": "Sheet",
+  "source": "blocks/native-base/sheet.tsx",
+  "approval": {
+    "fingerprint": "b21ed081885454e1",
+    "by": "owner",
+    "at": "2026-12-02T04:58:17.245Z",
+    "commit": "1158230a3",
+    "words": "Approved: native/sheet (Sheet), as it looks now at b21ed081885454e1. (the workbench's approve button)"
+  }
+}

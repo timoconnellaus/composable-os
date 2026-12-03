@@ -1,5 +1,6 @@
 import { cn } from "../ui-utils/utils.ts";
 import { cva, type VariantProps } from "class-variance-authority";
+import { Loader2Icon } from "lucide-react";
 import { Slot } from "radix-ui";
 import type * as React from "react";
 
@@ -37,15 +38,24 @@ const buttonVariants = cva(
   },
 );
 
+/**
+ * A button. `busy` while its action runs: a spinner takes the place of its icon (or comes before
+ * its label), the label stays, and it can't be pressed again until the action is done.
+ */
 function Button({
   className,
   variant = "default",
   size = "default",
   asChild = false,
+  busy = false,
+  disabled,
+  children,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean;
+    /** The action is running: shows a spinner, and the button can't be pressed. */
+    busy?: boolean;
   }) {
   const Comp = asChild ? Slot.Root : "button";
 
@@ -54,9 +64,25 @@ function Button({
       data-slot="button"
       data-variant={variant}
       data-size={size}
-      className={cn(buttonVariants({ variant, size, className }))}
+      data-busy={busy || undefined}
+      aria-busy={busy || undefined}
+      disabled={disabled || busy}
+      className={cn(
+        buttonVariants({ variant, size, className }),
+        // The spinner stands in for the button's own icon.
+        busy && "[&>svg:not([data-busy-spinner])]:hidden",
+      )}
       {...props}
-    />
+    >
+      {busy && !asChild ? (
+        <>
+          <Loader2Icon data-busy-spinner aria-hidden className="motion-safe:animate-spin" />
+          {children}
+        </>
+      ) : (
+        children
+      )}
+    </Comp>
   );
 }
 

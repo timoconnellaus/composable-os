@@ -15,6 +15,7 @@ import {
   formatMinuteOfDay,
   formatMinutes,
   formatMonth,
+  nameOfWeekday,
   sameWallClock,
   weekOf,
 } from "../src/display.ts";
@@ -131,6 +132,11 @@ describe("dates", () => {
     );
     expect(formatDay("2026-12-03", { month: "long" })).toBe("3 December 2026");
     expect(formatMonth("2026-12-03")).toBe("December 2026");
+    // A calendar's column heads: 0 is Sunday.
+    expect(nameOfWeekday(1)).toBe("Monday");
+    expect(nameOfWeekday(2, { length: "short" })).toBe("Tue");
+    expect(nameOfWeekday(0, { length: "narrow" })).toBe("S");
+    expect(nameOfWeekday(7)).toBe("");
     // Months an engine's own short names disagree on.
     expect(formatDay("2026-06-02", { weekday: "short", year: false })).toBe("Tue 2 Jun");
     expect(formatDay("2026-09-02")).toBe("2 Sep 2026");

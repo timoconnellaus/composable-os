@@ -1,0 +1,12 @@
+{
+  "part": "ui/tooltip",
+  "name": "Tooltip",
+  "source": "packages/ui/src/components/tooltip.tsx",
+  "approval": {
+    "fingerprint": "943a03d1426e8ce4",
+    "by": "owner",
+    "at": "2026-12-02T04:56:53.793Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/tooltip (Tooltip), as it looks now at 943a03d1426e8ce4. (the workbench's approve button)"
+  }
+}

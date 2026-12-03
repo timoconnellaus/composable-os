@@ -1,0 +1,12 @@
+{
+  "part": "ui/field",
+  "name": "Field",
+  "source": "packages/ui/src/components/field.tsx",
+  "approval": {
+    "fingerprint": "4e30a3ca6a7164cb",
+    "by": "owner",
+    "at": "2026-12-02T04:47:46.696Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/field (Field), as it looks now at 4e30a3ca6a7164cb. (the workbench's approve button)"
+  }
+}

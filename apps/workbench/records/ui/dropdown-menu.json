@@ -1,0 +1,12 @@
+{
+  "part": "ui/dropdown-menu",
+  "name": "DropdownMenu",
+  "source": "packages/ui/src/components/dropdown-menu.tsx",
+  "approval": {
+    "fingerprint": "4418e65232653405",
+    "by": "owner",
+    "at": "2026-12-02T04:56:37.344Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/dropdown-menu (DropdownMenu), as it looks now at 4418e65232653405. (the workbench's approve button)"
+  }
+}

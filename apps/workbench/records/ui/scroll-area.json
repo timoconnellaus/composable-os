@@ -1,0 +1,12 @@
+{
+  "part": "ui/scroll-area",
+  "name": "ScrollArea",
+  "source": "packages/ui/src/components/scroll-area.tsx",
+  "approval": {
+    "fingerprint": "ad8b6bb36fab2cef",
+    "by": "owner",
+    "at": "2026-12-02T04:55:40.753Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/scroll-area (ScrollArea), as it looks now at ad8b6bb36fab2cef. (the workbench's approve button)"
+  }
+}

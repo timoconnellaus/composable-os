@@ -1,0 +1,12 @@
+{
+  "part": "native/text",
+  "name": "Text",
+  "source": "blocks/native-base/text.tsx",
+  "approval": {
+    "fingerprint": "2d0a554f9fa98080",
+    "by": "owner",
+    "at": "2026-12-02T04:58:49.924Z",
+    "commit": "1158230a3",
+    "words": "Approved: native/text (Text), as it looks now at 2d0a554f9fa98080. (the workbench's approve button)"
+  }
+}

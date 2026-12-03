@@ -1,0 +1,38 @@
+{
+  "part": "ui/button",
+  "threads": [
+    {
+      "id": "ui/button#1",
+      "part": "ui/button",
+      "scenario": null,
+      "width": null,
+      "look": null,
+      "target": null,
+      "state": "closed",
+      "createdAt": "2026-12-02T04:47:17.524Z",
+      "updatedAt": "2026-12-02T04:54:32.807Z",
+      "messages": [
+        {
+          "by": "owner",
+          "at": "2026-12-02T04:47:17.524Z",
+          "text": "do we have a loading state example?"
+        },
+        {
+          "by": "agent",
+          "at": "2026-12-02T04:47:30.862Z",
+          "text": "No: Button has no loading state today. Screens put their own spinner inside the button (11 places, e.g. the import wizard), and only the native Button has busy. I'd add a busy prop: a spinner in place of the icon, the label kept, the button disabled and aria-busy. Then I'd add a Busy scenario and swap the hand-made spinners for it. Shall I?"
+        },
+        {
+          "by": "owner",
+          "at": "2026-12-02T04:48:42.041Z",
+          "text": "yes"
+        },
+        {
+          "by": "agent",
+          "at": "2026-12-02T04:52:08.917Z",
+          "text": "Done. Button has busy: a spinner takes the place of its icon (or goes before the label), the label stays, it can't be pressed, and it's announced as busy. It's in the new Busy scenario. The six hand-made spinners inside buttons now use it: the import wizard's three steps, Publish, Sync now, and the assistant's Send and action buttons. The blocks' copy (ui-button) is regenerated."
+        }
+      ]
+    }
+  ]
+}

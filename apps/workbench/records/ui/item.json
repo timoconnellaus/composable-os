@@ -1,0 +1,12 @@
+{
+  "part": "ui/item",
+  "name": "Item",
+  "source": "packages/ui/src/components/item.tsx",
+  "approval": {
+    "fingerprint": "5f9948385aa83a87",
+    "by": "owner",
+    "at": "2026-12-02T04:55:40.216Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/item (Item), as it looks now at 5f9948385aa83a87. (the workbench's approve button)"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "part": "ui/dialog",
+  "name": "Dialog",
+  "source": "packages/ui/src/components/dialog.tsx",
+  "approval": {
+    "fingerprint": "827d85d1b5808887",
+    "by": "owner",
+    "at": "2026-12-02T04:56:27.365Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/dialog (Dialog), as it looks now at 827d85d1b5808887. (the workbench's approve button)"
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "name": "@composable-os/workbench",
+  "version": "0.0.0",
+  "license": "FSL-1.1-ALv2",
+  "private": true,
+  "description": "Every shared part drawn in every scenario, width and look, with comments pinned to what is drawn, and a record of each part's fingerprint and approval (stage 88).",
+  "type": "module",
+  "bin": {
+    "workbench": "./bin/workbench.mjs"
+  },
+  "scripts": {
+    "dev": "node bin/workbench.mjs serve",
+    "workbench": "node bin/workbench.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@composable-os/client": "workspace:*",
+    "@composable-os/core": "workspace:*",
+    "@composable-os/sdk": "workspace:*",
+    "@composable-os/ui": "workspace:*",
+    "@tanstack/react-query": "5.105.3",
+    "@tanstack/react-router": "1.170.46",
+    "lucide-react": "1.67.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-native-web": "0.21.4",
+    "sonner": "2.0.8"
+  },
+  "devDependencies": {
+    "@composable-os/config": "workspace:*",
+    "@playwright/test": "1.64.1",
+    "@tailwindcss/vite": "4.3.4",
+    "@types/node": "24.19.2",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.2.1",
+    "react-native": "0.88.1",
+    "tailwindcss": "4.3.4",
+    "typescript": "6.0.3",
+    "vite": "8.3.5"
+  }
+}

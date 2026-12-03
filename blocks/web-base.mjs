@@ -30,6 +30,8 @@ export const COMPONENTS = [
   "button",
   "card",
   "checkbox",
+  "command",
+  "dialog",
   "empty",
   "empty-state",
   "field",
@@ -37,9 +39,11 @@ export const COMPONENTS = [
   "item",
   "label",
   "picker",
+  "popover",
   "radio-group",
   "select",
   "separator",
+  "sheet",
   "skeleton",
   "switch",
   "table",
@@ -50,7 +54,7 @@ export const COMPONENTS = [
 ];
 
 /** The hooks of packages/ui a block may use (no part of a screen): one block, `ui-hooks`. */
-export const HOOKS = ["use-forget-on-leave"];
+export const HOOKS = ["use-forget-on-leave", "use-mobile"];
 
 /** What the app has that a block never imports: a client app has its own. */
 const PROVIDED = new Set(["react", "react-dom"]);
@@ -68,7 +72,10 @@ const packageOf = (specifier) =>
  * One file of packages/ui as a block's: its imports of packages/ui pointed at the blocks beside
  * it, with the blocks it depends on and the npm packages it needs, read from those imports.
  */
-export function asBlock(source, { components = COMPONENTS, versions = uiPackage.dependencies }) {
+export function asBlock(
+  source,
+  { components = COMPONENTS, hooks = HOOKS, versions = uiPackage.dependencies },
+) {
   const dependsOn = new Set();
   const packages = new Set();
   const text = source.replace(IMPORT, (whole, keyword, specifier) => {
@@ -84,6 +91,13 @@ export function asBlock(source, { components = COMPONENTS, versions = uiPackage.
         );
       dependsOn.add(`ui-${component}`);
       return `${keyword}"../ui-${component}/${component}.tsx"`;
+    }
+    const hook = /^@composable-os\/ui\/hooks\/([a-z-]+)$/.exec(specifier)?.[1];
+    if (hook) {
+      if (!hooks.includes(hook))
+        throw new Error(`imports ${specifier}, which is not in the base layer: add it to HOOKS`);
+      dependsOn.add("ui-hooks");
+      return `${keyword}"../ui-hooks/${hook}.ts"`;
     }
     if (specifier.startsWith("@composable-os/") || specifier.startsWith("."))
       throw new Error(`imports ${specifier}, which a client app does not have`);

@@ -1,0 +1,12 @@
+{
+  "part": "ui/label",
+  "name": "Label",
+  "source": "packages/ui/src/components/label.tsx",
+  "approval": {
+    "fingerprint": "b77a4371b64b37fc",
+    "by": "owner",
+    "at": "2026-12-02T04:49:22.817Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/label (Label), as it looks now at b77a4371b64b37fc. (the workbench's approve button)"
+  }
+}

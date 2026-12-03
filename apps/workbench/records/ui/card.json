@@ -1,0 +1,12 @@
+{
+  "part": "ui/card",
+  "name": "Card",
+  "source": "packages/ui/src/components/card.tsx",
+  "approval": {
+    "fingerprint": "7145a988aa3133c3",
+    "by": "owner",
+    "at": "2026-12-02T04:53:56.558Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/card (Card), as it looks now at 7145a988aa3133c3. (the workbench's approve button)"
+  }
+}

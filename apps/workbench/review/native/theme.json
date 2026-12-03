@@ -1,0 +1,28 @@
+{
+  "part": "native/theme",
+  "threads": [
+    {
+      "id": "native/theme#1",
+      "part": "native/theme",
+      "scenario": null,
+      "width": null,
+      "look": null,
+      "target": null,
+      "state": "fixed",
+      "createdAt": "2026-12-02T04:59:19.725Z",
+      "updatedAt": "2026-12-02T06:30:44.824Z",
+      "messages": [
+        {
+          "by": "owner",
+          "at": "2026-12-02T04:59:19.725Z",
+          "text": "need you to check these with an algorithm e.g. muted on danger is hard to read"
+        },
+        {
+          "by": "agent",
+          "at": "2026-12-02T06:30:44.823Z",
+          "text": "Done, with an algorithm in two places.\n1. The theme: blocks/native-base/contrast.ts lists every pair of colours the native blocks draw together (what sits on what) and the WCAG 2 contrast each needs: 4.5 for words, 3 for icons and large words. A test (blocks/test/theme-contrast.test.tsx) fails when any pair falls short, on a light and a dark brand. It found real failures. Light: muted on a list 4.4, red on a list 4.4, red on the 'no' surface 4.0, and green, amber and blue icons at 2.2–2.8. Dark: red on the 'no' surface 3.6, and white on a red badge 2.8. I darkened those colours on light and adjusted the dark set; all pairs pass now. Muted on danger was never a pair the blocks draw: the palette put muted words on every swatch, which was misleading, so I took it off. A new 'Contrast of each pair' scenario draws each pair with its ratio.\n2. Every frame in the workbench: a new measured check, a '◐ faint' chip, flags any text under WCAG contrast against what's actually painted behind it, on every component, web and native. The palette's own swatches will show some, since they draw raw colours like the border as text on purpose.\nNote: this changes how every native part looks (red, green and muted are a little darker), so the native parts you approved will need another look."
+        }
+      ]
+    }
+  ]
+}

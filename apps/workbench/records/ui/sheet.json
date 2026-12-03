@@ -1,0 +1,12 @@
+{
+  "part": "ui/sheet",
+  "name": "Sheet",
+  "source": "packages/ui/src/components/sheet.tsx",
+  "approval": {
+    "fingerprint": "5a3294d18e2b4528",
+    "by": "owner",
+    "at": "2026-12-02T04:56:53.501Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/sheet (Sheet), as it looks now at 5a3294d18e2b4528. (the workbench's approve button)"
+  }
+}

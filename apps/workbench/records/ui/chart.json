@@ -1,0 +1,12 @@
+{
+  "part": "ui/chart",
+  "name": "Chart",
+  "source": "packages/ui/src/components/chart.tsx",
+  "approval": {
+    "fingerprint": "7143a857a5f3629f",
+    "by": "owner",
+    "at": "2026-12-02T04:54:08.372Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/chart (Chart), as it looks now at 7143a857a5f3629f. (the workbench's approve button)"
+  }
+}

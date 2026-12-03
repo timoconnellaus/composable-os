@@ -1,0 +1,12 @@
+{
+  "part": "native/row",
+  "name": "Row",
+  "source": "blocks/native-base/row.tsx",
+  "approval": {
+    "fingerprint": "ffe0b2171cc9c0d0",
+    "by": "owner",
+    "at": "2026-12-02T04:58:49.636Z",
+    "commit": "1158230a3",
+    "words": "Approved: native/row (Row), as it looks now at ffe0b2171cc9c0d0. (the workbench's approve button)"
+  }
+}

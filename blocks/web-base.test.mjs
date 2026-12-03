@@ -40,10 +40,26 @@ test("a component that imports one outside the base layer is refused", () => {
   );
 });
 
-test("an import a client app cannot have is refused", () => {
+test("a component's import of a packages/ui hook points at the hooks block", () => {
+  const made = asBlock('import { useIsMobile } from "@composable-os/ui/hooks/use-mobile";', {
+    hooks: ["use-mobile"],
+    versions,
+  });
+  assert.match(made.text, /from "\.\.\/ui-hooks\/use-mobile\.ts"/);
+  assert.deepEqual(made.dependsOn, ["ui-hooks"]);
   assert.throws(
     () =>
-      asBlock('import { useIsMobile } from "@composable-os/ui/hooks/use-mobile";', { versions }),
+      asBlock('import { useThing } from "@composable-os/ui/hooks/use-thing";', {
+        hooks: ["use-mobile"],
+        versions,
+      }),
+    /not in the base layer: add it to HOOKS/,
+  );
+});
+
+test("an import a client app cannot have is refused", () => {
+  assert.throws(
+    () => asBlock('import { thing } from "@composable-os/client";', { versions }),
     /which a client app does not have/,
   );
   assert.throws(

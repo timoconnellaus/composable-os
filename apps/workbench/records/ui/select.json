@@ -1,0 +1,12 @@
+{
+  "part": "ui/select",
+  "name": "Select",
+  "source": "packages/ui/src/components/select.tsx",
+  "approval": {
+    "fingerprint": "e3e3e7265e3171b5",
+    "by": "owner",
+    "at": "2026-12-02T04:53:17.829Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/select (Select), as it looks now at e3e3e7265e3171b5. (the workbench's approve button)"
+  }
+}

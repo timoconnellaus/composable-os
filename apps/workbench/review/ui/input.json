@@ -1,0 +1,38 @@
+{
+  "part": "ui/input",
+  "threads": [
+    {
+      "id": "ui/input#1",
+      "part": "ui/input",
+      "scenario": null,
+      "width": null,
+      "look": null,
+      "target": null,
+      "state": "fixed",
+      "createdAt": "2026-12-02T04:48:30.084Z",
+      "updatedAt": "2026-12-02T06:37:29.320Z",
+      "messages": [
+        {
+          "by": "owner",
+          "at": "2026-12-02T04:48:30.084Z",
+          "text": "I think inputs could be more nuanced. Date input? Phone input? Email input? Address input would be with google geocoding. This could be new components btw"
+        },
+        {
+          "by": "agent",
+          "at": "2026-12-02T04:48:41.621Z",
+          "text": "Agreed, as new parts beside Input:\n- DateInput: our own picker in place of the browser's (the browser's stays light in dark mode and differs on every phone). It shows dates with the display helpers, in the host's time zone, with optional min and max.\n- PhoneInput: a country code chosen from the host's country, with the number formatted as typed and stored in international form (E.164).\n- EmailInput: an email keyboard, autocomplete, checked on leaving the field, and a typo hint (\"gmial.com, did you mean gmail.com?\").\n- AddressInput: suggestions as you type, which fill in street, suburb, region and postcode (the place inputs already do region and postcode), with typing the address by hand always possible. Google's geocoding can't be called from the screen. Extension code has no outside access except through a gatekeeper, so suggestions come from an operation the host runs, and the screen never holds a key. We'd need to choose the provider, whether to use Google through the gatekeeper we already have, and who pays for it.\nI'd build the first three now with their workbench scenarios. AddressInput would come next: manual entry first, then suggestions once the operation exists. Go ahead?"
+        },
+        {
+          "by": "owner",
+          "at": "2026-12-02T04:48:52.058Z",
+          "text": "yes"
+        },
+        {
+          "by": "agent",
+          "at": "2026-12-02T06:37:29.319Z",
+          "text": "DateInput, PhoneInput and EmailInput are in, each with 9 scenarios (left in the sidebar under Form controls). They all draw in every look, with no small tap targets or faint text.\n- DateInput: our own month grid. Today is marked; earliest and latest days can't be picked; it works by keyboard; you can type dates like '2/3' or '10 mar'; it's 44px on a phone.\n- PhoneInput: a country code plus the number, formatted as you type for AU, NZ, GB and US, stored in international form. Pasting '+64…' switches the country.\n- EmailInput: checked when you leave the field, with a 'did you mean gmail.com?' fix for about 25 common domains.\nFor you:\n1. The country list has about 45 countries in one Select, more than the 'about 7' rule. A countries prop narrows it, and typing a letter jumps through it. OK?\n2. A saved bad email shows its error as soon as the form opens. Dates and phones only complain when you leave the field.\n3. Should they become blocks too, so client apps get them? DateInput needs the blocks generator to allow @composable-os/client first.\nAddressInput is next, once you've decided the suggestions provider."
+        }
+      ]
+    }
+  ]
+}

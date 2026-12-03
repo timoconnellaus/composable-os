@@ -386,6 +386,35 @@ export function monthName(
   return dayNames(at, { locale: options.locale, month: options.short ? "short" : "long" }).month;
 }
 
+/**
+ * A weekday's name by its number (0 is Sunday, as `Date.getUTCDay` counts): `Monday`, `Mon` when
+ * `short`, `M` when `narrow` (a calendar's column heads). English is written here; another
+ * language's names are Intl's.
+ */
+export function nameOfWeekday(
+  weekday: number,
+  options: { length?: "long" | "short" | "narrow"; locale?: string } = {},
+): string {
+  if (!Number.isInteger(weekday) || weekday < 0 || weekday > 6) return "";
+  // 2 January 2000 was a Sunday.
+  const at = new Date(Date.UTC(2000, 0, 2 + weekday, 12));
+  const length = options.length ?? "long";
+  const locale = options.locale ?? DISPLAY_LOCALE;
+  if (length === "narrow" && !/^en\b/i.test(locale)) {
+    try {
+      return (
+        new Intl.DateTimeFormat(locale, { weekday: "narrow", timeZone: "UTC" })
+          .formatToParts(at)
+          .find((p) => p.type === "weekday")?.value ?? ""
+      );
+    } catch {
+      // A locale Intl does not know: English.
+    }
+  }
+  const name = dayNames(at, { locale, weekday: length === "long" ? "long" : "short" }).weekday;
+  return length === "narrow" ? name.slice(0, 1) : name;
+}
+
 // --- Durations ---------------------------------------------------------------------------------------
 
 /** A length in minutes as a reader sees it: `45 min`, `1 h`, `1 h 30 min`. Empty for none. */

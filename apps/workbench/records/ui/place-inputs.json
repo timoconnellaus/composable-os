@@ -1,0 +1,12 @@
+{
+  "part": "ui/place-inputs",
+  "name": "Place inputs",
+  "source": "packages/ui/src/components/place-inputs.tsx",
+  "approval": {
+    "fingerprint": "5abc474d46f3857d",
+    "by": "owner",
+    "at": "2026-12-02T04:51:54.033Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/place-inputs (Place inputs), as it looks now at 5abc474d46f3857d. (the workbench's approve button)"
+  }
+}

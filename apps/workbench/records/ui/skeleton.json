@@ -1,0 +1,12 @@
+{
+  "part": "ui/skeleton",
+  "name": "Skeleton",
+  "source": "packages/ui/src/components/skeleton.tsx",
+  "approval": {
+    "fingerprint": "ef315042bbab3637",
+    "by": "owner",
+    "at": "2026-12-02T04:55:55.916Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/skeleton (Skeleton), as it looks now at ef315042bbab3637. (the workbench's approve button)"
+  }
+}

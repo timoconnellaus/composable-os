@@ -1,0 +1,21 @@
+{
+  "part": "ui/alert",
+  "name": "Alert",
+  "source": "packages/ui/src/components/alert.tsx",
+  "approval": {
+    "fingerprint": "ca118e8ea3222eb6",
+    "by": "owner",
+    "at": "2026-12-02T04:54:21.642Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/alert (Alert), as it looks now at ca118e8ea3222eb6. (the workbench's approve button)"
+  },
+  "history": [
+    {
+      "fingerprint": "43082912a1e9146c",
+      "by": "owner",
+      "at": "2026-12-02T04:47:25.480Z",
+      "commit": "1158230a3",
+      "words": "Approved: ui/alert (Alert), as it looks now at 43082912a1e9146c. (the workbench's approve button)"
+    }
+  ]
+}

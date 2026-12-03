@@ -1,0 +1,12 @@
+{
+  "part": "ui/checkbox",
+  "name": "Checkbox",
+  "source": "packages/ui/src/components/checkbox.tsx",
+  "approval": {
+    "fingerprint": "9688130147c411f7",
+    "by": "owner",
+    "at": "2026-12-02T04:47:35.135Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/checkbox (Checkbox), as it looks now at 9688130147c411f7. (the workbench's approve button)"
+  }
+}

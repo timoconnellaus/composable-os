@@ -1,0 +1,12 @@
+{
+  "part": "ui/popover",
+  "name": "Popover",
+  "source": "packages/ui/src/components/popover.tsx",
+  "approval": {
+    "fingerprint": "c725d6d86c0aeeab",
+    "by": "owner",
+    "at": "2026-12-02T04:56:47.565Z",
+    "commit": "1158230a3",
+    "words": "Approved: ui/popover (Popover), as it looks now at c725d6d86c0aeeab. (the workbench's approve button)"
+  }
+}

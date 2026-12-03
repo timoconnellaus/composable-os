@@ -14,7 +14,7 @@ import {
   DialogTitle,
 } from "@composable-os/ui/components/dialog";
 import { useQueryClient } from "@tanstack/react-query";
-import { CircleAlertIcon, LoaderCircleIcon } from "lucide-react";
+import { CircleAlertIcon } from "lucide-react";
 import { useState } from "react";
 import { callOp } from "#/lib/operations";
 import { errorMessage, invalidateOps } from "#/lib/query";
@@ -135,10 +135,10 @@ export function PublishDialog({
           </Button>
           <Button
             onClick={() => void publish()}
-            disabled={!draft.canPublish || busy}
+            disabled={!draft.canPublish}
+            busy={busy}
             data-testid="publish-confirm"
           >
-            {busy ? <LoaderCircleIcon className="animate-spin" aria-hidden /> : null}
             Publish
           </Button>
         </DialogFooter>
