@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   CloudflareClient,
   type DeploymentState,
+  deployWorkers,
   type FleetDeployInput,
   fleetDeploymentNames,
   fleetDurableObjectMigration,
@@ -472,5 +473,105 @@ describe("a fleet's Durable Object migrations", () => {
     });
     expect(fleetDurableObjectMigration([], "fleet")).toBeUndefined();
     expect(fleetDurableObjectMigration(history, "fleet")?.new_tag).toBe("v2+fleet");
+  });
+});
+
+// Stage 87 step 4 (ADR 1092): the checks sandbox on a fleet. cos-checks is a fleet Worker with a
+// container; the engine makes its container application with the release's image from the
+// account's registry, ties it to the Worker's Durable Object namespace, and binds the runner to
+// it. An upgrade of a fleet installed before it provisions it; a later release rolls it forward.
+describe("the checks sandbox on a fleet", () => {
+  const IMAGE = (tag: string) => `registry.cloudflare.com/${ACCOUNT}/demo-checks:${tag}`;
+
+  it("makes the container application and binds the runner to cos-checks", async () => {
+    const { cf, api } = await setup();
+    const bundle = await openBundle(
+      (await buildFixtureRelease({ version: "1.0.0", fleet: true, checks: true })).bundle,
+    );
+    await installRelease({
+      api,
+      bundle,
+      state: state({ fleet: fleet("live") }),
+      secrets,
+      fleet: KEYS,
+    });
+    expect(cf.scripts.get("demo-checks")?.versions.at(-1)?.metadata.containers).toEqual([
+      { class_name: "ChecksContainer" },
+    ]);
+    const apps = [...cf.containerApplications.values()];
+    expect(apps).toEqual([
+      {
+        id: "app-1",
+        name: "demo-checks-checkscontainer",
+        configuration: { image: IMAGE("1.0.0"), instance_type: "standard-1" },
+        max_instances: 20,
+        durable_objects: { namespace_id: "ns-demo-checks-ChecksContainer" },
+        rollouts: [],
+      },
+    ]);
+    expect(named(bindingsOf(cf, "demo-runner"), "CHECKS_SANDBOX")).toEqual({
+      type: "service",
+      name: "CHECKS_SANDBOX",
+      service: "demo-checks",
+    });
+    // Only the runner sends checks: the app has no binding to the sandbox.
+    expect(named(bindingsOf(cf, "demo-app"), "CHECKS_SANDBOX")).toBeUndefined();
+  });
+
+  it("provisions it on an upgrade of a fleet installed without it, then rolls a new image out", async () => {
+    const { cf, api } = await setup();
+    const first = await openBundle(
+      (await buildFixtureRelease({ version: "1.0.0", fleet: true })).bundle,
+    );
+    const installed = await installRelease({
+      api,
+      bundle: first,
+      state: state({ fleet: fleet("staging") }),
+      secrets,
+      fleet: KEYS,
+    });
+    expect(cf.scripts.has("demo-checks")).toBe(false);
+    expect(named(bindingsOf(cf, "demo-runner"), "CHECKS_SANDBOX")).toBeUndefined();
+
+    // The upgrade, as cos fleet upgrade runs it: what is missing provisioned, then the Workers.
+    const upgrade = async (version: string) => {
+      const bundle = await openBundle(
+        (await buildFixtureRelease({ version, fleet: true, checks: true })).bundle,
+      );
+      const provisioned = await provisionDeployment(api, bundle.manifest, installed.state, {
+        only: "missing",
+      });
+      const st = { ...installed.state, version, resources: provisioned.resources };
+      await deployWorkers({ api, bundle, state: st, secrets, fleet: KEYS });
+    };
+    await upgrade("1.1.0");
+    expect(named(bindingsOf(cf, "demo-runner"), "CHECKS_SANDBOX")).toMatchObject({
+      service: "demo-checks",
+    });
+    const made = [...cf.containerApplications.values()];
+    expect(made.map((a) => [a.name, a.configuration.image, a.rollouts])).toEqual([
+      ["demo-checks-checkscontainer", IMAGE("1.1.0"), []],
+    ]);
+
+    // The next release: the same application, its new image rolled out to every container.
+    await upgrade("1.2.0");
+    const after = [...cf.containerApplications.values()];
+    expect(after.map((a) => [a.id, a.configuration.image, a.rollouts])).toEqual([
+      ["app-1", IMAGE("1.2.0"), [{ image: IMAGE("1.2.0") }]],
+    ]);
+    // Deployed again unchanged: nothing made, nothing rolled out.
+    await upgrade("1.2.0");
+    expect([...cf.containerApplications.values()][0]?.rollouts).toHaveLength(1);
+  });
+
+  it("leaves a single-client deployment without cos-checks or the binding", async () => {
+    const { cf, api } = await setup();
+    const bundle = await openBundle(
+      (await buildFixtureRelease({ version: "1.0.0", fleet: true, checks: true })).bundle,
+    );
+    await installRelease({ api, bundle, state: state(), secrets });
+    expect(cf.scripts.has("demo-checks")).toBe(false);
+    expect(cf.containerApplications.size).toBe(0);
+    expect(named(bindingsOf(cf, "demo-runner"), "CHECKS_SANDBOX")).toBeUndefined();
   });
 });

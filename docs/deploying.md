@@ -1256,7 +1256,8 @@ not the CRM: every `cos fleet` and `cos client` command below takes `--host comp
 installs from that product's bundle in a published, attested release
 (`composable-os-composable-<version>.tar.gz`, beside the CRM's), so the fleet's Workers are
 `composable-app`, `composable-runner`, `composable-client-db`, `composable-operator`,
-`composable-front` and `composable-gatekeeper-email-send` (staging adds `-staging`). A command without `--host`
+`composable-front`, `composable-checks` (the checks sandbox, below) and
+`composable-gatekeeper-email-send` (staging adds `-staging`). A command without `--host`
 looks for the CRM's fleet, finds none, and changes nothing.
 
 ```sh
@@ -1605,6 +1606,47 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
 - **Payments, text, inbound webhooks and email receiving** are off for every client of a host of
   many clients until their gatekeepers are made per client (ADR 0616). A client's Stripe keys can
   already be stored (`cos client secret set <id> STRIPE_SECRET_KEY`), unused until then.
+
+### The checks sandbox on a fleet
+
+The builder runs a business's extension tests and the screen lint in a container with no network
+(stage 87 step 4, [ADR 1092](adr/1092-the-checks-sandbox.md)). On a host of many clients
+`cos fleet install` and `cos fleet upgrade` deploy it like the fleet's other Workers:
+`composable-checks` (staging: `composable-checks-staging`) holds the container, and the engine
+makes its container application `composable-checks-checkscontainer` (staging:
+`composable-checks-staging-checkscontainer`) with the release's image, then binds the runner to it
+(`CHECKS_SANDBOX`). An upgrade of a fleet installed before it makes all three. A later release
+rolls the new image out to every container at once. A single-client install has no sandbox: Build
+says the tests did not run.
+
+- **The image** is the release's, in the fleet account's own registry:
+  `registry.cloudflare.com/<account id>/composable-checks:<version>`. `release.yml` builds it from
+  the tag's tracked files, tests it with no network, and pushes it (job "Push the checks sandbox
+  image", `scripts/release/push-checks-image.ts`). Until the push is set up, a fleet upgraded to
+  that version stops at the container application, before its runner switches.
+- **Setting up the push, once** (the owner, in the repository's settings): an environment named
+  `checks-image` with three secrets. `CHECKS_IMAGE_CLOUDFLARE_API_TOKEN` is an account API token on
+  the fleet's account with **Containers: Edit** and nothing else. `CHECKS_IMAGE_CLOUDFLARE_ACCOUNT_ID`
+  is that account's id. `CHECKS_IMAGE_ENVIRONMENT` is the word `checks-image`, as the staging check's
+  marker is. A release before that is published as before, with a notice that nothing was pushed.
+  To push a release that went out without it:
+  `CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… node scripts/release/push-checks-image.ts --version <version>`
+  from a checkout of its tag, with Docker running.
+- **The fleet's own token** (`FLEET_CLOUDFLARE_API_TOKEN`, used by `cos fleet install|upgrade` and
+  the staging check) also needs **Containers: Edit**: the engine makes and rolls out the container
+  application with it, and the staging check pushes and deletes its throwaway image.
+- **A check's time from a cold container.** Each run's times are in the runner's log, one line:
+  `checks sandbox: 1 extension(s), cold container ready in 8421 ms, checks 5230 ms, total 14012 ms`
+  (`cold` when the container was started for it, `warm` when it was running). The container sleeps
+  after ten idle minutes. To measure one on staging:
+
+  ```sh
+  # Terminal 1: the staging runner's log, only the sandbox's lines.
+  npx wrangler tail composable-runner-staging --format pretty --search "checks sandbox"
+  # Then, with no check for ten minutes on that client: in its Build, with an extension in the
+  # draft, press Check again. The line says cold, and how long the container took to be ready.
+  # Press it again at once for the warm time.
+  ```
 
 ## Proving a client's database on Cloudflare (stage 66 step 1)
 

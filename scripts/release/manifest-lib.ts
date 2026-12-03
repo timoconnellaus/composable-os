@@ -26,6 +26,7 @@ import {
   type Feature,
   MANIFEST_VERSION,
   type ManifestBinding,
+  type ManifestContainer,
   type ManifestInput,
   type ManifestModule,
   type ManifestSecret,
@@ -106,17 +107,11 @@ export interface DeployablePackage {
  * deployed only by hand by .github/workflows/client-db-proof.yml. The Worker that holds clients'
  * databases (apps/client-db, stage 66 step 2, ADR 0614), the operator's Worker (apps/operator,
  * step 7, ADR 0618) and cos-front (apps/front, step 8, ADR 0619) are released as `fleet` Workers: optional, and deployed only on a deployment
- * whose state is a fleet's (packages/release fleet.ts), never on a single-client one. The checks
- * sandbox (apps/checks, stage 87 step 4, ADR 1092) is a container: release.yml builds and tests its
- * image for each release, and it joins the manifest once the deploy engine makes container
- * applications (until then a deployment has no CHECKS_SANDBOX, and Build says the tests did not run).
+ * whose state is a fleet's (packages/release fleet.ts), never on a single-client one, as is the checks
+ * sandbox (apps/checks, stage 87 step 4, ADR 1092): cos-checks and its container, whose image
+ * release.yml pushes to the fleet's account.
  */
-const NOT_RELEASED = new Set([
-  "apps/marketing",
-  "apps/docs",
-  "apps/client-db-proof",
-  "apps/checks",
-]);
+const NOT_RELEASED = new Set(["apps/marketing", "apps/docs", "apps/client-db-proof"]);
 
 /** Every wrangler.jsonc under apps/ and packages/, sorted by directory. */
 export function readDeployablePackages(root: string): DeployablePackage[] {
@@ -208,7 +203,14 @@ export function checkAiGateway(dir: string, value: unknown): AiGatewayConfig {
 function roleOf(dir: string): WorkerRole {
   if (dir === "apps/app") return "app";
   if (dir === "apps/runner") return "runner";
-  if (dir === "apps/client-db" || dir === "apps/operator" || dir === "apps/front") return "fleet";
+  if (
+    dir === "apps/client-db" ||
+    dir === "apps/operator" ||
+    dir === "apps/front" ||
+    dir === "apps/checks"
+  ) {
+    return "fleet";
+  }
   if (dir.startsWith("packages/gatekeeper-")) return "gatekeeper";
   throw new Error(`cannot classify deployable package ${dir}: decide its role in manifest-lib.ts`);
 }
@@ -249,6 +251,9 @@ const HANDLED_KEYS = new Set([
   "version_metadata",
   "browser",
   "analytics_engine_datasets",
+  // A container (cos-checks): its class, instance type and instance cap. The image is built and
+  // pushed by release.yml, named for the product and tagged with the version (containerEntries).
+  "containers",
   "secrets",
   "vars",
 ]);
@@ -634,6 +639,7 @@ export async function buildWorkerEntry(build: WorkerBuild, ctx: Context): Promis
     bindings.push({ type: "secret_text", name: secret.name, text: `$SECRET(${secret.name})` });
   }
 
+  const containers = containerEntries(config, name, ctx.version);
   const entry: Omit<WorkerEntry, "sha256"> = {
     name,
     package: pkg.dir,
@@ -656,8 +662,41 @@ export async function buildWorkerEntry(build: WorkerBuild, ctx: Context): Promis
     ...(pkg.role === "runner"
       ? { gatekeeperBindings: { prefix: "GATEKEEPER_", entrypoint: "GatekeeperVendor" } }
       : {}),
+    ...(containers.length ? { containers } : {}),
   };
   return { ...entry, sha256: await sha256Hex(JSON.stringify(entry)) };
+}
+
+/**
+ * A Worker's containers, as a release ships them: the class, the instance type and cap from
+ * wrangler.jsonc, and the image named for the product's Worker (`composable-checks`) and tagged
+ * with the version, as release.yml pushes it (apps/checks/scripts/push-image.mjs). wrangler.jsonc's
+ * own `image` (a Dockerfile) is for a developer's `wrangler deploy` only.
+ */
+export function containerEntries(
+  config: WranglerConfig,
+  workerName: string,
+  version: string,
+): ManifestContainer[] {
+  const list = (config.containers ?? []) as {
+    class_name?: string;
+    instance_type?: string;
+    max_instances?: number;
+  }[];
+  return list.map((c, i) => {
+    if (!c.class_name) throw new Error(`${workerName}: containers[${i}] has no class_name`);
+    return {
+      className: c.class_name,
+      image: { name: imageName(workerName, list.length, i), tag: version },
+      instanceType: c.instance_type ?? "standard-1",
+      maxInstances: c.max_instances ?? 1,
+    };
+  });
+}
+
+/** The image's name: the Worker's name, with the container's index when it has several. */
+function imageName(workerName: string, count: number, index: number): string {
+  return count === 1 ? workerName : `${workerName}-${index}`;
 }
 
 export interface ReleaseSources {

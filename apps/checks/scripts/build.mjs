@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Bundles the checks server (src/server.ts) into dist/server.mjs, and a run's job (src/job.ts)
-// into dist/job.mjs, as the cos command is bundled
+// Bundles the checks server (src/server.ts) into bundle/server.mjs, and a run's job (src/job.ts)
+// into bundle/job.mjs, as the cos command is bundled
 // (packages/create-composable-os/build.mjs): Node runs the platform's TypeScript only through a
 // bundler. The compiler, esbuild and the test toolchain stay outside, resolved from this package.
 import { dirname, join } from "node:path";
@@ -11,7 +11,7 @@ const here = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 await build({
   entryPoints: { server: join(here, "src", "server.ts"), job: join(here, "src", "job.ts") },
-  outdir: join(here, "dist"),
+  outdir: join(here, "bundle"),
   outExtension: { ".js": ".mjs" },
   bundle: true,
   platform: "node",

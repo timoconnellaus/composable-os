@@ -137,6 +137,15 @@ jobs:
         run: pnpm --filter create-composable-os build
       - name: Build two releases for the throwaway product
         run: node scripts/fleet-staging-check.mjs prepare --run "$RUN"
+      # The throwaway fleet's cos-checks pulls its container image from the account's registry
+      # (stage 87 step 4, ADR 1092): built from this checkout and pushed as cosstg-<run id>-checks,
+      # tagged with each release's version. The token needs Containers Edit. The teardown deletes
+      # the images after the container application.
+      - name: Push the throwaway product's checks image
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.FLEET_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.FLEET_CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/fleet-staging-check.mjs push-checks-image --run "$RUN"
       # Steps 0 to 8, each into the summary. A failed step is recorded and the rest go on; the step
       # fails unless every one passed (a partial one, say for want of a zone, fails it too).
       - name: Check

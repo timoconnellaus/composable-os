@@ -35,6 +35,7 @@ import {
   type Feature,
   gatekeeperBindingName,
   type ManifestBinding,
+  type ManifestContainer,
   type PlaceholderValues,
   type ReleaseManifest,
   type ResourceEntry,
@@ -778,6 +779,11 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
         "workers/tag": manifest.version,
       },
       ...(namespaced && state.tags?.length ? { tags: state.tags } : {}),
+      // The Durable Object classes that run a container (cos-checks): the container application
+      // made after the switch (ensureContainers) runs them.
+      ...(worker.containers?.length
+        ? { containers: worker.containers.map((c) => ({ class_name: c.className })) }
+        : {}),
     };
     const modules: ModulePart[] = worker.modules.map((m) => ({
       name: m.name,
@@ -826,6 +832,14 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
       result.push({ name: item.worker.name, deployedAs: item.deployedName, via: "upload" });
     }
     log(`  switched ${item.deployedName}`);
+    // Its containers' application, before the Workers that bind it switch (cos-checks before
+    // the runner): an upgrade of a deployment without it makes it here.
+    if (item.worker.containers?.length) {
+      if (namespaced) {
+        throw new Error(`${item.deployedName}: a namespaced deployment cannot run containers`);
+      }
+      await ensureContainers(api, state, item.worker, item.deployedName, log);
+    }
   }
 
   // 3. Triggers, consumers and routes.
@@ -885,6 +899,87 @@ export async function deployWorkers(input: DeployInput): Promise<DeployResult> {
     }
   }
   return { url: `https://${state.hostname}`, workers: result };
+}
+
+/** Where a release's container image is pulled from: the account's own Cloudflare registry. */
+export function containerImage(
+  state: Pick<DeploymentState, "accountId">,
+  container: ManifestContainer,
+): string {
+  const { name, tag } = container.image;
+  return `registry.cloudflare.com/${state.accountId}/${name}:${tag}`;
+}
+
+/** The container application's name, as wrangler names it: `<worker>-<class, lower case>`. */
+export function containerApplicationName(deployedName: string, className: string): string {
+  return `${deployedName}-${className.toLowerCase()}`;
+}
+
+/**
+ * Makes or updates the container application of each of a Worker's containers, after the Worker
+ * is uploaded (its Durable Object namespace exists then), as wrangler's deploy does: tied to the
+ * namespace of the class that runs it, with the release's image from the account's registry. A
+ * changed image or instance type is rolled out to every container at once; nothing changed, no
+ * request is made.
+ */
+export async function ensureContainers(
+  api: CloudflareClient,
+  state: Pick<DeploymentState, "accountId">,
+  worker: WorkerEntry,
+  deployedName: string,
+  log: (line: string) => void = () => {},
+): Promise<void> {
+  const containers = worker.containers ?? [];
+  if (!containers.length) return;
+  const namespaces = await api.listDurableObjectNamespaces(state.accountId);
+  for (const container of containers) {
+    const namespace = namespaces.find(
+      (n) => n.script === deployedName && n.class === container.className,
+    );
+    if (!namespace) {
+      throw new Error(
+        `${deployedName}: no Durable Object namespace for ${container.className}, which runs its container`,
+      );
+    }
+    const name = containerApplicationName(deployedName, container.className);
+    const configuration = {
+      image: containerImage(state, container),
+      instance_type: container.instanceType,
+    };
+    const shown = `${container.image.name}:${container.image.tag}`;
+    const existing = (await api.listContainerApplications(state.accountId, name)).find(
+      (a) => a.name === name,
+    );
+    if (!existing) {
+      await api.createContainerApplication(state.accountId, {
+        name,
+        configuration,
+        max_instances: container.maxInstances,
+        instances: 0,
+        durable_objects: { namespace_id: namespace.id },
+      });
+      log(`  made the container application ${name} (${shown})`);
+      continue;
+    }
+    if (existing.durable_objects?.namespace_id !== namespace.id) {
+      throw new Error(
+        `the container application ${name} belongs to another Durable Object namespace: delete it, and deploy again`,
+      );
+    }
+    const rollOut =
+      existing.configuration.image !== configuration.image ||
+      existing.configuration.instance_type !== configuration.instance_type;
+    if (!rollOut && existing.max_instances === container.maxInstances) {
+      log(`  container application ${name} unchanged (${shown})`);
+      continue;
+    }
+    await api.modifyContainerApplication(state.accountId, existing.id, {
+      configuration,
+      max_instances: container.maxInstances,
+    });
+    if (rollOut) await api.rollOutContainerApplication(state.accountId, existing.id, configuration);
+    log(`  updated the container application ${name} (${shown})`);
+  }
 }
 
 /**

@@ -582,8 +582,10 @@ How stage 3b added authoring ([ADR 0041](adr/0041-extension-authoring-and-propos
   automations from the manifest it evaluated, and sends them over `CHECKS_SANDBOX` (kept apart:
   the client names its container); `build.extension` and Publish run it, and its issues join the
   draft's checks. Extension code runs only in workerd: in the runner, and in the container only
-  as its tests, each run a process group killed at its five-minute deadline. A deployment without
-  the binding says the tests did not run.
+  as its tests, each run a process group killed at its five-minute deadline. cos-checks is a
+  fleet Worker: the release pushes its image to the fleet account's registry, the deploy engine
+  makes its container application and gives the runner the binding (`ensureContainers`,
+  `fleetBindings`). A deployment without the binding says the tests did not run.
 - **Code Mode** ([ADR 0042](adr/0042-code-mode.md)): the MCP `code` tool (operation `code.run`)
   runs a client model's script in a throwaway Dynamic Worker as the connected user's `mcp` actor.
   - **Calls.** Each `ops.call` goes through the pipeline with that user's role, scopes and
@@ -953,7 +955,7 @@ app's frame, reached from a Build link the frame draws for `extensions:manage`.
   preview hostname, where the app runs in the client's draft scope (every store the draft's own,
   every gatekeeper refused and recorded). Build shows it in a frame (`BuildPreview`, with
   `PreviewBridge` inside the frame for outlines and renewed tickets).
-- **Not yet** (later steps): extensions through the builder, the checks sandbox, starting a
+- **Not yet** (later steps): extensions through the builder, starting a
   product, pointing, the monthly limit.
 
 ### 7. Identity

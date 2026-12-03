@@ -103,6 +103,21 @@ export class FakeCloudflare {
   >();
   readonly vectorize = new Map<string, Record<string, unknown>>();
   readonly vectorizeMetadata = new Map<string, { propertyName: string; indexType: string }[]>();
+  /**
+   * Container applications (stage 87 step 4), with every rollout made to each. As the real API:
+   * one name per account, tied to a Durable Object namespace that must exist.
+   */
+  readonly containerApplications = new Map<
+    string,
+    {
+      id: string;
+      name: string;
+      configuration: { image: string; instance_type: string };
+      max_instances: number;
+      durable_objects: { namespace_id: string };
+      rollouts: { image: string }[];
+    }
+  >();
   /** Workflows registered by script uploads (a workflow binding without script_name). */
   readonly workflows = new Map<string, { className: string; script: string }>();
   readonly scripts = new Map<string, FakeScript>();
@@ -1004,6 +1019,67 @@ export class FakeCloudflare {
           }));
       });
       return ok(namespaces, { page: 1, total_pages: 1 });
+    }
+    // Container applications (the Containers API, as wrangler's deploy calls it).
+    if (path === `${a}/containers/applications` && method === "GET") {
+      const name = url.searchParams.get("name");
+      const all = [...this.containerApplications.values()].filter((x) => !name || x.name === name);
+      return ok(all.map(({ rollouts: _r, ...app }) => app));
+    }
+    if (path === `${a}/containers/applications` && method === "POST") {
+      const name = String(b.name ?? "");
+      const namespace = String(
+        (b.durable_objects as { namespace_id?: string })?.namespace_id ?? "",
+      );
+      if ([...this.containerApplications.values()].some((x) => x.name === name)) {
+        return fail(409, 1000, `an application named ${name} exists`);
+      }
+      const live = [...this.scripts.values()].some((sc) =>
+        (
+          (sc.versions.find((v) => v.id === sc.current)?.metadata.bindings ?? []) as {
+            type: string;
+            class_name?: string;
+            script_name?: string;
+          }[]
+        ).some(
+          (x) =>
+            x.type === "durable_object_namespace" &&
+            !x.script_name &&
+            `ns-${sc.name}-${x.class_name}` === namespace,
+        ),
+      );
+      if (!live) return fail(400, 1000, `no Durable Object namespace ${namespace}`);
+      const id = `app-${this.containerApplications.size + 1}`;
+      const app = {
+        id,
+        name,
+        configuration: b.configuration as { image: string; instance_type: string },
+        max_instances: Number(b.max_instances),
+        durable_objects: { namespace_id: namespace },
+        rollouts: [],
+      };
+      this.containerApplications.set(id, app);
+      const { rollouts: _r, ...answer } = app;
+      return ok(answer);
+    }
+    m = new RegExp(`^${a}/containers/applications/([^/]+)(/rollouts)?$`).exec(path);
+    if (m) {
+      const app = this.containerApplications.get(m[1] as string);
+      if (!app) return fail(404, 1000, "application not found");
+      if (!m[2] && method === "PATCH") {
+        if (b.configuration) app.configuration = b.configuration as typeof app.configuration;
+        if (b.max_instances !== undefined) app.max_instances = Number(b.max_instances);
+        return ok({ id: app.id });
+      }
+      if (m[2] && method === "POST") {
+        const target = b.target_configuration as { image: string };
+        app.rollouts.push({ image: target.image });
+        return ok({ id: `rollout-${app.rollouts.length}` });
+      }
+      if (!m[2] && method === "DELETE") {
+        this.containerApplications.delete(app.id);
+        return ok(null);
+      }
     }
     if (path === `${a}/workflows` && method === "GET") {
       // Paged as the real API documents it: `total_count`, and no `total_pages`.

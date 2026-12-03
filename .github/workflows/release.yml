@@ -4,6 +4,8 @@
 #   attest     GitHub build provenance for the bundle and the manifest
 #   draft      a draft GitHub Release with the assets, SHA256SUMS and the changelog
 #   smoke      install-test.yml against the built bundle (skips cleanly without the test account)
+#   checks     the checks sandbox's image built, tested with no network, and pushed to the fleet's
+#              account's registry (stage 87 step 4; skips the push cleanly until set up)
 #   publish    the draft goes public; stable releases become "latest", betas are pre-releases
 #   npm        the npm packages a client repo installs (stage 24, ADR 0423), built from this commit
 #              in `build` and checked there with `npm publish --dry-run`; published only when
@@ -135,9 +137,7 @@ jobs:
 
   # The checks sandbox (stage 87 step 4, ADR 1092): its container image, built for this release
   # from this checkout, and proved: with no network it passes a tested extension, refuses a tool no
-  # test names, and a test that reaches the internet fails. Pushing it where a deployment's
-  # container can pull it, and the deploy engine making the container application, are still to
-  # come (ADR 1092, "What staging still needs").
+  # test names, a test that reaches the internet fails, and its user cannot write the toolchain.
   checks-image:
     name: Checks sandbox image
     runs-on: ubuntu-latest
@@ -151,6 +151,50 @@ jobs:
           CHECKS_IMAGE: cos-checks:${{ github.ref_name }}
         run: node apps/checks/scripts/image-test.mjs
 
+  # The same image, pushed to the fleet's Cloudflare account's own registry as
+  # `<the fleet host's cos-checks name>:<version>` (composable-checks:1.2.3,
+  # scripts/release/push-checks-image.ts), where a fleet's container application pulls it
+  # (packages/release ensureContainers). Runs in the `checks-image` environment, its own: never a
+  # fleet's, which holds that fleet's keys. Its token needs only Containers Edit on that account.
+  # Until the environment's secret CHECKS_IMAGE_ENVIRONMENT is `checks-image` nothing is pushed
+  # and the job passes with a notice (repository secrets, or an environment GitHub makes on the
+  # fly, are never used); a fleet then upgraded to this version cannot make its container
+  # application (docs/deploying.md, "The checks sandbox on a fleet").
+  checks-image-push:
+    name: Push the checks sandbox image
+    needs: [build, checks-image]
+    runs-on: ubuntu-latest
+    environment: checks-image
+    steps:
+      - name: Configured?
+        id: configured
+        env:
+          MARKER: ${{ secrets.CHECKS_IMAGE_ENVIRONMENT }}
+        run: |
+          if [[ "$MARKER" == "checks-image" ]]; then
+            echo "push=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::The checks-image environment is not set up: the checks image was not pushed (docs/deploying.md, \"The checks sandbox on a fleet\")"
+            echo "push=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v5
+        if: steps.configured.outputs.push == 'true'
+      - uses: pnpm/action-setup@v4
+        if: steps.configured.outputs.push == 'true'
+      - uses: actions/setup-node@v5
+        if: steps.configured.outputs.push == 'true'
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - if: steps.configured.outputs.push == 'true'
+        run: pnpm install --frozen-lockfile --filter "@composable-os/release-scripts..." --filter "@composable-os/checks"
+      - name: Build for linux/amd64 and push
+        if: steps.configured.outputs.push == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CHECKS_IMAGE_CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CHECKS_IMAGE_CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/release/push-checks-image.ts --version "${{ needs.build.outputs.version }}"
+
   smoke:
     name: Smoke install (real Cloudflare account)
     needs: build
@@ -162,8 +206,8 @@ jobs:
 
   publish:
     name: Publish
-    needs: [build, smoke]
-    if: ${{ always() && needs.build.result == 'success' && (needs.smoke.result == 'success' || needs.smoke.result == 'skipped') }}
+    needs: [build, smoke, checks-image-push]
+    if: ${{ always() && needs.build.result == 'success' && needs.checks-image-push.result == 'success' && (needs.smoke.result == 'success' || needs.smoke.result == 'skipped') }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
