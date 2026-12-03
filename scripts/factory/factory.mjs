@@ -9,11 +9,14 @@
 //   event <id> <type>     [--sha <sha>] [--pr <n>] [--detail <text>]   (machine.mjs lists the types)
 //   scenarios <id> [--sha <sha>] [--walkthrough]   run the hidden scenarios from a clean checkout
 //   reconcile             check every open item against GitHub and the owner's answers in kim
-//   watch [--every <s>] [--merge]   reconcile on a loop (the heartbeat until the Factory bot
-//                         runs it); --merge also merges what is ready
+//   watch [--every <s>] [--merge] [--feed]   reconcile on a loop (the heartbeat until the
+//                         Factory bot runs it); --merge merges what is ready, --feed starts the next
+//   feed [--dry-run]      start the next item when the line has room (ranked stages, pulled steps)
+//   screens proved|wait   whether feed may take screen steps
 //   merge <id>            merge, if the verdict and green CI are both for the PR's latest commit
 //   rework <id> --by <#> --cause <class>   record rework on a merged item (a bug, a follow-up, a revert)
 //   action <class> --fix <text>             record a retro's fix for a cause
+//   retro <id> --cause <class> [--issue <n>]   the quick retro's verdict on an item
 //   measures [--json]     escape rate, repeat-cause rate, first-pass yield, main health
 //   rank <stage> ...      set the owner's stage ranking
 //   line stop|run         stop or restart the whole line (a red main stops it)
@@ -39,8 +42,17 @@ import { basename, dirname, join, resolve } from "node:path";
 import { readSpecs, summarise } from "../stage-status.mjs";
 import { renderFloor } from "./floor.mjs";
 import { CHANGES_PROMPT, decision, GATES, readWalkthrough, walkthroughPage } from "./gates.mjs";
-import { apply, newItem, order, role, TransitionError, verifierModel } from "./machine.mjs";
+import {
+  apply,
+  newItem,
+  order,
+  role,
+  TransitionError,
+  troubles,
+  verifierModel,
+} from "./machine.mjs";
 import { measures, reworkLinks } from "./measures.mjs";
+import { effectiveRanking, looksLikeScreens, pulls } from "./plan.mjs";
 import { readManifest, registerScriptTests, runScenarios } from "./scenarios.mjs";
 import { home, itemAt, load, paths, save, shared } from "./store.mjs";
 
@@ -77,6 +89,7 @@ function flags(argv) {
         "--mockup-agreed",
         "--init",
         "--merge",
+        "--feed",
       ].includes(a)
     )
       out[a.slice(2)] = true;
@@ -100,8 +113,7 @@ function stepId(stage, step) {
   return `s${stage}-${step}`;
 }
 
-function readySteps() {
-  const { stages } = summarise(readSpecs(ROOT));
+function readySteps(stages = summarise(readSpecs(ROOT)).stages) {
   return stages.flatMap((s) =>
     s.next
       .filter((st) => /^\d+$/.test(String(st.id)))
@@ -109,9 +121,30 @@ function readySteps() {
         stage: s.stage,
         step: Number(st.id),
         title: `${s.name}: ${st.text.split(/(?<=[.:;])\s/)[0].replace(/[.:;]$/, "")}`,
+        text: st.text,
         file: s.file,
       })),
   );
+}
+
+// The order the factory works in (plan.mjs): the owner's ranking with started stages first, and
+// the steps a ranked stage waits on pulled forward. A stage is started when some of its steps
+// are built or are items.
+function stagePlan(s) {
+  const { stages } = summarise(readSpecs(ROOT));
+  const ranked = new Set(s.ranking);
+  const started = new Set(
+    [
+      ...stages.filter((x) => x.built > 0 || x.inProgress > 0).map((x) => x.stage),
+      ...Object.values(s.items).map((i) => i.source?.stage),
+    ].filter((x) => ranked.has(x)),
+  );
+  const finished = new Set(stages.filter((x) => x.built >= x.total).map((x) => x.stage));
+  const ranking = effectiveRanking(
+    s.ranking.filter((x) => !finished.has(x)),
+    started,
+  );
+  return { stages, ranking, pulls: pulls(stages, ranking), ready: readySteps(stages) };
 }
 
 function factoryIssues() {
@@ -131,7 +164,11 @@ function factoryIssues() {
     return JSON.parse(raw).map((i) => ({
       issue: i.number,
       title: i.title,
-      kind: i.labels.some((l) => l.name === "bug") ? "bug" : "change",
+      kind: i.labels.some((l) => l.name === "bug")
+        ? "bug"
+        : i.labels.some((l) => l.name === "factory-fix")
+          ? "factory"
+          : "change",
     }));
   } catch {
     return [];
@@ -322,6 +359,75 @@ function cleanUp(item) {
       rmSync(join(runs, f), { recursive: true, force: true });
   console.log(`cleaned up ${item.id}: its workspace, branch and scenarios`);
   return { ...item, worktree: null, cleanedAt: new Date().toISOString() };
+}
+
+// The quick retro after an item that had trouble (docs/factory/roles/retro.md, "After an item").
+// It runs in one standing workspace on main, kept for retros, since the item's own is removed.
+function retroWorkspace(s) {
+  if (s.retroWorktree && existsSync(s.retroWorktree)) {
+    try {
+      sh("git", ["fetch", "--quiet", "origin", "main"], { cwd: s.retroWorktree });
+      sh("git", ["checkout", "--quiet", "--detach", "origin/main"], { cwd: s.retroWorktree });
+    } catch {
+      // A stale checkout still holds the docs the retro reads.
+    }
+    return s.retroWorktree;
+  }
+  const out = JSON.parse(
+    sh("orca", [
+      "worktree",
+      "create",
+      "--repo",
+      `path:${repoRoot()}`,
+      "--name",
+      "factory-retro",
+      "--branch",
+      "factory/retro",
+      "--base-branch",
+      "origin/main",
+      "--no-parent",
+      "--json",
+    ]),
+  );
+  const path = findPath(out);
+  if (!path) throw new Error("orca worktree create returned no path for the retro workspace");
+  return path;
+}
+
+function launchRetro(s, item) {
+  const worktree = retroWorkspace(s);
+  s.retroWorktree = worktree;
+  guardWorkspace(worktree, { role: "retro", id: "retro" });
+  const file = join(ROOT, "docs/factory/roles/retro.md");
+  const record = { ...item, troubles: troubles(item) };
+  const prompt = [
+    `You are the retro for factory item ${item.id}: ${item.title}. Do the quick retro ("After an item") in your role below.`,
+    `Read ${join(ROOT, "docs/factory/README.md")} first. \`factory\` is a command on your PATH; run it as a plain command.`,
+    `Its workspace was ${item.worktree}; its sessions' transcripts are under $CLAUDE_CONFIG_DIR/projects/ (or ~/.claude/projects/), in the folder named from that path with every / and . turned into -.`,
+    `When you finish, run \`factory retro ${item.id} --cause <class> [--issue <n>]\` and stop.`,
+    "",
+    "The item's record:",
+    "```json",
+    JSON.stringify(record, null, 2),
+    "```",
+    "",
+    existsSync(file) ? readFileSync(file, "utf8") : "",
+  ].join("\n");
+  sh("orca", [
+    "agent",
+    "launch",
+    "--agent",
+    "claude",
+    "--worktree",
+    `path:${worktree}`,
+    "--model",
+    MODELS.opus,
+    "--prompt",
+    prompt,
+    "--json",
+  ]);
+  console.log(`launched the retro for ${item.id}: ${record.troubles.join("; ")}`);
+  return { ...item, retro: { launchedAt: new Date().toISOString(), troubles: record.troubles } };
 }
 
 // Orca knows the repository by its main checkout, not by any worktree of it.
@@ -566,7 +672,8 @@ const commands = {
   queue(f) {
     const s = load();
     const have = new Set(Object.keys(s.items));
-    const steps = readySteps()
+    const plan = stagePlan(s);
+    const steps = plan.ready
       .filter((x) => !have.has(stepId(x.stage, x.step)))
       .map((x) => ({
         ...newItem({
@@ -588,9 +695,15 @@ const commands = {
               source: { issue: x.issue },
             }),
           );
-    const all = order([...issues, ...steps], s.ranking);
+    const all = order([...issues, ...steps], plan.ranking, plan.pulls);
     if (f.json) return console.log(JSON.stringify(all, null, 2));
-    for (const i of all) console.log(`${i.id.padEnd(8)} ${i.kind.padEnd(7)} ${i.title}`);
+    for (const i of all) {
+      const pulled = i.source?.stage && plan.pulls[`${i.source.stage}.${i.source.step}`];
+      console.log(
+        `${i.id.padEnd(8)} ${i.kind.padEnd(7)} ${i.title}${pulled ? `  (pulled forward: stage ${pulled} waits on it)` : ""}`,
+      );
+    }
+    console.log(`\nworking order: ${plan.ranking.join(", ") || "(no ranking: factory rank)"}`);
     console.log(`\n${all.length} not yet items. Add one: factory add <stage>.<step> | issue <n>`);
   },
 
@@ -656,11 +769,72 @@ const commands = {
       return console.log(
         `At capacity (${busy.length}/${s.parallel}): ${busy.map((i) => i.id).join(", ")}`,
       );
+    const plan = stagePlan(s);
     const [first] = order(
       open(s).filter((i) => i.station === "queued"),
-      s.ranking,
+      plan.ranking,
+      plan.pulls,
     );
     console.log(first ? print(first) : "Nothing queued. factory queue lists what can be added.");
+  },
+
+  // Keep the line supplied: when there is room, start the next queued item, or else add and
+  // start the next ready step of a ranked stage. Screen steps wait until screens are proved
+  // (`factory screens proved`); bugs and factory fixes come in through `add`.
+  feed(f) {
+    const s = load();
+    if (s.line !== "running") return console.log(`The line is stopped (${s.line}).`);
+    const busy = open(s).filter((i) => i.station !== "queued");
+    if (busy.length >= s.parallel)
+      return console.log(`At capacity (${busy.length}/${s.parallel}).`);
+    const plan = stagePlan(s);
+    let [item] = order(
+      open(s).filter((i) => i.station === "queued"),
+      plan.ranking,
+      plan.pulls,
+    );
+    if (!item) {
+      const ranked = new Set(plan.ranking);
+      const candidates = plan.ready
+        .filter((x) => !s.items[stepId(x.stage, x.step)])
+        .filter((x) => ranked.has(x.stage) || plan.pulls[`${x.stage}.${x.step}`] !== undefined)
+        .filter((x) => s.screensProved || !looksLikeScreens(x.text))
+        .map((x) =>
+          newItem({
+            id: stepId(x.stage, x.step),
+            kind: "step",
+            title: x.title,
+            source: { stage: x.stage, step: x.step },
+          }),
+        );
+      // Open factory issues (bugs, the retros' factory fixes) go before stage steps.
+      const issues = f["no-gh"]
+        ? []
+        : factoryIssues()
+            .filter((x) => !s.items[`i${x.issue}`])
+            .map((x) =>
+              newItem({
+                id: `i${x.issue}`,
+                kind: x.kind,
+                title: x.title,
+                source: { issue: x.issue },
+              }),
+            );
+      [item] = order([...issues, ...candidates], plan.ranking, plan.pulls);
+      if (!item) return console.log("Nothing to feed: no ready step in a ranked stage.");
+      if (f["dry-run"]) return console.log(`would add and start ${item.id}: ${item.title}`);
+      s.items[item.id] = item;
+      save(s);
+      console.log(`added ${item.id}: ${item.title}`);
+    } else if (f["dry-run"]) return console.log(`would start ${item.id}: ${item.title}`);
+    commands.start({ _: [item.id] });
+  },
+
+  screens(f) {
+    const s = load();
+    s.screensProved = f._[0] === "proved";
+    save(s);
+    console.log(`screen steps ${s.screensProved ? "may be fed" : "wait for small fixes first"}`);
   },
 
   start(f) {
@@ -883,6 +1057,9 @@ const commands = {
             stdio: "inherit",
             cwd: ROOT,
           });
+      // With --feed, a free line takes its next item.
+      if (f.feed)
+        spawnSync(process.execPath, [process.argv[1], "feed"], { stdio: "inherit", cwd: ROOT });
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, every);
     }
   },
@@ -949,6 +1126,26 @@ const commands = {
     s.actions = [...(s.actions ?? []), { cause: f._[0], fix: f.fix, at: new Date().toISOString() }];
     save(s);
     console.log(`fix recorded for ${f._[0]}`);
+  },
+
+  // The quick retro's verdict on one item: the cause class, and the factory-fix issue it opened.
+  retro(f) {
+    const s = load();
+    const item = s.items[f._[0]];
+    if (!item) throw new Error(`no item ${f._[0]}`);
+    if (!f.cause) throw new Error("retro needs --cause <class> (or --cause none)");
+    s.items[item.id] = {
+      ...item,
+      retro: {
+        ...item.retro,
+        doneAt: new Date().toISOString(),
+        cause: f.cause,
+        issue: f.issue ? Number(String(f.issue).replace("#", "")) : undefined,
+        detail: f.detail,
+      },
+    };
+    save(s);
+    console.log(`retro recorded for ${item.id}: ${f.cause}${f.issue ? ` (#${f.issue})` : ""}`);
   },
 
   measures(f) {
@@ -1181,7 +1378,14 @@ const ROLE_COMMANDS = {
   idle: ["status", "where"],
 };
 try {
-  const caller = itemAt(load(), process.cwd());
+  const here = load();
+  const caller = itemAt(here, process.cwd());
+  const inRetro =
+    here.retroWorktree && resolve(process.cwd()).startsWith(resolve(here.retroWorktree));
+  if (inRetro && !["retro", "rework", "status", "measures", "where"].includes(cmd))
+    throw new TransitionError(
+      "the retro may run only: factory retro, rework, status, measures, where",
+    );
   if (caller && !(ROLE_COMMANDS[role(caller)] ?? []).includes(cmd))
     throw new TransitionError(
       `the ${role(caller)} of ${caller.id} may run only: factory ${(ROLE_COMMANDS[role(caller)] ?? []).join(", ")}`,
@@ -1192,8 +1396,22 @@ try {
   const finished = Object.values(after.items).filter(
     (i) => ["done", "dropped"].includes(i.station) && i.worktree && !i.worktree.startsWith("<"),
   );
-  if (finished.length && !caller) {
+  if (finished.length && !caller && !inRetro) {
     for (const i of finished) after.items[i.id] = cleanUp(i);
+    save(after);
+  }
+  // An item that finished with trouble gets its quick retro, once.
+  const needRetro = Object.values(after.items).filter(
+    (i) => ["done", "dropped"].includes(i.station) && !i.retro && troubles(i).length,
+  );
+  if (needRetro.length && !caller && !inRetro && !process.env.FACTORY_NO_RETRO) {
+    for (const i of needRetro) {
+      try {
+        after.items[i.id] = launchRetro(after, i);
+      } catch (err) {
+        console.error(`(couldn't launch ${i.id}'s retro: ${err.message.split("\n")[0]})`);
+      }
+    }
     save(after);
   }
   if (cmd !== "floor" && JSON.stringify(after.items) !== before) refreshFloor(after);

@@ -15,8 +15,9 @@ in `.kim/plans/2026-12-03-software-factory-for-composable-os.md`.
 2. **Watch the floor** in kim (`factory floor` prints its link). It puts what waits for you first.
 3. **Answer gates in kim** when the floor says so: agree a mockup, watch a walkthrough, or deal
    with a stuck item. Each answer becomes the item's next event.
-4. **Keep the heartbeat running:** `factory watch --merge` reconciles every two minutes and merges what is ready. It reads CI and
-   merges, collects your answers from kim, and launches the next session.
+4. **Keep the heartbeat running:** `factory watch --merge --feed` reconciles every two minutes,
+   merges what is ready and starts the next item when the line has room. It reads CI and merges,
+   collects your answers from kim, and launches the next session.
 
 When an item merges or is dropped, the factory removes its Orca workspace and branch, and its hidden scenarios (merged, they are regression tests in the repo). Its brief, walkthroughs and session transcripts stay for the retro.
 
@@ -43,10 +44,22 @@ An item is one PR. It is either:
 Nothing becomes an item until the owner has agreed its examples. Every item gets its own Orca
 workspace, and each role runs as a session tab in it, taking turns.
 
-**Order** (`factory next`): bugs first, then factory fixes picked in a retro, then items the
-owner marks urgent, then stages in the owner's ranking (`factory rank 91 29 …`), then step
-number. The factory runs one item at a time (`parallel` in the state file), and the owner raises
-that number when ready.
+**Order** (`factory next`, `factory queue`): bugs first, then factory fixes from a retro, then
+items the owner marks urgent, then stages in the owner's ranking (`factory rank 91 29 …`), then
+step number. The factory runs one item at a time (`parallel` in the state file), and the owner
+raises that number when ready. Two rules shape the ranking (`plan.mjs`, agreed 2026-12-03):
+
+- **A started stage is finished first.** A ranked stage with built steps or items goes before
+  every ranked stage not yet started.
+- **What a stage waits on is pulled forward.** When a not-built step of a ranked stage needs a
+  step of a lower-ranked stage (directly, or through steps in between), that step takes the
+  waiting stage's rank and goes before its steps. Nothing is pulled through a step that waits on
+  something outside the specs (the owner's agreement, a client): it can't be built anyway.
+
+**Feeding the line** (`factory feed`, or `watch --feed`): when there is room, the factory starts
+the next queued item, or else adds and starts the next of the open `factory` issues and the ready
+steps of ranked stages (and the steps pulled for them). Screen steps wait until screens are
+proved on small fixes: `factory screens proved` lets them in.
 
 ## Stations
 
@@ -132,8 +145,15 @@ For each rework event, find the root cause and fix it at the strongest level tha
 Replay the fix against the commit that failed, to show it would have caught it. Record it with
 `factory action <class> --fix "<what changed>"`. The owner approves each fix.
 
-**Retros** happen after each feature. They draw on the state file, the measures, PR comments and
-the sessions' transcripts (`roles/retro.md`).
+**Retros** happen at two levels (`roles/retro.md`):
+
+- **After each item** that had trouble (a bounce, a CI fix, changes the owner asked for, a design
+  check failure, a blocked session, contract drift), the factory launches a quick retro by
+  itself, in a standing `factory-retro` workspace on main. It finds the root cause, opens the fix
+  as an issue labelled `factory` and `factory-fix` (which the line takes before the next step),
+  and records `factory retro <id> --cause <class> --issue <n>`. A clean item gets none.
+- **At the end of a stage**, a fuller retro across its items, looking for patterns one item can't
+  show, walked through with the owner in kim.
 
 ## Measures
 

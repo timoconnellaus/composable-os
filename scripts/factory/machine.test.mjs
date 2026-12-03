@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { apply, LIMITS, newItem, order, role, TransitionError, verifierModel } from "./machine.mjs";
+import {
+  apply,
+  LIMITS,
+  newItem,
+  order,
+  role,
+  TransitionError,
+  troubles,
+  verifierModel,
+} from "./machine.mjs";
 
 const SHA = "a1b2c3d";
 const SHA2 = "e4f5a6b";
@@ -152,4 +161,27 @@ test("a session that can't finish holds the item for the owner, saying why", () 
   assert.equal(i.station, "verify");
   assert.match(i.waiting.reason, /blocked: the failure is in a test/);
   assert.equal(apply(i, { type: "resolve" }).waiting, null);
+});
+
+test("a clean item has no troubles; one with a bounce, a CI fix or a block has them", () => {
+  const clean = run(
+    toVerify(),
+    { type: "verify-pass", sha: SHA },
+    { type: "ci-passed", sha: SHA },
+    { type: "merged", sha: SHA },
+  );
+  assert.deepEqual(troubles(clean), []);
+  const rough = run(
+    toVerify(),
+    { type: "verify-fail", detail: "1. missing test" },
+    "built",
+    { type: "verify-pass", sha: SHA },
+    { type: "ci-failed", sha: SHA },
+    { type: "blocked", detail: "the test is wrong" },
+  );
+  assert.deepEqual(troubles(rough), [
+    "1 verifier bounce",
+    "1 CI fix",
+    "a session was blocked 1 time(s)",
+  ]);
 });
