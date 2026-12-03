@@ -275,7 +275,7 @@ describe("places.mine with the gym preset and the first client's twelve packs", 
 
   it("gives a coach the preset's coach menu, cut down to what the coach may open", async () => {
     const answer = await placesOf(await account("viewer", "bookings.staffmember"));
-    expect(answer.role).toBe("coach");
+    expect(answer.role).toBe("staffmember");
     // Step 12: the coach's places, and nothing that would refuse them (U3): the preset's coach
     // menu whole. Programs holds the bank and the builder (ADR 1001), no record list.
     expect(labels(answer)).toEqual([

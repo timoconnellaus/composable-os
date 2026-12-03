@@ -11,15 +11,15 @@ import { releasePackExtensions } from "./release-packs.ts";
 /** Each object: "<button words> | <fields asked>", or no New button and how its records are made. */
 const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "bookings.appointment":
-    "Book an appointment | person, service, startsAt, coach, room, paidOtherwise, note",
+    "Book an appointment | person, service, startsAt, staffMember, room, paidOtherwise, note",
   "bookings.booking": { none: "booked on the desk or by the member, within the class's rules" },
-  "bookings.class": "Add a one-off class | classType, startsAt, endsAt, room, coach, places",
+  "bookings.class": "Add a one-off class | classType, startsAt, endsAt, room, staffMember, places",
   "bookings.classtype": "New class type | name, colour",
   "bookings.closure": "New closure | name, fromDate, untilDate",
   "bookings.staffmember": "New coach | name, user",
   "bookings.room": "New room | name, places, exclusive",
   "bookings.series":
-    "New weekly class | classType, weekdays, time, length, firstDate, room, coach, places",
+    "New weekly class | classType, weekdays, time, length, firstDate, room, staffMember, places",
   "bookings.service": "New service | title, length, price",
   "content.category": "New category | name",
   "content.post": "New post | title, category",
