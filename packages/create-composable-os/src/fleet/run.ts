@@ -17,7 +17,11 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ROLE_PRESETS } from "@composable-os/core/ai-roles";
 import { applyMigrations, type Migration } from "@composable-os/db";
-import { clientDbCallerProps, runnerCallerProps } from "@composable-os/db/client-proofs";
+import {
+  clientDbCallerProps,
+  operatorCallerProps,
+  runnerCallerProps,
+} from "@composable-os/db/client-proofs";
 import { firstAdminEmail, REGISTRY_MIGRATIONS_TABLE } from "@composable-os/db/registry";
 import { migrationOf } from "@composable-os/db/sql-split";
 import {
@@ -213,6 +217,7 @@ function fleetInput(keys: KeysFile, environment: FleetEnvironment): FleetDeployI
       clientDbApp: clientDbCallerProps(keys.propsKey, environment, "cos-app"),
       clientDbRunner: clientDbCallerProps(keys.propsKey, environment, "cos-runner"),
       runnerCaller: runnerCallerProps(keys.propsKey, environment),
+      operatorCaller: operatorCallerProps(keys.propsKey, environment),
     },
   };
 }

@@ -136,5 +136,13 @@ export async function importFiles(input: {
     await input.api.putR2Object(input.accountId, input.bucket, file.key, file.bytes);
   }
   input.log(`  imported ${input.folder.files.length} files`);
+  // The extension workspace a fleet's export carries (stage 87 step 11) goes into a fleet client
+  // only (`cos client import`): a single-client install has no operator's Worker to load it. The
+  // source stays in the folder, under workspace/.
+  if (input.folder.workspace?.files.length) {
+    input.log(
+      `  extension workspace: not loaded into a single-client install; its ${input.folder.workspace.files.length} files (each extension's git repository) are in the folder under workspace/`,
+    );
+  }
   return input.folder.files.length;
 }

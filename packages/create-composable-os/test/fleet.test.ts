@@ -77,6 +77,14 @@ class FakeOperator implements Operator {
   secrets: Record<string, Record<string, string>> = {};
   /** The Stream ids a client's database names (core_media), by client. */
   mediaVideos: Record<string, string[]> = {};
+  /** Each client's extension workspace (stage 87 step 11): its files by path, and its flags. */
+  workspaces = new Map<string, Map<string, Uint8Array>>();
+  workspaceFlags: Record<
+    string,
+    { ejected: Record<string, string>; dirty: Record<string, boolean> }
+  > = {};
+  /** Called before each action (a test reads the registry as the runner would). */
+  onOp: ((action: string, body: Record<string, unknown>) => Promise<void>) | null = null;
   db(client: string) {
     let db = this.dbs.get(client);
     if (!db) {
@@ -99,6 +107,7 @@ class FakeOperator implements Operator {
   async op<T>(action: string, body: Record<string, unknown> = {}): Promise<T> {
     const client = body.client as string;
     this.calls.push(`${action}${client ? ` ${client}` : ""}`);
+    await this.onOp?.(action, body);
     const r = (v: unknown) => v as T;
     switch (action) {
       case "health":
@@ -186,6 +195,37 @@ class FakeOperator implements Operator {
           });
         }
         return r({ files, next: null });
+      }
+      case "export-workspace-page": {
+        // Two files a page, so a workspace of three takes the cursor.
+        const { createHash } = await import("node:crypto");
+        const cursor = body.cursor as string | undefined;
+        const rest = [...(this.workspaces.get(client) ?? new Map<string, Uint8Array>())]
+          .sort(([x], [y]) => x.localeCompare(y))
+          .filter(([path]) => !cursor || path > cursor);
+        const page = rest.slice(0, 2);
+        for (const [path, bytes] of page) {
+          this.exports.set(`${body.exportKey}/workspace/${path}`, bytes);
+        }
+        return r({
+          files: page.map(([path, bytes]) => ({
+            path,
+            size: bytes.length,
+            sha256: createHash("sha256").update(bytes).digest("hex"),
+          })),
+          next: rest.length > 2 ? (page.at(-1)?.[0] ?? null) : null,
+          ...(cursor ? {} : { flags: this.workspaceFlags[client] ?? { ejected: {}, dirty: {} } }),
+        });
+      }
+      case "import-workspace-page": {
+        const workspace = this.workspaces.get(client) ?? new Map<string, Uint8Array>();
+        this.workspaces.set(client, workspace);
+        const files = (body.files as { path: string; base64: string }[] | undefined) ?? [];
+        for (const file of files) {
+          workspace.set(file.path, new Uint8Array(Buffer.from(file.base64, "base64")));
+        }
+        if (body.flags) this.workspaceFlags[client] = body.flags as never;
+        return r({ written: files.length });
       }
       case "export-manifest":
         this.exports.set(
@@ -841,6 +881,72 @@ describe("a client's sender domains (issue #529)", () => {
     expect(await listSenderDomains(registry, "gym-c")).toMatchObject([
       { domain: "gym-a.example", verified: false },
     ]);
+  });
+});
+
+describe("export and import carry the extension workspace (stage 87 step 11)", () => {
+  const bytes = (text: string) => new Uint8Array(Buffer.from(text));
+  const sourceOf = () =>
+    new Map([
+      ["extensions/notes/.git/HEAD", bytes("ref: refs/heads/main\n")],
+      ["extensions/notes/.git/objects/ab/cdef", new Uint8Array([120, 1, 0, 255])],
+      ["extensions/notes/index.ts", bytes("// v3, a draft\n")],
+    ]);
+  const flags = { ejected: { notes: "2026-12-01T00:00:00.000Z" }, dirty: { notes: true } };
+
+  it("exports the workspace while the client is moving, downloads it, and imports it into the new client while it is paused", async () => {
+    await addClient(ctx(), { id: "gym-a" });
+    operator.workspaces.set("gym-a", sourceOf());
+    operator.workspaceFlags["gym-a"] = flags;
+    const seen: string[] = [];
+    operator.onOp = async (action, body) => {
+      if (action.includes("workspace")) {
+        const record = await readClient(registry, id(body.client as string));
+        seen.push(`${action} ${body.client} ${record?.status}`);
+      }
+    };
+    const dir = join(mkdtempSync(join(tmpdir(), "s87s11-")), "export");
+    expect(await exportClient(ctx(), { id: "gym-a", out: dir })).toBe(0);
+    const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
+    expect(manifest.workspace.flags).toEqual(flags);
+    expect(manifest.workspace.files.map((f: { path: string }) => f.path)).toEqual([
+      ...sourceOf().keys(),
+    ]);
+    // Downloaded beside the database and files: the leaving business has its source.
+    expect(readFileSync(join(dir, "workspace/extensions/notes/index.ts"), "utf8")).toBe(
+      "// v3, a draft\n",
+    );
+    expect(out.lines.join("\n")).toContain("extension workspace: 3 files of 1 extensions");
+
+    expect(await importClient(ctx(), { id: "gym-b", from: dir })).toBe(0);
+    expect(operator.workspaces.get("gym-b")).toEqual(sourceOf());
+    expect(operator.workspaceFlags["gym-b"]).toEqual(flags);
+    // Two pages out while gym-a was moving; files then the flags in while gym-b was paused.
+    expect(seen).toEqual([
+      "export-workspace-page gym-a moving",
+      "export-workspace-page gym-a moving",
+      "import-workspace-page gym-b paused",
+      "import-workspace-page gym-b paused",
+    ]);
+    expect(await readClient(registry, id("gym-b"))).toMatchObject({ status: "active" });
+  });
+
+  it("refuses an export folder whose workspace file is not what was exported, and imports an older export with none", async () => {
+    await addClient(ctx(), { id: "gym-a" });
+    operator.workspaces.set("gym-a", sourceOf());
+    const dir = join(mkdtempSync(join(tmpdir(), "s87s11-")), "export");
+    await exportClient(ctx(), { id: "gym-a", out: dir });
+    writeFileSync(join(dir, "workspace/extensions/notes/index.ts"), "// changed\n");
+    await expect(importClient(ctx(), { id: "gym-b", from: dir })).rejects.toThrow(
+      /workspace file extensions\/notes\/index.ts is not what was exported/,
+    );
+    // An export made before this step: no workspace in its manifest.
+    const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
+    delete manifest.workspace;
+    writeFileSync(join(dir, "manifest.json"), JSON.stringify(manifest));
+    expect(await importClient(ctx(), { id: "gym-c", from: dir })).toBe(0);
+    expect(operator.workspaces.has("gym-c")).toBe(false);
+    expect(out.lines.join("\n")).toContain("extension workspace: none in this export");
   });
 });
 

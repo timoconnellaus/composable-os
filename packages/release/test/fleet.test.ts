@@ -29,6 +29,7 @@ const KEYS: FleetDeployInput = {
     clientDbApp: { caller: "cos-app", proof: "p-app" },
     clientDbRunner: { caller: "cos-runner", proof: "p-runner" },
     runnerCaller: { caller: "cos-app", proof: "p-caller" },
+    operatorCaller: { caller: "cos-operator", proof: "p-operator" },
   },
 };
 
@@ -151,6 +152,17 @@ describe("a fleet deployment", () => {
     ]) {
       expect(named(op, name), name).toBeTruthy();
     }
+    // Its one binding to the host (stage 87 step 11): the runner's WorkspaceTransfer, with the
+    // props the deploy fixes; never the runner's default entrypoint.
+    expect(named(op, "RUNNER_WORKSPACE")).toMatchObject({
+      type: "service",
+      service: "demo-runner",
+      entrypoint: "WorkspaceTransfer",
+      props: KEYS.props.operatorCaller,
+    });
+    expect(
+      op.filter((b) => (b as { service?: string }).service === "demo-runner").map((b) => b.name),
+    ).toEqual(["RUNNER_WORKSPACE"]);
     expect([...(cf.scripts.get("demo-operator")?.secrets.keys() ?? [])].sort()).toEqual([
       "COS_ROOT_KEY",
       "COS_SECRETS_PRIVATE_KEY",

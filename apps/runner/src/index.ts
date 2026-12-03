@@ -117,6 +117,7 @@ export {
 } from "./automations/dispatch.ts";
 export { AutomationWorkflow } from "./automations/workflow.ts";
 export { CodeModeGate } from "./executor/code-gate.ts";
+export { WorkspaceTransfer } from "./extensions/transfer.ts";
 export { ExtensionWorkspace } from "./extensions/workspace.ts";
 export { HelloWorkflow } from "./hello-workflow.ts";
 export { ConnectCallback, HostHookInitiator } from "./integrations/entrypoints.ts";

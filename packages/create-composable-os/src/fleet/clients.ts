@@ -61,6 +61,12 @@ import {
   wasRemoved,
 } from "@composable-os/db/registry-writes";
 import type { ExportPart } from "@composable-os/db/sql-export";
+import {
+  flagsProblem,
+  transferPathProblem,
+  transferSizeProblem,
+  type WorkspaceFlags,
+} from "@composable-os/db/workspace-transfer";
 import { PRODUCT_IDS, productById } from "@composable-os/products";
 import { type FleetState, fleetClientTarget, isSaasNotEnabled } from "@composable-os/release";
 import type { Io } from "../io.ts";
@@ -1239,18 +1245,31 @@ export interface ExportManifest {
    * before stage 81 carries in place of a product.
    */
   packs?: string;
+  /**
+   * The client's extension workspace (stage 87 step 11): each file under `workspace/` (its
+   * extensions' git repositories and working copies, `extensions/<id>/…`) and which extensions
+   * were ejected and edited since their last commit. Absent in an export made before: an import
+   * then brings no workspace, as before.
+   */
+  workspace?: {
+    files: { path: string; size: number; sha256: string }[];
+    flags: WorkspaceFlags;
+  };
 }
 
 interface ExportState {
   exportKey: string;
   previousStatus: ClientStatus;
-  step: "database" | "files" | "manifest" | "done";
+  step: "database" | "files" | "workspace" | "manifest" | "done";
   cursor: unknown;
   parts: ExportManifest["database"]["parts"];
   counts: Record<string, number>;
   fileCursor: string | null;
   files: ExportManifest["files"];
   schemaVersion: number | null;
+  /** The workspace's pages so far (absent in an operation begun before stage 87 step 11). */
+  workspaceCursor?: string | null;
+  workspace?: NonNullable<ExportManifest["workspace"]>;
 }
 
 function stampOf(date: Date): string {
@@ -1283,9 +1302,9 @@ export interface ExportInput {
 }
 
 /**
- * `cos client export <id>`: the client's database as SQL parts and its files, into the exports
- * bucket under `<client>/<generation>/<stamp>/`, with a manifest of every part's and file's
- * sha256 and the database's row counts; with `--out`, downloaded and checked, and the client's
+ * `cos client export <id>`: the client's database as SQL parts, its files and its extension
+ * workspace (stage 87 step 11), into the exports bucket under `<client>/<generation>/<stamp>/`,
+ * with a manifest of every part's and file's sha256 and the database's row counts; with `--out`, downloaded and checked, and the client's
  * secrets (derived, imported and given, opened by the operator's Worker) written beside it as
  * `secrets.json` (mode 0600; never in the bucket and never printed). The client is `moving` while
  * it runs (the host serves it nowhere, so no write is lost) and goes back to what it was unless
@@ -1307,7 +1326,7 @@ export async function exportClient(ctx: FleetContext, input: ExportInput): Promi
   let op = await unfinishedOperation<ExportState>(ctx.registry, "export", id);
   if (ctx.dryRun) {
     ctx.io.out(
-      `Would export ${id}: set it moving (now ${client.status}), its database and files into the exports bucket${input.out ? `, and down to ${input.out} with its secrets` : ""}, then ${input.leaving ? "leave it moving" : "put it back"}. Nothing was changed (--dry-run).`,
+      `Would export ${id}: set it moving (now ${client.status}), its database, files and extension workspace into the exports bucket${input.out ? `, and down to ${input.out} with its secrets` : ""}, then ${input.leaving ? "leave it moving" : "put it back"}. Nothing was changed (--dry-run).`,
     );
     return 0;
   }
@@ -1387,6 +1406,33 @@ export async function exportClient(ctx: FleetContext, input: ExportInput): Promi
       if (!page.next) break;
     }
     ctx.io.out(`  files: ${state.files.length}`);
+    state.step = "workspace";
+    await saveOperation(ctx.registry, op.id, state);
+  }
+  if (state.step === "workspace") {
+    // The extension workspace (stage 87 step 11): the runner reads it while the client is moving.
+    state.workspace ??= { files: [], flags: { ejected: {}, dirty: {} } };
+    const workspace = state.workspace;
+    for (;;) {
+      const page = await ctx.operator.op<{
+        files: NonNullable<ExportManifest["workspace"]>["files"];
+        next: string | null;
+        flags?: WorkspaceFlags;
+      }>("export-workspace-page", {
+        client: id,
+        exportKey: state.exportKey,
+        ...(state.workspaceCursor ? { cursor: state.workspaceCursor } : {}),
+      });
+      const seen = new Set(page.files.map((f) => f.path));
+      workspace.files = [...workspace.files.filter((f) => !seen.has(f.path)), ...page.files];
+      if (page.flags) workspace.flags = page.flags;
+      state.workspaceCursor = page.next;
+      await saveOperation(ctx.registry, op.id, state);
+      if (!page.next) break;
+    }
+    ctx.io.out(
+      `  extension workspace: ${workspace.files.length} files of ${workspaceExtensions(workspace.files).length} extensions`,
+    );
     state.step = "manifest";
     await saveOperation(ctx.registry, op.id, state);
   }
@@ -1405,6 +1451,14 @@ export async function exportClient(ctx: FleetContext, input: ExportInput): Promi
     videos: "not exported",
     senderDomains: (await listSenderDomains(ctx.registry, id)).map((d) => d.domain),
     ...(await exportedPacks(ctx.registry, id)),
+    ...(state.workspace
+      ? {
+          workspace: {
+            files: [...state.workspace.files].sort((a, b) => a.path.localeCompare(b.path)),
+            flags: state.workspace.flags,
+          },
+        }
+      : {}),
   };
   await ctx.operator.op("export-manifest", { client: id, exportKey: state.exportKey, manifest });
   if (input.out) await downloadExport(ctx, id, state.exportKey, manifest, input.out);
@@ -1443,6 +1497,15 @@ async function downloadExport(
     mkdirSync(dirname(path), { recursive: true });
     writeFileSync(path, bytes);
   }
+  for (const file of manifest.workspace?.files ?? []) {
+    const bytes = await ctx.operator.getExport(`${exportKey}/workspace/${file.path}`);
+    if (sha256(bytes) !== file.sha256) {
+      throw new FleetError(`workspace file ${file.path} did not download whole`);
+    }
+    const path = inside(out, join("workspace", file.path));
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, bytes);
+  }
   const local = {
     ...manifest,
     database: {
@@ -1470,6 +1533,11 @@ async function downloadExport(
   ctx.io.out(
     `  downloaded to ${out}; secrets.json (mode 0600) holds ${Object.keys(secrets.derived).length + Object.keys(secrets.given).length} secrets by name: keep it as you keep a password`,
   );
+}
+
+/** The extension ids a workspace's files are of (`extensions/<id>/…`), sorted. */
+function workspaceExtensions(files: { path: string }[]): string[] {
+  return [...new Set(files.map((f) => f.path.split("/")[1] as string))].sort();
 }
 
 /** A client's own setting row, or undefined with none. */
@@ -1510,6 +1578,7 @@ export function readExportFolder(dir: string): {
   manifest: ExportManifest;
   parts: ExportPart[];
   files: { key: string; bytes: Uint8Array }[];
+  workspace: { files: { path: string; bytes: Uint8Array }[]; flags: WorkspaceFlags } | null;
   secrets: { derived: Record<string, string>; given: Record<string, string> } | null;
 } {
   const manifestPath = join(dir, "manifest.json");
@@ -1537,6 +1606,30 @@ export function readExportFolder(dir: string): {
       throw new FleetError(`file ${file.key} is not what was exported`);
     return { key: file.key, bytes };
   });
+  let workspace: { files: { path: string; bytes: Uint8Array }[]; flags: WorkspaceFlags } | null =
+    null;
+  if (manifest.workspace !== undefined) {
+    const flagsWrong = flagsProblem(manifest.workspace?.flags);
+    if (flagsWrong || !Array.isArray(manifest.workspace.files)) {
+      throw new FleetError(
+        `${dir}/manifest.json: its workspace is not one (${flagsWrong ?? "files"})`,
+      );
+    }
+    workspace = {
+      flags: manifest.workspace.flags,
+      files: manifest.workspace.files.map((file) => {
+        const problem = transferPathProblem(file.path);
+        if (problem) throw new FleetError(`${dir}/manifest.json: workspace ${problem}`);
+        const bytes = new Uint8Array(readFileSync(inside(dir, join("workspace", file.path))));
+        if (sha256(bytes) !== file.sha256) {
+          throw new FleetError(`workspace file ${file.path} is not what was exported`);
+        }
+        const tooLarge = transferSizeProblem(file.path, bytes.byteLength);
+        if (tooLarge) throw new FleetError(`Cannot import: ${tooLarge}`);
+        return { path: file.path, bytes };
+      }),
+    };
+  }
   const secretsPath = join(dir, "secrets.json");
   const secrets = existsSync(secretsPath)
     ? (JSON.parse(readFileSync(secretsPath, "utf8")) as {
@@ -1544,13 +1637,15 @@ export function readExportFolder(dir: string): {
         given: Record<string, string>;
       })
     : null;
-  return { manifest, parts, files, secrets };
+  return { manifest, parts, files, workspace, secrets };
 }
 
 interface ImportState {
-  step: "rows" | "database" | "views" | "files" | "secrets" | "done";
+  step: "rows" | "database" | "views" | "files" | "workspace" | "secrets" | "done";
   partsDone: number;
   filesDone: number;
+  /** Workspace files written so far (absent in an operation begun before stage 87 step 11). */
+  workspaceDone?: number;
 }
 
 export interface ImportInput extends Omit<AddInput, "imported"> {
@@ -1558,6 +1653,10 @@ export interface ImportInput extends Omit<AddInput, "imported"> {
   /** Leave the export's secrets out: every secret of the client is derived (a planned sign-out). */
   withoutSecrets?: boolean;
 }
+
+/** A workspace import's call: at most this many files, and about this many bytes before base64. */
+const WORKSPACE_IMPORT_FILES = 200;
+const WORKSPACE_IMPORT_BYTES = 4 * 1024 * 1024;
 
 /**
  * Checks the videos an imported database names against Stream, before the client is served
@@ -1601,7 +1700,9 @@ async function checkImportedVideos(
  * `cos client import <id> --from <folder>`: an export (of this host's client, or of a single-client
  * deployment in the same format) brought in as a new client added as `imported`: its database
  * imported part by part (each part one transaction, the schema then checked against this code's
- * migrations, the row counts against the export's), its files, and its own secrets stored sealed
+ * migrations, the row counts against the export's), its files, its extension workspace (stage 87
+ * step 11: each extension's git repository and working copy, while the client is paused), and its
+ * own secrets stored sealed
  * as `imported` rows so its sessions, cards, PINs, app codes and desk enrolments carry on (given
  * secrets as given ones), then migrated to this release, its search index queued for rebuilding,
  * and served. Its videos are not copied and none is re-stamped: each its records name must already
@@ -1683,7 +1784,7 @@ export async function importClient(ctx: FleetContext, input: ImportInput): Promi
   const total = Object.values(folder.manifest.database.counts).reduce((a, b) => a + b, 0);
   if (ctx.dryRun) {
     ctx.io.out(
-      `Would import ${folder.manifest.client}'s export as ${id} (imported): ${folder.parts.length} database parts, ${total} rows in ${Object.keys(folder.manifest.database.counts).length} tables, ${folder.files.length} files, ${folder.secrets && !input.withoutSecrets ? "its secrets" : "no secrets (all derived)"}. Nothing was changed (--dry-run).`,
+      `Would import ${folder.manifest.client}'s export as ${id} (imported): ${folder.parts.length} database parts, ${total} rows in ${Object.keys(folder.manifest.database.counts).length} tables, ${folder.files.length} files, ${folder.workspace ? `an extension workspace of ${folder.workspace.files.length} files` : "no extension workspace"}, ${folder.secrets && !input.withoutSecrets ? "its secrets" : "no secrets (all derived)"}. Nothing was changed (--dry-run).`,
     );
     return 0;
   }
@@ -1736,6 +1837,40 @@ export async function importClient(ctx: FleetContext, input: ImportInput): Promi
       if (i % 20 === 19) await saveOperation(ctx.registry, op.id, state);
     }
     ctx.io.out(`  files: ${folder.files.length}`);
+    state.step = "workspace";
+    await saveOperation(ctx.registry, op.id, state);
+  }
+  if (state.step === "workspace") {
+    // The extension workspace (stage 87 step 11), into the new client's while it is paused: a page
+    // of files a call, then its flags. An export made before carries none.
+    const workspace = folder.workspace;
+    if (workspace) {
+      let page: { path: string; base64: string }[] = [];
+      let size = 0;
+      const send = async (upTo: number) => {
+        if (!page.length) return;
+        await ctx.operator.op("import-workspace-page", { client: id, files: page });
+        state.workspaceDone = upTo;
+        await saveOperation(ctx.registry, op.id, state);
+        page = [];
+        size = 0;
+      };
+      for (const [i, file] of workspace.files.entries()) {
+        if (i < (state.workspaceDone ?? 0)) continue;
+        page.push({ path: file.path, base64: Buffer.from(file.bytes).toString("base64") });
+        size += file.bytes.byteLength;
+        if (page.length >= WORKSPACE_IMPORT_FILES || size >= WORKSPACE_IMPORT_BYTES) {
+          await send(i + 1);
+        }
+      }
+      await send(workspace.files.length);
+      await ctx.operator.op("import-workspace-page", { client: id, flags: workspace.flags });
+      ctx.io.out(
+        `  extension workspace: ${workspace.files.length} files of ${workspaceExtensions(workspace.files).length} extensions`,
+      );
+    } else {
+      ctx.io.out("  extension workspace: none in this export (made before exports carried it)");
+    }
     state.step = "secrets";
     await saveOperation(ctx.registry, op.id, state);
   }

@@ -8,7 +8,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { isObjectName, OBJECT_NAME_SEPARATOR, objectNameParts } from "./client-bindings.ts";
 import { admissionOf, NoClientError, servesManyClients, waitsForClient } from "./client-entries.ts";
-import { type HostBindings, REGISTRY_REFRESH_MS } from "./client-environment.ts";
+import { type HostBindings, REGISTRY_REFRESH_MS, type Refusal } from "./client-environment.ts";
 import { registerEnvironmentView } from "./client-environment-build.ts";
 import {
   generationPart,
@@ -19,6 +19,7 @@ import {
   propsProof,
 } from "./client-proofs.ts";
 import type { ClientId } from "./registry.ts";
+import { admitTransfer, type TransferDirection } from "./workspace-transfer.ts";
 
 // --- Durable Objects -------------------------------------------------------------------------
 
@@ -40,13 +41,23 @@ export class ClientObject<E extends HostBindings> {
   readonly #parts: { client: ClientId; proof: string; name: string } | null;
   #generation: string | null = null;
   #checkedAt = Number.NEGATIVE_INFINITY;
+  readonly #stored: string | undefined;
+  /** Why the last admission refused the client, or null. */
+  #refused: Refusal | null = null;
   readonly client: ClientId | null;
   /** The object's name as its caller gave it (without the client), or undefined. */
   readonly name: string | undefined;
 
-  constructor(ctx: DurableObjectState, env: E) {
+  /**
+   * `transfers`: the class has transfer methods (`ClientDurableObject`'s option, ADR 0615 amended
+   * 2026-12-03), so an object woken while its client is held still (`moving` or `paused`) is not
+   * refused at construction: its transfer methods are admitted each on its own proof
+   * (`admitTransfer`), and every other call is refused as before.
+   */
+  constructor(ctx: DurableObjectState, env: E, options: { transfers?: boolean } = {}) {
     this.#host = env;
     const stored = ctx.id.name;
+    this.#stored = stored;
     if (!servesManyClients(env)) {
       this.client = null;
       this.name = stored;
@@ -68,7 +79,12 @@ export class ClientObject<E extends HostBindings> {
             `A Durable Object on a many-client host is named <client>${OBJECT_NAME_SEPARATOR}<name>: refused`,
           );
         }
-        await this.refresh();
+        try {
+          await this.refresh();
+        } catch (error) {
+          const held = this.#refused === "moving" || this.#refused === "paused";
+          if (!(options.transfers && held)) throw error;
+        }
       })
       .catch(() => {});
   }
@@ -87,6 +103,7 @@ export class ClientObject<E extends HostBindings> {
     }
     const client = this.#parts.client;
     const admission = await admissionOf(this.#host, client);
+    this.#refused = admission.served ? null : admission.refused;
     // A refusal takes the environment away at once: until the next admission, nothing of the
     // object's code reads the client's environment again.
     if (!admission.served) {
@@ -104,6 +121,23 @@ export class ClientObject<E extends HostBindings> {
     this.#env = admission.env;
     this.#checkedAt = Date.now();
     return admission.env;
+  }
+
+  /**
+   * Admits one transfer call (stage 87 step 11, ADR 0615 amended 2026-12-03): the client, read
+   * from the registry itself, is held still the way `direction` needs (`moving` for an export,
+   * `paused` and imported for an import), this object's name is the host's for its generation, and
+   * `proof` is the runner's `WorkspaceTransfer`'s for the client, generation and direction. The
+   * call runs with no client environment: this drops any admission held, so nothing runs on one
+   * read before the client was held, and the next ordinary call reads it again (and is refused
+   * while the client is held). Refused (throws) otherwise.
+   */
+  async admitTransfer(proof: unknown, direction: TransferDirection): Promise<void> {
+    this.#env = null;
+    this.#checkedAt = Number.NEGATIVE_INFINITY;
+    if (!this.#parts) throw new NoClientError("A transfer is a many-client host's only: refused");
+    const admitted = await admitTransfer(this.#host, this.#stored, proof, direction);
+    if (!admitted.ok) throw new NoClientError(`This transfer is refused: ${admitted.why}`);
   }
 
   /** Whether the client was admitted within the directory's refresh interval (sync check). */
@@ -141,6 +175,12 @@ export class ClientObject<E extends HostBindings> {
 
 /** The purposes an object may mint a proof for: a gatekeeper's callback only. */
 const MINTED_BY_OBJECTS: readonly string[] = [PROOF.callback];
+
+/**
+ * Where an object class declares its transfer methods (`ClientDurableObject`'s `transfers`): method
+ * name → direction. `refreshOnEachCall` admits those on a transfer's proof instead.
+ */
+export const TRANSFER_METHODS: unique symbol = Symbol.for("cos.transfer-methods");
 
 /** Where an object class keeps its `ClientObject`, for `refreshOnEachCall`. */
 export const CLIENT_OBJECT: unique symbol = Symbol.for("cos.client-object");
@@ -189,13 +229,27 @@ type ObjectBase = abstract new (...args: any[]) => object;
  * and for `proof`), and every object class of the app and the runner extends one of these (the
  * lint, scripts/check-module-env.mjs).
  */
-export function ClientDurableObject<B extends ObjectBase>(Base: B) {
+export function ClientDurableObject<B extends ObjectBase>(
+  Base: B,
+  options: { transfers?: Readonly<Record<string, TransferDirection>> } = {},
+) {
+  const transfers = Object.freeze({ ...(options.transfers ?? {}) });
+  const hasTransfers = Object.keys(transfers).length > 0;
   abstract class Client extends Base {
+    /**
+     * The class's transfer methods (stage 87 step 11): only the extension workspace has any. Such
+     * an object is built even while its client is held still (`moving`, `paused`), with no client
+     * environment: its constructor must not read `env` (nor `this.env`), which throws then. The
+     * lint already allows a client object's constructor only to pass `env` to `super`
+     * (scripts/check-module-env.mjs); keep anything that needs the environment in the methods,
+     * which the ordinary admission guards.
+     */
+    static readonly [TRANSFER_METHODS]: Readonly<Record<string, TransferDirection>> = transfers;
     readonly [CLIENT_OBJECT]: ClientObject<HostBindings>;
     // biome-ignore lint/suspicious/noExplicitAny: a mixin's constructor takes its base's arguments
     constructor(...args: any[]) {
       const [ctx, env, ...rest] = args as [DurableObjectState, HostBindings, ...unknown[]];
-      const owner = new ClientObject(ctx, env);
+      const owner = new ClientObject(ctx, env, { transfers: hasTransfers });
       super(
         ctx,
         owner.client === null && !servesManyClients(env) ? env : clientEnvView(owner),
@@ -256,6 +310,10 @@ export function refreshOnEachCall(
   frameworks: ReadonlyArray<{ prototype: object }> = [],
 ): void {
   const prototype = cls.prototype as Record<string | symbol, unknown>;
+  const transfers =
+    (cls as { [TRANSFER_METHODS]?: Readonly<Record<string, TransferDirection>> })[
+      TRANSFER_METHODS
+    ] ?? {};
   const stops = new Set<object>(frameworks.map((framework) => framework.prototype));
   const seen = new Set<string | symbol>();
   let framework = false;
@@ -272,6 +330,28 @@ export function refreshOnEachCall(
       const descriptor = Reflect.getOwnPropertyDescriptor(level, name);
       const original = descriptor?.value;
       if (typeof original !== "function") continue;
+      const direction =
+        typeof name === "string" && Object.hasOwn(transfers, name) ? transfers[name] : undefined;
+      if (direction) {
+        // A transfer method (stage 87 step 11): admitted on its own proof (its first argument)
+        // while the client is held still, never through the ordinary admission, never from
+        // inside another call, and never on a single-client deployment. It runs with no client
+        // environment and no client scope: it reads and writes the object's own storage only.
+        const transfer = async function (this: Record<symbol, unknown>, ...args: unknown[]) {
+          const owner = this?.[CLIENT_OBJECT] as ClientObject<HostBindings> | undefined;
+          if (!owner || owner.client === null) {
+            throw new NoClientError("A transfer is a many-client host's only: refused");
+          }
+          if (insideCall.getStore()) {
+            throw new NoClientError("A transfer is never called from inside another call");
+          }
+          await owner.admitTransfer(args[0], direction);
+          return insideCall.run(true, () => original.apply(this, args));
+        };
+        Object.defineProperty(transfer, "name", { value: original.name });
+        Object.defineProperty(prototype, name, { ...descriptor, value: transfer });
+        continue;
+      }
       const checked = function (this: Record<symbol, unknown>, ...args: unknown[]) {
         const owner = this?.[CLIENT_OBJECT] as ClientObject<HostBindings> | undefined;
         const run = () => original.apply(this, args);

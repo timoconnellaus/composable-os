@@ -1161,7 +1161,8 @@ into an empty one. The database is held still while it is exported (a client's d
 writes until the export ends). An import runs only the statements an export writes and, after the
 last part, compares the whole schema with what the code's migrations and the reconciler make,
 emptying the database on any difference. What a move between hosts and the leaving promise rest
-on.
+on. `cos client export` writes it beside the client's files and its extension workspace (each of
+its own extensions' git repository; stage 87 step 11).
 _Avoid_: dump, backup
 
 **Registry** (stage 66; ADR 0613)

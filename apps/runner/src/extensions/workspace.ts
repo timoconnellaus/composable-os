@@ -19,6 +19,17 @@ import type {
   WorkspaceWrite,
 } from "@composable-os/core";
 import { ClientDurableObject, refreshOnEachCall } from "@composable-os/db/client-objects";
+import {
+  flagsProblem,
+  TRANSFER_PAGE_BYTES,
+  TRANSFER_PAGE_FILES,
+  type TransferFile,
+  transferPathProblem,
+  transferSizeProblem,
+  type WorkspaceExportPage,
+  type WorkspaceFlags,
+  type WorkspaceImportInput,
+} from "@composable-os/db/workspace-transfer";
 import type { BuildRecord } from "../executor/build-cache.ts";
 import { buildKey, contentHash } from "../executor/worker-code.ts";
 import { shippedExtensions } from "./shipped-list.ts";
@@ -57,7 +68,19 @@ export type CommitSource =
   | { sourceHash: string; build: BuildRecord; files: null }
   | { sourceHash: string; build: null; files: Record<string, string> };
 
-export class ExtensionWorkspace extends ClientDurableObject(DurableObject<Env>) {
+/**
+ * The workspace's transfer methods (stage 87 step 11, ADR 0615 amended 2026-12-03): admitted only
+ * on the runner's `WorkspaceTransfer` proof, while the client is held still.
+ */
+const TRANSFERS = { exportTransfer: "export", importTransfer: "import" } as const;
+
+async function bytesOf(stream: ReadableStream<Uint8Array>): Promise<Uint8Array> {
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+export class ExtensionWorkspace extends ClientDurableObject(DurableObject<Env>, {
+  transfers: TRANSFERS,
+}) {
   readonly workspace: Workspace;
   #queue: Promise<unknown> = Promise.resolve();
   /*
@@ -442,6 +465,121 @@ export class ExtensionWorkspace extends ClientDurableObject(DurableObject<Env>) 
       const files = await this.#read(input.id, await this.#workingPaths(input.id));
       if (!Object.keys(files).length) throw new Error(`${input.id} has no files to commit`);
       return this.#commit(input.id, files, input.message, input.author);
+    });
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Carried by `cos client export` and `cos client import` (stage 87 step 11)
+
+  /** Every file under `/extensions` (repositories included), as `extensions/<id>/…`, sorted. */
+  async #allPaths(): Promise<string[]> {
+    const paths: string[] = [];
+    const walk = async (rel: string) => {
+      for (const entry of await this.workspace.fs.readdir(`/${rel}`)) {
+        const path = `${rel}/${entry.name}`;
+        if (entry.isDirectory) await walk(path);
+        else if (entry.isFile) paths.push(path);
+        // A symbolic link: the workspace never makes one, and none is carried.
+      }
+    };
+    if (await this.#exists("/extensions")) await walk("extensions");
+    return paths.sort();
+  }
+
+  async #flags(): Promise<WorkspaceFlags> {
+    const ejected: Record<string, string> = {};
+    const dirty: Record<string, boolean> = {};
+    for (const [key, value] of await this.ctx.storage.list({ prefix: "ejected:" })) {
+      ejected[key.slice("ejected:".length)] = String(value);
+    }
+    for (const [key, value] of await this.ctx.storage.list({ prefix: "dirty:" })) {
+      dirty[key.slice("dirty:".length)] = value === true;
+    }
+    return { ejected, dirty };
+  }
+
+  /**
+   * One page of the workspace for `cos client export`: its files after `cursor` (a path; null for
+   * the first page), up to `TRANSFER_PAGE_FILES` files or about `TRANSFER_PAGE_BYTES`, and on the
+   * first page the flags. Its git repositories go whole, so every commit (and its id) is kept.
+   * Caches (builds, summaries, source hashes) are not carried: the new host fills them again.
+   * Admitted only on `proof` (`refreshOnEachCall`, TRANSFERS).
+   */
+  async exportTransfer(_proof: string, cursor: string | null): Promise<WorkspaceExportPage> {
+    return this.#serialise(async () => {
+      const paths = (await this.#allPaths()).filter((p) => cursor === null || p > cursor);
+      const files: TransferFile[] = [];
+      let size = 0;
+      for (const path of paths) {
+        if (files.length >= TRANSFER_PAGE_FILES || (files.length && size >= TRANSFER_PAGE_BYTES)) {
+          break;
+        }
+        const tooLarge = transferSizeProblem(path, (await this.workspace.fs.stat(`/${path}`)).size);
+        if (tooLarge) throw new Error(tooLarge);
+        const bytes = await bytesOf(await this.workspace.fs.readFile(`/${path}`));
+        files.push({ path, bytes });
+        size += bytes.byteLength;
+      }
+      const last = files.length === paths.length;
+      return {
+        files,
+        next: last ? null : (files.at(-1)?.path ?? null),
+        ...(cursor === null ? { flags: await this.#flags() } : {}),
+      };
+    });
+  }
+
+  /**
+   * One call of `cos client import`: writes `files` where they were (a re-run writes the same
+   * again), and with `flags` sets which extensions were ejected and edited. Every path and flag
+   * is checked before anything is written. Admitted only on `proof` (`refreshOnEachCall`,
+   * TRANSFERS), for a client added as imported and not yet served.
+   */
+  async importTransfer(_proof: string, input: WorkspaceImportInput): Promise<{ written: number }> {
+    const files = input?.files ?? [];
+    if (!Array.isArray(files)) throw new Error("files are [{ path, bytes }]");
+    for (const file of files) {
+      const problem = transferPathProblem(file?.path);
+      if (problem) throw new Error(problem);
+      if (!(file.bytes instanceof Uint8Array)) throw new Error(`${file.path} has no bytes`);
+      const tooLarge = transferSizeProblem(file.path, file.bytes.byteLength);
+      if (tooLarge) throw new Error(tooLarge);
+    }
+    if (input?.flags !== undefined) {
+      const problem = flagsProblem(input.flags);
+      if (problem) throw new Error(problem);
+    }
+    return this.#serialise(async () => {
+      for (const file of files) {
+        const target = `/${file.path}`;
+        await this.workspace.fs.mkdir(target.slice(0, target.lastIndexOf("/")), {
+          recursive: true,
+        });
+        await this.workspace.fs.writeFile(target, file.bytes);
+      }
+      if (input.flags) {
+        const old = [
+          ...(await this.ctx.storage.list({ prefix: "ejected:" })).keys(),
+          ...(await this.ctx.storage.list({ prefix: "dirty:" })).keys(),
+        ];
+        const entries: [string, unknown][] = [
+          ...Object.entries(input.flags.ejected).map(([id, at]): [string, unknown] => [
+            ejectedKey(id),
+            at,
+          ]),
+          ...Object.entries(input.flags.dirty).map(([id, flag]): [string, unknown] => [
+            dirtyKey(id),
+            flag,
+          ]),
+        ];
+        // Storage takes at most 128 keys a call.
+        for (let i = 0; i < old.length; i += 128)
+          await this.ctx.storage.delete(old.slice(i, i + 128));
+        for (let i = 0; i < entries.length; i += 128) {
+          await this.ctx.storage.put(Object.fromEntries(entries.slice(i, i + 128)));
+        }
+      }
+      return { written: files.length };
     });
   }
 

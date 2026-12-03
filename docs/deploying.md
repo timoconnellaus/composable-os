@@ -1379,7 +1379,12 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
   `packs.json`, stage 81 step 4): each such client is named. A pack a release's product gains is
   installed for every client of it at that client's next request; a pack it drops is retired, kept
   and updated where installed.
-- **Export and import** carry the database, files and secrets, not videos. **An import re-stamps
+- **Export and import** carry the database, files and secrets, not videos. They also carry the
+  client's extension workspace (stage 87 step 11): each of its own extensions' git repository and
+  working copy, under `workspace/` in the `--out` folder, so a leaving business takes its source.
+  The export reads it while the client is moving; the import writes it into the new client while
+  it is paused. `cos install --import` does not load it into a single-client install: the source
+  stays in the folder. **An import re-stamps
   no video:** each video the imported database names must already be the importing client's (its
   creator `<environment>:<client>`), or not be in this account's Stream at all (named; it does not
   play here). A video with no creator, any other creator, or one whose creator cannot be read
