@@ -3,6 +3,8 @@
 // page's list across objects; merge, erase and the Trash carrying them; and the data step that
 // moves a retired object's records onto them (Deals' participants).
 import { env } from "cloudflare:workers";
+import deals from "@composable-os/pack-deals";
+import { type ExtensionManifest, toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke, operationObject } from "../src/index.ts";
 import { coreRegistry } from "../src/invoke.ts";
@@ -447,5 +449,91 @@ describe("the data step: a retired object's records become parties", () => {
         message: expect.stringMatching(/^1 of .* have a role .* does not declare/),
       }),
     );
+  });
+
+  it("moves the Deals pack's participants onto its deals' parties: every deal, person, role and note", async () => {
+    // Deals as it is now, and as it was: with its participant object, before parties.
+    const now = toManifest(deals);
+    const before = structuredClone(now) as ExtensionManifest;
+    const current = before.objects.deal;
+    if (!current) throw new Error("Deals declares its deal");
+    const { parties: _parties, ...deal } = current;
+    before.objects = {
+      ...before.objects,
+      deal,
+      participant: {
+        label: "Deal participant",
+        plural: "Deal participants",
+        titleField: "role",
+        navigation: "none",
+        fields: {
+          role: {
+            type: "select",
+            label: "Role",
+            required: true,
+            options: (now.objects.deal?.parties?.roles ?? []).map((r) => ({ ...r })),
+          },
+          deal: { type: "relation", label: "Deal", to: "deals.deal", required: true },
+          person: { type: "relation", label: "Person", to: "person", required: true },
+          note: { type: "text", label: "Note" },
+        },
+      },
+    };
+    await reconcile(before);
+    const stamp = new Date().toISOString();
+    await env.DB.prepare(
+      "INSERT OR IGNORE INTO core_user (id, name, email, email_verified, created_at, updated_at, role, kind) VALUES ('extension:deals', 'Deals', 'deals@extensions.crm.invalid', 0, ?, ?, 'member', 'extension')",
+    )
+      .bind(stamp, stamp)
+      .run();
+    await env.DB.prepare(
+      "INSERT OR REPLACE INTO core_extensions (id, source, status, version, commit_oid, manifest, user_id, installed_at, updated_at) VALUES ('deals', 'shipped', 'active', ?, 'test', ?, 'extension:deals', ?, ?)",
+    )
+      .bind(before.version, JSON.stringify(before), stamp, stamp)
+      .run();
+    const made: { deal: string; person: string; role: string; note: string | null }[] = [];
+    for (const [role, note] of [
+      ["decisionMaker", "Signs"],
+      ["champion", null],
+      ["influencer", null],
+      ["user", "Uses it daily"],
+      ["other", null],
+    ] as const) {
+      const d = (await invoke(
+        "record.create",
+        { object: "deals.deal", values: { name: unique("Deal ") } },
+        context(member),
+      )) as { id: string };
+      const p = await person();
+      await invoke(
+        "record.create",
+        {
+          object: "deals.participant",
+          values: { deal: d.id, person: p.id, role, ...(note ? { note } : {}) },
+        },
+        context(member),
+      );
+      made.push({ deal: d.id, person: p.id, role, note });
+    }
+    const dry = await plan(now);
+    expect(dry.issues).toEqual([]);
+    expect(dry.changes).toContainEqual(
+      expect.objectContaining({
+        kind: "move_parties",
+        object: "deals.deal",
+        from: "deals.participant",
+      }),
+    );
+    expect(dry.changes.find((c) => c.kind === "move_parties")?.detail).toMatch(/^5 records move/);
+    await reconcile(now);
+    const moved = await rows("object_type = 'deals.deal'");
+    expect(
+      moved.map((r) => ({ deal: r.record_id, person: r.person_id, role: r.role, note: r.note })),
+    ).toEqual(expect.arrayContaining(made));
+    expect(moved).toHaveLength(made.length);
+    for (const m of made) {
+      const [p] = (await list("deals.deal", m.deal)).items;
+      expect(p).toMatchObject({ who: { id: m.person }, role: m.role });
+    }
   });
 });
