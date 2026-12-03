@@ -23,6 +23,7 @@
     "./registry-writes": "./src/registry-writes.ts",
     "./sql-split": "./src/sql-split.ts",
     "./operator": "./src/operator.ts",
+    "./workspace-transfer": "./src/workspace-transfer.ts",
     "./registry-senders": "./src/registry-senders.ts",
     "./callbacks": "./src/callbacks.ts",
     "./front": "./src/front.ts",

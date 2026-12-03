@@ -803,7 +803,12 @@ in parallel).
   gone, the authoring evals waiting for step 3; the plugin leftovers in PR #637 (migration
   1740: an agent started by a pack's code is started by `extension`)
 
-- **Step 11** — not built — needs: step 3 — Export and import carry the extension workspace
+- **Step 11** — built — PR #TBD — Export and import carry the extension workspace: `cos client
+  export` takes each extension's git repository, working copy and flags (`workspace` in the
+  manifest, `workspace/` in the folder) while the client is moving, and `cos client import` brings
+  them into the new client while it is paused, through the runner's `WorkspaceTransfer` entry,
+  which only the operator's Worker binds; ADR 0615's admission amended (transfer methods admitted
+  on a proof of the one transfer) and ADR 0618; `cos install --import` does not load it
 
 ## Questions for the owner
 

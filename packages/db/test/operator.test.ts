@@ -10,6 +10,7 @@ import type { ClientId } from "../src/registry.ts";
 import { newHostKeys } from "../src/registry-sealing.ts";
 import { addClientRows, readClient } from "../src/registry-writes.ts";
 import { type ExportPart, importedExtensionObjects, namesIn } from "../src/sql-export.ts";
+import type { WorkspaceExportPage, WorkspaceTransferRpc } from "../src/workspace-transfer.ts";
 import { emptyRegistry, migrateRegistry } from "./registry-fixtures.ts";
 
 const real = env as unknown as {
@@ -500,5 +501,148 @@ describe("what an import accepts beside the core schema (review of #526, S4)", (
     ]);
     expect(refused).toMatch(/refused and the database emptied/);
     expect((await call({ action: "level", client: "op-hook-dst" })).body.applied).toBe(0);
+  });
+});
+
+describe("the extension workspace (stage 87 step 11)", () => {
+  /** The runner's WorkspaceTransfer, as the operator's Worker sees it: what it was asked. */
+  function fakeTransfer(pages: WorkspaceExportPage[]) {
+    const asked: { method: string; client: string; arg: unknown }[] = [];
+    const rpc: WorkspaceTransferRpc = {
+      async exportPage(client, cursor) {
+        asked.push({ method: "exportPage", client, arg: cursor });
+        const page = pages[cursor === null ? 0 : Number(cursor.split("#")[1])];
+        if (!page) throw new Error("no such page");
+        return page;
+      },
+      async importPage(client, input) {
+        asked.push({ method: "importPage", client, arg: input });
+        return { written: input.files?.length ?? 0 };
+      },
+    };
+    return { rpc, asked };
+  }
+  const bytes = (text: string) => new TextEncoder().encode(text);
+
+  it("is refused, naming what to do, by an operator's Worker deployed before it bound the runner", async () => {
+    const record = await readClient(real.REGISTRY, "op-one" as ClientId);
+    const exportKey = `op-one/${record?.secretGeneration}/20261203T010203Z`;
+    const answer = await call({ action: "export-workspace-page", client: "op-one", exportKey });
+    expect(answer.status).toBe(501);
+    expect(answer.body.error).toMatch(/RUNNER_WORKSPACE.*deploy the release again/);
+  });
+
+  it("puts each page's files into the exports bucket with their hashes, and the flags of the first", async () => {
+    const record = await readClient(real.REGISTRY, "op-one" as ClientId);
+    const exportKey = `op-one/${record?.secretGeneration}/20261203T020304Z`;
+    const flags = { ejected: {}, dirty: { deals: true } };
+    const { rpc, asked } = fakeTransfer([
+      {
+        files: [{ path: "extensions/deals/index.ts", bytes: bytes("export default {}") }],
+        next: "page#1",
+        flags,
+      },
+      {
+        files: [{ path: "extensions/deals/.git/HEAD", bytes: bytes("ref: refs/heads/main\n") }],
+        next: null,
+      },
+    ]);
+    const first = await call(
+      { action: "export-workspace-page", client: "op-one", exportKey },
+      { RUNNER_WORKSPACE: rpc },
+    );
+    expect(first.status, JSON.stringify(first.body)).toBe(200);
+    expect(first.body.flags).toEqual(flags);
+    expect(first.body.next).toBe("page#1");
+    const [file] = first.body.files as { path: string; size: number; sha256: string }[];
+    const digest = new Uint8Array(
+      await crypto.subtle.digest("SHA-256", bytes("export default {}")),
+    );
+    expect(file).toEqual({
+      path: "extensions/deals/index.ts",
+      size: 17,
+      sha256: Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join(""),
+    });
+    const second = await call(
+      { action: "export-workspace-page", client: "op-one", exportKey, cursor: "page#1" },
+      { RUNNER_WORKSPACE: rpc },
+    );
+    expect(second.body).toMatchObject({ next: null });
+    expect(second.body.flags).toBeUndefined();
+    expect(
+      await (
+        (await real.EXPORTS.get(
+          `${exportKey}/workspace/extensions/deals/.git/HEAD`,
+        )) as R2ObjectBody
+      ).text(),
+    ).toBe("ref: refs/heads/main\n");
+    // The download route serves it, as `--out` reads it.
+    const downloaded = await raw(`/exports/${exportKey}/workspace/extensions/deals/index.ts`);
+    expect(await downloaded.text()).toBe("export default {}");
+    expect(asked.map((a) => [a.method, a.client, a.arg])).toEqual([
+      ["exportPage", "op-one", null],
+      ["exportPage", "op-one", "page#1"],
+    ]);
+  });
+
+  it("refuses a path the workspace answered outside extensions/<id>/, and another client's export key", async () => {
+    const record = await readClient(real.REGISTRY, "op-one" as ClientId);
+    const exportKey = `op-one/${record?.secretGeneration}/20261203T030405Z`;
+    const { rpc } = fakeTransfer([
+      { files: [{ path: "extensions/deals/../../escape", bytes: bytes("x") }], next: null },
+    ]);
+    const bad = await call(
+      { action: "export-workspace-page", client: "op-one", exportKey },
+      { RUNNER_WORKSPACE: rpc },
+    );
+    expect(bad.status).toBe(500);
+    expect(await real.EXPORTS.get(`${exportKey}/workspace/escape`)).toBeNull();
+    const other = await call(
+      { action: "export-workspace-page", client: "op-two", exportKey },
+      { RUNNER_WORKSPACE: rpc },
+    );
+    expect(other.status).toBe(400);
+  });
+
+  it("brings files (base64) and the flags into a client's workspace, refusing a bad path or flag first", async () => {
+    const { rpc, asked } = fakeTransfer([]);
+    const files = [
+      { path: "extensions/deals/index.ts", base64: btoa("export default {}") },
+      { path: "extensions/deals/.git/HEAD", base64: btoa("ref: refs/heads/main\n") },
+    ];
+    const ok = await call(
+      { action: "import-workspace-page", client: "op-two", files },
+      { RUNNER_WORKSPACE: rpc },
+    );
+    expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    expect(ok.body).toEqual({ written: 2 });
+    const input = asked[0]?.arg as { files: { path: string; bytes: Uint8Array }[] };
+    expect(asked[0]?.client).toBe("op-two");
+    expect(new TextDecoder().decode(input.files[1]?.bytes)).toBe("ref: refs/heads/main\n");
+    const flags = { ejected: { deals: "2026-12-01T00:00:00.000Z" }, dirty: { deals: false } };
+    expect(
+      (
+        await call(
+          { action: "import-workspace-page", client: "op-two", flags },
+          { RUNNER_WORKSPACE: rpc },
+        )
+      ).status,
+    ).toBe(200);
+    expect(asked[1]?.arg).toEqual({ files: [], flags });
+    for (const body of [
+      { files: [{ path: "/etc/passwd", base64: "" }] },
+      { files: [{ path: "extensions/Deals/x", base64: "" }] },
+      { files: [{ path: "extensions/deals/./x", base64: "" }] },
+      { files: [{ path: "extensions/deals/x" }] },
+      { flags: { ejected: { "../x": "now" }, dirty: {} } },
+      { flags: { ejected: {}, dirty: { deals: "yes" } } },
+    ]) {
+      const refused = await call(
+        { action: "import-workspace-page", client: "op-two", ...body },
+        { RUNNER_WORKSPACE: rpc },
+      );
+      expect(refused.status, JSON.stringify(body)).toBe(400);
+    }
+    expect(asked).toHaveLength(2);
   });
 });

@@ -145,9 +145,11 @@ installing a product with no repository.
                                          a client's given secret, sealed (this command cannot
                                          read one back)
   cos client export <id> [--out <dir>] [--leaving]
-                                         its database, files (and with --out its secrets) for a
-                                         move or a leaving client; kept 90 days in the host
-  cos client import <id> --from <dir>    an export brought in as a new, imported client
+                                         its database, files and extension workspace (and with
+                                         --out its secrets) for a move or a leaving client; kept
+                                         90 days in the host
+  cos client import <id> --from <dir>    an export brought in as a new, imported client, its
+                                         extension workspace with it
   cos client remove <id>                 exported (kept 90 days), then erased; its id is never
                                          used again
   cos client sender add|verify|unverify|remove <id> <domain>

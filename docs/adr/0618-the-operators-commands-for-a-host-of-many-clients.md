@@ -39,6 +39,10 @@ in cos-client-db) is reachable only from a Worker that binds its namespace.
   `export-files-page`, `export-manifest`, `export-list`, `import-db-part`, `requeue-embeddings`,
   `secrets-export`, `erase-db`, `files-delete-page`, `kv-delete-page`, `vectors-delete-page`; and
   `/files/<client>/<key>` (GET, PUT) and `/exports/<export key>/<path>` (GET).
+  _Amended 2026-12-03 (stage 87 step 11):_ also `export-workspace-page` and
+  `import-workspace-page`, which reach the client's extension workspace through the runner's
+  `WorkspaceTransfer` entrypoint (the Worker's `RUNNER_WORKSPACE` binding, with props only the
+  deploy sets; ADR 0615's amendment of the same date says when it admits a call).
 
 ### The registry's writes (`@composable-os/db/registry-writes`)
 - Over any `D1Database`: the binding in tests, D1's REST API from `cos` (`d1OverRest`: a statement
@@ -146,6 +150,15 @@ Live takes a release only once staging runs it (`--skip-staging` deliberately). 
   erased (`ClientDb.erase`, `deleteAll`), its files, OAuth keys and vectors deleted a page at a time
   (vectors by a query of the client's namespace, until it answers none), and last the registry rows,
   which keeps the id for good.
+
+_Amended 2026-12-03 (stage 87 step 11):_ an export also carries the client's extension workspace
+(each extension's git repository and working copy, and which were ejected or edited), after its
+files: `workspace` in `manifest.json` (each file's path and sha256, and the flags), the files in the
+bucket and the `--out` folder under `workspace/extensions/<id>/…`. An import brings it into the new
+client's workspace while the client is paused, a page of files a call and then the flags, before
+its secrets; a re-run carries on from the next file. An export made before carries none, and its
+import brings none. `cos install --import` (a single-client install) does not load the workspace:
+there is no operator's Worker there; the source stays in the folder.
 
 ### Confirmation, dry runs, re-runs
 Every command that removes or overwrites (remove, a secret's replacement or removal) asks for the

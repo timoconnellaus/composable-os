@@ -41,6 +41,7 @@ helpers are `@composable-os/db/client-entries`.
 | runner | `queue`: `cos-automation-events`, and the fan-out queue | The stamp of the sender's AUTOMATION_EVENTS wrapper; a tick's `client` | As the app's |
 | runner | Workflows `AutomationWorkflow`, `HelloWorkflow` | The instance id `<client>_<id>` and the stamped params `{ cosClient, params }`, which must agree (`workflowRun`), read again on every invocation of `run()` | Either missing, or they disagree |
 | runner | Durable Objects `ExtensionWorkspace` (one per client), `CodeModeGate`, `IntegrationHost`: their RPC and alarms | Their names, as the app's objects, read again before every async method | As the app's objects |
+| runner | `WorkspaceTransfer` (stage 87 step 11; amended 2026-12-03, below): `exportPage`, `importPage`, bound by the operator's Worker only | The client named, read from the registry itself, held still the way the transfer needs (`moving` for an export, `paused` and imported for an import); the binding's props (`operatorCallerProps`) | No such props, or the client served, of another status or environment, or (import) not added as imported |
 | runner | `ConnectCallback`, `HostHookInitiator` (minted for gatekeepers) | The `client` and the host's proof of it and the connection, put in the props by the IntegrationHost (`ClientObject.proof`); a gatekeeper cannot change props | No client, or no valid proof |
 | runner | `PaymentSink`, `TextSink`, `WebhookSink`, `HostQueue`, `RunHost` (RPC targets handed to gatekeepers and dynamic Workers) | Made with the client's environment by the object or executor that hands them out: a capability, nothing to decide | n/a |
 | runner | Dynamic Workers: tool, manifest and producer Workers (`LOADER.get`), Code Mode's (`LOADER.load`), the type checker's | Loaded by an executor made with the client's environment; their ids are `client:<client>:<id>` (Code Mode's are new each run); the checker is shared, our code handed source per call | n/a |
@@ -413,6 +414,48 @@ is closed here, with a test that fails when the fix is taken out.
 - **Issue #523, F2:** a message whose copy reached the parking queue is acked whatever the ledger
   answers, and is parked under an id derived from its queue and its own message id (`parkedIdOf`),
   so a redelivery of the original is handled once.
+
+### A client's extension workspace carried while it is held still (amended 2026-12-03, stage 87 step 11)
+`cos client export` and `cos client import` (ADR 0618) carry the client's `ExtensionWorkspace`
+(its extensions' git repositories and working copies, and which were ejected or edited since their
+last commit), so a leaving business takes its own extensions' source. The export runs while the
+client is `moving` and the import while it is `paused`, so the workspace must be reached while its
+admission refuses every call. This is the one exception, and it is narrow:
+
+- **One entry, the operator's only.** The runner's `WorkspaceTransfer` entrypoint (two methods,
+  `exportPage` and `importPage`) is bound by the operator's Worker alone, as `RUNNER_WORKSPACE`,
+  with props the deploy engine fixes (`{ caller: "cos-operator", proof }`, `PROOF.operatorCaller`,
+  signed with the props key and the environment). The operator's Worker gets no new key: it binds
+  the entrypoint, not the namespace, and never names an object. The app's binding to the runner
+  (`runnerCaller`) is not the operator's, and the runner's other entries are unchanged.
+- **The client read from the registry itself, held still.** The entry and the object each read the
+  client's row from the registry (never the directory's cached snapshot): an export only while it is
+  `moving`; an import only while it is `paused` **and** was added as imported (`cos client import`
+  adds a new client so; nothing is ever imported into a client that has been served). Its other
+  environment, or a served client, is refused.
+- **A proof of the one transfer.** The entry opens the client's workspace by the name its
+  EXTENSION_WORKSPACE wrapper gives it (the binding key, the client's generation) and passes a
+  proof of the client, its generation and the direction (`PROOF.workspaceTransfer`, signed with the
+  props key, which code below an entry cannot read). The object checks it again, with its own name's
+  proof for the client's generation (`admitTransfer` in `@composable-os/db/workspace-transfer`).
+- **Declared by the class, admitted per method.** A class names its transfer methods once
+  (`ClientDurableObject(Base, { transfers: { exportTransfer: "export", importTransfer: "import" } })`);
+  only `ExtensionWorkspace` has any. `refreshOnEachCall` admits those methods on the proof instead
+  of the ordinary admission, never from inside another call, never on a single-client deployment.
+  Such a class's object woken while its client is `moving` or `paused` is not refused at
+  construction; its ordinary methods still are, at each call, as before.
+- **Nothing else runs.** A transfer runs with no client environment (`this.env` throws) and no client
+  scope: it reads and writes the object's own storage only. It drops any admission the object held,
+  so the next ordinary call reads the admission again and is refused while the client is held.
+- **What it carries.** Every file under `/extensions` (repositories whole, so commit ids survive and
+  the database's recorded commits still name them) and the two flags; not the caches (builds,
+  summaries, source hashes), which the new host fills. Paths are `extensions/<id>/…` with no empty,
+  `.` or `..` part, checked on both sides.
+- **Accepted:** as for the client's files, an ordinary call already admitted in the ten seconds
+  before the directory sees `moving` may still write the workspace; the export reads it after the
+  database and the files, so in practice after that window. Tested in apps/runner's
+  `test-two-clients/workspace-transfer.test.ts` (the refusals, an export and an import through the
+  real entry and objects, the commits the same) and packages/db's `operator.test.ts`.
 
 ### What is accepted
 - The memory fix of M6 reads the latest `active_since` and writes in two statements: two writes to

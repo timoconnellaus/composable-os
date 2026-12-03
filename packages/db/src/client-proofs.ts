@@ -232,6 +232,20 @@ export function clientAppProps(
   };
 }
 
+/** What the operator's Worker's binding to cos-runner's `WorkspaceTransfer` says it is. */
+export const OPERATOR_CALLER = Object.freeze({ caller: "cos-operator" });
+
+/**
+ * The props of the operator's Worker's binding to cos-runner's `WorkspaceTransfer` (stage 87
+ * step 11), as the deploy engine writes them.
+ */
+export function operatorCallerProps(
+  propsKey: string,
+  environment: ProofEnvironment,
+): { caller: string; proof: string } {
+  return { ...OPERATOR_CALLER, proof: bindingProof(propsKey, PROOF.operatorCaller, environment) };
+}
+
 /** The Workers that may call cos-client-db's query path: the host's two (#515, S1). */
 export const CLIENT_DB_CALLERS = Object.freeze(["cos-app", "cos-runner"] as const);
 export type ClientDbCaller = (typeof CLIENT_DB_CALLERS)[number];
@@ -261,6 +275,17 @@ export const PROOF = Object.freeze({
   runnerCaller: "runner-caller",
   /** A host Worker's binding to cos-client-db's query path: `props: { caller, proof }`. */
   clientDbCaller: "client-db-caller",
+  /**
+   * The operator's Worker's binding to the runner's `WorkspaceTransfer` (stage 87 step 11):
+   * `props: { caller: "cos-operator", proof }`.
+   */
+  operatorCaller: "operator-caller",
+  /**
+   * One transfer call on a client's extension workspace, minted by `WorkspaceTransfer` for the
+   * client, its generation and the direction (`export` or `import`): what admits the call while
+   * the client is held still (ADR 0615, amended 2026-12-03).
+   */
+  workspaceTransfer: "workspace-transfer",
   /** One call on cos-client-db's query path, for one client: its target's `proof`. */
   clientDb: "client-db",
   /**
