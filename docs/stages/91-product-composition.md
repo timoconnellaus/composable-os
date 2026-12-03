@@ -124,8 +124,8 @@ export interface Product {
   starters?: Starters;                          // stage 82 step 8
   /** Switchable parts of each pack the product turns on (stage 78's `parts`). */
   features?: Readonly<Record<string, readonly string[]>>;
-  /** How the product orders a pack's bindings: "<pack>.<object>" → pattern → override. */
-  bindings?: Readonly<Record<string, Readonly<Record<string, BindingOverride>>>>;
+  /** How the product orders a pack's bindings: "<pack>.<object>" → its override, keyed by pattern inside. */
+  bindings?: Readonly<Record<string, BindingOverride>>;
   /** The set-up records and settings a business starts with, in order. */
   setup?: readonly SetupEntry[];
 }
@@ -254,10 +254,12 @@ read the plain pipeline.
 
 ### Part F: bindings
 
-- `bindings: { "jobs.job": { board: { order, groups }, record: { tabs } } }`: per object, per
-  pattern, a `BindingOverride` (exported by `@composable-os/sdk`, `packages/sdk/src/bindings.ts`,
-  stage 86). It carries order only (sort, group order, filters, facts, tabs, sections: a listed
-  subset reorders and may not drop a required slot). It has no wording: the product rewords a
+- `bindings: { "jobs.job": { board: { facts }, record: { tabs } } }`: per object, one
+  `BindingOverride`, keyed by pattern inside (exported by `@composable-os/sdk`,
+  `packages/sdk/src/bindings.ts`, stage 86 step 11, Part K). It carries order only (a queue's
+  sort, filters, facts, tabs, sections: a listed subset reorders and may leave out an optional
+  item, never add one). It does not reorder a queue's groups: they follow the pack's
+  `queue.waiting` (amended 2026-12-03, with stage 86's amendment of that day). It has no wording: the product rewords a
   binding by overriding its message keys in `products/<id>/messages/en.ts`.
 - **The check** refuses a key that is not an object of a listed pack, or a pattern the object
   does not bind, then calls `checkBindingOverride(objectSpec, override)` and reports its problems
@@ -365,8 +367,8 @@ ADR 0405). Written last, from composing the first new product.
 ## Dependencies
 
 - **Stage 81 step 4** (built): `released.json` and `checkHistory`.
-- **Stage 86 step 1** (glossary, message files; `BindingOverride` and `checkBindingOverride`):
-  before step 5.
+- **Stage 86 step 1** (glossary, message files): built first. **Stage 86 step 11**
+  (`BindingOverride` and `checkBindingOverride`, the binding contract): before step 5.
 - **Stage 78's optional parts step** (step 5 today; `parts` with `switchable`): before step 4.
 - **Stage 82 step 8** (starters): independent; shares the ledger (Part B).
 - **Stage 89** (trades brief and product): before step 3's move lands in a product, and before
@@ -387,7 +389,7 @@ a number takes the next.
 | 2 | Setup at install, the ledger and the upgrade rule | 1 | `packages/db` (1870), `packages/core` (`extensions/shipped.ts`, setup runner), `apps/runner` (stamp), `products/test/workerd` |
 | 3 | Jobs' pipelines leave the pack | 2, stage 89's trades product | `packs/jobs`, `products/trades/setup.ts`, Jobs tests, e2e |
 | 4 | Features: a product's parts | 1, stage 78's parts step | `products/src`, `packages/db` (`COS_ADDITIONS` parts), `packages/core` (install) |
-| 5 | Bindings on the product | 1, stage 86 step 1 | `products/src` |
+| 5 | Bindings on the product | 1, stage 86 step 11 | `products/src` |
 | 6 | A demo per product, on top of setup | 2 | `packages/demo-data`, `packages/core/src/operations/demo.ts`, `products/src` |
 | 7 | Scenarios and the product test harness | 2 | `products/src/testing`, `products/<id>/scenarios`, `products/test/workerd` |
 | 8 | The compose-product skill, docs and ADR notes | 2, 4, 5, 6, 7 | `skills/compose-product`, `AGENTS.md`, `docs/`, `apps/docs` |
@@ -432,7 +434,7 @@ parallel).
 
 - **Step 4** — not built — needs: step 1, stage 78 step 5 — Features: a product's parts
 
-- **Step 5** — not built — needs: step 1, stage 86 step 1 — Bindings on the product
+- **Step 5** — not built — needs: step 1, stage 86 step 11 — Bindings on the product
 
 - **Step 6** — not built — needs: step 2 — A demo per product, on top of setup
 
