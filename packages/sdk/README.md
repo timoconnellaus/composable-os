@@ -478,7 +478,11 @@ exactly what you could write by hand.
 - **Only add.** `own` adds fields, settings the archetype left out, appended list items (more
   `indexes`, more `requiredByType` fields), states (`states: { add: [{ value, label }] }`) and
   moves (`states: { moves }`). Naming one of the archetype's fields, states, moves (the same `to`
-  from a same `from`) or behaviour settings again throws `ArchetypeAdoptError`, naming each.
+  from a same `from`) or behaviour settings again throws `ArchetypeAdoptError`, naming each. One
+  exception: an object may name an archetype's field again to give it only what the archetype
+  left out (`FieldAddition`: `label`, `description`, `readOnly`), as a held record's holder is
+  "Member" on a membership and "Student" on an enrolment; a property the archetype set is refused
+  as `fields.<name>.<property>`, and a field left with no label is an error.
 - **Field maps.** An object already holding data keeps its names: `archetypes.held({ …, fields:
   { holder: "person" } })`. `own.order` lists every field once to keep the order the object had.
 - **What goes with the object.** An archetype may also give, in `alongside`, set-up objects (a
@@ -497,6 +501,13 @@ exactly what you could write by hand.
   and `closedAt`, `lostReason` and `owner`, wired to the `stages` behaviour (a lost stage needs the
   lost reason; `defaultPipeline` setting); with it the `pipeline` and `stage` set-up objects, the
   setting, and the views `board` (by stage), `open` and `mine`. No seeds. Deals and Jobs take it.
+- **Built:** `archetypes.held({ object: "<pack>.<object>", of: "<what is held>", fields? })`
+  (stage 89 step 3): the record's `holder` (a person), `of`, `from`, `until` and `status` (its own
+  state `active`, the first; add the rest with `states.add` and `states.moves`), on its holder's
+  timeline; with it the record tab `holders` ("Who holds it") on what is held. It leaves
+  `holder`, `of` and `until` unlabelled: the object gives each its label, description and
+  readOnly. Memberships' membership and pass and Courses' enrolment take it; the person page's
+  "What they hold" lists every held object's records.
 - **Snapshot.** Every shipped object's expanded manifest is committed in
   `products/test/__snapshots__/expanded-objects.json` (`products/test/expanded-objects.test.ts`): a
   change to an archetype shows its effect on each object that took it.

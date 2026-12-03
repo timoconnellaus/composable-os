@@ -533,6 +533,8 @@ record tabs, views, the object role and the screen binding, which a pack's objec
 adds to (`adopt`). The first are **staged** (a record moving through pipelines of stages), **held**
 (something a person holds for a period) and **scheduled** (a booked time staff work). Nothing is
 inherited at run time and there is no base table; the object carries a mark naming its archetype.
+A feature written once against an archetype reads every object that took it by the mark: the
+person page's "What they hold" lists every held record (a membership, a pass, an enrolment).
 Not a parent pack (ADR 0980). Wording: an object *takes* or *adopts* an archetype.
 _Avoid_: base class, template, inheritance
 

@@ -128,8 +128,37 @@ describe("adopt", () => {
         },
       }),
     );
-    expect(error.refused).toEqual([{ kind: "field", name: "fields.holder" }]);
-    expect(error.message).toContain("the field fields.holder");
+    expect(error.refused).toEqual([
+      { kind: "field", name: "fields.holder.type" },
+      { kind: "field", name: "fields.holder.to" },
+      { kind: "field", name: "fields.holder.label" },
+    ]);
+    expect(error.message).toContain("the field fields.holder.to");
+  });
+
+  it("lets an object give an archetype's field only what the archetype left out", () => {
+    const object = adopt(kept({ of: "club.plan" }), {
+      ...own,
+      fields: {
+        ...own.fields,
+        holder: { description: "Who holds it.", readOnly: true },
+      },
+    });
+    expect(object.fields.holder).toEqual({
+      type: "relation",
+      to: "person",
+      label: "Holder",
+      required: true,
+      description: "Who holds it.",
+      readOnly: true,
+    });
+    const error = refusalOf(() =>
+      adopt(kept({ of: "club.plan" }), {
+        ...own,
+        fields: { ...own.fields, from: { label: "Starts", readOnly: true } },
+      }),
+    );
+    expect(error.refused).toEqual([{ kind: "field", name: "fields.from.label" }]);
   });
 
   it("refuses, by name, a state the archetype has, and a move it already makes", () => {

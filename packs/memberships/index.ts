@@ -26,8 +26,18 @@
 //     `subscription.coolOff`, every paid period owed back, each refund approved by a person;
 //   - every term of a membership or a pass is read-only: only the host (and this pack's own staff
 //     tools, which a person calls) writes it, never a caller of the generic record operations.
+//   - a membership and a pass are each `held` (stage 89, ADR 1140): a person holds them for a
+//     period, their own field names mapped to the archetype's parts, so the person page's "What
+//     they hold" lists them with every other held record, and a plan's and a pass type's page
+//     lists who holds it.
 // The tools in tools.ts compose the host's operations and hold no rule of their own.
-import { type AgreementsSpec, defineExtension } from "@composable-os/sdk";
+import {
+  type AgreementsSpec,
+  adopt,
+  adoptAlongside,
+  archetypes,
+  defineExtension,
+} from "@composable-os/sdk";
 import { membershipsDashboards } from "./dashboards.ts";
 import { buy, givePass, holdings, mine, passTypes, plans, voidPass } from "./tools.ts";
 
@@ -178,6 +188,25 @@ const SPENDS_ON_SESSIONS = {
 };
 
 const SPENDS_ON = [SPENDS_ON_CLASSES, SPENDS_ON_SESSIONS];
+
+/** A membership and a pass are held (ADR 1140), keeping their own field names. */
+const heldMembership = archetypes.held({
+  object: "memberships.membership",
+  of: "memberships.plan",
+  fields: { holder: "person", of: "plan" },
+});
+const heldPass = archetypes.held({
+  object: "memberships.pass",
+  of: "memberships.passtype",
+  fields: { holder: "person", of: "passtype" },
+});
+/** Who holds a plan, and a pass type: the archetype's tab, on each. */
+const planHolders = adoptAlongside(heldMembership, {
+  recordTabs: { holders: { key: "planMembers" } },
+});
+const passtypeHolders = adoptAlongside(heldPass, {
+  recordTabs: { holders: { key: "passtypeHolders" } },
+});
 
 const RUNNING = ["trialing", "active", "past_due", "unpaid", "paused"] as const;
 
@@ -344,7 +373,7 @@ export default defineExtension({
       // The host asks when a subscription to a plan or an order for a pass type starts (ADR 0644).
       agreements: { ...BUYING, inlineStep: true },
     },
-    membership: {
+    membership: adopt(heldMembership, {
       label: "Membership",
       plural: "Memberships",
       icon: "id-card",
@@ -356,7 +385,7 @@ export default defineExtension({
       place: { key: "people", order: 31 },
       fields: {
         title: { type: "text", label: "Plan", readOnly: true },
-        person: { type: "relation", label: "Member", to: "person", readOnly: true },
+        person: { label: "Member", readOnly: true },
         payer: {
           type: "relation",
           label: "Paid by",
@@ -364,7 +393,7 @@ export default defineExtension({
           readOnly: true,
           description: "Who pays: the member, or someone paying for them (a parent).",
         },
-        plan: { type: "relation", label: "Plan", to: "memberships.plan", readOnly: true },
+        plan: { label: "Plan", readOnly: true },
         subscription: { type: "text", label: "Subscription", readOnly: true },
         uses: { type: "number", label: "Classes per period", readOnly: true },
         per: {
@@ -374,28 +403,37 @@ export default defineExtension({
           options: PER,
         },
         ...limits(true),
-        from: { type: "datetime", label: "From", readOnly: true },
+        from: { readOnly: true },
         until: {
-          type: "datetime",
           label: "Until",
           readOnly: true,
           description: "When it stops: set when it is ending, has ended, or a payment is failing.",
         },
-        status: {
-          type: "select",
-          label: "Status",
-          track: "timeline",
-          options: [
-            { value: "trialing", label: "On trial" },
-            { value: "active", label: "Active" },
-            { value: "past_due", label: "Past due" },
-            { value: "unpaid", label: "Unpaid" },
-            { value: "paused", label: "Paused" },
-            { value: "ended", label: "Ended" },
-          ],
-        },
       },
-      states: { field: "status", initial: "active", moves: followMoves },
+      // The order its fields always had (the archetype's status option Active now comes first).
+      order: [
+        "title",
+        "person",
+        "payer",
+        "plan",
+        "subscription",
+        "uses",
+        "per",
+        ...Object.keys(limits(true)),
+        "from",
+        "until",
+        "status",
+      ],
+      states: {
+        add: [
+          { value: "trialing", label: "On trial" },
+          { value: "past_due", label: "Past due" },
+          { value: "unpaid", label: "Unpaid" },
+          { value: "paused", label: "Paused" },
+          { value: "ended", label: "Ended" },
+        ],
+        moves: followMoves,
+      },
       // A member reads their own; a parent or guardian staff linked to a child reads the child's
       // too, read only (ADR 0540): what the child has left to book with.
       customer: {
@@ -431,9 +469,8 @@ export default defineExtension({
           spendsOn: SPENDS_ON,
         },
       },
-      timelineLinks: ["person"],
-      indexes: [["person"], ["plan"], ["subscription"], ["status"]],
-    },
+      indexes: [["subscription"], ["status"]],
+    }),
     passtype: {
       label: "Pass type",
       plural: "Pass types",
@@ -519,7 +556,7 @@ export default defineExtension({
       },
       agreements: { ...BUYING, inlineStep: true },
     },
-    pass: {
+    pass: adopt(heldPass, {
       label: "Pass",
       plural: "Passes",
       icon: "ticket-check",
@@ -530,18 +567,13 @@ export default defineExtension({
       place: { key: "people", order: 33 },
       fields: {
         title: { type: "text", label: "Pass", readOnly: true },
-        person: { type: "relation", label: "Member", to: "person", readOnly: true },
-        passtype: {
-          type: "relation",
-          label: "Pass type",
-          to: "memberships.passtype",
-          readOnly: true,
-        },
+        person: { label: "Member", readOnly: true },
+        passtype: { label: "Pass type", readOnly: true },
         order: { type: "text", label: "Order", format: "order", readOnly: true },
         uses: { type: "number", label: "Classes", readOnly: true },
         ...limits(true),
-        from: { type: "datetime", label: "From", readOnly: true },
-        until: { type: "datetime", label: "Expires", readOnly: true },
+        from: { readOnly: true },
+        until: { label: "Expires", readOnly: true },
         source: {
           type: "select",
           label: "Where it came from",
@@ -553,19 +585,23 @@ export default defineExtension({
           ],
         },
         reason: { type: "text", label: "Why it was given or voided", readOnly: true },
-        status: {
-          type: "select",
-          label: "Status",
-          track: "timeline",
-          options: [
-            { value: "active", label: "Active" },
-            { value: "void", label: "Void" },
-          ],
-        },
       },
+      // The order its fields always had.
+      order: [
+        "title",
+        "person",
+        "passtype",
+        "order",
+        "uses",
+        ...Object.keys(limits(true)),
+        "from",
+        "until",
+        "source",
+        "reason",
+        "status",
+      ],
       states: {
-        field: "status",
-        initial: "active",
+        add: [{ value: "void", label: "Void" }],
         moves: [
           // A full refund of its order (the host), or a person on the staff with this pack's
           // permission (`voidPass`, a person only); never a customer.
@@ -607,9 +643,8 @@ export default defineExtension({
           spendsOn: SPENDS_ON,
         },
       },
-      timelineLinks: ["person"],
-      indexes: [["person"], ["passtype"], ["order"], ["status"]],
-    },
+      indexes: [["order"], ["status"]],
+    }),
   },
   views: {
     activeMembers: {
@@ -679,34 +714,9 @@ export default defineExtension({
       columns: ["person", "title", "uses", "until"],
     },
   },
-  recordTabs: {
-    personMemberships: {
-      label: "Memberships",
-      on: "person",
-      tab: "payments",
-      view: {
-        type: "table",
-        object: "memberships.membership",
-        relation: "person",
-        columns: ["title", "status", "uses", "per", "from", "until"],
-        sort: { field: "from", direction: "desc" },
-      },
-      order: 37,
-    },
-    personPasses: {
-      label: "Passes",
-      on: "person",
-      tab: "payments",
-      view: {
-        type: "table",
-        object: "memberships.pass",
-        relation: "person",
-        columns: ["title", "status", "uses", "source", "from", "until"],
-        sort: { field: "from", direction: "desc" },
-      },
-      order: 38,
-    },
-  },
+  // A person's memberships and passes are in core's "What they hold" on their page, with every
+  // other held record (stage 89 step 3); a plan's and a pass type's page lists who holds it.
+  recordTabs: { ...planHolders.recordTabs, ...passtypeHolders.recordTabs },
   // Giving or voiding a pass by hand: a person on the staff, with this permission, which admins
   // and members hold and a human admin may grant to anyone else (ADR 0449).
   grantable: ["memberships:passes"],
@@ -823,7 +833,8 @@ export default defineExtension({
   // of staff; a viewer reads no further than the record page).
   screens: {
     holdings: {
-      label: "What they hold",
+      // Not "What they hold": that is core's section listing every held record (stage 89).
+      label: "Memberships and passes",
       block: "memberships-staff-holdings",
       export: "PersonMemberships",
       opens: ["holdings", "givePass"],

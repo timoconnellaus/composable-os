@@ -13,11 +13,16 @@
 // Only add (ADR 1140 decision 3, as ADR 1002 decision 4 for a product): an object adds fields,
 // states, moves and settings the archetype left out. Naming one of the archetype's fields, states,
 // moves or behaviour settings again is refused by name, so a feature written against the
-// archetype's parts holds for every object that took it. What goes with the object in the pack's
+// archetype's parts holds for every object that took it. An object may name one of the
+// archetype's fields again only to give it what the archetype left out: a field the archetype
+// leaves unlabelled (a held record's holder) takes its label, description and readOnly from the
+// object, so a membership's holder is "Member" and an enrolment's "Student" (amended 2026-12-03,
+// stage 89 step 3); anything the archetype set is refused by name. What goes with the object in the pack's
 // manifest (set-up objects, offered views and record tabs, settings) is taken by `adoptAlongside`,
 // which only adds in the same way.
 import type {
   ArchetypeMark,
+  FieldSpec,
   FieldSpecs,
   ObjectSpec,
   RecordViewSpec,
@@ -27,8 +32,29 @@ import type {
 } from "../contract.ts";
 import type { StateMove, StatesSpec } from "../states.ts";
 
+/** A field as an archetype gives it: its label may be left to the adopting object. */
+export type ArchetypeField = FieldSpec extends infer F
+  ? F extends FieldSpec
+    ? Omit<F, "label"> & { label?: string }
+    : never
+  : never;
+
 /** What an archetype gives an object: fields and behaviours (as their declarations). */
-export type ArchetypeObject = Partial<Omit<ObjectSpec, "archetype">>;
+export type ArchetypeObject = Partial<Omit<ObjectSpec, "archetype" | "fields">> & {
+  fields?: Readonly<Record<string, ArchetypeField>>;
+};
+
+/**
+ * What an object gives one of the archetype's fields that the archetype left out: its words, and
+ * whether only the host writes it. Anything the archetype set is refused by name.
+ */
+export interface FieldAddition {
+  /** Never given: the archetype set it (and it tells a new field from an addition). */
+  type?: never;
+  label?: string;
+  description?: string;
+  readOnly?: boolean;
+}
 
 /**
  * What goes with an archetype's object in the pack's manifest, taken with `adoptAlongside`: the
@@ -78,7 +104,11 @@ type Adding<T> = T extends readonly unknown[]
 export type AdoptOwn = {
   [K in Exclude<keyof ObjectSpec, "archetype" | "states" | "fields">]?: Adding<ObjectSpec[K]>;
 } & {
-  fields?: FieldSpecs;
+  /**
+   * New fields; and, under one of the archetype's field names, what the archetype left out of
+   * that field (`FieldAddition`: its label, description, readOnly).
+   */
+  fields?: Readonly<Record<string, FieldSpec | FieldAddition>>;
   /**
    * More of the archetype's state machine: `add`, states appended to the state field's options;
    * `moves`, moves between them; any setting the archetype left out. With an archetype that has
@@ -96,7 +126,10 @@ export type AdoptOwn = {
 /** What an adoption names again: one of the archetype's fields, states, moves or settings. */
 export interface ArchetypeRefusal {
   kind: "field" | "state" | "move" | "setting";
-  /** The part's path in the object: `fields.holder`, `states.paused`, `stages.closedDate`. */
+  /**
+   * The part's path in the object: `fields.holder`, `fields.holder.to` (a property of the
+   * archetype's field), `states.paused`, `stages.closedDate`.
+   */
   name: string;
 }
 
@@ -190,8 +223,11 @@ function mergeStates(
  * The object an archetype and the object's own parts make (ADR 1140). Throws
  * `ArchetypeAdoptError`, naming each, when `own` names one of the archetype's fields, states,
  * moves or behaviour settings again.
+ *
+ * Generic, as `defineExtension` is: an object's own fields are checked as a pack's are (by
+ * validateManifest, which knows `format` and `internal`), not by excess properties.
  */
-export function adopt(part: ArchetypePart, own: AdoptOwn): ObjectSpec {
+export function adopt<const Own extends AdoptOwn>(part: ArchetypePart, own: Own): ObjectSpec {
   const merged = mergeObject(part.name, part.object, own);
   const renamed = Object.entries(part.fields).filter(([from, to]) => from !== to);
   const archetype: ArchetypeMark = {
@@ -207,16 +243,31 @@ function mergeObject(archetype: string, base: ArchetypeObject, own: AdoptOwn, at
   const { fields: ownFields = {}, states: ownStates, order, ...ownRest } = own;
   const { fields: baseFields = {}, states: baseStates, ...baseRest } = base;
 
-  const fields: FieldSpecs = { ...baseFields };
+  const fields = { ...baseFields } as Record<string, ArchetypeField | FieldSpec>;
   for (const [name, field] of Object.entries(ownFields)) {
-    if (Object.hasOwn(baseFields, name)) refused.push({ kind: "field", name: `fields.${name}` });
-    else fields[name] = field;
+    const given = baseFields[name];
+    if (!given) {
+      fields[name] = field as FieldSpec;
+      continue;
+    }
+    // One of the archetype's fields named again: only what the archetype left out is taken.
+    const named = Object.keys(field).filter((key) => Object.hasOwn(given, key));
+    for (const key of named) refused.push({ kind: "field", name: `fields.${name}.${key}` });
+    fields[name] = { ...given, ...field } as ArchetypeField;
   }
-  const states = mergeStates(baseStates, ownStates, fields, refused);
+  const states = mergeStates(baseStates, ownStates, fields as FieldSpecs, refused);
   const rest = mergeAdding(baseRest, ownRest, "", refused) as ArchetypeObject;
   for (const r of refused) r.name = `${at}${r.name.replace(/^\./, "")}`;
   if (refused.length) throw new ArchetypeAdoptError(archetype, refused);
-  const ordered = order ? orderFields(archetype, fields, order) : fields;
+  const unlabelled = Object.keys(fields).filter((name) => !fields[name]?.label);
+  if (unlabelled.length) {
+    throw new Error(
+      `adopt(${archetype}): the archetype leaves ${unlabelled
+        .map((n) => `${at}fields.${n}`)
+        .join(", ")} unlabelled; the object gives each its label`,
+    );
+  }
+  const ordered = order ? orderFields(archetype, fields as FieldSpecs, order) : fields;
   return { ...rest, fields: ordered, ...(states ? { states } : {}) } as Omit<
     ObjectSpec,
     "archetype"

@@ -381,7 +381,7 @@ A student's access to a course or a bundle: bought (granted by a paid order), gi
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `courses`, position 17 |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`agreements`](/reference/behaviours/#agreements), [`customer`](/reference/behaviours/#customer) |
+| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`agreements`](/reference/behaviours/#agreements), [`customer`](/reference/behaviours/#customer), [`states`](/reference/behaviours/#states) |
 | Indexes | `holder`; `course`; `bundle`; `order` |
 
 ### Fields
@@ -428,6 +428,32 @@ A student's access to a course or a bundle: bought (granted by a paid order), gi
       "source": "staff"
     }
   },
+  "agreements": {
+    "point": "course",
+    "label": "Buying a course",
+    "suggests": [
+      "terms"
+    ],
+    "enter": [
+      "active"
+    ],
+    "person": "holder",
+    "importMovesOver": true,
+    "inlineStep": true
+  },
+  "customer": {
+    "field": "holder",
+    "read": [
+      "course",
+      "bundle",
+      "source",
+      "from",
+      "until",
+      "completed",
+      "status"
+    ],
+    "write": []
+  },
   "states": {
     "field": "status",
     "initial": "active",
@@ -458,32 +484,6 @@ A student's access to a course or a bundle: bought (granted by a paid order), gi
         "final": true
       }
     ]
-  },
-  "agreements": {
-    "point": "course",
-    "label": "Buying a course",
-    "suggests": [
-      "terms"
-    ],
-    "enter": [
-      "active"
-    ],
-    "person": "holder",
-    "importMovesOver": true,
-    "inlineStep": true
-  },
-  "customer": {
-    "field": "holder",
-    "read": [
-      "course",
-      "bundle",
-      "source",
-      "from",
-      "until",
-      "completed",
-      "status"
-    ],
-    "write": []
   }
 }
 ```
@@ -569,5 +569,5 @@ One student's progress on one lesson: started or done, and where a video was lef
 
 | Kind | Key | On | In the tab | Label |
 | --- | --- | --- | --- | --- |
-| tab | `personCourses` | `person` | `training` | Courses |
+| tab | `courseStudents` | `courses.course` | `holders` | Who holds it |
 | tab | `personProgress` | `person` | `training` | Lessons |

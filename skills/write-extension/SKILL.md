@@ -79,8 +79,8 @@ Read these before writing. They are the source of truth; this skill only gives t
    is an SDK function returning the parts of an object of one shape, already right: its fields,
    behaviours, and what goes with them. Each is `archetypes.<name>` from `@composable-os/sdk`;
    `packages/sdk/src/archetypes/list.ts` lists the ones built: staged (a record moving through
-   pipelines of stages an admin edits: a deal, a job). Stage 89 builds held (something a person
-   holds for a period: a membership, a pass, an enrolment) and scheduled (a booked time staff
+   pipelines of stages an admin edits: a deal, a job) and held (something a person holds for a
+   period: a membership, a pass, an enrolment). Stage 89 builds scheduled (a booked time staff
    work: a class, a visit) next.
    - Take one when the object *is* that shape, so features written once against the shape (the
      person page's "What they hold", a board by stage) work for it. Don't take one for a few of
@@ -90,7 +90,16 @@ Read these before writing. They are the source of truth; this skill only gives t
      (`states: { add: [{ value, label }], moves: [ … ] }`) and settings the archetype left out.
      `adopt` refuses, by name, a field, state, move or behaviour setting the archetype already
      has: the archetype's parts stay as they are. Words (a "Tenant", a "Member") are the
-     product's glossary, never a changed label.
+     product's glossary, never a changed label. Where the archetype leaves a field unlabelled
+     (held's holder, what is held and its end), name that field again with only its words and
+     whether only the host writes it: `fields: { person: { label: "Member", readOnly: true } }`.
+     Anything the archetype set (a type, a relation's target) is refused by name.
+   - A held object (`archetypes.held({ object, of })`) adds its own states with
+     `states: { add: [ … ], moves: [ … ] }` (its `active` is the archetype's), and appears in the
+     person page's "What they hold" with every other held record: don't add a person tab for it.
+     Take the "Who holds it" tab on what is held with
+     `adoptAlongside(held, { recordTabs: { holders: { key: "planMembers" } } })`.
+     `packs/memberships/index.ts` is the example.
    - What goes with the object (a staged record's pipeline and stage, the views it offers, the
      settings its behaviours read) comes from `adoptAlongside(part, own)`: spread its `objects`,
      `views`, `recordTabs` and `settings` into the manifest. Give each set-up object its words

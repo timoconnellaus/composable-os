@@ -17,8 +17,18 @@
 //     which the payment provider charges every month, gives every live course through the host's
 //     `subscription` access source (ADR 0488), to its holder, while the host's record says it
 //     runs. One free trial per person per plan object is the host's rule (ADR 0489).
+//   - an enrolment is `held` (stage 89, ADR 1140): its student holds it for a period, so the
+//     person page's "What they hold" lists it with every other held record, and a course's page
+//     lists who holds it. Its course is what is held; a bundle's enrolment names the bundle
+//     instead, a field of its own.
 // The tools in tools.ts compose the host's operations and hold no rule of their own.
-import { type AgreementsSpec, defineExtension } from "@composable-os/sdk";
+import {
+  type AgreementsSpec,
+  adopt,
+  adoptAlongside,
+  archetypes,
+  defineExtension,
+} from "@composable-os/sdk";
 import { coursesAutomations } from "./automations.ts";
 import { coursesDashboards } from "./dashboards.ts";
 import { OUTLINE_MAX_BYTES, OUTLINE_SCHEMA } from "./outline.ts";
@@ -38,6 +48,16 @@ import {
 } from "./tools.ts";
 
 const ACTIVE = { states: ["active"], until: "until" };
+
+/** An enrolment is held (ADR 1140): its holder, its course, from, until and status. */
+const heldEnrolment = archetypes.held({
+  object: "courses.enrolment",
+  of: "courses.course",
+  fields: { of: "course" },
+});
+const courseHolders = adoptAlongside(heldEnrolment, {
+  recordTabs: { holders: { key: "courseStudents" } },
+});
 // Where agreement may be needed to buy a course, a bundle or a plan (stage 44, ADR 0641): nothing
 // is attached by default, so each sells as before until the business attaches a document (its
 // terms) to "course". The course page and subscribe blocks show what is due and let the buyer
@@ -294,7 +314,7 @@ export default defineExtension({
         recurring: { interval: "month", trialDays: "trialDays" },
       },
     },
-    enrolment: {
+    enrolment: adopt(heldEnrolment, {
       label: "Enrolment",
       plural: "Enrolments",
       icon: "badge-check",
@@ -322,8 +342,8 @@ export default defineExtension({
             "made before it had one), unless someone writes another.",
         },
         code: { type: "text", label: "Code", readOnly: true, internal: true },
-        holder: { type: "relation", label: "Student", to: "person" },
-        course: { type: "relation", label: "Course", to: "courses.course" },
+        holder: { label: "Student" },
+        course: { label: "Course" },
         bundle: { type: "relation", label: "Bundle", to: "courses.bundle" },
         // Which order granted it, set by the host's grant (ADR 0590, the fourth review).
         order: {
@@ -344,9 +364,7 @@ export default defineExtension({
           ],
         },
         reason: { type: "text", label: "Why it was given or ended" },
-        from: { type: "datetime", label: "From" },
         until: {
-          type: "datetime",
           label: "Until",
           description: "Empty: for as long as the course is offered.",
         },
@@ -355,20 +373,27 @@ export default defineExtension({
           label: "Completed (imported)",
           description: "Marked done on the old platform: the course shows as complete.",
         },
-        status: {
-          type: "select",
-          label: "Status",
-          track: "timeline",
-          options: [
-            { value: "active", label: "Active" },
-            { value: "ended", label: "Ended" },
-            { value: "void", label: "Void" },
-          ],
-        },
       },
+      // The order its fields always had.
+      order: [
+        "title",
+        "code",
+        "holder",
+        "course",
+        "bundle",
+        "order",
+        "source",
+        "reason",
+        "from",
+        "until",
+        "completed",
+        "status",
+      ],
       states: {
-        field: "status",
-        initial: "active",
+        add: [
+          { value: "ended", label: "Ended" },
+          { value: "void", label: "Void" },
+        ],
         moves: [
           { from: "active", to: "ended", by: ["staff"] },
           { from: "ended", to: "active", by: ["staff"] },
@@ -395,9 +420,8 @@ export default defineExtension({
         read: ["course", "bundle", "source", "from", "until", "completed", "status"],
         write: [],
       },
-      timelineLinks: ["holder"],
-      indexes: [["holder"], ["course"], ["bundle"], ["order"]],
-    },
+      indexes: [["bundle"], ["order"]],
+    }),
     progress: {
       label: "Progress",
       plural: "Progress",
@@ -483,19 +507,9 @@ export default defineExtension({
   },
   dashboards: coursesDashboards,
   recordTabs: {
-    personCourses: {
-      label: "Courses",
-      on: "person",
-      tab: "training",
-      view: {
-        type: "table",
-        object: "courses.enrolment",
-        relation: "holder",
-        columns: ["course", "bundle", "source", "status", "until", "createdAt"],
-        sort: { field: "createdAt", direction: "desc" },
-      },
-      order: 35,
-    },
+    // A person's enrolments are in core's "What they hold" on their page, with every other held
+    // record (stage 89 step 3); a course's page lists who holds it.
+    ...courseHolders.recordTabs,
     personProgress: {
       label: "Lessons",
       on: "person",

@@ -174,7 +174,10 @@ describe("adoptAlongside", () => {
           objects: { kind: { fields: { name: { type: "text", label: "Title" } } } },
         }),
       ),
-    ).toEqual([{ kind: "field", name: "objects.kind.fields.name" }]);
+    ).toEqual([
+      { kind: "field", name: "objects.kind.fields.name.type" },
+      { kind: "field", name: "objects.kind.fields.name.label" },
+    ]);
     expect(
       refusal(() =>
         adoptAlongside(shaped({}), {
