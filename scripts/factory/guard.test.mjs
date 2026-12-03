@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { decide } from "./guard.mjs";
+import { compoundCall, decide } from "./guard.mjs";
 
 const HOME = "/Users/x/.composable-os-factory";
 const state = (station) => ({
@@ -115,4 +115,15 @@ test("only a factory item may change the screen checks", () => {
   );
   assert.equal(decide(sh("cat apps/app/e2e/factory-known.json"), state("step"), "/nowhere"), null);
   assert.equal(decide(edit, state("factory"), "/nowhere"), null);
+});
+
+test("factory and gh must be called plainly, so they run outside the sandbox", () => {
+  assert.equal(compoundCall("factory retro x --cause y"), null);
+  assert.equal(compoundCall('factory event x blocked --detail "a; b && c | d"'), null);
+  assert.equal(compoundCall("gh pr view 685 --json state"), null);
+  assert.equal(compoundCall("git status && ls"), null);
+  assert.match(compoundCall("cd /w; factory retro x --cause y"), /plain command/);
+  assert.match(compoundCall("gh pr checks 5 | grep fail"), /plain command/);
+  assert.match(compoundCall("echo $(factory status)"), /plain command/);
+  assert.match(compoundCall("factory status > out.txt"), /plain command/);
 });

@@ -362,7 +362,12 @@ function cleanUp(item) {
     for (const f of readdirSync(runs).filter((f) => f.startsWith(`${item.id}-`)))
       rmSync(join(runs, f), { recursive: true, force: true });
   console.log(`cleaned up ${item.id}: its workspace, branch and scenarios`);
-  return { ...item, worktree: null, cleanedAt: new Date().toISOString() };
+  return {
+    ...item,
+    worktree: null,
+    workspaceWas: item.worktree,
+    cleanedAt: new Date().toISOString(),
+  };
 }
 
 // The quick retro after an item that had trouble (docs/factory/roles/retro.md, "After an item").
@@ -407,7 +412,7 @@ function launchRetro(s, item) {
   const prompt = [
     `You are the retro for factory item ${item.id}: ${item.title}. Do the quick retro ("After an item") in your role below.`,
     `Read ${join(ROOT, "docs/factory/README.md")} first. \`factory\` is a command on your PATH; run it as a plain command.`,
-    `Its workspace was ${item.worktree}; its sessions' transcripts are under $CLAUDE_CONFIG_DIR/projects/ (or ~/.claude/projects/), in the folder named from that path with every / and . turned into -.`,
+    `Its workspace was ${item.worktree ?? item.workspaceWas}; its sessions' transcripts are under $CLAUDE_CONFIG_DIR/projects/ (or ~/.claude/projects/), in the folder named from that path with every / and . turned into -.`,
     `When you finish, run \`factory retro ${item.id} --cause <class> [--issue <n>]\` and stop.`,
     "",
     "The item's record:",
