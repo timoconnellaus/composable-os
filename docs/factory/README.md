@@ -16,8 +16,9 @@ in `.kim/plans/2026-12-03-software-factory-for-composable-os.md`.
    you first. There you can also drag the stages into the order you want them built, and stop or
    restart the line.
 3. **Answer gates in kim** when the floor says so: pick a mockup (or ask for another round), or
-   watch a walkthrough and approve it or pin comments to its moments. A stuck item you deal with
-   through the coordinator. Each decision becomes the item's next event.
+   watch a walkthrough and approve it or pin comments to its moments. A held item with neither
+   asks you what next (send it back to the builder, try again, drop it). Each decision becomes
+   the item's next event.
 4. **Keep the heartbeat running:** `factory watch --merge --feed` waits on kim for events: your
    decisions, ranking and line, and GitHub's CI results, merges and pushes to `main` (kim's
    webhook on the repo). After each batch, and at the latest every 30 minutes, it reconciles
@@ -90,8 +91,10 @@ proved on small fixes: `factory screens proved` lets them in.
 | ci-fix | Sonnet (`roles/ci-fixer.md`) | `fixed --sha S`, which goes back to verify |
 | merge | `factory merge` | merged through the merge queue |
 
-**Limits:** two bounces from the verifier or the design check, and three CI fixes. Past either, the
-item waits for the owner.
+**Limits:** two returns from the verifier, two from the design check (each its own count), and
+three CI fixes. Past any of them, the item waits for the owner, who decides in kim (a decision
+gate): send it back to the builder (counted apart, so it doesn't use up a check's returns), pass
+the design check over its finding, try the station again, or drop it.
 
 **Verdicts are tied to a commit.** CI passing on a commit the verifier didn't see, or any new commit
 on the PR after the verdict, sends the item back to verify. The one exception is the commit that
@@ -229,11 +232,13 @@ retros are still kim interviews. The engine (this script) stays the single sourc
   in the working order, and the gates. A push that fails never stops the line; it is logged.
 - **Gates** are the factory's own: a walkthrough gate (the recording in parts, at desktop and
   phone width, with its scenes and their checks) and a mockup gate (the designer's options in
-  rounds, with the critic's scores and pick, `roles/designer.md`). A push replaces everything in
-  kim, so the engine keeps its gates in its state.
+  rounds, with the critic's scores and pick, `roles/designer.md`), and a decision gate for any
+  other item held for the owner (why it is held, what held it, and its choices, from
+  `machine.mjs`'s `decisionOptions`). A push replaces everything in kim, so the engine keeps its
+  gates in its state.
 - **The owner's inputs come back as events** (`kim factory wait`, in `factory watch`): a decision
   on a gate becomes the item's event (a walkthrough approved, or sent back with the owner's
   comments as Markdown with each one's time, part and width; a mockup picked, or another round
-  asked), the stage order becomes the ranking, and a stop or run becomes the line's state.
+  asked; a decision's choice, with the owner's note), the stage order becomes the ranking, and a stop or run becomes the line's state.
 
 Hidden scenarios and private briefs never go to kim.

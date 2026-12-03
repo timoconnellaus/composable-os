@@ -48,6 +48,7 @@ import { readSpecs, summarise } from "../stage-status.mjs";
 import { flags } from "./args.mjs";
 import {
   closeGate,
+  decisionGate,
   gateEvent,
   gateId,
   mockupGate,
@@ -197,6 +198,7 @@ function floorMeasures(s) {
 function pushKim(s) {
   if (!s.kim?.id) return;
   try {
+    if (syncDecisions(s)) save(s);
     const snapshot = toSnapshot(s, {
       plan: stagePlan(s),
       measures: floorMeasures(s),
@@ -336,6 +338,30 @@ function openMockupGate(s, item, round) {
   return gate.id;
 }
 
+// An item held for the owner with no open gate gets a decision gate (gates.mjs, decisionGate: send
+// it back, try again, drop it); an item that no longer waits has its decision gate closed. Says
+// whether anything changed.
+function syncDecisions(s) {
+  const now = new Date().toISOString();
+  let changed = false;
+  for (const item of open(s)) {
+    const gate = s.gates?.[item.gate] ?? null;
+    if (gate?.type === "decision" && gate.status === "open" && !item.waiting) {
+      s.gates[gate.id] = closeGate(gate, now);
+      s.items[item.id] = { ...item, gate: null };
+      changed = true;
+    } else if (item.waiting && gate?.status !== "open") {
+      const previous = s.gates?.[gateId(item, "decision")] ?? null;
+      const next = decisionGate(item, { previous, now });
+      if (!next) continue;
+      s.gates = { ...s.gates, [next.id]: next };
+      s.items[item.id] = { ...item, gate: next.id };
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 // The owner's decision on a gate, from kim (`gate.decided`): the item's next event, the gate
 // closed, and the session for the item's next station launched, as reconcile does.
 function decideGate(s, payload) {
@@ -362,6 +388,9 @@ function decideGate(s, payload) {
     };
   if (e.request !== undefined) next = { ...next, mockupRequest: e.request };
   s.gates[gate.id] = closeGate(gate, now);
+  // Passing the design check over its finding goes to the walkthrough the check recorded.
+  if (next.waiting?.reason === "watch the walkthrough")
+    next = { ...next, gate: openWalkthroughGate(s, next) };
   s.items[item.id] = next;
   console.log(print(next));
   return { before: item, after: next };

@@ -6,6 +6,7 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { DECISION_EVENTS, decisionOptions } from "./machine.mjs";
 
 // The machine's events for each gate's decision.
 export const GATES = {
@@ -211,6 +212,19 @@ function commentLines(gate, comments) {
 export function gateEvent(gate, payload) {
   if (gate?.status !== "open" || payload.round !== gate.round) return null;
   const comment = payload.comment?.trim() || null;
+  if (gate.type === "decision") {
+    if (payload.decision !== "choose") return null;
+    const option = gate.decision.options.find((o) => o.id === payload.option);
+    if (!option || !DECISION_EVENTS[option.id] || (option.needsComment && !comment)) return null;
+    return {
+      type: DECISION_EVENTS[option.id],
+      detail: [
+        `The owner chose: ${option.label}.`,
+        ...(comment ? [comment] : []),
+        ...(gate.decision.context ? [`What held it:\n\n${gate.decision.context}`] : []),
+      ].join("\n\n"),
+    };
+  }
   if (gate.type === "video") {
     if (payload.decision === "approve")
       return { type: GATES.walkthrough.approve, detail: comment ?? undefined };
@@ -249,6 +263,36 @@ export function gateEvent(gate, payload) {
       request: comment,
     };
   return null;
+}
+
+// A decision gate for an item held for the owner with no walkthrough or mockup to decide on (a
+// check that sent it back too often, a blocked session, CI that never ran): the reason it is
+// held, what held it (the last event's detail), and the choices decisionOptions gives. Null when
+// there is nothing to choose. A new hold is the gate's next round.
+export function decisionGate(item, { previous = null, now }) {
+  const options = decisionOptions(item);
+  if (options.length < 2) return null;
+  const reason = item.waiting.reason;
+  const context = item.history?.findLast((h) => h.detail)?.detail ?? null;
+  return {
+    id: gateId(item, "decision"),
+    item: item.id,
+    type: "decision",
+    title: item.title.slice(0, 300),
+    status: "open",
+    openedAt: now,
+    closedAt: null,
+    round: Math.min(20, previous ? previous.round + 1 : 1),
+    summary: null,
+    by: null,
+    video: null,
+    mockup: null,
+    decision: {
+      question: `${reason[0].toUpperCase()}${reason.slice(1)}. What next?`.slice(0, 300),
+      context: context ? String(context).slice(0, 10_000) : null,
+      options,
+    },
+  };
 }
 
 // The gate closed after the owner's decision (another recording or round opens it again).
