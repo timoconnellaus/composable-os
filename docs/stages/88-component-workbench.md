@@ -12,9 +12,12 @@ rules the standards checklist is drawn from); [`packages/ui/README.md`](../../pa
 record-picker, empty-state), `apps/screens/src/fake.ts`, `apps/screens/scripts/blocks.mjs`,
 `scripts/check-shared-parts.mjs`, `.github/workflows/release.yml`.
 
-Status: **proposed.** The owner's decisions are those of his interview of 2026-12-02, listed
-under "Decided by the owner". What the interview left open is decided under "Decided by this spec,
-open to override". Build starts when the owner agrees the spec.
+Status: **spec agreed** (2026-12-03). The owner's decisions are those of his interview of
+2026-12-02, listed under "Decided by the owner". What the interview left open is decided under
+"Decided by this spec, open to override". On 2026-12-03 the owner, having reviewed parts in the
+first build, said the workbench "was a better way to review the way things look instead of the
+interview dev server" and asked for it to be merged and used to review the new screen work; that
+is his agreement to this spec.
 
 ## Goal
 
@@ -480,25 +483,46 @@ step 2). Step 14 once stage 86 step 1 is in. Step 15 last.
 
 ## Status
 
-Proposed (2026-12-02). Each build step changes its own line here (CONTRIBUTING.md, Working in
+Spec agreed (2026-12-03). Each build step changes its own line here (CONTRIBUTING.md, Working in
 parallel).
 
-- **Step 1** — not built — needs: the owner's agreement to this spec — The workbench, with web
-  primitives and native base
+- **Step 1** — in progress — branch `timoconnellaus/generic-components-quality-stocktake` — The workbench, with web primitives and native base:
+  `apps/workbench` (`pnpm workbench start`, a port from the worktree's path), the sidebar, the grid
+  of scenarios × widths, the looks (app light and dark, the client template; native light and dark
+  brands), the fixed clock, react-native-web, scenarios for every file in
+  `packages/ui/src/components` and `blocks/native-base`, and `pnpm workbench verify` (every
+  scenario drawn headless). Left: the narrow frame is a 320px frame, not a 320px container inside
+  a 1280 page; the coarse pointer is not emulated at 390 and 768; `Math.random` is not seeded;
+  `apps/screens`' `ui-*` previews do not yet draw the default scenario
 
-- **Step 2** — not built — needs: step 1 — The app's parts in the workbench
+- **Step 2** — in progress — branch `timoconnellaus/generic-components-quality-stocktake` — The app's parts in the workbench: the operations fake by Vite
+  alias (`src/fake/call-operation.ts`, `pending()` and `OperationError`), the memory router with
+  `_app`'s context, `Act` for states reached by a person's steps, and scenarios for 27 of the
+  app's generic parts
 
-- **Step 3** — not built — needs: step 1 — Comments and hooks
+- **Step 3** — in progress — branch `timoconnellaus/generic-components-quality-stocktake` — Comments and hooks: comments pinned to an element of a frame,
+  threads in `review/<part>.json`, live updates over Vite's socket, `review start | stop`, `wait`,
+  `seen`, `fixed`, `reply`, `say`, and the hooks in `.claude/settings.json` that hold only the
+  session with the review open. Differs from the spec: a thread goes open → seen → fixed →
+  closed (the agent marks it fixed, only the owner closes or reopens), in place of resolve
 
-- **Step 4** — not built — needs: step 1 — Records and the check
+- **Step 4** — not built — needs: step 1 — Records and the check. In with step 1: the fingerprint
+  (`server/store.mjs`), `records/<part>.json` holding the owner's approval, `pnpm workbench status`
+  and `approve --words`. Left: standards in the record, `pnpm workbench check` in CI, the AGENTS.md
+  rule
 
-- **Step 5** — not built — needs: step 4 — Pictures, measured standards and drift
+- **Step 5** — not built — needs: step 4 — Pictures, measured standards and drift. Each frame
+  already measures sideways scroll, tap targets under 44px, WCAG contrast and console errors
+  (`src/frame/checks.ts`) and shows them beside it; nothing is recorded
 
 - **Step 6** — not built — needs: step 5 — The release gate
 
-- **Step 7** — not built — needs: step 1 — The primitives fixed
+- **Step 7** — not built — needs: step 1 — The primitives fixed. In with step 1: Button's `busy`
+  (six hand-made spinners moved onto it) and Picker rebuilt (one line, a list with search and
+  checks, a sheet on a phone, `id`, disabled, invalid, no silent cut, its words as props)
 
-- **Step 8** — not built — needs: step 1 — New parts, first six
+- **Step 8** — not built — needs: step 1 — New parts, first six. In with step 1: the base layer
+  gains command, dialog, popover, sheet and `use-mobile` (the picker needs them)
 
 - **Step 9** — not built — needs: step 1 — New parts, the other seven
 
@@ -508,13 +532,20 @@ parallel).
 
 - **Step 12** — not built — needs: step 2 — Lists on a phone
 
-- **Step 13** — not built — needs: step 1 — Native
+- **Step 13** — not built — needs: step 1 — Native. In with step 1: the dark set of theme
+  colours for a dark brand, every pair the blocks draw checked for contrast
+  (`blocks/native-base/contrast.ts` and its test), and TabBar with icons, a count and a bottom
+  inset
 
 - **Step 14** — not built — needs: step 1, stage 86 step 1 — Words
 
 - **Step 15** — not built — needs: step 3, step 5, step 6, step 7, step 8, step 9, step 10, step
   11, step 12, step 13, step 14 — Every part approved, the gate on
 
+Asked for by the owner in his first review (2026-12-02) and built with step 1, outside the steps:
+DateInput, PhoneInput and EmailInput in `packages/ui` (not yet in the base layer), and
+`weekdayName` in the display helpers.
+
 ## Questions for the owner
 
-- Do you agree the spec, including the record file per part in place of one `approvals.json`?
+None open. The owner agreed the spec on 2026-12-03, the record file per part with it.

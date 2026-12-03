@@ -1,6 +1,6 @@
 # ADR 1110: The component workbench
 
-Status: proposed, 2026-12-02. The owner's decisions come from his interview of 2026-12-02
+Status: accepted, 2026-12-03 (proposed 2026-12-02). The owner's decisions come from his interview of 2026-12-02
 (`.kim/plans/2026-12-02-generic-components-workbench-and-first-fixes.md`), after a stock take of
 every shared part. The technical decisions are stage 88's ([spec](../stages/88-component-workbench.md)).
 Builds on `docs/ui-rules.md`, `docs/screen-standards.md`, ADR [0424](0424-blocks-as-built.md)
