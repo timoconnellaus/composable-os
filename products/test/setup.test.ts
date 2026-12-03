@@ -29,7 +29,11 @@ beforeAll(async () => {
   // The fixture's demo is not this file's subject (products.test.ts holds the demo's check): it is
   // taken as having one that names no set-up record.
   const carried = await carriedCatalog();
-  catalog = { ...carried, demos: { ...carried.demos, [fixtureProduct.id]: [] } };
+  catalog = {
+    ...carried,
+    demos: { ...carried.demos, [fixtureProduct.id]: [] },
+    scenarios: { ...carried.scenarios, [fixtureProduct.id]: ["fixture.test.ts"] },
+  };
 }, 60_000);
 
 /** The fixture with `setup` in place of its own. */

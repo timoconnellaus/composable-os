@@ -1,6 +1,6 @@
 // Stage 79 step 3 (ADR 1000) and stage 81 step 2 (ADR 1002): the gym and crm products hold to
 // every pack the release carries, and the check refuses each way a product can drift from them.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { iconNames } from "lucide-react/dynamic";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
@@ -16,6 +16,7 @@ import {
   productById,
   type Released,
   releasedProducts,
+  SCENARIOS_PENDING,
 } from "../src/index.ts";
 import { carriedCatalog } from "./carried.ts";
 
@@ -370,10 +371,13 @@ describe("a product's demo (stage 91 step 6)", () => {
 
   it("refuses a product with no demo that is not pending, and a pending one that has one", () => {
     const salon = { ...copy(gym), id: "salon" };
-    expect(messages(salon)).toEqual([
+    const withScenario = { ...catalog, scenarios: { ...catalog.scenarios, salon: ["a.test.ts"] } };
+    expect(messages(salon, withScenario)).toEqual([
       "demo: product salon has no demo: add its dataset in packages/demo-data/src/salon/, keyed by the product's id",
     ]);
-    expect(messages(salon, withDemos({ ...catalog.demos, salon: [] }))).toEqual([]);
+    expect(messages(salon, { ...withScenario, demos: { ...catalog.demos, salon: [] } })).toEqual(
+      [],
+    );
     expect(messages(crm, withDemos({ ...catalog.demos, crm: [] }))).toEqual([
       "demo: product crm has a demo: take it off DEMO_PENDING (the list only shrinks)",
     ]);
@@ -385,5 +389,35 @@ describe("a product's demo (stage 91 step 6)", () => {
     expect(messages(p)).toEqual([
       'demo.content:category:news: the demo names { $setup: "content:category:news" }, which is not a record entry of the product\'s setup',
     ]);
+  });
+});
+
+describe("a product's scenarios (stage 91 step 7)", () => {
+  it("the gym and the CRM each have theirs, and none is pending", () => {
+    expect(catalog.scenarios.gym?.length).toBeGreaterThan(0);
+    expect(catalog.scenarios.crm?.length).toBeGreaterThan(0);
+    // The list only shrinks, and nothing is on it.
+    expect([...SCENARIOS_PENDING]).toEqual([]);
+  });
+
+  it("refuses a product with no scenario", () => {
+    const salon = { ...copy(gym), id: "salon" };
+    const withDemo = { ...catalog, demos: { ...catalog.demos, salon: [] } };
+    expect(messages(salon, withDemo)).toEqual([
+      "scenarios: product salon has no scenario: add a test in products/salon/scenarios/ that walks a day of the business (products/src/testing)",
+    ]);
+    expect(
+      messages(salon, { ...withDemo, scenarios: { ...catalog.scenarios, salon: ["a.test.ts"] } }),
+    ).toEqual([]);
+  });
+
+  it("each product has its product test in workerd, products/test/workerd/<id>.test.ts", () => {
+    const dir = new URL("./workerd/", import.meta.url);
+    for (const id of PRODUCT_IDS) {
+      expect(existsSync(new URL(`${id}.test.ts`, dir)), id).toBe(true);
+      expect(readFileSync(new URL(`${id}.test.ts`, dir), "utf8"), id).toContain(
+        `productTest("${id}")`,
+      );
+    }
   });
 });
