@@ -511,6 +511,12 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   and retired packs), and `cos fleet upgrade` refuses, before it pauses anyone, a release that
   lacks a client's product or one of its additions. The package's tests run it. A client runs a product by the client setting `COS_PRODUCT` (stage 81
   step 3; `currentProduct` in core reads it per request).
+- **Archetypes** (stage 89, ADR 1140; not built): shapes a pack's object adopts from
+  `packages/sdk/src/archetypes/` (staged, held, scheduled), each a function returning part of a
+  manifest the object only adds to; no base table, no parent pack, nothing at run time. Every
+  shipped object's expanded manifest is snapshot-tested, so an archetype change shows its effect on
+  each object. **Parties** (ADR 1141) are a core record, `core_party`, on any object that declares
+  its roles.
 - **`places.mine`** (stage 79 step 5; `packages/core/src/operations/places.ts`, the arranging in
   `packages/core/src/places.ts`): the caller's menu, the one answer the sidebar, a place's tab
   strip, search, Settings → Your business and the fixed-role shell render. Places in the preset's
@@ -1414,6 +1420,9 @@ docs/
   roadmap.md           stage order and status
   adr/                 one record per significant decision
   stages/              per-stage agreed spec + acceptance criteria
+  domains/             a brief per kind of business (trades, insurance, law): who uses it, its words,
+                       objects and roles, journeys, and each need met by a pack, the platform, the
+                       product or nothing yet
   spikes/              time-boxed experiments and their findings
   deploying.md         install, secrets, Deploy button, upgrades
   guides/              cross-cutting guides, published on the docs site (ADR 0930)
