@@ -329,12 +329,18 @@ describe("buildClientEnvironment", () => {
       on: { bookings: ["waitlist"] },
       retired: { shop: ["giftCards", "layby"] },
     });
-    expect(clientParts("gym", "offers,shop:layby,bookings:waitlist,bookings:queue", product)).toEqual({
+    expect(
+      clientParts("gym", "offers,shop:layby,bookings:waitlist,bookings:queue", product),
+    ).toEqual({
       on: { bookings: ["waitlist", "queue"], shop: ["layby"] },
       retired: { shop: ["giftCards"] },
     });
     // An addition's parts are never packs.
-    expect(clientPacks("gym", "offers,shop:layby", product)).toEqual(["bookings", "shop", "offers"]);
+    expect(clientPacks("gym", "offers,shop:layby", product)).toEqual([
+      "bookings",
+      "shop",
+      "offers",
+    ]);
     expect(clientRetiredPacks("gym", "bookings:queue", product)).toEqual([]);
     expect(additionsOf("offers, bookings:queue,offers")).toEqual({
       packs: ["offers"],
@@ -346,9 +352,7 @@ describe("buildClientEnvironment", () => {
 
   it("takes parts as <pack>:<part> in COS_ADDITIONS (stage 91 step 4)", () => {
     expect(operatorSettingProblem("COS_ADDITIONS", "offers,bookings:waitlist")).toBeNull();
-    expect(operatorSettingProblem("COS_ADDITIONS", "bookings:Waitlist")).toMatch(
-      /<pack>:<part>/,
-    );
+    expect(operatorSettingProblem("COS_ADDITIONS", "bookings:Waitlist")).toMatch(/<pack>:<part>/);
     expect(operatorSettingProblem("COS_ADDITIONS", "bookings:waitlist,bookings:waitlist")).toBe(
       "COS_ADDITIONS: a pack or part is named twice",
     );

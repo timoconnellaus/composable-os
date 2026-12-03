@@ -5,13 +5,13 @@ import type { ExtensionManifest } from "@composable-os/sdk";
 import { EXTENSION_ID_RE } from "@composable-os/sdk";
 import { z } from "zod";
 import { NotFoundError, ValidationError } from "../errors.ts";
+import { partsList, shippedFeatures } from "../extensions/host.ts";
 import {
   checkExtension,
   installExtension,
   reconcileWaiting,
   requireHost,
 } from "../extensions/install.ts";
-import { partsList, shippedFeatures } from "../extensions/host.ts";
 import { authoringIntent, intentRequestInput } from "../extensions/intent.ts";
 import { HIDDEN_RETENTION_DAYS, planDropHidden } from "../extensions/reconciler.ts";
 import { loadSchemaState } from "../extensions/schema.ts";

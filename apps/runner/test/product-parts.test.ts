@@ -149,9 +149,9 @@ describe("a client's parts (stage 91 step 4)", () => {
     });
     // A client that never had it on is not given it.
     expect(shippedFeatures({ features: [], retiredFeatures: ["waitlist"] }, [])).toEqual([]);
-    expect(shippedFeatures({ features: [], retiredFeatures: ["waitlist"] }, ["waitlist"])).toEqual(
-      ["waitlist"],
-    );
+    expect(shippedFeatures({ features: [], retiredFeatures: ["waitlist"] }, ["waitlist"])).toEqual([
+      "waitlist",
+    ]);
     expect(shippedFeatures({}, ["waitlist"])).toBeNull();
     // An admin's install of the pack keeps it too (extension.install reads the same rule).
     await invokeByName(

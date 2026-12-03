@@ -22,8 +22,8 @@ import {
 import { productById } from "@composable-os/products";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
-  additionsProblems,
   addClient,
+  additionsProblems,
   type FleetContext,
   type PackCatalogue,
   packCatalogue,
@@ -324,7 +324,9 @@ describe("COS_ADDITIONS (G4; stage 81 step 3)", () => {
         "contract/roles.json",
         bytes({
           requires: {},
-          parts: { bookings: { waitlist: { label: "W", switchable: true }, notes: { label: "N" } } },
+          parts: {
+            bookings: { waitlist: { label: "W", switchable: true }, notes: { label: "N" } },
+          },
         }),
       ],
     ]);

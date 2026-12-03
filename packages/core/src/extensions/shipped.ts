@@ -8,12 +8,7 @@ import type { GateFloor } from "../gate.ts";
 import { invokeByName } from "../invoke.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import { SYSTEM_USER } from "../users.ts";
-import {
-  type ExtensionHost,
-  partsList,
-  type ShippedExtension,
-  shippedFeatures,
-} from "./host.ts";
+import { type ExtensionHost, partsList, type ShippedExtension, shippedFeatures } from "./host.ts";
 
 export interface ShippedInstallResult {
   id: string;
