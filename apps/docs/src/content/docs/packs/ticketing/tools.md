@@ -212,7 +212,7 @@ Check a ticket in at the door by its code. A valid ticket is marked used and acc
 | `ticket.usedBy` | object or null | yes |   |   |
 | `ticket.usedBy.id` | string | yes |   |   |
 | `ticket.usedBy.name` | string or null | yes |   |   |
-| `balanceOwing` | object or null | yes |   | Set when the ticket's order still has a balance to pay. It does not refuse entry. |
+| `balanceOwing` | object or null | yes |   | Set when the ticket's order still has a balance to pay. It does not refuse entry. The amount is only here: `message` says a balance is owing, not how much. |
 | `balanceOwing.amount` | number | yes |   | In the currency's minor unit |
 | `balanceOwing.currency` | string | yes |   |   |
 | `balanceOwing.dueAt` | string or null | yes |   |   |
