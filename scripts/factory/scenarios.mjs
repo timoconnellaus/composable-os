@@ -155,3 +155,22 @@ export function shrinkVideos(dir, log) {
       writeFileSync(log, `\nffmpeg left ${f} as it was: ${r.stderr ?? r.error}\n`, { flag: "a" });
   }
 }
+
+// Script tests (`node --test`) run only when `pnpm lint` names them, unlike vitest files, which
+// their packages find on their own. Adds each such scenario file to that list; returns the new
+// package.json text, or null when nothing changed.
+export function registerScriptTests(pkgText, files) {
+  const pkg = JSON.parse(pkgText);
+  const lint = pkg.scripts?.lint;
+  if (!lint) return null;
+  const parts = lint.split(" && ");
+  const at = parts.findIndex((p) => p.startsWith("node --test "));
+  if (at < 0) return null;
+  const listed = new Set(parts[at].split(" ").slice(2));
+  const add = files.filter(
+    (f) => /\.test\.(mjs|ts)$/.test(f) && /(^|\/)scripts\//.test(f) && !listed.has(f),
+  );
+  if (!add.length) return null;
+  parts[at] = `${parts[at]} ${add.join(" ")}`;
+  return pkgText.replace(JSON.stringify(lint), JSON.stringify(parts.join(" && ")));
+}

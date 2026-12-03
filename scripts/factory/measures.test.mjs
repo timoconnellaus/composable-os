@@ -45,3 +45,14 @@ test("first-pass yield leaves out bounces, CI fixes, owner changes and drift sto
   ];
   assert.equal(measures({ items }).firstPassYield, "50%");
 });
+
+test("a scenario that is a script test joins pnpm lint's node --test list", async () => {
+  const { registerScriptTests } = await import("./scenarios.mjs");
+  const pkg = `${JSON.stringify({ scripts: { lint: "biome check . && node --test scripts/a.test.mjs" } }, null, 2)}\n`;
+  const out = registerScriptTests(pkg, ["scripts/b.test.mjs", "packages/x/test/y.test.ts"]);
+  assert.equal(
+    JSON.parse(out).scripts.lint,
+    "biome check . && node --test scripts/a.test.mjs scripts/b.test.mjs",
+  );
+  assert.equal(registerScriptTests(out, ["scripts/b.test.mjs"]), null);
+});

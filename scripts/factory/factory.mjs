@@ -38,7 +38,7 @@ import { renderFloor } from "./floor.mjs";
 import { CHANGES_PROMPT, decision, GATES, readWalkthrough, walkthroughPage } from "./gates.mjs";
 import { apply, newItem, order, role, TransitionError, verifierModel } from "./machine.mjs";
 import { measures, reworkLinks } from "./measures.mjs";
-import { readManifest, runScenarios } from "./scenarios.mjs";
+import { readManifest, registerScriptTests, runScenarios } from "./scenarios.mjs";
 import { home, itemAt, load, paths, save, shared } from "./store.mjs";
 
 // The checkout the factory reads specs, roles and docs from. The installed copy (`factory install`)
@@ -327,7 +327,14 @@ function adoptScenarios(item) {
     mkdirSync(dirname(join(item.worktree, f.to)), { recursive: true });
     copyFileSync(join(paths.scenarios(item.id), f.from), join(item.worktree, f.to));
   }
-  git("add", ...m.files.map((f) => f.to));
+  const targets = m.files.map((f) => f.to);
+  // A script test runs in CI only if `pnpm lint` names it.
+  const pkgFile = join(item.worktree, "package.json");
+  const pkg = existsSync(pkgFile)
+    ? registerScriptTests(readFileSync(pkgFile, "utf8"), targets)
+    : null;
+  if (pkg) writeFileSync(pkgFile, pkg);
+  git("add", ...targets, ...(pkg ? ["package.json"] : []));
   git(
     "commit",
     "-m",
@@ -341,7 +348,7 @@ function adoptScenarios(item) {
     .split("\n")
     .filter(Boolean)
     .sort();
-  const expected = m.files.map((f) => f.to).sort();
+  const expected = [...targets, ...(pkg ? ["package.json"] : [])].sort();
   if (JSON.stringify(changed) !== JSON.stringify(expected))
     throw new Error(`the scenario commit changed ${changed.join(", ")}`);
   return { ...item, verdict: { ...item.verdict, sha, scenariosAdded: true } };
