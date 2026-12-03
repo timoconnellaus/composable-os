@@ -298,7 +298,7 @@ parallel).
   the mark through to `schema.objects`, the expanded-objects snapshot
   (`products/test/expanded-objects.test.ts`), the skill; no migration, no ADR
 
-- **Step 2** — built — PR #TBD — `archetypes.staged` (the record's pipeline, stage, status,
+- **Step 2** — built — PR #680 — `archetypes.staged` (the record's pipeline, stage, status,
   closedAt, lostReason and owner wired to `stages`; the `pipeline` and `stage` set-up objects, the
   default-pipeline setting, and the offered views board, open and mine) and `adoptAlongside`
   (set-up objects, offered views and record tabs, settings, only adding) with `alongside` on
