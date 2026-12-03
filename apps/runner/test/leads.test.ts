@@ -54,11 +54,13 @@ async function dealsOfLead(leadId: string) {
   return page.items;
 }
 
+/** The people on a deal: its parties (ADR 1141). */
 async function participants(dealId: string) {
-  const page = await call<{ items: Rec[] }>(admin, "record.list", {
-    object: "deals.participant",
-    filter: { field: "deal", op: "eq", value: dealId },
-  });
+  const page = await call<{ items: { who: { id: string }; role: string }[] }>(
+    admin,
+    "party.list",
+    { object: "deals.deal", id: dealId },
+  );
   return page.items;
 }
 
@@ -241,7 +243,7 @@ describe("leads.convert", () => {
     });
     expect(JSON.stringify(deal.values)).not.toContain("keep me");
     const on = await participants(out.dealId);
-    expect(on.map((p) => p.values.person)).toEqual([links.person]);
+    expect(on.map((p) => p.who.id)).toEqual([links.person]);
     const after = await getLead(lead.id);
     expect(after.values).toMatchObject({
       status: "converted",
@@ -291,7 +293,7 @@ describe("leads.convert", () => {
     const out = await convert({ leadId: lead.id });
     expect(out).toMatchObject({ dealId, created: false });
     expect((await dealsOfLead(lead.id)).map((d) => d.id)).toEqual([dealId]);
-    expect((await participants(dealId)).map((p) => p.values.person)).toEqual([links.person]);
+    expect((await participants(dealId)).map((p) => p.who.id)).toEqual([links.person]);
     expect((await getLead(lead.id)).values).toMatchObject({ status: "converted", deal: dealId });
   });
 

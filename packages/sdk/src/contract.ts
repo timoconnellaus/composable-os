@@ -497,12 +497,35 @@ export interface ObjectSpec {
    */
   calendar?: { date: string; end?: string };
   /**
+   * People and organisations on its records, each in a role (ADR 1141): an agency, a landlord and
+   * a tenant on a job; a decision maker on a deal. Parties are one core record across the
+   * platform, as notes, files and tasks are, so the record page lists its people and the person
+   * page every record they are on. Only an object that declares it has parties; `party.add`,
+   * `party.remove` and `party.list` use the object's own read and update permissions and refuse a
+   * role it does not declare. Being a party gives no access to the record.
+   */
+  parties?: PartiesSpec;
+  /**
    * Records created once, when the object is first installed (default pipelines and stages).
    * Keyed by a seed key (camelCase); a relation value `{ seed: "<key>" }` points at another seed
    * record of the relation's target (one of this extension's objects). Later releases never
    * re-apply seeds, so people can edit or delete seeded records.
    */
   seed?: Record<string, Record<string, unknown>>;
+}
+
+/** The roles a record's parties may have (ADR 1141). */
+export interface PartiesSpec {
+  /** Each role's stored value (camelCase) and its words; at least one, values unique. */
+  roles: readonly { value: string; label: string }[];
+  /**
+   * A data step (ADR 1141): this pack's retired object whose records become this object's
+   * parties at the upgrade that retires it, in the same batch, before it is hidden. Each name is
+   * a field of the retired object: `record` the relation to this object, `party` the relation to
+   * a person or an organisation, `role` the role (one of `roles`), `note` an optional text.
+   * `cos ext check` shows how many records move. Records in the Trash do not move.
+   */
+  movedFrom?: { object: string; record: string; party: string; role: string; note?: string };
 }
 
 /** How a person makes a record by hand (ADR 1050). */

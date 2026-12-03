@@ -30,7 +30,6 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "courses.progress": { none: "the host keeps it as a student watches" },
   "courses.theme": "New theme | name",
   "deals.deal": "New deal | name, organisation, value, pipeline, expectedClose, owner",
-  "deals.participant": { none: "added from a deal's People, never from a list" },
   "deals.pipeline": "New pipeline | name",
   "deals.stage": "New stage | name, pipeline, type, position",
   "equipment.fault": {

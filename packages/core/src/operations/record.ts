@@ -2367,6 +2367,13 @@ export const objectInfoSchema = z.object({
     calendar: z.object({ date: z.string(), end: z.string().nullable() }).nullable(),
     gallery: z.array(z.string()),
   }),
+  /**
+   * The roles its records' parties may have (ADR 1141): people and organisations on a record,
+   * listed and changed with party.list, party.add and party.remove. Null: it has no parties.
+   */
+  parties: z
+    .object({ roles: z.array(z.object({ value: z.string(), label: z.string() })) })
+    .nullable(),
   byHand: z
     .object({
       label: z.string(),
@@ -2429,6 +2436,7 @@ export function objectInfo(object: ObjectDefinition): ObjectInfo {
     navigationOrder: object.place?.order ?? 100,
     titleDefaultFrom: [...(object.titleDefault?.from ?? [])],
     layouts: objectLayouts(object),
+    parties: object.parties ? { roles: object.parties.roles.map((r) => ({ ...r })) } : null,
     byHand: object.byHand
       ? {
           label: object.byHand.label,

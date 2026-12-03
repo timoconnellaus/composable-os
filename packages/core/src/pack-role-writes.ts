@@ -53,12 +53,16 @@ const WRITES: ReadonlySet<string> = new Set([
   "record.update",
   "record.publish",
   "record.restoreVersion",
+  // A record's parties (ADR 1141): by its object and id, held as a change of the record.
+  "party.add",
+  "party.remove",
 ]);
 const READS: ReadonlySet<string> = new Set([
   "record.get",
   "record.list",
   "record.versions",
   "record.version",
+  "party.list",
 ]);
 
 const columnOf = (objectName: string, fieldName: string): string | null => {

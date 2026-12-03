@@ -277,6 +277,8 @@ export interface ObjectDefinition {
   byHand?: ByHandDefinition;
   /** The date its records are about, which a calendar lays them out by (ADR 1051). */
   calendar?: { date: string; end?: string | undefined } | undefined;
+  /** The roles its records' parties may have (ADR 1141). Left out: it has no parties. */
+  parties?: { roles: readonly { value: string; label: string }[] } | undefined;
   /**
    * The object's customer (ADR 0402): the field that says whose record it is and, field by
    * field, what that customer may read and write. Left out, the object does not exist for

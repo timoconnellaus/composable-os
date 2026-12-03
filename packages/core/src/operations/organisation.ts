@@ -44,6 +44,7 @@ import {
 } from "../records/erase.ts";
 import { organisationSubject } from "../records/erase-subject.ts";
 import { countLinks, queueClearTags, queueMoveLinks } from "../records/links.ts";
+import { queueMoveParties } from "./party.ts";
 import { queueRepointRelations } from "../records/relations.ts";
 import { loadTags, queueSetTags, tagsInputSchema } from "../records/tags.ts";
 import { type Reader, visibleTable } from "../visibility/index.ts";
@@ -1120,6 +1121,8 @@ export const organisationMerge = defineOperation({
     ]);
     queueClearTags(ctx, "organisation", merged.id);
     queueMoveLinks(ctx, "organisation", merged.id, survivor.id);
+    // The records they are on (ADR 1141) are the survivor's.
+    queueMoveParties(ctx, "organisation", merged.id, survivor.id);
     await queueRepointRelations(ctx, "organisation", merged.id, survivor.id);
     queueClosePairs(ctx, "organisation", survivor.id, merged.id);
 

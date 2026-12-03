@@ -101,7 +101,8 @@ export type SchemaChangeKind =
   | "drop_index"
   | "seed_records"
   | "skip_claims"
-  | "fill_main_location";
+  | "fill_main_location"
+  | "move_parties";
 
 export interface SchemaChange {
   kind: SchemaChangeKind;
@@ -129,7 +130,8 @@ export interface ReconcileIssue {
     | "occupies_conflict"
     | "agree_conflict"
     | "stock_change"
-    | "restricted_change";
+    | "restricted_change"
+    | "parties_move";
   path: string;
   message: string;
   suggestion?: string;
@@ -254,7 +256,131 @@ export async function planReconcile(
   const folds = await uniqueFoldData(db, current, plan.next, manifest.id);
   plan.issues.push(...folds.issues);
   plan.statements.unshift(...folds.statements);
+  // A retired object's records become another's parties (ADR 1141), counted for the dry run.
+  const parties = await partiesData(db, current, plan.next, manifest);
+  plan.issues.push(...parties.issues);
+  plan.changes.push(...parties.changes);
+  plan.statements.push(...parties.statements);
   return plan;
+}
+
+/**
+ * The parties data step (ADR 1141): for each object declaring `parties.movedFrom`, the records of
+ * that retired object of the pack become its parties, in the reconcile's own batch, at the
+ * upgrade that hides it (the object is active now and hidden by this plan). Each live record
+ * moves once, keeping its id's time (`pty_` and the record's ulid), who made it and when; one
+ * already moved (the same record, party and role) is not moved again. A record in the Trash,
+ * one with no record or party, or one whose person or organisation is gone does not move. A role
+ * the object does not declare stops the plan, naming how many. The change says how many move,
+ * so `cos ext check` is the dry run.
+ */
+async function partiesData(
+  db: Kysely<CoreDatabase>,
+  current: SchemaState,
+  next: SchemaState,
+  manifest: ExtensionManifest,
+): Promise<{ issues: ReconcileIssue[]; changes: SchemaChange[]; statements: CompiledQuery[] }> {
+  const ext = manifest.id;
+  const issues: ReconcileIssue[] = [];
+  const changes: SchemaChange[] = [];
+  const statements: CompiledQuery[] = [];
+  for (const [local, object] of Object.entries(manifest.objects)) {
+    const moved = object.parties?.movedFrom;
+    if (!moved) continue;
+    const path = `objects.${local}.parties.movedFrom`;
+    const target = `${ext}.${local}`;
+    const retired = `${ext}.${moved.object}`;
+    const before = current.objects.find(
+      (o) => o.name === retired && o.extensionId === ext && o.status === "active",
+    );
+    const hidden = next.objects.some((o) => o.name === retired && o.status === "hidden");
+    // Retired at an earlier upgrade (or never installed): nothing left to move.
+    if (!before || !hidden) continue;
+    const field = (name: string | undefined) =>
+      name === undefined
+        ? undefined
+        : current.fields.find(
+            (f) =>
+              f.object === retired &&
+              f.extensionId === ext &&
+              f.localName === name &&
+              f.status === "active" &&
+              f.tableName === before.tableName &&
+              f.columnName,
+          );
+    const record = field(moved.record);
+    const party = field(moved.party);
+    const role = field(moved.role);
+    const note = field(moved.note);
+    const partyTo = party?.definition.to;
+    const problems = [
+      record?.type === "relation" && record.definition.to === target && !record.definition.many
+        ? null
+        : `"${moved.record}" must be ${retired}'s relation to one ${target}`,
+      party?.type === "relation" &&
+      (partyTo === "person" || partyTo === "organisation") &&
+      !party.definition.many
+        ? null
+        : `"${moved.party}" must be ${retired}'s relation to one person or organisation`,
+      role && (role.type === "select" || role.type === "text")
+        ? null
+        : `"${moved.role}" must be ${retired}'s role field (a select or text)`,
+      moved.note === undefined || (note && (note.type === "text" || note.type === "longText"))
+        ? null
+        : `"${moved.note}" must be ${retired}'s text field`,
+    ].filter((p): p is string => p !== null);
+    if (problems.length || !record || !party || !role) {
+      for (const message of problems) issues.push({ code: "parties_move", path, message });
+      continue;
+    }
+    const table = sql.table(before.tableName);
+    const col = (f: FieldState) => sql.ref(`p.${f.columnName}`);
+    const who = partyTo === "person" ? "core_person" : "core_organisation";
+    const targetTable = next.objects.find((o) => o.name === target)?.tableName;
+    const live = sql`p.deleted_at IS NULL AND ${col(record)} IS NOT NULL AND ${col(party)} IS NOT NULL
+      AND EXISTS (SELECT 1 FROM ${sql.table(who)} w WHERE w.id = ${col(party)})
+      ${
+        targetTable && current.objects.some((o) => o.tableName === targetTable)
+          ? sql`AND EXISTS (SELECT 1 FROM ${sql.table(targetTable)} t WHERE t.id = ${col(record)})`
+          : sql``
+      }`;
+    const roles = JSON.stringify(object.parties?.roles.map((r) => r.value) ?? []);
+    const counted = await sql<{ n: number; undeclared: number }>`
+      SELECT count(*) AS n,
+        coalesce(sum(CASE WHEN ${col(role)} IS NULL
+          OR ${col(role)} NOT IN (SELECT value FROM json_each(${roles})) THEN 1 ELSE 0 END), 0)
+          AS undeclared
+      FROM ${table} p WHERE ${live}
+    `.execute(db);
+    const n = Number(counted.rows[0]?.n ?? 0);
+    const undeclared = Number(counted.rows[0]?.undeclared ?? 0);
+    if (undeclared) {
+      issues.push({
+        code: "parties_move",
+        path,
+        message: `${undeclared} of ${retired}'s records have a role ${target} does not declare: declare it, or change those records first`,
+      });
+      continue;
+    }
+    changes.push({
+      kind: "move_parties",
+      object: target,
+      from: retired,
+      detail: `${n} ${n === 1 ? "record moves" : "records move"} from ${retired} onto ${target}'s parties`,
+    });
+    if (!n) continue;
+    const whoColumn = partyTo === "person" ? sql`person_id` : sql`organisation_id`;
+    statements.push(
+      sql`INSERT OR IGNORE INTO core_party
+          (id, object_type, record_id, ${whoColumn}, role, note, added_by, created_at)
+        SELECT 'pty_' || substr(p.id, instr(p.id, '_') + 1), ${target}, ${col(record)},
+          ${col(party)}, ${col(role)},
+          ${note ? sql`nullif(trim(substr(${col(note)}, 1, 500)), '')` : sql`NULL`},
+          coalesce(p.created_by, 'system'), p.created_at
+        FROM ${table} p WHERE ${live}`.compile(db),
+    );
+  }
+  return { issues, changes, statements };
 }
 
 /** The most records whose folded text needs more than SQLite's fold a reconcile may report. */
@@ -763,6 +889,7 @@ export function planFromState(
       ...(object.titleDefault ? { titleDefault: object.titleDefault } : {}),
       ...(object.byHand ? { byHand: object.byHand } : {}),
       ...(object.calendar ? { calendar: object.calendar } : {}),
+      ...(object.parties ? { parties: object.parties } : {}),
     };
     let existing = next.objects.find((o) => o.name === name);
     if (!existing && object.renamedFrom) {
@@ -783,6 +910,8 @@ export function planFromState(
           "core_activity_links",
           "core_task_links",
           "core_record_tags",
+          // A record's parties follow their object's name (ADR 1141).
+          "core_party",
           "core_search_docs",
           "core_published_text",
           // Restricted values follow their object's name (ADR 0811).
@@ -1528,6 +1657,10 @@ export async function planDropHidden(
         ]),
       ),
   ];
+  // A dropped object's records' parties go with its table (ADR 1141): no record is left to open.
+  const partyDrops = droppedObjects.map((o) =>
+    CompiledQuery.raw("DELETE FROM core_party WHERE object_type = ?", [o.name]),
+  );
   return finishPlan(
     db,
     ext,
@@ -1535,6 +1668,7 @@ export async function planDropHidden(
     next,
     tableDdl,
     [
+      ...partyDrops,
       ...capacityDrops,
       ...claimantDrops,
       ...recurringDrops,

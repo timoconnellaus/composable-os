@@ -186,6 +186,8 @@ export const ID_PREFIXES = {
   buildDraft: "bdr",
   /** One change in the builder's draft (stage 87, ADR 1090). */
   buildChange: "bch",
+  /** A person or organisation on a record, in a role its object declares (stage 89, ADR 1141). */
+  party: "pty",
 } as const;
 
 export type IdKind = keyof typeof ID_PREFIXES;

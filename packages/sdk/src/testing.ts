@@ -209,10 +209,11 @@ function riskOf(operation: string): string {
 }
 
 function objectOf(operation: string, input: Record<string, unknown>): string | null {
-  // As the host's operationObject: record.* and my.* name their object in the input.
+  // As the host's operationObject: record.*, my.* and party.* name their object in the input.
   if (
     operation.startsWith("record.") ||
     operation.startsWith("my.") ||
+    operation.startsWith("party.") ||
     operation === "state.resolve"
   )
     return typeof input.object === "string" ? input.object : null;
@@ -584,6 +585,79 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
           .filter((row) => linked(row, input.filter))
           .map(taskShape),
         nextCursor: null,
+      };
+    },
+  });
+
+  // Parties (ADR 1141): kept as records of `party` (`host.records.get("party")`), one per record,
+  // who and role. A role is checked against this pack's own object's declaration; another pack's
+  // object is not known here, so any role is taken.
+  const partyRoles = (object: string) => {
+    const local = object.startsWith(`${manifest.id}.`) ? object.slice(manifest.id.length + 1) : "";
+    return local ? manifest.objects[local]?.parties?.roles.map((r) => r.value) : undefined;
+  };
+  const partyShape = (row: Values) => ({
+    id: row.id,
+    object: row.object,
+    recordId: row.recordId,
+    recordTitle: null,
+    who: row.who,
+    role: row.role,
+    roleLabel: row.role,
+    note: row.note ?? null,
+    addedBy: "usr_admin",
+    createdAt: "2026-01-01T00:00:00.000Z",
+  });
+  Object.assign(builtIn, {
+    "party.add": (input: Record<string, unknown>) => {
+      const object = String(input.object);
+      const roles = partyRoles(object);
+      if (object.startsWith(`${manifest.id}.`) && !roles) {
+        throw new ExtensionToolError("invalid_input", `${object} declares no parties`);
+      }
+      if (roles && !roles.includes(String(input.role))) {
+        throw new ExtensionToolError("invalid_input", `${object} has no role "${input.role}"`);
+      }
+      const who = input.who as { object: string; id: string };
+      const existing = [...table("party").values()].find(
+        (row) =>
+          row.object === object &&
+          row.recordId === input.id &&
+          (row.who as { id: string }).id === who.id &&
+          row.role === input.role,
+      );
+      if (existing) return { ...partyShape(existing), created: false };
+      sequence += 1;
+      const row: Values = {
+        id: `pty_test${sequence}`,
+        object,
+        recordId: input.id,
+        who: { object: who.object, id: who.id, name: null },
+        role: input.role,
+        note: input.note ?? null,
+      };
+      table("party").set(row.id, row);
+      return { ...partyShape(row), created: true };
+    },
+    "party.remove": (input: Record<string, unknown>) => {
+      const row = table("party").get(String(input.partyId));
+      if (!row || row.object !== input.object || row.recordId !== input.id) {
+        throw new ExtensionToolError("not_found", `No party with id ${input.partyId}`);
+      }
+      table("party").delete(row.id);
+      return { id: row.id };
+    },
+    "party.list": (input: Record<string, unknown>) => {
+      const byWho = input.object === "person" || input.object === "organisation";
+      return {
+        items: [...table("party").values()]
+          .filter((row) =>
+            byWho
+              ? (row.who as { id: string }).id === input.id
+              : row.object === input.object && row.recordId === input.id,
+          )
+          .map(partyShape),
+        more: false,
       };
     },
   });

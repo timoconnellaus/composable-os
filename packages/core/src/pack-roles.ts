@@ -844,11 +844,17 @@ export function packRoleAllows(role: HeldPackRole, op: AnyOperation, input: unkn
       return changes;
     }
     // A read: of those it may change, or of every one when it reads the object whole.
+    // A record's parties (ADR 1141): changed by a role that changes its records, read by one
+    // that reads them.
+    if (op.name === "party.add" || op.name === "party.remove") return changes;
+    if (op.name === "party.list") return changes || role.read.includes(object);
     if (op.name === "record.versions" || PACK_ROLE_READS.includes(op.name)) {
       return changes || role.read.includes(object);
     }
   }
-  return PACK_ROLE_READS.includes(op.name) && role.read.includes(object);
+  return (
+    (PACK_ROLE_READS.includes(op.name) || op.name === "party.list") && role.read.includes(object)
+  );
 }
 
 // --- Device roles (stage 51, ADR 0781) -------------------------------------------------------------
