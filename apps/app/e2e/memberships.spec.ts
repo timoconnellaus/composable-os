@@ -1,10 +1,11 @@
 // Stage 32b end to end, one test per journey: a member subscribes to a membership on the payments
 // gatekeeper's fake provider and sees their classes left; a member buys a class pack and sees it;
 // the intro offer is refused the second time; a member upgrades their plan on the web and holds
-// the new plan once the provider confirms; staff pause a membership from its subscription's page. The blocks are the pack's own web blocks, mounted
-// where they sit (`/blocks`, development only), calling the host's HTTP surface from the browser
-// as a client app would. In local dev Memberships and Programs are the org's own extensions
-// (scripts/dev-setup.mjs).
+// the new plan once the provider confirms; staff pause a membership from its subscription's page;
+// staff see a member's membership, pass and course enrolment together on their page (stage 89).
+// The blocks are the pack's own web blocks, mounted where they sit (`/blocks`, development
+// only), calling the host's HTTP surface from the browser as a client app would. In local dev
+// Memberships and Programs are the org's own extensions (scripts/dev-setup.mjs).
 import {
   type APIRequestContext,
   type Browser,
@@ -414,6 +415,81 @@ test("staff pause a membership from its subscription's page", async ({
       )
       .toContain("Paused");
     await expect(page.getByRole("button", { name: "End the pause now" })).toBeVisible();
+  } finally {
+    await resetSignUp(page);
+  }
+});
+
+test("staff see everything a member holds in one place on their page", async ({
+  page,
+  browser,
+  baseURL,
+}) => {
+  // Stage 89 step 3 (ADR 1140): a membership, a pass and a course enrolment are each held, and
+  // the person page's "What they hold" lists them together, through each object's mark.
+  test.setTimeout(300_000);
+  const origin = new URL(baseURL ?? "").origin;
+  await setUp(page, baseURL ?? "");
+  for (const id of ["programs", "content", "courses"]) {
+    await op(page.request, "extension.install", { id, shipped: true }, false);
+  }
+  const planTitle = unique("Held plan ");
+  const passTitle = unique("Held pass ");
+  const courseTitle = unique("Held course ");
+  await op(page.request, "record.create", {
+    object: "memberships.plan",
+    values: { title: planTitle, price: 30, uses: 3, per: "week", status: "on_sale" },
+  });
+  const passType = await op<{ id: string }>(page.request, "record.create", {
+    object: "memberships.passtype",
+    values: { title: passTitle, price: 20, uses: 5, status: "on_sale" },
+  });
+  const course = await op<{ id: string }>(page.request, "record.create", {
+    object: "courses.course",
+    values: { title: courseTitle, price: 50 },
+  });
+  try {
+    const member = await signInMember(page, browser, baseURL ?? "");
+    await joined(await member.newPage(), origin, planTitle);
+    await member.close();
+    const memberships = await op<{ items: { values: Record<string, unknown> }[] }>(
+      page.request,
+      "record.list",
+      {
+        object: "memberships.membership",
+        filter: { field: "title", op: "eq", value: planTitle },
+        fields: ["person"],
+      },
+    );
+    const personId = String(memberships.items[0]?.values.person ?? "");
+    expect(personId).not.toBe("");
+    await op(page.request, "x.memberships.givePass", {
+      personId,
+      passTypeId: passType.id,
+      reason: "A welcome gift",
+    });
+    await op(page.request, "x.courses.enrol", {
+      personId,
+      courseId: course.id,
+      reason: "Part of the welcome",
+    });
+
+    await open(page, `/people/${personId}?tab=payments`);
+    const held = page.getByTestId("record-section-holdings");
+    await expect(held.getByRole("heading", { name: "What they hold" })).toBeVisible();
+    const rows = held.getByTestId("person-holdings").getByRole("row");
+    await expect(rows.filter({ hasText: planTitle })).toContainText("Membership");
+    await expect(rows.filter({ hasText: passTitle })).toContainText("Pass");
+    await expect(rows.filter({ hasText: courseTitle })).toContainText("Enrolment");
+    for (const title of [planTitle, passTitle, courseTitle]) {
+      await expect(rows.filter({ hasText: title })).toContainText("Active");
+    }
+    // No list per pack any more: Memberships' and Courses' own person lists are gone.
+    for (const old of ["memberships.personMemberships", "memberships.personPasses"]) {
+      await expect(page.getByTestId(`record-section-${old}`)).toHaveCount(0);
+    }
+    await page.getByRole("tab", { name: "Training" }).click();
+    await expect(page.getByTestId("record-section-courses.personCourses")).toHaveCount(0);
   } finally {
     await resetSignUp(page);
   }

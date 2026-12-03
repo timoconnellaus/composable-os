@@ -110,23 +110,23 @@ describe("a member's page in the gym preset, with the first client's twelve pack
     ]);
     expect(sectionsOf(tabs, "Training")).toEqual([
       "programs.client",
-      "courses.personCourses",
       "courses.personProgress",
       "programs.personAssignments",
       "programs.personTraining",
       "programs.personSessions",
     ]);
+    // What they hold: every membership, pass and enrolment in one core section (stage 89).
     expect(sectionsOf(tabs, "Payments")).toEqual([
-      "memberships.personMemberships",
-      "memberships.personPasses",
+      "holdings",
       "shop.personShipments",
       "subscriptions",
     ]);
     expect(sectionsOf(tabs, "Messages")).toEqual(["timeline", "conversations"]);
     expect(sectionsOf(tabs, "Paperwork")).toEqual(["agreements", "forms.personAnswers", "history"]);
-    // What was two "Memberships" tabs is one section each, in two tabs that answer two questions.
+    // One section is "What they hold", Memberships' screen beside it is named for what it does.
     const all = tabs.flatMap((t) => t.sections.map((s) => s.label));
-    expect(all.filter((l) => l === "Memberships")).toHaveLength(1);
+    expect(all.filter((l) => l === "What they hold")).toHaveLength(1);
+    expect(all).toContain("Memberships and passes");
     expect(labels(tabs)).not.toContain("Memberships");
   });
 
@@ -136,10 +136,13 @@ describe("a member's page in the gym preset, with the first client's twelve pack
     await setStatus("memberships", "disabled");
     try {
       const tabs = await pageTabs("person");
-      expect(sectionsOf(tabs, "Payments")).toEqual(["subscriptions"]);
+      // Courses' enrolments are still held: "What they hold" stays.
+      expect(sectionsOf(tabs, "Payments")).toEqual(["holdings", "subscriptions"]);
       expect(sectionsOf(tabs, "Overview")).toEqual(["summary", "attention"]);
       await setStatus("programs", "disabled");
       await setStatus("courses", "disabled");
+      // No held object left: no "What they hold".
+      expect(sectionsOf(await pageTabs("person"), "Payments")).toEqual(["subscriptions"]);
       expect(labels(await pageTabs("person"))).toEqual([
         "Overview",
         "Bookings",
@@ -159,7 +162,7 @@ describe("a member's page in the gym preset, with the first client's twelve pack
     const tabs = await pageTabs("person", viewer);
     expect(sectionsOf(tabs, "Overview")).not.toContain("memberships.holdings");
     expect(sectionsOf(tabs, "Training")).not.toContain("programs.client");
-    expect(sectionsOf(tabs, "Payments")).toContain("memberships.personMemberships");
+    expect(sectionsOf(tabs, "Payments")).toContain("holdings");
   });
 
   it("merges a class's list screen and its bookings into one tab", async () => {
@@ -217,7 +220,7 @@ describe("with no preset, or another", () => {
 
   it("keeps the flat record tabs for clients built before tab keys, each with its key", async () => {
     const out = await invoke("view.recordViews", { object: "person" }, context(admin));
-    const tab = out.tabs.find((t) => t.id === "memberships.personMemberships");
+    const tab = out.tabs.find((t) => t.id === "shop.personShipments");
     expect(tab?.tab).toBe("payments");
     expect(out.panels.find((p) => p.id === "programs.personSessions")?.tab).toBe("training");
   });

@@ -12,7 +12,7 @@ Screens a shipped pack declares are built into the admin and shown to whoever co
 
 | Screen | Label | Block | Suggested place | Opens | On a record |
 | --- | --- | --- | --- | --- | --- |
-| `holdings` | What they hold | [memberships-staff-holdings](/reference/blocks/memberships-staff-holdings/) (`PersonMemberships`) |   | [holdings](/packs/memberships/tools/#holdings), [givePass](/packs/memberships/tools/#givepass) | `person`, tab `overview` |
+| `holdings` | Memberships and passes | [memberships-staff-holdings](/reference/blocks/memberships-staff-holdings/) (`PersonMemberships`) |   | [holdings](/packs/memberships/tools/#holdings), [givePass](/packs/memberships/tools/#givepass) | `person`, tab `overview` |
 
 ## Blocks
 

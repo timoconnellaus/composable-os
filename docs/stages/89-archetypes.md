@@ -231,7 +231,13 @@ the next agreed brief can test them, not built:
 
 **Step 3, held.**
 1. `archetypes.held` exists; membership, pass and enrolment adopt it with field maps; their
-   expanded manifests differ only by the mark and the person-page tab.
+   expanded manifests differ only by the mark and the person-page tab. *Amended 2026-12-03 (coordinator, at the
+   build): the three objects' states, words and read-only fields differ, so the archetype's own
+   state is only `active` (each object adds the rest with `states.add`) and it leaves the holder,
+   what is held and the end unlabelled for the object to word (ADR 1140's dated note). The
+   snapshot differs by the mark and one more change: a membership's status lists Active before On
+   trial. The reason is the pass's and the enrolment's own field (a membership has none), and an
+   enrolment's bundle stays its own field beside the course it holds.*
 2. The person page's "What they hold" lists a person's held records from every held object (an
    e2e test with a membership, a pass and an enrolment).
 
@@ -305,8 +311,14 @@ parallel).
   `defineArchetype`; Deals and Jobs adopt it, their snapshot diff the mark and the four agreed
   words; Jobs keeps its seeds until stage 91; no migration, no ADR
 
-- **Step 3** — not built — needs: step 1 — Held, adopted by Memberships and Courses; "What they
-  hold" on the person page
+- **Step 3** — built — PR #TBD — `archetypes.held` (holder, of, from, until and a status whose
+  own state is active; the "Who holds it" record tab offered on what is held) and `adopt`'s field
+  additions (an object gives an archetype's field only what it left out: label, description,
+  readOnly); Memberships' membership and pass and Courses' enrolment adopt it, their snapshot diff
+  the mark and a membership's status option order; core's "What they hold" on the person page
+  (`holdings`, Payments) lists every held record through the mark, replacing Memberships' and
+  Courses' person tabs, and Memberships' screen is renamed "Memberships and passes"; no
+  migration, no ADR (ADR 1140 amended)
 
 - **Step 4** — not built — needs: step 1 — Scheduled, adopted by Bookings and Jobs
 

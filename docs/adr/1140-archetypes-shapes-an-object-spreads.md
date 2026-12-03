@@ -42,6 +42,15 @@ have, and a second place for rules to hide.
    (an engagement: a job, a matter, a claim; lines; a policy as held) is recorded as provisional and
    not built.
 
+**Amended 2026-12-03 (stage 89 step 3, the coordinator's ruling at the build).** "Only add"
+reads as: the archetype words once only what it words at all. An archetype may leave a field's
+label out (held's holder, what is held and its end: a "Member", a "Student"; "Until",
+"Expires"), and an object naming that field again may give it only what the archetype left out
+(its label, description and readOnly); anything the archetype set (a type, a relation's target,
+a label it gave) is refused by name, as `fields.<name>.<property>`. A held object's states are
+its own beyond the archetype's `active`, added with `states.add`, so a membership's status lists
+Active before On trial (the one change its expanded manifest shows besides the mark).
+
 ## Consequences
 
 - A new domain object of a known shape starts from one line, and gets the same role, behaviours and

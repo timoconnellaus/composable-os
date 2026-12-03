@@ -163,7 +163,7 @@ A member's membership: granted by the host when their subscription to a plan sta
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `people`, position 31 |
-| Behaviours | [`states`](/reference/behaviours/#states), [`customer`](/reference/behaviours/#customer), [`allowance`](/reference/behaviours/#allowance) |
+| Behaviours | [`customer`](/reference/behaviours/#customer), [`allowance`](/reference/behaviours/#allowance), [`states`](/reference/behaviours/#states) |
 | Indexes | `person`; `plan`; `subscription`; `status` |
 
 ### Fields
@@ -185,7 +185,7 @@ A member's membership: granted by the host when their subscription to a plan sta
 | `untilMinute` | `number` | Classes before |   | min 0; max 1440; read-only | A class must start before this time of day (minutes after local midnight: 960 is 16:00, 1440 the end of the day). Empty: any. |
 | `from` | `datetime` | From |   | read-only |   |
 | `until` | `datetime` | Until |   | read-only | When it stops: set when it is ending, has ended, or a payment is failing. |
-| `status` | `select` | Status |   | one of `trialing`, `active`, `past_due`, `unpaid`, `paused`, `ended` |   |
+| `status` | `select` | Status |   | one of `active`, `trialing`, `past_due`, `unpaid`, `paused`, `ended` |   |
 
 ### Relations
 
@@ -202,86 +202,6 @@ A member's membership: granted by the host when their subscription to a plan sta
 
 ```json
 {
-  "states": {
-    "field": "status",
-    "initial": "active",
-    "moves": [
-      {
-        "from": [
-          "active",
-          "past_due",
-          "unpaid",
-          "paused"
-        ],
-        "to": "trialing",
-        "by": [
-          "host"
-        ]
-      },
-      {
-        "from": [
-          "trialing",
-          "past_due",
-          "unpaid",
-          "paused"
-        ],
-        "to": "active",
-        "by": [
-          "host"
-        ]
-      },
-      {
-        "from": [
-          "trialing",
-          "active",
-          "unpaid",
-          "paused"
-        ],
-        "to": "past_due",
-        "by": [
-          "host"
-        ]
-      },
-      {
-        "from": [
-          "trialing",
-          "active",
-          "past_due",
-          "paused"
-        ],
-        "to": "unpaid",
-        "by": [
-          "host"
-        ]
-      },
-      {
-        "from": [
-          "trialing",
-          "active",
-          "past_due",
-          "unpaid"
-        ],
-        "to": "paused",
-        "by": [
-          "host"
-        ]
-      },
-      {
-        "from": [
-          "trialing",
-          "active",
-          "past_due",
-          "unpaid",
-          "paused"
-        ],
-        "to": "ended",
-        "by": [
-          "host"
-        ],
-        "final": true
-      }
-    ]
-  },
   "customer": {
     "field": "person",
     "guardians": {},
@@ -370,6 +290,86 @@ A member's membership: granted by the host when their subscription to a plan sta
         }
       ]
     }
+  },
+  "states": {
+    "field": "status",
+    "initial": "active",
+    "moves": [
+      {
+        "from": [
+          "active",
+          "past_due",
+          "unpaid",
+          "paused"
+        ],
+        "to": "trialing",
+        "by": [
+          "host"
+        ]
+      },
+      {
+        "from": [
+          "trialing",
+          "past_due",
+          "unpaid",
+          "paused"
+        ],
+        "to": "active",
+        "by": [
+          "host"
+        ]
+      },
+      {
+        "from": [
+          "trialing",
+          "active",
+          "unpaid",
+          "paused"
+        ],
+        "to": "past_due",
+        "by": [
+          "host"
+        ]
+      },
+      {
+        "from": [
+          "trialing",
+          "active",
+          "past_due",
+          "paused"
+        ],
+        "to": "unpaid",
+        "by": [
+          "host"
+        ]
+      },
+      {
+        "from": [
+          "trialing",
+          "active",
+          "past_due",
+          "unpaid"
+        ],
+        "to": "paused",
+        "by": [
+          "host"
+        ]
+      },
+      {
+        "from": [
+          "trialing",
+          "active",
+          "past_due",
+          "unpaid",
+          "paused"
+        ],
+        "to": "ended",
+        "by": [
+          "host"
+        ],
+        "final": true
+      }
+    ]
   }
 }
 ```
@@ -511,7 +511,7 @@ A member's pass: granted by a paid order (or given by staff), with its classes a
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `people`, position 33 |
-| Behaviours | [`states`](/reference/behaviours/#states), [`agreements`](/reference/behaviours/#agreements), [`customer`](/reference/behaviours/#customer), [`allowance`](/reference/behaviours/#allowance) |
+| Behaviours | [`agreements`](/reference/behaviours/#agreements), [`customer`](/reference/behaviours/#customer), [`allowance`](/reference/behaviours/#allowance), [`states`](/reference/behaviours/#states) |
 | Indexes | `person`; `passtype`; `order`; `status` |
 
 ### Fields
@@ -549,23 +549,6 @@ A member's pass: granted by a paid order (or given by staff), with its classes a
 
 ```json
 {
-  "states": {
-    "field": "status",
-    "initial": "active",
-    "moves": [
-      {
-        "from": "active",
-        "to": "void",
-        "by": [
-          "host"
-        ],
-        "tools": [
-          "voidPass"
-        ],
-        "final": true
-      }
-    ]
-  },
   "agreements": {
     "point": "membership",
     "label": "Buying a membership or a pass",
@@ -664,6 +647,23 @@ A member's pass: granted by a paid order (or given by staff), with its classes a
         }
       ]
     }
+  },
+  "states": {
+    "field": "status",
+    "initial": "active",
+    "moves": [
+      {
+        "from": "active",
+        "to": "void",
+        "by": [
+          "host"
+        ],
+        "tools": [
+          "voidPass"
+        ],
+        "final": true
+      }
+    ]
   }
 }
 ```
@@ -686,5 +686,5 @@ A member's pass: granted by a paid order (or given by staff), with its classes a
 
 | Kind | Key | On | In the tab | Label |
 | --- | --- | --- | --- | --- |
-| tab | `personMemberships` | `person` | `payments` | Memberships |
-| tab | `personPasses` | `person` | `payments` | Passes |
+| tab | `planMembers` | `memberships.plan` | `holders` | Who holds it |
+| tab | `passtypeHolders` | `memberships.passtype` | `holders` | Who holds it |
