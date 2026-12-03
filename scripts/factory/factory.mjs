@@ -9,7 +9,8 @@
 //   event <id> <type>     [--sha <sha>] [--pr <n>] [--detail <text>]   (machine.mjs lists the types)
 //   scenarios <id> [--sha <sha>] [--walkthrough]   run the hidden scenarios from a clean checkout
 //   reconcile             check every open item against GitHub and the owner's answers in kim
-//   watch [--every <s>]   reconcile on a loop (the heartbeat until the Factory bot runs it)
+//   watch [--every <s>] [--merge]   reconcile on a loop (the heartbeat until the Factory bot
+//                         runs it); --merge also merges what is ready
 //   merge <id>            merge, if the verdict and green CI are both for the PR's latest commit
 //   rework <id> --by <#> --cause <class>   record rework on a merged item (a bug, a follow-up, a revert)
 //   action <class> --fix <text>             record a retro's fix for a cause
@@ -832,6 +833,13 @@ const commands = {
         cwd: ROOT,
       });
       if (r.status) console.error(`(reconcile failed at ${new Date().toISOString()})`);
+      // With --merge, an item whose verdict and green CI are for its latest commit merges.
+      if (f.merge)
+        for (const i of open(load()).filter((i) => i.station === "merge" && !i.waiting))
+          spawnSync(process.execPath, [process.argv[1], "merge", i.id], {
+            stdio: "inherit",
+            cwd: ROOT,
+          });
       Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, every);
     }
   },

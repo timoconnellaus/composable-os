@@ -15,7 +15,7 @@ in `.kim/plans/2026-12-03-software-factory-for-composable-os.md`.
 2. **Watch the floor** in kim (`factory floor` prints its link). It puts what waits for you first.
 3. **Answer gates in kim** when the floor says so: agree a mockup, watch a walkthrough, or deal
    with a stuck item. Each answer becomes the item's next event.
-4. **Keep the heartbeat running:** `factory watch` reconciles every two minutes. It reads CI and
+4. **Keep the heartbeat running:** `factory watch --merge` reconciles every two minutes and merges what is ready. It reads CI and
    merges, collects your answers from kim, and launches the next session.
 
 Everything else happens on its own: each station's session starts when the item reaches it, in
