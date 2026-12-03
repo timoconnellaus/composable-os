@@ -42,7 +42,7 @@ export function runChecks(
   const deadlineMs = options.deadlineMs ?? RUN_DEADLINE_MS;
   const job = options.job ?? {
     command: process.execPath,
-    args: [join(PACKAGE_DIR, "dist", "job.mjs")],
+    args: [join(PACKAGE_DIR, "bundle", "job.mjs")],
   };
   return new Promise((done, fail) => {
     if (options.signal?.aborted) {

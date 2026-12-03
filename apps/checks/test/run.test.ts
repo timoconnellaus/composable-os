@@ -1,5 +1,5 @@
 // Stage 87 step 4 (ADR 1092): what the checks sandbox runs, on real extensions in this checkout,
-// through the job process the server starts for each run (dist/job.mjs, built first): `cos ext
+// through the job process the server starts for each run (bundle/job.mjs, built first): `cos ext
 // test` (a tool no test names, a failing test, no tests at all), the screen lint (a hand-written
 // shared part, a local money formatter, wherever the file is), and what keeps an extension's code
 // from the checks themselves: it never runs in Node, a run past its deadline is stopped with

@@ -87,6 +87,14 @@ export interface FixtureOptions {
   /** Also carry the fleet Workers (cos-client-db and cos-operator, stage 66 step 7). */
   fleet?: boolean;
   /**
+   * With `fleet`, also carry cos-checks, the checks sandbox's Worker and its container (stage 87
+   * step 4, ADR 1092), its image tagged `checksImageTag` (the release's version by default), or
+   * no image with `checksImagePushed: false` (release.yml pushed none).
+   */
+  checks?: boolean;
+  checksImageTag?: string;
+  checksImagePushed?: boolean;
+  /**
    * Also declare these D1 databases, each bound by the app and the runner: as stage 87 step 2
    * added the preview copy's (`{ binding: "DRAFT_DB", name: "demo-draft" }`) to releases already
    * installed.
@@ -435,6 +443,43 @@ export async function buildFixtureRelease(options: FixtureOptions): Promise<Fixt
           dependsOn: [],
         }),
       ];
+  if (options.fleet && options.checks) {
+    fleetWorkers.push(
+      await finish({
+        name: "demo-checks",
+        package: "apps/checks",
+        role: "fleet",
+        optional: true,
+        mainModule: "checks.js",
+        modules: [await add("checks.js", "export default {}; export class ChecksContainer {}")],
+        compatibilityDate: "2026-10-01",
+        compatibilityFlags: [],
+        durableObjectMigrations: [{ tag: "v1", new_sqlite_classes: ["ChecksContainer"] }],
+        bindings: [
+          {
+            type: "durable_object_namespace",
+            name: "CHECKS_CONTAINER",
+            class_name: "ChecksContainer",
+          },
+        ],
+        secrets: [],
+        crons: [],
+        public: false,
+        queueConsumers: [],
+        dependsOn: [],
+        containers: [
+          {
+            className: "ChecksContainer",
+            ...(options.checksImagePushed === false
+              ? {}
+              : { image: { name: "demo-checks", tag: options.checksImageTag ?? version } }),
+            instanceType: "standard-1",
+            maxInstances: 20,
+          },
+        ],
+      }),
+    );
+  }
   extra.push(...fleetWorkers);
 
   const migrationSql = new Map<string, string>([...BASE_MIGRATIONS, ...(options.migrations ?? [])]);

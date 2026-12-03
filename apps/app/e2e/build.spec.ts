@@ -57,6 +57,13 @@ test("an admin builds, publishes and goes back", async ({ page }) => {
   await expect(notice).toContainText(/Published version \d+/);
   const version = Number(/Published version (\d+)/.exec((await notice.textContent()) ?? "")?.[1]);
   await expect(page.getByTestId("build-draft-pill")).toHaveCount(0);
+  // History has the new version at once, never the list from before Publish.
+  await page.getByRole("button", { name: "History" }).click();
+  await expect(
+    page.getByTestId("build-history").getByTestId("build-version").first(),
+  ).toContainText(`Version ${version}`);
+  await expect(page.getByTestId("build-history")).not.toContainText("Nothing published yet");
+  await page.keyboard.press("Escape");
 
   // It is live in the app.
   await page.getByRole("link", { name: /Back to the app/ }).click();
@@ -103,14 +110,20 @@ test("an admin points at something in the preview and asks about it", async ({ p
   await expect(page.getByTestId("build-point")).toHaveAttribute("data-state", "off");
   expect(new URL(frame.url()).pathname).toBe("/people");
 
-  // A chip in the message box, sent with the next message into the turn's tail.
+  // A chip in the message box, sent with the next message into the turn's tail. The row is named
+  // by its record's title, never its cells' text run together.
+  const name = String(JSON.parse((await row.getAttribute("data-point")) ?? "{}").label ?? "");
+  expect(name).not.toBe("");
+  await expect(row).toContainText(name);
   const chip = page.getByTestId("build-pointed").first();
-  await expect(chip).toContainText("People table ·");
+  await expect(chip).toContainText(`People table · ${name}`);
+  await expect(chip).not.toContainText("—");
   await page.getByTestId("build-input").fill("What am I pointing at?");
   await page.getByTestId("build-send").click();
   const reply = page.getByTestId("build-reply").last();
   await expect(reply).toContainText("You pointed at:");
   await expect(reply).toContainText("object person");
+  await expect(reply).toContainText(`record "${name}"`);
   await expect(page.getByTestId("build-message").last().getByTestId("build-pointed")).toContainText(
     "People table ·",
   );
@@ -144,6 +157,11 @@ test("an admin adds a new kind of record through the builder and publishes it", 
   const dialog = page.getByTestId("publish-dialog");
   await expect(dialog).toContainText(`New record: ${label}`);
   await expect(dialog).toContainText(`${label}: a new kind of record, empty`);
+  // The count says as many things as the list holds.
+  const things = await dialog.getByTestId("publish-live-shape").locator("li").count();
+  await expect(dialog.getByTestId("publish-live-lead")).toHaveText(
+    `${things} ${things === 1 ? "thing changes" : "things change"} in your live data:`,
+  );
   await dialog.getByTestId("publish-confirm").click();
   await expect(page.getByTestId("build-notice")).toContainText(/Published version \d+/);
 
@@ -161,6 +179,15 @@ test("on a phone, the builder's Chat and Preview are two tabs, with Publish in t
   await page.goto("/build");
   await expect(page.getByTestId("build-page")).toBeVisible();
   await expect(page.getByTestId("build-publish")).toBeVisible();
+  // The top bar is one row: Build, the draft and Publish, the rest in the menu.
+  const heading = await page.getByRole("heading", { name: "Build" }).boundingBox();
+  const publish = await page.getByTestId("build-publish").boundingBox();
+  expect(Math.abs((publish?.y ?? 0) - (heading?.y ?? 0))).toBeLessThan(24);
+  await expect(page.getByTestId("build-open-changes")).toBeHidden();
+  await page.getByTestId("build-menu").click();
+  await page.getByRole("menuitem", { name: "History" }).click();
+  await expect(page.getByTestId("build-history")).toBeVisible();
+  await page.keyboard.press("Escape");
   await expect(page.getByTestId("build-input")).toBeVisible();
   await expect(page.getByTestId("build-preview")).toBeHidden();
   await page.getByTestId("build-tab-preview").click();

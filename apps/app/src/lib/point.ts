@@ -68,8 +68,12 @@ export const MAX_POINTED = 5;
 /** The attribute a pointable part carries. */
 export const POINT_ATTRIBUTE = "data-point";
 
-/** Marks an element as something that can be pointed at: spread it on the element. */
-export function pointAt(names: PointNames): { "data-point": string } {
+/**
+ * Marks an element as something that can be pointed at: spread it on the element. A mark always
+ * says the words the part is known by (a row its record's title, a field its label): the text a
+ * part shows runs its avatar, cells and empty dashes together ("SCSample Customer———").
+ */
+export function pointAt(names: PointNames & { label: string }): { "data-point": string } {
   const kept = Object.fromEntries(
     Object.entries(names).filter(([, value]) => typeof value === "string" && value !== ""),
   );
@@ -88,11 +92,12 @@ function namesOf(element: Element): PointNames | null {
   }
 }
 
-/** The words a part is shown by: its label, else the text it shows, shortened. */
-function wordsOf(element: Element, names: PointNames): string {
-  if (names.label) return names.label;
-  const text = (element.textContent ?? "").replace(/\s+/g, " ").trim();
-  return text.length > 60 ? `${text.slice(0, 59)}…` : text || names.kind;
+/**
+ * The words a part is shown by: its label. A mark without one (not one of ours: `pointAt` always
+ * gives one) is called by its kind, never by its text run together.
+ */
+function wordsOf(names: PointNames): string {
+  return names.label ?? names.kind;
 }
 
 /**
@@ -101,23 +106,21 @@ function wordsOf(element: Element, names: PointNames): string {
  * Active"); a page alone is its own words.
  */
 export function pointedAt(target: Element): Pointed | null {
-  const chain: { element: Element; names: PointNames }[] = [];
+  const chain: { names: PointNames }[] = [];
   let at: Element | null = target.closest(`[${POINT_ATTRIBUTE}]`);
   while (at && chain.length < 8) {
     const names = namesOf(at);
-    if (names) chain.push({ element: at, names });
+    if (names) chain.push({ names });
     at = at.parentElement?.closest(`[${POINT_ATTRIBUTE}]`) ?? null;
   }
   const [inner, outer] = chain;
   if (!inner) return null;
-  const words = [outer && outer.names.kind !== "page" ? wordsOf(outer.element, outer.names) : null]
-    .concat(wordsOf(inner.element, inner.names))
+  const words = [outer && outer.names.kind !== "page" ? wordsOf(outer.names) : null]
+    .concat(wordsOf(inner.names))
     .filter((w): w is string => Boolean(w));
   return {
     label: words.join(" · ").slice(0, 160),
-    names: chain
-      .map((c) => ({ ...c.names, label: wordsOf(c.element, c.names).slice(0, 120) }))
-      .reverse(),
+    names: chain.map((c) => ({ ...c.names, label: wordsOf(c.names).slice(0, 120) })).reverse(),
   };
 }
 

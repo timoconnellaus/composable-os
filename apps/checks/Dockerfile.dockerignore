@@ -21,6 +21,7 @@ apps/docs/src/content
 apps/screens/pictures
 apps/marketing/public
 apps/checks/work
+apps/checks/bundle
 **/*.png
 **/*.jpg
 **/*.jpeg

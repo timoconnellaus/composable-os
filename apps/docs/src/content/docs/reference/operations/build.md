@@ -196,6 +196,9 @@ No fields.
 | `changes[].live` | array of string | yes |   |   |
 | `canPublish` | boolean | yes |   |   |
 | `versions` | number | yes |   |   |
+| `business` | object | yes |   |   |
+| `business.name` | string | yes |   |   |
+| `business.startedFrom` | string or null | yes |   |   |
 
 ## build.extension
 

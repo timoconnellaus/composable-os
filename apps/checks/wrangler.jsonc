@@ -1,9 +1,10 @@
 // cos-checks: the checks sandbox (stage 87 step 4, ADR 1092). A container image built from the
-// platform's checkout (./Dockerfile, built from the repository's root) and the Worker that holds
-// it. cos-runner reaches it over a service binding (CHECKS_SANDBOX); it has no public URL. Needs
-// Containers (the Workers Paid plan). Not in the release manifest yet: the release workflow
-// builds the image for each release, and the deploy engine does not yet make the container
-// application (ADR 1092, "What staging still needs").
+// platform's checkout and the Worker that holds it. cos-runner reaches it over a service binding
+// (CHECKS_SANDBOX); it has no public URL. Needs Containers (the Workers Paid plan), so a release
+// deploys it on a host of many clients only (a `fleet` Worker). There the image is the one
+// release.yml pushed to the account's registry (scripts/push-image.mjs), and the deploy engine
+// makes the container application (packages/release ensureContainers). `image` below is for a
+// developer's own `wrangler deploy` only.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "cos-checks",
@@ -18,7 +19,7 @@
       "image": "./Dockerfile",
       "image_build_context": "../..",
       // A business's tests in workerd need more than the smallest instance.
-      "instance_type": "standard",
+      "instance_type": "standard-1",
       "max_instances": 20
     }
   ],
