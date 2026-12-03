@@ -82,7 +82,7 @@ test("a new commit after the verdict means verifying again", () => {
 });
 
 test("a screen item goes through the design check and the owner's walkthrough", () => {
-  let i = run(toVerify({ screens: true, builderModel: "fable" }), {
+  let i = run(toVerify({ screens: true, builderModel: "fable", mockupAgreed: true }), {
     type: "verify-pass",
     sha: SHA,
   });
@@ -126,4 +126,23 @@ test("role follows the station", () => {
   assert.equal(role({ station: "build" }), "builder");
   assert.equal(role({ station: "ci-fix" }), "ci-fixer");
   assert.equal(role({ station: "ci" }), "idle");
+});
+
+test("a screen item without an agreed mockup is designed first, and the owner agrees it", () => {
+  let i = run(step({ screens: true, builderModel: "fable" }), "start", "contract-ok");
+  assert.equal(i.station, "mockup");
+  assert.equal(role(i), "designer");
+  i = run(i, { type: "mockup-ready", detail: "3 options, picked B" });
+  assert.equal(i.waiting.reason, "agree the mockup");
+  const changed = run(i, { type: "mockup-change", detail: "too dense on the phone" });
+  assert.equal(changed.station, "mockup");
+  assert.equal(changed.designRework, 1);
+  i = run(i, "mockup-approve");
+  assert.equal(i.station, "build");
+  assert.equal(i.mockupAgreed, true);
+});
+
+test("a screen item whose mockup was agreed at intake goes straight to build", () => {
+  const i = run({ ...step({ screens: true }), mockupAgreed: true }, "start", "contract-ok");
+  assert.equal(i.station, "build");
 });

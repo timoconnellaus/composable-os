@@ -9,6 +9,7 @@ export const LIMITS = { bounces: 2, ciFixes: 3 };
 export const STATIONS = [
   "queued", // examples agreed (or a ready stage step); not started
   "contract", // pairing the item with its criteria and examples, checking drift, writing scenarios
+  "mockup", // screens without an agreed mockup: the designer's options, critique and pick
   "build",
   "verify", // scenarios run by script from a clean checkout, plus the LLM verifier
   "design", // screens only: Fable checks walkthrough frames against the mockup and screen rules
@@ -47,7 +48,15 @@ function needSha(e) {
     throw new TransitionError(`${e.type} needs a commit sha`);
 }
 
-export function newItem({ id, kind, title, source, screens = false, builderModel = "opus" }) {
+export function newItem({
+  id,
+  kind,
+  title,
+  source,
+  screens = false,
+  builderModel = "opus",
+  mockupAgreed = false,
+}) {
   if (!id || !kind || !title) throw new TransitionError("an item needs an id, a kind and a title");
   return {
     id,
@@ -55,6 +64,7 @@ export function newItem({ id, kind, title, source, screens = false, builderModel
     title,
     source: source ?? null, // e.g. { stage: 91, step: 2 } or { issue: 702 }
     screens,
+    mockupAgreed, // true when the owner agreed a mockup at intake
     builderModel,
     urgent: false,
     station: "queued",
@@ -87,7 +97,26 @@ export function apply(item, e) {
 
     case "contract-ok":
       expect(item, "contract");
-      return move(item, "build", "contract-ok", { detail: e.detail });
+      return move(item, item.screens && !item.mockupAgreed ? "mockup" : "build", "contract-ok", {
+        detail: e.detail,
+      });
+
+    case "mockup-ready":
+      // The designer has options, a critique and a pick. For now the owner agrees every mockup.
+      expect(item, "mockup");
+      return hold(item, "agree the mockup", "mockup-ready", e.detail);
+
+    case "mockup-approve":
+      expect(item, "mockup");
+      return move(item, "build", "mockup-approve", { mockupAgreed: true, detail: e.detail });
+
+    case "mockup-change":
+      // The owner changed the design: recorded as design rework, which feeds the rubric.
+      expect(item, "mockup");
+      return move(item, "mockup", "mockup-change", {
+        designRework: (item.designRework ?? 0) + 1,
+        detail: e.detail,
+      });
 
     case "contract-drift":
       expect(item, "contract");
@@ -227,6 +256,7 @@ export function role(item) {
   return (
     {
       contract: "contract",
+      mockup: "designer",
       build: "builder",
       verify: "verifier",
       design: "design",

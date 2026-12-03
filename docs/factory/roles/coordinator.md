@@ -55,11 +55,13 @@ to see:
 | Reason | What to bring |
 |---|---|
 | spec drift | the contract session's finding |
+| agree the mockup | the kim interview with the designer's options, the critic's scores and the pick |
 | watch the walkthrough | the video in `~/.composable-os-factory/walkthroughs/<id>/`, opened in Orca |
 | stuck | the history and the last session's output |
 
 The owner answers. Then:
 
+- A mockup approval becomes `mockup-approve`, and a change becomes `mockup-change --detail "<what and why>"`. Log the decision in `docs/factory/design/decisions.md`.
 - A walkthrough comment becomes `walkthrough-comment --detail "<time: what>"`, and an approval
   becomes `walkthrough-approve`.
 - Once the owner deals with anything else, run `factory event <id> resolve`.

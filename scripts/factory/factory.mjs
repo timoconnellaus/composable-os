@@ -2,7 +2,7 @@
 // The factory's control (docs/factory/README.md). Run from the repo root: `pnpm factory <command>`.
 //
 //   queue                 ready stage steps and factory issues not yet items, in order
-//   add <stage>.<step> | issue <n>   [--kind bug|change|factory] [--screens] [--builder opus|fable] [--urgent]
+//   add <stage>.<step> | issue <n>   [--kind bug|change|factory] [--screens] [--mockup-agreed] [--builder opus|fable] [--urgent]
 //   next                  the item to start next (respects the stopped line and parallelism)
 //   start <id>            create the item's Orca workspace and launch its contract session
 //   launch <id>           launch the session for the item's current station
@@ -60,7 +60,9 @@ function flags(argv) {
   for (let k = 0; k < argv.length; k++) {
     const a = argv[k];
     if (!a.startsWith("--")) out._.push(a);
-    else if (["--screens", "--urgent", "--json", "--dry-run", "--no-gh"].includes(a))
+    else if (
+      ["--screens", "--urgent", "--json", "--dry-run", "--no-gh", "--mockup-agreed"].includes(a)
+    )
       out[a.slice(2)] = true;
     else out[a.slice(2)] = argv[++k];
   }
@@ -148,6 +150,7 @@ function rolePrompt(item, r) {
 
 const ROLE_EVENTS = {
   contract: ["contract-ok", "contract-drift"],
+  designer: ["mockup-ready"],
   builder: ["built"],
   verifier: ["verify-pass", "verify-fail"],
   design: ["design-pass", "design-fail"],
@@ -157,6 +160,7 @@ const ROLE_EVENTS = {
 const ROLE_MODEL = (item, r) =>
   ({
     contract: "opus",
+    designer: "fable",
     builder: item.builderModel,
     verifier: verifierModel(item),
     design: "fable",
@@ -360,6 +364,7 @@ const commands = {
         title,
         source: { issue },
         screens: !!f.screens,
+        mockupAgreed: !!f["mockup-agreed"],
         builderModel: f.builder,
       });
     } else {
@@ -373,6 +378,7 @@ const commands = {
         title: ready.title,
         source: { stage, step },
         screens: !!f.screens,
+        mockupAgreed: !!f["mockup-agreed"],
         builderModel: f.builder,
       });
     }
@@ -790,6 +796,7 @@ if (!commands[cmd]) {
 // the subcommands it needs. Running the scenarios is for the roles that judge, never the builder.
 const ROLE_COMMANDS = {
   contract: ["event", "scenarios", "status", "where"],
+  designer: ["event", "status", "where"],
   builder: ["event", "status", "where"],
   verifier: ["event", "scenarios", "status", "where"],
   design: ["event", "scenarios", "status", "where"],

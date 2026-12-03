@@ -36,6 +36,7 @@ that number when ready.
 |---|---|---|
 | intake | the Factory bot (Opus), with the owner | 5 to 15 examples the owner agrees, plus a mockup for screens; then an issue or a stage |
 | contract | Opus (`roles/contract.md`) | `contract-ok`, or `contract-drift`, which holds the item for the owner |
+| mockup | screens without a mockup agreed at intake: the designer (Fable; `roles/designer.md`) writes a brief from the job, draws 2 or 3 real options, has an Opus critic score them against `design/rubric.md`, and revises | `mockup-ready`, which holds the item for the owner: `mockup-approve`, or `mockup-change` (design rework) |
 | build | the builder (Opus, or Fable for screens; `roles/builder.md`) | `built --pr N --sha S` |
 | verify | the scenario runner (a script) plus the verifier (the other model; `roles/verifier.md`) | `verify-pass --sha S` (needs a passing scenario run at S) or `verify-fail` |
 | design | Fable (`roles/design.md`), screens only | `design-pass` or `design-fail` |
@@ -64,6 +65,28 @@ only those files.
   (`factory event` checks the caller's workspace).
 - **The CI fixer can't edit tests.** If a test is wrong, the item goes back to the owner.
 - **A red `main` stops the line** (`factory line stop`).
+
+## Design
+
+Screens should be well designed, not just free of broken rules. That work happens before the
+build, in the mockup station:
+
+- **The brief** starts from the job: who uses the screen, in what moment, and the one thing it must
+  make easy.
+- **Options:** two or three that really differ, with real content.
+- **A critic on another model** scores them against the rubric (`design/rubric.md`) and the owner's
+  exemplars (`design/exemplars.md`).
+
+After the build:
+
+- the walkthrough runs deterministic screen checks on every scene (machinery text, accessibility,
+  layout, tokens, console errors)
+- the design check scores the screenshots against the mockup and the rubric
+
+Every choice the owner makes on a mockup or a walkthrough is logged with its reason
+(`design/decisions.md`). A reason that comes up twice becomes a rubric line, or a check if it can
+be one. The owner's gates on mockups and walkthroughs come off one screen kind at a time, once the
+checks have caught everything the owner raised on 10 screen items of that kind in a row.
 
 ## Rework and the improvement loop
 
