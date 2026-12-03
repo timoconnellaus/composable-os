@@ -35,6 +35,13 @@ checkout), [0646](../adr/0646-erase-merge-and-retention-for-agreements.md) (eras
 Status: **spec agreed** (owner interviewed 2026-11-24: decisions 1 to 13). Build may start. The
 questions at the end refine later steps and block none of the first ones.
 
+**Note, 2026-12-03 (the owner, stage 78, ADR 1130):** stock leaves Shop as a general `stock` pack.
+"One Shop pack holds the catalogue and the stock" (the design in one page) no longer holds: Shop
+keeps the catalogue, the storefront, orders and shipping, and its variant is counted at Stock's
+places when Stock is installed. Purchase orders, receipts, counts, write-offs, suppliers and the
+`stockroom` role are Stock's (stage 78 steps 14 and 15), so step 6 below is superseded. Step 14
+(stock in several places, the host's rules) stays here and is built first.
+
 ## Status
 
 - **Step 1** — built — PR #370 — The `stock` behaviour (`feat/stage-37-shop-step-1`; migration 0930, ADR 0680, which
@@ -129,8 +136,9 @@ questions at the end refine later steps and block none of the first ones.
   not grantable (the role holds it); a shipment's moves do not know its kind; the cost price is
   written by nothing yet (step 6).
 
-- **Step 6** — not built — needs: step 5 — Purchase orders, receipts, quick stock-in, counts,
-  write-offs, `draftReorder`, `sendPo`
+- **Step 6** — superseded — by stage 78 step 15: stock leaves Shop for the Stock pack (the owner,
+  2026-12-03, ADR 1130) — Purchase orders, receipts, quick stock-in, counts, write-offs,
+  `draftReorder`, `sendPo`, built in Stock for any stocked object
 
 - **Step 7** — not built — needs: step 4, step 5 — Returns recorded by staff (`recordReturn`),
   routine mail kinds, notices' wording
@@ -152,6 +160,7 @@ questions at the end refine later steps and block none of the first ones.
   gatekeeper, live rates, labels, tracking
 
 - **Step 14** — not built — needs: a trades client who needs it — Later: stock in several places
+  (the trades client is lined up, 2026-12-03; stage 78 step 14's Stock pack waits on it)
 
 Vocabulary: "product" is the platform's word for a composition (ADR 0400) and is avoided for what
 a business sells. This spec says **item** (a thing in the shop: "Club hoodie") and **variant** (one

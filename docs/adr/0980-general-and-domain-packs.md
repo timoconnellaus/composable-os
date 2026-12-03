@@ -155,3 +155,20 @@ The steps of stage 78 after step 2, each with its own acceptance criteria in the
   product listing Programs, Bookings, Memberships or Courses.
 - `pnpm cos ext check` and `pnpm cos ext test` pass for Bookings, Programs, Memberships, Courses and
   Rostering.
+
+## Note, 2026-12-03 (stage 78, ADR 1130)
+
+The owner settled what this ADR left for later, recorded in ADR
+[1130](1130-neutral-identifiers-declared-parts-and-the-stock-pack.md):
+- The coach's identifiers are renamed before the first client: `bookings.coach` becomes
+  `bookings.staffmember`, and the shared role key `coach` becomes `staffmember` (stage 78 step 3).
+  `class`, `classtype` and `booking` stay.
+- The tier is declared in the manifest and checked (step 4). Optional parts become **declared
+  parts** (`parts`, with `needs` and `switchable`), which widen `onlyWith` and carry the product's
+  feature switches (step 5).
+- **Bookings does not split now**, and Memberships keeps `requires: ["bookings"]`. Jobs is general
+  and stays one pack (the question decision 1's last paragraph left open is answered).
+- **Stock leaves Shop** as a new general `stock` pack (steps 14 to 16), the one split an agreed
+  second domain (trades) justifies.
+- Decision 5 ("wording is configuration ... set per client") was superseded on 2026-12-01 by ADR
+  1002: words are the product's.
