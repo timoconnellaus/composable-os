@@ -12,15 +12,22 @@ in `.kim/plans/2026-12-03-software-factory-for-composable-os.md`.
 1. **Say what you want** to the coordinator, in a sentence or two. Today the coordinator is a
    Claude session in this repo; later, the Factory bot. It interviews you in kim until you agree
    5 to 15 examples, then adds the item: a GitHub issue, a stage step, or a private brief.
-2. **Watch the floor** in kim (`factory floor` prints its link). It puts what waits for you first.
-3. **Answer gates in kim** when the floor says so: agree a mockup, watch a walkthrough, or deal
-   with a stuck item. Each answer becomes the item's next event.
-4. **Keep the heartbeat running:** `factory watch --merge --feed` reconciles every two minutes,
-   merges what is ready and starts the next item when the line has room. It reads CI and merges,
-   collects your answers from kim, and launches the next session. On the owner's Mac it runs as
-   a launchd agent, `dev.composableos.factory` (in `~/Library/LaunchAgents/`, logging to
+2. **Watch the floor** in kim's Factories (`factory kim` prints its link). It puts what waits for
+   you first. There you can also drag the stages into the order you want them built, and stop or
+   restart the line.
+3. **Answer gates in kim** when the floor says so: pick a mockup (or ask for another round), or
+   watch a walkthrough and approve it or pin comments to its moments. A stuck item you deal with
+   through the coordinator. Each decision becomes the item's next event.
+4. **Keep the heartbeat running:** `factory watch --merge --feed` waits on kim for events: your
+   decisions, ranking and line, and GitHub's CI results, merges and pushes to `main` (kim's
+   webhook on the repo). After each batch, and at the latest every 30 minutes, it reconciles
+   (reads GitHub for the truth), merges what is ready and starts the next item when the line has
+   room, launching each next session. If kim can't be reached it tries again a minute later;
+   `factory watch --poll` reconciles every two minutes instead (`--every <s>`). On the owner's
+   Mac it runs as a launchd agent, `dev.composableos.factory` (in `~/Library/LaunchAgents/`,
+   running `factory watch --merge --feed` and logging to
    `~/Library/Logs/composable-os-factory/watch.log`), so it survives restarts. To stop it, run
-   `launchctl bootout gui/$(id -u)/dev.composableos.factory`. To stop the line but keep the heartbeat, run `factory line stop`.
+   `launchctl bootout gui/$(id -u)/dev.composableos.factory`. To stop the line but keep the heartbeat, run `factory line stop` (or stop it in kim).
 
 When an item merges or is dropped, the factory removes its Orca workspace and branch, and its hidden scenarios (merged, they are regression tests in the repo). Its brief, walkthroughs and session transcripts stay for the retro.
 
@@ -50,7 +57,7 @@ Nothing becomes an item until the owner has agreed its examples. Every item gets
 workspace, and each role runs as a session tab in it, taking turns.
 
 **Order** (`factory next`, `factory queue`): bugs first, then factory fixes from a retro, then
-items the owner marks urgent, then stages in the owner's ranking (`factory rank 91 29 …`), then
+items the owner marks urgent, then stages in the owner's ranking (dragged into order in kim, or `factory rank 91 29 …`), then
 step number. The factory runs one item at a time (`parallel` in the state file), and the owner
 raises that number when ready. Two rules shape the ranking (`plan.mjs`, agreed 2026-12-03):
 
@@ -199,18 +206,34 @@ factory queue            # what could become an item
 factory add 91.2         # a ready stage step becomes an item (or: add issue 702 --kind bug)
 factory next             # what to start
 factory start s91-2      # its Orca workspace and contract session
-factory status           # the floor
-factory floor --init     # the floor in kim, redrawn on every change (once)
-factory reconcile        # catch up with GitHub (run on every wake)
+factory status           # the items on the line
+factory kim              # the floor's link in kim
+factory kim --init       # make the factory in kim and its GitHub webhook (once)
+factory watch --merge --feed   # the heartbeat (the launchd agent runs this)
+factory reconcile        # catch up with GitHub (the heartbeat runs it)
 factory merge s91-2      # only when the verdict and green CI are for the latest commit
 factory measures
 ```
 
-The state file is `~/.local/share/composable-os-factory/state.json`, next to the walkthroughs (`$FACTORY_SHARED` moves them). The hidden scenarios, private briefs and scenario runs are in `~/.composable-os-factory/` (`$FACTORY_HOME`), closed to every session but the contract.
+The state file is `~/.local/share/composable-os-factory/state.json`, next to the walkthroughs, the gates' files and the last snapshot sent to kim (`kim/`; `$FACTORY_SHARED` moves them). The hidden scenarios, private briefs and scenario runs are in `~/.composable-os-factory/` (`$FACTORY_HOME`), closed to every session but the contract.
 
 ## Where the owner sees it
 
-Orca runs the sessions; Keep it moving (kim) is where the owner sees the floor and answers every
-gate: requests, mockups, walkthroughs, stuck items and retros. The engine (this script) stays the
-single source of truth. It pushes the floor to kim, and the owner's answers come back as
-`factory event`s. Hidden scenarios never go to kim.
+Orca runs the sessions; Keep it moving (kim) is where the owner sees the floor and answers its
+gates, in kim's Factories (the contract is the interviewer repo's `docs/factory.md`). Requests and
+retros are still kim interviews. The engine (this script) stays the single source of truth:
+
+- **After every change** it pushes its whole state to the factory in kim (`kim factory push`,
+  from `scripts/factory/kim.mjs`): the stations, the line, the measures, every item with its
+  history, every unfinished stage with its steps (built, building, pulled forward or not built)
+  in the working order, and the gates. A push that fails never stops the line; it is logged.
+- **Gates** are the factory's own: a walkthrough gate (the recording in parts, at desktop and
+  phone width, with its scenes and their checks) and a mockup gate (the designer's options in
+  rounds, with the critic's scores and pick, `roles/designer.md`). A push replaces everything in
+  kim, so the engine keeps its gates in its state.
+- **The owner's inputs come back as events** (`kim factory wait`, in `factory watch`): a decision
+  on a gate becomes the item's event (a walkthrough approved, or sent back with the owner's
+  comments as Markdown with each one's time, part and width; a mockup picked, or another round
+  asked), the stage order becomes the ranking, and a stop or run becomes the line's state.
+
+Hidden scenarios and private briefs never go to kim.

@@ -1,34 +1,26 @@
-// The owner's gates, in Keep it moving (docs/factory/README.md, "Where the owner sees it"). A gate
-// is a kim interview: the walkthrough's videos and scenes, or the designer's mockups, with one
-// question whose answer becomes the item's next event. `factory reconcile` reads the answers.
-// The page and the decision are pure functions here; factory.mjs talks to kim.
+// The owner's gates, as kim factory gates (docs/factory/README.md, "Where the owner sees it"): the
+// walkthrough (the recorded videos, in parts, at both widths) and the mockup (the designer's
+// options in rounds, with the critic's scores). The engine keeps its gates in its own state, since
+// a push to kim replaces everything; the owner's decision comes back as a `gate.decided` event,
+// which `gateEvent` turns into the item's next event. Pure, but for reading a run's files.
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const esc = (s) =>
-  String(s ?? "").replace(
-    /[&<>"]/g,
-    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c],
-  );
-
+// The machine's events for each gate's decision.
 export const GATES = {
-  walkthrough: {
-    prompt: "Is this ready to merge?",
-    options: ["Approve", "Ask for changes"],
-    approve: "walkthrough-approve",
-    change: "walkthrough-comment",
-  },
-  mockup: {
-    prompt: "Build this design?",
-    options: ["Approve the pick", "Ask for changes"],
-    approve: "mockup-approve",
-    change: "mockup-change",
-  },
+  walkthrough: { type: "video", approve: "walkthrough-approve", change: "walkthrough-comment" },
+  mockup: { type: "mockup", approve: "mockup-approve", change: "mockup-change" },
 };
 
-export const CHANGES_PROMPT =
-  "What should change? For a video, start each point with its time (0:42 the empty state).";
+// One gate per item and kind; each new recording or round of options is a new round of it.
+export const gateId = (item, kind) => `${item.id}-${kind}`;
+
+// The widths a walkthrough is recorded at (apps/app/playwright.config.ts: desktop and phone).
+export const WIDTHS = { desktop: 1280, phone: 390 };
+
+// A mockup round's rounds are at most this many before the owner must pick (kim refuses more).
+export const MAX_ROUNDS = 3;
 
 // One recorded run: the videos (desktop and phone), and each scene's words and findings.
 export function readWalkthrough(dir) {
@@ -36,8 +28,10 @@ export function readWalkthrough(dir) {
   const files = readdirSync(dir, { recursive: true }).map(String);
   const videos = files
     .filter((f) => f.endsWith(".mp4"))
+    .sort()
     .map((f) => ({
       file: join(dir, f),
+      source: f,
       width: /phone/.test(f) ? "phone" : "desktop",
       bytes: statSync(join(dir, f)).size,
     }));
@@ -48,50 +42,214 @@ export function readWalkthrough(dir) {
   return { videos, scenes };
 }
 
-// The page the owner watches. Videos are embedded (they are small: scenarios.mjs shrinks them).
-export function walkthroughPage(item, { videos, scenes }, readVideo) {
-  const vids = videos
-    .map(
-      (v) =>
-        `<figure data-name="${v.width} video"><figcaption>${v.width === "phone" ? "Phone, 390 wide" : "Desktop, 1280 wide"}</figcaption><video controls preload="metadata" playsinline src="data:video/mp4;base64,${readVideo(v.file)}"></video></figure>`,
-    )
-    .join("");
-  const rows = scenes
-    .map(
-      (s) =>
-        `<li><b>${esc(s.example)}</b> <span class="w">${s.width}px</span>${s.findings?.length ? `<ul class="bad">${s.findings.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>` : ' <span class="ok">checks pass</span>'}${s.known?.length ? ` <span class="w">(${s.known.length} known problem${s.known.length > 1 ? "s" : ""} on main)</span>` : ""}</li>`,
-    )
-    .join("");
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Walkthrough</title><style>
-:root{--bg:#fff;--ink:#171717;--muted:#6b6b6b;--ok:#15803d;--bad:#b91c1c}
-@media (prefers-color-scheme:dark){:root{--bg:#111;--ink:#eee;--muted:#a3a3a3;--ok:#4ade80;--bad:#f87171}}
-body{margin:0;padding:16px;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,sans-serif}
-h1{font-size:18px;margin:0 0 4px}p{color:var(--muted);margin:0 0 12px}
-.videos{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}figure{margin:0}
-figcaption{color:var(--muted);font-size:12px;margin-bottom:4px}
-figure[data-name="desktop video"] video{width:min(960px,100%)}figure[data-name="phone video"] video{width:min(320px,100%)}
-ol{padding-left:20px}li{margin:4px 0}.w{color:var(--muted);font-size:12px}.ok{color:var(--ok);font-size:12px}.bad{color:var(--bad)}
-</style></head><body>
-<h1>${esc(item.title)}</h1>
-<p>${esc(item.id)}${item.pr ? ` · PR #${item.pr}` : ""} · the agreed examples, acted out at both widths. The design check passed it.</p>
-<div class="videos">${vids || "<p>No video was recorded.</p>"}</div>
-<h2>Scenes</h2><ol>${rows || "<li>No scenes recorded.</li>"}</ol>
-</body></html>`;
+export const clock = (seconds) => {
+  const s = Math.max(0, Math.round(seconds ?? 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+// The recording's parts: the same test at both widths plays as one part (the owner switches
+// width), and a video too long for one file is cut into parts (factory.mjs, splitVideo). Each
+// video is { file, source (its path in the run), width, seconds, part (1-based), of }.
+export function walkthroughParts(videos) {
+  const test = (v) => v.source.replace(/[-_/.]?(phone|desktop)(?=[-_/.]|$)/g, "");
+  const groups = new Map();
+  for (const v of videos) {
+    const k = `${test(v)}#${v.part ?? 1}`;
+    // Two videos at one width under one key are two parts, not one.
+    let at = k;
+    for (let n = 2; groups.get(at)?.some((x) => x.width === v.width); n++) at = `${k}~${n}`;
+    groups.set(at, [...(groups.get(at) ?? []), v]);
+  }
+  const recordings = [...new Set(videos.map(test))];
+  return [...groups.values()].map((vs, n) => {
+    const first = vs[0];
+    const cut = first.of > 1 ? `, part ${first.part} of ${first.of}` : "";
+    const name =
+      recordings.length > 1
+        ? `Recording ${recordings.indexOf(test(first)) + 1}`
+        : "The walkthrough";
+    const seconds = Math.max(...vs.map((v) => v.seconds ?? 0));
+    return {
+      id: String(n + 1),
+      title: `${name}${cut}`.slice(0, 200),
+      seconds,
+      scenes: [],
+      videos: vs.map((v) => ({
+        width: v.width,
+        px: WIDTHS[v.width],
+        file: v.file,
+        contentType: "video/mp4",
+        seconds: v.seconds ?? null,
+      })),
+    };
+  });
 }
 
-// The owner's answer to a gate, from `kim session show`: null until the decision is answered.
-export function decision(kind, questions) {
-  const gate = GATES[kind];
-  const text = (a) =>
-    a == null ? "" : typeof a === "string" ? a : JSON.stringify(a.value ?? a.values ?? a);
-  const pick = questions.find((q) => q.prompt === gate.prompt);
-  if (!pick?.answer) return null;
-  const chosen = text(pick.answer);
-  const notes = text(questions.find((q) => q.prompt === CHANGES_PROMPT)?.answer).trim();
-  const approved = chosen.includes(gate.options[0]) && !chosen.includes(gate.options[1]);
-  const detail = [chosen.split(" — ")[1], notes].filter(Boolean).join("; ").replace(/^"|"$/g, "");
-  return approved
-    ? { type: gate.approve, detail: detail || undefined }
-    : { type: gate.change, detail: detail || "changes asked (see the interview)" };
+// What the owner reads beside the recording: each scene (an agreed example acted out) and what
+// the screen checks found. The run doesn't time its scenes, so they are listed, not pinned.
+export function sceneSummary(scenes) {
+  const lines = scenes.map((s) => {
+    const found = s.findings?.length
+      ? `: ${s.findings.map((f) => String(f)).join("; ")}`
+      : ": checks pass";
+    const known = s.known?.length ? ` (${s.known.length} known on main)` : "";
+    return `- **${s.example}** at ${s.width}px${found}${known}`;
+  });
+  return [
+    "The agreed examples, acted out at both widths. The checks and the design check passed it.",
+    "",
+    ...(lines.length ? lines : ["No scenes were recorded."]),
+  ]
+    .join("\n")
+    .slice(0, 5000);
 }
+
+// A walkthrough gate for the item's latest recording. `previous` is the gate as the engine last
+// kept it; a new recording is its next round.
+export function walkthroughGate(item, { parts, scenes, previous = null, now }) {
+  if (!parts.length) throw new Error(`${item.id} has no walkthrough video to show the owner`);
+  return {
+    id: gateId(item, "walkthrough"),
+    item: item.id,
+    type: "video",
+    title: item.title.slice(0, 300),
+    status: "open",
+    openedAt: now,
+    closedAt: null,
+    round: previous ? previous.round + 1 : 1,
+    summary: sceneSummary(scenes),
+    by: null,
+    video: { parts: parts.slice(0, 20) },
+    mockup: null,
+  };
+}
+
+// The critic scores each rubric line pass, weak or fail (docs/factory/design/rubric.md); kim
+// shows a score out of 5. The mapping is fixed, so every number comes from a verdict the critic
+// wrote.
+export const VERDICT_SCORE = { pass: 5, weak: 3, fail: 1 };
+
+// One round of the designer's options, from the `mockup.json` it leaves beside them
+// (docs/factory/roles/designer.md, "Hand it to the owner"). Refused without the critic's scores
+// when there is more than one option: the owner never sees options nobody critiqued.
+export function mockupRound(json, { round, request = null, dir }) {
+  const options = json?.options ?? [];
+  if (!options.length) throw new Error("mockup.json has no options");
+  if (options.length > 6) throw new Error("mockup.json has more than 6 options");
+  const ids = options.map((o) => String(o.id ?? ""));
+  if (ids.some((id) => !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(id)))
+    throw new Error("each option needs an id of letters and digits");
+  if (new Set(ids).size !== ids.length) throw new Error("two options have the same id");
+  if (json.pick != null && !ids.includes(String(json.pick)))
+    throw new Error(`the pick ${json.pick} is not one of the options`);
+  const out = options.map((o, n) => {
+    if (!o.file) throw new Error(`option ${o.id} names no file`);
+    const scores = (o.scores ?? []).map((s) => {
+      const verdict = String(s.verdict ?? "").toLowerCase();
+      if (!(verdict in VERDICT_SCORE))
+        throw new Error(
+          `option ${o.id}: "${s.line}" is scored "${s.verdict}", not pass, weak or fail`,
+        );
+      return { criterion: `${s.line} (${verdict})`.slice(0, 100), score: VERDICT_SCORE[verdict] };
+    });
+    if (options.length > 1 && !scores.length)
+      throw new Error(`option ${o.id} has no critic's scores: run the critic first`);
+    const overall = scores.length
+      ? Math.round((10 * scores.reduce((t, s) => t + s.score, 0)) / scores.length) / 10
+      : null;
+    return {
+      id: String(o.id),
+      label: String(o.label ?? String.fromCharCode(65 + n)).slice(0, 10),
+      title: String(o.title ?? `Option ${n + 1}`).slice(0, 200),
+      file: join(dir, o.file),
+      overall,
+      scores: scores.slice(0, 20),
+      strongest: o.strongest ? String(o.strongest).slice(0, 1000) : null,
+      weakest: o.weakest ? String(o.weakest).slice(0, 1000) : null,
+    };
+  });
+  return {
+    round,
+    request: request ? String(request).slice(0, 2000) : null,
+    pick: json.pick != null ? String(json.pick) : null,
+    options: out,
+  };
+}
+
+// A mockup gate with a new round of options; earlier rounds stay for reference.
+export function mockupGate(item, { round, why = null, previous = null, now }) {
+  return {
+    id: gateId(item, "mockup"),
+    item: item.id,
+    type: "mockup",
+    title: item.title.slice(0, 300),
+    status: "open",
+    openedAt: previous?.openedAt ?? now,
+    closedAt: null,
+    round: round.round,
+    summary: why ? String(why).slice(0, 5000) : null,
+    by: null,
+    video: null,
+    mockup: {
+      maxRounds: MAX_ROUNDS,
+      rounds: [...(previous?.mockup?.rounds ?? []).filter((r) => r.round < round.round), round],
+    },
+  };
+}
+
+// The owner's walkthrough comments, as Markdown for the builder: time, part and width.
+function commentLines(gate, comments) {
+  const parts = new Map((gate.video?.parts ?? []).map((p) => [p.id, p.title]));
+  return comments.map(
+    (c) =>
+      `- **${clock(c.seconds)}** in ${parts.get(c.part) ?? `part ${c.part}`}, ${c.width}: ${c.text}`,
+  );
+}
+
+// The machine's event for a `gate.decided` payload, or null when it doesn't apply to the gate as
+// the engine keeps it (another round, or a gate already decided). `option` is the picked option.
+export function gateEvent(gate, payload) {
+  if (gate?.status !== "open" || payload.round !== gate.round) return null;
+  const comment = payload.comment?.trim() || null;
+  if (gate.type === "video") {
+    if (payload.decision === "approve")
+      return { type: GATES.walkthrough.approve, detail: comment ?? undefined };
+    if (payload.decision !== "changes") return null;
+    const lines = commentLines(gate, payload.comments ?? []);
+    return {
+      type: GATES.walkthrough.change,
+      detail: [
+        `The owner asked for changes on the walkthrough (recording ${gate.round}):`,
+        ...(lines.length ? ["", ...lines] : []),
+        ...(comment ? ["", comment] : []),
+      ].join("\n"),
+    };
+  }
+  const round = gate.mockup?.rounds.find((r) => r.round === gate.round);
+  if (payload.decision === "pick") {
+    const option = round?.options.find((o) => o.id === payload.option);
+    if (!option) return null;
+    const critic =
+      round.pick && round.pick !== option.id
+        ? ` (the critic picked ${round.options.find((o) => o.id === round.pick)?.label ?? round.pick})`
+        : "";
+    return {
+      type: GATES.mockup.approve,
+      detail: [
+        `Picked ${option.label}: ${option.title}${critic}.`,
+        ...(comment ? [comment] : []),
+      ].join("\n\n"),
+      option,
+    };
+  }
+  if (payload.decision === "another-round")
+    return {
+      type: GATES.mockup.change,
+      detail: `The owner asked for another round of options:\n\n${comment ?? "(no comment)"}`,
+      request: comment,
+    };
+  return null;
+}
+
+// The gate closed after the owner's decision (another recording or round opens it again).
+export const closeGate = (gate, now) => ({ ...gate, status: "closed", closedAt: now });

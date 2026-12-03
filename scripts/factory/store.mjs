@@ -9,9 +9,9 @@
 //   $FACTORY_SHARED (default ~/.local/share/composable-os-factory): open, so the `factory` command
 //   loads even inside a sandbox, and the design check can read the walkthroughs.
 //     bin/                  the installed factory (`factory install`)
-//     state.json            items, the owner's stage ranking, the line's state, parallelism
+//     state.json            items, their gates in kim, the owner's stage ranking, the line's state, parallelism, the kim factory
 //     walkthroughs/<item>/  recorded walkthroughs: videos, scene pictures, their words and findings
-//     floor.html            the floor, as last sent to kim
+//     kim/                  the snapshot as last pushed to kim, measures, the last batch of events
 
 import {
   existsSync,
