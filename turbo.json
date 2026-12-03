@@ -13,8 +13,10 @@
     "FACTORY_BOT",
     "FACTORY_CHECKS",
     "FACTORY_HOME",
+    "FACTORY_NO_RETRO",
     "FACTORY_PARENT_WORKTREE",
     "FACTORY_REPO",
+    "FACTORY_SHARED",
     "FACTORY_VIDEO"
   ],
   "tasks": {

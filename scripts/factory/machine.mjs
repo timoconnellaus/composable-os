@@ -235,15 +235,19 @@ export function apply(item, e) {
 }
 
 // Which item goes next: bugs, then factory fixes from a retro, then items marked urgent, then
-// stages in the owner's ranking (unranked stages after, by number), then step number.
-export function order(items, ranking = []) {
+// stages in the owner's ranking (unranked stages after, by number), then step number. A step
+// another stage waits on (`pulls`, from plan.mjs) takes that stage's rank and goes before its
+// own steps.
+export function order(items, ranking = [], pulls = {}) {
+  const pos = (stage) =>
+    stage === undefined ? 0 : ranking.includes(stage) ? ranking.indexOf(stage) : 1000 + stage;
   const rank = (i) => {
     const kind = { bug: 0, factory: 1 }[i.kind] ?? 2;
     const urgent = i.urgent ? 0 : 1;
     const stage = i.source?.stage;
-    const r =
-      stage === undefined ? 0 : ranking.includes(stage) ? ranking.indexOf(stage) : 1000 + stage;
-    return [kind, urgent, r, i.source?.step ?? 0];
+    const pulledFor = stage === undefined ? undefined : pulls[`${stage}.${i.source.step}`];
+    const r = pulledFor === undefined ? pos(stage) : Math.min(pos(stage), pos(pulledFor));
+    return [kind, urgent, r, pulledFor === undefined ? 1 : 0, i.source?.step ?? 0];
   };
   return [...items].sort((a, b) => {
     const ra = rank(a);
@@ -267,4 +271,18 @@ export function role(item) {
       "ci-fix": "ci-fixer",
     }[item.station] ?? "idle"
   );
+}
+
+// What went wrong on an item, for the quick retro after it finishes. A clean item gives [].
+export function troubles(item) {
+  const seen = (type) => item.history.filter((h) => h.event === type).length;
+  return [
+    item.bounces ? `${item.bounces} verifier bounce${item.bounces > 1 ? "s" : ""}` : "",
+    item.ciFixes ? `${item.ciFixes} CI fix${item.ciFixes > 1 ? "es" : ""}` : "",
+    item.ownerRework ? `the owner asked for changes ${item.ownerRework} time(s)` : "",
+    item.designRework ? `${item.designRework} design check failure(s)` : "",
+    seen("blocked") ? `a session was blocked ${seen("blocked")} time(s)` : "",
+    seen("contract-drift") ? "the contract drifted from the spec" : "",
+    item.station === "dropped" ? "the item was dropped" : "",
+  ].filter(Boolean);
 }
