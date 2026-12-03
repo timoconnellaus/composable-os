@@ -15,10 +15,14 @@
 //     settings that the menu neither holds nor names as left to search.
 //   - a retired pack the release does not carry, one the product still lists, or one whose
 //     requirements are neither listed nor retired (stage 81 step 4);
-// and `checkHistory` refuses a pack that leaves a product without being retired.
+//   - setup that names what does not exist or may not be called (stage 91, setup-check.ts);
+// and `checkHistory` refuses a pack that leaves a product without being retired, and a released
+// setup key reused for another kind or a released call changed (stage 91).
 import type { Catalog } from "./catalog.ts";
 import { coreRecordSections } from "./core-pages.ts";
 import { itemRef, type PlaceItem, type Product, tabItems } from "./product.ts";
+import { type SetupKind, setupEntryHash, setupKind } from "./setup.ts";
+import { checkSetup } from "./setup-check.ts";
 
 export interface ProductIssue {
   /** Where in the product: `places.classes.holds[2]`, `menus.coach`, `packs.bookings`. */
@@ -294,24 +298,47 @@ export function checkProduct(product: Product, catalog: Catalog): ProductIssue[]
     }
   }
 
+  issues.push(...checkSetup(product, catalog));
   return issues;
 }
 
-/**
- * Every pack each product has listed in a release (`products/released.json`): what a client of it
- * may have installed. Kept in the repository and only ever added to.
- */
-export type ReleasedPacks = Readonly<Record<string, readonly string[]>>;
+/** A setup entry as a release shipped it: its kind and the hash of what it does. */
+export interface ReleasedSetupEntry {
+  kind: SetupKind;
+  hash: string;
+}
+
+/** What releases have shipped of one product (`products/released.json`). */
+export interface ReleasedProduct {
+  /** Every pack it has listed: what a client of it may have installed. Only ever added to. */
+  packs: readonly string[];
+  /**
+   * Every setup key it has shipped (stage 91), with the entry's kind and hash. A key is only ever
+   * added; a record's or settings' hash follows the entry (an untouched copy follows it, Part C);
+   * a call's never changes (a changed call is a new key).
+   */
+  setup: Readonly<Record<string, ReleasedSetupEntry>>;
+}
+
+/** What releases have shipped of each product, by id (`products/released.json`). */
+export type Released = Readonly<Record<string, ReleasedProduct>>;
 
 /**
- * What is wrong with `product` against the packs it has listed before (stage 81 step 4, ADR 1002):
- * a pack that was listed and is now in neither `packs` nor `retired` (a drop not marked so would
- * leave it installed and no longer updated in every client that has it), and a pack listed or
- * retired that the record does not have yet (it is added in the same change).
+ * What is wrong with `product` against what releases have shipped of it (stage 81 step 4, ADR
+ * 1002; stage 91, ADR 1160):
+ *   - a pack that was listed and is now in neither `packs` nor `retired` (a drop not marked so
+ *     would leave it installed and no longer updated in every client that has it), and a pack
+ *     listed or retired that the record does not have yet (it is added in the same change);
+ *   - a setup key the record has under another kind, a released `call` whose input changed (a
+ *     changed call is a new key: it never re-runs), a key the record does not have yet, and a
+ *     record's or settings' hash the record does not have (it is updated in the same change, so a
+ *     release's change to setup shows in `released.json`).
+ * A setup key the product drops stays in the record: what it made stays with every business.
  */
-export function checkHistory(product: Product, released: ReleasedPacks): ProductIssue[] {
+export function checkHistory(product: Product, released: Released): ProductIssue[] {
   const issues: ProductIssue[] = [];
-  const before = Object.hasOwn(released, product.id) ? (released[product.id] ?? []) : [];
+  const record = Object.hasOwn(released, product.id) ? released[product.id] : undefined;
+  const before = record?.packs ?? [];
   const now = new Set([...product.packs, ...(product.retired ?? [])]);
   for (const pack of before) {
     if (!now.has(pack)) {
@@ -326,6 +353,33 @@ export function checkHistory(product: Product, released: ReleasedPacks): Product
       issues.push({
         path: `packs.${pack}`,
         message: `pack ${pack} is not in products/released.json under ${product.id}: add it there (the record is only ever added to)`,
+      });
+    }
+  }
+  const shipped = record?.setup ?? {};
+  for (const entry of product.setup ?? []) {
+    const path = `setup.${entry.key}`;
+    const kind = setupKind(entry);
+    const hash = setupEntryHash(entry);
+    const was = Object.hasOwn(shipped, entry.key) ? shipped[entry.key] : undefined;
+    const line = `"${entry.key}": { "kind": "${kind}", "hash": "${hash}" }`;
+    if (!was) {
+      issues.push({
+        path,
+        message: `setup key ${entry.key} is not in products/released.json under ${product.id}.setup: add ${line}`,
+      });
+    } else if (was.kind !== kind) {
+      issues.push({
+        path,
+        message: `setup key ${entry.key} was released as a ${was.kind} entry: a key is never reused for another kind, so give this entry a new key`,
+      });
+    } else if (was.hash !== hash) {
+      issues.push({
+        path,
+        message:
+          kind === "call"
+            ? `setup call ${entry.key} changed since it was released: a call never runs again, so give the changed call a new key`
+            : `setup entry ${entry.key} changed: set its hash in products/released.json to ${line}`,
       });
     }
   }

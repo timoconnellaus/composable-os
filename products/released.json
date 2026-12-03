@@ -1,17 +1,23 @@
 {
-  "crm": ["deals", "leads", "lifecycle"],
-  "gym": [
-    "bookings",
-    "content",
-    "courses",
-    "dailychecks",
-    "equipment",
-    "forms",
-    "knowledge",
-    "memberships",
-    "programs",
-    "rostering",
-    "shop",
-    "ticketing"
-  ]
+  "crm": {
+    "packs": ["deals", "leads", "lifecycle"],
+    "setup": {}
+  },
+  "gym": {
+    "packs": [
+      "bookings",
+      "content",
+      "courses",
+      "dailychecks",
+      "equipment",
+      "forms",
+      "knowledge",
+      "memberships",
+      "programs",
+      "rostering",
+      "shop",
+      "ticketing"
+    ],
+    "setup": {}
+  }
 }

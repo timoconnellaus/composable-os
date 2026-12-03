@@ -66,3 +66,24 @@ nowhere to put "Matters".
 - `released.json` changes shape; its readers change with it.
 - Each switchable part adds a combination to test; parts stay few (stage 78).
 - Stage 82's starters and setup share one ledger table.
+
+## Notes
+
+- **2026-12-03, stage 91 step 1 (setup in the product, checked).** Built as the spec says, with
+  these choices the spec left open or that differ from it:
+  - A `record` entry is of a **pack's** object only: `record.create` refuses core's objects
+    (people, organisations), so a core record a product needs is a `call` of its own create
+    operation.
+  - Core's settings are a `settings` entry with `pack: "core"`, limited to the assistant's name,
+    the currency, the country and the time zone: the organisation's name and logo are the
+    business's own.
+  - `released.json` keeps, per setup key, its kind and the hash of the entry (`setupEntryHash`,
+    its kind and body, not its key or `upgrade`). A record's or settings' hash is updated with the
+    entry (an untouched copy follows it, decision 3); a `call`'s never changes. Its `features`
+    are added by step 4, with the parts.
+  - What a `call` may not run is `setupRefusal` (`products/src/setup.ts`): the risk classes
+    `read`, `destructive`, `outbound` and `extension`; operations not called directly; the
+    operations a record or settings entry runs as; and core's areas of identity, approval policy,
+    billing, extension authoring, starters, sending and the outside world, by namespace.
+  - The catalog carries core's operations, passed to `catalogOf` by the caller (core depends on
+    the products package, so the products tests import its registry by path).

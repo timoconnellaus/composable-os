@@ -497,8 +497,17 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   them as `COS_RETIRED_PACKS` (`clientRetiredPacks`, never a registry row), cos-runner's shipped
   list marks each `retired`, and the boot's install updates one where the client has it and
   installs it nowhere else (outcome `retired`; `extension.list` never offers it).
-  `checkHistory` holds each product to `products/released.json`, every pack it has listed, so
-  no pack leaves unmarked. A release's client kit carries `products.json` (each product's packs
+  `checkHistory` holds each product to `products/released.json` (each product's `packs`, every
+  pack it has listed, and its `setup`, every setup key a release shipped with its kind and
+  hash), so no pack leaves unmarked, no released key is reused for another kind and no released
+  `call` changes. A product's **setup** (stage 91 step 1, ADR 1160; `setup?: SetupEntry[]`,
+  `products/src/setup.ts`) lists the set-up records and settings a business starts with, as
+  `record`, `settings` and `call` entries with `{ $ref }` to earlier entries and `{ $seed }` to a
+  pack's seed records; `checkSetup` (part of `checkProduct`) refuses an object, field, seed or
+  setting no listed pack declares, a reference to a later key, a repeated key, and a call that
+  sends or touches identity, approval policy, billing, extension authoring or starters
+  (`setupRefusal`), against a catalog that carries each pack's fields, seeds, settings and tools
+  and core's operations. Running setup at install is step 2, not built. A release's client kit carries `products.json` (each product's packs
   and retired packs), and `cos fleet upgrade` refuses, before it pauses anyone, a release that
   lacks a client's product or one of its additions. The package's tests run it. A client runs a product by the client setting `COS_PRODUCT` (stage 81
   step 3; `currentProduct` in core reads it per request).
