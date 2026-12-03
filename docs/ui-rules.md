@@ -575,6 +575,10 @@ design a decision that is seen before code exists.
 screen matches it, or the PR says where it differs and the owner agreed. The owner passes the
 built screen in a `kim review`.
 
+**Amended 2026-12-03 (ADR 1120):** a mockup is for a hand-written block. A pattern is agreed
+running, once. A binding to an agreed pattern (U37) is approved by the owner in the component
+workbench, drawn from sample rows at its four widths, many in one sitting.
+
 **Example:** "orders to send" drawn as a queue with each order's picture, buyer, what to pack and
 "Mark sent", agreed, then built. A list that appears because the shipment object exists breaks it.
 
@@ -601,6 +605,8 @@ aim is a well-tailored suit. The bar is Linear for the look and restraint, Strip
 the business screens, and Things for the day's work. The look of the booking systems gyms use today is the one to avoid.
 
 **Check:** a review names each test a screen fails ("fails U34.4: shows Created and Updated").
+A binding (U37) is held to the same nine: `cos ext check` enforces tests 1, 2, 3, 4, 6, 8 and 9 and
+prints the table for the PR (added 2026-12-03).
 
 **Example:** the shop's "orders to send": a count and the oldest wait, then each order as a
 picture, the buyer, what to pack and "Mark sent". The same work as a table of ID, Order, Status,
@@ -618,14 +624,20 @@ Carrier, Tracking, Created and Updated breaks tests 1, 2, 3 and 4.
 - **calendar with its roll:** scheduled things by week, and who is coming with check-in;
 - **sell editor:** making a sold thing, with a live preview of what the customer sees;
 - **record page:** one thing, with a header of who or what and its state;
-- **set-up page:** a slice's settings, written as sentences (U36).
+- **set-up page:** a slice's settings, written as sentences (U36);
+- **board:** work that moves through stages, as columns of cards, moved by dragging (added
+  2026-12-03).
+
+Each pattern is one shared component. Its slots are listed in
+[screen-patterns.md](screen-patterns.md) (added 2026-12-03).
 
 **Why:** "patterns are chosen" needs something to choose from. The second review counted five
 different list rows already; restraint comes from a few patterns used everywhere.
 
 **Check:** the PR names the pattern. A screen that uses none says so, and the owner agreed it.
+A pattern, slot or option that is not in `screen-patterns.md` fails `pnpm lint`.
 
-**Source:** ADR 1081, amended 2026-12-02.
+**Source:** ADR 1081, amended 2026-12-02; ADR 1120.
 
 ### U36. A setting reads as a sentence with its unit
 
@@ -642,3 +654,26 @@ typed as YYYY-MM-DD, under good help text.
 before)" holding 10080 breaks it.
 
 **Source:** ADR 1081, amended 2026-12-02.
+
+### U37. A screen from a pattern is a binding, and a binding decides everything it shows
+
+**Rule:** a screen that fits a named pattern (U35) is declared by its pack as a binding: for each
+slot of the pattern, what fills it. Every slot is filled by name. Nothing is taken from the
+object's list of fields, and a binding cannot set a layout, a column, a colour or a formula. A
+screen that fits no pattern is a hand-written block, never a pattern with one more option.
+
+**Why:** a hand-written block for every screen of every domain costs several hundred lines and a
+full design review each, so most objects got the generic screen instead. A binding costs a
+declaration. It stays tailored only while each slot is a decision somebody made: a default from
+the fields is the generic screen again.
+
+**Check:** the object's binding fills every required slot and passes `cos ext check`, which prints
+its table of the nine tests (U34). The owner approved it in the workbench. A slot or option is added to a pattern
+only by a dated line in `screen-patterns.md` the owner agreed.
+
+**Example:** faults to fix as a queue binding: the item's name and photo, what is wrong, how bad,
+where and who reported it, around its "I'm on it" in place and the sheet that asks what fixed it. A binding
+that lists ten of the fault's fields as columns cannot be written; a pattern given a `columns`
+option to allow it breaks this rule.
+
+**Source:** ADR 1120; Shopify Polaris's resource index and detail patterns.

@@ -61,3 +61,17 @@ Agreed with the owner the same day, after a clean-room second review:
 - **Two more tailoring tests** (U34.8 and U34.9): one thing is clearly first and colour marks only
   what needs attention; and nothing on the screen is about how the system works.
 - **Set-up pages read as sentences with their units** (U36).
+
+## Amended 2026-12-03: declared screen patterns
+
+Agreed with the owner in an interview that day
+([ADR 1120](1120-declared-screen-patterns-and-bindings.md)):
+
+- **A pattern is a shared component with typed slots, and choosing one is written as a binding.**
+  The three layers stand. A binding is the middle layer written as data: every slot filled by
+  name, nothing from the field list. It is not the generic screen of decision 1.
+- **The board joins the list** of patterns.
+- **A binding to an agreed pattern is approved in the component workbench, in batches,** drawn
+  from sample rows. A pattern is still agreed running, and a hand-written block still starts from
+  a mockup.
+- **The nine tests apply to bindings,** seven of them by a check.
