@@ -438,7 +438,7 @@ parallel).
 
 - **Step 5** — not built — needs: step 1, stage 86 step 11 — Bindings on the product
 
-- **Step 6** — built — PR #TBD — A demo per product, on top of setup: datasets keyed by product id, `demo.status` and `demo.step` offer only the client's product's; `{ $setup: key }` read from `core_product_setup` and kept (Clear leaves it), made by the demo from the entry where setup made nothing (a running business, a deleted record); `checkProduct` requires a demo (`DEMO_PENDING`: crm) and holds each `$setup` to a record entry (`demoSetupKeys`); moved from the gym's demo into `products/gym/setup.ts`: knowledge sections Safety and Front desk, help topics Booking classes and Memberships and passes, content category News; workerd test in `apps/runner/test/demo-gym.test.ts`; ADR 1160 note
+- **Step 6** — built — PR #679 — A demo per product, on top of setup: datasets keyed by product id, `demo.status` and `demo.step` offer only the client's product's; `{ $setup: key }` read from `core_product_setup` and kept (Clear leaves it), made by the demo from the entry where setup made nothing (a running business, a deleted record); `checkProduct` requires a demo (`DEMO_PENDING`: crm) and holds each `$setup` to a record entry (`demoSetupKeys`); moved from the gym's demo into `products/gym/setup.ts`: knowledge sections Safety and Front desk, help topics Booking classes and Memberships and passes, content category News; workerd test in `apps/runner/test/demo-gym.test.ts`; ADR 1160 note
 
 - **Step 7** — not built — needs: step 2 — Scenarios and the product test harness
 
