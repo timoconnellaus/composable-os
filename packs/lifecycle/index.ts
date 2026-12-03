@@ -59,6 +59,7 @@ export default defineExtension({
   id: "lifecycle",
   version: "1.0.0",
   contractVersion: 1,
+  tier: "general",
   label: "Lifecycle stage",
   description:
     "A lifecycle stage on every person (subscriber, lead, marketing qualified, sales qualified, " +

@@ -4157,6 +4157,21 @@ export interface CoreDemoRecordsTable {
   created_at: Timestamp;
 }
 
+/** One entry of a product's setup as run on this client, or a product's start (migration 1870). */
+export interface CoreProductSetupTable {
+  product: string;
+  key: string;
+  kind: "start" | "record" | "settings" | "call" | "starter";
+  made: JsonText | null;
+  entry_hash: string | null;
+  shipped_hash: string | null;
+  values_hash: string | null;
+  state: "new" | "running" | "applied" | "skipped" | "kept" | "failed";
+  reason: string | null;
+  created_at: Timestamp;
+  updated_at: Timestamp;
+}
+
 export interface CoreSampleRecordsTable {
   object_type: string;
   record_id: string;
@@ -4823,6 +4838,7 @@ export interface CoreDatabase {
   core_build_would_send: CoreBuildWouldSendTable;
   core_demo_job: CoreDemoJobTable;
   core_demo_records: CoreDemoRecordsTable;
+  core_product_setup: CoreProductSetupTable;
   core_build_draft: CoreBuildDraftTable;
   core_build_change: CoreBuildChangeTable;
   core_build_version: CoreBuildVersionTable;

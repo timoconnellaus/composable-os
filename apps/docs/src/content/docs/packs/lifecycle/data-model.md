@@ -6,6 +6,8 @@ sidebar:
 editUrl: false
 ---
 
+A general pack: a business of another kind installs it unchanged. It requires no domain pack.
+
 It requires no other pack.
 
 ## Fields on other objects

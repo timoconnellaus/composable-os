@@ -6,6 +6,7 @@
 // every pack's record tabs, tabbed panels and record screens each name the tab they are a section
 // of, and sections naming one key are one tab. The client's preset orders and labels the keys;
 // with none, they follow `RECORD_TAB_KEYS` and are labelled by their words.
+
 import { coreRecordSections, type Menu } from "@composable-os/products";
 import {
   RECORD_TAB_KEYS,
@@ -21,6 +22,7 @@ import { getObject, listObjects } from "../fields/index.ts";
 import type { Filter } from "../filter.ts";
 import { defineOperation } from "../operation.ts";
 import { currentProduct } from "../product.ts";
+import { rowUserId } from "../users.ts";
 import { objectViewSpecSchema, validateViewSpec, viewObjectName } from "../views/spec.ts";
 import { type MyScreen, screensMine } from "./screens.ts";
 
@@ -515,13 +517,13 @@ export const extensionSettingsUpdate = defineOperation({
           extension_id: ext.id,
           value: JSON.stringify(next),
           updated_at: ctx.now,
-          updated_by: ctx.user.id,
+          updated_by: rowUserId(ctx.user),
         })
         .onConflict((oc) =>
           oc.column("extension_id").doUpdateSet({
             value: JSON.stringify(next),
             updated_at: ctx.now,
-            updated_by: ctx.user.id,
+            updated_by: rowUserId(ctx.user),
           }),
         ),
     );

@@ -605,9 +605,11 @@ neutral words; anything named for a kind of business is a product's **setup** (A
 The set-up records and settings a business starts with, listed in its product
 (`products/<id>/setup.ts`, stage 91, ADR 1160): **setup entries** of three kinds
 (`record`, `settings`, `call`), each run once per client as an operation call by the host after
-its packs install, recorded by key in the client's ledger. An untouched copy follows the
-product's later changes; an edited one is left. An **upgrade entry** (`upgrade: true`) is a new
-entry that also reaches businesses already running. Not a **starter** (stage 82: a rule,
+its packs install, recorded by key in the client's ledger (`core_product_setup`). An untouched
+copy follows the product's later changes; an edited one is left. A business is **new** on its
+product when nothing was installed before its first install, and **running** otherwise (a release
+added setup later, it was moved onto the product, it was imported). An **upgrade entry**
+(`upgrade: true`) is a new entry that also reaches running businesses. Not a **starter** (stage 82: a rule,
 automation or pipeline the product ships), and not a **seed record**.
 _Avoid_: template, preset (stage 79's menu)
 
@@ -1427,8 +1429,11 @@ kind would install unchanged (Bookings, Memberships, Rostering, Forms, Shop and 
 **domain pack** serves one kind of business (Programs, a gym's exercise bank and training). A domain
 pack may require a general pack; a general pack never requires a domain pack. A gym is general
 packs, plus Programs, plus the gym's words. There is no parent pack: behaviours and base records
-are the layer packs share. The tier is to be declared in each manifest and checked (stage 78 step
-4, ADR 1130).
+are the layer packs share. Each manifest declares its tier (`tier: "general" | "domain"`, stage 78
+step 4, ADR 1130): `pnpm lint` refuses a shipped pack without one, and `cos ext check` and the
+install refuse a general pack that requires a domain pack or names a domain pack's object outside a
+part that needs it. The release's `roles.json` carries each pack's tier. Courses, on Programs, is the
+one dated exception until stage 78 step 6.
 _Avoid_: vertical pack, core pack (core is the host), parent pack
 
 **Declared part** (stage 78 step 5, ADR 1130, decided, not built)

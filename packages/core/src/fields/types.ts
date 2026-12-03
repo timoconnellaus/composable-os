@@ -4,7 +4,7 @@
 // Registry entries are trusted code: `column`, `related.from`, `related.link` and
 // `related.column` are spliced into SQL as identifiers. They never come from user input, and
 // stage-3 extension fields must be generated from validated identifiers.
-import type { AcknowledgeNotices } from "@composable-os/sdk";
+import type { AcknowledgeNotices, ArchetypeMark } from "@composable-os/sdk";
 
 export type FieldType =
   | "text"
@@ -275,6 +275,8 @@ export interface ObjectDefinition {
    * the person and the fields asked. Without it the object has no New button.
    */
   byHand?: ByHandDefinition;
+  /** Extension objects: the archetype it took and its field map (stage 89, ADR 1140), a mark only. */
+  archetype?: ArchetypeMark;
   /** The date its records are about, which a calendar lays them out by (ADR 1051). */
   calendar?: { date: string; end?: string | undefined } | undefined;
   /** The roles its records' parties may have (ADR 1141). Left out: it has no parties. */

@@ -186,6 +186,8 @@ export interface ObjectDefinitionJson {
   calendar?: { date: string; end?: string | undefined };
   /** The roles its records' parties may have (ADR 1141), and the data step that moved them. */
   parties?: PartiesManifest;
+  /** The archetype it took (stage 89, ADR 1140), as declared. */
+  archetype?: { name: string; fields?: Record<string, string> | undefined };
 }
 
 export type FieldDefinitionJson = FieldManifest & {
@@ -1598,6 +1600,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(object.definition.parties
         ? { parties: { roles: object.definition.parties.roles.map((r) => ({ ...r })) } }
         : {}),
+      ...(object.definition.archetype ? { archetype: object.definition.archetype } : {}),
       ...(object.definition.requireOneOf?.length
         ? { requireOneOf: object.definition.requireOneOf }
         : {}),

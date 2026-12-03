@@ -37,6 +37,16 @@
         "!$TURBO_ROOT$/blocks/.turbo/**"
       ]
     },
+    "@composable-os/products#test": {
+      "dependsOn": ["^typecheck"],
+      "outputs": [],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packs/**",
+        "!$TURBO_ROOT$/packs/*/node_modules/**",
+        "!$TURBO_ROOT$/packs/*/.turbo/**"
+      ]
+    },
     "@composable-os/runner#test": {
       "dependsOn": ["^typecheck"],
       "outputs": [],

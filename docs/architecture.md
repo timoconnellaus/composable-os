@@ -507,14 +507,31 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   setting no listed pack declares, a reference to a later key, a repeated key, and a call that
   sends or touches identity, approval policy, billing, extension authoring or starters
   (`setupRefusal`), against a catalog that carries each pack's fields, seeds, settings and tools
-  and core's operations. Running setup at install is step 2, not built. A release's client kit carries `products.json` (each product's packs
+  and core's operations. **At install** (stage 91 step 2, ADR 1161;
+  `packages/core/src/extensions/product-setup.ts`) cos-runner's `installShipped` decides once,
+  before the packs install, whether the client is new on its product (`beginProductSetup`: no
+  extension and no install record means new), then after them runs each entry as one operation
+  call through `invokeByName` as the system user, origin `{ surface: "system", automationId:
+  "product-setup", setupKey }` (`runProductSetup`), recording per key in the client's
+  `core_product_setup` (migration 1870; a `$start` row per product holds new or running) what it
+  made, the entry's hash as applied and as shipped, and the hash of the values it wrote, read
+  back. A later run updates an untouched record or settings entry, leaves an edited or deleted
+  one, keeps a dropped one, never re-runs a `call`, and gives a running business only `upgrade`
+  entries. The install record's list hash includes `productSetupHash`, so a release that changes
+  setup, or a client moved to another product, runs it once; a failed entry writes no record and
+  is retried. `dryRunProductSetup` runs the setup over the builder's simulation (`simulatedCall`,
+  ADR 0022) with nothing written; an entry naming a pack record an earlier entry would make is
+  `deferred` to the real run, as the simulation's overlay holds core's records only. A release's client kit carries `products.json` (each product's packs
   and retired packs), and `cos fleet upgrade` refuses, before it pauses anyone, a release that
   lacks a client's product or one of its additions. The package's tests run it. A client runs a product by the client setting `COS_PRODUCT` (stage 81
   step 3; `currentProduct` in core reads it per request).
-- **Archetypes** (stage 89, ADR 1140; not built): shapes a pack's object adopts from
-  `packages/sdk/src/archetypes/` (staged, held, scheduled), each a function returning part of a
-  manifest the object only adds to; no base table, no parent pack, nothing at run time. Every
-  shipped object's expanded manifest is snapshot-tested, so an archetype change shows its effect on
+- **Archetypes** (stage 89, ADR 1140; the mechanism built, the archetypes not yet): shapes a
+  pack's object adopts from `packages/sdk/src/archetypes/` (staged, held, scheduled), each a
+  function returning part of a manifest (`defineArchetype`) that the object only adds to
+  (`adopt`, which refuses by name a part named again); no base table, no parent pack, nothing at
+  run time. The object carries a mark (`archetype: { name, fields }`, its field map) through its
+  definition to `schema.objects`. Every shipped object's expanded manifest is snapshot-tested
+  (`products/test/__snapshots__/expanded-objects.json`), so an archetype change shows its effect on
   each object. **Parties** (ADR 1141) are a core record, `core_party`, on any object that declares
   its roles.
 - **`places.mine`** (stage 79 step 5; `packages/core/src/operations/places.ts`, the arranging in
@@ -3618,7 +3635,12 @@ pack's `requires` from the release's `roles.json`. Packs are in two tiers (stage
 [ADR 0980](adr/0980-general-and-domain-packs.md)): a **general** pack, which a business of another
 kind would install unchanged, never requires a **domain** pack, which serves one kind (Programs, a
 gym's training, requires Bookings; Bookings requires nothing). Courses still requires Programs
-until its session lesson is optional (stage 78 step 6); the tier is not yet declared or checked.
+until its session lesson is optional (stage 78 step 6), by an explicit, dated exception
+(`TIER_EXCEPTIONS`, `packages/sdk/src/tier.ts`). Each manifest declares its `tier` (stage 78 step 4):
+`pnpm lint` refuses a shipped pack without one (`scripts/check-pack-tiers.mjs`), and `cos ext check`
+and the install check (`tierIssues`, against the installed packs and those beside it) refuse a
+general pack that requires a domain pack or names a domain pack's object outside a part that needs
+it; `roles.json` carries each pack's `tiers`.
 
 **Screens in the admin** (stage 47, [ADR 0660](adr/0660-pack-screens-in-the-admin.md)): a shipped
 pack declares its staff screens (`screens` in its manifest: label, web block and export, the

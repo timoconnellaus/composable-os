@@ -5,7 +5,7 @@
 // only at Publish).
 import type { BuildChangeKind, BuildChangeState, CoreDatabase } from "@composable-os/db";
 import type { Kysely } from "kysely";
-import { createTestSimulation } from "../automations/simulate.ts";
+import { createTestSimulation, type TestSimulation } from "../automations/simulate.ts";
 import { toOperationError } from "../errors.ts";
 import type { AnyOperation, BuildTool, HandlerContext } from "../operation.ts";
 import { type BuildSandbox, SANDBOX_NOT_RUN, sandboxIssueLine } from "./sandbox.ts";
@@ -275,6 +275,40 @@ export interface DryRunOutcome {
 }
 
 /**
+ * One call simulated over `sim`'s overlay (ADR 0022's simulation, test mode's path): what it
+ * answered, the ids it made and the records it would touch. `invoke` makes the call with `sim` as
+ * its context's `simulate`. Nothing is written. The builder's dry run (below) and a product's setup
+ * dry run (extensions/product-setup.ts, stage 91) both call through this.
+ */
+export async function simulatedCall(
+  sim: TestSimulation,
+  operation: string,
+  input: unknown,
+  invoke: (operation: string, input: unknown) => Promise<unknown>,
+): Promise<ChangeResult> {
+  const writesBefore = sim.writes.length;
+  const answered = await invoke(operation, input);
+  const writes = sim.writes.slice(writesBefore).map((w) => ({
+    object: w.object,
+    id: w.id,
+    action: w.action,
+    title: w.title,
+  }));
+  // A simulated call that reads its answer after the commit (record.create) answers nothing:
+  // its answer is then the record it would make, under its provisional id.
+  const created = writes.find((w) => w.action === "create");
+  const output =
+    answered ?? (created ? { id: created.id, object: created.object, title: created.title } : null);
+  const made = [
+    ...new Set([
+      ...writes.filter((w) => w.action === "create").map((w) => w.id),
+      ...idsIn(output).filter((id) => !idsIn(input).includes(id)),
+    ]),
+  ];
+  return { output, made, writes };
+}
+
+/**
  * Dry-runs the draft's changes in order, then `next` (ADR 0022's simulation, test mode's path):
  * each call runs as the builder's caller with origin `build`, and what it would make joins one
  * overlay, so a later change sees an earlier one's records. Ids a change made on its recorded run
@@ -295,10 +329,10 @@ export async function dryRunDraft(
     simulate: sim,
   };
   const run = async (operation: string, input: unknown): Promise<ChangeResult> => {
-    const writesBefore = sim.writes.length;
-    let answered: unknown;
     try {
-      answered = await ctx.pipeline.invoke(operation, input, nested);
+      return await simulatedCall(sim, operation, input, (name, given) =>
+        ctx.pipeline.invoke(name, given, nested),
+      );
     } catch (error) {
       // A change to a record an earlier change makes cannot be simulated: the record exists only
       // in the dry run, and the operation reads it from the database. Until the preview copy
@@ -310,25 +344,6 @@ export async function dryRunDraft(
       }
       throw error;
     }
-    const writes = sim.writes.slice(writesBefore).map((w) => ({
-      object: w.object,
-      id: w.id,
-      action: w.action,
-      title: w.title,
-    }));
-    // A simulated call that reads its answer after the commit (record.create) answers nothing:
-    // its answer is then the record it would make, under its provisional id.
-    const created = writes.find((w) => w.action === "create");
-    const output =
-      answered ??
-      (created ? { id: created.id, object: created.object, title: created.title } : null);
-    const made = [
-      ...new Set([
-        ...writes.filter((w) => w.action === "create").map((w) => w.id),
-        ...idsIn(output).filter((id) => !idsIn(input).includes(id)),
-      ]),
-    ];
-    return { output, made, writes };
   };
   // What the draft's extensions make (stage 87 step 3): an operation change that names one cannot
   // be simulated on live, where the extension is not installed yet. It is tried on the preview

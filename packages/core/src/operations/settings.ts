@@ -4,9 +4,11 @@
 // name, logo and timezone (ADR 0167), and since stage 7b the assistant's name (ADR 0200). Which
 // models run is not here: that is the model registry (ai.settings, Settings → AI). The main
 // location follows the organisation's zone and name (stage 64, ADR 0910).
+
 import { z } from "zod";
 import { isCountryCode } from "../fields/places.ts";
 import { defineOperation } from "../operation.ts";
+import { rowUserId } from "../users.ts";
 import { followOrganisation } from "./location.ts";
 
 export { COMMON_CURRENCIES } from "../currencies.ts";
@@ -109,9 +111,16 @@ export const settingsUpdate = defineOperation({
       ctx.write(
         ctx.db
           .insertInto("core_settings")
-          .values({ key: SETTING_KEYS[key], value, updated_at: ctx.now, updated_by: ctx.user.id })
+          .values({
+            key: SETTING_KEYS[key],
+            value,
+            updated_at: ctx.now,
+            updated_by: rowUserId(ctx.user),
+          })
           .onConflict((oc) =>
-            oc.column("key").doUpdateSet({ value, updated_at: ctx.now, updated_by: ctx.user.id }),
+            oc
+              .column("key")
+              .doUpdateSet({ value, updated_at: ctx.now, updated_by: rowUserId(ctx.user) }),
           ),
       );
     }

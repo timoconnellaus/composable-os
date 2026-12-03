@@ -892,6 +892,7 @@ export function planFromState(
       ...(object.byHand ? { byHand: object.byHand } : {}),
       ...(object.calendar ? { calendar: object.calendar } : {}),
       ...(object.parties ? { parties: object.parties } : {}),
+      ...(object.archetype ? { archetype: object.archetype } : {}),
     };
     let existing = next.objects.find((o) => o.name === name);
     if (!existing && object.renamedFrom) {

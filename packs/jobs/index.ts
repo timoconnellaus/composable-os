@@ -106,6 +106,7 @@ export default defineExtension({
   id: "jobs",
   version: "0.1.0",
   contractVersion: 1,
+  tier: "general",
   label: "Jobs",
   description:
     "Jobs and projects moving through pipelines of stages, with sites, visits booked with a " +

@@ -75,6 +75,11 @@ export const originSchema = z.object({
   change: z.string().optional(),
   /** Surface `build`, at Publish: who asked the builder for the change. */
   askedBy: z.string().optional(),
+  /**
+   * Surface `system`, job `product-setup` (stage 91, ADR 1161): the key of the product's setup
+   * entry this call runs (`stage:trades:enquiry`).
+   */
+  setupKey: z.string().max(80).optional(),
 });
 export type Origin = z.infer<typeof originSchema>;
 

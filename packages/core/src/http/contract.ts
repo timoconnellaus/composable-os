@@ -86,6 +86,11 @@ export interface PackRolesFile {
    */
   requires?: Record<string, string[]>;
   /**
+   * Each carried pack's tier (ADR 0980, stage 78 step 4): `general` or `domain`, by pack id. Absent
+   * from a release older than the tier.
+   */
+  tiers?: Record<string, "general" | "domain">;
+  /**
    * Each carried pack's sections of My account (its manifest's `portal`, stage 48, ADR 0710),
    * with the function its client entry (`@composable-os/pack-<id>/client`) exports to make the
    * hooks its blocks take: `cos add web-account` copies the sections' blocks and writes the

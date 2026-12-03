@@ -25,6 +25,7 @@ export default defineExtension({
   id: "leads",
   version: "1.0.0",
   contractVersion: 1,
+  tier: "general",
   label: "Leads",
   description:
     "Inbound interest linked to a person and an organisation, worked from a leads inbox, " +

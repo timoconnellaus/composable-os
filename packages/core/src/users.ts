@@ -107,3 +107,11 @@ export const SYSTEM_USER: ActingUser = Object.freeze({
   name: "System",
   role: "admin",
 });
+
+/**
+ * The user id a row's `updated_by` (a reference to core_user) keeps for `user`: null for the
+ * system user, who has no row (a product's setup sets settings as it, stage 91).
+ */
+export function rowUserId(user: Pick<ActingUser, "id">): string | null {
+  return user.id === SYSTEM_USER.id ? null : user.id;
+}
