@@ -239,8 +239,10 @@ read the plain pipeline.
 
 ### Part E: features (decision 3)
 
-- `features: { bookings: ["appointments"] }` lists the **switchable** parts of each listed pack
-  the product turns on (stage 78's `parts`, `switchable: true`). A part with `needs` and no
+- `features: { bookings: ["waitlist"] }` lists the **switchable** parts of each listed pack
+  the product turns on (stage 78's `parts`, `switchable: true`: [stage 78, Declared parts](78-general-packs.md#declared-parts-step-5),
+  ADR [1130](../adr/1130-neutral-identifiers-declared-parts-and-the-stock-pack.md); a part is
+  never a whole object). A part with `needs` and no
   `switchable` turns on by itself and is never listed.
 - **The check** refuses a pack the product does not list, and a name that is not a switchable
   part of that pack's manifest.
@@ -352,7 +354,7 @@ ADR 0405). Written last, from composing the first new product.
    without `retiredFeatures`; `released.json` holds each product's setup hashes and parts.
 7. Jobs seeds one plain pipeline; "Trades" and "Projects" are in no pack; Jobs' tests and e2e pass.
 8. A product listing a part that is not switchable, or of a pack it does not list, fails the
-   check; an addition `bookings:appointments` turns the part on for that client only.
+   check; an addition `bookings:waitlist` turns the part on for that client only.
 9. A product binding an object not in its packs, a pattern the object lacks, or an override
    `checkBindingOverride` refuses fails the check.
 10. The demo job loads the client's product's dataset; a demo step may name `{ $setup }`; a
@@ -427,7 +429,7 @@ parallel).
 
 - **Step 1** — built — PR #671 — Setup in the product, checked: `Product.setup` (record, settings and call entries, `$ref`, `$seed`, `upgrade`), `checkSetup` in `checkProduct` over a catalog of packs' fields, seeds, settings and tools and core's operations, `released.json` as `{ packs, setup }` with `checkHistory` on setup keys; ADR 1160 note
 
-- **Step 2** — not built — needs: step 1 — Setup at install, the ledger and the upgrade rule
+- **Step 2** — built — PR #674 — Setup at install, the ledger and the upgrade rule: `core_product_setup` (migration 1870, a `$start` row per product for new or running), `beginProductSetup`, `runProductSetup` and `dryRunProductSetup` (`packages/core/src/extensions/product-setup.ts`, the builder's `simulatedCall`) run from cos-runner's `installShipped` after the packs, origin `product-setup` with the entry's key, the install record's hash carrying `productSetupHash`; workerd tests of every row of Part C in `apps/runner/test/product-setup.test.ts`; ADR 1161
 
 - **Step 3** — not built — needs: step 2, the trades product (stage 89) — Jobs' pipelines leave
   the pack
@@ -436,7 +438,7 @@ parallel).
 
 - **Step 5** — not built — needs: step 1, stage 86 step 11 — Bindings on the product
 
-- **Step 6** — not built — needs: step 2 — A demo per product, on top of setup
+- **Step 6** — built — PR #679 — A demo per product, on top of setup: datasets keyed by product id, `demo.status` and `demo.step` offer only the client's product's; `{ $setup: key }` read from `core_product_setup` and kept (Clear leaves it), made by the demo from the entry where setup made nothing (a running business, a deleted record); `checkProduct` requires a demo (`DEMO_PENDING`: crm) and holds each `$setup` to a record entry (`demoSetupKeys`); moved from the gym's demo into `products/gym/setup.ts`: knowledge sections Safety and Front desk, help topics Booking classes and Memberships and passes, content category News; workerd test in `apps/runner/test/demo-gym.test.ts`; ADR 1160 note
 
 - **Step 7** — not built — needs: step 2 — Scenarios and the product test harness
 

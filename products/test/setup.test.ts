@@ -11,6 +11,7 @@ import {
   crm,
   gym,
   type Product,
+  productSetupHash,
   type Released,
   type SetupEntry,
   setupEntryHash,
@@ -23,7 +24,10 @@ import { fixtureProduct, fixtureReleased, fixtureSetup } from "./fixtures/fixtur
 
 let catalog: Catalog;
 beforeAll(async () => {
-  catalog = await carriedCatalog();
+  // The fixture's demo is not this file's subject (products.test.ts holds the demo's check): it is
+  // taken as having one that names no set-up record.
+  const carried = await carriedCatalog();
+  catalog = { ...carried, demos: { ...carried.demos, [fixtureProduct.id]: [] } };
 });
 
 /** The fixture with `setup` in place of its own. */
@@ -39,8 +43,8 @@ const setupMessages = (setup: readonly SetupEntry[]) => messages(withSetup(setup
 const afterPipeline = (...entries: SetupEntry[]): SetupEntry[] => [fixtureSetup[0], ...entries];
 
 describe("setup in the product (stage 91 step 1)", () => {
-  it("lets gym and crm pass with no setup, and the fixture with every kind of entry", () => {
-    expect((gym as Product).setup ?? []).toEqual([]);
+  it("lets gym and crm pass (the gym with its set-up records), and the fixture with every kind of entry", () => {
+    expect(new Set((gym as Product).setup?.map(setupKind))).toEqual(new Set(["record"]));
     expect((crm as Product).setup ?? []).toEqual([]);
     expect(messages(gym)).toEqual([]);
     expect(messages(crm)).toEqual([]);
@@ -423,5 +427,24 @@ describe("setup in released.json (stage 91 step 1)", () => {
     expect(history(p, record())).toEqual([
       "setup.core:assistant: setup key core:assistant was released as a settings entry: a key is never reused for another kind, so give this entry a new key",
     ]);
+  });
+});
+
+describe("productSetupHash (the host's install record, step 2)", () => {
+  const base = { id: "fixture", setup: fixtureSetup };
+  it("is the same for the same setup, and changes with the product, an entry, its key or upgrade", () => {
+    const hash = productSetupHash(base);
+    expect(productSetupHash({ ...base })).toBe(hash);
+    expect(productSetupHash({ ...base, id: "other" })).not.toBe(hash);
+    expect(productSetupHash({ ...base, setup: fixtureSetup.slice(1) })).not.toBe(hash);
+    const [first, ...rest] = fixtureSetup;
+    expect(
+      productSetupHash({ ...base, setup: [{ ...first, key: "pipeline:other" }, ...rest] }),
+    ).not.toBe(hash);
+    expect(productSetupHash({ ...base, setup: [{ ...first, upgrade: true }, ...rest] })).not.toBe(
+      hash,
+    );
+    // A product with no setup still names itself: a client moved to it runs it.
+    expect(productSetupHash({ id: "crm" })).not.toBe(productSetupHash({ id: "gym" }));
   });
 });

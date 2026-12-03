@@ -156,6 +156,23 @@ async function seed(cf, api, prefix = PREFIX) {
     script: `${prefix}-runner-staging`,
   });
   cf.workflows.set("crm-automation", { className: "AutomationWorkflow", script: "crm-runner" });
+  // cos-checks' container application (stage 87 step 4), and another product's: never touched.
+  for (const [id, name] of [
+    [`app-${prefix}`, `${prefix}-checks-staging-checkscontainer`],
+    ["app-crm", "crm-checks-checkscontainer"],
+  ]) {
+    cf.containerApplications.set(id, {
+      id,
+      name,
+      configuration: {
+        image: `registry.cloudflare.com/${ACCOUNT}/x:1`,
+        instance_type: "standard-1",
+      },
+      max_instances: 20,
+      durable_objects: { namespace_id: `ns-${name}` },
+      rollouts: [],
+    });
+  }
   await api.putDomain(
     ACCOUNT,
     `alpha-admin.${prefix}.fleet.example`,
@@ -179,6 +196,9 @@ const others = (cf) => ({
   r2: [...cf.r2].filter((n) => !owned(n, PREFIX)),
   queues: [...cf.queues.values()].map((q) => q.name).filter((n) => !owned(n, PREFIX)),
   workflows: [...cf.workflows.keys()].filter((n) => !owned(n, PREFIX)),
+  containers: [...cf.containerApplications.values()]
+    .map((a) => a.name)
+    .filter((n) => !owned(n, PREFIX)),
   domains: cf.domains.map((d) => d.hostname).filter((h) => !h.split(".").includes(PREFIX)),
   objects: [...cf.r2Objects.keys()].filter((k) => !owned(k.split("/")[0], PREFIX)),
 });
@@ -245,6 +265,7 @@ test("the inventory lists every kind the run made, its Durable Object namespaces
   const { items, unlisted } = await inventory(api, ACCOUNT, PREFIX);
   assert.deepEqual(unlisted, []);
   assert.deepEqual(items.map((i) => `${i.kind} ${i.name}`).sort(), [
+    "container_application cosstg-123-checks-staging-checkscontainer",
     "d1 cosstg-123-registry-staging",
     "d1 cosstg-123-staging",
     "domain alpha-admin.cosstg-123.fleet.example",
@@ -303,10 +324,15 @@ test("teardown deletes all of it (buckets emptied first, namespaces with their W
       `${PREFIX}-routine-delivery-staging ← ${PREFIX}-runner-staging`,
     ],
   );
-  assert.equal(result.deleted.filter((d) => d.kind !== "consumer").length, 16);
-  // In order: the consumers, the domain before its Worker, the Workers before what they bound.
+  assert.equal(result.deleted.filter((d) => d.kind !== "consumer").length, 17);
+  // In order: the consumers, the domain before its Worker, the container application before its
+  // Worker, the Workers before what they bound.
   assert.equal(result.deleted[0].kind, "consumer");
   assert.equal(result.deleted[2].kind, "domain");
+  assert.ok(
+    result.deleted.findIndex((d) => d.kind === "container_application") <
+      result.deleted.findIndex((d) => d.kind === "worker"),
+  );
   assert.ok(
     result.deleted.findLastIndex((d) => d.kind === "worker") <
       result.deleted.findIndex((d) => d.kind === "queue"),

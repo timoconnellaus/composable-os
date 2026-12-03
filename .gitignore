@@ -28,3 +28,5 @@ wrangler.two-client.jsonc
 packages/db/src/generated/
 # The checks sandbox's work folders (apps/checks/src/run.ts), removed after each run
 apps/checks/work/
+# The checks server and job, bundled (apps/checks/scripts/build.mjs)
+apps/checks/bundle/

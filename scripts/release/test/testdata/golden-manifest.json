@@ -231,6 +231,15 @@
     },
     {
       "implicit": true,
+      "name": "crm-checks:ChecksContainer",
+      "optional": true,
+      "type": "durable_object",
+      "usedBy": [
+        "crm-checks"
+      ]
+    },
+    {
+      "implicit": true,
       "name": "crm-client-db:ClientDb",
       "optional": true,
       "type": "durable_object",
@@ -1044,6 +1053,54 @@
         }
       ],
       "sha256": "3668e5766d479ffabc66f34f49ad98423beca55976d2267947f6218fb4c60678"
+    },
+    {
+      "bindings": [
+        {
+          "class_name": "ChecksContainer",
+          "name": "CHECKS_CONTAINER",
+          "type": "durable_object_namespace"
+        }
+      ],
+      "compatibilityDate": "2026-10-01",
+      "compatibilityFlags": [],
+      "containers": [
+        {
+          "className": "ChecksContainer",
+          "instanceType": "standard-1",
+          "maxInstances": 20
+        }
+      ],
+      "crons": [],
+      "dependsOn": [],
+      "durableObjectMigrations": [
+        {
+          "new_sqlite_classes": [
+            "ChecksContainer"
+          ],
+          "tag": "v1"
+        }
+      ],
+      "mainModule": "index.js",
+      "modules": [
+        {
+          "name": "index.js",
+          "sha256": "7af43f13e0bd15a77c2c468a6a8c22d279777a8db4d9472096b52b026614839b",
+          "size": 53,
+          "type": "esm"
+        }
+      ],
+      "name": "crm-checks",
+      "observability": {
+        "enabled": true
+      },
+      "optional": true,
+      "package": "apps/checks",
+      "public": false,
+      "queueConsumers": [],
+      "role": "fleet",
+      "secrets": [],
+      "sha256": "5a5a9eaa5311460b209a7d2cc7f1769cf66dfbc6cab7ecd7b4f95114af91302b"
     },
     {
       "bindings": [

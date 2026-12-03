@@ -24,6 +24,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@composable-os/ui/components/sheet";
+import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { useQueryClient } from "@tanstack/react-query";
 import { CircleAlertIcon, HistoryIcon } from "lucide-react";
 import { useState } from "react";
@@ -44,7 +45,9 @@ export function HistorySheet({
   onDrafted: () => void;
 }) {
   const client = useQueryClient();
-  const history = useOp("build.history", { limit: 50 }, { enabled: open });
+  // Read while the sheet is closed too, so Publish and going back (which invalidate `build.*`)
+  // refresh it before the sheet is next opened, never showing the list from before.
+  const history = useOp("build.history", { limit: 50 });
   const [asking, setAsking] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const versions = history.data?.versions ?? [];
@@ -79,6 +82,21 @@ export function HistorySheet({
             <Alert variant="destructive">
               <CircleAlertIcon />
               <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          ) : null}
+          {history.isPending ? (
+            <div className="flex flex-col gap-4" data-testid="build-history-loading">
+              <span className="sr-only" role="status">
+                Loading the versions
+              </span>
+              <Skeleton className="h-24 w-full" />
+              <Skeleton className="h-24 w-full" />
+            </div>
+          ) : null}
+          {history.isError ? (
+            <Alert variant="destructive">
+              <CircleAlertIcon />
+              <AlertDescription>{errorMessage(history.error)}</AlertDescription>
             </Alert>
           ) : null}
           {history.isSuccess && !versions.length ? (

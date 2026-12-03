@@ -131,8 +131,42 @@ A value may be `{ $ref: "<key>" }`, the record an earlier entry made, or
 `{ $seed: "<pack>.<object>.<seedKey>" }`, a pack's seed record. `upgrade: true` marks an entry
 that also reaches businesses already running; an upgrade that makes a record needs `find`. Each
 key goes in the product's `setup` in `products/released.json` with its kind and hash (the check's
-message gives the line). A released `call` never changes: change it under a new key. Gym and CRM
-have no setup yet, and the host does not run setup at install yet.
+message gives the line). A released `call` never changes: change it under a new key. The gym's
+setup (`products/gym/setup.ts`) makes the knowledge sections, help topics and news category every
+gym starts with; the CRM has none yet.
+
+**At install** the host runs the client's product's setup after its packs install, in the same
+run: each entry as one operation call, as the system user, audited with origin `product-setup`
+and the entry's key. The client's ledger (`core_product_setup`) keeps what each entry made and
+the hashes of the entry and of the values it wrote, so nothing runs twice. A business is **new**
+on its product when nothing was installed before its first install; then every entry applies.
+Any other business (one running before a release added setup, one moved with
+`cos client product set`, an imported one) is **running**. On a later release:
+
+| The business's copy | The product changes the entry | The product drops it | The product adds one |
+| --- | --- | --- | --- |
+| untouched | updated in place | kept | - |
+| edited or deleted | left | kept | - |
+| a new business | - | - | applied |
+| a running business | - | - | applied only with `upgrade: true` |
+
+A changed `call` never runs again. An entry that fails is recorded with why and tried again at
+the next request; the install is not recorded as done until none fails.
+
+## The demo
+
+Every product ships a demo: a business's worth of fictional records in
+`packages/demo-data/src/<id>/`, keyed by the product's id (`DEMO_DATASETS`), loaded on a staging
+client or in local development from Settings → Your business → General. A client is offered its
+own product's demo only. The demo runs on top of setup: a step names a set-up record with
+`{ $setup: "<key>" }` (`setup("<key>")` in the dataset), the record that `record` entry of the
+product's setup made on this business, and makes no set-up record of its own. Where setup made
+nothing (a business already running when the entry shipped, or one that deleted the record), the
+demo makes the entry's record itself, as the entry says, and Clear removes it; what setup made,
+Clear leaves. A product with no demo fails the check unless it is on `DEMO_PENDING`
+(`products/src/check.ts`; the CRM), a list that only shrinks.
+
+## The check
 
 **The check** (`checkProduct`, run by the package's tests over every pack the release carries)
 fails when:
@@ -148,7 +182,9 @@ fails when:
 - a setup entry names an object, field, seed or setting that does not exist, refers to a later
   key, repeats a key, or calls an operation setup may not call;
 - a setup key is not in `products/released.json`, was released as another kind, or is a released
-  `call` that changed (`checkHistory`).
+  `call` that changed (`checkHistory`);
+- the product has no demo dataset and is not on `DEMO_PENDING`, is on it and has one, or its demo
+  names (`{ $setup }`) what is not a `record` entry of its setup.
 
 So a pack that adds a screen fails CI until each product listing it says where it goes. Never
 loosen the check to get a build through: place the screen.

@@ -6,6 +6,8 @@ sidebar:
 editUrl: false
 ---
 
+A general pack: a business of another kind installs it unchanged. It requires no domain pack.
+
 It requires no other pack.
 
 ## Pipeline (`deals.pipeline`)
@@ -69,7 +71,7 @@ One step of a pipeline: its order, whether deals in it are open, won or lost, th
 | `position` | `number` | Order | yes |   |   |
 | `type` | `select` | Type | yes | one of `open`, `won`, `lost` |   |
 | `probability` | `percent` | Default probability |   |   |   |
-| `requiredFields` | `multiSelect` | Required fields |   | one of `value`, `expectedClose`, `owner`, `organisation`, `source`, `nextStep`, `nextStepDate`, `lostReason` | Deal fields that must have a value to enter this stage. |
+| `requiredFields` | `multiSelect` | Required to enter |   | one of `value`, `expectedClose`, `owner`, `organisation`, `source`, `nextStep`, `nextStepDate`, `lostReason` | What a deal must have to enter this stage. |
 
 ### Relations
 
@@ -106,7 +108,7 @@ A potential sale moving through a pipeline.
 | Title field | `name` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `sales`, position 20 |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`stages`](/reference/behaviours/#stages) |
+| Behaviours | [`stages`](/reference/behaviours/#stages), [`byHand`](/reference/behaviours/#byhand) |
 | Indexes | `stage`; `pipeline, status`; `status, expectedClose`; `status, closedAt`; `organisation`; `owner, status`; `status, updatedAt` |
 | Owner field | `owner` |
 
@@ -117,7 +119,7 @@ A potential sale moving through a pipeline.
 | `name` | `text` | Name | yes |   |   |
 | `value` | `currency` | Value |   |   | In the deployment's base currency (Settings → General). |
 | `pipeline` | `relation` | Pipeline |   | to `deals.pipeline` | Defaults to the Default pipeline setting (New business). |
-| `stage` | `relation` | Stage |   | to `deals.stage` | Defaults to the pipeline's first stage. Stage rules apply on entering it. |
+| `stage` | `relation` | Stage |   | to `deals.stage` | Defaults to the pipeline's first stage. What a stage requires applies on entering it. |
 | `status` | `select` | Status |   | one of `open`, `won`, `lost`; read-only | Open, won or lost: the type of the deal's stage. |
 | `expectedClose` | `date` | Expected close |   |   |   |
 | `probability` | `percent` | Probability |   |   | Follows the stage's default unless set by hand. |
@@ -129,7 +131,7 @@ A potential sale moving through a pipeline.
 | `lostReason` | `select` | Lost reason |   | one of `price`, `competitor`, `noBudget`, `noDecision`, `timing`, `productFit`, `other` | Required to move a deal to a lost stage. |
 | `nextStep` | `text` | Next step |   |   |   |
 | `nextStepDate` | `date` | Next step date |   |   |   |
-| `closedAt` | `datetime` | Won/lost date |   | read-only | Set when the deal enters a won or lost stage; cleared when it reopens. |
+| `closedAt` | `datetime` | Closed |   | read-only | Set when the deal enters a won or lost stage; cleared when it reopens. |
 
 ### Relations
 
@@ -144,6 +146,29 @@ A potential sale moving through a pipeline.
 
 ```json
 {
+  "stages": {
+    "field": "stage",
+    "stage": {
+      "type": "type",
+      "order": "position",
+      "requiredFields": "requiredFields",
+      "group": "pipeline",
+      "probability": "probability"
+    },
+    "group": "pipeline",
+    "closedDate": "closedAt",
+    "status": "status",
+    "requiredByType": {
+      "lost": [
+        "lostReason"
+      ]
+    },
+    "defaultGroupSetting": "defaultPipeline",
+    "probability": {
+      "field": "probability",
+      "overridden": "probabilityOverridden"
+    }
+  },
   "byHand": {
     "label": "New deal",
     "fields": [
@@ -154,29 +179,6 @@ A potential sale moving through a pipeline.
       "expectedClose",
       "owner"
     ]
-  },
-  "stages": {
-    "field": "stage",
-    "stage": {
-      "type": "type",
-      "order": "position",
-      "requiredFields": "requiredFields",
-      "probability": "probability",
-      "group": "pipeline"
-    },
-    "group": "pipeline",
-    "probability": {
-      "field": "probability",
-      "overridden": "probabilityOverridden"
-    },
-    "closedDate": "closedAt",
-    "status": "status",
-    "requiredByType": {
-      "lost": [
-        "lostReason"
-      ]
-    },
-    "defaultGroupSetting": "defaultPipeline"
   }
 }
 ```

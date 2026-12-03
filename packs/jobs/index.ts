@@ -24,13 +24,14 @@
 //     record write (ADR 0863);
 //   - a variation is approved before the work: by the office on the customer's word (a person's
 //     own act, recorded as the office's), its lines approved or voided with it by the host.
-// The tools in tools.ts compose the host's operations and add no rule of their own.
+// The pipeline, the stage and a job's stage fields are the staged archetype's (stage 89, ADR 1140),
+// which Deals takes too. The tools in tools.ts compose the host's operations and add no rule of their own.
 //
 // Not in this step: the time tools and `workedOn`/`partOf` (stage 58 step 7), the acceptance of a
 // record (step 4), the customer's link and anything open to customers (step 6), blocks, screens,
 // mail and photos (step 7), `billable` and invoices (step 8). Access notes wait for a field only
 // some staff read (ADR 0756).
-import { defineExtension } from "@composable-os/sdk";
+import { adopt, adoptAlongside, archetypes, defineExtension } from "@composable-os/sdk";
 import {
   addLine,
   addMaterial,
@@ -102,10 +103,101 @@ const crewReach = (path?: string) => ({
 
 const VISIT_OPEN = ["booked", "on_the_way", "on_site"];
 
+/** A job moves through pipelines of stages (the staged archetype, ADR 1140). */
+const staged = archetypes.staged({
+  object: JOB,
+  noun: "job",
+  defaultPipeline: "Trades",
+  lostReasons: [
+    { value: "price", label: "Price" },
+    { value: "competitor", label: "Went with someone else" },
+    { value: "timing", label: "Timing" },
+    { value: "noResponse", label: "No response" },
+    { value: "cancelledByCustomer", label: "Cancelled by the customer" },
+    { value: "notForUs", label: "Not work we do" },
+    { value: "other", label: "Other" },
+  ],
+  requirable: REQUIRABLE,
+});
+
+const setup = adoptAlongside(staged, {
+  objects: {
+    pipeline: {
+      label: "Pipeline",
+      plural: "Pipelines",
+      description: "A kind of job: an ordered set of stages its jobs move through.",
+      place: { key: "jobs" },
+      // In the pack until the product's setup holds them (stage 91).
+      seed: {
+        trades: {
+          name: "Trades",
+          position: 1,
+          description: "Work at a customer's site: enquiry, quote, visits, sign-off, invoice.",
+        },
+        projects: {
+          name: "Projects",
+          position: 2,
+          description: "A plain project with tasks and time, and no site or visits.",
+        },
+      },
+    },
+    stage: {
+      label: "Job stage",
+      plural: "Job stages",
+      description:
+        "One step of a pipeline: its order, whether jobs in it are open, won or lost, and what " +
+        "a job needs to enter it. Stages that wait on a fact only the host sets (Accepted, " +
+        "Signed off, Invoiced) are changed by an admin in person.",
+      place: { key: "jobs" },
+      seed: {
+        trEnquiry: stage("trades", "Enquiry", 1, "open"),
+        trSiteVisit: stage("trades", "Site visit", 2, "open"),
+        trQuoting: stage("trades", "Quoting", 3, "open"),
+        trQuoteSent: stage("trades", "Quote sent", 4, "open"),
+        trAccepted: stage("trades", "Accepted", 5, "open", ["acceptedAt"]),
+        trScheduled: stage("trades", "Scheduled", 6, "open"),
+        trInProgress: stage("trades", "In progress", 7, "open"),
+        trComplete: stage("trades", "Complete", 8, "open"),
+        trSignedOff: stage("trades", "Signed off", 9, "open", ["signedOffAt"]),
+        trInvoiced: stage("trades", "Invoiced", 10, "open", ["invoicedAt"]),
+        trPaid: stage("trades", "Paid", 11, "won"),
+        trLost: stage("trades", "Lost", 12, "lost"),
+        trCancelled: stage("trades", "Cancelled", 13, "lost"),
+        prPlanning: stage("projects", "Planning", 1, "open"),
+        prInProgress: stage("projects", "In progress", 2, "open"),
+        prReview: stage("projects", "Review", 3, "open"),
+        prDone: stage("projects", "Done", 4, "won"),
+        prCancelled: stage("projects", "Cancelled", 5, "lost"),
+      },
+    },
+  },
+  views: {
+    board: {
+      key: "jobsBoard",
+      label: "Jobs board",
+      cardFields: ["customer", "site", "owner", "billing"],
+      sort: { field: "updatedAt", direction: "desc" },
+    },
+    open: {
+      key: "openJobs",
+      label: "Open jobs",
+      sort: { field: "updatedAt", direction: "desc" },
+      columns: ["title", "stage", "customer", "site", "owner", "billing"],
+    },
+    mine: {
+      key: "myJobs",
+      label: "My jobs",
+      sort: { field: "updatedAt", direction: "desc" },
+      columns: ["title", "stage", "customer", "site", "billing"],
+    },
+  },
+});
+
 export default defineExtension({
   id: "jobs",
   version: "0.1.0",
   contractVersion: 1,
+  tier: "general",
   label: "Jobs",
   description:
     "Jobs and projects moving through pipelines of stages, with sites, visits booked with a " +
@@ -144,97 +236,12 @@ export default defineExtension({
     },
   },
   objects: {
-    pipeline: {
-      label: "Pipeline",
-      plural: "Pipelines",
-      icon: "kanban",
-      titleField: "name",
-      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
-      byHand: { label: "New pipeline", fields: ["name"] },
-      description: "A kind of job: an ordered set of stages its jobs move through.",
-      navigation: "settings",
-      place: { key: "jobs" },
-      fields: {
-        name: { type: "text", label: "Name", required: true },
-        position: { type: "number", label: "Order" },
-        description: { type: "longText", label: "Description" },
-      },
-      indexes: [["position"]],
-      seed: {
-        trades: {
-          name: "Trades",
-          position: 1,
-          description: "Work at a customer's site: enquiry, quote, visits, sign-off, invoice.",
-        },
-        projects: {
-          name: "Projects",
-          position: 2,
-          description: "A plain project with tasks and time, and no site or visits.",
-        },
-      },
-    },
-    stage: {
-      label: "Job stage",
-      plural: "Job stages",
-      icon: "list-ordered",
-      titleField: "name",
-      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
-      byHand: { label: "New stage", fields: ["name", "pipeline", "type", "position"] },
-      description:
-        "One step of a pipeline: its order, whether jobs in it are open, won or lost, and what " +
-        "a job needs to enter it. Stages that wait on a fact only the host sets (Accepted, " +
-        "Signed off, Invoiced) are changed by an admin in person.",
-      navigation: "settings",
-      place: { key: "jobs" },
-      fields: {
-        name: { type: "text", label: "Name", required: true },
-        pipeline: { type: "relation", label: "Pipeline", to: "jobs.pipeline", required: true },
-        position: { type: "number", label: "Order", required: true },
-        type: {
-          type: "select",
-          label: "Type",
-          required: true,
-          options: [
-            { value: "open", label: "Open" },
-            { value: "won", label: "Won", color: "green" },
-            { value: "lost", label: "Lost", color: "red" },
-          ],
-        },
-        requiredFields: {
-          type: "multiSelect",
-          label: "Required to enter",
-          description: "What a job must have to enter this stage.",
-          options: REQUIRABLE,
-        },
-      },
-      indexes: [["pipeline", "position"]],
-      seed: {
-        trEnquiry: stage("trades", "Enquiry", 1, "open"),
-        trSiteVisit: stage("trades", "Site visit", 2, "open"),
-        trQuoting: stage("trades", "Quoting", 3, "open"),
-        trQuoteSent: stage("trades", "Quote sent", 4, "open"),
-        trAccepted: stage("trades", "Accepted", 5, "open", ["acceptedAt"]),
-        trScheduled: stage("trades", "Scheduled", 6, "open"),
-        trInProgress: stage("trades", "In progress", 7, "open"),
-        trComplete: stage("trades", "Complete", 8, "open"),
-        trSignedOff: stage("trades", "Signed off", 9, "open", ["signedOffAt"]),
-        trInvoiced: stage("trades", "Invoiced", 10, "open", ["invoicedAt"]),
-        trPaid: stage("trades", "Paid", 11, "won"),
-        trLost: stage("trades", "Lost", 12, "lost"),
-        trCancelled: stage("trades", "Cancelled", 13, "lost"),
-        prPlanning: stage("projects", "Planning", 1, "open"),
-        prInProgress: stage("projects", "In progress", 2, "open"),
-        prReview: stage("projects", "Review", 3, "open"),
-        prDone: stage("projects", "Done", 4, "won"),
-        prCancelled: stage("projects", "Cancelled", 5, "lost"),
-      },
-    },
-    job: {
+    ...setup.objects,
+    job: adopt(staged, {
       label: "Job",
       plural: "Jobs",
       icon: "hard-hat",
       titleField: "title",
-      owner: "owner",
       description:
         "A piece of work for a customer, or an internal project, moving through the stages of " +
         "its pipeline. Charged at a fixed price (the accepted estimate and approved variations) " +
@@ -255,30 +262,6 @@ export default defineExtension({
           to: "jobs.site",
           description: "Where the work is. Empty for a plain project.",
         },
-        pipeline: {
-          type: "relation",
-          label: "Pipeline",
-          to: "jobs.pipeline",
-          description: "Defaults to the Default pipeline setting (Trades).",
-        },
-        stage: {
-          type: "relation",
-          label: "Stage",
-          to: "jobs.stage",
-          track: "timeline",
-          description: "Defaults to the pipeline's first stage. What a stage requires applies.",
-        },
-        status: {
-          type: "select",
-          label: "Status",
-          readOnly: true,
-          description: "Open, won or lost: the type of the job's stage.",
-          options: [
-            { value: "open", label: "Open" },
-            { value: "won", label: "Won", color: "green" },
-            { value: "lost", label: "Lost", color: "red" },
-          ],
-        },
         billing: {
           type: "select",
           label: "Charged",
@@ -298,28 +281,7 @@ export default defineExtension({
           to: "jobs.rate",
           description: "The charge-out rate its labour is priced at unless changed.",
         },
-        owner: { type: "user", label: "Owner" },
         description: { type: "longText", label: "Description" },
-        lostReason: {
-          type: "select",
-          label: "Lost reason",
-          description: "Required to move a job to a lost stage.",
-          options: [
-            { value: "price", label: "Price" },
-            { value: "competitor", label: "Went with someone else" },
-            { value: "timing", label: "Timing" },
-            { value: "noResponse", label: "No response" },
-            { value: "cancelledByCustomer", label: "Cancelled by the customer" },
-            { value: "notForUs", label: "Not work we do" },
-            { value: "other", label: "Other" },
-          ],
-        },
-        closedAt: {
-          type: "datetime",
-          label: "Closed",
-          readOnly: true,
-          description: "Set when the job enters a won or lost stage; cleared when it reopens.",
-        },
         // The host's facts (ADR 0750): set by the act they record, never by a move or a form.
         acceptedAt: {
           type: "datetime",
@@ -365,32 +327,39 @@ export default defineExtension({
           description: "Set by enquire: the same enquiry sent again finds this job.",
         },
       },
-      stages: {
-        field: "stage",
-        stage: {
-          type: "type",
-          order: "position",
-          requiredFields: "requiredFields",
-          group: "pipeline",
-        },
-        group: "pipeline",
-        closedDate: "closedAt",
-        status: "status",
-        requiredByType: { lost: ["lostReason"] },
-        defaultGroupSetting: "defaultPipeline",
-      },
+      order: [
+        "title",
+        "customer",
+        "organisation",
+        "site",
+        "pipeline",
+        "stage",
+        "status",
+        "billing",
+        "defaultRate",
+        "owner",
+        "description",
+        "lostReason",
+        "closedAt",
+        "acceptedAt",
+        "acceptedBy",
+        "acceptedHow",
+        "acceptedByName",
+        "signedOffAt",
+        "invoicedAt",
+        "requestKey",
+      ],
       unique: [{ fields: ["requestKey"] }],
       timelineLinks: ["organisation"],
+      // Besides the archetype's (board columns, a pipeline's open jobs).
       indexes: [
-        ["stage"],
-        ["pipeline", "status"],
         ["status", "updatedAt"],
         ["customer"],
         ["site"],
         ["organisation"],
         ["owner", "status"],
       ],
-    },
+    }),
     site: {
       label: "Site",
       plural: "Sites",
@@ -882,33 +851,9 @@ export default defineExtension({
     },
   },
   views: {
-    jobsBoard: {
-      label: "Jobs board",
-      type: "board",
-      object: JOB,
-      groupBy: "stage",
-      cardFields: ["customer", "site", "owner", "billing"],
-      sort: { field: "updatedAt", direction: "desc" },
-    },
-    openJobs: {
-      label: "Open jobs",
-      object: JOB,
-      filter: { field: "status", op: "eq", value: "open" },
-      sort: { field: "updatedAt", direction: "desc" },
-      columns: ["title", "stage", "customer", "site", "owner", "billing"],
-    },
-    myJobs: {
-      label: "My jobs",
-      object: JOB,
-      filter: {
-        and: [
-          { field: "status", op: "eq", value: "open" },
-          { field: "owner", op: "eq", value: { $relative: "me" } },
-        ],
-      },
-      sort: { field: "updatedAt", direction: "desc" },
-      columns: ["title", "stage", "customer", "site", "billing"],
-    },
+    jobsBoard: setup.views.jobsBoard,
+    openJobs: setup.views.openJobs,
+    myJobs: setup.views.myJobs,
     schedule: {
       label: "Schedule",
       type: "calendar",
@@ -1031,14 +976,7 @@ export default defineExtension({
     },
   },
   settingsPlace: "jobs",
-  settings: {
-    defaultPipeline: {
-      type: "text",
-      label: "Default pipeline",
-      description: "The pipeline (by name or id) a new job goes in when none is chosen.",
-      default: "Trades",
-    },
-  },
+  settings: setup.settings,
   tools: {
     enquire,
     jobSummary,

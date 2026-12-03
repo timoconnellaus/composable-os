@@ -396,3 +396,10 @@ export function formatMinutes(minutes: number | null | undefined): string {
   const rest = whole % 60;
   return rest ? `${Math.floor(whole / 60)} h ${rest} min` : `${whole / 60} h`;
 }
+
+// --- Counts ------------------------------------------------------------------------------------------
+
+/** A count with its noun: `1 record`, `2 records`; `many` for a plural that is not `one` + s. */
+export function plural(count: number, one: string, many = `${one}s`): string {
+  return `${count} ${count === 1 ? one : many}`;
+}

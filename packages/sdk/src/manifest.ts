@@ -16,6 +16,7 @@ import {
   healthNotesManifestSchema,
 } from "./agreements.ts";
 import { allowanceManifestSchema, checkObjectAllowance } from "./allowance.ts";
+import { checkArchetypeMark } from "./archetypes/mark.ts";
 import { automationManifestSchema } from "./automation.ts";
 import { checkAutomation, laterObject } from "./automation-check.ts";
 import { checkObjectBehaviour } from "./behaviour.ts";
@@ -75,6 +76,7 @@ import {
   stockMovesManifestSchema,
 } from "./stock.ts";
 import { checkObjectTeam, teamManifestSchema } from "./team.ts";
+import { PACK_TIERS } from "./tier.ts";
 import { checkObjectUnique, uniqueManifestSchema } from "./unique.ts";
 import { checkObjectWorkedOn, workedOnManifestSchema } from "./worked-on.ts";
 
@@ -554,6 +556,14 @@ const objectManifestSchema = z.object({
     .record(z.string().max(40), z.record(z.string().max(40), z.unknown()))
     .refine((seed) => Object.keys(seed).length <= 200, "At most 200 seed records per object")
     .optional(),
+  /** The archetype the object took (stage 89, ADR 1140), set by `adopt`. */
+  archetype: z
+    .object({
+      name: z.string().max(40),
+      fields: z.record(z.string().max(40), z.string().max(40)).optional(),
+    })
+    .strict()
+    .optional(),
 });
 export type ObjectManifest = z.infer<typeof objectManifestSchema>;
 
@@ -893,6 +903,8 @@ export const manifestSchema = z.object({
   contractVersion: z.number().int(),
   label: z.string().max(100).optional(),
   description: z.string().max(2000).optional(),
+  /** General or domain (ADR 0980, stage 78 step 4); every shipped pack declares one. */
+  tier: z.enum(PACK_TIERS).optional(),
   requires: z
     .array(z.string().regex(/^[a-z][a-z0-9]*$/))
     .max(10)
@@ -1106,6 +1118,7 @@ export function toManifest(extension: Extension): ExtensionManifest {
     contractVersion: extension.contractVersion,
     ...(extension.label ? { label: extension.label } : {}),
     ...(extension.description ? { description: extension.description } : {}),
+    ...(extension.tier ? { tier: extension.tier } : {}),
     permissions: extension.permissions ?? {},
     objects: Object.fromEntries(
       Object.entries(extension.objects ?? {}).map(([name, object]) => [
@@ -2059,6 +2072,7 @@ export function validateManifest(
     const env = objectFormulaEnvironment(object);
     checkFields(`${path}.fields`, `${m.id}.${name}`, object.fields, env);
     checkObjectBehaviour(m, name, object, contract);
+    checkArchetypeMark(name, object, contract);
     checkObjectCapacity(m, name, object, contract);
     checkObjectSellable(m, name, object, contract);
     checkObjectStock(m, name, object, contract);

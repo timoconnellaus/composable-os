@@ -527,6 +527,26 @@ The contract's declarative `stages` key (ADR 0100): it makes an extension object
 records with stage rules, probability, status, a closed date, stage history and "Moved to" posts.
 Deals uses it; AI-written extensions can too.
 
+**Archetype**
+A shape an object takes from the SDK (ADR 1140, stage 89): a function returning fields, behaviours,
+record tabs, views, the object role and the screen binding, which a pack's object adopts and only
+adds to (`adopt`). The first are **staged** (a record moving through pipelines of stages), **held**
+(something a person holds for a period) and **scheduled** (a booked time staff work). Nothing is
+inherited at run time and there is no base table; the object carries a mark naming its archetype.
+Not a parent pack (ADR 0980). Wording: an object *takes* or *adopts* an archetype.
+_Avoid_: base class, template, inheritance
+
+**Party**
+A person or organisation on a record in a role the record's object declares (a job's tenant, a
+deal's decision maker): the core record `core_party` (ADR 1141). Being a party gives no access to
+the record.
+_Avoid_: participant (Deals' old object), contact (a person's details)
+
+**Domain brief**
+What one kind of business needs, written before it is built (`docs/domains/`): who uses it, its
+words, objects and roles, journeys, and each need met by a pack, the platform, the product or
+nothing yet (a gap).
+
 **Stage history**
 One row per stage a record has been in, with entered and left times (`rec_stage_history`). It powers
 time in stage and velocity. State-driven objects have the same in `rec_state_history`; both are
@@ -582,9 +602,11 @@ neutral words; anything named for a kind of business is a product's **setup** (A
 The set-up records and settings a business starts with, listed in its product
 (`products/<id>/setup.ts`, stage 91, ADR 1160): **setup entries** of three kinds
 (`record`, `settings`, `call`), each run once per client as an operation call by the host after
-its packs install, recorded by key in the client's ledger. An untouched copy follows the
-product's later changes; an edited one is left. An **upgrade entry** (`upgrade: true`) is a new
-entry that also reaches businesses already running. Not a **starter** (stage 82: a rule,
+its packs install, recorded by key in the client's ledger (`core_product_setup`). An untouched
+copy follows the product's later changes; an edited one is left. A business is **new** on its
+product when nothing was installed before its first install, and **running** otherwise (a release
+added setup later, it was moved onto the product, it was imported). An **upgrade entry**
+(`upgrade: true`) is a new entry that also reaches running businesses. Not a **starter** (stage 82: a rule,
 automation or pipeline the product ships), and not a **seed record**.
 _Avoid_: template, preset (stage 79's menu)
 
@@ -1131,7 +1153,10 @@ attendance, programs, a shop, a roster, and, with no payments connected, members
 paid through a pretend payment provider the demo connects), loaded on a staging client or in local development from
 Settings → Your business → General, as the admin who pressed Load, through the host's own
 operations (`demo.step`, a part at a time), and removed by Clear (`demo.clear`), exactly what it
-made. The datasets are in `packages/demo-data`. Never on a live client.
+made. One dataset per **product**, keyed by its id, in `packages/demo-data`: a client is offered
+its product's only, and it runs on top of the product's setup, naming the set-up records setup
+made (`{ $setup: key }`) rather than making its own (stage 91). A product with none fails the
+product check unless it is on `DEMO_PENDING` (the CRM). Never on a live client.
 _Avoid_: sample data (the setup wizard's six CRM records), seed data (the database seed for tests)
 
 **Carried clock**
@@ -1404,8 +1429,32 @@ kind would install unchanged (Bookings, Memberships, Rostering, Forms, Shop and 
 **domain pack** serves one kind of business (Programs, a gym's exercise bank and training). A domain
 pack may require a general pack; a general pack never requires a domain pack. A gym is general
 packs, plus Programs, plus the gym's words. There is no parent pack: behaviours and base records
-are the layer packs share.
+are the layer packs share. Each manifest declares its tier (`tier: "general" | "domain"`, stage 78
+step 4, ADR 1130): `pnpm lint` refuses a shipped pack without one, and `cos ext check` and the
+install refuse a general pack that requires a domain pack or names a domain pack's object outside a
+part that needs it. The release's `roles.json` carries each pack's tier. Courses, on Programs, is the
+one dated exception until stage 78 step 6.
 _Avoid_: vertical pack, core pack (core is the host), parent pack
+
+**Declared part** (stage 78 step 5, ADR 1130, decided, not built)
+A named group in a pack's manifest (`parts`) of fields, permissions, tools, views, screens,
+dashboards or automations that exist only sometimes: when every pack it **needs** is installed
+(Courses' training-session lesson beside Programs), or, if **switchable**, when the product turns
+it on (`Product.features`, stage 91). Off, it is hidden and its data kept. Never a whole object.
+Widens an automation's `onlyWith` (ADR 0812).
+_Avoid_: optional pack, plugin, feature flag (for a part a pack declares)
+
+**Staff member** (Bookings' object, stage 78 step 3, decided, not built)
+The neutral identifier the coach takes before the first client: `bookings.staffmember` (today
+`bookings.coach`), with the role key `staffmember` (today `coach`). The gym's words still say
+"Coach". Not a **Practitioner** (an outside caller kind, stage 43).
+
+**Stock pack** and **stock place** (stage 78 steps 14 to 16, ADR 1130, decided, not built)
+A general pack, out of Shop, for stock that is kept and used, not only sold: **stock places**
+(the warehouse, each van, a second site; a place names who holds it), parts, transfers, counts,
+receipts, purchase orders and suppliers. It counts any object that declares `stock` per place:
+its own parts, and Shop's variants when both are installed. Neither requires the other.
+_Avoid_: stockroom (Shop's single place today, and the role), inventory (for the pack)
 
 **Block**
 A screen, or part of one, for a pack or the base layer, in a web skin or a native skin: a folder
@@ -2149,7 +2198,8 @@ _Avoid_: absence, missed class
 **Coach** (the fixed role)
 One pack role, `coach`, that Bookings, Programs and Rostering each give a part of (ADR 0990: a pack
 role is named by its key; stored as `bookings.coach`, `programs.coach` or `rostering.coach`, any
-names it). An account holds one pack role (ADR 0436); a coach gets the part of each installed pack,
+names it; to be renamed `staffmember`, the gym's label staying Coach, by stage 78 step 3, ADR
+1130). An account holds one pack role (ADR 0436); a coach gets the part of each installed pack,
 each held to its own limits (stage 79 step 12, the owner's decisions of 2026-11-30). Bookings'
 part: the whole timetable and every class's list, ticking names on today's classes only, booking
 someone in, and anyone by name with the **basics**; no cancelling, moving or money. Programs' part

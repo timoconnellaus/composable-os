@@ -4,6 +4,7 @@
 // only screens and lists that exist; a tab the mockups drew with nothing behind it yet (Overdue in
 // Payments, Mine and Unassigned in Inbox, Reports' own pages) is stage 80's.
 import { defineProduct } from "../src/product.ts";
+import { setup } from "./setup.ts";
 
 /** An owner's places, in order: the admin's menu. */
 const OWNER = [
@@ -240,4 +241,6 @@ export const gym = defineProduct({
       ],
     },
   },
+  // The set-up records every gym starts with (stage 91): its demo files under them.
+  setup,
 });

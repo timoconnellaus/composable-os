@@ -31,7 +31,8 @@ roster as everyone's shifts.
   the host sets: **accepted** (when, and whether by a quote or by the office on the customer's
   word), **signed off** and **invoiced**.
 - **Pipeline** and **job stage** (`jobs.pipeline`, `jobs.stage`): a kind of job and its steps,
-  edited under Settings. Seeded: **Trades** (Enquiry, Site visit, Quoting, Quote sent, Accepted,
+  edited under Settings. The pipeline, the stage, and the job's pipeline, stage, status, closed
+  date, lost reason and owner are the staged archetype's, the shape Deals takes too. Seeded: **Trades** (Enquiry, Site visit, Quoting, Quote sent, Accepted,
   Scheduled, In progress, Complete, Signed off, Invoiced, Paid, Lost, Cancelled) and **Projects**
   (Planning, In progress, Review, Done, Cancelled).
 - **Site** (`jobs.site`): where the work is: an address, its customer and any hazards the crew

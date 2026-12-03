@@ -4,9 +4,14 @@
 // Cloudflare, then deleted. Run by hand only, from GitHub Actions.
 //
 //   node scripts/fleet-staging-check.mjs prepare  --run <id>            no secret: the throwaway
-//        product's files, and two releases built for it (0.1.0, then 0.1.1 with one more migration)
+//        product's files, and two releases built for it (0.1.0, then 0.1.1 with one more migration;
+//        0.1.1 names its checks image when CHECKS_IMAGE_PUSHED is true, 0.1.0 never does)
 //   node scripts/fleet-staging-check.mjs check    --run <id> [--location oc] [--zone z]
 //        [--client-zone z2] [--sending-domain d]                        steps 0 to 8, each timed
+//   node scripts/fleet-staging-check.mjs push-checks-image --run <id>   the throwaway product's
+//        checks image (cosstg-<run id>-checks:0.1.1) pushed to the account's registry, where its
+//        fleet's cos-checks pulls it after the upgrade (stage 87 step 4): the install runs without
+//        the sandbox, as a fleet does before its image is pushed, and the upgrade adds it
 //   node scripts/fleet-staging-check.mjs teardown --run <id>            step 9: delete it all
 //   node scripts/fleet-staging-check.mjs remove   --target <run id | cosstg-<run id>>
 //        [--zone z] [--client-zone z2]
@@ -31,7 +36,7 @@
 // `teardown` and `remove` only. Nothing here prints them, the account's workers.dev subdomain, a
 // key or a password: each is masked in the log (`::add-mask::`) and cut out of every line written.
 // The keys file and the exports are in RUNNER_TEMP, outside the checkout, and deleted at the end.
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
 import {
   appendFileSync,
@@ -269,9 +274,9 @@ export function verdict(results) {
 /**
  * Everything in the account named with `prefix`: Workers (their secrets and workers.dev routes go
  * with them), their Durable Object namespaces, Custom Domains (by hostname label or Worker), D1
- * databases, R2 buckets, KV namespaces, queues, Vectorize indexes, Workflows and AI Gateways. Each
- * kind that cannot be listed is named in `unlisted` (the token may lack its permission, or the API
- * may refuse): nothing of that kind is known to be gone.
+ * databases, R2 buckets, KV namespaces, queues, Vectorize indexes, Workflows, container
+ * applications and AI Gateways. Each kind that cannot be listed is named in `unlisted` (the token
+ * may lack its permission, or the API may refuse): nothing of that kind is known to be gone.
  */
 export async function inventory(api, accountId, prefix, zones = []) {
   const items = [];
@@ -329,6 +334,12 @@ export async function inventory(api, accountId, prefix, zones = []) {
       (i) => (owned(i.name, prefix) ? { name: i.name, id: i.name } : null),
     ],
     [
+      // cos-checks' container application (stage 87 step 4), tied to its Worker's namespace.
+      "container_application",
+      () => api.listContainerApplications(accountId),
+      (a) => (owned(a.name, prefix) ? { name: a.name, id: a.id } : null),
+    ],
+    [
       "gateway",
       () => api.listAiGateways(accountId),
       (g) => (owned(g.id, prefix) ? { name: g.id, id: g.id } : null),
@@ -381,6 +392,43 @@ export async function inventory(api, accountId, prefix, zones = []) {
   return { items, unlisted, unlistedKinds };
 }
 
+/** The throwaway product's checks image: what its release names cos-checks. */
+export function checksImageOf(prefix) {
+  return `${prefix}-checks`;
+}
+
+/**
+ * Deletes the run's checks image from the account's registry (`wrangler containers images
+ * delete`), the upgrade's version, the one pushed. The registry is not in the inventory (its listing needs the registry's
+ * own credentials), so an image left behind is said in the log and does not fail the teardown: it
+ * holds no data and runs nothing.
+ */
+function deleteChecksImages(prefix, log) {
+  for (const version of [VERSIONS.to]) {
+    const image = `${checksImageOf(prefix)}:${version}`;
+    const gone = spawnSync(
+      "pnpm",
+      [
+        "--filter",
+        "@composable-os/checks",
+        "exec",
+        "wrangler",
+        "containers",
+        "images",
+        "delete",
+        image,
+        "--skip-confirmation",
+      ],
+      { cwd: ROOT, stdio: "ignore" },
+    );
+    log(
+      gone.status === 0
+        ? `Deleted the image ${image}.`
+        : `The image ${image} was not deleted (it may never have been pushed).`,
+    );
+  }
+}
+
 /** Whether a hostname (or a DNS record's `name#type`) has a label exactly the prefix. */
 function labelled(name, prefix) {
   return String(name).split("#")[0].split(".").includes(prefix);
@@ -399,6 +447,8 @@ const ORDER = [
   // record with it (review of #543, F5).
   "domain",
   "dns",
+  // Before its Worker: it runs that Worker's Durable Object class.
+  "container_application",
   "worker",
   "durable_object",
   "queue",
@@ -442,6 +492,9 @@ async function deleteItem(api, accountId, item) {
     case "domain":
       // The same: the client's call counts a 404 as gone, and the teardown says so itself.
       return api.request("DELETE", `/accounts/${accountId}/workers/domains/${item.id}`);
+    case "container_application":
+      // Not the client's 404-tolerant call, as for a domain: the teardown says "gone" itself.
+      return api.request("DELETE", `/accounts/${accountId}/containers/applications/${item.id}`);
     case "worker":
       return api.deleteScript(accountId, item.name);
     case "queue":
@@ -2499,6 +2552,8 @@ async function prepare(opts) {
         join(dir, "product.ts"),
         "--out",
         out,
+        // Only the upgrade's release names the checks image, and only once it was pushed.
+        ...(i > 0 && process.env.CHECKS_IMAGE_PUSHED === "true" ? ["--images-pushed"] : []),
       ]);
     } finally {
       if (i > 0) {
@@ -2649,6 +2704,20 @@ async function main(argv) {
   const opts = args(rest);
   const log = (line) => console.log(line);
   if (command === "prepare") return prepare(opts);
+  if (command === "push-checks-image") {
+    const prefix = prefixOf(opts.run);
+    return spawnSync(
+      process.execPath,
+      [
+        "scripts/release/push-checks-image.ts",
+        "--name",
+        checksImageOf(prefix),
+        "--version",
+        VERSIONS.to,
+      ],
+      { cwd: ROOT, stdio: "inherit" },
+    ).status;
+  }
   if (command === "check") {
     const options = checkOptions(opts);
     const { api, accountId, secrets: known } = await account();
@@ -2687,6 +2756,7 @@ async function main(argv) {
       writeSummary: summary,
       log,
     });
+    deleteChecksImages(prefix, log);
     // The keys file, the exports (with their secrets.json) and the releases: deleted.
     rmSync(dir, { recursive: true, force: true });
     log(`Deleted the run's local folder (keys file, exports, releases).`);
@@ -2695,6 +2765,7 @@ async function main(argv) {
   if (command === "remove") {
     const prefix = targetPrefix(opts.target);
     const { api, accountId, secrets } = await account();
+    deleteChecksImages(prefix, log);
     return teardownCommand(prefix, {
       api,
       accountId,

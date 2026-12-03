@@ -1,5 +1,5 @@
 // The checks sandbox's server (stage 87 step 4, ADR 1092): the process the checks container runs
-// (bundled to dist/server.mjs by scripts/build.mjs), and what `pnpm --filter @composable-os/checks
+// (bundled to bundle/server.mjs by scripts/build.mjs), and what `pnpm --filter @composable-os/checks
 // dev` starts on a developer's machine. One route:
 //
 //   POST /run   { extensions: [{ id, files }] }  ->  { tests, screens, ms }

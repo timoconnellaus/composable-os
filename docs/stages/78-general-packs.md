@@ -3,7 +3,7 @@
 Read first: [`AGENTS.md`](../../AGENTS.md), [`docs/architecture.md`](../architecture.md) (Packs,
 blocks and client apps; the Bookings, Memberships, Programs and Courses paragraphs),
 [`CONTEXT.md`](../../CONTEXT.md) (Pack, General pack and domain pack, Class type, Behaviour), ADRs
-[0980](../adr/0980-general-and-domain-packs.md), [0478](../adr/0478-the-courses-pack.md),
+[0980](../adr/0980-general-and-domain-packs.md), [1130](../adr/1130-neutral-identifiers-declared-parts-and-the-stock-pack.md), [0478](../adr/0478-the-courses-pack.md),
 [0812](../adr/0812-an-automation-that-runs-only-with-another-pack.md),
 [0504](../adr/0504-the-bookings-pack.md), [0505](../adr/0505-window-numbers-through-two-relations-and-settings.md),
 [0511](../adr/0511-the-memberships-pack-and-passes.md) and
@@ -12,16 +12,19 @@ blocks and client apps; the Bookings, Memberships, Programs and Courses paragrap
 `packages/core/src/extensions/install.ts` (`requires` at install),
 `packages/create-composable-os/src/client-repo.ts` (`requiredPacks`).
 
-Status: **steps 1 and 2 spec agreed (the owner's decisions of 2026-11-27); steps 3 to 12
-proposed**, each to be settled before it is built.
+Status: **steps 1 and 2 spec agreed (the owner's decisions of 2026-11-27); steps 3 to 17 settled
+and spec agreed (owner, 2026-12-03)** (ADR
+[1130](../adr/1130-neutral-identifiers-declared-parts-and-the-stock-pack.md)).
 
 ## Goal
 
 The general packs (Bookings, Memberships, Courses, Rostering, Daily checks, Equipment, Forms,
 Content, Shop, Offers, Deals, Leads, Ticketing, Knowledge) install in a business that is not a gym,
 without the gym's own pack, Programs (the exercise bank and training), and without gym words. A
-gym is general packs, plus Programs, plus gym wording. This is the first step towards a second
-kind of business reusing the same packs.
+gym is general packs, plus Programs, plus gym wording. The second kind of business is trades (the
+agreed brief, stage 89): it installs Jobs, Rostering, Equipment and stock in a warehouse and in each
+van, with no gym residue in identifiers, tool names or what the assistant reads, and no Shop. All of
+it lands before the gym holds data in these packs (ADR 0980 decision 6).
 
 ## What exists today (from the code, before step 2)
 
@@ -61,27 +64,109 @@ kind of business reusing the same packs.
 | 3 | **The class type moves before any client holds data in these packs.** None does, so it is a plain move with no data migration. The ADR says so, and what a host holding data would need |
 | 4 | **Identifiers such as `bookings.coach` are not renamed in step 2.** Renaming is step 3, with its open question |
 
+## Decided by the owner (2026-12-03)
+
+Interview of 2026-12-03, recorded in ADR 1130. It used the agreed trades brief (stage 89,
+`docs/domains/trades.md`) as the second domain. The insurance and law drafts are not agreed and
+justify no split on their own.
+
+| # | Decision |
+| --- | --- |
+| 5 | **No Bookings split now.** Bookings keeps classes and appointments. Trades needs neither half (its visits are Jobs'). A later split pays for the object-move migration, or the business installs Bookings with the timetable unused |
+| 6 | **Rename the gym words now**, before the first client: the coach and everything that names it. `class`, `classtype` and `booking` stay (neutral words) |
+| 7 | **The coach's neutral identifier is `staffmember`** (`practitioner` already names stage 43's outside caller kind) |
+| 8 | **Memberships keeps `requires: ["bookings"]`** until a business without a timetable asks; dropping it later moves no data |
+| 9 | **Jobs stays one general pack.** Whether a law matter or an insurance claim is a Jobs job waits for stage 89 (archetypes) |
+| 10 | **Stock leaves Shop as a new general `stock` pack**: stock places (the warehouse, each van), parts, transfers, counts, receipts, purchase orders and suppliers. Anything with the `stock` behaviour is counted per place; neither Shop nor Stock requires the other |
+
 ## The design in one page
 
 - **The tier test:** would a business of a different kind install this pack unchanged? Words do
-  not decide it (they become configuration); objects and rules do. Programs is the one domain pack
-  today. Every other pack on `main` is general.
+  not decide it (they are the product's, ADR 1002); objects and rules do. Programs is the one
+  domain pack. Every other pack is general, Jobs and Stock included. The tier is declared in the
+  manifest and checked (step 4).
 - **The rule:** domain → general is allowed; general → domain never; general → general only where
   it is the pack's purpose (Memberships pays for Bookings' bookings; Leads converts into Deals).
 - **No parent pack:** the host's behaviours and the base records are the shared layer (ADR 0980,
   decision 3).
-- **The class type is Bookings' own object** (`bookings.classtype`), with what Bookings used to add
-  to Programs' as its own fields. Programs and Memberships relate to it.
-- **Optional parts and wording are platform work** (steps 5, 9 and 10), additive, after the first
-  client if need be.
+- **Identifiers are neutral before the first client.** The coach is `bookings.staffmember` and the
+  shared role key is `staffmember`; the gym's glossary says "Coach" (step 3, step 10).
+- **Optional parts are declared parts** (step 5): a manifest's `parts` holds named groups, each on
+  when the packs it `needs` are installed, or when the product switches it on (`switchable`,
+  listed in stage 91's `Product.features`).
+- **A capability, not another pack's object, where two packs would otherwise require each other**,
+  as the host already does (staffing's `kind`, `calendarEntry`, agreement points,
+  `allowance.paidBy`): Offers reads the installed `sellable` objects (step 8); Rostering names no
+  other pack's role (step 17); Stock counts any `stock` object (step 14).
+- **Splits only where an agreed second domain needs half a pack.** Stock out of Shop is the one
+  today (trades). Bookings and Jobs stay whole.
+
+### Declared parts (step 5)
+
+```ts
+parts: {
+  sessionLesson: {
+    label: "Training sessions as lessons",
+    description: "A lesson that is a training session, assigned to the student.",
+    needs: ["programs"],           // on whenever Programs is installed and enabled
+    fields: { /* on own or another pack's objects */ },
+    permissions: { read: ["programs.program"], operations: ["x.programs.assign"] },
+    tools: { /* … */ },
+  },
+  waitlist: {
+    label: "Waiting lists",
+    description: "…",
+    switchable: true,              // off unless the product lists it in features.bookings
+  },
+}
+```
+
+- **Contents:** fields (own objects or another pack's), relation fields and document refs,
+  permissions (reads, writes, operations), grantable permissions and parts of roles, tools, views,
+  record tabs, screens and portal sections (and pattern bindings once stage 86 builds them),
+  dashboards, automations and document variants. **Not whole objects:** an object a business may
+  not want is a reason for a separate pack.
+- **`needs`**: other pack ids. On whenever all are installed and enabled, with no choice by anyone.
+  An automation's `onlyWith` (ADR 0812) stays as shorthand for the same thing.
+- **`switchable: true`**: off unless the product lists the part's name in
+  `Product.features[packId]` (stage 91). With `needs` too, on only when both hold. The product check
+  refuses a name that is not a switchable part of that pack.
+- **Names:** `^[a-z][a-zA-Z0-9]*$`, unique in the pack, stable once released (a retired part's
+  name is never reused; the product check's release history covers parts).
+- **On and off:** installing a needed pack, or switching a part on, re-checks and reconciles every
+  extension with a part waiting for it. Off (a needed pack disabled, or the product drops the
+  part): its tools, views, screens and permissions are gone, its fields are neither read nor
+  written, and its data is kept.
+- Outside a part, naming an object of a pack the manifest does not `require` is refused, as today.
+
+### The Stock pack (steps 14 to 16)
+
+- **Objects:** `stock.place` (a name, a kind such as warehouse, vehicle or site, an optional
+  location, and the staff accounts who hold it), `stock.part` (stocked, never sold: a code, a unit,
+  a cost, a reorder point, a supplier), `stock.transfer`, `stock.count` with its lines and
+  differences, `stock.receipt`, `stock.order` (a purchase order) and its lines. Suppliers are
+  Organisations, as Shop's are today.
+- **Rules are the host's:** stock per place (`stock` and `stockMoves` with a place on every
+  movement, stage 37 step 14, built first), so the database refuses taking past what that place
+  holds; a transfer is two movements in one batch; a count records its differences as movements.
+- **Any object that declares `stock`** is counted per place: Stock's part, and Shop's variant
+  when both packs are installed (a Shop part that `needs: ["stock"]`). Shop alone keeps one place,
+  as built.
+- **Jobs with Stock:** a material line takes a part off the van of the crew member on the visit (a
+  Jobs part that `needs: ["stock"]`).
+- **From Shop:** the `stockroom` role, suppliers' fields, and stage 37 step 6's purchase orders,
+  receipts, quick stock-in, counts and write-offs are built in Stock.
 
 ## Out of scope
 
 - A second solution page on the site, until a business of another kind is real (step 11).
 - Data-only export and import (issue #532): noted, not on this path.
-- The Jobs pack (PR #505). By the rule it is **general** (it requires nothing, and its `lead`
-  relation is already left out so Leads stays optional) unless the owner decides trades is a
-  domain; it is not changed here.
+- Splitting Bookings or Jobs (the owner's decisions 5 and 9, 2026-12-03). Jobs is **general**
+  and stays one pack; only step 16 adds a part to it.
+- Insurance and law packs: their briefs are unagreed drafts (stage 89).
+- Stock in several places as host rules: stage 37 step 14's (platform), which step 14 here needs.
+- How a product lists its switchable parts: stage 91 (`Product.features`), against step 5's
+  `parts`.
 
 ## Acceptance criteria
 
@@ -122,64 +207,85 @@ Per step; a step is done when its criteria hold.
    and let `pnpm dev` or the e2e run make it again. No deployed host
    held the object.
 
-**Step 3 (identifiers).** Decided by the owner first (question 2). If renamed: every renamed
-object, field, role, permission and tool, and every client app, block, import and test that names
-it, in one change before the first client; if not, `CONTEXT.md` records `class`, `coach` and the
-rest as Bookings' generic identifiers.
+**Step 3 (the coach's identifiers).**
+1. `bookings.coach` is `bookings.staffmember`. The field `coach` on a series, a class and an
+   appointment is `staffMember`. Tool inputs `coachId` are `staffMemberId` and `coachFilter` is
+   `staffMemberFilter`. The tool `coachDay` is `staffMemberDay`, the error `no_coach_free` is
+   `no_staff_member_free`, the permission `bookings:coach` is `bookings:staffmember`, and helpers
+   such as `firstFreeCoach` follow.
+2. The pack role key `coach` is `staffmember` in Bookings, Programs and Rostering: still one role
+   (ADR 0990), stored as `<pack>.staffmember`. Shop's view `atTheGym` is `inPerson`.
+3. Everything that named them names the new ones: tools, automations, routine mail, dashboard SQL,
+   `staffed`, `occupies` and `unique` declarations, the client hooks and blocks, `apps/app`, the
+   e2e specs, previews and pictures, the runner and core tests, `packages/demo-data`,
+   `products/gym` (lists and tabs), `roles.json`, the staff contract, generated docs, pack
+   overviews, `CONTEXT.md` (the **Coach** entry becomes the role's gym label) and
+   `docs/architecture.md`.
+4. Labels shown to people are unchanged ("Coach"); step 10 moves them to glossary terms. Programs'
+   own `coach` field on an assignment stays (a domain pack's word).
+5. No core migration. Local and e2e databases made before the step are reset, and the staging demo
+   gym is seeded again. `git grep -P 'bookings\.coach\b|bookings:coach|coachDay'` finds only ADRs
+   and specs that record the history.
+6. `pnpm cos ext check` and `pnpm cos ext test` pass for Bookings, Programs, Rostering, Memberships
+   and Shop.
 
 **Step 4 (the tier, declared and checked).**
 1. A manifest declares `tier: "general" | "domain"` (contract version unchanged or bumped, as the
    contract's rules say); a shipped pack without one is refused by the lint.
 2. `cos ext check` and the install check refuse a general pack whose `requires` names a domain
-   pack, or which names a domain pack's object outside an optional part, with a message naming
+   pack, or which names a domain pack's object outside a part that needs it, with a message naming
    both.
-3. `roles.json` carries each pack's tier.
-4. Courses is the one known breach until step 6: the check either lands after step 6 or carries
-   an explicit, dated exception for it.
+3. `roles.json` carries each pack's tier. Programs is `domain`; every other shipped pack is
+   `general`.
+4. Courses is the one known breach until step 6: it carries an explicit, dated exception, removed
+   by step 6.
 
-**Step 5 (optional parts).**
-1. `onlyWith` (or its successor) covers fields on another pack's object, relations and document
-   refs, `permissions`, operations granted, tools, views and record tabs, document variants and
-   dashboards.
-2. Installing the other pack re-checks and reconciles the extensions waiting for it (ADR 0812
-   says it does not today); disabling it hides those parts and keeps their data.
-3. A test installs a pack with an optional part before and after the other pack, and with it
-   disabled.
+**Step 5 (declared parts).**
+1. The manifest's `parts` (the design above) is in the SDK's schema and `validateManifest`, with
+   the name rule, `needs`, `switchable` and every kind of content listed there. An automation's
+   `onlyWith` is read as a one-item part with the same meaning.
+2. A part's contents may name objects of the packs it `needs`; outside a part, naming an object of
+   a pack not `require`d is refused, as today.
+3. Installing a needed pack re-checks and reconciles every extension with a part waiting for it
+   (amending ADR 0812). Disabling it, or the product dropping a switchable part, hides the part's
+   tools, views, screens, record tabs, permissions and fields and keeps their data; turning it back
+   on shows them with the data.
+4. `roles.json` lists each pack's parts with `needs` and `switchable`, for stage 91's product check.
+5. A test installs a pack with a part before and after the needed pack, with it disabled, and
+   with a switchable part on and off.
 
-**Step 6 (Courses).** The session lesson is an optional part with Programs; Courses drops
+**Step 6 (Courses).** The session lesson is a part that `needs: ["programs"]`; Courses drops
 `requires: ["programs"]`. The rich text renderer is a base block, so Courses and Knowledge drop
-Content. A product listing Courses gets neither Programs nor Bookings.
+Content. A product listing Courses gets neither Programs nor Bookings. Step 4's exception is gone.
 
 **Step 7 (Programs, optionally).** If a coach-only business appears, Programs' link to Bookings'
-class type becomes an optional part and `requires` goes.
+class type becomes a part that needs Bookings, and `requires` goes.
 
-**Step 8 (Offers).** What a discount may cover is read from the sellable objects installed, not a
-hard-coded list with gym labels.
+**Step 8 (Offers).** What a discount may cover is read from the installed objects that declare
+`sellable`, with their labels, not from a hard-coded list (`SOLD_OBJECTS`) with gym labels. A test
+installs Offers beside Shop alone and beside Bookings alone and sees only that pack's objects.
 
-**Step 9 (wording).** Per-client label overrides (object label and plural, field labels, role
-labels, option labels, navigation) stored in the client's database through an operation, applied by
-the host's screens, record views, routine mail and Today, read by blocks and client apps; a preset
-("gym") chosen at `cos client add` or install that reproduces today's words exactly. Who may change
-them follows question 3. **The preset is [stage 79](79-places-and-presets.md)'s** (ADR 1000,
-agreed 2026-11-30): its steps 3 and 4 build `packages/presets` and the client setting `COS_PRESET`
-that picks one, and its step 13 stores a client's own words for places and tabs. This step shares
-that preset and setting and adds the other labels. The gym preset no longer reproduces the words of
-before exactly: ADR 1000 renames the menu (Members, Classes, Team).
+**Step 9.** Superseded: words are the product's (ADR 1002, stage 81); see the note below.
 
 **Note, 2026-12-01 (the owner):** per-client labels are superseded. The owner decided that menu
 wording belongs to the product, never a client ([stage 81](81-products.md),
 [ADR 1002](../adr/1002-products-built-once-added-to-or-bespoke.md)): every client of a product has
-its words, and a client that needs other words is a bespoke product. So this step as written (label
-overrides stored per client, and question 3 on who may change them) is superseded and is not
-built: wording is the product's. The gym preset it names becomes the gym product (stage 81), and
-step 10's words given back are the gym product's words.
+its words, and a client that needs other words is a bespoke product. So step 9 as first written
+(label overrides stored per client, and question 3 on who may change them) is not built.
 
-**Step 10 (neutral strings).** General packs' display strings and the host's operation
-descriptions lose gym words; the gym preset gives them back. What the assistant reads follows
-question 4.
+**Step 10 (neutral strings).**
+1. The general packs' object, field, role and option labels and their person-facing messages use
+   glossary terms (`{term:staffmember}`, stage 86 Part H) wherever a word depends on the kind of
+   business. The gym product's glossary gives back today's words exactly ("Coach", "member").
+2. Model-facing descriptions (tools, operations, objects) stay English beside the code and say
+   "staff member", "customer", "class" rather than "coach", "member" or "gym". The assistant gets
+   the product's glossary in its instructions (question 4's answer).
+3. A lint (stage 86's glossary lint, extended to manifests' model-facing descriptions of general
+   packs) refuses "coach", "gym" and "member" (as a person) in a general pack's descriptions.
 
 **Step 11 (site and skills).** `SITE.md` and the site's pieces, the docs overviews and the
-`start-client-app` skill describe tiers and presets; a second solution only when one is real.
+`write-extension` and `start-client-app` skills describe tiers, declared parts and the Stock pack;
+a second solution page only when a trades client is real.
 
 **Step 12 (data-only import, issue #532).** Noted only.
 
@@ -188,17 +294,68 @@ declares which relation ties a record to the run's (Bookings' booking: `class`),
 field must be the sending extension's own; Forms (`form`) and Ticketing (`event`, `tickettype`)
 are as broad today. A test per pack shows a record tied only by another relation is refused.
 
+**Step 14 (the Stock pack).**
+1. `packs/stock` (`tier: "general"`, no `requires`) with places, parts, transfers, counts and
+   receipts as in the design above, each rule a behaviour: a part's stock per place (stage 37 step
+   14), a transfer refused whole when the source place holds too few, a count's differences recorded
+   as movements.
+2. A place may name the staff accounts who hold it. A transfer and a count are of one place; a
+   receipt goes into one place.
+3. The `stockroom` role is Stock's (receives, transfers, counts; no prices to change, no people).
+4. Tools for receiving, transferring, counting and the stock of a place or of a part across
+   places; tests for each; a docs overview; staff screens chosen in a mockup the owner agrees
+   (ADR 1081) and built as stage 86's patterns allow.
+5. A product listing Stock alone installs Stock alone.
+
+**Step 15 (Shop's stock moves to Stock).**
+1. Shop's `stockroom` role, its suppliers' fields on a variant (supplier, reorder point and
+   quantity) and its `stock` view become Stock's, or a Shop part that needs Stock where they are
+   about a variant. Shop alone counts in one place, as built.
+2. With Stock installed, Shop's variant is counted at Stock's places (a Shop part that
+   `needs: ["stock"]`): a sale takes from the till's place, the online shop sums the places, and
+   purchase orders and receipts cover variants as well as parts.
+3. Stage 37 step 6 (purchase orders, receipts, quick stock-in, counts, write-offs, `draftReorder`,
+   `sendPo`) is built here, in Stock, for any stocked object. Stage 37 carries a dated note and
+   its step 6 is superseded.
+4. It lands before the gym holds Shop stock (stage 66 step 9).
+
+**Step 16 (Jobs takes parts off the van).** With Stock installed, a Jobs material line names a part
+and takes it off the place held by the crew member on the visit (a Jobs part that
+`needs: ["stock"]`, a `stockMoves` remove). Voiding the line puts it back. A line with no van
+(nobody holds a place) is refused with a message naming the crew member.
+
+**Step 17 (Rostering names no other pack's role).** Rostering declares only its `team` role.
+Bookings' and Programs' `staffmember` role each carry Rostering's team permissions as a part that
+`needs: ["rostering"]`. A coach is still rostered without a grant; a business with Rostering and
+no Bookings or Programs is offered no staff member role.
+
 ## Dependencies
 
 Step 2 needs step 1. Steps 3 and 4 need step 2. Step 5 needs step 1. Steps 6 and 7 need step 5.
-Step 10 needs step 9. Step 11 needs steps 2 and 9. **Steps 1, 2 and (if chosen) 3 must land before
-stage 66 step 9**, the first client's install: after that, a moved object or a renamed identifier
-needs a migration that does not exist.
+Step 8 needs step 1. Step 10 needs step 3 and stage 86 step 1 (its foundations: the formatter, message
+files and `Product.glossary`). Step 11 needs steps 3, 4 and 14. Step 14 needs steps 4 and 5 and
+stage 37 step 14 (stock per place, platform). Step 15 needs step 14. Step 16 needs steps 5 and 14.
+Step 17 needs steps 3 and 5.
+
+**Before the first client's install (stage 66 step 9):** steps 3 and 15. After it, a renamed
+identifier or stock moved out of Shop needs a migration that does not exist (ADR 0980 decision 6).
+
+**With the other approaches (2026-12-03):**
+- Stage 91 (the product as a composition spec) reads step 5's `parts`: `Product.features[packId]`
+  lists switchable parts, and its product check refuses any other name. Step 5 does not wait for
+  it; stage 91's features step waits for step 5.
+- Stage 86 (and the declared screen patterns amending it): a part may carry pattern bindings beside
+  screens once they exist; step 10 uses its glossary; step 14's screens use its patterns.
+- Stage 89 (archetypes and domain briefs): the trades brief justifies step 14; whether Jobs splits
+  for a matter or a claim is stage 89's to raise.
+- Stage 37: its step 14 is built before step 14 here; its step 6 is built here as step 15.
 
 ## Migrations and numbers
 
-Block CG: migrations 1530–1549, ADRs 0980–0989. ADR 0980 is written (steps 1 and 2). Step 2 used no
-migration.
+Block CG: migrations 1530–1549, ADRs 0980–0989 (steps 1 and 2; step 2 used no migration). Block
+CV: migrations 1810–1829, ADRs 1130–1139 (steps 3 to 17; ADR 1130 written). Step 5 may need a core
+migration (the parts on or off per installed extension); steps 3, 4, 6 to 8 and 14 to 17 expect
+none (pack tables come from the reconciler). Stock per place is stage 37 step 14's migration.
 
 ## Suggested build order
 
@@ -206,17 +363,21 @@ migration.
 | --- | --- | --- |
 | 1 | The ADR (tiers, the rule, no parent pack, class type in Bookings) and this spec | docs |
 | 2 | Move `programs.classtype` to `bookings.classtype`; Bookings requires nothing, Programs and Memberships require Bookings | pack, `cos` import |
-| 3 | Identifier renames, if the owner chooses them | pack |
+| 3 | The coach's identifiers: `staffmember` | pack, client, tests |
 | 4 | The tier in the manifest, checked by `cos ext check`, the install and the lint; in `roles.json` | platform |
-| 5 | Optional parts beyond automations, re-checked when the other pack is installed | platform |
-| 6 | Courses: the session lesson optional with Programs; the rich text renderer a base block | pack, blocks |
+| 5 | Declared parts (`parts`, `needs`, `switchable`), reconciled when the other pack arrives | platform |
+| 6 | Courses: the session lesson a part needing Programs; the rich text renderer a base block | pack, blocks |
 | 7 | Programs: Bookings optional, if a coach-only business appears | pack |
 | 8 | Offers: what a discount covers from the installed sellable objects | platform, pack |
-| 9 | Wording: per-client labels and presets | platform |
-| 10 | General packs' strings and host descriptions neutral; the gym preset gives the words back | pack, core |
+| 9 | Superseded: words are the product's | — |
+| 10 | General packs' strings neutral; the gym product's glossary gives the words back | pack, core |
 | 11 | The site, docs and skills | docs, site |
 | 12 | Data-only import (issue #532) | platform, noted |
 | 13 | Routine mail's tie declared by the kind, not read from read-only | platform |
+| 14 | The Stock pack: places, parts, transfers, counts, receipts | pack |
+| 15 | Shop's stock moves to Stock; stage 37 step 6 built in Stock | pack |
+| 16 | Jobs takes a part off the crew member's van, with Stock | pack |
+| 17 | Rostering names no other pack's role | pack |
 
 ## Decided by this spec, open to override
 
@@ -238,26 +399,35 @@ migration.
   `bookings.promotionMinutes` as a registry name on another pack's object; core still supports a
   field an extension adds to another's kind object (`payMinuteFields`), unused by shipped packs.
 
+- **Declared parts are one mechanism** (step 5): a part with `needs` and a product's switchable
+  part are the same declaration, read by one check; a `with: { <pack>: … }` block was rejected
+  (ADR 1130).
+- **Whole objects are never parts**: an object a business may not want is a reason for a separate
+  pack, as Stock is.
+- **A capability only where two packs would otherwise require each other** (Offers, Rostering's
+  role, Stock); elsewhere a part that needs the other pack.
+- **Memberships' tax code** (`GYM_DUES`, a gym membership's code) is the product's choice, not the
+  pack's: it moves to the product's set-up when stage 91 builds it. Step 3 does not change it.
+- **The coach's labels stay "Coach" until step 10**, so step 3 changes no screen's words.
+
 ## Questions for the owner
 
-1. **Memberships without Bookings.** A business that sells plans with no timetable (a club, a
-   subscription) would want Memberships alone. Today a membership only pays for bookings and its
-   `services` and `classTypes` relate to Bookings. Keep `requires: ["bookings"]` until a second
-   kind of business asks, or make the class and service limits optional parts (step 5)?
-2. **Rename identifiers before the first client, or only relabel?** `bookings.coach`,
-   `bookings.class`, roles `bookings.coach` and `programs.coach`, permissions `bookings:coach` and
-   `bookings:cancelClasses`, tools `classList`, `cancelClass`, `coachDay`. Renaming later needs
-   migrations and breaks client apps; relabelling leaves gym words in what developers and the
-   assistant see.
-3. **Who may change wording:** an admin only, or the assistant too with a person's approval?
-4. **Do the assistant's tool descriptions follow a client's words,** or stay generic with the
-   client's words given to the assistant in its instructions?
-5. **Jobs (PR #505): general, or a trades domain pack?** By the rule it is general (it requires
-   nothing); trade words would then be a preset (step 9).
+Answered on 2026-12-03 (ADR 1130):
+
+1. **Memberships without Bookings:** keep `requires: ["bookings"]` until a business without a
+   timetable asks (decision 8).
+2. **Rename identifiers or relabel:** rename the coach's gym words now, as `staffmember`
+   (decisions 6 and 7); `class` and the rest stay.
+3. **Who may change wording:** superseded; words are the product's (ADR 1002).
+4. **The assistant's descriptions:** stay neutral English beside the code; the product's glossary
+   goes in the assistant's instructions (stage 86 Part H; step 10).
+5. **Jobs:** general, one pack (decision 9).
+
+Open: none for this stage. Insurance and law splits wait for their briefs to be agreed.
 
 ## Status
 
-Steps 1 and 2 spec agreed (the owner's decisions of 2026-11-27); steps 3 to 12 proposed. Each
+Steps 1 and 2 spec agreed (the owner's decisions of 2026-11-27). Steps 3 to 17 spec agreed (owner, 2026-12-03; ADR 1130). Each
 build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 1** — built — PR #549 — The ADR and this spec: ADR 0980, dated notes on ADRs 0448,
@@ -267,11 +437,15 @@ build step changes its own line here (CONTRIBUTING.md, Working in parallel).
   requires nothing, Programs and Memberships require Bookings; no migration; routine mail's tie
   ignores read-only relations; the tier field (step 4) not added
 
-- **Step 3** — not built — needs: step 2, an owner decision — Identifier renames
+- **Step 3** — not built — needs: step 2 — The coach's identifiers: `bookings.staffmember`, the
+  `staffmember` role key, `staffMemberDay`; before the first client
 
-- **Step 4** — not built — needs: step 2 — The tier, declared and checked
+- **Step 4** — built — PR #677 — The tier, declared and checked: `tier` in the manifest (contract
+  version unchanged, an optional field), every pack declares one (Programs domain), the lint
+  refuses a pack without (`scripts/check-pack-tiers.mjs`), `tierIssues` in `cos ext check` and the
+  install check, `tiers` in `roles.json`, Courses' dated exception (`TIER_EXCEPTIONS`); no migration
 
-- **Step 5** — not built — needs: step 1 — Optional parts beyond automations
+- **Step 5** — not built — needs: step 1 — Declared parts (`parts`, `needs`, `switchable`)
 
 - **Step 6** — not built — needs: step 5 — Courses without Programs and Content
 
@@ -279,12 +453,22 @@ build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 8** — not built — needs: step 1 — Offers' covered objects from what is installed
 
-- **Step 9** — not built — needs: step 1, an owner decision, stage 79 step 4 — Per-client wording
+- **Step 9** — superseded — by stage 81 and ADR 1002: words are the product's (the owner,
+  2026-12-01) — Per-client wording
 
-- **Step 10** — not built — needs: step 9 — Neutral strings, the gym preset
+- **Step 10** — not built — needs: step 3, stage 86 step 1 — Neutral strings; the gym product's
+  glossary gives the words back
 
-- **Step 11** — not built — needs: step 2, step 9 — The site, docs and skills
+- **Step 11** — not built — needs: step 3, step 4, step 14 — The site, docs and skills
 
 - **Step 12** — not built — needs: an owner decision — Data-only import (issue #532)
 
 - **Step 13** — not built — needs: step 2 — Routine mail's tie declared by the kind
+
+- **Step 14** — not built — needs: step 4, step 5, stage 37 step 14 — The Stock pack
+
+- **Step 15** — not built — needs: step 14 — Shop's stock moves to Stock; before the first client
+
+- **Step 16** — not built — needs: step 5, step 14 — Jobs takes a part off the crew member's van
+
+- **Step 17** — not built — needs: step 3, step 5 — Rostering names no other pack's role

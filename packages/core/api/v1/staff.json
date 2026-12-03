@@ -23414,13 +23414,33 @@
           },
           "versions": {
             "type": "number"
+          },
+          "business": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "startedFrom": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "startedFrom"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
           "draft",
           "changes",
           "canPublish",
-          "versions"
+          "versions",
+          "business"
         ],
         "additionalProperties": false
       },
@@ -39079,7 +39099,7 @@
           "dataset": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9-]{0,39}$",
-            "description": "The dataset (`gym`)"
+            "description": "The dataset: the id of the product it is the demo of (`gym`)"
           }
         },
         "required": [
@@ -39172,7 +39192,7 @@
     },
     {
       "name": "demo.status",
-      "description": "The demo datasets this host can load (the demo gym) and how far each has got: none, loading (steps done of the total) or loaded, with how many records it made. Also whether this client may load one: never on a live client, and only with confirm on a client that already holds more than a handful of people, and whether a load's paid parts go through a pretend payment provider (connected by the demo when none is) or are skipped (a real one is connected). Read-only.",
+      "description": "The demo dataset this client can load (its product's demo, such as the demo gym; none for a product without one) and how far it has got: none, loading (steps done of the total) or loaded, with how many records it made, and any other product's demo still loaded here (to clear). Also whether this client may load one: never on a live client, and only with confirm on a client that already holds more than a handful of people, and whether a load's paid parts go through a pretend payment provider (connected by the demo when none is) or are skipped (a real one is connected). Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -39299,7 +39319,7 @@
     },
     {
       "name": "demo.step",
-      "description": "Load a demo dataset (the demo gym) a part at a time: runs its next steps through the host's own operations, as you, for up to about 15 seconds, and says how far it has got; call again until it says loaded. Every record it makes is kept so Clear removes exactly those. Refused on a live client, and on a client already holding more than a handful of people unless confirm. Human admins only.",
+      "description": "Load this client's product's demo dataset (the demo gym for a gym) a part at a time, on top of the product's setup: runs its next steps through the host's own operations, as you, for up to about 15 seconds, and says how far it has got; call again until it says loaded. Every record it makes is kept so Clear removes exactly those. Refused on a live client, and on a client already holding more than a handful of people unless confirm. Human admins only.",
       "risk": "bulk-write",
       "audiences": [
         "staff"
@@ -39311,7 +39331,7 @@
           "dataset": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9-]{0,39}$",
-            "description": "The dataset (`gym`)"
+            "description": "The dataset: the id of the product it is the demo of (`gym`)"
           },
           "confirm": {
             "default": false,
@@ -94103,7 +94123,7 @@
     },
     {
       "name": "schema.objects",
-      "description": "List every object in the field registry (core objects and extension objects) with their fields: name, label, type, filterability, sortability, whether computed, and type options (select choices, relation target, formula expression). Use it before record.* and list filters. Read-only.",
+      "description": "List every object in the field registry (core objects and extension objects) with their fields: name, label, type, filterability, sortability, whether computed, and type options (select choices, relation target, formula expression), and the archetype an object took (staged, held, scheduled) with which of its fields plays each of the archetype's parts. Use it before record.* and list filters. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -94617,6 +94637,35 @@
                       "type": "null"
                     }
                   ]
+                },
+                "archetype": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "fields": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "fields"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -94641,7 +94690,8 @@
                 "navigationOrder",
                 "titleDefaultFrom",
                 "layouts",
-                "byHand"
+                "byHand",
+                "archetype"
               ],
               "additionalProperties": false
             }

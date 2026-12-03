@@ -47,6 +47,12 @@ Read these before writing. They are the source of truth; this skill only gives t
    its own `packs` too, and must list it if its menu names it (step 8). Keep `composableOs.optional: true` in `package.json` unless the
    request says everyone gets it: an optional extension does nothing until an admin installs it,
    so say that when you report the work.
+   **Declare its tier** in `defineExtension`: `tier: "general"` when a business of a different
+   kind would install it unchanged (words do not decide it, its objects and rules do), else
+   `tier: "domain"` (Programs, a gym's training, is the one today; ADR 0980). Every pack in
+   `packs/` declares one: `pnpm lint` refuses a pack without (`scripts/check-pack-tiers.mjs`). A
+   general pack never requires a domain pack, nor names a domain pack's object outside a part that
+   needs it: `cos ext check` and the install refuse both, naming the two packs.
 4. **Declare the objects** in `index.ts` with `defineExtension`. For each: `label`, `plural`,
    `icon`, `titleField`, `description`, `fields`. Use the field type that says what the value is
    (`currency`, `date`, `user`, `select` with options), not `text` for everything. A `formula`
@@ -68,6 +74,39 @@ Read these before writing. They are the source of truth; this skill only gives t
    "<boolean key>" }`) on an object customers must not read, and `paths` for values a list,
    filter or dashboard needs as columns. See Programs: `packs/programs/layout.ts`. What people
    record (one row per set) stays records.
+
+   **Take an archetype when the object has a familiar shape** (ADR 1140, stage 89). An archetype
+   is an SDK function returning the parts of an object of one shape, already right: its fields,
+   behaviours, and what goes with them. Each is `archetypes.<name>` from `@composable-os/sdk`;
+   `packages/sdk/src/archetypes/list.ts` lists the ones built: staged (a record moving through
+   pipelines of stages an admin edits: a deal, a job). Stage 89 builds held (something a person
+   holds for a period: a membership, a pass, an enrolment) and scheduled (a booked time staff
+   work: a class, a visit) next.
+   - Take one when the object *is* that shape, so features written once against the shape (the
+     person page's "What they hold", a board by stage) work for it. Don't take one for a few of
+     its fields; write those by hand.
+   - Write `adopt(archetypes.held({ of: "<id>.<object>" }), { label, plural, titleField, fields:
+     { … } })` and add only what is the object's own: new fields, more states
+     (`states: { add: [{ value, label }], moves: [ … ] }`) and settings the archetype left out.
+     `adopt` refuses, by name, a field, state, move or behaviour setting the archetype already
+     has: the archetype's parts stay as they are. Words (a "Tenant", a "Member") are the
+     product's glossary, never a changed label.
+   - What goes with the object (a staged record's pipeline and stage, the views it offers, the
+     settings its behaviours read) comes from `adoptAlongside(part, own)`: spread its `objects`,
+     `views`, `recordTabs` and `settings` into the manifest. Give each set-up object its words
+     (`objects: { stage: { label: "Stage", plural: "Stages", description, place } }`) and any
+     seeds; take an offered view under your own key with your columns
+     (`views: { board: { key: "ordersBoard", label: "Board", cardFields: [ … ] } }`); leave out a
+     view you don't want. `packs/deals/index.ts` is the example.
+   - A new object uses the archetype's field names. An object that already holds data keeps its
+     own: map them in the archetype's options (`fields: { holder: "person" }`) and keep the field
+     order it had with `order: [ … ]`, so no data moves and nothing on screen changes.
+   - When the object needs to differ in a part the archetype gives, don't adopt it: write the
+     object by hand.
+   - Every shipped object's expanded manifest is in `products/test/__snapshots__/expanded-objects.json`.
+     Adding or changing an object changes it: run `pnpm --filter @composable-os/products exec
+     vitest run test/expanded-objects.test.ts -u` and commit the diff, which shows reviewers
+     exactly what the object (and, for an archetype change, every object that took it) became.
 5. **Relate records.** `{ type: "relation", to: "organisation" }` for a base record,
    `to: "<id>.<object>"` for your own, `to: "deals.deal"` for another extension's. To add fields
    to an object you do not own, use top-level `fields: { organisation: { ... } }` or
@@ -571,7 +610,8 @@ extension declares it; it never implements it. Each behaviour the platform has i
   above. See Memberships' `plan` (ADR 0510).
 - **An extension built on another** declares `requires: ["<id>"]` (Courses requires Programs and
   Content): the host refuses to install it until that one is installed and on, and `cos deploy`
-  installs a required pack the product does not list. Require a pack whose blocks yours need too
+  installs a required pack the product does not list. A general pack requires only general packs
+  (step 3's tier); Courses on Programs is the one dated exception, until stage 78 step 6. Require a pack whose blocks yours need too
   (Courses' player draws text lessons with Content's rich text, and its block.json `dependsOn`
   names that block).
 
