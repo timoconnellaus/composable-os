@@ -6,8 +6,23 @@ import { crm } from "../crm/product.ts";
 import { gym } from "../gym/product.ts";
 import type { Product } from "./product.ts";
 
-export { type Catalog, catalogOf, type PackFacts, packFacts } from "./catalog.ts";
-export { checkHistory, checkProduct, type ProductIssue, type ReleasedPacks } from "./check.ts";
+export {
+  type CarriedOperation,
+  type Catalog,
+  catalogOf,
+  type FieldFacts,
+  type PackFacts,
+  packFacts,
+  type SettingFacts,
+} from "./catalog.ts";
+export {
+  checkHistory,
+  checkProduct,
+  type ProductIssue,
+  type Released,
+  type ReleasedProduct,
+  type ReleasedSetupEntry,
+} from "./check.ts";
 export {
   CORE_PAGES,
   CORE_RECORD_SECTIONS,
@@ -31,6 +46,29 @@ export {
   placeForSuggestion,
   tabItems,
 } from "./product.ts";
+export {
+  asRef,
+  asSeedRef,
+  CORE_SETTINGS_NOT_SETUP,
+  CORE_SETUP_SETTINGS,
+  canonicalJson,
+  type OperationFacts,
+  SETUP_KIND_OPERATIONS,
+  SETUP_NEVER_AREAS,
+  SETUP_NEVER_OPERATIONS,
+  type SetupCall,
+  type SetupEntry,
+  type SetupKind,
+  type SetupRecord,
+  type SetupRef,
+  type SetupSeedRef,
+  type SetupSettings,
+  setupEntryHash,
+  setupKind,
+  setupReferences,
+  setupRefusal,
+} from "./setup.ts";
+export { checkSetup } from "./setup-check.ts";
 export { crm, gym };
 
 /** Every product the release ships, by id: what a client may name. */

@@ -423,7 +423,7 @@ the trades product exists; 8 last.
 Spec agreed (owner, 2026-12-03). Each build step changes its own line here (CONTRIBUTING.md, Working in
 parallel).
 
-- **Step 1** — not built — Setup in the product, checked
+- **Step 1** — in progress — branch `timoconnellaus/stage-91-setup` — Setup in the product, checked
 
 - **Step 2** — not built — needs: step 1 — Setup at install, the ledger and the upgrade rule
 

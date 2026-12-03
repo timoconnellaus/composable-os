@@ -13,7 +13,7 @@ import {
   type Product,
   placeForSuggestion,
   productById,
-  type ReleasedPacks,
+  type Released,
   releasedProducts,
 } from "../src/index.ts";
 import { carriedCatalog } from "./carried.ts";
@@ -299,7 +299,7 @@ describe("the product check (stage 81 step 2)", () => {
 describe("a release changing a product (stage 81 step 4)", () => {
   const released = JSON.parse(
     readFileSync(new URL("../released.json", import.meta.url), "utf8"),
-  ) as ReleasedPacks;
+  ) as Released;
   const history = (product: Product, record = released) =>
     checkHistory(product, record).map((i) => `${i.path}: ${i.message}`);
 
@@ -326,7 +326,10 @@ describe("a release changing a product (stage 81 step 4)", () => {
     expect(history(p)).toEqual([
       "packs.ticketing: pack ticketing is not in products/released.json under crm: add it there (the record is only ever added to)",
     ]);
-    expect(history(p, { ...released, crm: [...(released.crm ?? []), "ticketing"] })).toEqual([]);
+    const crmRecord = released.crm ?? { packs: [], setup: {} };
+    expect(
+      history(p, { ...released, crm: { ...crmRecord, packs: [...crmRecord.packs, "ticketing"] } }),
+    ).toEqual([]);
   });
 
   it("refuses a retired pack that is not carried, still listed, or missing what it requires", () => {
