@@ -34,7 +34,7 @@ describe("a day at the gym", () => {
   let startsAt: Date;
 
   it("has a coach role, from Bookings, Programs and Rostering together", () => {
-    expect(Object.keys(gym.roles)).toContain("coach");
+    expect(Object.keys(gym.roles)).toContain("staffmember");
   });
 
   it("starts with the owner's timetable, a pass on sale, and a procedure in setup's Safety section", async () => {
@@ -77,7 +77,7 @@ describe("a day at the gym", () => {
     await admin.call("record.update", {
       object: "knowledge.procedure",
       id: procedureId,
-      values: { mustRead: { everyone: false, roles: ["bookings.coach"] } },
+      values: { mustRead: { everyone: false, roles: ["bookings.staffmember"] } },
     });
     await admin.call("record.publish", { object: "knowledge.procedure", id: procedureId });
     const filed = await admin.call<Rec>("record.get", {
@@ -102,7 +102,7 @@ describe("a day at the gym", () => {
   });
 
   it("gives the coach the procedure to read, and the day's class with the member on its list", async () => {
-    const coach = gym.roles.coach;
+    const coach = gym.roles.staffmember;
     if (!coach) throw new Error("the gym has a coach role");
     const toRead = await coach.call<{ toRead: { id: string; version: number }[] }>(
       "x.knowledge.toRead",
