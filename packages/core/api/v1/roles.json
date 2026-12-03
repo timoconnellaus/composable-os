@@ -2,7 +2,7 @@
   "version": "v1",
   "roles": [
     {
-      "name": "bookings.coach",
+      "name": "bookings.staffmember",
       "pack": "bookings",
       "label": "Coach",
       "description": "Classes: sees the timetable and each class's list, books someone in, finds anyone by name with what they hold and their bookings, and ticks who came on today's classes (or marks who did not); no cancelling, moving or money.",
@@ -74,7 +74,7 @@
       ]
     },
     {
-      "name": "programs.coach",
+      "name": "programs.staffmember",
       "pack": "programs",
       "label": "Coach",
       "description": "Clients: sees the clients they coach (an active program naming them their coach), their sessions, sets, history and progress, and logs sets and marks sessions for them; builds and changes client programs (shared templates) and assigns them to their clients, and adds to the exercise bank; no other clients, and no class programs.",
@@ -115,7 +115,7 @@
       ]
     },
     {
-      "name": "rostering.coach",
+      "name": "rostering.staffmember",
       "pack": "rostering",
       "label": "Coach",
       "description": "Shifts: sees the roster and their own shifts, offers and takes shifts, says when they are away, has their own calendar feed and sees their own hours for each pay period.",
@@ -268,11 +268,11 @@
         "x.bookings.bookAppointment",
         "x.bookings.cancelAppointment",
         "x.bookings.cancelAppointmentByUs",
-        "x.bookings.coachDay",
         "x.bookings.excuseAppointment",
         "x.bookings.markAppointment",
         "x.bookings.moveAppointment",
-        "x.bookings.reassignAppointment"
+        "x.bookings.reassignAppointment",
+        "x.bookings.staffMemberDay"
       ]
     },
     {
@@ -286,14 +286,14 @@
         "x.bookings.cancelAppointment",
         "x.bookings.cancelFor",
         "x.bookings.classList",
-        "x.bookings.coachDay",
         "x.bookings.day",
         "x.bookings.excuseAppointment",
         "x.bookings.findPeople",
         "x.bookings.markAppointment",
         "x.bookings.move",
         "x.bookings.moveAppointment",
-        "x.bookings.returnUse"
+        "x.bookings.returnUse",
+        "x.bookings.staffMemberDay"
       ]
     },
     {

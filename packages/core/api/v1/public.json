@@ -3205,7 +3205,7 @@
                   }
                 ]
               },
-              "coach": {
+              "staffMember": {
                 "anyOf": [
                   {
                     "allOf": [
@@ -3272,7 +3272,7 @@
               "endsAt",
               "timeZone",
               "room",
-              "coach",
+              "staffMember",
               "notes",
               "places"
             ],
@@ -3323,7 +3323,7 @@
             "minLength": 1,
             "maxLength": 64
           },
-          "coach": {
+          "staffMember": {
             "type": "string",
             "minLength": 1,
             "maxLength": 64
@@ -3386,7 +3386,7 @@
                     }
                   ]
                 },
-                "coach": {
+                "staffMember": {
                   "anyOf": [
                     {
                       "allOf": [
@@ -3453,7 +3453,7 @@
                 "endsAt",
                 "timeZone",
                 "room",
-                "coach",
+                "staffMember",
                 "notes",
                 "places"
               ],

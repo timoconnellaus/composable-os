@@ -165,7 +165,7 @@
     },
     "titleField": "name"
   },
-  "bookings.coach": {
+  "bookings.staffmember": {
     "byHand": {
       "fields": [
         "name",
@@ -213,6 +213,7 @@
         "bio"
       ]
     },
+    "renamedFrom": "coach",
     "titleField": "name",
     "unique": [
       {
@@ -231,7 +232,7 @@
         "length",
         "firstDate",
         "room",
-        "coach",
+        "staffMember",
         "places"
       ],
       "help": "Makes the class on these days every week, eight weeks ahead.",
@@ -303,10 +304,11 @@
         "to": "bookings.room",
         "type": "relation"
       },
-      "coach": {
+      "staffMember": {
         "label": "Coach",
         "personApproves": true,
-        "to": "bookings.coach",
+        "renamedFrom": "coach",
+        "to": "bookings.staffmember",
         "type": "relation"
       },
       "places": {
@@ -370,9 +372,9 @@
       },
       "copy": {
         "classType": "classType",
-        "coach": "coach",
         "places": "places",
         "room": "room",
+        "staffMember": "staffMember",
         "title": "title"
       },
       "ended": {
@@ -431,7 +433,7 @@
         "startsAt",
         "endsAt",
         "room",
-        "coach",
+        "staffMember",
         "places"
       ],
       "help": "A class outside the weekly timetable. Classes every week come from a weekly class.",
@@ -455,7 +457,7 @@
         "endsAt",
         "timezone",
         "room",
-        "coach",
+        "staffMember",
         "notes",
         "state"
       ]
@@ -499,10 +501,11 @@
         "to": "bookings.room",
         "type": "relation"
       },
-      "coach": {
+      "staffMember": {
         "label": "Coach",
         "personApproves": true,
-        "to": "bookings.coach",
+        "renamedFrom": "coach",
+        "to": "bookings.staffmember",
         "type": "relation"
       },
       "places": {
@@ -598,7 +601,7 @@
         "endsAt",
         "timezone",
         "room",
-        "coach",
+        "staffMember",
         "notes",
         "state"
       ],
@@ -623,7 +626,7 @@
       ],
       "pattern": {
         "link": "series",
-        "who": "coach"
+        "who": "staffMember"
       },
       "payAfter": {
         "field": "classType.rosterAfterMinutes"
@@ -635,7 +638,7 @@
       "starts": "startsAt",
       "who": {
         "account": "user",
-        "field": "coach"
+        "field": "staffMember"
       },
       "zone": "timezone"
     },
@@ -1528,7 +1531,7 @@
         "person",
         "service",
         "startsAt",
-        "coach",
+        "staffMember",
         "room",
         "paidOtherwise",
         "note"
@@ -1537,12 +1540,12 @@
       "label": "Book an appointment",
       "tool": {
         "input": {
-          "coach": "coachId",
           "note": "note",
           "paidOtherwise": "paidAtDesk",
           "person": "personId",
           "room": "roomId",
           "service": "serviceId",
+          "staffMember": "staffMemberId",
           "startsAt": "startsAt"
         },
         "made": "appointmentId",
@@ -1570,9 +1573,10 @@
         "to": "person",
         "type": "relation"
       },
-      "coach": {
+      "staffMember": {
         "label": "Coach",
-        "to": "bookings.coach",
+        "renamedFrom": "coach",
+        "to": "bookings.staffmember",
         "type": "relation"
       },
       "room": {
@@ -1738,7 +1742,7 @@
         "startsAt"
       ],
       [
-        "coach",
+        "staffMember",
         "startsAt"
       ],
       [
@@ -1821,7 +1825,7 @@
       "starts": "startsAt",
       "who": {
         "account": "user",
-        "field": "coach"
+        "field": "staffMember"
       },
       "zone": "timezone"
     },
@@ -1831,7 +1835,7 @@
           "at": "endsAt",
           "from": "booked",
           "ifSet": [
-            "coach"
+            "staffMember"
           ],
           "minutesAfter": 30,
           "to": "attended"

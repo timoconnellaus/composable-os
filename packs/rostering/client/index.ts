@@ -598,7 +598,7 @@ export const ROSTERING_HOOKS_CALL = {
 /**
  * Hooks for a React or React Native app:
  * `const rostering = createRosteringHooks({ useQuery, useMutation }, api)`. `api` is the client the
- * screen's user holds: a role client (`roles/rostering.team.ts`, or `roles/bookings.coach.ts`
+ * screen's user holds: a role client (`roles/rostering.team.ts`, or `roles/bookings.staffmember.ts`
  * generated with the grant `rostering:roster`) or the staff client. The hooks it cannot back are
  * not there.
  */

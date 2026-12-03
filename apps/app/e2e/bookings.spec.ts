@@ -326,7 +326,7 @@ test("a coach's day: their places, ticking today's names, booking someone in on 
   await expect(page.getByText(/^Classes: .* Clients: /)).toBeVisible();
   // Given Programs' spelling of it, the account holds the one coach role.
   const coach = await staffAccount(browser, page, baseURL ?? "", unique("Coach "), {
-    packRole: "programs.coach",
+    packRole: "programs.staffmember",
     timezoneId: zone,
   });
   try {
@@ -491,7 +491,7 @@ test("a coach's browser is refused a server function its role does not reach", a
   // The same replay from an account with no pack role reads the health: the request is sound.
   const plain = await staffAccount(browser, page, baseURL ?? "", unique("Plain "));
   const coach = await staffAccount(browser, page, baseURL ?? "", unique("Coach "), {
-    packRole: "bookings.coach",
+    packRole: "bookings.staffmember",
   });
   try {
     await open(plain.page, "/");
@@ -628,8 +628,8 @@ test("an admin gives a coach the desk, and the coach books a walk-in", async ({
   const users = await op<{ items: { id: string }[] }>(page.request, "user.list", {
     filter: { field: "email", op: "eq", value: email },
   });
-  const coachId = users.items[0]?.id as string;
-  await op(page.request, "user.setPackRole", { id: coachId, role: "bookings.coach" });
+  const staffMemberId = users.items[0]?.id as string;
+  await op(page.request, "user.setPackRole", { id: staffMemberId, role: "bookings.staffmember" });
   const signedIn = await coach.request.post("/api/auth/sign-in/email", {
     data: { email, password },
     headers: { origin },
@@ -690,7 +690,7 @@ test("an admin gives a coach the desk, and the coach books a walk-in", async ({
   );
   expect(bookings.items.map((b) => b.values)).toEqual(
     expect.arrayContaining([
-      expect.objectContaining({ state: "booked", paidOtherwise: true, bookedBy: coachId }),
+      expect.objectContaining({ state: "booked", paidOtherwise: true, bookedBy: staffMemberId }),
     ]),
   );
   // With the desk, the coach cancels for someone; still a coach, a tick is today's only.
@@ -699,7 +699,7 @@ test("an admin gives a coach the desk, and the coach books a walk-in", async ({
       bookingId: theirs.bookingId,
     }),
   ).toMatchObject({ result: "cancelled" });
-  const walkIn = bookings.items.find((b) => b.values.bookedBy === coachId);
+  const walkIn = bookings.items.find((b) => b.values.bookedBy === staffMemberId);
   const tick = await op<{ result: string; reason?: string }>(
     coach.request,
     "x.bookings.markAttended",

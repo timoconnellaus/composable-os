@@ -41,12 +41,12 @@ test("staff swap the coach on one class, then move the series: the class moves a
     values: { name: unique("Strength ") },
   });
   const regular = await op<{ id: string }>(page.request, "record.create", {
-    object: "bookings.coach",
+    object: "bookings.staffmember",
     values: { name: unique("Regular ") },
   });
   const standIn = unique("Stand-in ");
   const other = await op<{ id: string }>(page.request, "record.create", {
-    object: "bookings.coach",
+    object: "bookings.staffmember",
     values: { name: standIn },
   });
   // Two classes a week apart, on a weekday three days from now, at 12:00 UTC.
@@ -62,7 +62,7 @@ test("staff swap the coach on one class, then move the series: the class moves a
       time: "12:00",
       length: 60,
       places: 6,
-      coach: regular.id,
+      staffMember: regular.id,
       firstDate: dates[0],
       lastDate: dates[1],
       timezone: "UTC",
@@ -100,7 +100,7 @@ test("staff swap the coach on one class, then move the series: the class moves a
     "recurring.exceptions",
     { object: "bookings.class", id: swapped.id },
   );
-  expect(own).toMatchObject({ detached: false, fields: [{ field: "coach" }] });
+  expect(own).toMatchObject({ detached: false, fields: [{ field: "staffMember" }] });
 
   // The series moves to 13:00, on its page.
   await open(page, `/x/bookings.series/${series.id}`);
@@ -110,7 +110,7 @@ test("staff swap the coach on one class, then move the series: the class moves a
 
   await expect
     .poll(async () =>
-      (await classes()).map((c) => [String(c.values.startsAt).slice(11, 16), c.values.coach]),
+      (await classes()).map((c) => [String(c.values.startsAt).slice(11, 16), c.values.staffMember]),
     )
     .toEqual([
       ["13:00", other.id],
@@ -118,5 +118,5 @@ test("staff swap the coach on one class, then move the series: the class moves a
     ]);
   // The class's page shows its own coach still.
   await open(page, `/x/bookings.class/${swapped.id}`);
-  await expect(page.locator('[data-field="coach"]')).toContainText(standIn);
+  await expect(page.locator('[data-field="staffMember"]')).toContainText(standIn);
 });

@@ -437,8 +437,12 @@ build step changes its own line here (CONTRIBUTING.md, Working in parallel).
   requires nothing, Programs and Memberships require Bookings; no migration; routine mail's tie
   ignores read-only relations; the tier field (step 4) not added
 
-- **Step 3** — not built — needs: step 2 — The coach's identifiers: `bookings.staffmember`, the
-  `staffmember` role key, `staffMemberDay`; before the first client
+- **Step 3** — built — PR #TBD — The coach's identifiers: `bookings.staffmember` (object, with
+  `renamedFrom: "coach"`) and the `staffMember` field on a series, a class and an appointment
+  (`renamedFrom: "coach"`), the `staffmember` role key in Bookings, Programs and Rostering,
+  `bookings:staffmember`, `staffMemberId`, `staffMemberDay`, `no_staff_member_free`, Shop's
+  `inPerson` view; tool outputs say `staffMember`; labels unchanged ("Coach"); no migration
+  (stored role names are not rewritten: local, e2e and the staging demo gym are made again)
 
 - **Step 4** — built — PR #677 — The tier, declared and checked: `tier` in the manifest (contract
   version unchanged, an optional field), every pack declares one (Programs domain), the lint

@@ -108,7 +108,7 @@ async function coachRole(): Promise<ActingUser> {
   )
     .bind(id, `${id}@example.com`, now, now)
     .run();
-  await run("user.setPackRole", { id, role: "programs.coach" }, staff(admin));
+  await run("user.setPackRole", { id, role: "programs.staffmember" }, staff(admin));
   return { id, email: `${id}@example.com`, name: "Coach Kim", role: "viewer" };
 }
 
@@ -230,7 +230,7 @@ describe("the hooks against the host", () => {
   });
 
   it("the coach role's client backs the coach's client view and session screen, and nothing else", async () => {
-    const holds = roles.roles.find((r) => r.name === "programs.coach")?.operations ?? [];
+    const holds = roles.roles.find((r) => r.name === "programs.staffmember")?.operations ?? [];
     const k = await coachRole();
     const hooks = hooksFor(staff(k), holds);
     // Its client types record.list to its own objects (cos client generate), and since ADR 1001

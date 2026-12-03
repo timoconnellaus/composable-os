@@ -334,7 +334,7 @@ test("staff with the health permission read a health yes; a coach sees only the 
   });
   await op(page.request, "user.setPackRole", {
     id: users.items[0]?.id as string,
-    role: "bookings.coach",
+    role: "bookings.staffmember",
   });
   const signedIn = await coach.request.post("/api/auth/sign-in/email", {
     data: { email, password },

@@ -57,7 +57,7 @@ async function withPackRole(role: string): Promise<TestUser> {
 }
 
 beforeAll(async () => {
-  coach = await withPackRole("bookings.coach");
+  coach = await withPackRole("bookings.staffmember");
   team = await withPackRole("rostering.team");
   member = await signUp(authEnv, "member");
 }, 60_000);

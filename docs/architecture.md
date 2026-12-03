@@ -2805,7 +2805,7 @@ bookings ahead when a membership ends by cooling off, ADR 0647). It requires no 
 the desk) and a native timetable marked `noPurchase`. The booking declares its waitlist
 (`claims.waitlist`, ADR 0520): joined by a member or staff, promoted by the host. Step 7
 ([ADR 0553](adr/0553-attendance-the-coach-role-moves-and-cancelling-a-class.md)): the coach role
-(`bookings.coach`: `day`, `roster`, `markAttended`, `undoAttended`, `markNoShow`, `markAll`,
+(`bookings.staffmember`: `day`, `roster`, `markAttended`, `undoAttended`, `markNoShow`, `markAll`,
 `bookFor` and `findPeople` since stage 79 step 12, and reading classes of any day; its changes held
 to today's classes, `only: "changes"`), ticking from an hour before the class, no-shows by `states.after` 30 minutes
 after the end where the list was taken, `move` (the new booking's create with `movedFrom`) and
@@ -2848,7 +2848,7 @@ from `lateAnchor`), a client is required at create only (`states.create.requires
 the appointment), and the host's attended mark skips one with no coach (`states.after[].ifSet`). Staff
 tools: `bookAppointment` (any coach through `staffing.free`), `moveAppointment` (a new
 appointment with `movedFrom`), `cancelAppointment`, `cancelAppointmentByUs`, `markAppointment`,
-`excuseAppointment`, `reassignAppointment` (`personApproves`), `coachDay` (classes and
+`excuseAppointment`, `reassignAppointment` (`personApproves`), `staffMemberDay` (classes and
 appointments from Bookings' records, other shifts from `staffing.week`), under `bookings:desk` or
 the grantable `bookings:appointments`. Nothing of appointments is open to customers or the public
 yet (step 6).
@@ -2922,7 +2922,7 @@ every staff call and refuses any other operation before its input is parsed, and
 own role grants nothing. Ticketing's door role checks tickets in and reads events, ticket types
 and tickets. A role is named by its key
 ([ADR 0990](adr/0990-a-pack-role-is-named-by-its-key.md)): packs declaring the same key (Bookings'
-and Programs' `coach`) give parts of one role, read in the same statement (the manifests of the
+and Programs' `staffmember`) give parts of one role, read in the same statement (the manifests of the
 installed packs declaring it, for an account holding a role only); permissions and reads add up,
 each part's limits hold on its own pack's tools and on record operations, either pack's spelling of
 the stored name names it, an admin is offered one role per key, and `rolePartProblems` refuses one
@@ -3870,7 +3870,7 @@ As built so far (stage 24; ADRs [0420](adr/0420-packs-as-packages-as-built.md),
 - **Role clients and browser calls** ([ADR 0451](adr/0451-role-clients-staff-in-the-mobile-app-and-browser-calls.md)):
   a mobile app that lists a pack role gets a client with only that role's operations (from the
   release's `api/v1/roles.json`); staff sign in in it apart from customers. A role listed with
-  grants (`{ role: "bookings.coach", grants: ["rostering:roster"] }`) gets the tools those grants
+  grants (`{ role: "bookings.staffmember", grants: ["rostering:roster"] }`) gets the tools those grants
   open too, from `roles.json`'s `grants`
   ([ADR 0629](adr/0629-the-rosters-screens-role-clients-with-grants-and-the-roster-import.md)). A pack's hooks give
   any client the hooks it holds the operations of, and a block takes only the hooks it calls

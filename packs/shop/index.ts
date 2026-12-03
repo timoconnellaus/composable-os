@@ -511,7 +511,7 @@ export default defineExtension({
       sort: { field: "name", direction: "asc" },
       columns: ["name", "category", "whereSold", "publishState"],
     },
-    atTheGym: {
+    inPerson: {
       label: "Sold in person",
       object: "shop.item",
       filter: { field: "whereSold", op: "in", value: ["in_person", "both"] },

@@ -231,7 +231,7 @@ test("a coach follows the notice's link from their small shell, reads and confir
   const title = unique("Fire alarm ");
   const sectionName = unique("Safety ");
   const coach = await staffAccount(browser, page, baseURL ?? "", unique("Coach "), {
-    packRole: "bookings.coach",
+    packRole: "bookings.staffmember",
   });
   try {
     // A procedure in a section, with a picture: the coach reads neither sections nor pictures.
@@ -249,7 +249,7 @@ test("a coach follows the notice's link from their small shell, reads and confir
     );
     expect(uploaded.ok(), await uploaded.text()).toBe(true);
     const media = ((await uploaded.json()) as { data: { id: string } }).data.id;
-    const id = await publishedProcedure(page, title, ["bookings.coach"], unique("assembly"), {
+    const id = await publishedProcedure(page, title, ["bookings.staffmember"], unique("assembly"), {
       section: section.id,
       picture: media,
     });

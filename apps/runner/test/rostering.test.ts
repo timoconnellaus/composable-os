@@ -211,9 +211,9 @@ async function fixedRole(name: string, role: string): Promise<ActingUser> {
 const grant = (user: ActingUser, permissions: string[]) =>
   run("user.setPermissions", { id: user.id, permissions }, staff());
 /** A coach: the Bookings coach role, and a coach profile naming the account. */
-async function coach(name: string): Promise<{ user: ActingUser; profile: string }> {
-  const user = await fixedRole(name, "bookings.coach");
-  const profile = await create("bookings.coach", { name, user: user.id });
+async function staffMember(name: string): Promise<{ user: ActingUser; profile: string }> {
+  const user = await fixedRole(name, "bookings.staffmember");
+  const profile = await create("bookings.staffmember", { name, user: user.id });
   return { user, profile };
 }
 /** A one-off class starting `in` ms from now, an hour long, coached by `profile`. */
@@ -225,7 +225,7 @@ async function klass(inMs: number, profile: string | null): Promise<string> {
     endsAt: new Date(Date.parse(startsAt) + HOUR).toISOString(),
     timezone: ZONE,
     places: 10,
-    ...(profile ? { coach: profile } : {}),
+    ...(profile ? { staffMember: profile } : {}),
   });
 }
 /** A one-off duty shift starting `in` ms from now, an hour long, worked by `user`. */
@@ -354,7 +354,7 @@ describe("duty series and duty shifts", () => {
   }, 120_000);
 
   it("one person is never on a class and a duty at once, whoever writes", async () => {
-    const { user, profile } = await coach("Coach Double");
+    const { user, profile } = await staffMember("Coach Double");
     const at = 9 * DAY + 3 * HOUR;
     await klass(at, profile);
     const error = await refusal(dutyShift(at + 30 * MINUTE, user.id));
@@ -369,8 +369,8 @@ describe("duty series and duty shifts", () => {
 
 describe("the coach's reach (criterion 6)", () => {
   it("a coach reads every future shift and their own, offers and takes, and reads any day's class list", async () => {
-    const kim = await coach("Coach Kim");
-    const lee = await coach("Coach Lee");
+    const kim = await staffMember("Coach Kim");
+    const lee = await staffMember("Coach Lee");
     // A coach reads the roster with no grant (stage 79 step 12: Rostering's part of the coach
     // role); the grant, which a coach once needed, still adds nothing beyond it.
     await run("x.rostering.week", {}, asUser(kim.user));
@@ -419,7 +419,7 @@ describe("the coach's reach (criterion 6)", () => {
     const open = await run<{ open: { id: string }[] }>("x.rostering.offers", {}, asUser(lee.user));
     expect(open.open.map((o) => o.id)).toContain(offered.offer.id);
     await run("x.rostering.take", { offer: offered.offer.id }, asUser(lee.user));
-    expect((await get(CLASS, ahead)).coach).toBe(lee.profile);
+    expect((await get(CLASS, ahead)).staffMember).toBe(lee.profile);
     // Made for the people who called the tools, never the extension's own account.
     const row2 = await env.DB.prepare(
       "SELECT from_account, made_by, taken_by, state FROM core_staff_offer WHERE id = ?",
@@ -443,7 +443,7 @@ describe("the coach's reach (criterion 6)", () => {
 
   it("a registry walk of a coach's account: Rostering's team tools with no grant, and the grant adds nothing", async () => {
     // Stage 79 step 12: Rostering declares a part of the coach role (ADR 0990).
-    const { user } = await coach("Coach Walk");
+    const { user } = await staffMember("Coach Walk");
     const before = await reach(asUser(user));
     for (const tool of TEAM_TOOLS) expect([tool, before.has(tool)]).toEqual([tool, true]);
     await grant(user, [ROSTER]);
@@ -710,7 +710,7 @@ describe("restricted permissions (criterion 8, ADR 0625)", () => {
   });
 
   it("a fixed-role account may be granted the rosterers' permission, never a core one", async () => {
-    const coachAcct = await coach("Coach Rosters");
+    const coachAcct = await staffMember("Coach Rosters");
     await grant(coachAcct.user, [ROSTER, MANAGE]);
     await run("x.rostering.uncovered", {}, asUser(coachAcct.user));
     expect(
@@ -768,22 +768,30 @@ export default defineExtension({
 
 describe("Bookings' coach fields are a person's to change (ADR 0626)", () => {
   it("an assistant's swap of a class's or a series' coach waits for a person; a person's is made", async () => {
-    const { profile } = await coach("Coach Swap");
-    const other = await coach("Coach Other");
+    const { profile } = await staffMember("Coach Swap");
+    const other = await staffMember("Coach Other");
     const k = await klass(15 * DAY, profile);
     const ai = staff({ actor: "assistant", origin: { surface: "assistant" } });
     expect(
       (
         await refusal(
-          run("record.update", { object: CLASS, id: k, values: { coach: other.profile } }, ai),
+          run(
+            "record.update",
+            { object: CLASS, id: k, values: { staffMember: other.profile } },
+            ai,
+          ),
         )
       ).code,
     ).toBe("pending_approval");
-    expect((await get(CLASS, k)).coach).toBe(profile);
+    expect((await get(CLASS, k)).staffMember).toBe(profile);
     // The other fields are not: an assistant's note on the class is made.
     await run("record.update", { object: CLASS, id: k, values: { notes: "Bring water" } }, ai);
-    await run("record.update", { object: CLASS, id: k, values: { coach: other.profile } }, staff());
-    expect((await get(CLASS, k)).coach).toBe(other.profile);
+    await run(
+      "record.update",
+      { object: CLASS, id: k, values: { staffMember: other.profile } },
+      staff(),
+    );
+    expect((await get(CLASS, k)).staffMember).toBe(other.profile);
   });
 });
 
@@ -804,7 +812,7 @@ describe("who works a shift is a rosterer's to say, by every path (the review of
   beforeAll(async () => {
     member = await account("Member Rex", "member");
     viewer = await account("Viewer Vi", "viewer");
-    coachUser = (await coach("Coach Pat")).user;
+    coachUser = (await staffMember("Coach Pat")).user;
     rosterer = await account("Rosterer Ro", "member");
     await grant(rosterer, [MANAGE]);
     victim = await account("Victim Vic", "member");
@@ -1002,7 +1010,7 @@ describe("who works a shift is a rosterer's to say, by every path (the review of
   });
 
   it("Bookings with Rostering: a class's coach, and a coach profile's account, are a rosterer's", async () => {
-    const a = await coach("Coach Ash");
+    const a = await staffMember("Coach Ash");
     const classValues = (inMs: number) => ({
       classType: type,
       startsAt: new Date(Date.now() + inMs).toISOString(),
@@ -1019,20 +1027,20 @@ describe("who works a shift is a rosterer's to say, by every path (the review of
     await rosteringRefusal(
       run(
         "record.update",
-        { object: CLASS, id: k.id, values: { coach: a.profile } },
+        { object: CLASS, id: k.id, values: { staffMember: a.profile } },
         asUser(member),
       ),
     );
     await rosteringRefusal(
       run(
         "record.create",
-        { object: CLASS, values: { ...classValues(34 * DAY), coach: a.profile } },
+        { object: CLASS, values: { ...classValues(34 * DAY), staffMember: a.profile } },
         asUser(member),
       ),
     );
     await run(
       "record.update",
-      { object: CLASS, id: k.id, values: { coach: a.profile } },
+      { object: CLASS, id: k.id, values: { staffMember: a.profile } },
       asUser(rosterer),
     );
     // Giving a's profile to another account would put it on every class of the profile.
@@ -1040,14 +1048,14 @@ describe("who works a shift is a rosterer's to say, by every path (the review of
     await rosteringRefusal(
       run(
         "record.update",
-        { object: "bookings.coach", id: a.profile, values: { user: spare.id } },
+        { object: "bookings.staffmember", id: a.profile, values: { user: spare.id } },
         asUser(member),
       ),
     );
     // A new profile with an account is nobody's shift yet: open to whoever may write it.
     await run(
       "record.create",
-      { object: "bookings.coach", values: { name: unique("Coach"), user: victim.id } },
+      { object: "bookings.staffmember", values: { name: unique("Coach"), user: victim.id } },
       asUser(member),
     );
   });
@@ -1104,8 +1112,8 @@ describe("an AI's roster change is approved only by someone who could make it (t
   });
 
   it("an AI's change of a class's coach: a member's approval is refused, a rosterer's applies", async () => {
-    const a = await coach("Coach Cy");
-    const b = await coach("Coach Di");
+    const a = await staffMember("Coach Cy");
+    const b = await staffMember("Coach Di");
     const k = await klass(35 * DAY, a.profile);
     const rosterer = await account("Rosterer Ray", "member");
     await grant(rosterer, [MANAGE]);
@@ -1113,16 +1121,16 @@ describe("an AI's roster change is approved only by someone who could make it (t
     const id = await pendingId(
       run(
         "record.update",
-        { object: CLASS, id: k, values: { coach: b.profile } },
+        { object: CLASS, id: k, values: { staffMember: b.profile } },
         staff({ actor: "assistant", origin: { surface: "assistant" } }),
       ),
     );
     expect((await refusal(run("approval.approve", { actionIds: [id] }, asUser(plain)))).code).toBe(
       "forbidden",
     );
-    expect((await get(CLASS, k)).coach).toBe(a.profile);
+    expect((await get(CLASS, k)).staffMember).toBe(a.profile);
     await run("approval.approve", { actionIds: [id] }, asUser(rosterer));
-    expect((await get(CLASS, k)).coach).toBe(b.profile);
+    expect((await get(CLASS, k)).staffMember).toBe(b.profile);
   });
 
   it("an AI's restore of a shift or a series with someone on it: a member's approval is refused, a rosterer's applies (issue #285)", async () => {
@@ -1282,7 +1290,7 @@ describe("pay (step 6: criteria 8 and 10 on the shipped packs)", () => {
 
   it("a class with set-up minutes is totalled, locked, exported and then kept", async () => {
     await setStart();
-    const paid = await coach("Paid Coach Pat");
+    const paid = await staffMember("Paid Coach Pat");
     const withSetup = await create("bookings.classtype", {
       name: unique("Spin"),
       rosterBeforeMinutes: 15,
@@ -1295,7 +1303,7 @@ describe("pay (step 6: criteria 8 and 10 on the shipped packs)", () => {
       endsAt: new Date(Date.parse(startsAt) + HOUR).toISOString(),
       timezone: ZONE,
       places: 10,
-      coach: paid.profile,
+      staffMember: paid.profile,
     });
     await run(
       "x.rostering.payBasis",
@@ -1401,8 +1409,8 @@ describe("a staff member's own pay-period totals on the shipped pack", () => {
       staff(),
     );
     // Coaches granted Rostering's team tools (`rostering:roster`), as a coach on the roster is.
-    const mine = await coach("Own Hours Ola");
-    const other = await coach("Own Hours Oli");
+    const mine = await staffMember("Own Hours Ola");
+    const other = await staffMember("Own Hours Oli");
     await grant(mine.user, [ROSTER]);
     await grant(other.user, [ROSTER]);
     const spin = await create("bookings.classtype", {
@@ -1422,7 +1430,7 @@ describe("a staff member's own pay-period totals on the shipped pack", () => {
         endsAt: new Date(Date.parse(startsAt) + HOUR).toISOString(),
         timezone: ZONE,
         places: 10,
-        coach: who.profile,
+        staffMember: who.profile,
       });
     }
     for (const who of [mine, other]) {
@@ -1482,7 +1490,7 @@ describe("a staff member's own pay-period totals on the shipped pack", () => {
   });
 
   it("an assistant, MCP, an automation and another pack's code are refused", async () => {
-    const { user } = await coach("Own Hours Ai");
+    const { user } = await staffMember("Own Hours Ai");
     await grant(user, [ROSTER]);
     for (const name of ["x.rostering.myPay", "x.rostering.myPayPeriods"]) {
       for (const actor of ["assistant", "mcp"] as const) {
@@ -1653,7 +1661,7 @@ describe("what pay is totalled from is a rosterer's to change, with Rostering in
 
   it("the times of a class that has started: a rosterer's; a future class still a member's", async () => {
     const { member, rosterer } = await people();
-    const c = await coach(unique("Coach Min"));
+    const c = await staffMember(unique("Coach Min"));
     const started = await klass(-2 * DAY, c.profile);
     const future = await klass(20 * DAY, c.profile);
     const later = (id: string, hours: number) =>
@@ -1750,7 +1758,7 @@ describe("the calendar feed on the shipped pack (step 5, criterion 9)", () => {
   });
 
   it("a coach's feed comes with the role (stage 79 step 12): a grant taken away leaves it", async () => {
-    const { user, profile } = await coach("Coach Feed");
+    const { user, profile } = await staffMember("Coach Feed");
     await grant(user, [ROSTER]);
     const own = await klass(2 * DAY, profile);
     const token = tokenOf(

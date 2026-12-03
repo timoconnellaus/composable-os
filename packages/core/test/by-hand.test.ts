@@ -16,7 +16,7 @@ const MADE_BY_HAND: Record<string, string | { none: string }> = {
   "bookings.class": "Add a one-off class | classType, startsAt, endsAt, room, coach, places",
   "bookings.classtype": "New class type | name, colour",
   "bookings.closure": "New closure | name, fromDate, untilDate",
-  "bookings.coach": "New coach | name, user",
+  "bookings.staffmember": "New coach | name, user",
   "bookings.room": "New room | name, places, exclusive",
   "bookings.series":
     "New weekly class | classType, weekdays, time, length, firstDate, room, coach, places",

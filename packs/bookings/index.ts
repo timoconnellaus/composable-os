@@ -77,7 +77,6 @@ import {
   cancelFor,
   classGet,
   classList,
-  coachDay,
   day,
   excuseAppointment,
   family,
@@ -93,6 +92,7 @@ import {
   reassignAppointment,
   returnUse,
   roster,
+  staffMemberDay,
   timetable,
   undoAttended,
 } from "./tools.ts";
@@ -195,7 +195,7 @@ const CLASS_READ = [
   "endsAt",
   "timezone",
   "room",
-  "coach",
+  "staffMember",
   "notes",
   "state",
 ];
@@ -402,7 +402,9 @@ export default defineExtension({
       },
       public: { read: ["name"] },
     },
-    coach: {
+    staffmember: {
+      // Was `coach` (stage 78 step 3, ADR 1130): renamed in place where a host holds it.
+      renamedFrom: "coach",
       label: "Coach",
       plural: "Coaches",
       icon: "user-round",
@@ -437,7 +439,16 @@ export default defineExtension({
       byHand: {
         label: "New weekly class",
         help: "Makes the class on these days every week, eight weeks ahead.",
-        fields: ["classType", "weekdays", "time", "length", "firstDate", "room", "coach", "places"],
+        fields: [
+          "classType",
+          "weekdays",
+          "time",
+          "length",
+          "firstDate",
+          "room",
+          "staffMember",
+          "places",
+        ],
       },
       titleDefault: { from: ["classType"] },
       description:
@@ -470,7 +481,13 @@ export default defineExtension({
         room: { type: "relation", label: "Room", to: "bookings.room" },
         // Who coaches is a person's to change (stage 45 step 4, ADR 0626): the assistant, an MCP
         // client or code may ask, and a person applies it. It changes someone's working week.
-        coach: { type: "relation", label: "Coach", to: "bookings.coach", personApproves: true },
+        staffMember: {
+          type: "relation",
+          label: "Coach",
+          to: "bookings.staffmember",
+          renamedFrom: "coach",
+          personApproves: true,
+        },
         places: { type: "number", label: "Places", required: true, min: 0, step: 1 },
         firstDate: { type: "date", label: "First date", required: true },
         lastDate: { type: "date", label: "Last date", description: "Empty: ongoing." },
@@ -506,7 +523,7 @@ export default defineExtension({
           title: "title",
           classType: "classType",
           room: "room",
-          coach: "coach",
+          staffMember: "staffMember",
           places: "places",
         },
         cancel: "cancelled",
@@ -531,7 +548,7 @@ export default defineExtension({
       byHand: {
         label: "Add a one-off class",
         help: "A class outside the weekly timetable. Classes every week come from a weekly class.",
-        fields: ["classType", "startsAt", "endsAt", "room", "coach", "places"],
+        fields: ["classType", "startsAt", "endsAt", "room", "staffMember", "places"],
       },
       titleDefault: { from: ["classType"] },
       description:
@@ -560,7 +577,13 @@ export default defineExtension({
         timezone: { type: "timezone", label: "Time zone", required: true },
         room: { type: "relation", label: "Room", to: "bookings.room" },
         // A person's to change (ADR 0626), as the series' coach: an AI's swap waits for a person.
-        coach: { type: "relation", label: "Coach", to: "bookings.coach", personApproves: true },
+        staffMember: {
+          type: "relation",
+          label: "Coach",
+          to: "bookings.staffmember",
+          renamedFrom: "coach",
+          personApproves: true,
+        },
         // Required: a class is never unlimited by leaving its places empty.
         places: { type: "number", label: "Places", required: true, min: 0, step: 1 },
         notes: { type: "longText", label: "Notes for members" },
@@ -625,14 +648,14 @@ export default defineExtension({
       // coach). A coach profile with no account (a visiting coach) covers the class for members
       // and claims nobody's time. A class done still counts (pay reads it); a cancelled one not.
       staffed: {
-        who: { field: "coach", account: "user" },
+        who: { field: "staffMember", account: "user" },
         starts: "startsAt",
         ends: "endsAt",
         zone: "timezone",
         kind: "classType",
         live: ["scheduled", "done"],
         place: "room.name",
-        pattern: { link: "series", who: "coach" },
+        pattern: { link: "series", who: "staffMember" },
         // Pay only (ADR 0627): the class type's set-up and pack-down minutes, and the evidence a
         // class was run: its bookings, ticked by whoever took the list.
         payBefore: { field: "classType.rosterBeforeMinutes" },
@@ -1181,14 +1204,14 @@ export default defineExtension({
       byHand: {
         label: "Book an appointment",
         help: "One session with a coach for a client. It uses a session of a pass or membership they hold, unless they paid at the desk.",
-        fields: ["person", "service", "startsAt", "coach", "room", "paidOtherwise", "note"],
+        fields: ["person", "service", "startsAt", "staffMember", "room", "paidOtherwise", "note"],
         tool: {
           name: "bookAppointment",
           input: {
             person: "personId",
             service: "serviceId",
             startsAt: "startsAt",
-            coach: "coachId",
+            staffMember: "staffMemberId",
             room: "roomId",
             paidOtherwise: "paidAtDesk",
             note: "note",
@@ -1209,7 +1232,12 @@ export default defineExtension({
         // Who gives it: a coach profile holding a staff account (account required, ADR 0760).
         // Empty only once a coach has left (uncovered): a manager gives it to another coach
         // (reassignAppointment, which an AI may only ask a person to do).
-        coach: { type: "relation", label: "Coach", to: "bookings.coach" },
+        staffMember: {
+          type: "relation",
+          label: "Coach",
+          to: "bookings.staffmember",
+          renamedFrom: "coach",
+        },
         room: {
           type: "relation",
           label: "Room",
@@ -1414,7 +1442,13 @@ export default defineExtension({
         // session is kept either way, so this changes only reporting. Never one whose coach left
         // (no coach): nobody gave it.
         after: [
-          { from: "booked", to: "attended", at: "endsAt", minutesAfter: 30, ifSet: ["coach"] },
+          {
+            from: "booked",
+            to: "attended",
+            at: "endsAt",
+            minutesAfter: 30,
+            ifSet: ["staffMember"],
+          },
         ],
       },
       // The coach's shift (stage 45, ADR 0621): one staff account is never on a class, a duty and
@@ -1424,7 +1458,7 @@ export default defineExtension({
       // free times (ADRs 0762, 0763): the coach's open hours, the service's length, step and
       // rooms, the client's own appointments, the closures; staff are warned outside them.
       staffed: {
-        who: { field: "coach", account: "user" },
+        who: { field: "staffMember", account: "user" },
         starts: "startsAt",
         ends: "endsAt",
         zone: "timezone",
@@ -1494,7 +1528,7 @@ export default defineExtension({
       timelineLinks: ["person"],
       indexes: [
         ["startsAt"],
-        ["coach", "startsAt"],
+        ["staffMember", "startsAt"],
         ["person", "startsAt"],
         ["state", "startsAt"],
         ["service"],
@@ -1513,7 +1547,16 @@ export default defineExtension({
         ],
       },
       sort: { field: "startsAt", direction: "asc" },
-      columns: ["title", "startsAt", "coach", "room", "places", "taken", "available", "state"],
+      columns: [
+        "title",
+        "startsAt",
+        "staffMember",
+        "room",
+        "places",
+        "taken",
+        "available",
+        "state",
+      ],
     },
     thisWeeksClasses: {
       label: "This week's classes",
@@ -1525,14 +1568,23 @@ export default defineExtension({
         ],
       },
       sort: { field: "startsAt", direction: "asc" },
-      columns: ["title", "startsAt", "coach", "room", "taken", "available", "state"],
+      columns: ["title", "startsAt", "staffMember", "room", "taken", "available", "state"],
     },
     activeSeries: {
       label: "Timetable",
       object: "bookings.series",
       filter: { field: "state", op: "eq", value: "active" },
       sort: { field: "time", direction: "asc" },
-      columns: ["title", "weekdays", "time", "length", "coach", "room", "places", "firstDate"],
+      columns: [
+        "title",
+        "weekdays",
+        "time",
+        "length",
+        "staffMember",
+        "room",
+        "places",
+        "firstDate",
+      ],
     },
     waitlists: {
       label: "Waiting",
@@ -1609,7 +1661,7 @@ export default defineExtension({
         type: "table",
         object: "bookings.class",
         relation: "series",
-        columns: ["startsAt", "coach", "room", "places", "taken", "state", "changed"],
+        columns: ["startsAt", "staffMember", "room", "places", "taken", "state", "changed"],
         sort: { field: "startsAt", direction: "asc" },
       },
       order: 10,
@@ -1636,7 +1688,7 @@ export default defineExtension({
         type: "table",
         object: "bookings.appointment",
         relation: "person",
-        columns: ["service", "startsAt", "coach", "room", "state", "holder", "paidOtherwise"],
+        columns: ["service", "startsAt", "staffMember", "room", "state", "holder", "paidOtherwise"],
         sort: { field: "startsAt", direction: "desc" },
       },
       order: 36,
@@ -1649,7 +1701,7 @@ export default defineExtension({
         type: "table",
         object: "bookings.appointment",
         relation: "service",
-        columns: ["startsAt", "person", "coach", "room", "state"],
+        columns: ["startsAt", "person", "staffMember", "room", "state"],
         sort: { field: "startsAt", direction: "desc" },
       },
       order: 10,
@@ -1866,13 +1918,13 @@ export default defineExtension({
   // desk's grant), no settings. One role with Programs' and Rostering's coach (ADR 0990: the same
   // key): an admin sees one Coach, described by every part's sentence.
   roles: {
-    coach: {
+    staffmember: {
       label: "Coach",
       description:
         "Classes: sees the timetable and each class's list, books someone in, finds anyone by " +
         "name with what they hold and their bookings, and ticks who came on today's classes " +
         "(or marks who did not); no cancelling, moving or money.",
-      permissions: ["bookings:coach"],
+      permissions: ["bookings:staffmember"],
       read: ["bookings.class"],
       // Ticks are today's (spec 31): a change to a class or a booking only when the class starts
       // today in its own zone or is running now. Reading any day's classes and lists, and booking
@@ -1939,7 +1991,7 @@ export default defineExtension({
     markAppointment,
     excuseAppointment,
     reassignAppointment,
-    coachDay,
+    staffMemberDay,
   },
   automations: bookingsAutomations,
   dashboards: bookingsDashboards,

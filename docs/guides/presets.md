@@ -86,7 +86,7 @@ export const studio = defineProduct({
   part's page (the gym's Today holds today's checklists under Today).
 - **`menus`** gives each role's places by role key:
   - `admin`, `member` and `viewer`;
-  - a pack role's key (`coach`).
+  - a pack role's key (`staffmember`).
 
   A pack role with no menu gets every place holding something it may open.
 - **`settings`** files each pack's typed settings (`packs`) and set-up lists (`lists`) under a place

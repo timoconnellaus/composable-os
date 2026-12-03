@@ -496,13 +496,13 @@ describe("a pack role's client in the mobile app (ADR 0451)", () => {
       join(dir, "product.ts"),
       read(dir, "product.ts").replace(
         /(\n\s*web: \{[^\n]*\},)/,
-        '$1\n  mobile: { dir: "apps/mobile", roles: ["rostering.team", { role: "bookings.coach", grants: ["rostering:roster"] }] },',
+        '$1\n  mobile: { dir: "apps/mobile", roles: ["rostering.team", { role: "bookings.staffmember", grants: ["rostering:roster"] }] },',
       ),
     );
     const generated = await cos("client", "generate");
     expect(generated.code, generated.output).toBe(0);
-    const coach = read(dir, "apps/mobile/src/client/roles/bookings.coach.ts");
-    expect(coach).toContain("createBookingsCoachClient");
+    const coach = read(dir, "apps/mobile/src/client/roles/bookings.staffmember.ts");
+    expect(coach).toContain("createBookingsStaffmemberClient");
     expect(coach).toContain("With the grants rostering:roster");
     expect(coach).toContain('"x.bookings.roster"');
     expect(coach).toContain('"x.rostering.week"');

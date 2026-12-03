@@ -84,7 +84,7 @@ export const whoInput = z
         .string()
         .min(1)
         .max(81)
-        .describe("admin, member, or a pack's fixed role (rostering.team, bookings.coach)"),
+        .describe("admin, member, or a pack's fixed role (rostering.team, bookings.staffmember)"),
     }),
     z.object({
       kind: z.literal("grant"),
