@@ -335,13 +335,15 @@ async function partiesData(
     }
     const table = sql.table(before.tableName);
     const col = (f: FieldState) => sql.ref(`p.${f.columnName}`);
-    const who = partyTo === "person" ? "core_person" : "core_organisation";
-    const targetTable = next.objects.find((o) => o.name === target)?.tableName;
+    // The person or organisation must still exist (in the Trash or not): the party's foreign key.
+    const who = visibleTable(orgReader(db), partyTo === "person" ? "person" : "organisation", "w");
+    // So must the record (in the Trash or not), when its object is installed already.
+    const installed = getObject(target);
     const live = sql`p.deleted_at IS NULL AND ${col(record)} IS NOT NULL AND ${col(party)} IS NOT NULL
-      AND EXISTS (SELECT 1 FROM ${sql.table(who)} w WHERE w.id = ${col(party)})
+      AND EXISTS (SELECT 1 FROM ${who} WHERE w.id = ${col(party)})
       ${
-        targetTable && current.objects.some((o) => o.tableName === targetTable)
-          ? sql`AND EXISTS (SELECT 1 FROM ${sql.table(targetTable)} t WHERE t.id = ${col(record)})`
+        installed
+          ? sql`AND EXISTS (SELECT 1 FROM ${visibleTable(orgReader(db), installed, "t")} WHERE t.id = ${col(record)})`
           : sql``
       }`;
     const roles = JSON.stringify(object.parties?.roles.map((r) => r.value) ?? []);
