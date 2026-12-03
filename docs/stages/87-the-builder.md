@@ -778,7 +778,14 @@ in parallel).
   still to be made). Criterion 2 waits for stage 86 step 1; criterion 7 of the spec as agreed is
   step 11.
 
-- **Step 4** — not built — needs: step 3 — The checks sandbox
+- **Step 4** — built — PR #TBD — The checks sandbox: `apps/checks` (a Node server running `cos
+  ext test` and the screen lint on an extension's files, its image built from the checkout, and
+  cos-checks, the Worker holding it as a container with no network, one per client), the runner's
+  `runChecks` over `CHECKS_SANDBOX` (kept apart per client) or `COS_CHECKS_URL` in development,
+  `build.extension` failing a change whose tests or screen rules fail and saying which, Publish
+  running it again, the dialog naming the three checks, and release.yml building and testing the
+  image for each release; no migration, ADR 1092. Left for staging: the image pushed to a registry
+  and the deploy engine making the container application and the binding (ADR 1092)
 
 - **Step 5** — not built — needs: step 2, stage 86 step 1 — Starting a product, packs, menu and
   words

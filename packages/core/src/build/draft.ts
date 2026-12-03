@@ -8,6 +8,7 @@ import type { Kysely } from "kysely";
 import { createTestSimulation } from "../automations/simulate.ts";
 import { toOperationError } from "../errors.ts";
 import type { AnyOperation, BuildTool, HandlerContext } from "../operation.ts";
+import { type BuildSandbox, SANDBOX_NOT_RUN, sandboxIssueLine } from "./sandbox.ts";
 
 /** One change as the Build page, the publish dialog and the builder see it. */
 export interface BuildChangeView {
@@ -39,8 +40,11 @@ export interface BuildChecks {
   seq: number;
   issues: { change: string | null; words: string | null; message: string }[];
   at: string;
-  /** The extension tests (`cos ext test`) did not run: they arrive with the checks sandbox. */
-  testsRan: false;
+  /**
+   * The checks sandbox (stage 87 step 4, ADR 1092): `cos ext test` and the screen lint on the
+   * draft's extensions. Its issues are in `issues` too.
+   */
+  sandbox: BuildSandbox;
 }
 
 /** What a change's dry run (or, once live, its replay) answered, kept as its `result`. */
@@ -381,13 +385,40 @@ export function checksOf(
   changes: readonly BuildChangeRow[],
   seq: number,
   at: string,
+  sandbox: BuildSandbox,
 ): BuildChecks {
-  const issues = outcome.earlier
+  const wordsOf = (id: string | null) => changes.find((c) => c.id === id)?.words ?? null;
+  const issues: BuildChecks["issues"] = outcome.earlier
     .filter((e) => !e.ok)
     .map((e) => ({
       change: e.id,
-      words: changes.find((c) => c.id === e.id)?.words ?? null,
+      words: wordsOf(e.id),
       message: e.message ?? "It no longer applies.",
     }));
-  return { state: issues.length ? "failed" : "passed", seq, issues, at, testsRan: false };
+  for (const issue of sandbox.issues) {
+    issues.push({
+      change: issue.change,
+      words: wordsOf(issue.change),
+      message: sandboxIssueLine(issue),
+    });
+  }
+  // A sandbox that did not answer fails the checks with why, and holds no issue of its own.
+  if (sandbox.reason && (sandbox.tests === "failed" || sandbox.screens === "failed")) {
+    issues.push({ change: null, words: null, message: sandbox.reason });
+  }
+  return { state: issues.length ? "failed" : "passed", seq, issues, at, sandbox };
+}
+
+/**
+ * The draft's checks as kept, read so a page always sees a sandbox state: checks kept before the
+ * checks sandbox (stage 87 step 4) have none, and say the tests did not run.
+ */
+export function readChecks(text: string | null | undefined): BuildChecks | null {
+  const kept = parseJson<(Omit<BuildChecks, "sandbox"> & { sandbox?: BuildSandbox }) | null>(
+    text,
+    null,
+  );
+  if (!kept) return null;
+  const { testsRan: _old, ...rest } = kept as typeof kept & { testsRan?: unknown };
+  return { ...rest, sandbox: kept.sandbox ?? SANDBOX_NOT_RUN };
 }

@@ -268,6 +268,38 @@ export interface ProducerResult {
   durationMs: number;
 }
 
+/** Which of the checks sandbox's checks an issue is from (stage 87 step 4, ADR 1092). */
+export type SandboxCheck = "tests" | "screens";
+
+/** One problem the checks sandbox found in an extension's files. */
+export interface SandboxIssue {
+  /** The extension whose files it is in. */
+  extension: string;
+  check: SandboxCheck;
+  /** The file, from the extension's folder, when the issue has one. */
+  file?: string;
+  line?: number;
+  message: string;
+}
+
+/** What one check of the sandbox said: passed when it found no issue. */
+export interface SandboxCheckResult {
+  ok: boolean;
+  issues: SandboxIssue[];
+}
+
+/**
+ * What the checks sandbox answered for a list of extensions at their commits (stage 87 step 4,
+ * ADR 1092): `cos ext test` (every tool and automation named in a test, and the tests passing)
+ * and the screen lint (the shared parts, the block lint, the display lint), each pass or fail
+ * with its issues. `not_run` when the deployment has no sandbox (the tests did not run, and the
+ * publish dialog says so); `broken` when it has one that did not answer, which fails the checks.
+ */
+export type SandboxRun =
+  | { state: "ran"; tests: SandboxCheckResult; screens: SandboxCheckResult; ms: number }
+  | { state: "not_run"; reason: string }
+  | { state: "broken"; reason: string };
+
 export interface ExtensionHost {
   /**
    * Writes `files` as `/extensions/<id>/` in the workspace (replacing what was there) and
@@ -341,4 +373,10 @@ export interface ExtensionHost {
     base: string | null;
     prompt: string;
   }): Promise<{ text: string; model: string } | null>;
+  /**
+   * Runs `cos ext test` and the screen lint on each extension's files at its commit in the checks
+   * sandbox (stage 87 step 4, ADR 1092): a container with the platform's checkout and no network.
+   * Absent on a host that has none (a test's fake host), which answers as `not_run`.
+   */
+  runChecks?(input: { extensions: { id: string; commit: string }[] }): Promise<SandboxRun>;
 }

@@ -10,7 +10,8 @@
     "./build": "./src/build.ts",
     "./typecheck": "./src/typecheck.ts",
     "./sdk-artifacts": "./src/sdk-artifacts.ts",
-    "./cli": "./src/node/cli.ts"
+    "./cli": "./src/node/cli.ts",
+    "./test": "./src/node/test.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
