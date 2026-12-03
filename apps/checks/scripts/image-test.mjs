@@ -38,7 +38,7 @@ const fail = (message) => {
 };
 try {
   // `--network none` has no published ports, so the run is sent from inside the container.
-  spawnSync("docker", ["exec", "-d", id, "node", "dist/server.mjs"]);
+  spawnSync("docker", ["exec", "-d", id, "node", "bundle/server.mjs"]);
   const post = (body) => {
     const script = `const r = await fetch("http://127.0.0.1:8080/run", { method: "POST", body: process.argv[1] }); console.log(await r.text());`;
     const out = spawnSync(

@@ -15,7 +15,7 @@ import {
   type SandboxIssue,
 } from "@composable-os/core";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { runChecks } from "../src/checks/sandbox.ts";
+import { runChecks, timingLine } from "../src/checks/sandbox.ts";
 import { extensionHost } from "../src/index.ts";
 import { context, createAdmin, db, unique } from "./helpers.ts";
 
@@ -90,7 +90,9 @@ const standIn = {
       extensions: body.extensions,
     });
     if (sandbox.mode === "down") return new Response("container failed to start", { status: 503 });
-    return Response.json(answer(body.extensions));
+    return Response.json(answer(body.extensions), {
+      headers: { "cos-checks-start": "cold;ms=4200" },
+    });
   },
 } as unknown as Fetcher;
 
@@ -412,5 +414,24 @@ describe("the draft's checks kept before the sandbox", () => {
       tests: "not_run",
       screens: "not_run",
     });
+  });
+});
+
+describe("the run's times, in the runner's log", () => {
+  const ran = {
+    state: "ran" as const,
+    tests: { ok: true, issues: [] },
+    screens: { ok: true, issues: [] },
+    ms: 3100,
+  };
+  it("names a cold container's start, the checks' time and the whole", () => {
+    const line = timingLine(2, "cold;ms=4200", ran, Date.now() - 7500);
+    expect(line).toMatch(
+      /^checks sandbox: 2 extension\(s\), cold container ready in 4200 ms, checks 3100 ms, total 75\d\d ms$/,
+    );
+  });
+
+  it("says so when the answer did not say how the container started", () => {
+    expect(timingLine(1, null, ran, Date.now())).toContain("container n/a, checks 3100 ms");
   });
 });

@@ -9,8 +9,8 @@ shared parts, the block lint, the display lint, from the checkout's `scripts/`).
   (`declares`: its tools' and automations' names, from the manifest the runner evaluated).
 - `src/server.ts`: `POST /run { extensions }` → `{ tests, screens, ms }`. Each run is a job
   process (`src/job.ts`) in a process group of its own, killed with everything it started at its
-  five-minute deadline or when the caller goes (`src/supervise.ts`). Bundled to `dist/server.mjs`
-  and `dist/job.mjs` (`scripts/build.mjs`).
+  five-minute deadline or when the caller goes (`src/supervise.ts`). Bundled to `bundle/server.mjs`
+  and `bundle/job.mjs` (`scripts/build.mjs`).
 - An extension's code never runs in Node here: its tests run in workerd, and its files are read
   as text. The tests see only its source files (no config file, no dot-file); the lint reads every
   file.
@@ -31,6 +31,9 @@ Under `pnpm dev`, the runner sends checks to `COS_CHECKS_URL` (`apps/runner/.dev
 `http://localhost:8788`); with the server not running, Build says the tests did not run. The server
 on a developer's machine has the machine's network; only the container has none.
 
-cos-checks is not in the release manifest yet: `release.yml` builds and tests the image for each
-release, and the deploy engine does not make container applications yet (ADR 1092, "What staging
-still needs").
+`pnpm build` writes the server's bundles to `bundle/` (what the image runs) and the Worker to
+`dist/` (`wrangler deploy --dry-run`, without the image). cos-checks is a fleet Worker: the release
+pushes the image to the fleet account's registry (`scripts/release/push-checks-image.ts`) and the
+deploy engine makes its container application. Without the image or a token that may use
+Containers, a fleet runs without the sandbox and says so (ADR 1092, "The release, and a fleet";
+docs/deploying.md, "The checks sandbox on a fleet").

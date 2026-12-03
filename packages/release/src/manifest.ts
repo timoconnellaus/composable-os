@@ -122,6 +122,26 @@ export interface WorkerEntry {
    * their `entrypoint` (docs/integrations.md).
    */
   gatekeeperBindings?: { prefix: string; entrypoint: string };
+  /**
+   * Containers the Worker's Durable Object classes run (cos-checks, stage 87 step 4, ADR 1092).
+   * The image is the release's own, pushed by release.yml to the account's Cloudflare registry
+   * under the name the release gives it; the engine makes the container application, or, without
+   * the image or the permission, leaves the Worker without it and unbound.
+   */
+  containers?: ManifestContainer[];
+}
+
+export interface ManifestContainer {
+  /** The Durable Object class that runs it. */
+  className: string;
+  /**
+   * The image in the account's registry, without the account: `<name>:<tag>`. Only when
+   * release.yml pushed it for this release (its `checks-image` environment set up): without it,
+   * the engine makes no container application and binds nothing to the Worker.
+   */
+  image?: { name: string; tag: string };
+  instanceType: string;
+  maxInstances: number;
 }
 
 export type ResourceType =

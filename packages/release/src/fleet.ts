@@ -27,6 +27,8 @@ export const FLEET_PACKAGES = Object.freeze({
   operator: "apps/operator",
   /** cos-front: clients' own web hostnames (stage 66 step 8, ADR 0619). */
   front: "apps/front",
+  /** cos-checks: the checks sandbox's container (stage 87 step 4, ADR 1092). */
+  checks: "apps/checks",
 });
 
 /**
@@ -161,7 +163,8 @@ export function isFleetWorker(worker: Pick<WorkerEntry, "package" | "role">): bo
     worker.role === "fleet" ||
     worker.package === FLEET_PACKAGES.clientDb ||
     worker.package === FLEET_PACKAGES.operator ||
-    worker.package === FLEET_PACKAGES.front
+    worker.package === FLEET_PACKAGES.front ||
+    worker.package === FLEET_PACKAGES.checks
   );
 }
 
@@ -374,6 +377,12 @@ export function fleetBindings(
         class_name: PARKING_LEDGER_CLASS,
       },
     );
+    // The checks sandbox (ADR 1092), when the release has it: the runner sends each client's
+    // checks to cos-checks, kept apart by the client's container (keepChecksApart).
+    const checks = manifest.workers.find((w) => w.package === FLEET_PACKAGES.checks);
+    if (!isApp && checks) {
+      add.push({ type: "service", name: "CHECKS_SANDBOX", service: workerName(checks.name) });
+    }
     if (isApp) {
       // The app's binding to the runner carries the props without which callAs refuses.
       change = (b) =>

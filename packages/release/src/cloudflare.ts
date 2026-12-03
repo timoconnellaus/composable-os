@@ -187,6 +187,25 @@ export function gatewaySettingsOf(gateway: AiGateway): Record<string, unknown> {
   return out;
 }
 
+/** A container application, as the Containers API answers (only what the engine reads). */
+export interface ContainerApplication {
+  id: string;
+  name: string;
+  max_instances?: number;
+  configuration: { image: string; instance_type?: string };
+  durable_objects?: { namespace_id: string };
+}
+
+/** What creating a container application sends. */
+export interface ContainerApplicationRequest {
+  name: string;
+  configuration: { image: string; instance_type: string };
+  max_instances: number;
+  /** Deprecated by the API in favour of `max_instances`; wrangler still sends 0. */
+  instances: 0;
+  durable_objects: { namespace_id: string };
+}
+
 export interface CloudflareClientOptions {
   token: string;
   apiBase?: string;
@@ -1035,6 +1054,61 @@ export class CloudflareClient {
         `${this.scripts(accountId)}/${name}/settings`,
       )
     ).result.bindings;
+  }
+
+  // ---- Containers (stage 87 step 4, ADR 1092) -------------------------------------------------
+
+  /**
+   * The account's container applications named `name` (`GET /containers/applications`, as
+   * wrangler's deploy lists them). Each is tied to the Durable Object namespace whose class runs it.
+   */
+  async listContainerApplications(accountId: string, name?: string) {
+    const query = name ? `?name=${encodeURIComponent(name)}` : "";
+    return (
+      await this.request<ContainerApplication[]>(
+        "GET",
+        `/accounts/${accountId}/containers/applications${query}`,
+      )
+    ).result;
+  }
+
+  /** Creates a container application (wrangler's deploy makes the same request). */
+  async createContainerApplication(accountId: string, application: ContainerApplicationRequest) {
+    return (
+      await this.request<ContainerApplication>(
+        "POST",
+        `/accounts/${accountId}/containers/applications`,
+        application,
+      )
+    ).result;
+  }
+
+  /** Changes an application's settings; a new image reaches its containers by a rollout. */
+  async modifyContainerApplication(
+    accountId: string,
+    id: string,
+    changes: Pick<ContainerApplicationRequest, "configuration" | "max_instances">,
+  ) {
+    await this.request("PATCH", `/accounts/${accountId}/containers/applications/${id}`, changes);
+  }
+
+  /** Rolls an application's containers onto `configuration` (its image), all of them at once. */
+  async rollOutContainerApplication(
+    accountId: string,
+    id: string,
+    configuration: ContainerApplicationRequest["configuration"],
+  ) {
+    await this.request("POST", `/accounts/${accountId}/containers/applications/${id}/rollouts`, {
+      description: "Composable OS release",
+      strategy: "rolling",
+      kind: "full_auto",
+      step_percentage: 100,
+      target_configuration: configuration,
+    });
+  }
+
+  async deleteContainerApplication(accountId: string, id: string) {
+    await unless404(this.request("DELETE", `/accounts/${accountId}/containers/applications/${id}`));
   }
 
   // ---- Workflows ------------------------------------------------------------------------------

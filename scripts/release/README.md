@@ -15,6 +15,9 @@ How releases are built (ADR 0053, ADR 0160, ADR 0161). Deploying them is `packag
   own exactly as it would be built alone, then merges them (`merge.ts`): each product's bundle and
   manifest under its own name and one `SHA256SUMS` listing every file, refused if a part's files
   are not what its own `SHA256SUMS` lists.
+- `--images-pushed` (release.yml passes it when its push job pushed this version's checks image,
+  `push-checks-image.ts`): the manifest names the container images. Without it, cos-checks'
+  entry names none and a fleet runs without the checks sandbox (ADR 1092).
 - `manifest-lib.ts` turns each `wrangler.jsonc` into the manifest (bindings, resources, secrets,
   crons, Durable Object migrations, queue consumers), with placeholders for account values. An
   unknown wrangler key fails the build: decide how installed deployments get it, then extend the
