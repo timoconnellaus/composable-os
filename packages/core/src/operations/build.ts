@@ -5,6 +5,7 @@
 // through `build.change` (actor `assistant`, never offered to MCP); everything else here is a
 // person's, from the Build page.
 import { z } from "zod";
+import { businessName } from "../agreements/copy.ts";
 import { applyToCopy, copyIdsOf, copyRecorded, rebuildCopy, samplesOf } from "../build/copy.ts";
 import {
   type BuildChangeRow,
@@ -116,6 +117,11 @@ const draftSchema = z.object({
   canPublish: z.boolean(),
   /** How many versions have been published. */
   versions: z.number(),
+  /**
+   * The business the top bar names (`the-builder.html`): its name (Settings' organisation name,
+   * else the deployment's label, as its copies say it), and the product it started from.
+   */
+  business: z.object({ name: z.string(), startedFrom: z.string().nullable() }),
 });
 
 export const lockedBy = (
@@ -139,7 +145,12 @@ async function draftAnswer(ctx: HandlerContext) {
         .executeTakeFirst()
     )?.n ?? 0,
   );
-  if (!draft) return { draft: null, changes: [], canPublish: false, versions };
+  // What the top bar names: the business, and the product it started from unless that is the
+  // name it already shows (a deployment whose organisation name is not set is named by its label).
+  const { name } = await businessName(ctx.db);
+  const product = currentProduct()?.label ?? null;
+  const business = { name, startedFrom: product && product !== name ? product : null };
+  if (!draft) return { draft: null, changes: [], canPublish: false, versions, business };
   const rows = await loadDraftChanges(ctx.db, draft.id);
   const checks = readChecks(draft.checks);
   const last = rows.at(-1)?.seq ?? 0;
@@ -169,6 +180,7 @@ async function draftAnswer(ctx: HandlerContext) {
       checks.seq === last &&
       rows.every((r) => r.state === "draft"),
     versions,
+    business,
   };
 }
 

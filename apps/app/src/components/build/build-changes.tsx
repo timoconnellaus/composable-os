@@ -48,7 +48,9 @@ export function ChecksLine({ draft }: { draft: BuildDraft }) {
     return (
       <Alert variant="destructive" data-testid="build-checks">
         <CircleAlertIcon />
-        <AlertTitle>The checks failed. Fix these in the chat, or undo them:</AlertTitle>
+        <AlertTitle className="line-clamp-none">
+          The checks failed. Fix these in the chat, or undo them:
+        </AlertTitle>
         <AlertDescription>
           <ul className="list-disc pl-4">
             {checks.issues.map((issue) => (
@@ -69,7 +71,7 @@ export function ChecksLine({ draft }: { draft: BuildDraft }) {
   return (
     <Alert data-testid="build-checks">
       <CircleCheckIcon />
-      <AlertTitle>{words.title}</AlertTitle>
+      <AlertTitle className="line-clamp-none">{words.title}</AlertTitle>
       {words.note ? <AlertDescription>{words.note}</AlertDescription> : null}
     </Alert>
   );

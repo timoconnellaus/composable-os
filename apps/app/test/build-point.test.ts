@@ -74,15 +74,23 @@ describe("the names a page marks", () => {
     expect(pointed?.names[2]).toMatchObject({ field: "status", column: "active" });
   });
 
-  it("name a part with no label by the words it shows, and a page by its own", () => {
+  it("name a row by its record's title, never the text of its cells, and a page by its own", () => {
     const page = el(null, pointAt({ kind: "page", label: "People", path: "/people" }));
+    const table = el(page, pointAt({ kind: "list", object: "person", label: "People table" }));
     const row = el(
-      page,
-      pointAt({ kind: "record", object: "person", record: "per_1" }),
-      "Ada  Lovelace",
+      table,
+      pointAt({ kind: "record", object: "person", record: "per_1", label: "Ada Lovelace" }),
+      "AL Ada Lovelace — — 3 Dec 2026, 11:00",
     );
-    expect(at(row)?.label).toBe("Ada Lovelace");
+    const cell = el(row, {}, "AL");
+    expect(at(cell)?.label).toBe("People table · Ada Lovelace");
     expect(at(page)?.label).toBe("People");
+  });
+
+  it("name a mark with no label (not one of ours) by its kind, not its text", () => {
+    const page = el(null, pointAt({ kind: "page", label: "People", path: "/people" }));
+    const row = el(page, { [POINT_ATTRIBUTE]: '{"kind":"record"}' }, "SC Sample Customer — —");
+    expect(at(row)?.label).toBe("record");
   });
 
   it("skip a mark that is not ours, and point at nothing outside a marked part", () => {
