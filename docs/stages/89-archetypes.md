@@ -294,8 +294,12 @@ parallel).
 
 - **Step 4** — not built — needs: step 1 — Scheduled, adopted by Bookings and Jobs
 
-- **Step 5** — in progress — branch `timoconnellaus/stage-89-parties` — Parties, a core record;
-  Deals' participants moved onto it; Jobs' roles
+- **Step 5** — built — PR #676 — Parties, a core record; Deals' participants moved onto it; Jobs'
+  roles: `core_party` (migration 1830), `ObjectSpec.parties` checked by `validateManifest`,
+  `party.add`, `party.remove` and `party.list` with the object's own permissions, carried by merge,
+  erase and the Trash; the record page's People and the person's "On these records"; Deals'
+  participants moved by `parties.movedFrom`, counted in `cos ext check` (ADR 1141's amendment), and
+  `deals.participant` retired; Jobs' agency, property manager, landlord and tenant
 
 - **Step 6** — not built — needs: step 2, step 3, step 4, stage 86 step 1 — Roles and screen
   bindings named by each archetype
