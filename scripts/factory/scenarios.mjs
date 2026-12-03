@@ -18,7 +18,15 @@
 // regression test when the item merges.
 
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { home, paths } from "./store.mjs";
 
@@ -86,6 +94,7 @@ export function runScenarios({ id, sha, repoRoot, walkthrough = false, keep = fa
       videos = join(paths.walkthroughs(id), sha.slice(0, 12));
       const from = join(dir, manifest.walkthrough.videos);
       if (existsSync(from)) cpSync(from, videos, { recursive: true });
+      shrinkVideos(videos, log);
     }
   } finally {
     if (!keep)
@@ -95,4 +104,54 @@ export function runScenarios({ id, sha, repoRoot, walkthrough = false, keep = fa
       });
   }
   return { sha, passed, at: new Date().toISOString(), log, videos };
+}
+
+// Walkthroughs are uploaded for the owner to watch, so each is made small first: H.264 at most
+// 960 wide, 10 frames a second, no sound, and clips under 2 seconds dropped. App screens are
+// mostly still, so a minute is about 200 KB. Without ffmpeg the recordings stay as they are.
+export function shrinkVideos(dir, log) {
+  if (!existsSync(dir)) return;
+  const webms = readdirSync(dir, { recursive: true })
+    .map(String)
+    .filter((f) => f.endsWith(".webm"));
+  for (const f of webms) {
+    const from = join(dir, f);
+    const to = from.replace(/\.webm$/, ".mp4");
+    const r = spawnSync(
+      "ffmpeg",
+      [
+        "-y",
+        "-loglevel",
+        "error",
+        "-i",
+        from,
+        "-vf",
+        "scale='min(960,iw)':-2,fps=10",
+        "-c:v",
+        "libx264",
+        "-preset",
+        "veryfast",
+        "-crf",
+        "30",
+        "-pix_fmt",
+        "yuv420p",
+        "-movflags",
+        "+faststart",
+        "-an",
+        to,
+      ],
+      { encoding: "utf8" },
+    );
+    if (r.status === 0) {
+      rmSync(from);
+      // A page that opened and closed (a sign-in, a second tab) leaves a blank second or so.
+      const d = spawnSync(
+        "ffprobe",
+        ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", to],
+        { encoding: "utf8" },
+      );
+      if (Number(d.stdout) < 2) rmSync(to);
+    } else if (log)
+      writeFileSync(log, `\nffmpeg left ${f} as it was: ${r.stderr ?? r.error}\n`, { flag: "a" });
+  }
 }

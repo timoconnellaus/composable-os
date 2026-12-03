@@ -14,6 +14,10 @@ const storageState = "e2e/.auth/user.json";
 // The factory's recorded walkthrough (docs/factory/README.md): a video of every test, slowed so a
 // person can follow it, at desktop and phone widths alike.
 const walkthrough = process.env.FACTORY_VIDEO === "1";
+// Recorded at the screen's own size, so its words are readable; the factory shrinks the file
+// before it is uploaded (scripts/factory/scenarios.mjs).
+const video = (width: number, height: number) =>
+  walkthrough ? { video: { mode: "on" as const, size: { width, height } } } : {};
 
 export default defineConfig({
   testDir: "./e2e",
@@ -41,7 +45,12 @@ export default defineConfig({
     {
       name: "desktop",
       testIgnore: ["smoke.spec.ts", "live/**"],
-      use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 900 }, storageState },
+      use: {
+        ...devices["Desktop Chrome"],
+        viewport: { width: 1280, height: 900 },
+        storageState,
+        ...video(1280, 900),
+      },
     },
     {
       name: "phone",
@@ -53,6 +62,7 @@ export default defineConfig({
         isMobile: true,
         hasTouch: true,
         storageState,
+        ...video(390, 844),
       },
     },
   ],
