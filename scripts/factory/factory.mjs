@@ -467,6 +467,7 @@ function rolePrompt(item, r) {
         "",
       ]
     : [];
+  const last = item.history.at(-1);
   return [
     `You are the ${r} for factory item ${item.id}: ${item.title}. ${src}`,
     `Read ${join(ROOT, "docs/factory/README.md")} and your role below before anything else. When you`,
@@ -474,6 +475,7 @@ function rolePrompt(item, r) {
     `can't finish your station, don't just stop: run factory event ${item.id} blocked --detail "<why, and what you need>".`,
     `\`factory\` is a command on your PATH; this workspace's branch may not have the factory's files. Run it as a plain command (no cd, pipe, redirect or $(...)): only a plain call runs outside the sandbox. It takes your commit from HEAD, and \`--sha main\` for main.`,
     ...request,
+    ...(last?.detail ? ["", `Why you were called: ${last.event}: ${last.detail}`] : []),
     "",
     brief,
   ].join("\n");
@@ -1012,7 +1014,7 @@ const commands = {
           "view",
           String(item.pr),
           "--json",
-          "state,headRefOid,statusCheckRollup,mergeCommit",
+          "state,headRefOid,statusCheckRollup,mergeCommit,mergeable",
         ]),
       );
       let next = item;
@@ -1022,7 +1024,16 @@ const commands = {
         };
       else if (pr.state === "OPEN") {
         next = apply(next, { type: "head-moved", sha: pr.headRefOid });
-        if (next.station === "ci" && !next.waiting) {
+        if (
+          ["ci", "merge"].includes(next.station) &&
+          !next.waiting &&
+          pr.mergeable === "CONFLICTING"
+        )
+          next = apply(next, {
+            type: "conflict",
+            detail: "the PR conflicts with main, so CI can't run: merge origin/main and resolve it",
+          });
+        else if (next.station === "ci" && !next.waiting) {
           const checks = pr.statusCheckRollup ?? [];
           const done =
             checks.length > 0 && checks.every((c) => (c.status ?? "COMPLETED") === "COMPLETED");

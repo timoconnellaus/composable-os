@@ -3,7 +3,7 @@
 // so every rule (bounce and fix limits, verdicts tied to a commit, where the owner is needed) is
 // tested directly in machine.test.mjs.
 
-export const LIMITS = { bounces: 2, ciFixes: 3 };
+export const LIMITS = { bounces: 2, ciFixes: 3, conflicts: 3 };
 
 // Stations in order. `waiting` on an item says it is held for the owner at its station.
 export const STATIONS = [
@@ -200,6 +200,21 @@ export function apply(item, e) {
           e.detail,
         );
       return move(item, "ci-fix", "ci-failed", { ciFixes, detail: e.detail });
+    }
+
+    // The PR conflicts with main, so GitHub runs no CI on it: the CI fixer merges main and
+    // resolves it. Not a CI failure (main moved), so it has its own count.
+    case "conflict": {
+      expect(item, "ci", "merge");
+      const conflicts = (item.conflicts ?? 0) + 1;
+      if (conflicts > LIMITS.conflicts)
+        return hold(
+          { ...item, conflicts },
+          `stuck: the PR conflicted with main ${LIMITS.conflicts} times`,
+          "conflict",
+          e.detail,
+        );
+      return move(item, "ci-fix", "conflict", { conflicts, detail: e.detail });
     }
 
     case "fixed":
