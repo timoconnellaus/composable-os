@@ -52,8 +52,8 @@ describe("a product's features (stage 91 step 4)", () => {
         expect(part.switchable, `${pack}.${name}`).toBe(false);
       }
     }
-    expect(gym.features).toBeUndefined();
-    expect(crm.features).toBeUndefined();
+    expect((gym as Product).features).toBeUndefined();
+    expect((crm as Product).features).toBeUndefined();
     expect(messages(gym)).toEqual([]);
     expect(releasedProducts().gym?.features).toEqual({});
   });
