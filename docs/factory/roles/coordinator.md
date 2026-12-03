@@ -59,7 +59,9 @@ to see:
 | watch the walkthrough | the video in `~/.local/share/composable-os-factory/walkthroughs/<id>/`, opened in Orca |
 | stuck | the history and the last session's output |
 
-The owner answers. Then:
+The mockup and walkthrough gates are kim interviews the factory opens itself (linked from the
+floor), and `factory reconcile` turns the owner's answer into the event. For those, just run
+reconcile. For the others, the owner answers you. Then:
 
 - A mockup approval becomes `mockup-approve`, and a change becomes `mockup-change --detail "<what and why>"`. Log the decision in `docs/factory/design/decisions.md`.
 - A walkthrough comment becomes `walkthrough-comment --detail "<time: what>"`, and an approval

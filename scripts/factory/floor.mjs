@@ -50,7 +50,7 @@ function card(i, repo, now) {
   return `<article class="card${i.waiting ? " waiting" : ""}" data-name="${esc(i.id)}">
   <header><b>${esc(i.title)}</b></header>
   <p class="meta">${esc(i.id)} · ${esc(i.kind)}${i.screens ? " · screens" : ""}${pr}</p>
-  ${i.waiting ? `<p class="gate">Waiting for you: ${esc(i.waiting.reason)}</p>` : ""}
+  ${i.waiting ? `<p class="gate">Waiting for you: ${esc(i.waiting.reason)}${i.gate?.url ? ` · <a href="${esc(i.gate.url)}" target="_blank" rel="noopener">answer it</a>` : ""}</p>` : ""}
   ${counts.length ? `<p class="meta">${counts.join(" · ")}</p>` : ""}
   <p class="meta">${esc(last?.event)} ${ago(last?.at, now)}</p>
   <details><summary>History</summary><ul>${steps}</ul></details>

@@ -34,6 +34,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { readSpecs, summarise } from "../stage-status.mjs";
 import { renderFloor } from "./floor.mjs";
+import { CHANGES_PROMPT, decision, GATES, readWalkthrough, walkthroughPage } from "./gates.mjs";
 import { apply, newItem, order, role, TransitionError, verifierModel } from "./machine.mjs";
 import { measures, reworkLinks } from "./measures.mjs";
 import { readManifest, runScenarios } from "./scenarios.mjs";
@@ -143,6 +144,84 @@ function refreshFloor(s) {
   } catch (err) {
     console.error(`(the floor in kim wasn't updated: ${err.message.split("\n")[0]})`);
   }
+}
+
+// A gate for the owner, in kim: the walkthrough (a page made from the run) or the mockup (the
+// designer's own interview). The decision question goes in it; reconcile reads the answer.
+function openGate(item, kind, kimSession) {
+  let session = kimSession;
+  let url = null;
+  if (kind === "walkthrough") {
+    const run = readWalkthrough(item.scenarioRun?.videos ?? "");
+    const page = join(shared(), "gates", `${item.id}.html`);
+    mkdirSync(dirname(page), { recursive: true });
+    writeFileSync(
+      page,
+      walkthroughPage(item, run, (f) => readFileSync(f).toString("base64")),
+    );
+    const created = JSON.parse(
+      sh(
+        "kim",
+        [
+          "session",
+          "create",
+          "--title",
+          `Walkthrough: ${item.title}`,
+          "--agent-session",
+          "factory",
+          "--open-stage",
+        ],
+        { cwd: ROOT },
+      ),
+    );
+    session = created.id;
+    url = created.url;
+    sh("kim", [
+      "artifact",
+      "add",
+      session,
+      "--file",
+      page,
+      "--kind",
+      "mockup",
+      "--title",
+      "Walkthrough",
+      "--description",
+      "The agreed examples acted out at desktop and phone widths, with each scene's checks",
+      "--show",
+    ]);
+  }
+  if (!session) throw new Error(`a ${kind} gate needs the kim interview (--kim <session id>)`);
+  url ??= JSON.parse(sh("kim", ["session", "show", session])).url;
+  const g = GATES[kind];
+  sh("kim", [
+    "question",
+    "add",
+    session,
+    "--json",
+    JSON.stringify({
+      questions: [
+        {
+          type: "single-choice",
+          prompt: g.prompt,
+          options: g.options,
+          default: g.options[0],
+          recommendation:
+            kind === "walkthrough"
+              ? "The checks and the design check passed it. Approve if it does what you agreed."
+              : "The designer's pick, after the critic's review. Approve it, or say what to change.",
+        },
+        { type: "text", prompt: CHANGES_PROMPT },
+      ],
+    }),
+  ]);
+  try {
+    sh("orca", ["tab", "create", "--url", url, "--worktree", `path:${item.worktree}`]);
+  } catch {
+    // The tab is a convenience; the floor links the gate too.
+  }
+  console.log(`${kind} gate for ${item.id}: ${url}`);
+  return { kind, session, url };
 }
 
 // Orca knows the repository by its main checkout, not by any worktree of it.
@@ -555,6 +634,9 @@ const commands = {
       detail: f.detail,
     });
     if (type === "verify-pass") next = adoptScenarios(next);
+    if (next.waiting?.reason === "watch the walkthrough")
+      next = { ...next, gate: openGate(next, "walkthrough") };
+    if (type === "mockup-ready") next = { ...next, gate: openGate(next, "mockup", f.kim) };
     s.items[id] = next;
     save(s);
     console.log(print(next));
@@ -601,6 +683,26 @@ const commands = {
 
   reconcile() {
     const s = load();
+    const before = Object.fromEntries(open(s).map((i) => [i.id, i]));
+    // The owner's answers in kim.
+    for (const item of open(s).filter((i) => i.gate && i.waiting)) {
+      let questions = [];
+      try {
+        questions = JSON.parse(sh("kim", ["session", "show", item.gate.session])).questions ?? [];
+      } catch (err) {
+        console.error(`(couldn't read ${item.id}'s gate: ${err.message.split("\n")[0]})`);
+        continue;
+      }
+      const d = decision(item.gate.kind, questions);
+      if (!d) continue;
+      s.items[item.id] = { ...apply(item, d), gate: null };
+      try {
+        sh("kim", ["session", "stop", item.gate.session]);
+      } catch {
+        // Already stopped.
+      }
+      console.log(print(s.items[item.id]));
+    }
     for (const item of open(s).filter((i) => i.pr)) {
       const pr = JSON.parse(
         sh("gh", [
@@ -635,6 +737,15 @@ const commands = {
       }
     }
     save(s);
+    // An item that moved to a station with a session (a CI fix, a build after the owner's
+    // comments) gets its session, as `event` does.
+    for (const item of open(s)) {
+      const was = before[item.id];
+      if (!was || was.station === item.station || item.waiting) continue;
+      if (["idle", null].includes(role(item))) continue;
+      const l = launch(item);
+      console.log(`launched ${l.role} for ${item.id} on ${l.model}`);
+    }
   },
 
   merge(f) {

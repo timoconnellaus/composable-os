@@ -51,7 +51,9 @@ with the critic, say why. At most two rounds.
 In the kim interview, put the options with the pick first, the critic's scores, and a short "why
 this one". Then:
 
-`factory event <id> mockup-ready --detail "<n> options, picked <x>: <why in a line>"`
+`factory event <id> mockup-ready --kim <your interview's session id> --detail "<n> options, picked <x>: <why in a line>"`
+
+The factory adds the owner's decision question to your interview and reads the answer.
 
 The owner approves the mockup (`mockup-approve`) or changes it (`mockup-change`). Each time the
 owner picks between options or changes something, add a line to `docs/factory/design/decisions.md`:
