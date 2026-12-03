@@ -526,8 +526,10 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   back. A later run updates an untouched record or settings entry, leaves an edited or deleted
   one, keeps a dropped one, never re-runs a `call`, and gives a running business only `upgrade`
   entries. The install record's list hash includes `productSetupHash`, so a release that changes
-  setup, or a client moved to another product, runs it once; a failed entry writes no record and
-  is retried. `dryRunProductSetup` runs the setup over the builder's simulation (`simulatedCall`,
+  setup, or a client moved to another product, runs it once. An entry needing a pack the client
+  lacks (`setupPacks`) is skipped as `pack-missing` and runs once the pack is installed; a failed
+  entry is recorded with the install's `retry` time (from five minutes, doubling, to six hours),
+  so it is tried again then, never on every request. `dryRunProductSetup` runs the setup over the builder's simulation (`simulatedCall`,
   ADR 0022) with nothing written; an entry naming a pack record an earlier entry would make is
   `deferred` to the real run, as the simulation's overlay holds core's records only. A release's client kit carries `products.json` (each product's packs
   and retired packs), and `cos fleet upgrade` refuses, before it pauses anyone, a release that

@@ -20,7 +20,11 @@
 // (packages/db sql-export.ts, `HOST_ONLY_META`). Anything that changes
 // what a full run would do changes one of the two: a new release or a changed COS_PACKS or
 // COS_ORG_EXTENSIONS (the list), an admin's install, rollback, eject or uninstall (the table).
-// A run with a failure writes nothing, so the next isolate tries again, as before.
+// A run where a pack's install failed writes nothing, so the next isolate tries again, as before.
+// A run where only the product's setup failed (stage 91, ADR 1161 as amended 2026-12-03) writes
+// the record with a time to try again (`retry`), backing off from five minutes, doubling with each
+// failed run, to six hours: a setup entry that keeps failing is not run again on every request.
+// A release or a change to the client's packs or product changes the list, and runs it at once.
 import {
   currentProduct,
   productSetupHash,
@@ -43,6 +47,17 @@ interface Stamp {
   list: string;
   rows: string;
   results: ShippedInstallResult[];
+  /** The product's setup failed: when to run the install again, and how many runs have failed. */
+  retry?: { at: string; failures: number };
+}
+
+/** The first wait after a failed setup, and the longest. */
+export const SETUP_RETRY_FIRST_MS = 5 * 60_000;
+export const SETUP_RETRY_MAX_MS = 6 * 60 * 60_000;
+
+/** How long to wait after the `failures`th failed run in a row. */
+export function setupRetryDelay(failures: number): number {
+  return Math.min(SETUP_RETRY_FIRST_MS * 2 ** Math.max(0, failures - 1), SETUP_RETRY_MAX_MS);
 }
 
 // By environment (stage 66 step 5, ADR 0617): one client's list, with the settings it was made
@@ -125,28 +140,44 @@ export async function stampedInstall(
   db: CrmDb,
   env: ShippedListEnv,
   holds: HoldsShipped,
+  now: Date = new Date(),
 ): Promise<ShippedInstallResult[] | null> {
   const [list, { stamp, rows, shipped }] = await Promise.all([shippedListHash(env), read(db)]);
   if (!stamp || stamp.list !== list || stamp.rows !== rows || !Array.isArray(stamp.results)) {
     return null;
   }
+  // The product's setup failed last time: run again once its wait is over.
+  if (stamp.retry && now.getTime() >= Date.parse(stamp.retry.at)) return null;
   if (shipped.length && !(await holds(shipped))) return null;
   return stamp.results;
 }
 
-/** Records a finished install: only one where nothing failed. */
+/**
+ * Records a finished install: none where a pack's install failed. Where the product's setup
+ * failed (`setupFailed`), with a time to try again, later with each failed run in a row.
+ */
 export async function recordInstall(
   db: CrmDb,
   env: ShippedListEnv,
   results: ShippedInstallResult[],
+  options: { setupFailed?: boolean; now?: Date } = {},
 ): Promise<void> {
   if (results.some((r) => r.outcome === "failed")) return;
-  const [list, { rows }] = await Promise.all([shippedListHash(env), read(db)]);
+  const [list, { rows, stamp: before }] = await Promise.all([shippedListHash(env), read(db)]);
   const stamp: Stamp = {
     list,
     rows,
     results: results.map((r) => (r.outcome === "installed" ? { ...r, outcome: "unchanged" } : r)),
   };
+  if (options.setupFailed) {
+    // Failed runs in a row on the same list; a new list starts again from the first wait.
+    const failures = (before?.list === list ? (before.retry?.failures ?? 0) : 0) + 1;
+    const now = options.now ?? new Date();
+    stamp.retry = {
+      at: new Date(now.getTime() + setupRetryDelay(failures)).toISOString(),
+      failures,
+    };
+  }
   const value = JSON.stringify(stamp);
   await db.query
     .insertInto("core_meta")

@@ -17,7 +17,9 @@
 // | (a running business)         | -                  | -                | only with `upgrade`     |
 //
 // A `call` entry is never re-run when it changes (a changed call is a new key, `checkHistory`). A
-// failed entry is tried again at the next run; an applied one is not.
+// failed entry is tried again at the next run; an applied one is not. An entry needing a pack the
+// client does not have (an explicit pack list narrower than its product's) is skipped, not failed,
+// and runs once the pack is installed.
 //
 // Whether the client is a new business on its product is decided once, before its packs install
 // (`beginProductSetup`): a database with no extension installed and no record of an install is
@@ -41,6 +43,7 @@ import {
   setupEntryHash,
   setupHash,
   setupKind,
+  setupPacks,
   setupReferences,
 } from "@composable-os/products";
 import { createTestSimulation, type TestSimulation } from "../automations/simulate.ts";
@@ -66,6 +69,12 @@ export const SETUP_START_KEY = "$start";
 export const NOT_AN_UPGRADE = "not-an-upgrade";
 /** Why a `find` entry made nothing: the business has one already. */
 export const FOUND = "found";
+/**
+ * Why an entry made nothing: the client does not have a pack it needs (`setupPacks`), so it cannot
+ * run here. Never a failure (a failure holds back the install record and is retried): the entry
+ * runs at the first run after the pack is installed, which a change to the client's packs brings.
+ */
+export const PACK_MISSING = "pack-missing";
 
 /** Whether the client is a new business on the product (every entry) or running (upgrades only). */
 export type SetupStart = "new" | "running";
@@ -75,8 +84,8 @@ export type SetupStart = "new" | "running";
  *   - `applied`: it ran now (a new entry, or one that failed before);
  *   - `updated`: the product changed it and the business's copy was untouched, so it followed;
  *   - `unchanged`: nothing to do;
- *   - `skipped`: a new entry a running business does not take (not an upgrade), or a `find`
- *     entry whose record the business has;
+ *   - `skipped`: a new entry a running business does not take (not an upgrade), a `find` entry
+ *     whose record the business has, or an entry needing a pack the client does not have;
  *   - `left`: the product changed it and the business had edited or removed its copy;
  *   - `kept`: the product dropped it; what it made stays;
  *   - `failed`: it did not run, with why; tried again at the next run;
@@ -455,6 +464,9 @@ export async function runProductSetup(
   );
   const results: SetupEntryResult[] = [];
   const entries = product.setup ?? [];
+  const installed = await installedPacks(db);
+  /** The packs each entry skipped this run waits for: an entry that refers to it waits too. */
+  const waiting = new Map<string, string[]>();
   for (const entry of entries) {
     const result = await runEntry(
       db,
@@ -465,6 +477,8 @@ export async function runProductSetup(
       start,
       ids,
       at,
+      installed,
+      waiting,
     );
     results.push(result);
   }
@@ -482,6 +496,19 @@ export async function runProductSetup(
   return { product: product.id, start, results };
 }
 
+/** What an entry's values are, wherever its kind keeps them: where its `$ref`s are. */
+function entryValues(entry: SetupEntry): unknown {
+  if ("record" in entry) return [entry.record.values, entry.record.find];
+  if ("settings" in entry) return entry.settings.values;
+  return entry.call.input;
+}
+
+/** The ids of the extensions the client has installed. */
+async function installedPacks(db: CrmDb): Promise<ReadonlySet<string>> {
+  const rows = await db.query.selectFrom("core_extensions").select("id").execute();
+  return new Set(rows.map((r) => r.id));
+}
+
 async function runEntry(
   db: CrmDb,
   product: string,
@@ -491,6 +518,8 @@ async function runEntry(
   start: SetupStart,
   ids: Map<string, string | null>,
   at: () => string,
+  installed: ReadonlySet<string>,
+  waiting: Map<string, string[]>,
 ): Promise<SetupEntryResult> {
   const key = entry.key;
   const kind = setupKind(entry);
@@ -503,10 +532,13 @@ async function runEntry(
   const due =
     !row ||
     row.state === "failed" ||
+    (row.state === "skipped" && row.reason?.startsWith(PACK_MISSING)) ||
     (row.state === "skipped" && row.reason === NOT_AN_UPGRADE && entry.upgrade === true);
   if (due) {
-    // A new entry reaches a running business only as an upgrade; one that failed is tried again.
-    if (start === "running" && entry.upgrade !== true && row?.state !== "failed") {
+    // A new entry reaches a running business only as an upgrade; one that failed, or waited for a
+    // pack, is tried again (the business took it when it first came).
+    const waited = row?.state === "failed" || Boolean(row?.reason?.startsWith(PACK_MISSING));
+    if (start === "running" && entry.upgrade !== true && !waited) {
       await writeRow(
         db,
         product,
@@ -516,6 +548,25 @@ async function runEntry(
       );
       ids.set(key, null);
       return { key, outcome: "skipped", reason: NOT_AN_UPGRADE };
+    }
+    // A pack it needs is not installed here: skipped, and tried again once it is.
+    const missing = [
+      ...new Set([
+        ...setupPacks(entry).filter((pack) => !installed.has(pack)),
+        ...setupReferences(entryValues(entry)).refs.flatMap((ref) => waiting.get(ref) ?? []),
+      ]),
+    ];
+    if (missing.length) {
+      waiting.set(key, missing);
+      const reason = `${PACK_MISSING}: ${missing.join(", ")}`;
+      if (row?.state !== "skipped" || row.reason !== reason) {
+        console.warn(
+          `product setup ${product} ${key} skipped: this client does not have ${missing.join(", ")}, which the entry needs`,
+        );
+        await writeRow(db, product, key, { ...base, made: null, state: "skipped", reason }, at());
+      }
+      ids.set(key, null);
+      return { key, outcome: "skipped", reason };
     }
     try {
       const applied = await applyEntry(caller, entry, ids);
