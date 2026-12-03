@@ -5,6 +5,9 @@
 // that passes is installed on the copy at once; one that fails is recorded failed, with the
 // check's issues in its answer (the builder fixes them in the chat) and in the draft's checks, so
 // Publish stays disabled until a later commit of the same extension passes and takes its place.
+// The check includes the checks sandbox (step 4, ADR 1092): its tests and the screen rules, run on
+// the commit's files in a container with no network; a tool no test names or a failing test fails
+// the change the same way.
 // At Publish the change is applied on live with `extension.apply`, never queued.
 import { EXTENSION_ID_RE, type ExtensionManifest } from "@composable-os/sdk";
 import { z } from "zod";
@@ -27,6 +30,7 @@ import {
   extensionNames,
   extensionWords,
 } from "../build/extension.ts";
+import { keptSandbox, sandboxFor, sandboxIssueLine } from "../build/sandbox.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { type CheckIssue, checkExtension, requireHost } from "../extensions/install.ts";
 import type { SchemaChange } from "../extensions/reconciler.ts";
@@ -90,7 +94,9 @@ export const buildExtension = defineOperation({
   description:
     "Put a business's own extension in the builder's draft (the builder's turns only), in " +
     "place of extension.propose: commits the working copy written with extension.write, checks " +
-    "it as extension.check does, and records ONE change in the draft. When the check passes the " +
+    "it as extension.check does, runs its tests and the screen rules in the checks sandbox " +
+    "(every tool and automation must be named in a test, and the tests must pass), and " +
+    "records ONE change in the draft. When the check passes the " +
     "change is installed on the preview copy at once (the business sees it beside the chat) and " +
     "reaches live data only when a person presses Publish. When it fails, the answer is " +
     "status 'check_failed' with the issues, and the change is recorded as needing a fix: fix " +
@@ -178,10 +184,37 @@ export const buildExtension = defineOperation({
       message,
       ...(suggestion ? { suggestion } : {}),
     }));
-    const passed = checked.ok && checked.manifest !== null && checked.plan !== null;
     const manifest = checked.manifest;
     const version = manifest?.version ?? "";
     const changeInput: ExtensionChangeInput = { id: input.id, commit, version };
+    const rowId = newId("buildChange");
+    const checkPassed = checked.ok && manifest !== null && checked.plan !== null;
+
+    // The checks sandbox (stage 87 step 4, ADR 1092): its tests (every tool and automation named
+    // in a test, and passing) and the screen rules, on the draft's extensions with this commit in
+    // place of the one before. An issue in this extension fails the change, as the check does.
+    const keptAnswer = keptSandbox(draft.checks);
+    const probe = {
+      id: rowId,
+      kind: "extension",
+      state: "draft",
+      input: JSON.stringify(changeInput),
+    } as BuildChangeRow;
+    let sandbox = await sandboxFor(ctx, checkPassed ? [...kept, probe] : kept, keptAnswer);
+    const sandboxIssues = checkPassed ? sandbox.issues.filter((i) => i.change === rowId) : [];
+    if (sandboxIssues.length) {
+      // Said once, on the change: the checks run the sandbox again once a later commit replaces it.
+      sandbox = { ...sandbox, key: null, issues: sandbox.issues.filter((i) => i.change !== rowId) };
+      issues.push(
+        ...sandboxIssues.map((i) => ({
+          stage: i.check,
+          code: i.check === "tests" ? "test" : "screen_rule",
+          path: i.file ? `${i.file}${i.line ? `:${i.line}` : ""}` : "",
+          message: sandboxIssueLine(i),
+        })),
+      );
+    }
+    const passed = checkPassed && sandboxIssues.length === 0;
     const result: ChangeResult & { issues?: Issue[] } = {
       output: { id: input.id, commit, version },
       made: [],
@@ -193,7 +226,7 @@ export const buildExtension = defineOperation({
     };
     const seq = (rows.at(-1)?.seq ?? 0) + 1;
     const row: BuildChangeRow = {
-      id: newId("buildChange"),
+      id: rowId,
       seq,
       kind: "extension",
       operation: "extension.apply",
@@ -211,7 +244,7 @@ export const buildExtension = defineOperation({
       state: passed ? "draft" : "failed",
       error: passed
         ? null
-        : `The check failed: ${
+        : `${sandboxIssues.length ? "The tests or the screen rules failed" : "The check failed"}: ${
             issues.slice(0, ERROR_ISSUES).map(issueLine).join("; ") || "no issue was named"
           }${issues.length > ERROR_ISSUES ? ` (and ${issues.length - ERROR_ISSUES} more)` : ""}`,
       version_id: null,
@@ -243,6 +276,7 @@ export const buildExtension = defineOperation({
       listed,
       seq,
       ctx.now,
+      sandbox,
     );
     ctx.write(
       ...replaced.map((r) =>
@@ -273,9 +307,10 @@ export const buildExtension = defineOperation({
         issues,
         checks,
         message:
-          "The check failed, so this change needs fixing before anyone can publish: fix the " +
-          "issues with extension.write and call build.extension again. Tell the person in one " +
-          "sentence what you are fixing.",
+          `${sandboxIssues.length ? "Its tests or the screen rules failed" : "The check failed"}, ` +
+          "so this change needs fixing before anyone can publish: fix the issues with " +
+          "extension.write (a tool or automation no test names needs a test in index.test.ts) " +
+          "and call build.extension again. Tell the person in one sentence what you are fixing.",
       };
     }
     return {

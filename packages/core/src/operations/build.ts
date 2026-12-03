@@ -9,7 +9,6 @@ import { applyToCopy, copyIdsOf, copyRecorded, rebuildCopy, samplesOf } from "..
 import {
   type BuildChangeRow,
   type BuildChangeView,
-  type BuildChecks,
   buildToolOf,
   type ChangeResult,
   changeViews,
@@ -20,6 +19,7 @@ import {
   loadDraft,
   loadDraftChanges,
   parseJson,
+  readChecks,
   withDependents,
   withIds,
 } from "../build/draft.ts";
@@ -31,6 +31,7 @@ import {
   isExtensionUndo,
   undoInput,
 } from "../build/extension.ts";
+import { keptSandbox, sandboxFor } from "../build/sandbox.ts";
 import { ConflictError, ForbiddenError, toOperationError, ValidationError } from "../errors.ts";
 import { newId } from "../ids.ts";
 import { type BuildUndo, defineOperation, type HandlerContext } from "../operation.ts";
@@ -64,7 +65,27 @@ export const checksSchema = z.object({
     z.object({ change: z.string().nullable(), words: z.string().nullable(), message: z.string() }),
   ),
   at: z.string(),
-  testsRan: z.literal(false),
+  /**
+   * The checks sandbox (stage 87 step 4): `cos ext test` and the screen lint on the draft's
+   * extensions. `none` when there is no extension to check; `not_run` (with why) when the
+   * deployment has no sandbox, which the publish dialog says.
+   */
+  sandbox: z.object({
+    tests: z.enum(["passed", "failed", "not_run", "none"]),
+    screens: z.enum(["passed", "failed", "not_run", "none"]),
+    reason: z.string().nullable(),
+    key: z.string().nullable(),
+    issues: z.array(
+      z.object({
+        extension: z.string(),
+        check: z.enum(["tests", "screens"]),
+        file: z.string().optional(),
+        line: z.number().optional(),
+        message: z.string(),
+        change: z.string().nullable(),
+      }),
+    ),
+  }),
 });
 
 const draftSchema = z.object({
@@ -120,7 +141,7 @@ async function draftAnswer(ctx: HandlerContext) {
   );
   if (!draft) return { draft: null, changes: [], canPublish: false, versions };
   const rows = await loadDraftChanges(ctx.db, draft.id);
-  const checks = parseJson<BuildChecks | null>(draft.checks, null);
+  const checks = readChecks(draft.checks);
   const last = rows.at(-1)?.seq ?? 0;
   const publishing = Boolean(lockedBy(draft, ctx.now));
   return {
@@ -252,7 +273,9 @@ export const buildChange = defineOperation({
       version_id: null,
       reverse: null,
     };
-    const checks = checksOf(outcome, rows, seq, ctx.now);
+    // A screen's change leaves the extensions as they were: the sandbox's answer is kept.
+    const sandbox = await sandboxFor(ctx, rows, keptSandbox(draft.checks));
+    const checks = checksOf(outcome, rows, seq, ctx.now, sandbox);
     // Applied to the preview copy as it is made (ADR 1090 decision 19), when the draft has one.
     const preview = ctx.buildPreview;
     if (preview && draft.copy_state === "filled") {
@@ -302,10 +325,20 @@ export function failedStatements(
   );
 }
 
-/** Runs the checks again over what is left in the draft, and records them. */
-async function recheck(ctx: HandlerContext, draftId: string, rows: readonly BuildChangeRow[]) {
+/**
+ * Runs the checks again over what is left in the draft, and records them. The sandbox runs again
+ * when the extensions changed, or always when `fresh` (a person pressing Check again).
+ */
+async function recheck(
+  ctx: HandlerContext,
+  draftId: string,
+  rows: readonly BuildChangeRow[],
+  options: { fresh?: boolean } = {},
+) {
   const outcome = await dryRunDraft(ctx, draftId, rows);
-  const checks = checksOf(outcome, rows, rows.at(-1)?.seq ?? 0, ctx.now);
+  const kept = keptSandbox((await loadDraft(ctx.db))?.checks);
+  const sandbox = await sandboxFor(ctx, rows, kept, options);
+  const checks = checksOf(outcome, rows, rows.at(-1)?.seq ?? 0, ctx.now, sandbox);
   ctx.write(
     ctx.db
       .updateTable("core_build_draft")
@@ -520,9 +553,11 @@ async function publishDraft(
   const all = await loadDraftChanges(ctx.db, draftId);
   const rows = all.filter((r) => r.seq <= through);
   if (!rows.length) throw new ValidationError("There is nothing to publish.");
-  // 2. The checks again, over exactly this list, so what is published applies to today's data.
+  // 2. The checks again, over exactly this list, so what is published applies to today's data:
+  // the dry run, and the checks sandbox run again on the extensions as they are published.
   const outcome = await dryRunDraft(ctx, draftId, rows);
-  const checks = checksOf(outcome, rows, through, ctx.now);
+  const sandbox = await sandboxFor(ctx, rows, null, { fresh: true });
+  const checks = checksOf(outcome, rows, through, ctx.now, sandbox);
   if (checks.state === "failed") {
     ctx.write(
       ctx.db
@@ -698,8 +733,10 @@ export const buildCheck = defineOperation({
   name: "build.check",
   description:
     "Run the builder draft's checks again (admins): the whole list is dry-run in order, a " +
-    "change that no longer applies is marked failed with the reason, and Publish is enabled " +
-    "only when every change passes. Changes nothing live.",
+    "change that no longer applies is marked failed with the reason, and the draft's extensions " +
+    "go to the checks sandbox again (their tests, every tool and automation named in a test, " +
+    "and the screen rules). Publish is enabled only when every change passes. Changes nothing " +
+    "live.",
   input: z.object({}),
   output: z.object({ checks: checksSchema.nullable() }),
   permission: "extensions:manage",
@@ -712,7 +749,7 @@ export const buildCheck = defineOperation({
     if (!draft) return { checks: null };
     const rows = await loadDraftChanges(ctx.db, draft.id);
     if (!rows.length) return { checks: null };
-    return { checks: await recheck(ctx, draft.id, rows) };
+    return { checks: await recheck(ctx, draft.id, rows, { fresh: true }) };
   },
 });
 
@@ -839,7 +876,8 @@ export const buildGoBack = defineOperation({
       reverse: null,
     }));
     const outcome = await dryRunDraft(ctx, draftId, rows);
-    const checks = checksOf(outcome, rows, rows.length, ctx.now);
+    const sandbox = await sandboxFor(ctx, rows, null);
+    const checks = checksOf(outcome, rows, rows.length, ctx.now, sandbox);
     ctx.write(
       ...(current ? endDraftStatements(ctx, current.id) : []),
       ctx.db.insertInto("core_build_draft").values({

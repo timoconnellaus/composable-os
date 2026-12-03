@@ -105,6 +105,9 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   COS_UPDATE_TOKEN: HOST(
     "the operator's update of the deployment; per client it runs through the registry (step 7)",
   ),
+  // Development only (stage 87 step 4): a checks server on the developer's machine, `pnpm --filter
+  // @composable-os/checks dev`. A deployment reaches the sandbox through CHECKS_SANDBOX.
+  COS_CHECKS_URL: HOST("a development setting: one local checks server for the whole machine"),
   COS_TENANT_ID: HOST("stage 10's hosted tenant: one per deployment, no client's"),
   COS_CONTROL_URL: HOST("stage 10's control plane, one per deployment"),
   COS_CONTROL_KEY: HOST("stage 10's control plane, one per deployment"),
@@ -191,6 +194,9 @@ export const ENV_NAMES: Readonly<Record<string, EnvNameUse>> = {
   STREAM_SIGNING_KEY_ID: APART("goes with STREAM_SIGNING_JWK"),
   // Review of #520, M3: every worker id asked for is `client:<id>:<id asked for>`.
   LOADER: APART("the client in every Worker Loader id (keepLoaderApart)"),
+  // The checks sandbox (stage 87 step 4, ADR 1092): a service binding to cos-checks, added by the
+  // deploy engine where the account has Containers. Each client's runs go to its own container.
+  CHECKS_SANDBOX: APART("the client names its own checks container (keepChecksApart)"),
 
   // --- The same for every client ------------------------------------------------------------
   AI: SHARED("Workers AI inference: answers each call, keeps nothing of a client between calls"),
