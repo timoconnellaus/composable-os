@@ -3,8 +3,22 @@
   "compilerOptions": {
     "allowImportingTsExtensions": true,
     "noEmit": true,
-    "types": ["vite/client", "node"],
-    "paths": { "#/*": ["../app/src/*"] }
+    // The app's parts reach its server code by import (the builder's preview, the assistant):
+    // typed with the app's own Worker types and module declarations, as the app is.
+    "types": ["../app/worker-configuration.d.ts", "vite/client", "node"],
+    // The app's door to the server is the workbench's fake, as vite.config.ts swaps it.
+    "paths": {
+      "#/server/call-operation": ["./src/fake/call-operation.ts"],
+      "#/server/call-operation.ts": ["./src/fake/call-operation.ts"],
+      "#/*": ["../app/src/*"]
+    }
   },
-  "include": ["src", "scenarios/ui", "scenarios/app", "server", "vite.config.ts"]
+  "include": [
+    "src",
+    "scenarios/ui",
+    "scenarios/app",
+    "server",
+    "vite.config.ts",
+    "../app/src/globals.d.ts"
+  ]
 }

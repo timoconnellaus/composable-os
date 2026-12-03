@@ -72,7 +72,7 @@ export default definePart({
       answers: {
         ...BASE,
         "record.update": new OperationError(
-          "validation_error",
+          "invalid_input",
           "Billing email: Invalid email address",
         ),
       },

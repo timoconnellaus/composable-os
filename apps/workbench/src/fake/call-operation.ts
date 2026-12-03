@@ -3,6 +3,8 @@
 // refusal does, so a frame shows an error rather than pretending. An answer may be a function of
 // the input, may throw (an `OperationError`, to draw the failure), or may be `pending()` (a load
 // that never finishes, to draw loading).
+import type { OperationErrorCode } from "../../../../packages/core/src/errors.ts";
+
 type Answer = unknown | ((input: unknown) => unknown);
 
 let answers: Record<string, Answer> = {};
@@ -25,12 +27,14 @@ export function pending(): unknown {
 /** A failure as the server reports it. */
 export class OperationError {
   constructor(
-    readonly code: string,
+    readonly code: OperationErrorCode,
     readonly message: string,
   ) {}
 }
 
-type Result = { ok: true; data: unknown } | { ok: false; error: { code: string; message: string } };
+type Result =
+  | { ok: true; data: unknown }
+  | { ok: false; error: { code: OperationErrorCode; message: string } };
 
 export async function callOperation({
   data,
@@ -44,7 +48,10 @@ export async function callOperation({
     console.warn(`workbench: no answer for ${data.name}`, data.input);
     return {
       ok: false,
-      error: { code: "not_found", message: `The scenario does not answer ${data.name}` },
+      error: {
+        code: "not_found" as const,
+        message: `The scenario does not answer ${data.name}`,
+      },
     };
   }
   const a = answers[data.name];

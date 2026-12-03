@@ -120,7 +120,7 @@ export default definePart({
       render: () => <Act steps={FILL_AND_SUBMIT}>{dialog(BOOKING)}</Act>,
       answers: {
         ...BASE,
-        "record.create": new OperationError("validation_error", "Member: Required"),
+        "record.create": new OperationError("invalid_input", "Member: Required"),
       },
       height: 620,
       note: "The error is a toast only; the field it names is not marked.",

@@ -84,7 +84,7 @@ export default definePart({
       answers: {
         "media.list": LIBRARY,
         "media.videoUpload": new OperationError(
-          "limit_exceeded",
+          "plan_limit",
           "The video library is full: 500 of 500 minutes used.",
         ),
       },

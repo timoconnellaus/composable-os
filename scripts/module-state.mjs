@@ -107,6 +107,10 @@ export const MODULE_STATE = {
   "packs/forms/client/page.ts#scriptHash": ["independent", ONCE],
 
   // --- packages/auth -------------------------------------------------------------------------
+  "packages/ui/src/components/phone-input.tsx#regionNames": [
+    "call",
+    "a country-name formatter for the display locale, in the browser: one person's page",
+  ],
   "packages/sdk/src/display.ts#digitsByCurrency": [
     "independent",
     "decimal places of a currency code, from Intl",
