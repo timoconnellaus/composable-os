@@ -1,7 +1,8 @@
 # ADR 1110: A product holds its whole composition
 
-Status: proposed, 2026-12-03 (stage 88, [spec](../stages/88-product-composition.md)); the owner's
-interview of 2026-12-03 settles decisions 3, 4, 5 and 7. Amends ADRs
+Status: accepted, 2026-12-03 (stage 88, [spec](../stages/88-product-composition.md)). Decisions 3,
+4, 5 and 7 are the owner's, from his interview of 2026-12-03 (each as recommended); the rest are
+the spec's. Amends ADRs
 [1002](1002-products-built-once-added-to-or-bespoke.md) (what a product holds) and
 [0100](0100-stage-behaviour-and-object-contract-additions.md) (what a pack seeds), each with a
 dated note once built. Builds on ADRs [0980](0980-general-and-domain-packs.md),

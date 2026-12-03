@@ -18,8 +18,7 @@ the architecture review `composability-report.md` (2026-12-03, approach 1); code
 `packages/core/src/build/draft.ts`, `packages/core/src/operations/demo.ts`,
 `packages/demo-data/src/types.ts`, `packs/jobs/index.ts`.
 
-Status: **proposed** (see Status). The owner's interview of 2026-12-03 settles the questions at
-the end.
+Status: **spec agreed (owner, 2026-12-03).** ADR 1110 holds the decisions. Build may start.
 
 ## Goal
 
@@ -97,9 +96,18 @@ the code and ADR 1090:
 
 ## Decided by the owner (2026-12-03)
 
-To be filled from the interview: setup after install (Q1), Jobs' pipelines and the seed rule (Q2),
-features and additions (Q3), demo and scenarios required (Q4). The spec below is written to the
-recommended answers.
+The owner answered the interview of 2026-12-03 (`.kim/plans/2026-12-03-stage-88-the-product-as-a-full-composition.md`),
+each question as recommended, and agreed the spec:
+
+1. **Setup after a business has started** follows stage 82's starters: an untouched copy follows
+   the product's change, an edited one is left, and a new entry reaches a running business only
+   when the product marks it as an upgrade (Part C).
+2. **Jobs' "Trades" and "Projects" pipelines move to products;** the pack keeps one plain
+   pipeline so it still works as an addition. A pack seeds only what it cannot work without, in
+   neutral words (Part D).
+3. **An addition may switch a part on, never off** (Part E).
+4. **Every product ships a demo and scenarios,** or fails the check; the CRM is on a short
+   pending list (Parts G and H).
 
 ## The design
 
@@ -187,7 +195,7 @@ export const setup = [
   place of a `core_starter` of their own, if stage 82 step 8 is built after this stage's step 2;
   whichever is built first makes the table.
 
-### Part C: setup after a business has started (Q1, recommended answer)
+### Part C: setup after a business has started (decision 1)
 
 The same rule as stage 82's starters, so a business sees one behaviour:
 
@@ -214,7 +222,7 @@ The same rule as stage 82's starters, so a business sees one behaviour:
   a released key reused for a different kind. The client kit's `products.json` keeps reading
   `packs`.
 
-### Part D: pack seed or product setup (Q2, recommended answer)
+### Part D: pack seed or product setup (decision 2)
 
 **The rule:** a pack seeds only what it cannot work without, in neutral words, so it works as an
 addition with no product setup. Anything named for a kind of business is the product's setup.
@@ -229,7 +237,7 @@ product's setup (stage 89). The trades product may rename the plain pipeline thr
 entry rather than add a third. No client has Jobs, so no data moves; Jobs' tests and e2e specs
 read the plain pipeline.
 
-### Part E: features (Q3, recommended answer)
+### Part E: features (decision 3)
 
 - `features: { bookings: ["appointments"] }` lists the **switchable** parts of each listed pack
   the product turns on (stage 78's `parts`, `switchable: true`). A part with `needs` and no
@@ -265,7 +273,7 @@ read the plain pipeline.
 - **The demo runs on top of setup.** A demo step may use `{ $setup: "<key>" }` for a record setup
   made (read from the ledger), so the demo does not make set-up records itself. The gym's demo
   moves anything that is the gym's setup out of its steps (step 6 lists them).
-- **Required (Q4, recommended answer):** the product check fails a product without a dataset,
+- **Required (decision 4):** the product check fails a product without a dataset,
   except those on `DEMO_PENDING` in `products/src/check.ts`, a list that only shrinks. The CRM is
   on it at first.
 
@@ -283,7 +291,7 @@ read the plain pipeline.
 - **The workerd product test** runs, for every product: its setup on an empty host (every entry
   applies, by simulation first, then for real), its setup twice (the second run changes nothing),
   each upgrade entry on its demo with setup edited, and its demo loaded on top.
-- **Required (Q4):** every product has at least one scenario, except those on
+- **Required (decision 4):** every product has at least one scenario, except those on
   `SCENARIOS_PENDING`, which only shrinks. These are not the e2e suite: a scenario tests the
   composition through operations in seconds; Playwright tests screens (CONTRIBUTING.md).
 
@@ -412,11 +420,10 @@ the trades product exists; 8 last.
 
 ## Status
 
-Proposed (2026-12-03). Each build step changes its own line here (CONTRIBUTING.md, Working in
+Spec agreed (owner, 2026-12-03). Each build step changes its own line here (CONTRIBUTING.md, Working in
 parallel).
 
-- **Step 1** — not built — needs: the owner's agreement to this spec — Setup in the product,
-  checked
+- **Step 1** — not built — Setup in the product, checked
 
 - **Step 2** — not built — needs: step 1 — Setup at install, the ledger and the upgrade rule
 
@@ -436,7 +443,4 @@ parallel).
 
 ## Questions for the owner
 
-1. What reaches a running business when a product's setup changes?
-2. Do Jobs' "Trades" and "Projects" pipelines move to products, and is the seed rule right?
-3. May an addition switch a part on?
-4. Must every product ship a demo and scenarios?
+None open. The four questions were settled on 2026-12-03 (see "Decided by the owner").

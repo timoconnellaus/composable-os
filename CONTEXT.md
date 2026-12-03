@@ -16,7 +16,7 @@ stage 24) client apps. Stage 81 (ADR 1002) makes a product what a business runs 
 menu and its words) and calls what is deployed the **host**; until its step 2 the packs and names
 are in the host definition, `hosts/<id>/host.ts`, and in a client repo's `product.ts`. The CRM
 is sold to many orgs; Ghetto Movement (stage 27) is a product for one org. Nothing in the data
-model knows about products. Stage 88 (ADR 1110, proposed) widens it to the whole composition: also its
+model knows about products. Stage 88 (ADR 1110) widens it to the whole composition: also its
 glossary and messages, starters, **product setup**, the switchable parts of packs it turns on
 (`features`), the order of its objects' bindings (`bindings`), a demo dataset and **scenarios**.
 
@@ -576,12 +576,11 @@ show in it. Changing it relabels amounts; there is no FX.
 **Seed record**
 A record an extension declares to be created once when its object is installed (the default
 pipelines and stages), with a deterministic id. A pack seeds only what it cannot work without, in
-neutral words; anything named for a kind of business is a product's **setup** (ADR 1110,
-proposed).
+neutral words; anything named for a kind of business is a product's **setup** (ADR 1110).
 
 **Product setup**
 The set-up records and settings a business starts with, listed in its product
-(`products/<id>/setup.ts`, stage 88, ADR 1110, proposed): **setup entries** of three kinds
+(`products/<id>/setup.ts`, stage 88, ADR 1110): **setup entries** of three kinds
 (`record`, `settings`, `call`), each run once per client as an operation call by the host after
 its packs install, recorded by key in the client's ledger. An untouched copy follows the
 product's later changes; an edited one is left. An **upgrade entry** (`upgrade: true`) is a new
