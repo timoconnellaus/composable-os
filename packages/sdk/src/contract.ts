@@ -503,6 +503,20 @@ export interface ObjectSpec {
    * re-apply seeds, so people can edit or delete seeded records.
    */
   seed?: Record<string, Record<string, unknown>>;
+  /**
+   * The archetype the object took (stage 89, ADR 1140), set by `adopt`, never written by hand:
+   * its name, and which of the object's fields plays each of the archetype's parts where the names
+   * differ (a membership's `person` is a held object's `holder`). A part not in `fields` is the
+   * field of its own name. The host reads it only as a mark: nothing is inherited at run time.
+   */
+  archetype?: ArchetypeMark;
+}
+
+/** Which archetype an object took, and the object's own name for each part it renamed (ADR 1140). */
+export interface ArchetypeMark {
+  name: string;
+  /** The archetype's part → the object's field playing it, only where the two names differ. */
+  fields?: Readonly<Record<string, string>>;
 }
 
 /** How a person makes a record by hand (ADR 1050). */

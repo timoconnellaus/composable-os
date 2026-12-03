@@ -137,6 +137,7 @@ On `objects.<name>`, next to `fields`:
 | `seed` | `{ key: { field: value } }`: records created once when the object is installed; `{ seed: "key" }` points a relation at another seed record. |
 | `place` | `{ key, order? }`: the place the object's list is suggested for (ADR 1000). `key` is a neutral camelCase word packs share (`people`, `sales`, `bookings`, `team`): the menu shows one place per key; `order` is the position among what else suggests it (default 100). Left out, the object is in no menu: reached by links and search only. |
 | `navigation` | `settings` (a set-up list, in Settings, under its `place` when it names one) or `none` (the default). `main` and `navigationOrder` are refused: `place` replaced them. |
+| `archetype` | The archetype the object took (stage 89, ADR 1140): `{ name, fields? }`, set by `adopt`, never by hand. `fields` maps each of the archetype's parts to the object's field playing it where the names differ. A mark only: the host inherits nothing at run time. `schema.objects` reports it. |
 
 A field may be `readOnly: true`: set only by the host (a stage behaviour's status or closed date),
 refused by record operations.
@@ -466,10 +467,31 @@ field that is not a date, `{ stageType }` off the stage field, an invalid cron, 
 non-camelCase step names, recipients that are not user fields, writes without write permission,
 notifying without `notification.send`, and waits adding up to more than 365 days.
 
+### Archetypes (ADR 1140)
+
+An archetype is a shape an object spreads: `archetypes.<name>(options)` returns an `ArchetypePart`
+(fields and behaviours, written with the object's field names), and `adopt(part, own)` merges the
+object's own parts onto it, returning a plain `ObjectSpec` with an `archetype` mark. The result is
+exactly what you could write by hand.
+
+- **Only add.** `own` adds fields, settings the archetype left out, appended list items (more
+  `indexes`, more `requiredByType` fields), states (`states: { add: [{ value, label }] }`) and
+  moves (`states: { moves }`). Naming one of the archetype's fields, states, moves (the same `to`
+  from a same `from`) or behaviour settings again throws `ArchetypeAdoptError`, naming each.
+- **Field maps.** An object already holding data keeps its names: `archetypes.held({ …, fields:
+  { holder: "person" } })`. `own.order` lists every field once to keep the order the object had.
+- **Writing one.** `defineArchetype({ name, parts, build: (options, field) => object })` in
+  `src/archetypes/<name>.ts`, exported from `src/archetypes/list.ts`. `build` names every field
+  through `field(part)`.
+- **Snapshot.** Every shipped object's expanded manifest is committed in
+  `products/test/__snapshots__/expanded-objects.json` (`products/test/expanded-objects.test.ts`): a
+  change to an archetype shows its effect on each object that took it.
+
 ## Exports
 
 - `@composable-os/sdk`: `defineExtension`, `defineTool`, `defineAutomation`, `z`, field types
   (`FIELD_TYPES`, `LOSSLESS_TYPE_CHANGES`), the manifest (`toManifest`, `validateManifest`,
-  `manifestSchema`), permissions (`checkGrant`) and the sandbox dispatcher (`runExtension`).
+  `manifestSchema`), permissions (`checkGrant`), archetypes (`archetypes`, `adopt`,
+  `defineArchetype`) and the sandbox dispatcher (`runExtension`).
 - `@composable-os/sdk/formula`: `parseFormula`, `compileFormula`, `checkFormula`, `FORMULA_FUNCTIONS`.
 - `@composable-os/sdk/testing`: `createTestHost` (`runTool`, `runAutomation`).
