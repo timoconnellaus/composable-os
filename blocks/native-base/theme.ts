@@ -56,16 +56,20 @@ export interface Brand {
   readonly text: string;
 }
 
-/** Every colour the native blocks draw with, for a brand. */
-export function coloursFor(brand: Brand) {
+/** Every colour the native blocks draw with, for a brand (its own colours keep their types). */
+export function coloursFor<B extends Brand>(brand: B) {
   const set = isDark(brand.background) ? DARK : LIGHT;
+  const background: B["background"] = brand.background;
+  const text: B["text"] = brand.text;
+  const primary: B["primary"] = brand.primary;
+  const onPrimary: B["onPrimary"] = brand.onPrimary;
   return {
-    background: brand.background,
+    background,
     surface: set.surface,
-    text: brand.text,
+    text,
     muted: set.muted,
-    primary: brand.primary,
-    onPrimary: brand.onPrimary,
+    primary,
+    onPrimary,
     border: set.border,
     danger: set.danger,
     /** What went well, and the quiet surfaces behind a yes and a no (the door scanner's). */
