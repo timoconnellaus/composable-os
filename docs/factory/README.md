@@ -17,7 +17,10 @@ in `.kim/plans/2026-12-03-software-factory-for-composable-os.md`.
    with a stuck item. Each answer becomes the item's next event.
 4. **Keep the heartbeat running:** `factory watch --merge --feed` reconciles every two minutes,
    merges what is ready and starts the next item when the line has room. It reads CI and merges,
-   collects your answers from kim, and launches the next session.
+   collects your answers from kim, and launches the next session. On the owner's Mac it runs as
+   a launchd agent, `dev.composableos.factory` (in `~/Library/LaunchAgents/`, logging to
+   `~/Library/Logs/composable-os-factory/watch.log`), so it survives restarts. To stop it, run
+   `launchctl bootout gui/$(id -u)/dev.composableos.factory`. To stop the line but keep the heartbeat, run `factory line stop`.
 
 When an item merges or is dropped, the factory removes its Orca workspace and branch, and its hidden scenarios (merged, they are regression tests in the repo). Its brief, walkthroughs and session transcripts stay for the retro.
 
