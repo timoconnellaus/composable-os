@@ -123,6 +123,20 @@ export interface Product {
    * keeps every key a release shipped. Left out: none.
    */
   setup?: readonly SetupEntry[];
+  /**
+   * The switchable parts of each listed pack the product turns on (stage 91 Part E, ADR 1160;
+   * stage 78's `parts` with `switchable: true`), by pack id: `{ bookings: ["waitlist"] }`. A part
+   * with `needs` and no `switchable` turns on by itself and is never listed. The check refuses a
+   * pack the product does not list and a name that is not a switchable part of it;
+   * `released.json` keeps every part a release shipped. Left out: none.
+   */
+  features?: Readonly<Record<string, readonly string[]>>;
+  /**
+   * Parts the product once turned on and has dropped (stage 91 Part E): each stays on for every
+   * business that has it on, and is turned on for none anew, as a retired pack is kept.
+   * `checkHistory` refuses a released part in neither `features` nor this.
+   */
+  retiredFeatures?: Readonly<Record<string, readonly string[]>>;
 }
 
 /** Declares a product. The check, not this, holds it to the packs. */

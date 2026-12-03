@@ -1542,7 +1542,10 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
     lists, with the packs it requires in the product or the additions. The host
     installs a newly listed pack, its objects and migrations, at the client's next staff or API
     request, as it installs a new release's packs; its customer and public tools are open from
-    then on, its routine email off until the client's admin turns it on.
+    then on, its routine email off until the client's admin turns it on. An entry
+    `<pack>:<part>` turns on a switchable part of a pack the client has (stage 91 step 4): one the
+    release declares (`roles.json`'s `parts`) and the product does not turn on already. It is
+    taken out no more than a pack is: an addition turns a part on, never off.
   - **`API_ALLOWED_ORIGINS`**: https origins only, the client's own sites, and none under the
     fleet's registrable domain (the client's own staff hostname included: a hostname there is
     another client's or the fleet's, and the host drops every such origin anyway).

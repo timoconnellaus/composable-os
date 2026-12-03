@@ -341,9 +341,13 @@ export const CLIENT_SETTINGS: Readonly<Record<string, { absent: SettingAbsent; w
   // The client's product (stage 81 step 3, ADR 1002): what its kind of business runs (`gym`), its
   // packs and its menu. None on a host of many clients means none: the deployment sets none.
   COS_PRODUCT: { absent: "inherit", what: "the product the client runs" },
-  // What the client adds to its product (stage 81 step 3, ADR 1002): packs, comma-separated. They
-  // only add: no setting takes anything of the product away.
-  COS_ADDITIONS: { absent: "empty", what: "the packs the client adds to its product" },
+  // What the client adds to its product (stage 81 step 3, ADR 1002): packs, and switchable parts
+  // of its packs as `<pack>:<part>` (stage 91 Part E), comma-separated. They only add: no setting
+  // takes anything of the product away, and an addition never switches a part off.
+  COS_ADDITIONS: {
+    absent: "empty",
+    what: "the packs the client adds to its product, and the parts it switches on",
+  },
   // Derived from the client's product, never a row (stage 81 step 4): set by the environment's
   // builder from `clientRetiredPacks`, whatever the registry holds.
   COS_RETIRED_PACKS: {
@@ -393,6 +397,8 @@ function entriesOf(value: string): string[] {
 }
 
 const PACK_ID = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+/** A switchable part an addition turns on: `<pack>:<part>` (stage 91 Part E; a part's name, ADR 1130). */
+const ADDED_PART = /^[a-z][a-z0-9]*(-[a-z0-9]+)*:[a-z][a-zA-Z0-9]*$/;
 
 /** What is wrong with a label a client's people read, or null. */
 export function labelProblem(value: string): string | null {
@@ -471,14 +477,15 @@ export const OPERATOR_SETTINGS: Readonly<
   >
 > = {
   COS_ADDITIONS: {
-    what: "the packs the client adds to its product, a comma-separated list of pack ids, only ever wider",
+    what: "the packs the client adds to its product, and parts of its packs it switches on (<pack>:<part>), comma-separated, only ever wider",
     check: (value) => {
       if (value.trim() === "") return null;
       const ids = value.split(",").map((v) => v.trim());
-      if (ids.some((id) => !PACK_ID.test(id))) {
-        return "a comma-separated list of pack ids (offers,leads), or empty for none";
+      // A pack id, or a switchable part of one as `<pack>:<part>` (stage 91 Part E).
+      if (ids.some((id) => !PACK_ID.test(id) && !ADDED_PART.test(id))) {
+        return "a comma-separated list of pack ids and parts as <pack>:<part> (offers,bookings:waitlist), or empty for none";
       }
-      if (new Set(ids).size !== ids.length) return "a pack is named twice";
+      if (new Set(ids).size !== ids.length) return "a pack or part is named twice";
       return null;
     },
   },
@@ -602,17 +609,74 @@ export function clientPacks(
 ): string[] | null {
   const definition = products(product);
   if (!definition) return null;
-  return [...new Set([...definition.packs, ...listOf(additions)])];
+  return [...new Set([...definition.packs, ...additionsOf(additions).packs])];
 }
 
 /** The products a client may name, by id (the release's; a test gives its own). */
-export type ProductLookup = (id: string | undefined) => Pick<Product, "packs" | "retired"> | null;
+export type ProductLookup = (
+  id: string | undefined,
+) => Pick<Product, "packs" | "retired" | "features" | "retiredFeatures"> | null;
 
 const listOf = (value: string | undefined) =>
   (value ?? "")
     .split(",")
     .map((v) => v.trim())
     .filter(Boolean);
+
+/**
+ * A client's additions (`COS_ADDITIONS`) read apart: the packs it adds, and the switchable parts
+ * it turns on (`<pack>:<part>`, stage 91 Part E), by pack, each once in the order given.
+ */
+export function additionsOf(value: string | undefined): {
+  packs: string[];
+  parts: Record<string, string[]>;
+} {
+  const packs: string[] = [];
+  const parts: Record<string, string[]> = {};
+  for (const entry of listOf(value)) {
+    const at = entry.indexOf(":");
+    if (at < 0) {
+      if (!packs.includes(entry)) packs.push(entry);
+      continue;
+    }
+    const pack = entry.slice(0, at);
+    const part = entry.slice(at + 1);
+    const list = Object.hasOwn(parts, pack) ? (parts[pack] as string[]) : [];
+    if (!list.includes(part)) list.push(part);
+    parts[pack] = list;
+  }
+  return { packs, parts };
+}
+
+/**
+ * A client's switchable parts (stage 91 Part E, ADR 1160), by pack: `on`, its product's
+ * `features` and those its additions turn on (an addition switches a part on, never off); and
+ * `retired`, the parts its product dropped (`retiredFeatures`) and it does not add, which stay on
+ * where the client has them on and are turned on for none anew. Empty for a client not yet given
+ * a product. The host passes them to the install, as it passes the client's packs.
+ */
+export function clientParts(
+  product: string | undefined,
+  additions: string | undefined,
+  products: ProductLookup = productById,
+): { on: Record<string, string[]>; retired: Record<string, string[]> } {
+  const definition = products(product);
+  if (!definition) return { on: {}, retired: {} };
+  const on: Record<string, string[]> = {};
+  const add = (pack: string, parts: readonly string[]) => {
+    const list = Object.hasOwn(on, pack) ? (on[pack] as string[]) : [];
+    for (const part of parts) if (!list.includes(part)) list.push(part);
+    if (list.length) on[pack] = list;
+  };
+  for (const [pack, parts] of Object.entries(definition.features ?? {})) add(pack, parts);
+  for (const [pack, parts] of Object.entries(additionsOf(additions).parts)) add(pack, parts);
+  const retired: Record<string, string[]> = {};
+  for (const [pack, parts] of Object.entries(definition.retiredFeatures ?? {})) {
+    const kept = parts.filter((part) => !on[pack]?.includes(part));
+    if (kept.length) retired[pack] = kept;
+  }
+  return { on, retired };
+}
 
 /**
  * A client's retired packs (stage 81 step 4, ADR 1002): those its product dropped and it does not
@@ -626,7 +690,7 @@ export function clientRetiredPacks(
 ): string[] {
   const definition = products(product);
   if (!definition) return [];
-  const added = new Set(listOf(additions));
+  const added = new Set(additionsOf(additions).packs);
   return (definition.retired ?? []).filter((pack) => !added.has(pack));
 }
 
