@@ -409,6 +409,9 @@ function adoptScenarios(item) {
     // A file Biome doesn't format stays as it is.
   }
   git("add", ...targets, ...(pkg ? ["package.json"] : []));
+  // Already there, as on a second verify after a CI fix: the verdict stands as it is.
+  if (!git("status", "--porcelain"))
+    return { ...item, verdict: { ...item.verdict, scenariosAdded: true } };
   git(
     "commit",
     "-m",
