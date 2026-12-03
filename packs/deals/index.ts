@@ -3,8 +3,9 @@
 // public contract: the stage behaviour (ADR 0100) makes the host enforce stage rules, keep the
 // probability, status and won/lost date, record stage history and post "Moved to <stage>" on the
 // deal and its organisation, for every actor. It runs through the same runtime as AI-written
-// extensions.
-import { defineExtension } from "@composable-os/sdk";
+// extensions. The pipeline, the stage and a deal's stage fields are the staged archetype's (stage 89,
+// ADR 1140), which Jobs takes too.
+import { adopt, adoptAlongside, archetypes, defineExtension } from "@composable-os/sdk";
 import { dealAutomations } from "./automations.ts";
 import { pipelineHealth, salesOverview } from "./dashboards.ts";
 import { stageMetrics } from "./tools.ts";
@@ -47,37 +48,30 @@ const stage = (
   requiredFields,
 });
 
-export default defineExtension({
-  id: "deals",
-  version: "1.2.0",
-  contractVersion: 1,
-  label: "Deals",
-  description:
-    "Deals moving through pipelines of stages, with stage rules, probabilities, stage history " +
-    "and the people involved.",
-  permissions: {
-    read: ["organisation", "person", "activity"],
-    write: ["task"],
-    operations: ["query.sql", "notification.send"],
-    modules: ["ops", "log"],
-  },
+/** A deal moves through pipelines of stages (the staged archetype, ADR 1140). */
+const staged = archetypes.staged({
+  object: "deals.deal",
+  noun: "deal",
+  defaultPipeline: "New business",
+  lostReasons: [
+    { value: "price", label: "Price" },
+    { value: "competitor", label: "Went with a competitor" },
+    { value: "noBudget", label: "No budget" },
+    { value: "noDecision", label: "No decision" },
+    { value: "timing", label: "Timing" },
+    { value: "productFit", label: "Product fit" },
+    { value: "other", label: "Other" },
+  ],
+  requirable: REQUIRABLE,
+});
+
+const setup = adoptAlongside(staged, {
   objects: {
     pipeline: {
       label: "Pipeline",
       plural: "Pipelines",
-      icon: "kanban",
-      titleField: "name",
-      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
-      byHand: { label: "New pipeline", fields: ["name"] },
       description: "A sales process: an ordered set of stages deals move through.",
-      navigation: "settings",
       place: { key: "sales" },
-      fields: {
-        name: { type: "text", label: "Name", required: true },
-        position: { type: "number", label: "Order" },
-        description: { type: "longText", label: "Description" },
-      },
-      indexes: [["position"]],
       seed: {
         newBusiness: { name: "New business", position: 1 },
         renewals: { name: "Renewals", position: 2 },
@@ -86,38 +80,12 @@ export default defineExtension({
     stage: {
       label: "Stage",
       plural: "Stages",
-      icon: "list-ordered",
-      titleField: "name",
-      // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
-      byHand: { label: "New stage", fields: ["name", "pipeline", "type", "position"] },
       description:
         "One step of a pipeline: its order, whether deals in it are open, won or lost, the " +
         "default probability, and the deal fields required to enter it (stage rules).",
-      navigation: "settings",
       place: { key: "sales" },
-      fields: {
-        name: { type: "text", label: "Name", required: true },
-        pipeline: { type: "relation", label: "Pipeline", to: "deals.pipeline", required: true },
-        position: { type: "number", label: "Order", required: true },
-        type: {
-          type: "select",
-          label: "Type",
-          required: true,
-          options: [
-            { value: "open", label: "Open" },
-            { value: "won", label: "Won", color: "green" },
-            { value: "lost", label: "Lost", color: "red" },
-          ],
-        },
-        probability: { type: "percent", label: "Default probability" },
-        requiredFields: {
-          type: "multiSelect",
-          label: "Required fields",
-          description: "Deal fields that must have a value to enter this stage.",
-          options: REQUIRABLE,
-        },
-      },
-      indexes: [["pipeline", "position"]],
+      fields: { probability: { type: "percent", label: "Default probability" } },
+      order: ["name", "pipeline", "position", "type", "probability", "requiredFields"],
       seed: {
         nbLead: stage("newBusiness", "Lead", 1, "open", 10),
         nbQualified: stage("newBusiness", "Qualified", 2, "open", 25, ["owner"]),
@@ -139,7 +107,41 @@ export default defineExtension({
         rnChurned: stage("renewals", "Churned", 5, "lost", 0),
       },
     },
-    deal: {
+  },
+  views: {
+    mine: {
+      key: "myOpenDeals",
+      label: "My open deals",
+      sort: { field: "expectedClose", direction: "asc" },
+      columns: DEAL_COLUMNS,
+    },
+    board: {
+      key: "pipelineBoard",
+      label: "Pipeline board",
+      sumField: "value",
+      cardFields: ["value", "organisation", "expectedClose", "owner"],
+      sort: { field: "expectedClose", direction: "asc" },
+    },
+  },
+});
+
+export default defineExtension({
+  id: "deals",
+  version: "1.2.0",
+  contractVersion: 1,
+  label: "Deals",
+  description:
+    "Deals moving through pipelines of stages, with stage rules, probabilities, stage history " +
+    "and the people involved.",
+  permissions: {
+    read: ["organisation", "person", "activity"],
+    write: ["task"],
+    operations: ["query.sql", "notification.send"],
+    modules: ["ops", "log"],
+  },
+  objects: {
+    ...setup.objects,
+    deal: adopt(staged, {
       label: "Deal",
       plural: "Deals",
       icon: "handshake",
@@ -150,8 +152,6 @@ export default defineExtension({
         fields: ["name", "organisation", "value", "pipeline", "expectedClose", "owner"],
       },
       description: "A potential sale moving through a pipeline.",
-      // The deal's owner, which assignment rules set for deals created without one (ADR 0246).
-      owner: "owner",
       place: { key: "sales", order: 20 },
       fields: {
         name: { type: "text", label: "Name", required: true },
@@ -159,30 +159,6 @@ export default defineExtension({
           type: "currency",
           label: "Value",
           description: "In the deployment's base currency (Settings → General).",
-        },
-        pipeline: {
-          type: "relation",
-          label: "Pipeline",
-          to: "deals.pipeline",
-          description: "Defaults to the Default pipeline setting (New business).",
-        },
-        stage: {
-          type: "relation",
-          label: "Stage",
-          to: "deals.stage",
-          track: "timeline",
-          description: "Defaults to the pipeline's first stage. Stage rules apply on entering it.",
-        },
-        status: {
-          type: "select",
-          label: "Status",
-          readOnly: true,
-          description: "Open, won or lost: the type of the deal's stage.",
-          options: [
-            { value: "open", label: "Open" },
-            { value: "won", label: "Won", color: "green" },
-            { value: "lost", label: "Lost", color: "red" },
-          ],
         },
         expectedClose: { type: "date", label: "Expected close" },
         probability: {
@@ -200,7 +176,6 @@ export default defineExtension({
           label: "Weighted value",
           expression: "round(coalesce(value, 0) * coalesce(probability, 0) / 100, 2)",
         },
-        owner: { type: "user", label: "Owner" },
         organisation: { type: "relation", label: "Organisation", to: "organisation" },
         source: {
           type: "select",
@@ -215,51 +190,36 @@ export default defineExtension({
             { value: "other", label: "Other" },
           ],
         },
-        lostReason: {
-          type: "select",
-          label: "Lost reason",
-          description: "Required to move a deal to a lost stage.",
-          options: [
-            { value: "price", label: "Price" },
-            { value: "competitor", label: "Went with a competitor" },
-            { value: "noBudget", label: "No budget" },
-            { value: "noDecision", label: "No decision" },
-            { value: "timing", label: "Timing" },
-            { value: "productFit", label: "Product fit" },
-            { value: "other", label: "Other" },
-          ],
-        },
         nextStep: { type: "text", label: "Next step" },
         nextStepDate: { type: "date", label: "Next step date" },
-        closedAt: {
-          type: "datetime",
-          label: "Won/lost date",
-          readOnly: true,
-          description: "Set when the deal enters a won or lost stage; cleared when it reopens.",
-        },
       },
+      order: [
+        "name",
+        "value",
+        "pipeline",
+        "stage",
+        "status",
+        "expectedClose",
+        "probability",
+        "probabilityOverridden",
+        "weightedValue",
+        "owner",
+        "organisation",
+        "source",
+        "lostReason",
+        "nextStep",
+        "nextStepDate",
+        "closedAt",
+      ],
+      // The stage's default probability, followed unless set by hand.
       stages: {
-        field: "stage",
-        stage: {
-          type: "type",
-          order: "position",
-          requiredFields: "requiredFields",
-          probability: "probability",
-          group: "pipeline",
-        },
-        group: "pipeline",
+        stage: { probability: "probability" },
         probability: { field: "probability", overridden: "probabilityOverridden" },
-        closedDate: "closedAt",
-        status: "status",
-        requiredByType: { lost: ["lostReason"] },
-        defaultGroupSetting: "defaultPipeline",
       },
       timelineLinks: ["organisation"],
-      // Hot queries: board columns (stage), open pipeline (status, close month), an
-      // organisation's deals, an owner's deals, won-this-quarter and slipped close dates.
+      // Hot queries besides the archetype's (board columns, a pipeline's open deals): close
+      // month, an organisation's deals, an owner's deals, won-this-quarter and slipped dates.
       indexes: [
-        ["stage"],
-        ["pipeline", "status"],
         ["status", "expectedClose"],
         ["status", "closedAt"],
         ["organisation"],
@@ -267,7 +227,7 @@ export default defineExtension({
         // The daily stalled-deal scan: open deals not changed since a date.
         ["status", "updatedAt"],
       ],
-    },
+    }),
     participant: {
       label: "Deal participant",
       plural: "Deal participants",
@@ -298,18 +258,7 @@ export default defineExtension({
   // Shipped saved views: shared and read-only in the Deals views menu. Relative values resolve
   // for whoever opens them, when they do (ADR 0103).
   views: {
-    myOpenDeals: {
-      label: "My open deals",
-      object: "deals.deal",
-      filter: {
-        and: [
-          { field: "status", op: "eq", value: "open" },
-          { field: "owner", op: "eq", value: { $relative: "me" } },
-        ],
-      },
-      sort: { field: "expectedClose", direction: "asc" },
-      columns: DEAL_COLUMNS,
-    },
+    myOpenDeals: setup.views.myOpenDeals,
     closingThisMonth: {
       label: "Closing this month",
       object: "deals.deal",
@@ -336,15 +285,7 @@ export default defineExtension({
       sort: { field: "closedAt", direction: "desc" },
       columns: ["name", "value", "closedAt", "owner", "organisation", "pipeline"],
     },
-    pipelineBoard: {
-      label: "Pipeline board",
-      type: "board",
-      object: "deals.deal",
-      groupBy: "stage",
-      sumField: "value",
-      cardFields: ["value", "organisation", "expectedClose", "owner"],
-      sort: { field: "expectedClose", direction: "asc" },
-    },
+    pipelineBoard: setup.views.pipelineBoard,
   },
   // A Deals tab on organisation and person pages, People on a deal, and an organisation's open
   // deals in its side panel (ADR 0058).
@@ -402,14 +343,7 @@ export default defineExtension({
     },
   },
   settingsPlace: "sales",
-  settings: {
-    defaultPipeline: {
-      type: "text",
-      label: "Default pipeline",
-      description: "The pipeline (by name or id) a new deal goes in when none is chosen.",
-      default: "New business",
-    },
-  },
+  settings: setup.settings,
   dashboards: { salesOverview, pipelineHealth },
   tools: { stageMetrics },
   automations: dealAutomations,

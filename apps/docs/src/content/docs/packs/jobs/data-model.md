@@ -118,7 +118,7 @@ A piece of work for a customer, or an internal project, moving through the stage
 | `organisation` | `relation` | Organisation |   | to `organisation` |   |
 | `site` | `relation` | Site |   | to `jobs.site` | Where the work is. Empty for a plain project. |
 | `pipeline` | `relation` | Pipeline |   | to `jobs.pipeline` | Defaults to the Default pipeline setting (Trades). |
-| `stage` | `relation` | Stage |   | to `jobs.stage` | Defaults to the pipeline's first stage. What a stage requires applies. |
+| `stage` | `relation` | Stage |   | to `jobs.stage` | Defaults to the pipeline's first stage. What a stage requires applies on entering it. |
 | `status` | `select` | Status |   | one of `open`, `won`, `lost`; read-only | Open, won or lost: the type of the job's stage. |
 | `billing` | `select` | Charged | yes | one of `fixed`, `time_and_materials`; default `"fixed"` | Fixed price: the accepted estimate plus approved variations, with time and materials as cost only. Time and materials: the labour and materials used. |
 | `defaultRate` | `relation` | Default rate |   | to `jobs.rate` | The charge-out rate its labour is priced at unless changed. |

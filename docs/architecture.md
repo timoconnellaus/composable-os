@@ -525,11 +525,13 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   and retired packs), and `cos fleet upgrade` refuses, before it pauses anyone, a release that
   lacks a client's product or one of its additions. The package's tests run it. A client runs a product by the client setting `COS_PRODUCT` (stage 81
   step 3; `currentProduct` in core reads it per request).
-- **Archetypes** (stage 89, ADR 1140; the mechanism built, the archetypes not yet): shapes a
-  pack's object adopts from `packages/sdk/src/archetypes/` (staged, held, scheduled), each a
-  function returning part of a manifest (`defineArchetype`) that the object only adds to
-  (`adopt`, which refuses by name a part named again); no base table, no parent pack, nothing at
-  run time. The object carries a mark (`archetype: { name, fields }`, its field map) through its
+- **Archetypes** (stage 89, ADR 1140; the mechanism and staged built, held and scheduled not
+  yet): shapes a pack's object adopts from `packages/sdk/src/archetypes/` (staged, held,
+  scheduled), each a function returning part of a manifest (`defineArchetype`) that the object only
+  adds to (`adopt`, which refuses by name a part named again), with what goes with the object
+  (set-up objects, offered views and record tabs, settings) taken by `adoptAlongside`; no base
+  table, no parent pack, nothing at run time. Staged (a pipeline, its stages, and the record's
+  stage fields wired to the `stages` behaviour) is taken by Deals and Jobs. The object carries a mark (`archetype: { name, fields }`, its field map) through its
   definition to `schema.objects`. Every shipped object's expanded manifest is snapshot-tested
   (`products/test/__snapshots__/expanded-objects.json`), so an archetype change shows its effect on
   each object. **Parties** (ADR 1141) are a core record, `core_party`, on any object that declares

@@ -480,9 +480,22 @@ exactly what you could write by hand.
   from a same `from`) or behaviour settings again throws `ArchetypeAdoptError`, naming each.
 - **Field maps.** An object already holding data keeps its names: `archetypes.held({ …, fields:
   { holder: "person" } })`. `own.order` lists every field once to keep the order the object had.
-- **Writing one.** `defineArchetype({ name, parts, build: (options, field) => object })` in
-  `src/archetypes/<name>.ts`, exported from `src/archetypes/list.ts`. `build` names every field
-  through `field(part)`.
+- **What goes with the object.** An archetype may also give, in `alongside`, set-up objects (a
+  staged record's `pipeline` and `stage`), views and record tabs it offers, and the settings its
+  behaviours read. `adoptAlongside(part, own)` takes them: every set-up object, under its name,
+  with `own.objects.<name>` added as `adopt` adds (its label, description, place and seeds are the
+  pack's); each offered view or tab the pack names in `own.views` / `own.recordTabs`, under the
+  `key` it gives, with its words and columns added; and the settings. Spread the result's
+  `objects`, `views`, `recordTabs` and `settings` into the manifest. It only adds, as `adopt`.
+- **Writing one.** `defineArchetype({ name, parts, build: (options, field) => object, alongside?:
+  (options, field) => ({ objects, views, recordTabs, settings }) })` in `src/archetypes/<name>.ts`,
+  exported from `src/archetypes/list.ts`. `build` and `alongside` name every field through
+  `field(part)`.
+- **Built:** `archetypes.staged({ object: "<pack>.<object>", noun, defaultPipeline, lostReasons,
+  requirable, fields? })` (stage 89 step 2): the record's `pipeline`, `stage`, read-only `status`
+  and `closedAt`, `lostReason` and `owner`, wired to the `stages` behaviour (a lost stage needs the
+  lost reason; `defaultPipeline` setting); with it the `pipeline` and `stage` set-up objects, the
+  setting, and the views `board` (by stage), `open` and `mine`. No seeds. Deals and Jobs take it.
 - **Snapshot.** Every shipped object's expanded manifest is committed in
   `products/test/__snapshots__/expanded-objects.json` (`products/test/expanded-objects.test.ts`): a
   change to an archetype shows its effect on each object that took it.
@@ -492,6 +505,6 @@ exactly what you could write by hand.
 - `@composable-os/sdk`: `defineExtension`, `defineTool`, `defineAutomation`, `z`, field types
   (`FIELD_TYPES`, `LOSSLESS_TYPE_CHANGES`), the manifest (`toManifest`, `validateManifest`,
   `manifestSchema`), permissions (`checkGrant`), archetypes (`archetypes`, `adopt`,
-  `defineArchetype`) and the sandbox dispatcher (`runExtension`).
+  `adoptAlongside`, `defineArchetype`) and the sandbox dispatcher (`runExtension`).
 - `@composable-os/sdk/formula`: `parseFormula`, `compileFormula`, `checkFormula`, `FORMULA_FUNCTIONS`.
 - `@composable-os/sdk/testing`: `createTestHost` (`runTool`, `runAutomation`).
