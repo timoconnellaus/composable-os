@@ -44,6 +44,19 @@ function groupAlive(pgid: number): boolean {
   }
 }
 
+/**
+ * Whether the group `pgid` has ended within a few seconds: a process killed with its group is
+ * gone once it is reaped, which for a grandchild (vitest's workerd) happens just after the job's
+ * own exit, by whichever process adopts it.
+ */
+async function groupEnds(pgid: number): Promise<boolean> {
+  for (let i = 0; i < 100; i++) {
+    if (!groupAlive(pgid)) return true;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  return false;
+}
+
 describe("the checks sandbox's checks", () => {
   it("passes an extension whose tools are tested and whose tests pass", async () => {
     const answer = await runChecks([projects("projects")]);
@@ -166,7 +179,7 @@ describe("the checks sandbox's checks", () => {
         message: expect.stringContaining("took longer than 25 s and were stopped"),
       }),
     ]);
-    expect(groupAlive(pgid)).toBe(false);
+    expect(await groupEnds(pgid)).toBe(true);
   });
 
   it("kills a cancelled run with everything it started", async () => {
@@ -178,7 +191,7 @@ describe("the checks sandbox's checks", () => {
     });
     setTimeout(() => cancel.abort(), 300);
     await expect(run).rejects.toBeInstanceOf(RunCancelled);
-    expect(groupAlive(pgid)).toBe(false);
+    expect(await groupEnds(pgid)).toBe(true);
   });
 
   it("leaves nothing behind in its work folder", () => {

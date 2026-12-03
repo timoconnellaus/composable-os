@@ -11,8 +11,10 @@ ENV CI=1 \
     PNPM_HOME=/pnpm \
     PATH=/pnpm:$PATH
 # workerd (the tests' runtime) loads the system's CA certificates as it starts, network or not.
+# tini runs as process 1 and reaps what a run's killed process group leaves (supervise.ts): Node,
+# as process 1, would leave them as zombies.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates \
+    && apt-get install -y --no-install-recommends ca-certificates tini \
     && rm -rf /var/lib/apt/lists/* \
     && corepack enable
 
@@ -37,4 +39,5 @@ USER checks
 ENV PORT=8080
 EXPOSE 8080
 WORKDIR /platform/apps/checks
+ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["node", "dist/server.mjs"]
