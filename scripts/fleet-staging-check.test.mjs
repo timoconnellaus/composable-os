@@ -11,6 +11,7 @@ import { defineHost } from "../packages/product/src/index.ts";
 import { CloudflareClient } from "../packages/release/src/cloudflare.ts";
 import { FakeCloudflare } from "../packages/release/src/testing/fake-cloudflare.ts";
 import { nodeSqliteEngine } from "../packages/release/src/testing/node-sqlite.ts";
+import { githubMask, sanitize as operateSanitize } from "./fleet-operate.mjs";
 import {
   CLIENTS,
   check,
@@ -28,6 +29,7 @@ import {
   hostMailUntil,
   hostnamesOf,
   inventory,
+  mask,
   owned,
   PACKS_BOUND_MS,
   PACKS_POLL_MS,
@@ -2264,4 +2266,102 @@ test("the duplicate scan's writes on a live client are allowed, each as narrowly
     ),
     /core_person: 1 rows in the import that were not in the export \(id p9\); allowed, the host's own since: core_audit: \+1 \(operation duplicate\.scan\)/,
   );
+});
+
+// --- masking a multi-line secret (GitHub masks only the first line of an `::add-mask::` value) ----
+
+const MULTI = "first-line-AAAAAAAAAAAA\nsecond-line-BBBBBBBBBBB\r\n  third-line-CCCCCCCCCC  ";
+const MULTI_LINES = ["first-line-AAAAAAAAAAAA", "second-line-BBBBBBBBBBB", "third-line-CCCCCCCCCC"];
+
+/** What the staging check's `mask` writes to stdout for `value`, with GITHUB_ACTIONS as given. */
+function masked(value, actions) {
+  // The variable by name: the check reads it from process.env when it masks.
+  const env = process.env;
+  const key = "GITHUB_ACTIONS";
+  const before = env[key];
+  const set = (v) => {
+    if (v === undefined) delete env[key];
+    else env[key] = v;
+  };
+  set(actions);
+  let out = "";
+  const write = process.stdout.write;
+  process.stdout.write = (chunk) => {
+    out += String(chunk);
+    return true;
+  };
+  try {
+    mask(value);
+  } finally {
+    process.stdout.write = write;
+    set(before);
+  }
+  return out;
+}
+
+test("a multi-line secret is masked line by line, and masking prints only ::add-mask:: lines", () => {
+  const out = masked(MULTI, "true");
+  assert.ok(out.endsWith("\n"), out);
+  const lines = out.slice(0, -1).split("\n");
+  assert.deepEqual(
+    lines,
+    MULTI_LINES.map((l) => `::add-mask::${l}`),
+  );
+  for (const l of lines) assert.ok(!/[\r\n]/.test(l), l);
+  // Nothing of the secret outside an ::add-mask:: line, and no whole multi-line value anywhere.
+  assert.ok(!out.includes(MULTI));
+});
+
+test("a single-line secret is masked as before, and nothing is written outside Actions", () => {
+  assert.equal(masked(TOKEN, "true"), `::add-mask::${TOKEN}\n`);
+  assert.equal(masked("", "true"), "");
+  assert.equal(masked(undefined, "true"), "");
+  for (const env of [undefined, "false", ""]) {
+    assert.equal(masked(TOKEN, env), "");
+    assert.equal(masked(MULTI, env), "");
+  }
+});
+
+test("each line of a multi-line secret is cut out of what the staging check writes", async () => {
+  assert.equal(
+    sanitize(`a ${MULTI_LINES[1]} b ${MULTI_LINES[2]} c ${TOKEN}`, [MULTI, TOKEN]),
+    "a *** b *** c ***",
+  );
+  assert.equal(sanitize(`whole ${MULTI} end`, [MULTI]), "whole *** end");
+
+  // The teardown's report, in the log and the job summary: a Cloudflare error holding one line.
+  const { cf, api } = world();
+  await seed(cf, api);
+  cf.failOn = (method, path) =>
+    method === "DELETE" && path.includes("/workers/scripts/")
+      ? refuse(10000, `refused for ${MULTI_LINES[1]}`, 403)
+      : undefined;
+  let logged = "";
+  let summarised = "";
+  await teardownCommand(PREFIX, {
+    api,
+    accountId: ACCOUNT,
+    dir: null,
+    secrets: [TOKEN, ACCOUNT, MULTI],
+    log: (t) => {
+      logged += t;
+    },
+    writeSummary: (t) => {
+      summarised += t;
+    },
+  });
+  assert.match(logged, /refused for \*\*\*/, logged);
+  for (const text of [logged, summarised]) {
+    for (const line of MULTI_LINES) assert.ok(!text.includes(line), text);
+  }
+});
+
+test("the staging check masks and sanitises through fleet-operate's one helper", () => {
+  const source = readFileSync(new URL("./fleet-staging-check.mjs", import.meta.url), "utf8");
+  // No `::add-mask::` writer of its own: the command is written only by fleet-operate's helper.
+  assert.ok(!source.includes("::add-mask::"), "the staging check writes ::add-mask:: itself");
+  assert.match(source, /import \{[^}]*\bgithubMask\b[^}]*\} from "\.\/fleet-operate\.mjs"/);
+  assert.match(source, /export const mask = githubMask\(/);
+  assert.equal(sanitize, operateSanitize);
+  assert.equal(typeof githubMask, "function");
 });
