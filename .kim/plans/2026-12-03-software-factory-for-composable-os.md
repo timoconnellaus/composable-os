@@ -123,3 +123,11 @@ The factory proposes changes to this table from the measures. You approve each o
   session, its trace or its gate page.
 - **The client line:** never merges, sends platform gaps back as platform requests, and uses the
   client repo's own rules.
+
+## Amended 2026-12-03: kim is the factory's face
+
+The Orca plugin is dropped. Keep it moving shows the floor and holds every gate (interviews,
+mockups, walkthrough videos), as a headless factory front end; Orca and the `factory` script stay
+the engine and the source of truth. A v0 uses today's kim: the floor as an HTML artifact in a
+standing session, each gate an interview. Native kim features (a floor view, a video gate with
+timed comments, typed gates) are kim product work.

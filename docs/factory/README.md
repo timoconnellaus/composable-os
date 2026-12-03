@@ -160,5 +160,11 @@ factory merge s91-2      # only when the verdict and green CI are for the latest
 factory measures
 ```
 
-The state file is `~/.composable-os-factory/state.json` (`$FACTORY_HOME` moves it). The Orca
-plugin reads it.
+The state file is `~/.composable-os-factory/state.json` (`$FACTORY_HOME` moves it).
+
+## Where the owner sees it
+
+Orca runs the sessions; Keep it moving (kim) is where the owner sees the floor and answers every
+gate: requests, mockups, walkthroughs, stuck items and retros. The engine (this script) stays the
+single source of truth. It pushes the floor to kim, and the owner's answers come back as
+`factory event`s. Hidden scenarios never go to kim.
