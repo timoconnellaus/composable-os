@@ -102,6 +102,15 @@ describe("cos ext check on the shipped extensions", () => {
     expect(result.issues[0]?.message).toContain('Unknown object "owbase.visits"');
   });
 
+  it("installs the packs a declared part needs first, and checks every part at its path (stage 78 step 5)", async () => {
+    const result = await checkExtensionDir(fixture("parts/ptuser"));
+    expect(result.issues.map((i) => `${i.path}: ${i.message}`)).toEqual([
+      'parts.visits.views.visits.object: Unknown object "ptbase.visits"',
+      "parts.moods.fields.note.mood.options: Option values must be unique",
+    ]);
+    expect(result.issues[0]?.file).toBe("index.ts");
+  });
+
   it("reconciles the extension another one builds on first (Leads relates to deals.deal)", async () => {
     const result = await checkExtensionDir(shipped("leads"));
     expect(result.issues).toEqual([]);

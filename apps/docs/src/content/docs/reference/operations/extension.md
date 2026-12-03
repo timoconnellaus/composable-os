@@ -149,6 +149,12 @@ Disable an extension: its tools stop running (its objects and data stay readable
 | `permissions.modules` | array of string | yes |   |   |
 | `objects` | array of string | yes |   |   |
 | `tools` | array of string | yes |   |   |
+| `parts` | array of object | yes |   |   |
+| `parts[].name` | string | yes |   |   |
+| `parts[].label` | string | yes |   |   |
+| `parts[].needs` | array of string | yes |   |   |
+| `parts[].switchable` | boolean | yes |   |   |
+| `parts[].on` | boolean | yes |   |   |
 | `installedAt` | string | yes |   |   |
 | `updatedAt` | string | yes |   |   |
 
@@ -253,6 +259,12 @@ Enable a disabled or quarantined extension again and reset its failure counter. 
 | `permissions.modules` | array of string | yes |   |   |
 | `objects` | array of string | yes |   |   |
 | `tools` | array of string | yes |   |   |
+| `parts` | array of object | yes |   |   |
+| `parts[].name` | string | yes |   |   |
+| `parts[].label` | string | yes |   |   |
+| `parts[].needs` | array of string | yes |   |   |
+| `parts[].switchable` | boolean | yes |   |   |
+| `parts[].on` | boolean | yes |   |   |
 | `installedAt` | string | yes |   |   |
 | `updatedAt` | string | yes |   |   |
 
@@ -294,6 +306,12 @@ Get one installed extension: its summary, manifest, installed versions (git comm
 | `permissions.modules` | array of string | yes |   |   |
 | `objects` | array of string | yes |   |   |
 | `tools` | array of string | yes |   |   |
+| `parts` | array of object | yes |   |   |
+| `parts[].name` | string | yes |   |   |
+| `parts[].label` | string | yes |   |   |
+| `parts[].needs` | array of string | yes |   |   |
+| `parts[].switchable` | boolean | yes |   |   |
+| `parts[].on` | boolean | yes |   |   |
 | `installedAt` | string | yes |   |   |
 | `updatedAt` | string | yes |   |   |
 | `manifest` | map of any | yes |   |   |
@@ -391,6 +409,12 @@ No fields.
 | `items[].permissions.modules` | array of string | yes |   |   |
 | `items[].objects` | array of string | yes |   |   |
 | `items[].tools` | array of string | yes |   |   |
+| `items[].parts` | array of object | yes |   |   |
+| `items[].parts[].name` | string | yes |   |   |
+| `items[].parts[].label` | string | yes |   |   |
+| `items[].parts[].needs` | array of string | yes |   |   |
+| `items[].parts[].switchable` | boolean | yes |   |   |
+| `items[].parts[].on` | boolean | yes |   |   |
 | `items[].installedAt` | string | yes |   |   |
 | `items[].updatedAt` | string | yes |   |   |
 | `workspace` | array of object | yes |   |   |

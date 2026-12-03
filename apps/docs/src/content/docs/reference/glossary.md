@@ -1724,13 +1724,17 @@ _Avoid_: vertical pack, core pack (core is the host), parent pack
 
 ### Declared part
 
-(stage 78 step 5, ADR 1130, decided, not built)
+(stage 78 step 5, ADR 1130)
 
-A named group in a pack's manifest (`parts`) of fields, permissions, tools, views, screens,
-dashboards or automations that exist only sometimes: when every pack it **needs** is installed
-(Courses' training-session lesson beside Programs), or, if **switchable**, when the product turns
-it on (`Product.features`, stage 91). Off, it is hidden and its data kept. Never a whole object.
-Widens an automation's `onlyWith` (ADR 0812).
+A named group in a pack's manifest (`parts`) of fields, permissions, roles' additions, tools,
+views, record tabs, screens, sections, dashboards, automations or document variants that exist
+only sometimes: when every pack it **needs** is installed and on (Courses' training-session lesson
+beside Programs), or, if **switchable**, when the product turns it on (`Product.features`, stage
+91; the host passes it to the install). The host stores the manifest with the parts that are on
+merged in, so everything else sees only those; installing, disabling or enabling a needed pack
+re-checks and reconciles the packs waiting for it. Off, a part is hidden and its data kept (its
+fields are never dropped). Never a whole object. Widens an automation's `onlyWith` (ADR 0812),
+which stays.
 _Avoid_: optional pack, plugin, feature flag (for a part a pack declares)
 
 ### Staff member

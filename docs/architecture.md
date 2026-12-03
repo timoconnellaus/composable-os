@@ -638,7 +638,9 @@ How stage 5 runs automations ([ADR 0130](adr/0130-automation-runtime.md), test m
   `core_extensions` by id, only when an automation names one) and `automation.list` shows it
   `waiting` with `waitingFor`. Once they are on, an object of theirs it names that does not
   exist makes it `broken` with `unknownObjects` (`unknownOnlyWithObjects`, against the schema
-  registry). Nothing is stored for either.
+  registry). Nothing is stored for either. A pack's **declared parts** (below, stage 78 step 5)
+  widen this to anything a pack declares; an automation in a part that is off is not in the
+  registry at all (marked removed, its on or off kept for when the part is on again).
 - **Replay.** Each advance replays the extension's `run` with the journal of finished steps in the
   extension's tool worker; one new `step.do` runs per advance, sleeps and waits are Workflow
   sleeps and waits. Steps act as actor `automation` under the extension principal, with cascade
@@ -3599,6 +3601,26 @@ pack's `requires` from the release's `roles.json`. Packs are in two tiers (stage
 kind would install unchanged, never requires a **domain** pack, which serves one kind (Programs, a
 gym's training, requires Bookings; Bookings requires nothing). Courses still requires Programs
 until its session lesson is optional (stage 78 step 6); the tier is not yet declared or checked.
+
+**Declared parts** (stage 78 step 5, [ADR 1130](adr/1130-neutral-identifiers-declared-parts-and-the-stock-pack.md)):
+a manifest's `parts` are named groups of fields (on its own objects or another pack's), permissions,
+grantable and restricted permissions, roles and additions to its roles, tools, views, record tabs
+and panels, dashboards, automations, screens, Today items, sections of My account and document
+variants, each on while every pack it `needs` is installed and on and, when `switchable`, while the
+product turns it on (`ShippedExtension.features`, which stage 91 fills from
+`Product.features[packId]`). `validateManifest` (`packages/sdk/src/parts.ts`) checks the pack alone,
+then each part merged in, reporting what a part adds at `parts.<name>…`; a part whose packs are not
+here is checked for its shape and names only. The install stores the manifest **with the parts
+that are on merged in** as `core_extensions.manifest` (migration 1810), so tools, views, screens,
+permissions, the automation registry and the reconciler see only those, and keeps the declaration
+(`declared`), the product's `features` and `parts_on` beside it. Installing a pack, disabling or
+enabling one re-checks and reconciles, in the same batch, every installed extension with a part
+that needs it (`reconcileWaiting` in `extensions/install.ts`): a part that turns on and fails its
+check refuses the change that turned it on, naming the part; a part that turns off has its fields
+hidden with their data kept, never dropped by `extension.dropHidden`. A quarantined pack does not
+turn parts off (its tools are refused anyway). A release counts every part as on (`withAllParts`)
+for its contract files, its roles file (which lists each pack's parts with `needs` and
+`switchable`, for stage 91's product check) and the admin's screens.
 
 **Screens in the admin** (stage 47, [ADR 0660](adr/0660-pack-screens-in-the-admin.md)): a shipped
 pack declares its staff screens (`screens` in its manifest: label, web block and export, the

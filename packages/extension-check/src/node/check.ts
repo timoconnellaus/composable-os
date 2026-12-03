@@ -60,12 +60,22 @@ function siblingsNamed(dir: string, id: string, manifest: unknown): string[] {
   }
   // The extensions it requires (stage 42, ADR 0478), named or not, and those an automation runs
   // only with (ADR 0812): checked against them, as a deployment that has them installed would.
-  const m = manifest as { requires?: unknown; automations?: Record<string, unknown> } | null;
-  const onlyWith = Object.values(m?.automations ?? {}).flatMap((a) => {
-    const ids = (a as { onlyWith?: unknown } | null)?.onlyWith;
-    return Array.isArray(ids) ? ids : [];
-  });
-  for (const name of [...(Array.isArray(m?.requires) ? m.requires : []), ...onlyWith]) {
+  // And the packs a declared part needs (stage 78 step 5): its contents are checked against them.
+  const m = manifest as {
+    requires?: unknown;
+    automations?: Record<string, unknown>;
+    parts?: Record<string, unknown>;
+  } | null;
+  const listed = (key: "onlyWith" | "needs", within: Record<string, unknown> | undefined) =>
+    Object.values(within ?? {}).flatMap((entry) => {
+      const ids = (entry as Record<string, unknown> | null)?.[key];
+      return Array.isArray(ids) ? ids : [];
+    });
+  for (const name of [
+    ...(Array.isArray(m?.requires) ? m.requires : []),
+    ...listed("onlyWith", m?.automations),
+    ...listed("needs", m?.parts),
+  ]) {
     if (
       typeof name === "string" &&
       name !== id &&
@@ -121,6 +131,7 @@ async function installSibling(
   await refreshSchemaRegistry(local.db);
   const { issues, plan } = await checkManifest(local.db, id, evaluated.manifest, now, {
     installed: [...done],
+    features: "all",
   });
   if (issues.length || !plan) return issues[0]?.message ?? "it has no reconcile plan";
   local.batch(plan.statements);
@@ -180,6 +191,7 @@ const NAMED_UNDER = new Set([
   "tools",
   "automations",
   "seed",
+  "parts",
 ]);
 
 /**
@@ -290,9 +302,11 @@ export async function checkExtensionDir(
     }
     await refreshSchemaRegistry(local.db);
     const peers = evaluated.ok ? await rolePeers(platform, root, id, evaluated.manifest) : [];
+    // Every declared part whose packs are beside it is checked: the switchable ones too.
     const result = await checkEvaluated(local.db, id, evaluated, now, {
       installed: [...done],
       peers,
+      features: "all",
     });
     // A pack's sections of My account name blocks in its folder (stage 48, ADR 0710): read here,
     // where the files are; the host has only the manifest.

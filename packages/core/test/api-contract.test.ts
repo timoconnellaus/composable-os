@@ -7,7 +7,7 @@
 // To update the files after changing the API on purpose:
 //   pnpm --filter @composable-os/core api-contract
 import { env } from "cloudflare:workers";
-import { toManifest } from "@composable-os/sdk";
+import { partsSummary, toManifest, withAllParts } from "@composable-os/sdk";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import customer from "../api/v1/customer.json";
@@ -51,7 +51,8 @@ const computed = {
 const computedRoles: PackRolesFile = {
   version: API_VERSION,
   roles: releasePackExtensions.flatMap((extension) => {
-    const manifest = toManifest(extension);
+    // Every declared part on (stage 78 step 5): a role's part a pack adds with one is listed.
+    const manifest = withAllParts(toManifest(extension));
     const ops = [
       ...coreRegistry.list(),
       ...releasePackTools.filter((op) => op.name.startsWith(`x.${manifest.id}.`)),
@@ -92,7 +93,7 @@ const computedRoles: PackRolesFile = {
   // generated with grants holds these too (stage 45 step 7).
   grants: releasePackExtensions
     .flatMap((extension) => {
-      const manifest = toManifest(extension);
+      const manifest = withAllParts(toManifest(extension));
       const tools = releasePackTools.filter((op) => op.name.startsWith(`x.${manifest.id}.`));
       return (manifest.grantable ?? []).map((permission) => ({
         permission,
@@ -122,6 +123,17 @@ const computedRoles: PackRolesFile = {
   owner: { operations: ownerClientOperations(computed.staff) },
 };
 
+// Each carried pack's declared parts (stage 78 step 5, ADR 1130), for stage 91's product check:
+// the names a product's `features` may list are its switchable ones.
+const partsPacks = releasePackExtensions
+  .map((extension) => toManifest(extension))
+  .filter((manifest) => manifest.parts && Object.keys(manifest.parts).length);
+if (partsPacks.length) {
+  computedRoles.parts = Object.fromEntries(
+    partsPacks.map((manifest) => [manifest.id, partsSummary(manifest)]),
+  );
+}
+
 // Each carried pack's client entry, read as text for the hooks factory it exports (`cos add`
 // writes a client app's account sections with it, stage 48, ADR 0710).
 const packClients = import.meta.glob<string>("../../../packs/*/client/index.ts", {
@@ -144,7 +156,7 @@ const hooksFactoryOf = (pack: string): string => {
   return found[0] as string;
 };
 const portalPacks = releasePackExtensions
-  .map((extension) => toManifest(extension))
+  .map((extension) => withAllParts(toManifest(extension)))
   .filter((manifest) => manifest.portal && Object.keys(manifest.portal).length);
 if (portalPacks.length) {
   computedRoles.portal = Object.fromEntries(

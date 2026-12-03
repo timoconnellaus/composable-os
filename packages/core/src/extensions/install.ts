@@ -4,7 +4,14 @@
 // install's DDL, state rows and audit commit in the operation's single D1 batch.
 
 import type { CoreDatabase } from "@composable-os/db";
-import { type ExtensionManifest, type ManifestIssue, validateManifest } from "@composable-os/sdk";
+import {
+  type ExtensionManifest,
+  type ManifestIssue,
+  type PartsState,
+  resolveParts,
+  validateManifest,
+  waitingPacks,
+} from "@composable-os/sdk";
 import { type Kysely, sql } from "kysely";
 import { allowanceHostIssues } from "../allowance/check.ts";
 import { automationSyncStatements } from "../automations/registry.ts";
@@ -32,7 +39,7 @@ import {
   type ReconcilePlan,
   type SchemaChange,
 } from "./reconciler.ts";
-import { coreFormulaFields } from "./schema.ts";
+import { coreFormulaFields, loadSchemaState, type SchemaState } from "./schema.ts";
 
 /** One problem `extension.check` found, in a shape a model can act on. */
 export interface CheckIssue {
@@ -97,17 +104,41 @@ export async function checkManifest(
   options: CheckOptions = {},
 ): Promise<{
   issues: CheckIssue[];
+  /** What is live: the declaration with the parts that are on merged in (stage 78 step 5). */
   manifest: ExtensionManifest | null;
+  /** The manifest as declared, parts and all. */
+  declared: ExtensionManifest | null;
+  /** The declared parts that are on. */
+  on: string[];
   plan: ReconcilePlan | null;
 }> {
-  const knownObjects = listObjects()
-    .map((o) => o.name)
-    .filter((name) => name.includes(".") && !name.startsWith(`${id}.`));
-  const { manifest, issues } = validateManifest(rawManifest, {
+  const knownObjects = [
+    ...listObjects()
+      .map((o) => o.name)
+      .filter((name) => name.includes(".") && !name.startsWith(`${id}.`)),
+    ...(options.knownObjects ?? []),
+  ];
+  const active = options.active ?? (await activeExtensions(db, options.installed));
+  const { manifest: declared, issues } = validateManifest(rawManifest, {
     knownObjects,
+    packs: [...active],
     reservedIds: CORE_PERMISSION_NAMESPACES,
     baseFields: (object) => (isCoreTarget(object) ? coreFormulaFields(object) : {}),
   });
+  // Declared parts (stage 78 step 5, ADR 1130): what is checked from here on, reconciled and
+  // stored is the declaration with the parts that are on merged in.
+  const state: PartsState = {
+    active: (pack) => active.has(pack),
+    features:
+      options.features === "all"
+        ? Object.entries(declared?.parts ?? {})
+            .filter(([, part]) => part.switchable)
+            .map(([name]) => name)
+        : (options.features ?? []),
+  };
+  const resolved = declared ? resolveParts(declared, state) : null;
+  const manifest = resolved?.manifest ?? null;
+  const on = resolved?.on ?? [];
   const all = issues.map(fromManifest);
   // Shipped dashboards (ADR 0103) must be valid dashboard specs; their SQL runs through the
   // query.sql guards when shown (the views it reads may not exist until this install).
@@ -212,9 +243,25 @@ export async function checkManifest(
   if (manifest && Object.keys(manifest.roles ?? {}).length && options.source !== "runtime") {
     all.push(...(await roleIssues(db, manifest, options.peers ?? [])));
   }
-  if (!manifest || all.length) return { issues: all, manifest, plan: null };
-  const plan = await planReconcile(db, manifest, { now });
-  return { issues: plan.issues.map(fromReconcile), manifest, plan };
+  if (!manifest || all.length) return { issues: all, manifest, declared, on, plan: null };
+  const plan = await planReconcile(db, manifest, {
+    now,
+    ...(options.current ? { current: options.current } : {}),
+  });
+  return { issues: plan.issues.map(fromReconcile), manifest, declared, on, plan };
+}
+
+/** The extensions installed and on, and `also` (those `cos ext check` installed before it). */
+async function activeExtensions(
+  db: Kysely<CoreDatabase>,
+  also: readonly string[] = [],
+): Promise<Set<string>> {
+  const rows = await db
+    .selectFrom("core_extensions")
+    .select("id")
+    .where("status", "=", "active")
+    .execute();
+  return new Set([...rows.map((r) => r.id), ...also]);
 }
 
 /** What kind of extension is being checked. `runtime`: written in the workspace, by AI or by hand. */
@@ -231,6 +278,20 @@ export interface CheckOptions {
    * `cos ext check` passes its sibling packs that declare roles.
    */
   peers?: readonly RolePack[];
+  /**
+   * The switchable parts the product turns on for it (stage 78 step 5), or `all`: `cos ext
+   * check` checks every part whose packs are beside it. Default none.
+   */
+  features?: readonly string[] | "all";
+  /**
+   * The extensions installed and on, when the caller knows them better than the table: a pack
+   * installed or disabled earlier in the same batch. Default core_extensions and `installed`.
+   */
+  active?: ReadonlySet<string>;
+  /** Objects known beside the registry's: those of a pack installed earlier in the same batch. */
+  knownObjects?: readonly string[];
+  /** The schema state to plan from, when an earlier plan in the same batch changes it. */
+  current?: SchemaState;
 }
 
 /** The pack's roles against the installed, active, shipped packs and `peers` (rolePartProblems). */
@@ -654,13 +715,37 @@ export async function checkEvaluated(
   if (!evaluated.ok) {
     return { ok: false, issues: evaluated.issues.map(fromSource), manifest: null, plan: null };
   }
-  const { issues, manifest, plan } = await checkManifest(db, id, evaluated.manifest, now, options);
+  const { issues, manifest, plan } = await checkManifest(db, id, evaluated.manifest, now, {
+    ...options,
+    // Unless told, the switchable parts this deployment turned on for it (stage 78 step 5).
+    features: options.features ?? (await storedFeatures(db, id)),
+  });
   return {
     ok: issues.length === 0,
     issues,
     manifest,
     plan: plan ? { ddl: plan.ddl, changes: plan.changes } : null,
   };
+}
+
+/** The switchable parts the product turned on for an installed extension (stage 78 step 5). */
+async function storedFeatures(db: Kysely<CoreDatabase>, id: string): Promise<string[]> {
+  const row = await db
+    .selectFrom("core_extensions")
+    .select("features")
+    .where("id", "=", id)
+    .executeTakeFirst();
+  return jsonList(row?.features);
+}
+
+/** A JSON array of strings from a column, or empty. */
+function jsonList(text: string | null | undefined): string[] {
+  try {
+    const value = JSON.parse(text ?? "[]") as unknown;
+    return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
+  } catch {
+    return [];
+  }
 }
 
 /** `extension.check`: typecheck (transpile + imports), contract, formulas, dry-run reconcile. */
@@ -762,6 +847,11 @@ export async function installExtension(
      * a part to (ADR 0990). Absent: a deploy's own install, which a person already ran.
      */
     confirmedJoins?: readonly string[];
+    /**
+     * The switchable parts the product turns on for it (stage 78 step 5, stage 91's
+     * `Product.features[id]`), as the host passes them. Absent: those it had.
+     */
+    features?: readonly string[];
   },
 ): Promise<InstallResult> {
   const host = requireHost(ctx);
@@ -782,12 +872,15 @@ export async function installExtension(
     const issues = evaluated.issues.map(fromSource);
     throw new ValidationError(`${input.id} failed its check${firstIssue(issues)}`, { issues });
   }
-  const { issues, manifest, plan } = await checkManifest(
+  const features = input.features ? [...input.features] : jsonList(existing?.features);
+  const active = await activeExtensions(ctx.db);
+  active.add(input.id);
+  const { issues, manifest, declared, on, plan } = await checkManifest(
     ctx.db,
     input.id,
     evaluated.manifest,
     ctx.now,
-    { source: input.source },
+    { source: input.source, features, active },
   );
   if (issues.length || !manifest || !plan) {
     throw new ValidationError(`${input.id} failed its check${firstIssue(issues)}`, { issues });
@@ -810,7 +903,9 @@ export async function installExtension(
   const unchanged =
     existing?.commit_oid === input.commit &&
     existing.status === "active" &&
-    plan.changes.length === 0;
+    plan.changes.length === 0 &&
+    JSON.stringify(jsonList(existing.features)) === JSON.stringify(features) &&
+    JSON.stringify(jsonList(existing.parts_on)) === JSON.stringify(on);
   if (unchanged) {
     return {
       id: input.id,
@@ -847,6 +942,14 @@ export async function installExtension(
   ctx.write(...plan.statements);
   const installedBy = ctx.user.id === "system" ? null : ctx.user.id;
   const manifestJson = JSON.stringify(manifest);
+  // The declaration is kept beside what is live only when it declares parts (stage 78 step 5).
+  const declaredJson =
+    declared?.parts && Object.keys(declared.parts).length ? JSON.stringify(declared) : null;
+  const partsJson = {
+    declared: declaredJson,
+    features: JSON.stringify(features),
+    parts_on: JSON.stringify(on),
+  };
   ctx.write(
     ctx.db
       .insertInto("core_extensions")
@@ -864,6 +967,7 @@ export async function installExtension(
         installed_at: ctx.now,
         installed_by: installedBy,
         updated_at: ctx.now,
+        ...partsJson,
       })
       .onConflict((oc) =>
         oc.column("id").doUpdateSet({
@@ -875,6 +979,7 @@ export async function installExtension(
           manifest: manifestJson,
           failure_count: 0,
           updated_at: ctx.now,
+          ...partsJson,
         }),
       ),
     ctx.db
@@ -924,6 +1029,15 @@ export async function installExtension(
       now: ctx.now,
     }),
   );
+  // A pack that was not installed and on: the parts of others that wait for it turn on now.
+  if (existing?.status !== "active") {
+    await reconcileWaiting(ctx, {
+      pack: input.id,
+      active,
+      current: plan.next,
+      knownObjects: Object.keys(manifest.objects).map((local) => `${input.id}.${local}`),
+    });
+  }
   return {
     id: input.id,
     version: manifest.version,
@@ -933,6 +1047,81 @@ export async function installExtension(
     changed: true,
     roleJoins,
   };
+}
+
+/**
+ * Re-checks and reconciles every installed extension with a declared part that needs `pack`, now
+ * that it is installed, enabled or disabled (stage 78 step 5, ADR 1130, amending ADR 0812): a part
+ * that turns on is checked in full and its fields, tools, views and the rest go live; one that
+ * turns off is hidden, its data kept. Queues the writes on `ctx`'s batch after what is already
+ * there, each plan from the state the one before it leaves. Throws ValidationError, naming the
+ * extension and its part, when one that turns on does not pass its check: the change that turned
+ * it on is refused with it.
+ */
+export async function reconcileWaiting(
+  ctx: HandlerContext,
+  input: {
+    pack: string;
+    /** The extensions installed and on once this change is made. */
+    active: ReadonlySet<string>;
+    /** The schema state after the change, when it changes it (an install). */
+    current?: SchemaState;
+    /** Objects the change installs, not yet in the registry. */
+    knownObjects?: readonly string[];
+  },
+): Promise<void> {
+  const rows = await ctx.db
+    .selectFrom("core_extensions")
+    .select(["id", "source", "commit_oid", "declared", "features", "parts_on"])
+    .where("status", "=", "active")
+    .where("id", "<>", input.pack)
+    .where("declared", "is not", null)
+    .orderBy("id")
+    .execute();
+  let current = input.current;
+  for (const row of rows) {
+    let declared: ExtensionManifest;
+    try {
+      declared = JSON.parse(row.declared as string) as ExtensionManifest;
+    } catch {
+      continue;
+    }
+    if (!waitingPacks(declared).includes(input.pack)) continue;
+    const features = jsonList(row.features);
+    const { issues, manifest, on, plan } = await checkManifest(ctx.db, row.id, declared, ctx.now, {
+      source: row.source,
+      features,
+      active: input.active,
+      ...(input.knownObjects ? { knownObjects: input.knownObjects } : {}),
+      ...(current ? { current } : { current: await loadSchemaState(ctx.db) }),
+    });
+    if (JSON.stringify(on) === JSON.stringify(jsonList(row.parts_on))) continue;
+    if (issues.length || !manifest || !plan) {
+      const turned = on.filter((p) => !jsonList(row.parts_on).includes(p));
+      throw new ValidationError(
+        `${row.id}'s ${turned.length === 1 ? "part" : "parts"} ${turned.join(", ") || "(none)"} ${turned.length === 1 ? "turns" : "turn"} on with ${input.pack} and ${turned.length === 1 ? "does" : "do"} not pass the check${firstIssue(issues)}`,
+        { issues, extension: row.id },
+      );
+    }
+    ctx.write(...plan.statements);
+    ctx.write(
+      ctx.db
+        .updateTable("core_extensions")
+        .set({
+          manifest: JSON.stringify(manifest),
+          parts_on: JSON.stringify(on),
+          updated_at: ctx.now,
+        })
+        .where("id", "=", row.id),
+      ...automationSyncStatements(ctx.db, {
+        extensionId: row.id,
+        commit: row.commit_oid,
+        automations: manifest.automations ?? {},
+        now: ctx.now,
+      }),
+    );
+    current = plan.next;
+  }
 }
 
 export { CORE_TARGETS };

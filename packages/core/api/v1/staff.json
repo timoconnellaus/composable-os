@@ -42642,6 +42642,40 @@
               "type": "string"
             }
           },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "needs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "switchable": {
+                  "type": "boolean"
+                },
+                "on": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name",
+                "label",
+                "needs",
+                "switchable",
+                "on"
+              ],
+              "additionalProperties": false
+            }
+          },
           "installedAt": {
             "type": "string"
           },
@@ -42663,6 +42697,7 @@
           "permissions",
           "objects",
           "tools",
+          "parts",
           "installedAt",
           "updatedAt"
         ],
@@ -42972,6 +43007,40 @@
               "type": "string"
             }
           },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "needs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "switchable": {
+                  "type": "boolean"
+                },
+                "on": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name",
+                "label",
+                "needs",
+                "switchable",
+                "on"
+              ],
+              "additionalProperties": false
+            }
+          },
           "installedAt": {
             "type": "string"
           },
@@ -42993,6 +43062,7 @@
           "permissions",
           "objects",
           "tools",
+          "parts",
           "installedAt",
           "updatedAt"
         ],
@@ -43130,6 +43200,40 @@
             "type": "array",
             "items": {
               "type": "string"
+            }
+          },
+          "parts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "needs": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "switchable": {
+                  "type": "boolean"
+                },
+                "on": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "name",
+                "label",
+                "needs",
+                "switchable",
+                "on"
+              ],
+              "additionalProperties": false
             }
           },
           "installedAt": {
@@ -43296,6 +43400,7 @@
           "permissions",
           "objects",
           "tools",
+          "parts",
           "installedAt",
           "updatedAt",
           "manifest",
@@ -43588,6 +43693,40 @@
                     "type": "string"
                   }
                 },
+                "parts": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "label": {
+                        "type": "string"
+                      },
+                      "needs": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "switchable": {
+                        "type": "boolean"
+                      },
+                      "on": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "label",
+                      "needs",
+                      "switchable",
+                      "on"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
                 "installedAt": {
                   "type": "string"
                 },
@@ -43609,6 +43748,7 @@
                 "permissions",
                 "objects",
                 "tools",
+                "parts",
                 "installedAt",
                 "updatedAt"
               ],

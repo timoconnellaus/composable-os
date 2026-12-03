@@ -22,7 +22,11 @@ import { sha256Hex } from "@composable-os/core";
 import { clientKeyOf } from "../client-scope.ts";
 import { PRODUCT_PACKS, SHIPPED_EXTENSIONS } from "../generated/shipped.ts";
 
-export type ShippedSource = (typeof SHIPPED_EXTENSIONS)[number] & { retired?: boolean };
+export type ShippedSource = (typeof SHIPPED_EXTENSIONS)[number] & {
+  retired?: boolean;
+  /** The switchable parts the product turns on (stage 78 step 5): stage 91 fills it. */
+  features?: readonly string[];
+};
 
 export interface ShippedListEnv {
   COS_PACKS?: string;
