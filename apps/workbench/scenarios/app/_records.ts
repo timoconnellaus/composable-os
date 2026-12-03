@@ -67,6 +67,12 @@ export function objectInfo(
     titleDefaultFrom: [],
     layouts: { board: [], calendar: null, gallery: [] },
     byHand: null,
+    // Stage 86: an object's role, and where it is held, queued and acted on.
+    role: null,
+    partOf: null,
+    heldBy: null,
+    queue: null,
+    act: null,
     ...info,
   };
 }
