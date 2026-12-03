@@ -16,6 +16,7 @@ import {
   healthNotesManifestSchema,
 } from "./agreements.ts";
 import { allowanceManifestSchema, checkObjectAllowance } from "./allowance.ts";
+import { checkArchetypeMark } from "./archetypes/mark.ts";
 import { automationManifestSchema } from "./automation.ts";
 import { checkAutomation, laterObject } from "./automation-check.ts";
 import { checkObjectBehaviour } from "./behaviour.ts";
@@ -553,6 +554,14 @@ const objectManifestSchema = z.object({
   seed: z
     .record(z.string().max(40), z.record(z.string().max(40), z.unknown()))
     .refine((seed) => Object.keys(seed).length <= 200, "At most 200 seed records per object")
+    .optional(),
+  /** The archetype the object took (stage 89, ADR 1140), set by `adopt`. */
+  archetype: z
+    .object({
+      name: z.string().max(40),
+      fields: z.record(z.string().max(40), z.string().max(40)).optional(),
+    })
+    .strict()
     .optional(),
 });
 export type ObjectManifest = z.infer<typeof objectManifestSchema>;
@@ -2059,6 +2068,7 @@ export function validateManifest(
     const env = objectFormulaEnvironment(object);
     checkFields(`${path}.fields`, `${m.id}.${name}`, object.fields, env);
     checkObjectBehaviour(m, name, object, contract);
+    checkArchetypeMark(name, object, contract);
     checkObjectCapacity(m, name, object, contract);
     checkObjectSellable(m, name, object, contract);
     checkObjectStock(m, name, object, contract);
