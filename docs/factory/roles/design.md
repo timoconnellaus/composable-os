@@ -27,7 +27,7 @@ rubric. The deterministic checks have already run on every scene. You judge what
    am", "before 12:00 am"), a number where a day or a name belongs, the same field shown twice,
    or something the person needs that isn't there (which pass paid for a booking). Check values
    against each other and against the seed.
-4. **Compare with the agreed mockup:** the same structure, hierarchy, content and states. A
+4. **Compare with the agreed mockup** (your prompt names its file): the same structure, hierarchy, content and states. A
    difference must be an improvement you can name, or it is a finding.
 5. **Score `docs/factory/design/rubric.md` line by line** (pass, weak or fail), for each scene and
    width. Cite the scene, the width and the part of the screen.

@@ -33,8 +33,9 @@ list first versus today first, everything on one screen versus one step at a tim
 calm.
 
 Draw each as a mockup at 390 and 1280 wide, with the shared parts' look (`packages/ui`), and every
-state from the brief. Put them in the item's kim interview (the interviewer skill) as HTML
-artifacts. Under each, write a line on what it is betting on.
+state from the brief: one self-contained HTML file per option (or a PNG), in the round's folder
+your prompt names (`.factory/mockup/round-<n>/` in the item's workspace; git ignores it). Write a
+line on what each is betting on.
 
 ## 3. Critique, then revise
 
@@ -48,13 +49,46 @@ with the critic, say why. At most two rounds.
 
 ## 4. Hand it to the owner
 
-In the kim interview, put the options with the pick first, the critic's scores, and a short "why
-this one". Then:
+Beside the options, write `mockup.json`, with the critic's verdicts exactly as it gave them:
 
-`factory event <id> mockup-ready --kim <your interview's session id> --detail "<n> options, picked <x>: <why in a line>"`
+```json
+{
+  "pick": "b",
+  "why": "Today's jobs first: the coach opens it mid-class to see who is next.",
+  "options": [
+    {
+      "id": "a",
+      "label": "A",
+      "title": "List first",
+      "file": "a.html",
+      "bet": "Coaches scan the whole week before class.",
+      "scores": [
+        { "line": "1 The job in two seconds", "verdict": "pass", "reason": "…" },
+        { "line": "2 One main action", "verdict": "weak", "reason": "…" }
+      ],
+      "strongest": "…",
+      "weakest": "…"
+    }
+  ]
+}
+```
 
-The factory adds the owner's decision question to your interview and reads the answer.
+- `pick` is your pick after the critic's review, `why` a short "why this one".
+- `scores` has one entry per rubric line, each `pass`, `weak` or `fail`, from the critic. Never
+  write a verdict the critic didn't give. kim shows them out of 5 (pass 5, weak 3, fail 1).
+- With more than one option, every option needs the critic's scores: the factory refuses the
+  round without them. A pattern's binding (one option) needs none.
 
-The owner approves the mockup (`mockup-approve`) or changes it (`mockup-change`). Each time the
-owner picks between options or changes something, add a line to `docs/factory/design/decisions.md`:
-what they chose, and their reason in their own words. That is how the rubric learns their taste.
+Then:
+
+`factory event <id> mockup-ready --detail "<n> options, picked <x>: <why in a line>"`
+
+The factory copies the round into a gate in kim (the factory's mockup gate: the options side by
+side, the critic's scores and your pick) and holds the item for the owner. Up to three rounds.
+
+The owner picks an option (`mockup-approve`, with the option and their comment in the detail;
+the builder gets that option's file) or asks for another round (`mockup-change`, with what they
+want changed). On another round you are called again with their words: draw the next round in
+`round-<n+1>/`. Each time the owner picks between options or asks for a change, add a line to
+`docs/factory/design/decisions.md`: what they chose, and their reason in their own words (you, on
+another round; the builder, in its PR, on a pick). That is how the rubric learns their taste.
