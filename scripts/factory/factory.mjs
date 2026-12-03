@@ -169,6 +169,10 @@ function factoryIssues() {
         : i.labels.some((l) => l.name === "factory-fix")
           ? "factory"
           : "change",
+      // `screens`: the item changes a screen, so it gets the design check and a walkthrough.
+      // `mockup-agreed`: a small screen fix that needs no mockup round.
+      screens: i.labels.some((l) => l.name === "screens"),
+      mockupAgreed: i.labels.some((l) => l.name === "mockup-agreed"),
     }));
   } catch {
     return [];
@@ -693,6 +697,8 @@ const commands = {
               kind: x.kind,
               title: x.title,
               source: { issue: x.issue },
+              screens: x.screens,
+              mockupAgreed: x.mockupAgreed,
             }),
           );
     const all = order([...issues, ...steps], plan.ranking, plan.pulls);
@@ -728,14 +734,17 @@ const commands = {
       });
     } else if (what === "issue") {
       const issue = Number(n);
-      const title = JSON.parse(sh("gh", ["issue", "view", String(issue), "--json", "title"])).title;
+      const { title, labels } = JSON.parse(
+        sh("gh", ["issue", "view", String(issue), "--json", "title,labels"]),
+      );
+      const has = (name) => labels.some((l) => l.name === name);
       item = newItem({
         id: `i${issue}`,
-        kind: f.kind ?? "change",
+        kind: f.kind ?? (has("bug") ? "bug" : has("factory-fix") ? "factory" : "change"),
         title,
         source: { issue },
-        screens: !!f.screens,
-        mockupAgreed: !!f["mockup-agreed"],
+        screens: !!f.screens || has("screens"),
+        mockupAgreed: !!f["mockup-agreed"] || has("mockup-agreed"),
         builderModel: f.builder,
       });
     } else {
@@ -818,6 +827,8 @@ const commands = {
                 kind: x.kind,
                 title: x.title,
                 source: { issue: x.issue },
+                screens: x.screens,
+                mockupAgreed: x.mockupAgreed,
               }),
             );
       [item] = order([...issues, ...candidates], plan.ranking, plan.pulls);
