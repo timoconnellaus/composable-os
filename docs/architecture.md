@@ -90,9 +90,17 @@ gatekeepers.
   update that would break a runtime extension; history and bookmarks in `core_update_runs`.
 - **Setup wizard** ([ADR 0167](adr/0167-first-run-setup-wizard.md)): `/setup` on the first admin
   visit; `setup.*` and `sample.*` operations.
-- **Demo data** (`packages/demo-data`, `packages/core/src/operations/demo.ts`): a dataset (the demo
-  gym, key `gym`) is a list of steps, each an operation and its input, generated from a seed and
-  the day it is loaded, with references to what earlier steps made. `demo.step` runs a budget of
+- **Demo data** (`packages/demo-data`, `packages/core/src/operations/demo.ts`): a dataset is a
+  product's demo, keyed by the product's id (the demo gym, `gym`; stage 91 Part G), a list of
+  steps, each an operation and its input, generated from a seed and the day it is loaded, with
+  references to what earlier steps made. A client is offered its product's dataset only
+  (`currentProduct`; another product's still loaded is offered to clear). It runs on top of the
+  product's setup: a step names a set-up record by `{ $setup: key }`, read from the client's
+  `core_product_setup` and kept as used (Clear leaves it); where setup made nothing (a business
+  running before the entry shipped, or one that deleted the record) the demo makes the entry's
+  record itself, as the entry says, and Clear removes that one. `checkProduct` fails a product
+  with no dataset unless it is on `DEMO_PENDING` (only shrinks; the CRM), and a `$setup` naming
+  no `record` entry of the product's setup (`demoSetupKeys` feeds the catalog's `demos`). `demo.step` runs a budget of
   them through the pipeline as the admin who pressed Load (Settings → Your business → General),
   keeping what each made in `core_demo_records` (migration 1670), so a re-run makes nothing twice
   and `demo.clear` removes exactly those (the subscriptions it started first, then people: erasing a

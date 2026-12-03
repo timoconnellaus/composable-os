@@ -18,6 +18,7 @@ export {
 export {
   checkHistory,
   checkProduct,
+  DEMO_PENDING,
   type ProductIssue,
   type Released,
   type ReleasedProduct,

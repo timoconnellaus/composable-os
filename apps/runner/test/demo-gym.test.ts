@@ -1,14 +1,18 @@
 // The demo gym (packages/demo-data, core's demo job) loaded into a fresh client with the first
-// client's twelve packs, through the real host and sandbox: as the admin who pressed Load, a part
-// at a time until done; every place and tab of the gym's menu then has rows; a second load changes
-// nothing; Clear removes exactly what it made; a live client refuses it.
+// client's twelve packs, through the real host and sandbox: on top of the gym product's setup
+// (stage 91 step 6), as the admin who pressed Load, a part at a time until done; every place and
+// tab of the gym's menu then has rows; a second load changes nothing; Clear removes exactly what
+// it made, never what setup made; a client on another product and a live client refuse it.
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,
+  beginProductSetup,
+  currentProduct,
   type ExtensionHost,
   type InvocationContext,
   invokeByName,
   refreshSchemaRegistry,
+  runProductSetup,
   setDeployedProduct,
   setDeployedTestEnvironment,
 } from "@composable-os/core";
@@ -103,7 +107,36 @@ beforeAll(async () => {
   );
   setDeployedProduct({ COS_PRODUCT: "gym" });
   setDeployedTestEnvironment({ COS_TEST_ENVIRONMENT: "true" });
+  // A new gym: its product's setup runs once its packs are in (stage 91), as cos-runner's install
+  // runs it. Then the business deletes one set-up record, so the demo meets both cases.
+  const gym = currentProduct();
+  if (gym?.id !== "gym") throw new Error("the gym product is current");
+  await beginProductSetup(db, gym.id, { as: "new" });
+  const setup = await runProductSetup({ db, product: gym, extensionHost: shippedHost });
+  expect(setup.results.filter((r) => r.outcome !== "applied")).toEqual([]);
+  await run("record.delete", {
+    object: "knowledge.helptopic",
+    id: await setUpId("knowledge:helptopic:memberships"),
+  });
 }, 300_000);
+
+/** The record the gym's setup entry `key` made, from its ledger. */
+async function setUpId(key: string): Promise<string> {
+  const row = await env.DB.prepare(
+    "SELECT made FROM core_product_setup WHERE product = 'gym' AND key = ?",
+  )
+    .bind(key)
+    .first<{ made: string }>();
+  return (JSON.parse(row?.made ?? "{}") as { id: string }).id;
+}
+
+/** The gym's set-up records the business kept (all but the help topic it deleted). */
+const KEPT_SETUP = [
+  "knowledge:section:safety",
+  "knowledge:section:desk",
+  "knowledge:helptopic:bookings",
+  "content:category:news",
+];
 
 afterAll(() => {
   setDeployedProduct(null);
@@ -214,6 +247,33 @@ describe("the demo gym", () => {
     );
     expect(loaded.done).toBe(loaded.total);
     expect(loaded.records).toBeGreaterThan(1000);
+    // On top of setup: the set-up records setup made are used, kept, never made again; the one the
+    // business deleted is made by the demo from the gym's setup entry, as the demo's own.
+    const { results: marks } = await env.DB.prepare(
+      "SELECT step_key, object_type, record_id FROM core_demo_records WHERE step_key LIKE '$setup:%' ORDER BY step_key",
+    ).all<{ step_key: string; object_type: string; record_id: string }>();
+    const byKey = Object.fromEntries(marks.map((m) => [m.step_key.slice("$setup:".length), m]));
+    for (const key of KEPT_SETUP) {
+      expect(byKey[key], key).toMatchObject({ object_type: "kept", record_id: await setUpId(key) });
+    }
+    expect(byKey["knowledge:helptopic:memberships"]).toMatchObject({
+      object_type: "knowledge.helptopic",
+    });
+    expect(byKey["knowledge:helptopic:memberships"]?.record_id).not.toBe(
+      await setUpId("knowledge:helptopic:memberships"),
+    );
+    expect(
+      await count("SELECT count(*) AS n FROM x_knowledge_section WHERE deleted_at IS NULL"),
+    ).toBe(2);
+    expect(
+      await count("SELECT count(*) AS n FROM x_content_category WHERE deleted_at IS NULL"),
+    ).toBe(1);
+    // The posts are filed under the category setup made.
+    expect(
+      await count(
+        `SELECT count(*) AS n FROM x_content_post WHERE category = '${await setUpId("content:category:news")}'`,
+      ),
+    ).toBeGreaterThan(0);
     // History happened on its days, through Bookings' own tools: attended, no-shows, a waitlist.
     expect(
       await count("SELECT count(*) AS n FROM x_bookings_booking WHERE state = 'attended'"),
@@ -368,9 +428,37 @@ describe("the demo gym", () => {
     expect(
       await count("SELECT count(*) AS n FROM x_bookings_booking WHERE deleted_at IS NULL"),
     ).toBe(0);
-    // What it did not make is still there.
+    // What it did not make is still there: the set-up records setup made among it.
     expect(await count(`SELECT count(*) AS n FROM core_person WHERE id = '${before.id}'`)).toBe(1);
+    for (const key of KEPT_SETUP) {
+      const id = await setUpId(key);
+      expect(
+        await count(
+          `SELECT (SELECT count(*) FROM x_knowledge_section WHERE id = '${id}' AND deleted_at IS NULL) + (SELECT count(*) FROM x_knowledge_helptopic WHERE id = '${id}' AND deleted_at IS NULL) + (SELECT count(*) FROM x_content_category WHERE id = '${id}' AND deleted_at IS NULL) AS n`,
+        ),
+        key,
+      ).toBe(1);
+    }
+    // The help topic the demo made in place of the deleted one is gone with it.
+    expect(
+      await count("SELECT count(*) AS n FROM x_knowledge_helptopic WHERE deleted_at IS NULL"),
+    ).toBe(1);
   }, 1_800_000);
+
+  it("is offered only to a business on the gym product", async () => {
+    setDeployedProduct({ COS_PRODUCT: "crm" });
+    try {
+      const status = await run<{ datasets: unknown[] }>("demo.status", {});
+      expect(status.datasets).toEqual([]);
+      await expect(run("demo.step", { dataset: "gym" })).rejects.toMatchObject({
+        code: "invalid_input",
+      });
+    } finally {
+      setDeployedProduct({ COS_PRODUCT: "gym" });
+    }
+    const status = await run<{ datasets: { dataset: string }[] }>("demo.status", {});
+    expect(status.datasets.map((d) => d.dataset)).toEqual(["gym"]);
+  });
 
   it("is refused on a live client", async () => {
     setDeployedTestEnvironment(null);
