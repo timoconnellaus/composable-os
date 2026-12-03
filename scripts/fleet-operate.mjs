@@ -587,33 +587,87 @@ export function redactEmail(email) {
   return `${(local ?? "").slice(0, 1)}***@${(domain ?? "").slice(0, 1)}***`;
 }
 
-/** A JWK's values long enough to be a key's part (and its text, each line), to cut out. */
+/** The shortest value (or line of one) worth masking or cutting out: shorter would cut words. */
+export const SECRET_MIN = 4;
+
+const LINE_BREAK = /\r\n|\r|\n/;
+
+/** A JWK's key parts: always secret, however short. */
+const JWK_KEY_PARTS = ["n", "d", "p", "q", "dp", "dq", "qi", "k"];
+
+/**
+ * A JWK's secrets, to mask and cut out: each key part and any other value long enough to be one,
+ * then the text (raw, and decoded when it is base64), whole and line by line. Masking writes no
+ * text of a multi-line value (`maskValues`), so the order is only tidiness.
+ */
 export function jwkSecrets(text) {
-  const out = [
-    text,
-    ...String(text)
-      .split("\n")
-      .map((l) => l.trim()),
-  ];
-  for (const candidate of [text, Buffer.from(String(text).trim(), "base64").toString("utf8")]) {
+  const raw = String(text);
+  const parts = [];
+  const texts = [raw];
+  for (const candidate of [raw, Buffer.from(raw.trim(), "base64").toString("utf8")]) {
     try {
       const parsed = JSON.parse(candidate);
       if (parsed && typeof parsed === "object") {
-        if (candidate !== text) out.push(candidate);
-        for (const v of Object.values(parsed))
-          if (typeof v === "string" && v.length >= 16) out.push(v);
+        if (candidate !== raw) texts.push(candidate);
+        for (const [k, v] of Object.entries(parsed)) {
+          if (typeof v !== "string") continue;
+          if (v.length >= 16 || (JWK_KEY_PARTS.includes(k) && v.length >= SECRET_MIN))
+            parts.push(v);
+        }
       }
     } catch {
       // Not JSON this way.
     }
   }
-  return out.filter((s) => s && s.length >= 8);
+  const lines = texts.flatMap((t) => t.split(LINE_BREAK).map((l) => l.trim()));
+  return [
+    ...new Set([...parts, ...texts.filter((t) => t.trim()), ...lines.filter((l) => l.length >= 8)]),
+  ];
 }
 
-/** Cuts every secret out of a text. */
+/**
+ * What to mask for a secret: the value itself when it is one line, else each of its lines, trimmed,
+ * that is at least SECRET_MIN long (a shorter line would mask words all over the log). GitHub masks only a value's first line, so a value with a line
+ * break is never masked whole: the rest of it would be printed.
+ */
+export function maskValues(value) {
+  const text = String(value ?? "");
+  if (!LINE_BREAK.test(text)) return text ? [text] : [];
+  const lines = text
+    .split(LINE_BREAK)
+    .map((l) => l.trim())
+    .filter((l) => l.length >= SECRET_MIN);
+  return [...new Set(lines)];
+}
+
+/** The workflow commands that mask a secret: `::add-mask::` lines only, one per value. */
+export function maskCommands(value) {
+  return maskValues(value)
+    .map((v) => `::add-mask::${v}\n`)
+    .join("");
+}
+
+/** The runner's `mask`: writes `maskCommands` only inside GitHub Actions, and nothing else. */
+export function githubMask(env, write) {
+  return (value) => {
+    if (env.GITHUB_ACTIONS !== "true") return;
+    const commands = maskCommands(value);
+    if (commands) write(commands);
+  };
+}
+
+/** Cuts every secret, and every line of a multi-line one, out of a text. */
 export function sanitize(text, secrets) {
+  const cuts = new Set();
+  for (const s of secrets) {
+    if (!s) continue;
+    const value = String(s);
+    if (value.length >= SECRET_MIN) cuts.add(value);
+    if (LINE_BREAK.test(value)) for (const line of maskValues(value)) cuts.add(line);
+  }
+  // Longest first, so a whole value goes before a line of it.
   let out = String(text);
-  for (const s of secrets) if (s && s.length >= 4) out = out.split(s).join("***");
+  for (const s of [...cuts].sort((a, b) => b.length - a.length)) out = out.split(s).join("***");
   return out;
 }
 
@@ -1141,9 +1195,7 @@ async function main(argv) {
       tagOnMain: async (version) => gitTagOnMain(version),
       tmp: ENV.RUNNER_TEMP || tmpdir(),
       log: (l) => console.log(l),
-      mask: (v) => {
-        if (v && ENV.GITHUB_ACTIONS === "true") process.stdout.write(`::add-mask::${v}\n`);
-      },
+      mask: githubMask(ENV, (text) => process.stdout.write(text)),
       writeSummary: async (text) => {
         if (ENV.GITHUB_STEP_SUMMARY) {
           const { appendFileSync } = await import("node:fs");

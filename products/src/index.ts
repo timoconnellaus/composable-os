@@ -69,6 +69,7 @@ export {
   setupEntryHash,
   setupHash,
   setupKind,
+  setupPacks,
   setupReferences,
   setupRefusal,
 } from "./setup.ts";

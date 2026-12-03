@@ -98,6 +98,13 @@ export interface PackRolesFile {
    */
   portal?: Record<string, PortalPackFile>;
   /**
+   * Each carried pack's declared parts (stage 78 step 5, ADR 1130), for a pack that declares any:
+   * by name, its label, the packs it `needs` and whether the product may switch it on
+   * (`switchable`). Stage 91's product check refuses a `features` name that is not a switchable
+   * part of that pack. A pack's roles and operations above count every part as on.
+   */
+  parts?: Record<string, Record<string, { label: string; needs?: string[]; switchable?: true }>>;
+  /**
    * The owner's client (stage 60, ADR 0872): the staff operations Today needs, as this release
    * serves them (`OWNER_CLIENT_OPERATIONS` less any it does not have yet). `mobile.owner: true`
    * writes `roles/owner.ts` from it. Absent from a release older than the owner's client.

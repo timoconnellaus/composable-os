@@ -151,6 +151,11 @@ export interface ShippedExtension {
   /** For the Available list before it is installed (package.json `composableOs`). */
   label?: string;
   description?: string;
+  /**
+   * The switchable parts of it the client's product turns on (stage 78 step 5; stage 91 fills it
+   * from `Product.features[id]` and `COS_ADDITIONS`). Absent: the install keeps those it had.
+   */
+  features?: readonly string[];
 }
 
 /** An extension's working copy in the workspace (stage 3b, ADR 0041): edited, not committed. */

@@ -66,3 +66,24 @@ audit names a setup call, and how the dry run copes with records the simulation 
   setup a product adds later reaches running clients only as upgrades.
 - The workerd test of setup lives with the runner's tests (`apps/runner/test/product-setup.test.ts`),
   where the packs really install; step 7's harness moves product tests to the products package.
+
+## Notes
+
+- **2026-12-03, a step 2 follow-up.** A client's packs can be narrower than its product's (a
+  client still named by its old preset with its own `COS_PACKS` row, a deployment's own
+  `COS_PACKS`). Its setup entries for a pack it lacks failed, and a failed entry held back the
+  install record (decision 5), so setup ran again at every new isolate's first request, failing
+  each time. Two changes:
+  - **An entry needing a pack the client does not have is skipped, not failed** (state `skipped`,
+    reason `pack-missing: <packs>`). Which packs an entry needs is `setupPacks` (its object's,
+    its settings', its tool's, its `$seed`s'); an entry that refers to a skipped one waits with
+    it. It runs at the first run after the pack is installed (a change to the client's packs
+    changes the install's list hash), even on a running business, which took it when it came.
+    The product check cannot refuse the combination up front: it knows the product, not a
+    client's packs, and on a host of many clients a client's packs are derived from its product
+    (stage 81), so the narrower list is a legacy or single-deployment case the install handles.
+  - **A failed entry no longer withholds the install record.** The record is written with a time
+    to try again (`retry`: five minutes after the first failed run, doubling with each failed run
+    on the same list, at most six hours); until then the record answers, as for a clean install.
+    A release or a change to the client's packs or product changes the list and runs it at once.
+    A pack's own failed install still writes no record, as before.
