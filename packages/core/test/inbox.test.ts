@@ -268,7 +268,7 @@ describe("taking and assigning", () => {
       invoke("conversation.assign", { id: c.id, assigneeId: viewer.id }, context(member)),
     ).rejects.toBeInstanceOf(ValidationError);
     const coach = await createUser("member");
-    await env.DB.prepare("UPDATE core_user SET pack_role = 'bookings.coach' WHERE id = ?")
+    await env.DB.prepare("UPDATE core_user SET pack_role = 'bookings.staffmember' WHERE id = ?")
       .bind(coach.id)
       .run();
     await expect(
@@ -487,7 +487,7 @@ describe("private conversations", () => {
     const { id, person, messageId } = await privateOne();
     const open = await conversation({ personId: person.id });
     const coach = await createUser("member");
-    await env.DB.prepare("UPDATE core_user SET pack_role = 'bookings.coach' WHERE id = ?")
+    await env.DB.prepare("UPDATE core_user SET pack_role = 'bookings.staffmember' WHERE id = ?")
       .bind(coach.id)
       .run();
     const calls: [string, Record<string, unknown>][] = [

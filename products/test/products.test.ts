@@ -71,7 +71,7 @@ describe("the shipped products", () => {
       "Reports",
       "Settings",
     ]);
-    expect(gym.menu.menus.coach.map(label)).toEqual([
+    expect(gym.menu.menus.staffmember.map(label)).toEqual([
       "Today",
       "Classes",
       "Members",
@@ -179,10 +179,10 @@ describe("the check refuses", () => {
 
   it("a menu naming a place the product does not have, or out of order", () => {
     const p = copy(gym);
-    p.menu.menus.coach = ["today", "members", "classes", "roster"];
+    p.menu.menus.staffmember = ["today", "members", "classes", "roster"];
     expect(messages(p)).toEqual([
-      'menus.coach: "classes" is out of the places\' order',
-      'menus.coach: the menu names place "roster", which the product does not have',
+      'menus.staffmember: "classes" is out of the places\' order',
+      'menus.staffmember: the menu names place "roster", which the product does not have',
     ]);
   });
 
@@ -275,7 +275,7 @@ describe("the product check (stage 81 step 2)", () => {
       ...[
         "bookings.classtype",
         "bookings.room",
-        "bookings.coach",
+        "bookings.staffmember",
         "bookings.closure",
         "bookings.service",
       ].map(

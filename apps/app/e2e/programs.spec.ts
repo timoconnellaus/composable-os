@@ -168,7 +168,7 @@ test("a coach builds a program for their client, publishes and assigns it, and a
   const clientName = unique("Client ");
   const client = await op<{ id: string }>(page.request, "person.create", { givenName: clientName });
   const coach = await staffAccount(browser, page, baseURL ?? "", unique("Coach "), {
-    packRole: "programs.coach",
+    packRole: "programs.staffmember",
   });
   // The client is the coach's: an assignment of a program naming the coach.
   const first = await op<{ id: string }>(page.request, "record.create", {

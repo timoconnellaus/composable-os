@@ -844,7 +844,7 @@ export interface ToolSpec<In extends z.ZodType = z.ZodType, Out extends z.ZodTyp
    * (`deviceRoles`, ADR 0781), and no staff role, grant or restriction names it.
    *
    * Or a list: any one of them opens the tool (ADR 0600). Bookings' day view is the coach's and
-   * the desk's (`["bookings:coach", "bookings:desk"]`): a coach reaches it through the role, held
+   * the desk's (`["bookings:staffmember", "bookings:desk"]`): a coach reaches it through the role, held
    * to the role's limits, and a coach granted the desk's permission reaches it through the grant.
    */
   permission?: string | readonly string[];
@@ -925,7 +925,7 @@ export interface ToolSpec<In extends z.ZodType = z.ZodType, Out extends z.ZodTyp
  * extensions and an org's own may declare one.
  *
  * Its key in `roles` names it (ADR 0990): extensions declaring a role under the same key declare
- * parts of one role (Bookings' and Programs' `coach`), whose holder gets every installed part, each
+ * parts of one role (Bookings' and Programs' `staffmember`), whose holder gets every installed part, each
  * part's limits holding on its own extension's tools. They must give it the same label, and two
  * different keys never share a label (the release's test).
  */

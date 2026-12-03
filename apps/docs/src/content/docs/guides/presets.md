@@ -88,7 +88,7 @@ export const studio = defineProduct({
   part's page (the gym's Today holds today's checklists under Today).
 - **`menus`** gives each role's places by role key:
   - `admin`, `member` and `viewer`;
-  - a pack role's key (`coach`).
+  - a pack role's key (`staffmember`).
 
   A pack role with no menu gets every place holding something it may open.
 - **`settings`** files each pack's typed settings (`packs`) and set-up lists (`lists`) under a place
@@ -217,7 +217,7 @@ it("lets a member book a class", async () => {
 simulation, then for real, then again (any entry not applied, or changed by the second run, fails
 with its key), applies the business's own `edits` to set-up records and loads the demo when asked.
 It gives the people: `admin`, `staff` (a member of staff), `roles.<key>` (a member of staff
-holding each pack role the packs declare, `roles.coach` in the gym) and `customer()` (a new person
+holding each pack role the packs declare, `roles.staffmember` in the gym) and `customer()` (a new person
 with a customer account). Each calls operations with `call(op, input, { at })` and
 `refused(op, input)`; `setupId(key)` is the record a setup entry made. One product host per file.
 

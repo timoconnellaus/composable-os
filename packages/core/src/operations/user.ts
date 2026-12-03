@@ -235,7 +235,7 @@ export const userPackRoles = defineOperation({
  * Refuses a pack role that is not `<pack>.<role>`, that no installed pack declares, or that would
  * go to an admin (ADR 0436). Shared by user.setPackRole and the invites (ADR 0455). Returns the
  * name to store: the role as user.packRoles names it, whichever pack's spelling was given (ADR
- * 0990: `programs.coach` is the one coach role, listed as `bookings.coach` while Bookings is in).
+ * 0990: `programs.staffmember` is the one coach role, listed as `bookings.staffmember` while Bookings is in).
  */
 export async function checkPackRole(
   ctx: Pick<Parameters<typeof userPackRoles.handler>[1], "db">,

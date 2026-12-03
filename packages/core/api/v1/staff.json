@@ -25731,7 +25731,7 @@
                             "type": "string",
                             "minLength": 1,
                             "maxLength": 81,
-                            "description": "admin, member, or a pack's fixed role (rostering.team, bookings.coach)"
+                            "description": "admin, member, or a pack's fixed role (rostering.team, bookings.staffmember)"
                           }
                         },
                         "required": [
@@ -114255,7 +114255,7 @@
             "maxLength": 64,
             "description": "The client"
           },
-          "coachId": {
+          "staffMemberId": {
             "type": "string",
             "minLength": 1,
             "maxLength": 64,
@@ -114302,7 +114302,7 @@
               "appointmentId": {
                 "type": "string"
               },
-              "coachId": {
+              "staffMemberId": {
                 "type": [
                   "string",
                   "null"
@@ -114362,7 +114362,7 @@
             "required": [
               "result",
               "appointmentId",
-              "coachId",
+              "staffMemberId",
               "roomId",
               "startsAt",
               "endsAt",
@@ -114386,7 +114386,7 @@
                   "double_booked",
                   "room_taken",
                   "no_account",
-                  "no_coach_free",
+                  "no_staff_member_free",
                   "no_use",
                   "not_offered",
                   "not_booked",
@@ -114396,7 +114396,7 @@
                   "same_time",
                   "changed"
                 ],
-                "description": "double_booked: the coach is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the coach has no staff account, so cannot be booked. no_coach_free: nobody qualified is free at that time (any coach). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that coach. changed: it changed meanwhile."
+                "description": "double_booked: the coach is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the coach has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any coach). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that coach. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -114429,10 +114429,10 @@
       },
       "invalidates": [
         "x.bookings.classList",
-        "x.bookings.coachDay",
         "x.bookings.day",
         "x.bookings.findPeople",
-        "x.bookings.roster"
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay"
       ],
       "pack": "bookings"
     },
@@ -114690,10 +114690,10 @@
       },
       "invalidates": [
         "x.bookings.classList",
-        "x.bookings.coachDay",
         "x.bookings.day",
         "x.bookings.findPeople",
-        "x.bookings.roster"
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay"
       ],
       "pack": "bookings"
     },
@@ -114781,7 +114781,7 @@
                   "double_booked",
                   "room_taken",
                   "no_account",
-                  "no_coach_free",
+                  "no_staff_member_free",
                   "no_use",
                   "not_offered",
                   "not_booked",
@@ -114791,7 +114791,7 @@
                   "same_time",
                   "changed"
                 ],
-                "description": "double_booked: the coach is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the coach has no staff account, so cannot be booked. no_coach_free: nobody qualified is free at that time (any coach). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that coach. changed: it changed meanwhile."
+                "description": "double_booked: the coach is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the coach has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any coach). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that coach. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -114824,10 +114824,10 @@
       },
       "invalidates": [
         "x.bookings.classList",
-        "x.bookings.coachDay",
         "x.bookings.day",
         "x.bookings.findPeople",
-        "x.bookings.roster"
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay"
       ],
       "pack": "bookings"
     },
@@ -114878,10 +114878,10 @@
       },
       "invalidates": [
         "x.bookings.classList",
-        "x.bookings.coachDay",
         "x.bookings.day",
         "x.bookings.findPeople",
-        "x.bookings.roster"
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay"
       ],
       "pack": "bookings"
     },
@@ -114937,10 +114937,10 @@
       },
       "invalidates": [
         "x.bookings.classList",
-        "x.bookings.coachDay",
         "x.bookings.day",
         "x.bookings.findPeople",
-        "x.bookings.roster"
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay"
       ],
       "pack": "bookings"
     },
@@ -115094,10 +115094,10 @@
       },
       "invalidates": [
         "x.bookings.classList",
-        "x.bookings.coachDay",
         "x.bookings.day",
         "x.bookings.findPeople",
-        "x.bookings.roster"
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay"
       ],
       "pack": "bookings"
     },
@@ -115183,7 +115183,7 @@
                   "null"
                 ]
               },
-              "coach": {
+              "staffMember": {
                 "type": [
                   "string",
                   "null"
@@ -115232,7 +115232,7 @@
               "startsAt",
               "endsAt",
               "timeZone",
-              "coach",
+              "staffMember",
               "room",
               "places",
               "booked",
@@ -115345,175 +115345,6 @@
       "pack": "bookings"
     },
     {
-      "name": "x.bookings.coachDay",
-      "description": "The coaches' day for staff: for each coach (or one, with coachId), their classes, appointments (service, client, room, state) and other shifts (duties) on one local date of the organisation, in start order. Classes and appointments cancelled, moved or done are left out but for attended and no-show sessions. Read-only. (Extension tool from Bookings 0.1.0.)",
-      "risk": "read",
-      "audiences": [
-        "staff"
-      ],
-      "kind": "query",
-      "input": {
-        "type": "object",
-        "properties": {
-          "date": {
-            "type": "string",
-            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
-            "description": "The local date, YYYY-MM-DD"
-          },
-          "coachId": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 64
-          }
-        },
-        "required": [
-          "date"
-        ],
-        "additionalProperties": {}
-      },
-      "output": {
-        "type": "object",
-        "properties": {
-          "date": {
-            "type": "string"
-          },
-          "timeZone": {
-            "type": "string"
-          },
-          "coaches": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "coachId": {
-                  "type": "string"
-                },
-                "name": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "items": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "kind": {
-                        "type": "string",
-                        "enum": [
-                          "class",
-                          "appointment",
-                          "shift"
-                        ]
-                      },
-                      "object": {
-                        "type": "string"
-                      },
-                      "id": {
-                        "type": "string"
-                      },
-                      "title": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "startsAt": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "endsAt": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "room": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "state": {
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "service": {
-                        "description": "An appointment's service",
-                        "type": [
-                          "string",
-                          "null"
-                        ]
-                      },
-                      "client": {
-                        "anyOf": [
-                          {
-                            "type": "object",
-                            "properties": {
-                              "id": {
-                                "type": "string"
-                              },
-                              "name": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
-                              }
-                            },
-                            "required": [
-                              "id",
-                              "name"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ],
-                        "description": "An appointment's client"
-                      }
-                    },
-                    "required": [
-                      "kind",
-                      "object",
-                      "id",
-                      "title",
-                      "startsAt",
-                      "endsAt",
-                      "room",
-                      "state",
-                      "service",
-                      "client"
-                    ],
-                    "additionalProperties": false
-                  }
-                }
-              },
-              "required": [
-                "coachId",
-                "name",
-                "items"
-              ],
-              "additionalProperties": false
-            }
-          }
-        },
-        "required": [
-          "date",
-          "timeZone",
-          "coaches"
-        ],
-        "additionalProperties": false
-      },
-      "invalidates": [],
-      "pack": "bookings"
-    },
-    {
       "name": "x.bookings.day",
       "description": "Staff's day view: every class on one local date (scheduled, cancelled or done), in start order, with its class type, coach, room, places, how many are booked and held, and whether its class type is booked by staff only. For the front desk and coaches. Read-only. (Extension tool from Bookings 0.1.0.)",
       "risk": "read",
@@ -115607,7 +115438,7 @@
                     "null"
                   ]
                 },
-                "coach": {
+                "staffMember": {
                   "type": [
                     "string",
                     "null"
@@ -115656,7 +115487,7 @@
                 "startsAt",
                 "endsAt",
                 "timeZone",
-                "coach",
+                "staffMember",
                 "room",
                 "places",
                 "booked",
@@ -115739,7 +115570,7 @@
                   "double_booked",
                   "room_taken",
                   "no_account",
-                  "no_coach_free",
+                  "no_staff_member_free",
                   "no_use",
                   "not_offered",
                   "not_booked",
@@ -115749,7 +115580,7 @@
                   "same_time",
                   "changed"
                 ],
-                "description": "double_booked: the coach is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the coach has no staff account, so cannot be booked. no_coach_free: nobody qualified is free at that time (any coach). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that coach. changed: it changed meanwhile."
+                "description": "double_booked: the coach is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the coach has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any coach). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that coach. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -115782,10 +115613,10 @@
       },
       "invalidates": [
         "x.bookings.classList",
-        "x.bookings.coachDay",
         "x.bookings.day",
         "x.bookings.findPeople",
-        "x.bookings.roster"
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay"
       ],
       "pack": "bookings"
     },
@@ -115955,10 +115786,10 @@
       },
       "invalidates": [
         "x.bookings.classList",
-        "x.bookings.coachDay",
         "x.bookings.day",
         "x.bookings.findPeople",
-        "x.bookings.roster"
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay"
       ],
       "pack": "bookings"
     },
@@ -116032,7 +115863,7 @@
                   "double_booked",
                   "room_taken",
                   "no_account",
-                  "no_coach_free",
+                  "no_staff_member_free",
                   "no_use",
                   "not_offered",
                   "not_booked",
@@ -116042,7 +115873,7 @@
                   "same_time",
                   "changed"
                 ],
-                "description": "double_booked: the coach is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the coach has no staff account, so cannot be booked. no_coach_free: nobody qualified is free at that time (any coach). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that coach. changed: it changed meanwhile."
+                "description": "double_booked: the coach is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the coach has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any coach). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that coach. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -116075,10 +115906,10 @@
       },
       "invalidates": [
         "x.bookings.classList",
-        "x.bookings.coachDay",
         "x.bookings.day",
         "x.bookings.findPeople",
-        "x.bookings.roster"
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay"
       ],
       "pack": "bookings"
     },
@@ -116222,10 +116053,10 @@
       },
       "invalidates": [
         "x.bookings.classList",
-        "x.bookings.coachDay",
         "x.bookings.day",
         "x.bookings.findPeople",
-        "x.bookings.roster"
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay"
       ],
       "pack": "bookings"
     },
@@ -116369,10 +116200,10 @@
       },
       "invalidates": [
         "x.bookings.classList",
-        "x.bookings.coachDay",
         "x.bookings.day",
         "x.bookings.findPeople",
-        "x.bookings.roster"
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay"
       ],
       "pack": "bookings"
     },
@@ -116613,10 +116444,10 @@
       },
       "invalidates": [
         "x.bookings.classList",
-        "x.bookings.coachDay",
         "x.bookings.day",
         "x.bookings.findPeople",
-        "x.bookings.roster"
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay"
       ],
       "pack": "bookings"
     },
@@ -116648,7 +116479,7 @@
             ],
             "description": "The new start (ISO 8601)"
           },
-          "coachId": {
+          "staffMemberId": {
             "type": "string",
             "minLength": 1,
             "maxLength": 64,
@@ -116677,7 +116508,7 @@
               "appointmentId": {
                 "type": "string"
               },
-              "coachId": {
+              "staffMemberId": {
                 "type": [
                   "string",
                   "null"
@@ -116740,7 +116571,7 @@
             "required": [
               "result",
               "appointmentId",
-              "coachId",
+              "staffMemberId",
               "roomId",
               "startsAt",
               "endsAt",
@@ -116765,7 +116596,7 @@
                   "double_booked",
                   "room_taken",
                   "no_account",
-                  "no_coach_free",
+                  "no_staff_member_free",
                   "no_use",
                   "not_offered",
                   "not_booked",
@@ -116775,7 +116606,7 @@
                   "same_time",
                   "changed"
                 ],
-                "description": "double_booked: the coach is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the coach has no staff account, so cannot be booked. no_coach_free: nobody qualified is free at that time (any coach). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that coach. changed: it changed meanwhile."
+                "description": "double_booked: the coach is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the coach has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any coach). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that coach. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -116808,10 +116639,10 @@
       },
       "invalidates": [
         "x.bookings.classList",
-        "x.bookings.coachDay",
         "x.bookings.day",
         "x.bookings.findPeople",
-        "x.bookings.roster"
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay"
       ],
       "pack": "bookings"
     },
@@ -116831,7 +116662,7 @@
             "minLength": 1,
             "maxLength": 64
           },
-          "coachId": {
+          "staffMemberId": {
             "type": "string",
             "minLength": 1,
             "maxLength": 64
@@ -116839,7 +116670,7 @@
         },
         "required": [
           "appointmentId",
-          "coachId"
+          "staffMemberId"
         ],
         "additionalProperties": {}
       },
@@ -116855,7 +116686,7 @@
               "appointmentId": {
                 "type": "string"
               },
-              "coachId": {
+              "staffMemberId": {
                 "type": [
                   "string",
                   "null"
@@ -116915,7 +116746,7 @@
             "required": [
               "result",
               "appointmentId",
-              "coachId",
+              "staffMemberId",
               "roomId",
               "startsAt",
               "endsAt",
@@ -116939,7 +116770,7 @@
                   "double_booked",
                   "room_taken",
                   "no_account",
-                  "no_coach_free",
+                  "no_staff_member_free",
                   "no_use",
                   "not_offered",
                   "not_booked",
@@ -116949,7 +116780,7 @@
                   "same_time",
                   "changed"
                 ],
-                "description": "double_booked: the coach is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the coach has no staff account, so cannot be booked. no_coach_free: nobody qualified is free at that time (any coach). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that coach. changed: it changed meanwhile."
+                "description": "double_booked: the coach is on something else then (a class, a duty or another session, buffers included; see message). room_taken: no room the service may use is free then. no_account: the coach has no staff account, so cannot be booked. no_staff_member_free: nobody qualified is free at that time (any coach). no_use: nothing the client holds pays for this service (see detail): book it paid at the desk. not_offered: the service is no longer offered. not_booked: it is not booked (see state). too_late: it has started. started: it has started, so it cannot be moved. not_started: it can be marked once it has started. same_time: it is already at that time with that coach. changed: it changed meanwhile."
               },
               "message": {
                 "type": "string"
@@ -116982,10 +116813,10 @@
       },
       "invalidates": [
         "x.bookings.classList",
-        "x.bookings.coachDay",
         "x.bookings.day",
         "x.bookings.findPeople",
-        "x.bookings.roster"
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay"
       ],
       "pack": "bookings"
     },
@@ -117134,10 +116965,10 @@
       },
       "invalidates": [
         "x.bookings.classList",
-        "x.bookings.coachDay",
         "x.bookings.day",
         "x.bookings.findPeople",
-        "x.bookings.roster"
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay"
       ],
       "pack": "bookings"
     },
@@ -117223,7 +117054,7 @@
                   "null"
                 ]
               },
-              "coach": {
+              "staffMember": {
                 "type": [
                   "string",
                   "null"
@@ -117272,7 +117103,7 @@
               "startsAt",
               "endsAt",
               "timeZone",
-              "coach",
+              "staffMember",
               "room",
               "places",
               "booked",
@@ -117367,6 +117198,175 @@
         "required": [
           "class",
           "bookings"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [],
+      "pack": "bookings"
+    },
+    {
+      "name": "x.bookings.staffMemberDay",
+      "description": "The coaches' day for staff: for each coach (or one, with staffMemberId), their classes, appointments (service, client, room, state) and other shifts (duties) on one local date of the organisation, in start order. Classes and appointments cancelled, moved or done are left out but for attended and no-show sessions. Read-only. (Extension tool from Bookings 0.1.0.)",
+      "risk": "read",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "query",
+      "input": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The local date, YYYY-MM-DD"
+          },
+          "staffMemberId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "date"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "timeZone": {
+            "type": "string"
+          },
+          "staffMembers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "staffMemberId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "class",
+                          "appointment",
+                          "shift"
+                        ]
+                      },
+                      "object": {
+                        "type": "string"
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "title": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "startsAt": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "endsAt": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "room": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "state": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "service": {
+                        "description": "An appointment's service",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "client": {
+                        "anyOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "An appointment's client"
+                      }
+                    },
+                    "required": [
+                      "kind",
+                      "object",
+                      "id",
+                      "title",
+                      "startsAt",
+                      "endsAt",
+                      "room",
+                      "state",
+                      "service",
+                      "client"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "staffMemberId",
+                "name",
+                "items"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "date",
+          "timeZone",
+          "staffMembers"
         ],
         "additionalProperties": false
       },
@@ -117513,10 +117513,10 @@
       },
       "invalidates": [
         "x.bookings.classList",
-        "x.bookings.coachDay",
         "x.bookings.day",
         "x.bookings.findPeople",
-        "x.bookings.roster"
+        "x.bookings.roster",
+        "x.bookings.staffMemberDay"
       ],
       "pack": "bookings"
     },

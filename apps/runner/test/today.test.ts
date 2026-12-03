@@ -5,7 +5,7 @@
 // shifts with nobody on them (a class with no coach, a duty shift with nobody) and checklists.
 //
 // - (a) an item's count equals its rows, for an admin and for the coach's narrower reach;
-// - (b) a coach (`bookings.coach`) gets only the items its role's tools open over objects it
+// - (b) a coach (`bookings.staffmember`) gets only the items its role's tools open over objects it
 //   reads, today's and with no other day's figure: no money, approvals, roster, checklist or inbox,
 //   no other pack's, no bookings or People; a door account, a cleaner and the stockroom get nothing;
 // - (d) today.get's statement count is the same with few records and many.
@@ -154,7 +154,7 @@ function todayStart(): number {
 
 let type: string;
 let duty: string;
-async function klass(startsAt: number, coach: string | null = null): Promise<string> {
+async function klass(startsAt: number, staffMember: string | null = null): Promise<string> {
   return create(CLASS, {
     classType: type,
     title: unique("Strength "),
@@ -162,7 +162,7 @@ async function klass(startsAt: number, coach: string | null = null): Promise<str
     endsAt: new Date(startsAt + HOUR).toISOString(),
     timezone: ZONE,
     places: 20,
-    ...(coach ? { coach } : {}),
+    ...(staffMember ? { staffMember } : {}),
   });
 }
 /** A walk-in booked at the desk for a new Person, and ticked as came at the class's start. */
@@ -190,7 +190,7 @@ async function booked(classId: string, name: string): Promise<void> {
   await run("x.bookings.bookFor", { classId, personId: person.id, paidAtDesk: true }, staff());
 }
 
-let coach: ActingUser;
+let staffMember: ActingUser;
 let todays: string;
 const TOMORROW = "Tomorrow Person";
 
@@ -206,7 +206,7 @@ beforeAll(async () => {
   await run("settings.update", { timezone: ZONE }, staff()).catch(() => undefined);
   type = await create("bookings.classtype", { name: unique("Strength") });
   duty = await create("rostering.duty", { name: unique("Cleaning"), place: "Main floor" });
-  coach = await fixedRole("Coach Kim", "bookings.coach");
+  staffMember = await fixedRole("Coach Kim", "bookings.staffmember");
   // Today's class, with nobody coaching it (a shift with nobody on it), two who came, one booked.
   todays = await klass(todayStart());
   await came(todays, "Ana Came");
@@ -320,7 +320,7 @@ describe("an admin's Today with the gym's packs", () => {
 
 describe("a coach's Today (proof b)", () => {
   it("holds only the items its role's tools open over what it reads", async () => {
-    const answer = await today(asUser(coach));
+    const answer = await today(asUser(staffMember));
     // Classes today: the role reads classes of every day (stage 79 step 12, ADR 0553 as amended:
     // its limit holds changes only), so it is shown with its comparison, as an admin's is. Came
     // today reads bookings, which the role does not read (its class list is a tool's answer, not
@@ -335,10 +335,10 @@ describe("a coach's Today (proof b)", () => {
       "host.notices",
       "bookings.cameToday",
     ]) {
-      expect((await refusal(rowsOf(asUser(coach), key))).code, key).toBe("not_found");
+      expect((await refusal(rowsOf(asUser(staffMember), key))).code, key).toBe("not_found");
     }
     // (a) for the narrower reach: the count is its rows, today's classes, each a class it reads.
-    const classes = (await rowsOf(asUser(coach), "bookings.classesToday")).items;
+    const classes = (await rowsOf(asUser(staffMember), "bookings.classesToday")).items;
     expect(classes.length).toBe(answer.items[0]?.value);
     expect(classes.every((r) => r.record?.object === CLASS)).toBe(true);
     // An admin sees the comparison the coach does not.

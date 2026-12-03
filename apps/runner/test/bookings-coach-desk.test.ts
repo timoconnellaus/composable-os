@@ -2,7 +2,7 @@
 // and Memberships in the real host and sandbox.
 //
 // An ordinary member of staff does the coach's work and the desk's in one sign-in. A coach (the
-// `bookings.coach` pack role) is refused every desk tool; an admin grants them `bookings:desk`,
+// `bookings.staffmember` pack role) is refused every desk tool; an admin grants them `bookings:desk`,
 // and then each desk tool works on any day while each coach tool, and the role's record reads,
 // stay today's. The grant opens the desk's tools and nothing else; a tool run started through it
 // is not held to the role's today, a run started through the role is, nested tools included;
@@ -185,7 +185,7 @@ async function account(name: string, role: "member" | "viewer"): Promise<ActingU
 /** A staff account given the Bookings coach role by a human admin. */
 async function coach(name: string): Promise<ActingUser> {
   const user = await account(name, "member");
-  await run("user.setPackRole", { id: user.id, role: "bookings.coach" }, staff());
+  await run("user.setPackRole", { id: user.id, role: "bookings.staffmember" }, staff());
   return { ...user, role: "viewer" };
 }
 const grant = (user: ActingUser, permissions: string[]) =>
@@ -538,7 +538,7 @@ describe("one person, the coach's work and the desk's (issue #258)", () => {
       expect(error.code).toBe("forbidden");
     }
     // A core permission is not for a fixed role's account; nor is a role-held one.
-    for (const permissions of [["orders:refund"], ["records:publish"], ["bookings:coach"]]) {
+    for (const permissions of [["orders:refund"], ["records:publish"], ["bookings:staffmember"]]) {
       expect(
         (await refusal(run("user.setPermissions", { id: jo.id, permissions }, staff()))).code,
       ).toBe("invalid_input");
@@ -547,8 +547,11 @@ describe("one person, the coach's work and the desk's (issue #258)", () => {
     const pub = await account("Publisher", "member");
     await grant(pub, ["records:publish"]);
     expect(
-      (await refusal(run("user.setPackRole", { id: pub.id, role: "bookings.coach" }, staff())))
-        .code,
+      (
+        await refusal(
+          run("user.setPackRole", { id: pub.id, role: "bookings.staffmember" }, staff()),
+        )
+      ).code,
     ).toBe("conflict");
 
     const who = await member("revoked");

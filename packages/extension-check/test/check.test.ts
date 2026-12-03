@@ -247,7 +247,7 @@ describe("the staff roles an extension declares (stage 27, ADR 0436)", () => {
       rolesSummary({
         id: "programs",
         roles: {
-          coach: {
+          staffmember: {
             label: "Coach",
             permissions: ["programs:coach"],
             read: ["programs.session"],
@@ -257,7 +257,7 @@ describe("the staff roles an extension declares (stage 27, ADR 0436)", () => {
       }),
     ).toEqual([
       "This extension declares staff roles. An account given one may do this and nothing else:",
-      "  role programs.coach (Coach): tools with programs:coach; reads programs.session; only the people its holder looks after on programs.session, programs.log",
+      "  role programs.staffmember (Coach): tools with programs:coach; reads programs.session; only the people its holder looks after on programs.session, programs.log",
     ]);
   });
 
@@ -287,17 +287,17 @@ describe("the staff roles an extension declares (stage 27, ADR 0436)", () => {
     expect(
       rolesSummary({
         id: "bookings",
-        roles: { coach: { label: "Coach", permissions: ["bookings:coach"], read: [] } },
+        roles: { staffmember: { label: "Coach", permissions: ["bookings:staffmember"], read: [] } },
         grantable: ["bookings:desk"],
         tools: {
-          day: { permission: ["bookings:coach", "bookings:desk"] },
+          day: { permission: ["bookings:staffmember", "bookings:desk"] },
           bookFor: { permission: "bookings:desk" },
-          roster: { permission: "bookings:coach" },
+          roster: { permission: "bookings:staffmember" },
         },
       }),
     ).toEqual([
       "This extension declares staff roles. An account given one may do this, and what it is granted below, and nothing else:",
-      "  role bookings.coach (Coach): tools with bookings:coach; reads nothing",
+      "  role bookings.staffmember (Coach): tools with bookings:staffmember; reads nothing",
       "Permissions an admin may grant one by one (to an account with a role too):",
       "  bookings:desk: tools day, bookFor",
     ]);

@@ -24,12 +24,12 @@ it("clears the grants a fixed role's account held inert, audits it, and leaves t
     ).bind(id, `${id}@example.com`, packRole, grants, NOW, NOW);
   await env.DB.batch([
     // A viewer once granted giving passes, later made a coach: the grant was inert.
-    user("usr_coach", "viewer", "bookings.coach", '["memberships:passes"]'),
+    user("usr_coach", "viewer", "bookings.staffmember", '["memberships:passes"]'),
     user("usr_door", "viewer", "ticketing.door", '["records:publish","bookings:desk"]'),
     // Unchanged: no pack role, or a pack role with nothing stored.
     user("usr_member", "member", null, '["records:publish"]'),
-    user("usr_plain", "viewer", "bookings.coach", null),
-    invite("inv_coach", "bookings.coach", '["memberships:passes"]'),
+    user("usr_plain", "viewer", "bookings.staffmember", null),
+    invite("inv_coach", "bookings.staffmember", '["memberships:passes"]'),
     invite("inv_member", null, '["orders:refund"]'),
   ]);
 

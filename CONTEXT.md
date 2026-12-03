@@ -1454,10 +1454,12 @@ fields are never dropped). Never a whole object. Widens an automation's `onlyWit
 which stays.
 _Avoid_: optional pack, plugin, feature flag (for a part a pack declares)
 
-**Staff member** (Bookings' object, stage 78 step 3, decided, not built)
-The neutral identifier the coach takes before the first client: `bookings.staffmember` (today
-`bookings.coach`), with the role key `staffmember` (today `coach`). The gym's words still say
-"Coach". Not a **Practitioner** (an outside caller kind, stage 43).
+**Staff member** (Bookings' object, stage 78 step 3)
+Bookings' profile of who gives a class or an appointment: `bookings.staffmember` (a name, photo,
+bio and optionally their staff account), named on a series, a class and an appointment by its
+`staffMember` field, with the role key `staffmember` (ADR 1130; it was `bookings.coach` before the
+first client). The gym's words still say "Coach". Not a **Practitioner** (an outside caller kind,
+stage 43).
 
 **Stock pack** and **stock place** (stage 78 steps 14 to 16, ADR 1130, decided, not built)
 A general pack, out of Shop, for stock that is kept and used, not only sold: **stock places**
@@ -2206,10 +2208,10 @@ nothing else follows. A class whose list nobody took has no no-shows (stage 31, 
 _Avoid_: absence, missed class
 
 **Coach** (the fixed role)
-One pack role, `coach`, that Bookings, Programs and Rostering each give a part of (ADR 0990: a pack
-role is named by its key; stored as `bookings.coach`, `programs.coach` or `rostering.coach`, any
-names it; to be renamed `staffmember`, the gym's label staying Coach, by stage 78 step 3, ADR
-1130). An account holds one pack role (ADR 0436); a coach gets the part of each installed pack,
+The gym's label for one pack role, key `staffmember`, that Bookings, Programs and Rostering each
+give a part of (ADR 0990: a pack role is named by its key; stored as `bookings.staffmember`,
+`programs.staffmember` or `rostering.staffmember`, any names it; the key was `coach` until stage 78
+step 3, ADR 1130). An account holds one pack role (ADR 0436); a coach gets the part of each installed pack,
 each held to its own limits (stage 79 step 12, the owner's decisions of 2026-11-30). Bookings'
 part: the whole timetable and every class's list, ticking names on today's classes only, booking
 someone in, and anyone by name with the **basics**; no cancelling, moving or money. Programs' part
@@ -2218,7 +2220,7 @@ their sessions, logging and marking for them, their history and progress; making
 publishing any client program (shared templates, the owner's decision of 2026-12-01), assigning
 one to a client they look after, and adding to the exercise bank; never a class or course program,
 or changing the bank.
-Rostering's part: their own shifts. Their menu is the preset's coach menu (the gym's Today,
+Rostering's part: their own shifts. Their menu is the product's `staffmember` menu (the gym's Today,
 Classes, Members, Programs, My shifts, To read). With one pack installed, its part alone. A coach
 who also works the desk is granted the **Desk permission** on top (ADR 0600): cancelling, moving,
 giving a use back. Who a client's coach is, is the assignment's `coach`, the object's **team**.
@@ -2233,7 +2235,7 @@ _Avoid_: profile, summary (the person page's own)
 _Avoid_: two coach roles; "Bookings coach" or "Programs coach" as separate roles
 
 **Pack role key**
-The name of a pack role after its pack (`coach` of `bookings.coach`). Packs declaring a role with
+The name of a pack role after its pack (`staffmember` of `bookings.staffmember`). Packs declaring a role with
 the same key declare parts of one role, under one label; an admin is offered one role per key, and
 two different keys never share a label (ADR 0990, UI rule U13).
 

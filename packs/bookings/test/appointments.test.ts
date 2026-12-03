@@ -21,7 +21,7 @@ function host(operations: Record<string, (input: Record<string, unknown>) => unk
   return createTestHost(bookings, {
     records: {
       "bookings.service": [{ id: "svc_pt", title: "Personal training", length: 60 }],
-      "bookings.coach": [
+      "bookings.staffmember": [
         { id: "coach_a", name: "Ada", user: "usr_a", active: true },
         { id: "coach_b", name: "Bo", user: "usr_b", active: true },
       ],
@@ -31,7 +31,7 @@ function host(operations: Record<string, (input: Record<string, unknown>) => unk
           id: "apt_1",
           service: "svc_pt",
           person: "per_ann",
-          coach: "coach_a",
+          staffMember: "coach_a",
           room: "room_1",
           startsAt: AHEAD,
           endsAt: "2030-06-03T10:00:00.000Z",
@@ -60,7 +60,7 @@ describe("the appointment (manifest)", () => {
     // The coach's shift: the service is the kind (qualifications say who gives it), its buffer
     // in the claim, an account required, the client kept off the roster and the feed.
     expect(appointment?.staffed).toMatchObject({
-      who: { field: "coach", account: "user" },
+      who: { field: "staffMember", account: "user" },
       kind: "service",
       live: ["pending", "unpaid", "booked", "attended", "no_show"],
       claimBefore: { field: "service.bufferBefore" },
@@ -116,7 +116,7 @@ describe("the appointment (manifest)", () => {
     ]);
     // Never an appointment whose coach left (no coach).
     expect(states?.after).toEqual([
-      { from: "booked", to: "attended", at: "endsAt", minutesAfter: 30, ifSet: ["coach"] },
+      { from: "booked", to: "attended", at: "endsAt", minutesAfter: 30, ifSet: ["staffMember"] },
     ]);
     // Times and service change only by a move, which keeps the late point (ADR 0764); a client
     // is required when it is made, never by the field (erase keeps it).
@@ -152,7 +152,7 @@ describe("the appointment (manifest)", () => {
       "markAppointment",
       "excuseAppointment",
       "reassignAppointment",
-      "coachDay",
+      "staffMemberDay",
     ]) {
       expect(tools[name]?.audiences ?? ["staff"], name).toEqual(["staff"]);
     }
@@ -180,13 +180,13 @@ describe("the appointment tools", () => {
     });
     const out = await h.runTool(
       "bookAppointment",
-      { serviceId: "svc_pt", startsAt: AHEAD, personId: "per_ann", coachId: "coach_a" },
+      { serviceId: "svc_pt", startsAt: AHEAD, personId: "per_ann", staffMemberId: "coach_a" },
       { caller: STAFF },
     );
     expect(out).toEqual({
       result: "booked",
       appointmentId: "apt_new",
-      coachId: "coach_a",
+      staffMemberId: "coach_a",
       roomId: "room_1",
       startsAt: AHEAD,
       endsAt: "2030-06-03T10:00:00.000Z",
@@ -200,7 +200,7 @@ describe("the appointment tools", () => {
       values: {
         service: "svc_pt",
         person: "per_ann",
-        coach: "coach_a",
+        staffMember: "coach_a",
         startsAt: AHEAD,
         endsAt: "2030-06-03T10:00:00.000Z",
         bookedBy: "usr_desk",
@@ -219,7 +219,7 @@ describe("the appointment tools", () => {
       { serviceId: "svc_pt", startsAt: AHEAD, personId: "per_ann", paidAtDesk: true },
       { caller: STAFF },
     );
-    expect(out).toMatchObject({ result: "booked", coachId: "coach_b", paidAtDesk: true });
+    expect(out).toMatchObject({ result: "booked", staffMemberId: "coach_b", paidAtDesk: true });
     expect(h.calls.find((c) => c.operation === "staffing.free")?.input).toMatchObject({
       object: APPT,
       kind: "svc_pt",
@@ -232,7 +232,7 @@ describe("the appointment tools", () => {
         { serviceId: "svc_pt", startsAt: AHEAD, personId: "per_ann" },
         { caller: STAFF },
       ),
-    ).toMatchObject({ result: "refused", reason: "no_coach_free" });
+    ).toMatchObject({ result: "refused", reason: "no_staff_member_free" });
     for (const [code, rule, reason] of [
       ["conflict", "double_booked", "double_booked"],
       ["conflict", "room_taken", "room_taken"],
@@ -244,7 +244,7 @@ describe("the appointment tools", () => {
       expect(
         await r.runTool(
           "bookAppointment",
-          { serviceId: "svc_pt", startsAt: AHEAD, personId: "per_ann", coachId: "coach_a" },
+          { serviceId: "svc_pt", startsAt: AHEAD, personId: "per_ann", staffMemberId: "coach_a" },
           { caller: STAFF },
         ),
       ).toMatchObject({ result: "refused", reason });
@@ -264,7 +264,7 @@ describe("the appointment tools", () => {
       values: {
         service: "svc_pt",
         person: "per_ann",
-        coach: "coach_a",
+        staffMember: "coach_a",
         startsAt: "2030-06-03T11:00:00.000Z",
         endsAt: "2030-06-03T12:00:00.000Z",
         movedFrom: "apt_1",
@@ -389,26 +389,26 @@ describe("the appointment tools", () => {
     expect(
       await h.runTool(
         "reassignAppointment",
-        { appointmentId: "apt_1", coachId: "coach_b" },
+        { appointmentId: "apt_1", staffMemberId: "coach_b" },
         { caller: STAFF },
       ),
-    ).toMatchObject({ result: "booked", coachId: "coach_b" });
+    ).toMatchObject({ result: "booked", staffMemberId: "coach_b" });
     expect(h.calls.find((c) => c.operation === "record.update")?.input).toEqual({
       object: APPT,
       id: "apt_1",
-      values: { coach: "coach_b" },
+      values: { staffMember: "coach_b" },
     });
     const busy = host({ "record.update": () => refusal("conflict", "double_booked") });
     expect(
       await busy.runTool(
         "reassignAppointment",
-        { appointmentId: "apt_1", coachId: "coach_b" },
+        { appointmentId: "apt_1", staffMemberId: "coach_b" },
         { caller: STAFF },
       ),
     ).toMatchObject({ result: "refused", reason: "double_booked" });
   });
 
-  it("coachDay lists each coach's appointments with the client, and their other shifts", async () => {
+  it("staffMemberDay lists each coach's appointments with the client, and their other shifts", async () => {
     const h = host({
       "staffing.week": () => ({
         zone: "UTC",
@@ -435,10 +435,10 @@ describe("the appointment tools", () => {
       }),
     });
     const out = await h.runTool<{
-      coaches: { coachId: string; items: Record<string, unknown>[] }[];
-    }>("coachDay", { date: "2030-06-03", coachId: "coach_a" }, { caller: STAFF });
-    expect(out.coaches).toHaveLength(1);
-    expect(out.coaches[0]?.items).toEqual([
+      staffMembers: { staffMemberId: string; items: Record<string, unknown>[] }[];
+    }>("staffMemberDay", { date: "2030-06-03", staffMemberId: "coach_a" }, { caller: STAFF });
+    expect(out.staffMembers).toHaveLength(1);
+    expect(out.staffMembers[0]?.items).toEqual([
       expect.objectContaining({ kind: "shift", title: "Front desk", room: "Desk" }),
       expect.objectContaining({
         kind: "appointment",

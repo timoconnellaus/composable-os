@@ -65,7 +65,7 @@ export interface Menu {
   places: MenuPlace[];
   /**
    * Each role's menu, by role key: core's (`admin`, `member`, `viewer`) and pack role keys
-   * (`coach`, `door`, `team`, `stockroom`; ADR 0990). The value is the place keys that role sees.
+   * (`staffmember`, `door`, `team`, `stockroom`; ADR 0990). The value is the place keys that role sees.
    * A place is still shown only when it holds something the person may open.
    */
   menus: Record<string, string[]>;

@@ -157,14 +157,14 @@ beforeAll(async () => {
     staff(admin),
   );
   coach = await staffAccount("Coach Kim");
-  await run("user.setPackRole", { id: coach.id, role: "bookings.coach" }, staff(admin));
+  await run("user.setPackRole", { id: coach.id, role: "bookings.staffmember" }, staff(admin));
   await run(
     "user.setPermissions",
     { id: coach.id, permissions: ["equipment:report"] },
     staff(admin),
   );
   plainCoach = await staffAccount("Coach Lee");
-  await run("user.setPackRole", { id: plainCoach.id, role: "bookings.coach" }, staff(admin));
+  await run("user.setPackRole", { id: plainCoach.id, role: "bookings.staffmember" }, staff(admin));
   supplier = (
     await run<{ id: string }>("organisation.create", { name: unique("Gym Supply ") }, staff(admin))
   ).id;

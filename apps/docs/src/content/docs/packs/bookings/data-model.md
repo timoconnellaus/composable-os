@@ -110,7 +110,7 @@ Where classes are held.
 
 </details>
 
-## Coach (`bookings.coach`)
+## Coach (`bookings.staffmember`)
 
 Who teaches classes. Name, photo and bio are shown on the timetable.
 
@@ -188,7 +188,7 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
 | `time` | `text` | Starts at (local time) | yes |   | HH:MM in the series' time zone, e.g. 06:00. |
 | `length` | `number` | Length (minutes) | yes | min 5; max 1440 |   |
 | `room` | `relation` | Room |   | to `bookings.room` |   |
-| `coach` | `relation` | Coach |   | to `bookings.coach`; a person's to change |   |
+| `staffMember` | `relation` | Coach |   | to `bookings.staffmember`; a person's to change |   |
 | `places` | `number` | Places | yes | min 0 |   |
 | `firstDate` | `date` | First date | yes |   |   |
 | `lastDate` | `date` | Last date |   |   | Empty: ongoing. |
@@ -199,7 +199,7 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
 
 - `classType` → `bookings.classtype`
 - `room` → `bookings.room`
-- `coach` → `bookings.coach`
+- `staffMember` → `bookings.staffmember`
 
 ### Behaviour declarations
 
@@ -218,7 +218,7 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
       "length",
       "firstDate",
       "room",
-      "coach",
+      "staffMember",
       "places"
     ]
   },
@@ -257,7 +257,7 @@ One line of the timetable: a class type on chosen weekdays at a local time, from
       "title": "title",
       "classType": "classType",
       "room": "room",
-      "coach": "coach",
+      "staffMember": "staffMember",
       "places": "places"
     },
     "cancel": "cancelled",
@@ -307,7 +307,7 @@ One dated class: made by a series, or a one-off. Members book its places; its re
 | `endsAt` | `datetime` | Ends | yes |   |   |
 | `timezone` | `timezone` | Time zone | yes |   |   |
 | `room` | `relation` | Room |   | to `bookings.room` |   |
-| `coach` | `relation` | Coach |   | to `bookings.coach`; a person's to change |   |
+| `staffMember` | `relation` | Coach |   | to `bookings.staffmember`; a person's to change |   |
 | `places` | `number` | Places | yes | min 0 |   |
 | `notes` | `longText` | Notes for members |   |   |   |
 | `state` | `select` | State |   | one of `scheduled`, `cancelled`, `done` |   |
@@ -320,7 +320,7 @@ One dated class: made by a series, or a one-off. Members book its places; its re
 - `series` → `bookings.series`
 - `classType` → `bookings.classtype`
 - `room` → `bookings.room`
-- `coach` → `bookings.coach`
+- `staffMember` → `bookings.staffmember`
 
 ### Behaviour declarations
 
@@ -337,7 +337,7 @@ One dated class: made by a series, or a one-off. Members book its places; its re
       "startsAt",
       "endsAt",
       "room",
-      "coach",
+      "staffMember",
       "places"
     ]
   },
@@ -377,7 +377,7 @@ One dated class: made by a series, or a one-off. Members book its places; its re
   },
   "staffed": {
     "who": {
-      "field": "coach",
+      "field": "staffMember",
       "account": "user"
     },
     "starts": "startsAt",
@@ -391,7 +391,7 @@ One dated class: made by a series, or a one-off. Members book its places; its re
     "place": "room.name",
     "pattern": {
       "link": "series",
-      "who": "coach"
+      "who": "staffMember"
     },
     "payBefore": {
       "field": "classType.rosterBeforeMinutes"
@@ -424,7 +424,7 @@ One dated class: made by a series, or a one-off. Members book its places; its re
       "endsAt",
       "timezone",
       "room",
-      "coach",
+      "staffMember",
       "notes",
       "state"
     ],
@@ -445,7 +445,7 @@ One dated class: made by a series, or a one-off. Members book its places; its re
       "endsAt",
       "timezone",
       "room",
-      "coach",
+      "staffMember",
       "notes",
       "state"
     ]
@@ -1013,7 +1013,7 @@ One booked one-to-one session: a client, a coach, a service, a start and an end,
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 33 |
 | Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`allowance`](/reference/behaviours/#allowance), [`agreements`](/reference/behaviours/#agreements) |
-| Indexes | `startsAt`; `coach, startsAt`; `person, startsAt`; `state, startsAt`; `service`; `endsAt` |
+| Indexes | `startsAt`; `staffMember, startsAt`; `person, startsAt`; `state, startsAt`; `service`; `endsAt` |
 
 ### Fields
 
@@ -1022,7 +1022,7 @@ One booked one-to-one session: a client, a coach, a service, a start and an end,
 | `title` | `text` | Title |   |   |   |
 | `service` | `relation` | Service | yes | to `bookings.service` |   |
 | `person` | `relation` | Client |   | to `person` |   |
-| `coach` | `relation` | Coach |   | to `bookings.coach` |   |
+| `staffMember` | `relation` | Coach |   | to `bookings.staffmember` |   |
 | `room` | `relation` | Room |   | to `bookings.room` | Left empty, the host gives it the first of the service's rooms free then. |
 | `startsAt` | `datetime` | Starts | yes |   |   |
 | `endsAt` | `datetime` | Ends | yes |   |   |
@@ -1046,7 +1046,7 @@ One booked one-to-one session: a client, a coach, a service, a start and an end,
 
 - `service` → `bookings.service`
 - `person` → `person`
-- `coach` → `bookings.coach`
+- `staffMember` → `bookings.staffmember`
 - `room` → `bookings.room`
 - `movedFrom` → `bookings.appointment`
 
@@ -1064,7 +1064,7 @@ One booked one-to-one session: a client, a coach, a service, a start and an end,
       "person",
       "service",
       "startsAt",
-      "coach",
+      "staffMember",
       "room",
       "paidOtherwise",
       "note"
@@ -1075,7 +1075,7 @@ One booked one-to-one session: a client, a coach, a service, a start and an end,
         "person": "personId",
         "service": "serviceId",
         "startsAt": "startsAt",
-        "coach": "coachId",
+        "staffMember": "staffMemberId",
         "room": "roomId",
         "paidOtherwise": "paidAtDesk",
         "note": "note"
@@ -1285,14 +1285,14 @@ One booked one-to-one session: a client, a coach, a service, a start and an end,
         "at": "endsAt",
         "minutesAfter": 30,
         "ifSet": [
-          "coach"
+          "staffMember"
         ]
       }
     ]
   },
   "staffed": {
     "who": {
-      "field": "coach",
+      "field": "staffMember",
       "account": "user"
     },
     "starts": "startsAt",

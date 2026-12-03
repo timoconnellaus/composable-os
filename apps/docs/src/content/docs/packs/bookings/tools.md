@@ -26,7 +26,7 @@ The gym's timetable: its scheduled classes between two times (default: the next 
 | `from` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` | From this time (ISO 8601). Default: now |
 | `to` | string (date-time) |   | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` | Until this time. Default: 7 days after from |
 | `classType` | string |   | min length 1, max length 64 |   |
-| `coach` | string |   | min length 1, max length 64 |   |
+| `staffMember` | string |   | min length 1, max length 64 |   |
 | `limit` | integer |   | ≥ 1, ≤ 100, default `50` |   |
 
 #### Output
@@ -43,7 +43,7 @@ The gym's timetable: its scheduled classes between two times (default: the next 
 | `classes[].room` | object or null | yes |   |   |
 | `classes[].room.id` | string | yes |   |   |
 | `classes[].room.name` | string or null | yes |   |   |
-| `classes[].coach` | object or null and object or null | yes |   |   |
+| `classes[].staffMember` | object or null and object or null | yes |   |   |
 | `classes[].notes` | string or null | yes |   |   |
 | `classes[].places` | object | yes |   |   |
 | `classes[].places.status` | `"available"`, `"low"`, `"sold_out"` | yes |   |   |
@@ -78,7 +78,7 @@ One scheduled class of the timetable: its name, class type, start and end in its
 | `class.room` | object or null | yes |   |   |
 | `class.room.id` | string | yes |   |   |
 | `class.room.name` | string or null | yes |   |   |
-| `class.coach` | object or null and object or null | yes |   |   |
+| `class.staffMember` | object or null and object or null | yes |   |   |
 | `class.notes` | string or null | yes |   |   |
 | `class.places` | object | yes |   |   |
 | `class.places.status` | `"available"`, `"low"`, `"sold_out"` | yes |   |   |
@@ -203,7 +203,7 @@ The signed-in member's own bookings, soonest class first: each with its state (b
 | `bookings[].endsAt` | string or null | yes |   |   |
 | `bookings[].timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
 | `bookings[].classState` | string or null | yes |   | scheduled, cancelled or done |
-| `bookings[].coach` | string or null | yes |   |   |
+| `bookings[].staffMember` | string or null | yes |   |   |
 | `bookings[].room` | string or null | yes |   |   |
 
 ### findPeople
@@ -214,7 +214,7 @@ Staff look a person up before booking them: People on file whose name or email c
 | --- | --- |
 | Risk | `read` |
 | Audiences | `staff` |
-| Permission | `bookings:desk`, `bookings:coach` |
+| Permission | `bookings:desk`, `bookings:staffmember` |
 
 #### Input
 
@@ -239,7 +239,7 @@ Staff book a person into a class: someone on file (`personId`; look them up with
 | --- | --- |
 | Risk | `write` |
 | Audiences | `staff` |
-| Permission | `bookings:desk`, `bookings:coach` |
+| Permission | `bookings:desk`, `bookings:staffmember` |
 
 #### Input
 
@@ -313,7 +313,7 @@ Staff's day view: every class on one local date (scheduled, cancelled or done), 
 | --- | --- |
 | Risk | `read` |
 | Audiences | `staff` |
-| Permission | `bookings:coach`, `bookings:desk` |
+| Permission | `bookings:staffmember`, `bookings:desk` |
 
 #### Input
 
@@ -336,7 +336,7 @@ Staff's day view: every class on one local date (scheduled, cancelled or done), 
 | `classes[].startsAt` | string or null | yes |   |   |
 | `classes[].endsAt` | string or null | yes |   |   |
 | `classes[].timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
-| `classes[].coach` | string or null | yes |   |   |
+| `classes[].staffMember` | string or null | yes |   |   |
 | `classes[].room` | string or null | yes |   |   |
 | `classes[].places` | number or null | yes |   |   |
 | `classes[].booked` | number | yes |   | Places taken |
@@ -374,7 +374,7 @@ A class's list for staff and coaches: the class (as on the day view) and every b
 | `class.startsAt` | string or null | yes |   |   |
 | `class.endsAt` | string or null | yes |   |   |
 | `class.timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
-| `class.coach` | string or null | yes |   |   |
+| `class.staffMember` | string or null | yes |   |   |
 | `class.room` | string or null | yes |   |   |
 | `class.places` | number or null | yes |   |   |
 | `class.booked` | number | yes |   | Places taken |
@@ -403,7 +403,7 @@ A class's list for its coach: the class (as on the day view) and every booking o
 | --- | --- |
 | Risk | `read` |
 | Audiences | `staff` |
-| Permission | `bookings:coach` |
+| Permission | `bookings:staffmember` |
 
 #### Input
 
@@ -424,7 +424,7 @@ A class's list for its coach: the class (as on the day view) and every booking o
 | `class.startsAt` | string or null | yes |   |   |
 | `class.endsAt` | string or null | yes |   |   |
 | `class.timeZone` | string or null | yes |   | The class's IANA time zone: show its times in this zone. |
-| `class.coach` | string or null | yes |   |   |
+| `class.staffMember` | string or null | yes |   |   |
 | `class.room` | string or null | yes |   |   |
 | `class.places` | number or null | yes |   |   |
 | `class.booked` | number | yes |   | Places taken |
@@ -451,7 +451,7 @@ Tick a booking on a class's list: they came. From an hour before the class, and 
 | --- | --- |
 | Risk | `write` |
 | Audiences | `staff` |
-| Permission | `bookings:coach` |
+| Permission | `bookings:staffmember` |
 
 #### Input
 
@@ -471,7 +471,7 @@ Untick a booking ticked by mistake: it is booked again (and, once the class is 3
 | --- | --- |
 | Risk | `write` |
 | Audiences | `staff` |
-| Permission | `bookings:coach` |
+| Permission | `bookings:staffmember` |
 
 #### Input
 
@@ -491,7 +491,7 @@ Mark a booked booking as not come (a no-show), once the class has started. The c
 | --- | --- |
 | Risk | `write` |
 | Audiences | `staff` |
-| Permission | `bookings:coach` |
+| Permission | `bookings:staffmember` |
 
 #### Input
 
@@ -511,7 +511,7 @@ Tick everyone still booked on a class's list at once (from an hour before the cl
 | --- | --- |
 | Risk | `write` |
 | Audiences | `staff` |
-| Permission | `bookings:coach` |
+| Permission | `bookings:staffmember` |
 
 #### Input
 
@@ -610,7 +610,7 @@ Staff book a one-to-one session (an appointment) for a client: a service, a star
 | `serviceId` | string | yes | min length 1, max length 64 |   |
 | `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` | When it starts (ISO 8601) |
 | `personId` | string | yes | min length 1, max length 64 | The client |
-| `coachId` | string |   | min length 1, max length 64 | Left out: any coach free then |
+| `staffMemberId` | string |   | min length 1, max length 64 | Left out: any coach free then |
 | `roomId` | string |   | min length 1, max length 64 |   |
 | `holderId` | string |   | min length 1, max length 64 | A pass or membership to spend |
 | `paidAtDesk` | boolean |   | default `false` | Paid at the desk: it spends no session |
@@ -636,7 +636,7 @@ Staff move a booked appointment to another start time, or another coach, or both
 | --- | --- | --- | --- | --- |
 | `appointmentId` | string | yes | min length 1, max length 64 |   |
 | `startsAt` | string (date-time) | yes | pattern `^(?:(?:\d\d[2468][048]\|\d\d[13579][26]\|\d\d0[48]\|[02468][048]00\|[13579][26]00)-02-29\|\d{4}-(?:(?:0[13578]\|1[02])-(?:0[1-9]\|[12]\d\|3[01])\|(?:0[469]\|11)-(?:0[1-9]\|[12]\d\|30)\|(?:02)-(?:0[1-9]\|1\d\|2[0-8])))T(?:(?:[01]\d\|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$` | The new start (ISO 8601) |
-| `coachId` | string |   | min length 1, max length 64 | Left out: the same coach |
+| `staffMemberId` | string |   | min length 1, max length 64 | Left out: the same coach |
 | `note` | string |   | max length 2000 |   |
 
 #### Output
@@ -750,15 +750,15 @@ Give an appointment still to come to another coach (decision 7: the coach is off
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `appointmentId` | string | yes | min length 1, max length 64 |   |
-| `coachId` | string | yes | min length 1, max length 64 |   |
+| `staffMemberId` | string | yes | min length 1, max length 64 |   |
 
 #### Output
 
 No fields.
 
-### coachDay
+### staffMemberDay
 
-The coaches' day for staff: for each coach (or one, with coachId), their classes, appointments (service, client, room, state) and other shifts (duties) on one local date of the organisation, in start order. Classes and appointments cancelled, moved or done are left out but for attended and no-show sessions. Read-only.
+The coaches' day for staff: for each coach (or one, with staffMemberId), their classes, appointments (service, client, room, state) and other shifts (duties) on one local date of the organisation, in start order. Classes and appointments cancelled, moved or done are left out but for attended and no-show sessions. Read-only.
 
 |  |  |
 | --- | --- |
@@ -771,7 +771,7 @@ The coaches' day for staff: for each coach (or one, with coachId), their classes
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `date` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` | The local date, YYYY-MM-DD |
-| `coachId` | string |   | min length 1, max length 64 |   |
+| `staffMemberId` | string |   | min length 1, max length 64 |   |
 
 #### Output
 
@@ -779,22 +779,22 @@ The coaches' day for staff: for each coach (or one, with coachId), their classes
 | --- | --- | --- | --- | --- |
 | `date` | string | yes |   |   |
 | `timeZone` | string | yes |   |   |
-| `coaches` | array of object | yes |   |   |
-| `coaches[].coachId` | string | yes |   |   |
-| `coaches[].name` | string or null | yes |   |   |
-| `coaches[].items` | array of object | yes |   |   |
-| `coaches[].items[].kind` | `"class"`, `"appointment"`, `"shift"` | yes |   |   |
-| `coaches[].items[].object` | string | yes |   |   |
-| `coaches[].items[].id` | string | yes |   |   |
-| `coaches[].items[].title` | string or null | yes |   |   |
-| `coaches[].items[].startsAt` | string or null | yes |   |   |
-| `coaches[].items[].endsAt` | string or null | yes |   |   |
-| `coaches[].items[].room` | string or null | yes |   |   |
-| `coaches[].items[].state` | string or null | yes |   |   |
-| `coaches[].items[].service` | string or null | yes |   | An appointment's service |
-| `coaches[].items[].client` | object or null | yes |   | An appointment's client |
-| `coaches[].items[].client.id` | string | yes |   |   |
-| `coaches[].items[].client.name` | string or null | yes |   |   |
+| `staffMembers` | array of object | yes |   |   |
+| `staffMembers[].staffMemberId` | string | yes |   |   |
+| `staffMembers[].name` | string or null | yes |   |   |
+| `staffMembers[].items` | array of object | yes |   |   |
+| `staffMembers[].items[].kind` | `"class"`, `"appointment"`, `"shift"` | yes |   |   |
+| `staffMembers[].items[].object` | string | yes |   |   |
+| `staffMembers[].items[].id` | string | yes |   |   |
+| `staffMembers[].items[].title` | string or null | yes |   |   |
+| `staffMembers[].items[].startsAt` | string or null | yes |   |   |
+| `staffMembers[].items[].endsAt` | string or null | yes |   |   |
+| `staffMembers[].items[].room` | string or null | yes |   |   |
+| `staffMembers[].items[].state` | string or null | yes |   |   |
+| `staffMembers[].items[].service` | string or null | yes |   | An appointment's service |
+| `staffMembers[].items[].client` | object or null | yes |   | An appointment's client |
+| `staffMembers[].items[].client.id` | string | yes |   |   |
+| `staffMembers[].items[].client.name` | string or null | yes |   |   |
 
 ## Automations
 
