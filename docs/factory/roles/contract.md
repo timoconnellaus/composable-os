@@ -7,6 +7,7 @@ session that may write to the factory's home.
    - For a stage step: its spec in `docs/stages/`, the step's line in its Status section and its
      acceptance criteria.
    - For an issue: the issue, and the examples the owner agreed at intake.
+   - For a private item: the brief in your prompt.
 2. **Check for drift.** Read `docs/architecture.md`, `CONTEXT.md` and every ADR the spec cites,
    plus any ADR newer than the spec that touches the same area (`git log --since` on `docs/adr/`).
    Check the spec still holds against today's `main`. If a decision has moved under it, or a

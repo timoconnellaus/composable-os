@@ -5,6 +5,7 @@
 //     state.json            items, the owner's stage ranking, the line's state, parallelism
 //     scenarios/<item>/     the item's executable scenarios and manifest.json, until merge
 //     walkthroughs/<item>/  recorded walkthrough videos
+//     briefs/<item>.md      a private item's brief (one not on GitHub)
 
 import {
   existsSync,
@@ -25,6 +26,7 @@ export const paths = {
   state: () => join(home(), "state.json"),
   scenarios: (id) => join(home(), "scenarios", id),
   walkthroughs: (id) => join(home(), "walkthroughs", id),
+  brief: (id) => join(home(), "briefs", `${id}.md`),
 };
 
 const empty = () => ({ version: 1, items: {}, ranking: [], line: "running", parallel: 1 });

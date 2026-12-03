@@ -19,6 +19,9 @@ An item is one PR. It is either:
 
 - a ready stage step (`pnpm stage:status --next`, whose spec the owner has already agreed), or
 - a GitHub issue labelled `factory`: a bug (also labelled `bug`) or a small change.
+- a private brief (`factory add brief <id>`), for work that shouldn't be described on GitHub
+  before it ships, such as a security fix. The brief stays in the factory's home and goes into
+  each session's prompt.
 
 Nothing becomes an item until the owner has agreed its examples. Every item gets its own Orca
 workspace, and each role runs as a session tab in it, taking turns.
@@ -155,6 +158,7 @@ factory add 91.2         # a ready stage step becomes an item (or: add issue 702
 factory next             # what to start
 factory start s91-2      # its Orca workspace and contract session
 factory status           # the floor
+factory floor --init     # the floor in kim, redrawn on every change (once)
 factory reconcile        # catch up with GitHub (run on every wake)
 factory merge s91-2      # only when the verdict and green CI are for the latest commit
 factory measures

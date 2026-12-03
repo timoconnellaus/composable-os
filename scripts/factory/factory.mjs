@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// The factory's control (docs/factory/README.md). Run from the repo root: `pnpm factory <command>`.
+// The factory's control (docs/factory/README.md). Run `factory <command>` (on the PATH after `pnpm factory install`).
 //
 //   queue                 ready stage steps and factory issues not yet items, in order
-//   add <stage>.<step> | issue <n>   [--kind bug|change|factory] [--screens] [--mockup-agreed] [--builder opus|fable] [--urgent]
+//   add <stage>.<step> | issue <n> | brief <id> --title <t> --file <md>   [--kind bug|change|factory] [--screens] [--mockup-agreed] [--builder opus|fable] [--urgent]
 //   next                  the item to start next (respects the stopped line and parallelism)
 //   start <id>            create the item's Orca workspace and launch its contract session
 //   launch <id>           launch the session for the item's current station
@@ -15,7 +15,8 @@
 //   measures [--json]     escape rate, repeat-cause rate, first-pass yield, main health
 //   rank <stage> ...      set the owner's stage ranking
 //   line stop|run         stop or restart the whole line (a red main stops it)
-//   status [--json]       the floor; --json is what the Orca plugin reads
+//   floor [--init]        the floor in Keep it moving (--init makes its standing session)
+//   status [--json]       the floor; --json is what kim's floor reads
 //   install               copy the guard hook into the factory's home
 //   automations [--dry-run]  the Factory bot's standing GitHub automations (FACTORY_BOT names it)
 //   where <path>          the item and role for a path
@@ -32,6 +33,7 @@ import {
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { readSpecs, summarise } from "../stage-status.mjs";
+import { renderFloor } from "./floor.mjs";
 import { apply, newItem, order, role, TransitionError, verifierModel } from "./machine.mjs";
 import { measures, reworkLinks } from "./measures.mjs";
 import { readManifest, runScenarios } from "./scenarios.mjs";
@@ -61,7 +63,15 @@ function flags(argv) {
     const a = argv[k];
     if (!a.startsWith("--")) out._.push(a);
     else if (
-      ["--screens", "--urgent", "--json", "--dry-run", "--no-gh", "--mockup-agreed"].includes(a)
+      [
+        "--screens",
+        "--urgent",
+        "--json",
+        "--dry-run",
+        "--no-gh",
+        "--mockup-agreed",
+        "--init",
+      ].includes(a)
     )
       out[a.slice(2)] = true;
     else out[a.slice(2)] = argv[++k];
@@ -122,6 +132,25 @@ function factoryIssues() {
   }
 }
 
+// Keep it moving holds the floor (README, "Where the owner sees it"). Best effort: a floor that
+// can't be reached never stops the line.
+function refreshFloor(s) {
+  if (!s.floor) return;
+  try {
+    const file = join(home(), "floor.html");
+    writeFileSync(file, renderFloor(s, { repo: s.floor.repo }));
+    sh("kim", ["artifact", "update", s.floor.session, s.floor.artifact, "--file", file]);
+  } catch (err) {
+    console.error(`(the floor in kim wasn't updated: ${err.message.split("\n")[0]})`);
+  }
+}
+
+// Orca knows the repository by its main checkout, not by any worktree of it.
+const repoRoot = () =>
+  dirname(
+    sh("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: ROOT }).trim(),
+  );
+
 const open = (s) => Object.values(s.items).filter((i) => !["done", "dropped"].includes(i.station));
 
 function print(item) {
@@ -138,11 +167,23 @@ function rolePrompt(item, r) {
     : item.source?.issue
       ? `GitHub issue #${item.source.issue}.`
       : "";
+  // A private item's brief is kept in the factory's home, never on GitHub; it goes in the prompt.
+  const own = item.source?.brief && existsSync(paths.brief(item.id));
+  const request = own
+    ? [
+        "",
+        "The item's brief (private: describe the change plainly in the PR, but don't paste the brief into a PR, an issue or a commit message):",
+        "",
+        readFileSync(paths.brief(item.id), "utf8").trim(),
+        "",
+      ]
+    : [];
   return [
     `You are the ${r} for factory item ${item.id}: ${item.title}. ${src}`,
     `Read ${join(ROOT, "docs/factory/README.md")} and your role below before anything else. When you`,
     `finish, run the event your role names (factory event ${item.id} <type> ...) and stop.`,
     `\`factory\` is a command on your PATH; this workspace's branch may not have the factory's files.`,
+    ...request,
     "",
     brief,
   ].join("\n");
@@ -242,7 +283,7 @@ function watchCi(item) {
     "--on",
     `github.ci_finished subject=${repo}#${item.pr}`,
     "--prompt",
-    `CI finished on factory item ${item.id}. Run pnpm factory reconcile, then act on pnpm factory status (docs/factory/roles/coordinator.md).`,
+    `CI finished on factory item ${item.id}. Run factory reconcile, then act on factory status (docs/factory/roles/coordinator.md).`,
   ]);
   console.log(`the bot will wake when CI finishes on #${item.pr}`);
 }
@@ -254,7 +295,7 @@ const STANDING = (repo) => [
   [
     "Factory: new request",
     `github.labeled in=${repo} label=factory`,
-    "An issue was labelled factory. Read it; if its examples are agreed, add it (pnpm factory add issue <n>), otherwise interview the owner.",
+    "An issue was labelled factory. Read it; if its examples are agreed, add it (factory add issue <n>), otherwise interview the owner.",
   ],
   [
     "Factory: bug filed",
@@ -264,12 +305,12 @@ const STANDING = (repo) => [
   [
     "Factory: main went red",
     `github.ci_failed in=${repo}`,
-    "CI failed. If it is on main and not flaky, stop the line (pnpm factory line stop). If it is a factory item's PR, run pnpm factory reconcile.",
+    "CI failed. If it is on main and not flaky, stop the line (factory line stop). If it is a factory item's PR, run factory reconcile.",
   ],
   [
     "Factory: PR merged",
     `github.pr_merged in=${repo}`,
-    "A PR merged. Run pnpm factory reconcile, then pnpm factory next.",
+    "A PR merged. Run factory reconcile, then factory next.",
   ],
 ];
 
@@ -346,16 +387,29 @@ const commands = {
     const all = order([...issues, ...steps], s.ranking);
     if (f.json) return console.log(JSON.stringify(all, null, 2));
     for (const i of all) console.log(`${i.id.padEnd(8)} ${i.kind.padEnd(7)} ${i.title}`);
-    console.log(
-      `\n${all.length} not yet items. Add one: pnpm factory add <stage>.<step> | issue <n>`,
-    );
+    console.log(`\n${all.length} not yet items. Add one: factory add <stage>.<step> | issue <n>`);
   },
 
   add(f) {
     const s = load();
     const [what, n] = f._;
     let item;
-    if (what === "issue") {
+    if (what === "brief") {
+      // A private item: its brief stays in the factory's home (a security fix, say).
+      if (!/^[a-z0-9-]{2,24}$/.test(n ?? "")) throw new Error("add brief <id> needs a short id");
+      if (!f.title || !f.file) throw new Error("add brief <id> needs --title and --file");
+      mkdirSync(dirname(paths.brief(n)), { recursive: true });
+      copyFileSync(f.file, paths.brief(n));
+      item = newItem({
+        id: n,
+        kind: f.kind ?? "change",
+        title: f.title,
+        source: { brief: true },
+        screens: !!f.screens,
+        mockupAgreed: !!f["mockup-agreed"],
+        builderModel: f.builder,
+      });
+    } else if (what === "issue") {
       const issue = Number(n);
       const title = JSON.parse(sh("gh", ["issue", "view", String(issue), "--json", "title"])).title;
       item = newItem({
@@ -392,7 +446,7 @@ const commands = {
   next() {
     const s = load();
     if (s.line !== "running")
-      return console.log(`The line is stopped (${s.line}). pnpm factory line run`);
+      return console.log(`The line is stopped (${s.line}). factory line run`);
     const busy = open(s).filter((i) => i.station !== "queued");
     if (busy.length >= s.parallel)
       return console.log(
@@ -402,9 +456,7 @@ const commands = {
       open(s).filter((i) => i.station === "queued"),
       s.ranking,
     );
-    console.log(
-      first ? print(first) : "Nothing queued. pnpm factory queue lists what can be added.",
-    );
+    console.log(first ? print(first) : "Nothing queued. factory queue lists what can be added.");
   },
 
   start(f) {
@@ -423,7 +475,7 @@ const commands = {
           "worktree",
           "create",
           "--repo",
-          `path:${ROOT}`,
+          `path:${repoRoot()}`,
           "--name",
           `factory-${item.id}`,
           "--branch",
@@ -481,7 +533,7 @@ const commands = {
       const ran = item.scenarioRun;
       if (!ran || ran.sha !== f.sha || !ran.passed)
         throw new TransitionError(
-          `no passing scenario run for ${f.sha}: pnpm factory scenarios ${id} first`,
+          `no passing scenario run for ${f.sha}: factory scenarios ${id} first`,
         );
     }
     let next = apply(item, {
@@ -693,6 +745,65 @@ main: ${m.mainGreen} of the last finished CI runs green`);
     console.log(`line ${s.line}`);
   },
 
+  // `floor --init` makes the standing kim session and its page; `floor` redraws it.
+  floor(f) {
+    const s = load();
+    if (f.init) {
+      const repo = sh("gh", [
+        "repo",
+        "view",
+        "--json",
+        "nameWithOwner",
+        "-q",
+        ".nameWithOwner",
+      ]).trim();
+      const session = JSON.parse(
+        sh(
+          "kim",
+          [
+            "session",
+            "create",
+            "--title",
+            "Factory floor",
+            "--agent-session",
+            "factory",
+            "--open-stage",
+          ],
+          { cwd: ROOT },
+        ),
+      );
+      const file = join(home(), "floor.html");
+      writeFileSync(file, renderFloor(s, { repo }));
+      const art = JSON.parse(
+        sh("kim", [
+          "artifact",
+          "add",
+          session.id,
+          "--file",
+          file,
+          "--kind",
+          "mockup",
+          "--title",
+          "Factory floor",
+          "--description",
+          "Every item on the line, what waits for the owner first",
+          "--show",
+        ]),
+      );
+      s.floor = {
+        session: session.id,
+        artifact: art.id ?? art.artifact?.id,
+        url: session.url,
+        repo,
+      };
+      save(s);
+      return console.log(`The floor is at ${s.floor.url}`);
+    }
+    if (!s.floor) throw new Error("no floor yet: factory floor --init");
+    refreshFloor(s);
+    console.log(s.floor.url);
+  },
+
   status(f) {
     const s = load();
     if (f.json) return console.log(JSON.stringify({ ...s, home: paths.state() }, null, 2));
@@ -809,7 +920,10 @@ try {
     throw new TransitionError(
       `the ${role(caller)} of ${caller.id} may run only: factory ${(ROLE_COMMANDS[role(caller)] ?? []).join(", ")}`,
     );
+  const before = JSON.stringify(load().items);
   commands[cmd](flags(rest));
+  const after = load();
+  if (cmd !== "floor" && JSON.stringify(after.items) !== before) refreshFloor(after);
 } catch (err) {
   console.error(
     err instanceof TransitionError ? `refused: ${err.message}` : `factory ${cmd}: ${err.message}`,
