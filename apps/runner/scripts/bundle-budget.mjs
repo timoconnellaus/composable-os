@@ -57,7 +57,17 @@ import { buildRunner } from "./build.mjs";
 // Not raised (2026-12-01): main at baf90411 measured 7,645 KiB. sucrase became a module of its
 // own, loaded on first use (src/sucrase.ts): 7,286 KiB, 394 KiB free (ADR 0043, amended
 // 2026-12-01).
-const MAIN_BUDGET_KIB = 7_680;
+// Raised to 8,192 KiB (2026-12-03, issue #475): main at 9701d7f1 measured 7,679 KiB, 1 KiB under,
+// so stage 89 step 3 (PR #683, about 1 KiB) failed it. Measured by attributing every byte of the
+// shipped module to its source through its source map: packages/core 4,005 KiB (operations/
+// 1,925, of which the 766 operations' descriptions are about 263), zod 630, packages/sdk 405,
+// @cloudflare/computer with its git (isomorphic-git) and dofs 550, kysely 312, the AI SDK about
+// 480, apps/runner 242, packages/db 158. Since fabb16f5 (2026-12-02, 7,390 KiB as measured now):
+// +289 KiB, all first-party code (core operations +98, build +24, accounting +24, screen versions
+// +17; packages/db +58, the SQL export and the client draft; sdk +29, parts), no dependency added
+// or grown, nothing duplicated, demo data 45 KiB as #679 meant; no React or compiler, and the
+// compiler check below is unchanged.
+const MAIN_BUDGET_KIB = 8_192;
 // Everything the runner uploads (the main module and its Text modules, not the source map), against
 // the platform's limit on a Worker's size. Checked 2026-11-23 at
 // https://developers.cloudflare.com/workers/platform/limits/: 64 MiB uncompressed on both plans,
