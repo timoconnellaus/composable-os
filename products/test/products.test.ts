@@ -20,9 +20,10 @@ import {
 import { carriedCatalog } from "./carried.ts";
 
 let catalog: Catalog;
+// Loading every pack and core cold takes about 8 s on CI, near vitest's 10 s default.
 beforeAll(async () => {
   catalog = await carriedCatalog();
-});
+}, 60_000);
 
 /** A copy of a product to break. */
 const copy = (product: Product): Product => structuredClone(product);

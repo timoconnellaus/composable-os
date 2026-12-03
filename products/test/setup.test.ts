@@ -28,7 +28,8 @@ beforeAll(async () => {
   // taken as having one that names no set-up record.
   const carried = await carriedCatalog();
   catalog = { ...carried, demos: { ...carried.demos, [fixtureProduct.id]: [] } };
-});
+  // Loading every pack and core cold takes about 8 s on CI, near vitest's 10 s default.
+}, 60_000);
 
 /** The fixture with `setup` in place of its own. */
 const withSetup = (setup: readonly SetupEntry[]): Product => ({
