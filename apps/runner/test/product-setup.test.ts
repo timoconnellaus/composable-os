@@ -17,8 +17,8 @@ import {
   SETUP_START_KEY,
   seedRecordId,
 } from "@composable-os/core";
-import type { SetupEntry } from "@composable-os/products";
 import { beforeAll, describe, expect, it } from "vitest";
+import type { SetupEntry } from "../../../products/src/index.ts";
 import { fixtureProduct } from "../../../products/test/fixtures/fixture-product.ts";
 import { shippedExtensions } from "../src/extensions/shipped-list.ts";
 import { call, createAdmin, db, host } from "./helpers.ts";
@@ -271,11 +271,26 @@ describe("setup after a business has started (Part C)", () => {
   // The product's next release: it changes every entry, drops the core setting, and adds two.
   const v2 = [
     {
-      ...v1[0],
-      record: { ...v1[0].record, values: { ...v1[0].record.values, description: "Second words." } },
+      key: "pipeline:c",
+      record: {
+        object: "jobs.pipeline",
+        values: { name: "Part C", position: 7, description: "Second words." },
+      },
     },
-    { ...v1[1], record: { ...v1[1].record, values: { ...v1[1].record.values, position: 10 } } },
-    { ...v1[2], record: { ...v1[2].record, values: { ...v1[2].record.values, position: 20 } } },
+    {
+      key: "stage:c:one",
+      record: {
+        object: "jobs.stage",
+        values: { name: "One", pipeline: { $ref: "pipeline:c" }, position: 10, type: "open" },
+      },
+    },
+    {
+      key: "stage:c:two",
+      record: {
+        object: "jobs.stage",
+        values: { name: "Two", pipeline: { $ref: "pipeline:c" }, position: 20, type: "open" },
+      },
+    },
     {
       key: "jobs:default",
       settings: { pack: "jobs", values: { defaultPipeline: { $seed: "jobs.pipeline.trades" } } },
