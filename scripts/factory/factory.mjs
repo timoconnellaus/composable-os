@@ -80,6 +80,7 @@ import {
   runScenarios,
   walkthroughProblem,
 } from "./scenarios.mjs";
+import { standIn } from "./session.mjs";
 import { home, itemAt, load, paths, save, shared } from "./store.mjs";
 
 // The checkout the factory reads specs, roles and docs from. The installed copy (`factory install`)
@@ -1576,7 +1577,19 @@ main: ${m.mainGreen} of the last finished CI runs green`);
       `#!/bin/sh\nFACTORY_REPO=${JSON.stringify(ROOT)} exec node ${JSON.stringify(join(bin, "factory.mjs"))} "$@"\n`,
       { mode: 0o755 },
     );
+    // The stand-in claude (session.mjs): in effect once its folder is ahead of the real claude on
+    // the PATH Orca reads (README, "Sessions in kim").
+    const standInDir = join(shared(), "shim");
+    mkdirSync(standInDir, { recursive: true });
+    writeFileSync(
+      join(standInDir, "claude"),
+      standIn({ relay: join(bin, "relay.mjs"), state: paths.state() }),
+      { mode: 0o755 },
+    );
     console.log(`installed: ${bin}, the factory command (${shim}), reading the rules from ${ROOT}`);
+    console.log(
+      `the stand-in claude is in ${standInDir}: put it first on the PATH (export PATH="${standInDir}:$PATH" last in ~/.zshrc), then restart Orca`,
+    );
   },
 
   automations(f) {
