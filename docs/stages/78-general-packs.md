@@ -13,8 +13,8 @@ blocks and client apps; the Bookings, Memberships, Programs and Courses paragrap
 `packages/create-composable-os/src/client-repo.ts` (`requiredPacks`).
 
 Status: **steps 1 and 2 spec agreed (the owner's decisions of 2026-11-27); steps 3 to 17 settled
-in the interview of 2026-12-03** (ADR [1130](../adr/1130-neutral-identifiers-declared-parts-and-the-stock-pack.md));
-see Status for the agreement.
+and spec agreed (owner, 2026-12-03)** (ADR
+[1130](../adr/1130-neutral-identifiers-declared-parts-and-the-stock-pack.md)).
 
 ## Goal
 
@@ -427,7 +427,7 @@ Open: none for this stage. Insurance and law splits wait for their briefs to be 
 
 ## Status
 
-Steps 1 and 2 spec agreed (the owner's decisions of 2026-11-27). Steps 3 to 17 STATUSLINE. Each
+Steps 1 and 2 spec agreed (the owner's decisions of 2026-11-27). Steps 3 to 17 spec agreed (owner, 2026-12-03; ADR 1130). Each
 build step changes its own line here (CONTRIBUTING.md, Working in parallel).
 
 - **Step 1** — built — PR #549 — The ADR and this spec: ADR 0980, dated notes on ADRs 0448,
