@@ -45,6 +45,7 @@ import {
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { readSpecs, summarise } from "../stage-status.mjs";
+import { flags } from "./args.mjs";
 import {
   closeGate,
   gateEvent,
@@ -67,7 +68,12 @@ import {
 } from "./machine.mjs";
 import { measures, reworkLinks } from "./measures.mjs";
 import { effectiveRanking, looksLikeScreens, pulls } from "./plan.mjs";
-import { readManifest, registerScriptTests, runScenarios } from "./scenarios.mjs";
+import {
+  readManifest,
+  registerScriptTests,
+  runScenarios,
+  walkthroughProblem,
+} from "./scenarios.mjs";
 import { home, itemAt, load, paths, save, shared } from "./store.mjs";
 
 // The checkout the factory reads specs, roles and docs from. The installed copy (`factory install`)
@@ -86,31 +92,6 @@ function sh(cmd, args, opts = {}) {
     stdio: ["ignore", "pipe", "pipe"],
     ...opts,
   });
-}
-
-function flags(argv) {
-  const out = { _: [] };
-  for (let k = 0; k < argv.length; k++) {
-    const a = argv[k];
-    if (!a.startsWith("--")) out._.push(a);
-    else if (
-      [
-        "--screens",
-        "--urgent",
-        "--json",
-        "--dry-run",
-        "--no-gh",
-        "--mockup-agreed",
-        "--init",
-        "--merge",
-        "--feed",
-        "--poll",
-      ].includes(a)
-    )
-      out[a.slice(2)] = true;
-    else out[a.slice(2)] = argv[++k];
-  }
-  return out;
 }
 
 // The first absolute "path" in Orca's JSON reply, wherever its shape puts it.
@@ -1100,6 +1081,10 @@ const commands = {
     // would keep the call in the sandbox.
     if (["built", "verify-pass", "fixed"].includes(type) && !f.sha && caller)
       f.sha = sh("git", ["rev-parse", "HEAD"], { cwd: process.cwd() }).trim();
+    if (type === "contract-ok" && item.screens) {
+      const problem = walkthroughProblem(readManifest(id));
+      if (problem) throw new TransitionError(`not yet: ${problem}`);
+    }
     if (type === "verify-pass") {
       const ran = item.scenarioRun;
       if (!ran || ran.sha !== f.sha || !ran.passed)

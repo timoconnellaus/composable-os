@@ -23,7 +23,7 @@ session that may write to the factory's home.
    - a Playwright test for a journey on screen, one `test.step` per example, titled with it
 
    Add `manifest.json` (format in `scripts/factory/scenarios.mjs`), with `files[].to` where each
-   test belongs in the repo, and `walkthrough` for screen items.
+   test belongs in the repo, and `walkthrough` for screen items: its command runs both `--project=desktop` and `--project=phone` (the factory refuses `contract-ok` otherwise).
 5. **Check they fail now.** Run `factory scenarios <id> --sha main`.
    On today's `main` they should fail for the right reason (the feature is missing), not crash. A
    scenario that passes before the build tests nothing: rewrite it.

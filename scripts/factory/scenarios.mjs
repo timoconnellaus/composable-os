@@ -174,3 +174,15 @@ export function registerScriptTests(pkgText, files) {
   parts[at] = `${parts[at]} ${add.join(" ")}`;
   return pkgText.replace(JSON.stringify(lint), JSON.stringify(parts.join(" && ")));
 }
+
+// What a screen item's walkthrough must record (docs/factory/roles/contract.md): the owner
+// watches it at both widths, so its command runs the desktop and phone projects. Null when fine.
+export function walkthroughProblem(manifest) {
+  const cmd = manifest?.walkthrough?.command;
+  if (!cmd || !manifest.walkthrough.videos)
+    return "a screen item's manifest needs a walkthrough block: { command, videos }";
+  const missing = ["desktop", "phone"].filter((p) => !cmd.includes(`--project=${p}`));
+  return missing.length
+    ? `the walkthrough must record both widths: add ${missing.map((p) => `--project=${p}`).join(" ")} to its command`
+    : null;
+}
