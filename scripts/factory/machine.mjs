@@ -217,6 +217,12 @@ export function apply(item, e) {
       return move(item, "ci-fix", "conflict", { conflicts, detail: e.detail });
     }
 
+    // No check has started on the PR for a long time (a workflow that never triggered, say):
+    // the owner looks, since no session can make GitHub run CI.
+    case "ci-silent":
+      expect(item, "ci");
+      return hold(item, "no CI has run on the PR", "ci-silent", e.detail);
+
     case "fixed":
       // A CI fix is a new commit after the verdict, so it is verified again.
       expect(item, "ci-fix");

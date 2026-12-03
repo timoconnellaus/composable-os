@@ -1040,7 +1040,13 @@ const commands = {
           const failed = checks.some((c) =>
             ["FAILURE", "TIMED_OUT", "CANCELLED", "ERROR"].includes(c.conclusion ?? c.state),
           );
-          if (done && failed) next = apply(next, { type: "ci-failed", sha: pr.headRefOid });
+          const since = Date.now() - new Date(next.history.at(-1)?.at ?? Date.now());
+          if (checks.length === 0 && since > 30 * 60_000)
+            next = apply(next, {
+              type: "ci-silent",
+              detail: `no check started in ${Math.round(since / 60_000)} min`,
+            });
+          else if (done && failed) next = apply(next, { type: "ci-failed", sha: pr.headRefOid });
           else if (done) next = apply(next, { type: "ci-passed", sha: pr.headRefOid });
         }
       }

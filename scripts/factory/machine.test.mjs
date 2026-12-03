@@ -199,3 +199,10 @@ test("a PR that conflicts with main goes to the CI fixer, on its own count", () 
   const stuck = apply(j, { type: "conflict" });
   assert.match(stuck.waiting.reason, /conflicted with main/);
 });
+
+test("a PR on which no CI runs waits for the owner", () => {
+  const atCi = run(toVerify(), { type: "verify-pass", sha: SHA });
+  const i = apply(atCi, { type: "ci-silent", detail: "no check started in 31 min" });
+  assert.equal(i.station, "ci");
+  assert.match(i.waiting.reason, /no CI/);
+});
