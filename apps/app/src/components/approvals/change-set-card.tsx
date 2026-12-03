@@ -25,8 +25,10 @@ import {
   type ObjectLookup,
   pendingActionTitle,
   readAgainSuggestion,
+  readableInputs,
   summariseDecision,
   toolOf,
+  unnamed,
 } from "./describe.ts";
 import { decide, useObjectWords, useRecordNames, useRefreshAfterDecision } from "./hooks.ts";
 import { OutboundPreview } from "./outbound-preview.tsx";
@@ -370,6 +372,11 @@ function ActionItem({
     () => groupPreview(action.preview, { names, objects }),
     [action.preview, names, objects],
   );
+  // The details' input, in words: never JSON, an id or an object's key (U14).
+  const inputs = useMemo(
+    () => readableInputs(action.input, { names, objects }),
+    [action.input, names, objects],
+  );
   const pending = action.status === "pending";
   const checkboxId = `select-${action.id}`;
   return (
@@ -409,6 +416,8 @@ function ActionItem({
             input={action.input}
             pending={pending}
             ranAtQueue={action.toolRanAtQueue}
+            names={names}
+            objects={objects}
           />
         ) : (
           <>
@@ -418,6 +427,8 @@ function ActionItem({
                 input={action.input}
                 pending={pending}
                 ranAtQueue={false}
+                names={names}
+                objects={objects}
                 tool={false}
               />
             )}
@@ -451,10 +462,6 @@ function ActionItem({
         )}
         {details && (
           <dl className="grid gap-x-3 gap-y-1 rounded-md border p-2.5 text-xs sm:grid-cols-[8rem_1fr]">
-            <dt className="text-muted-foreground">Operation</dt>
-            <dd>
-              <code className="font-mono">{action.operation}</code>
-            </dd>
             <dt className="text-muted-foreground">Queued</dt>
             <dd>{formatDateTime(action.createdAt)}</dd>
             {pending && (
@@ -466,21 +473,37 @@ function ActionItem({
             {action.bindings && Object.keys(action.bindings).length > 0 && (
               <>
                 <dt className="text-muted-foreground">Created</dt>
-                <dd className="grid gap-0.5">
+                <dd className="grid gap-0.5" data-testid="action-created">
                   {Object.entries(action.bindings).map(([provisional, real]) => (
-                    <span key={provisional} className="break-all font-mono">
-                      {provisional} → {real}
+                    <span key={provisional}>
+                      {names.get(real) ??
+                        names.get(provisional) ??
+                        unnamed(
+                          action.preview.find((p) => p.id === provisional)?.object ?? "",
+                          real,
+                          objects,
+                        )}
                     </span>
                   ))}
                 </dd>
               </>
             )}
-            <dt className="text-muted-foreground">Input</dt>
-            <dd className="min-w-0">
-              <pre className="max-h-48 overflow-auto rounded bg-muted/60 p-2 font-mono whitespace-pre-wrap break-all">
-                {JSON.stringify(action.input, null, 2)}
-              </pre>
-            </dd>
+            {inputs.length > 0 && (
+              <>
+                <dt className="text-muted-foreground">Input</dt>
+                <dd className="min-w-0" data-testid="action-input">
+                  <dl className="grid gap-x-3 gap-y-0.5 sm:grid-cols-[8rem_1fr]">
+                    {inputs.map(({ name, value }, i) => (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: the inputs are fixed for the action.
+                      <div key={`${i}-${name}`} className="contents">
+                        <dt className="text-muted-foreground">{name}</dt>
+                        <dd className="min-w-0 break-words">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </dd>
+              </>
+            )}
             {isAdmin && (action.requestAuditId || action.appliedAuditId) && (
               <>
                 <dt className="text-muted-foreground">Audit log</dt>

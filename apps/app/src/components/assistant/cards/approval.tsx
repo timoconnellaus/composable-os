@@ -46,6 +46,8 @@ function ActionDetail({ action, names }: { action: Action; names: Map<string, st
           input={action.input}
           pending={action.status === "pending"}
           ranAtQueue={action.toolRanAtQueue}
+          names={names}
+          objects={objects}
         />
       ) : (
         <>
@@ -55,6 +57,8 @@ function ActionDetail({ action, names }: { action: Action; names: Map<string, st
               input={action.input}
               pending={action.status === "pending"}
               ranAtQueue={false}
+              names={names}
+              objects={objects}
               tool={false}
             />
           )}

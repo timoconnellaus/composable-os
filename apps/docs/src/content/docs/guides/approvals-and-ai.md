@@ -26,7 +26,10 @@ action with its diff; a person approves or rejects it
 names each record it shows as the record's page names it, never by its id: reading a pending
 action (`approval.get`, `approval.status`) gives `names`, the name of every record its diff
 names (the record it changes, the records its relations point at, the record whose stock it
-changes), as the reader may see them.
+changes), of every record in the input a call with nothing to preview runs with (a tool, or a
+call that runs on approval: `{ object, id }`, core ids, and the record a tool's record action
+takes), and of the records its creates became, as the reader may see them. A card shows such an
+input in words: each record by its name or its kind, never its id or its object's key.
 
 ## What only a person does
 

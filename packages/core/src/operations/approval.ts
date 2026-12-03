@@ -118,8 +118,9 @@ export const pendingActionSchema = z.object({
   /** The diff a reviewer approves: one entry per touched record, ids provisional for creates. */
   preview: z.array(previewSchema),
   /**
-   * The records the preview names (each record, the records its relations point at, the record a
-   * stock movement is about), by id, as their pages name them (issue #695): what a reviewer reads
+   * The records the action names (in its preview: each record, the records its relations point
+   * at, the record a stock movement is about; in its input: `{ object, id }` and core ids; the
+   * records its creates became), by id, as their pages name them (issue #695): what a reviewer reads
    * in place of an id. A record the reader may not see, or one that is gone, is not in it.
    */
   names: z.record(z.string(), z.string()),

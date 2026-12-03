@@ -2,7 +2,7 @@
 // Approvals inbox and the chat's card.
 
 import { FieldError } from "@composable-os/ui/components/field";
-import { toolInputs } from "./describe.ts";
+import { type PreviewContext, readableInputs } from "./describe.ts";
 
 /**
  * A queued extension tool (ADR 0022 amendment, 2026-11-22): it is not dry-run, so there is no diff
@@ -15,7 +15,9 @@ export function ToolCallPreview({
   pending,
   ranAtQueue,
   tool = true,
-}: {
+  names,
+  objects,
+}: PreviewContext & {
   input: unknown;
   pending: boolean;
   ranAtQueue: boolean;
@@ -26,7 +28,8 @@ export function ToolCallPreview({
    */
   tool?: boolean;
 }) {
-  const inputs = toolInputs(input);
+  // Each record named as its page names it, else by its kind: never its id or object key (U14).
+  const inputs = readableInputs(input, { names, objects });
   return (
     <div className="grid gap-1.5 text-sm" data-testid={tool ? "tool-call-preview" : "call-inputs"}>
       {!tool && (
@@ -52,10 +55,12 @@ export function ToolCallPreview({
         ))}
       {inputs.length > 0 && (
         <dl className="grid gap-x-3 gap-y-0.5 rounded-md border p-2.5 text-xs sm:grid-cols-[8rem_1fr]">
-          {inputs.map(({ name, value }) => (
-            <div key={name} className="contents">
+          {inputs.map(({ name, value }, i) => (
+            // Two inputs can read alike ("leadId" and "lead" are both "Lead").
+            // biome-ignore lint/suspicious/noArrayIndexKey: the inputs are fixed for the action.
+            <div key={`${i}-${name}`} className="contents">
               <dt className="text-muted-foreground">{name}</dt>
-              <dd className="min-w-0 break-all font-mono">{value}</dd>
+              <dd className="min-w-0 break-words">{value}</dd>
             </div>
           ))}
         </dl>

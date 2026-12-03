@@ -16,7 +16,6 @@ export {
   noun,
   OUTBOUND_OPERATION,
   outboundTitle,
-  toolInputs,
   toolOf,
   verbOf,
 } from "@composable-os/core/client";
@@ -112,11 +111,126 @@ function readable(value: unknown, context: PreviewContext, to?: string): unknown
     }
   }
   if (!isRecordId(value)) return value;
-  const name = context.names?.get(value);
+  return recordWords(value, context, to);
+}
+
+/** A record's reference in words: its name, else its kind ("a variant", "a new person"). */
+function recordWords(id: string, context: PreviewContext, to?: string): string {
+  const name = context.names?.get(id);
   if (name) return name;
-  const kind = nounOf(to ?? objectOfPrefix(value.split("_")[0] ?? ""), 1, context.objects);
-  const words = isProvisional(value) ? `new ${kind}` : kind;
+  const kind = nounOf(to ?? objectOfPrefix(id.split("_")[0] ?? ""), 1, context.objects);
+  const words = isProvisional(id) ? `new ${kind}` : kind;
   return `${/^[aeiou]/i.test(words) ? "an" : "a"} ${words}`;
+}
+
+/** An input key that holds record ids: `id`, `ids`, `record`, `leadId`, `recordIds`. */
+const ID_KEY_RE = /^(?:ids?|records?|[a-z][a-zA-Z0-9]*Ids?)$/;
+
+/** Whether `value` is an object's name (`person`, `shop.variant`), for this screen. */
+function isObjectName(value: unknown, context: PreviewContext): value is string {
+  return typeof value === "string" && Boolean(getObject(value) ?? context.objects?.(value));
+}
+
+/** The words of an object's name, capitalised: "Variant", "Person". */
+function kindWords(object: string, context: PreviewContext, count = 1): string {
+  const words = nounOf(object, count, context.objects);
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** At most this many items of a list are spelled out; the rest are counted. */
+const LIST_SHOWN = 10;
+
+/**
+ * One input value as text a reviewer reads: record ids named (or their kind), lists joined,
+ * objects as "Label: value" pairs; never JSON, an id or an object's key (U14).
+ */
+function inputText(value: unknown, context: PreviewContext, ids = false, to?: string): string {
+  if (value === null || value === undefined || value === "") return "None";
+  if (Array.isArray(value)) {
+    if (!value.length) return "None";
+    const shown = value.slice(0, LIST_SHOWN).map((item) => inputText(item, context, ids, to));
+    const more = value.length - shown.length;
+    return more > 0
+      ? `${shown.join(", ")} and ${more.toLocaleString("en")} more`
+      : shown.join(", ");
+  }
+  if (typeof value === "string") {
+    if (ids || isRecordId(value)) return recordWords(value, context, to);
+    if (isObjectName(value, context)) return kindWords(value, context);
+    return diffValue(value);
+  }
+  if (typeof value === "object") {
+    if ((value as { $truncated?: unknown }).$truncated === true) return diffValue(value);
+    // A link written as its object and id: the record, in words.
+    const link = value as { object?: unknown; id?: unknown };
+    if (
+      isObjectName(link.object, context) &&
+      typeof link.id === "string" &&
+      Object.keys(value).every((key) => key === "object" || key === "id" || key === "title")
+    ) {
+      const title = (value as { title?: unknown }).title;
+      return (
+        context.names?.get(link.id) ??
+        (typeof title === "string" && title.trim() ? title.trim() : undefined) ??
+        recordWords(link.id, context, link.object)
+      );
+    }
+    return inputRows(value as Record<string, unknown>, context)
+      .map(({ name, value: text }) => `${name}: ${text}`)
+      .join("; ");
+  }
+  return diffValue(value);
+}
+
+/** "leadId" → "Lead", "recordIds" → "Records", "dueAt" → "Due at". */
+function inputLabel(key: string): string {
+  const plain = key.replace(/Ids$/, "s").replace(/Id$/, "");
+  return humanize(plain);
+}
+
+function inputRows(
+  input: Record<string, unknown>,
+  context: PreviewContext,
+): { name: string; value: string }[] {
+  // `{ object, id }` names one record (or `ids`, many): the object is the kind it is of, so it
+  // labels the id and is not shown on its own.
+  const object = isObjectName(input.object, context) ? input.object : undefined;
+  const labelled = object ? Object.keys(input).filter((key) => ID_KEY_RE.test(key)) : [];
+  const rows: { name: string; value: string }[] = [];
+  for (const [key, value] of Object.entries(input)) {
+    if (key === "object" && object) {
+      if (!labelled.length) rows.push({ name: "Kind", value: kindWords(object, context) });
+      continue;
+    }
+    const ids = ID_KEY_RE.test(key);
+    const to = ids ? object : undefined;
+    const name =
+      object && labelled.includes(key) && (key === "id" || key === "record")
+        ? kindWords(object, context)
+        : object && labelled.includes(key) && (key === "ids" || key === "records")
+          ? kindWords(object, context, 2)
+          : key === "id" || key === "record"
+            ? "Record"
+            : inputLabel(key);
+    rows.push({ name, value: inputText(value, context, ids, to) });
+  }
+  return rows;
+}
+
+/**
+ * What a call will be run with, for the reviewer (a tool, or a call that runs on approval): one
+ * line per input, in words. Each record is named as its page names it (`context.names`, from the
+ * host), else by its kind; never by its id, and an object by its label, never its key (U14).
+ */
+export function readableInputs(
+  input: unknown,
+  context: PreviewContext = {},
+): { name: string; value: string }[] {
+  if (input === undefined || input === null) return [];
+  if (typeof input !== "object" || Array.isArray(input)) {
+    return [{ name: "Input", value: inputText(input, context) }];
+  }
+  return inputRows(input as Record<string, unknown>, context);
 }
 
 function asList(value: unknown): string[] {
@@ -301,6 +415,8 @@ const PREFIXES: Record<string, string> = {
   act: "activity",
   tsk: "task",
   aff: "affiliation",
+  // An extension's record: its kind is not in its id.
+  rec: "record",
 };
 
 export function objectOfPrefix(prefix: string): string {
