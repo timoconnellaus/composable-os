@@ -202,8 +202,8 @@ with a customer account). Each calls operations with `call(op, input, { at })` a
 `refused(op, input)`; `setupId(key)` is the record a setup entry made. One product host per file.
 
 Scenarios and each product's **product test** (`products/test/workerd/<id>.test.ts`, one line:
-`productTest("<id>")`) run in cos-runner's workerd suite (`pnpm --filter @composable-os/runner
-test`), whose host the harness is built on. The product test sets up a new business, edits every
+`productTest("<id>")`) run in workerd on cos-runner's test host, which the harness is built on, as a run of their own
+(`pnpm --filter @composable-os/runner test:products`; part of the runner's `test`). The product test sets up a new business, edits every
 set-up record, loads the demo on top, and then gives that running business the setup's `upgrade`
 entries: each must apply (or find the business's own and skip) and nothing else may change. A
 product with no scenario fails the check unless it is on `SCENARIOS_PENDING` (empty; it only

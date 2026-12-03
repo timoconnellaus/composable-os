@@ -114,7 +114,7 @@ async function runtime(): Promise<HarnessRuntime> {
   const load = (globalThis as RuntimeSlot)[RUNTIME];
   if (!load) {
     throw new Error(
-      "No product harness runtime: scenarios and the product test run in cos-runner's workerd suite (pnpm --filter @composable-os/runner test), which provides it.",
+      "No product harness runtime: scenarios and the product test run in workerd on cos-runner's test host (pnpm --filter @composable-os/runner test:products), which provides it.",
     );
   }
   return load();

@@ -2,8 +2,7 @@
 // on, from this suite's own host (helpers.ts): the real extension host shipping the product's
 // packs as a release does (`shippedExtensions`, COS_PACKS), the real install, the real setup
 // runner and its ledger, and operation calls through the pipeline as a staff account or a
-// customer. Loaded by the products harness only (harness.ts registers it), so the other files of
-// the suite pay nothing for it.
+// customer. Loaded by the products harness only (harness.ts registers it).
 import { env } from "cloudflare:workers";
 import {
   type ActingUser,
