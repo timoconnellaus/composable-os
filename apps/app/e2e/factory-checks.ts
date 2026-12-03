@@ -127,9 +127,7 @@ async function picture(page: Page, path: (part: string) => string) {
       const s = getComputedStyle(el);
       if (!/(auto|scroll)/.test(s.overflowY) || el.scrollHeight <= el.clientHeight + 4) continue;
       if (
-        el.closest(
-          'nav, aside, [data-sidebar], [data-slot="sidebar"], [role=listbox], [role=menu]',
-        )
+        el.closest('nav, aside, [data-sidebar], [data-slot="sidebar"], [role=listbox], [role=menu]')
       )
         continue;
       if (!best || el.clientHeight * el.clientWidth > best.clientHeight * best.clientWidth)
