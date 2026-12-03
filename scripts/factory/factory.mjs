@@ -29,10 +29,11 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { readSpecs, summarise } from "../stage-status.mjs";
 import { renderFloor } from "./floor.mjs";
 import { CHANGES_PROMPT, decision, GATES, readWalkthrough, walkthroughPage } from "./gates.mjs";
@@ -147,6 +148,52 @@ function refreshFloor(s) {
   }
 }
 
+// kim holds an artifact of at most 1.9 MB, and a video goes in as base64 (a third larger). A video
+// too big for one page is cut into parts at its normal quality (about six minutes each), each on a
+// page of its own: squeezing it into one page makes the words unreadable.
+const VIDEO_BUDGET = 1_250_000;
+function splitVideo(file, dir) {
+  const size = statSync(file).size;
+  if (size <= VIDEO_BUDGET) return [file];
+  const seconds = Number(
+    sh("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]),
+  );
+  const per = Math.floor((seconds * VIDEO_BUDGET * 0.85) / size);
+  const stem = join(dir, basename(file, ".mp4"));
+  // Re-encoded so each part starts on a keyframe; the parts stay at the walkthrough's quality.
+  sh("ffmpeg", [
+    "-y",
+    "-loglevel",
+    "error",
+    "-i",
+    file,
+    "-c:v",
+    "libx264",
+    "-preset",
+    "veryfast",
+    "-crf",
+    "30",
+    "-pix_fmt",
+    "yuv420p",
+    "-force_key_frames",
+    `expr:gte(t,n_forced*${per})`,
+    "-f",
+    "segment",
+    "-segment_time",
+    String(per),
+    "-reset_timestamps",
+    "1",
+    "-movflags",
+    "+faststart",
+    "-an",
+    `${stem}-part%02d.mp4`,
+  ]);
+  return readdirSync(dir)
+    .filter((f) => f.startsWith(`${basename(stem)}-part`))
+    .sort()
+    .map((f) => join(dir, f));
+}
+
 // A gate for the owner, in kim: the walkthrough (a page made from the run) or the mockup (the
 // designer's own interview). The decision question goes in it; reconcile reads the answer.
 function openGate(item, kind, kimSession) {
@@ -154,12 +201,6 @@ function openGate(item, kind, kimSession) {
   let url = null;
   if (kind === "walkthrough") {
     const run = readWalkthrough(item.scenarioRun?.videos ?? "");
-    const page = join(shared(), "gates", `${item.id}.html`);
-    mkdirSync(dirname(page), { recursive: true });
-    writeFileSync(
-      page,
-      walkthroughPage(item, run, (f) => readFileSync(f).toString("base64")),
-    );
     const created = JSON.parse(
       sh(
         "kim",
@@ -177,20 +218,44 @@ function openGate(item, kind, kimSession) {
     );
     session = created.id;
     url = created.url;
-    sh("kim", [
-      "artifact",
-      "add",
-      session,
-      "--file",
-      page,
-      "--kind",
-      "mockup",
-      "--title",
-      "Walkthrough",
-      "--description",
-      "The agreed examples acted out at desktop and phone widths, with each scene's checks",
-      "--show",
-    ]);
+    // One page per width (or per part of a long video), each under kim's artifact limit.
+    const dir = join(shared(), "gates", item.id);
+    mkdirSync(dir, { recursive: true });
+    const pages = [];
+    for (const v of run.videos) {
+      const scenes = run.scenes.filter((s) => s.width <= 600 === (v.width === "phone"));
+      const files = splitVideo(v.file, dir);
+      for (const [n, file] of files.entries())
+        pages.push({
+          v: { ...v, file },
+          scenes: n === 0 ? scenes : [],
+          title: `Walkthrough, ${v.width}${files.length > 1 ? `, part ${n + 1} of ${files.length}` : ""}`,
+        });
+    }
+    if (!pages.length) pages.push({ v: null, scenes: run.scenes, title: "Walkthrough scenes" });
+    for (const [n, { v, scenes, title }] of pages.entries()) {
+      const page = join(dir, `page-${n + 1}.html`);
+      writeFileSync(
+        page,
+        walkthroughPage(item, { videos: v ? [v] : [], scenes }, (f) =>
+          readFileSync(f).toString("base64"),
+        ),
+      );
+      sh("kim", [
+        "artifact",
+        "add",
+        session,
+        "--file",
+        page,
+        "--kind",
+        "mockup",
+        "--title",
+        title,
+        "--description",
+        "The agreed examples acted out, with each scene's checks",
+        ...(n === 0 ? ["--show"] : []),
+      ]);
+    }
   }
   if (!session) throw new Error(`a ${kind} gate needs the kim interview (--kim <session id>)`);
   url ??= JSON.parse(sh("kim", ["session", "show", session])).url;
