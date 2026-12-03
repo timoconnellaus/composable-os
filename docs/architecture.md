@@ -1394,6 +1394,9 @@ docs/
   roadmap.md           stage order and status
   adr/                 one record per significant decision
   stages/              per-stage agreed spec + acceptance criteria
+  domains/             a brief per kind of business (trades, insurance, law): who uses it, its words,
+                       objects and roles, journeys, and each need met by a pack, the platform, the
+                       product or nothing yet
   spikes/              time-boxed experiments and their findings
   deploying.md         install, secrets, Deploy button, upgrades
   guides/              cross-cutting guides, published on the docs site (ADR 0930)
