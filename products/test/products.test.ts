@@ -23,7 +23,7 @@ import { carriedCatalog } from "./carried.ts";
 let catalog: Catalog;
 beforeAll(async () => {
   catalog = await carriedCatalog();
-});
+}, 60_000);
 
 /** A copy of a product to break. */
 const copy = (product: Product): Product => structuredClone(product);

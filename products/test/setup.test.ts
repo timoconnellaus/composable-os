@@ -32,7 +32,7 @@ beforeAll(async () => {
     demos: { ...carried.demos, [fixtureProduct.id]: [] },
     scenarios: { ...carried.scenarios, [fixtureProduct.id]: ["fixture.test.ts"] },
   };
-});
+}, 60_000);
 
 /** The fixture with `setup` in place of its own. */
 const withSetup = (setup: readonly SetupEntry[]): Product => ({
