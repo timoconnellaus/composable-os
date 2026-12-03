@@ -30,6 +30,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -290,6 +291,37 @@ function openGate(item, kind, kimSession) {
   }
   console.log(`${kind} gate for ${item.id}: ${url}`);
   return { kind, session, url };
+}
+
+// A finished item (merged or dropped) gives back its Orca workspace and branch, and its hidden
+// scenarios (once merged, they are regression tests in the repo) and scenario runs. Its brief and
+// its walkthroughs stay for the retro, and so do the sessions' transcripts (Claude keeps them).
+function cleanUp(item) {
+  try {
+    sh("orca", [
+      "worktree",
+      "rm",
+      "--worktree",
+      `path:${item.worktree}`,
+      "--force",
+      "--delete-branch",
+      "--json",
+    ]);
+  } catch (err) {
+    if (existsSync(item.worktree)) {
+      console.error(`(couldn't remove ${item.id}'s workspace: ${err.message.split("\n")[0]})`);
+      return item;
+    }
+  }
+  rmSync(paths.scenarios(item.id), { recursive: true, force: true });
+  rmSync(join(shared(), "gates", item.id), { recursive: true, force: true });
+  rmSync(join(shared(), "gates", `${item.id}.html`), { force: true });
+  const runs = join(home(), "runs");
+  if (existsSync(runs))
+    for (const f of readdirSync(runs).filter((f) => f.startsWith(`${item.id}-`)))
+      rmSync(join(runs, f), { recursive: true, force: true });
+  console.log(`cleaned up ${item.id}: its workspace, branch and scenarios`);
+  return { ...item, worktree: null, cleanedAt: new Date().toISOString() };
 }
 
 // Orca knows the repository by its main checkout, not by any worktree of it.
@@ -1157,6 +1189,13 @@ try {
   const before = JSON.stringify(load().items);
   commands[cmd](flags(rest));
   const after = load();
+  const finished = Object.values(after.items).filter(
+    (i) => ["done", "dropped"].includes(i.station) && i.worktree && !i.worktree.startsWith("<"),
+  );
+  if (finished.length && !caller) {
+    for (const i of finished) after.items[i.id] = cleanUp(i);
+    save(after);
+  }
   if (cmd !== "floor" && JSON.stringify(after.items) !== before) refreshFloor(after);
 } catch (err) {
   console.error(

@@ -18,6 +18,8 @@ in `.kim/plans/2026-12-03-software-factory-for-composable-os.md`.
 4. **Keep the heartbeat running:** `factory watch --merge` reconciles every two minutes and merges what is ready. It reads CI and
    merges, collects your answers from kim, and launches the next session.
 
+When an item merges or is dropped, the factory removes its Orca workspace and branch, and its hidden scenarios (merged, they are regression tests in the repo). Its brief, walkthroughs and session transcripts stay for the retro.
+
 Everything else happens on its own: each station's session starts when the item reaches it, in
 the item's Orca workspace. `factory merge <id>` merges once the verdict and green CI are for the
 same commit.
