@@ -507,7 +507,21 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   setting no listed pack declares, a reference to a later key, a repeated key, and a call that
   sends or touches identity, approval policy, billing, extension authoring or starters
   (`setupRefusal`), against a catalog that carries each pack's fields, seeds, settings and tools
-  and core's operations. Running setup at install is step 2, not built. A release's client kit carries `products.json` (each product's packs
+  and core's operations. **At install** (stage 91 step 2, ADR 1161;
+  `packages/core/src/extensions/product-setup.ts`) cos-runner's `installShipped` decides once,
+  before the packs install, whether the client is new on its product (`beginProductSetup`: no
+  extension and no install record means new), then after them runs each entry as one operation
+  call through `invokeByName` as the system user, origin `{ surface: "system", automationId:
+  "product-setup", setupKey }` (`runProductSetup`), recording per key in the client's
+  `core_product_setup` (migration 1870; a `$start` row per product holds new or running) what it
+  made, the entry's hash as applied and as shipped, and the hash of the values it wrote, read
+  back. A later run updates an untouched record or settings entry, leaves an edited or deleted
+  one, keeps a dropped one, never re-runs a `call`, and gives a running business only `upgrade`
+  entries. The install record's list hash includes `productSetupHash`, so a release that changes
+  setup, or a client moved to another product, runs it once; a failed entry writes no record and
+  is retried. `dryRunProductSetup` runs the setup over the builder's simulation (`simulatedCall`,
+  ADR 0022) with nothing written; an entry naming a pack record an earlier entry would make is
+  `deferred` to the real run, as the simulation's overlay holds core's records only. A release's client kit carries `products.json` (each product's packs
   and retired packs), and `cos fleet upgrade` refuses, before it pauses anyone, a release that
   lacks a client's product or one of its additions. The package's tests run it. A client runs a product by the client setting `COS_PRODUCT` (stage 81
   step 3; `currentProduct` in core reads it per request).

@@ -87,3 +87,7 @@ nowhere to put "Matters".
     billing, extension authoring, starters, sending and the outside world, by namespace.
   - The catalog carries core's operations, passed to `catalogOf` by the caller (core depends on
     the products package, so the products tests import its registry by path).
+- **2026-12-03, stage 91 step 2 (setup at install, the ledger and the upgrade rule).** Built;
+  what the spec left open (how a business is known to be new, what "untouched" is measured
+  against, the audit origin, the dry run's deferred entries) is ADR
+  [1161](1161-product-setup-as-built.md).

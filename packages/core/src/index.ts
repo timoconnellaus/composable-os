@@ -184,6 +184,7 @@ export * from "./errors.ts";
 export * from "./extensions/host.ts";
 export * from "./extensions/install.ts";
 export * from "./extensions/naming.ts";
+export * from "./extensions/product-setup.ts";
 export * from "./extensions/proposal.ts";
 export * from "./extensions/reconciler.ts";
 export * from "./extensions/schema.ts";

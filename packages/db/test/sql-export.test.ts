@@ -402,7 +402,9 @@ describe("what holds for one host only (issue #558, review of #559 M1)", () => {
     // An older export carried it: the import takes the rest and deletes the record.
     const older = structuredClone(parts);
     const last = older.at(-1) as ExportPart;
-    const kept = older.flatMap((p) => p.statements).find((s) => s.includes("'kept'"));
+    const kept = older
+      .flatMap((p) => p.statements)
+      .find((s) => s.startsWith("INSERT") && s.includes("core_meta") && s.includes("'kept'"));
     expect(kept).toBeDefined();
     last.statements.push(
       (kept as string).replace(/VALUES \(\d+, 'kept'/, "VALUES (999, 'shipped_install'"),
