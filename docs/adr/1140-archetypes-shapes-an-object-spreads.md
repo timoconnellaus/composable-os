@@ -51,6 +51,17 @@ a label it gave) is refused by name, as `fields.<name>.<property>`. A held objec
 its own beyond the archetype's `active`, added with `states.add`, so a membership's status lists
 Active before On trial (the one change its expanded manifest shows besides the mark).
 
+**Amended 2026-12-03 (stage 89 step 4, the coordinator's ruling at the build).** What the
+archetype left out, which an object naming the field again may give, is its words, readOnly, and
+a guard the archetype did not set: `required`, `personApproves`; and `renamedFrom` and `default`
+for an object that held data under its own names (a class's zone is required, a visit's is not; a
+visit's start is a person's to change). The refusal names the property re-set. An archetype's
+move, named again by the same `from` and `to`, may likewise be given only what it left out (the
+`tools` a crew place's cancel is narrowed to); its `by`, `final` and anything else it set are
+refused. The scheduled archetype's only state is `cancelled`, the one a class, an appointment and
+a visit share; each adds its first state, the rest and the moves, so their state lists put
+Cancelled first, and the visit's Cancelled loses its grey (the archetype's has no colour).
+
 ## Consequences
 
 - A new domain object of a known shape starts from one line, and gets the same role, behaviours and

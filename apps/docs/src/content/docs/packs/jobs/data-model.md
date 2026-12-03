@@ -286,7 +286,7 @@ One booked time at a job's site, with its crew. Moving it moves everyone on it; 
 | Listed in | the menu, in its suggested place |
 | Suggested place | `jobs`, position 32 |
 | Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
-| Indexes | `job, starts`; `state, starts`; `starts` |
+| Indexes | `starts`; `state, starts`; `job, starts` |
 
 ### Fields
 
@@ -300,7 +300,7 @@ One booked time at a job's site, with its crew. Moving it moves everyone on it; 
 | `zone` | `timezone` | Time zone |   |   |   |
 | `arrivalWindow` | `text` | Arrival window |   |   | What the customer is told (between 8 and 10). |
 | `crewNotes` | `longText` | Notes for the crew |   |   |   |
-| `state` | `select` | State |   | one of `booked`, `on_the_way`, `on_site`, `done`, `missed`, `cancelled`; default `"booked"` |   |
+| `state` | `select` | State |   | one of `cancelled`, `booked`, `on_the_way`, `on_site`, `done`, `missed`; default `"booked"` |   |
 | `requestKey` | `text` | Request key |   | read-only | Set by bookVisit: the same booking sent again finds this visit. |
 
 ### Relations
@@ -420,7 +420,7 @@ One person's place on a visit: a shift at the visit's time, on the roster and in
 | Plural | Crew places |
 | Title field | `title` |
 | Listed in | no menu: reached by links and search |
-| Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states), [`staffed`](/reference/behaviours/#staffed), [`checklists`](/reference/behaviours/#checklists) |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`staffed`](/reference/behaviours/#staffed), [`checklists`](/reference/behaviours/#checklists), [`states`](/reference/behaviours/#states) |
 | Indexes | `visit`; `staff, starts`; `state, starts` |
 
 ### Fields
@@ -460,32 +460,6 @@ One person's place on a visit: a shift at the visit's time, on the roster and in
       ]
     }
   ],
-  "states": {
-    "field": "state",
-    "initial": "booked",
-    "moves": [
-      {
-        "from": "booked",
-        "to": "cancelled",
-        "by": [
-          "host"
-        ],
-        "tools": [
-          "removeCrew"
-        ],
-        "final": true
-      }
-    ],
-    "follows": {
-      "relation": "visit",
-      "when": {
-        "cancelled": "cancelled"
-      },
-      "from": [
-        "booked"
-      ]
-    }
-  },
   "staffed": {
     "who": {
       "field": "staff"
@@ -497,8 +471,8 @@ One person's place on a visit: a shift at the visit's time, on the roster and in
     "live": [
       "booked"
     ],
-    "private": true,
-    "timesFrom": "visit"
+    "timesFrom": "visit",
+    "private": true
   },
   "checklists": {
     "template": "visitType.checklist",
@@ -507,6 +481,32 @@ One person's place on a visit: a shift at the visit's time, on the roster and in
     "closes": "ends",
     "live": [
       "booked"
+    ]
+  },
+  "states": {
+    "field": "state",
+    "initial": "booked",
+    "follows": {
+      "relation": "visit",
+      "when": {
+        "cancelled": "cancelled"
+      },
+      "from": [
+        "booked"
+      ]
+    },
+    "moves": [
+      {
+        "from": "booked",
+        "to": "cancelled",
+        "by": [
+          "host"
+        ],
+        "final": true,
+        "tools": [
+          "removeCrew"
+        ]
+      }
     ]
   }
 }

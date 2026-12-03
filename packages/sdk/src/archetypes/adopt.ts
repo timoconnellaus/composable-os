@@ -30,6 +30,8 @@ import type {
   SettingSpec,
   ViewSpec,
 } from "../contract.ts";
+import type { OccupiesSpec } from "../occupies.ts";
+import type { StaffedSpec } from "../staffed.ts";
 import type { StateMove, StatesSpec } from "../states.ts";
 
 /** A field as an archetype gives it: its label may be left to the adopting object. */
@@ -40,13 +42,26 @@ export type ArchetypeField = FieldSpec extends infer F
   : never;
 
 /** What an archetype gives an object: fields and behaviours (as their declarations). */
-export type ArchetypeObject = Partial<Omit<ObjectSpec, "archetype" | "fields">> & {
+export type ArchetypeObject = Partial<
+  Omit<ObjectSpec, "archetype" | "fields" | "states" | "staffed" | "occupies">
+> & {
   fields?: Readonly<Record<string, ArchetypeField>>;
+  /**
+   * The state machine. Its first state may be left to the object, as each kind of scheduled
+   * record starts in its own (a class scheduled, an appointment booked).
+   */
+  states?: Omit<StatesSpec, "initial"> & { initial?: string };
+  /** A shift (ADR 0621); the states it is live in may be left to the object, as its states are. */
+  staffed?: Omit<StaffedSpec, "live"> & { live?: readonly string[] };
+  /** A thing taken while the record is on (ADR 0765); its live states may be left to the object. */
+  occupies?: Omit<OccupiesSpec, "live"> & { live?: readonly string[] };
 };
 
 /**
- * What an object gives one of the archetype's fields that the archetype left out: its words, and
- * whether only the host writes it. Anything the archetype set is refused by name.
+ * What an object gives one of the archetype's fields that the archetype left out: its words,
+ * whether only the host writes it, and a guard (amended 2026-12-03, stage 89 step 4: a class's
+ * zone is required, a visit's start a person's to change). Anything the archetype set is refused
+ * by name.
  */
 export interface FieldAddition {
   /** Never given: the archetype set it (and it tells a new field from an addition). */
@@ -54,6 +69,12 @@ export interface FieldAddition {
   label?: string;
   description?: string;
   readOnly?: boolean;
+  required?: boolean;
+  personApproves?: boolean;
+  /** The name the field had before (an object that held data under it). */
+  renamedFrom?: string;
+  /** The value a new record takes when none is given, where the archetype gives none. */
+  default?: string | number | boolean;
 }
 
 /**
@@ -111,10 +132,15 @@ export type AdoptOwn = {
   fields?: Readonly<Record<string, FieldSpec | FieldAddition>>;
   /**
    * More of the archetype's state machine: `add`, states appended to the state field's options;
-   * `moves`, moves between them; any setting the archetype left out. With an archetype that has
-   * no states, the object's own state machine.
+   * `moves`, moves between them, or one of the archetype's moves named again (the same from and
+   * to) to give it what the archetype left out (the tools a crew place is cancelled by); any
+   * setting the archetype left out. With an archetype that has no states, the object's own state
+   * machine.
    */
-  states?: Partial<StatesSpec> & { add?: readonly SelectOption[] };
+  states?: Partial<Omit<StatesSpec, "moves">> & {
+    add?: readonly SelectOption[];
+    moves?: readonly (Pick<StateMove, "from" | "to"> & Partial<StateMove>)[];
+  };
   /**
    * The order of every field, the archetype's and the object's own, each named once: the order
    * forms and tables show them in. Left out, the archetype's fields come first. An object that
@@ -141,7 +167,10 @@ export class ArchetypeAdoptError extends Error {
   ) {
     super(
       `An object adopting the ${archetype} archetype only adds to it (ADR 1140): it names again ${refused
-        .map((r) => `the ${r.kind === "setting" ? "behaviour setting" : r.kind} ${r.name}`)
+        .map(
+          (r) =>
+            `the ${r.kind === "setting" ? "behaviour setting" : r.kind} ${r.name}${resetProperty(r)}`,
+        )
         .join(
           ", ",
         )}. Add a new part under another name, change words through the glossary, or write the object by hand.`,
@@ -150,11 +179,22 @@ export class ArchetypeAdoptError extends Error {
   }
 }
 
+/** For a field's property the archetype set (`fields.holder.to`): which property was re-set. */
+function resetProperty(r: ArchetypeRefusal): string {
+  const property = r.name.match(/(?:^|\.)fields\.[^.]+\.(.+)$/)?.[1];
+  return r.kind === "field" && property
+    ? ` (re-setting its ${property}, which the archetype set)`
+    : "";
+}
+
 const isPlain = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const optionValue = (option: SelectOption) => (typeof option === "string" ? option : option.value);
-const froms = (move: StateMove) => (typeof move.from === "string" ? [move.from] : [...move.from]);
+const sameFroms = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((from) => b.includes(from));
+const froms = (move: Pick<StateMove, "from">) =>
+  typeof move.from === "string" ? [move.from] : [...move.from];
 
 /**
  * Merges `add` onto `base` by adding only: plain objects key by key, lists by appending (an item
@@ -181,12 +221,12 @@ function mergeAdding(base: unknown, add: unknown, path: string, refused: Archety
 }
 
 function mergeStates(
-  base: StatesSpec | undefined,
+  base: ArchetypeObject["states"],
   own: AdoptOwn["states"],
   fields: FieldSpecs,
   refused: ArchetypeRefusal[],
 ): StatesSpec | undefined {
-  if (!own) return base;
+  if (!own) return base as StatesSpec | undefined;
   const { add = [], moves = [], ...settings } = own;
   if (!base) {
     if (add.length) refused.push({ kind: "setting", name: "states.add" });
@@ -203,20 +243,32 @@ function mergeStates(
     }
     fields[base.field] = { ...field, options: [...field.options, ...add] };
   }
+  const { moves: baseMoves, ...baseSettings } = base;
+  const mergedMoves = [...baseMoves];
   for (const move of moves) {
-    const repeated = base.moves.some(
+    const name = `states.moves.${froms(move).join("|")}->${move.to}`;
+    // The archetype's own move named again: only what it left out is added (as for a field).
+    const same = mergedMoves.findIndex((b) => b.to === move.to && sameFroms(froms(b), froms(move)));
+    if (same >= 0) {
+      const { from: _from, to: _to, ...add } = move;
+      const given = mergedMoves[same] as StateMove;
+      for (const key of Object.keys(add).filter((k) => Object.hasOwn(given, k))) {
+        refused.push({ kind: "move", name: `${name}.${key}` });
+      }
+      mergedMoves[same] = { ...given, ...add } as StateMove;
+      continue;
+    }
+    const repeated = baseMoves.some(
       (b) => b.to === move.to && froms(b).some((from) => froms(move).includes(from)),
     );
-    if (repeated) {
-      refused.push({ kind: "move", name: `states.moves.${froms(move).join("|")}->${move.to}` });
-    }
+    if (repeated) refused.push({ kind: "move", name });
+    else mergedMoves.push(move as StateMove);
   }
-  const { moves: baseMoves, ...baseSettings } = base;
   const merged = mergeAdding(baseSettings, settings, "states", refused) as Omit<
     StatesSpec,
     "moves"
   >;
-  return { ...merged, moves: [...baseMoves, ...moves] };
+  return { ...merged, moves: mergedMoves };
 }
 
 /**
@@ -378,6 +430,11 @@ const NAME_RE = /^[a-z][a-zA-Z0-9]{0,39}$/;
 export function defineArchetype<Part extends string, Options extends object = object>(definition: {
   name: string;
   parts: readonly Part[];
+  /**
+   * Parts the archetype gives only when an option asks for them (a scheduled record's room): one
+   * it leaves out is not in the mark, and mapping it is an error.
+   */
+  optional?: readonly Part[];
   build: (options: Options, field: (part: Part) => string) => ArchetypeObject;
   /** What goes with the object in the pack's manifest, naming its fields through `field`. */
   alongside?: (options: Options, field: (part: Part) => string) => ArchetypeAlongside;
@@ -405,9 +462,16 @@ export function defineArchetype<Part extends string, Options extends object = ob
     }
     const object = definition.build(options, (p) => fields[p]);
     for (const [p, name] of Object.entries<string>(fields)) {
-      if (!Object.hasOwn(object.fields ?? {}, name)) {
-        throw new Error(`The ${definition.name} archetype declares no field for its part "${p}"`);
+      if (Object.hasOwn(object.fields ?? {}, name)) continue;
+      if ((definition.optional as readonly string[] | undefined)?.includes(p) && !map[p as Part]) {
+        delete fields[p as Part];
+        continue;
       }
+      throw new Error(
+        (definition.optional as readonly string[] | undefined)?.includes(p)
+          ? `The ${definition.name} archetype gives no "${p}" with these options: it cannot be mapped`
+          : `The ${definition.name} archetype declares no field for its part "${p}"`,
+      );
     }
     const alongside = definition.alongside?.(options, (p) => fields[p]);
     return { name: definition.name, fields, object, ...(alongside ? { alongside } : {}) };

@@ -61,7 +61,7 @@
 // a class changed or cancelled by the gym, the reminder before a class (a date-relative trigger
 // in minutes, ADR 0570) with an add-to-calendar file (ADR 0571), a drop-in's refund made; and
 // tell staff of a class whose list was not taken. They write nothing.
-import { defineExtension } from "@composable-os/sdk";
+import { adopt, archetypes, defineExtension } from "@composable-os/sdk";
 import { bookingsAutomations } from "./automations.ts";
 import { bookingsDashboards } from "./dashboards.ts";
 import { bookingsRoutineMail } from "./routine-mail.ts";
@@ -148,11 +148,11 @@ const lateFrom = {
 const listOpens = { at: "class.startsAt", minutesBefore: 60 };
 
 /** An appointment's states (stage 49, "Appointment states"). */
+/** An appointment's states besides the scheduled archetype's own, cancelled. */
 const APPOINTMENT_STATES = [
   { value: "booked", label: "Booked" },
   { value: "pending", label: "Held while paying" },
   { value: "unpaid", label: "Not paid yet" },
-  { value: "cancelled", label: "Cancelled" },
   { value: "late_cancelled", label: "Cancelled late" },
   { value: "excused", label: "Cancelled, session given back" },
   { value: "attended", label: "Attended" },
@@ -167,6 +167,31 @@ const APPOINTMENT_STATES = [
  * yet, booked, and after it (a coach who waited for a no-show was there, and pay counts it).
  */
 const APPOINTMENT_LIVE = ["pending", "unpaid", "booked", "attended", "no_show"];
+
+/**
+ * A class and an appointment are each a booked time a coach works (the scheduled archetype, ADR
+ * 1140): one coach on the record, in a room. They keep the field names they had (`startsAt`).
+ */
+const scheduledFields = {
+  starts: "startsAt",
+  ends: "endsAt",
+  zone: "timezone",
+  staff: "staffMember",
+} as const;
+const classScheduled = archetypes.scheduled({
+  object: "bookings.class",
+  type: "bookings.classtype",
+  staff: { one: "bookings.staffmember" },
+  room: "bookings.room",
+  fields: { ...scheduledFields, type: "classType" },
+});
+const appointmentScheduled = archetypes.scheduled({
+  object: "bookings.appointment",
+  type: "bookings.service",
+  staff: { one: "bookings.staffmember" },
+  room: "bookings.room",
+  fields: { ...scheduledFields, type: "service" },
+});
 
 /** When a customer may book an appointment, and when a cancel is late, from the service or org. */
 const appointmentOpens = {
@@ -537,13 +562,10 @@ export default defineExtension({
       },
       indexes: [["state"], ["classType"]],
     },
-    class: {
+    class: adopt(classScheduled, {
       label: "Class",
       plural: "Classes",
       icon: "calendar-clock",
-      titleField: "title",
-      // What its records are about in time: its list's calendar (ADR 1051).
-      calendar: { date: "startsAt", end: "endsAt" },
       // Made by hand in the admin (ADR 1050): the New button's words and what it asks.
       byHand: {
         label: "Add a one-off class",
@@ -556,7 +578,6 @@ export default defineExtension({
         "page is its list.",
       place: { key: "bookings", order: 30 },
       fields: {
-        title: { type: "text", label: "Title" },
         series: {
           type: "relation",
           label: "Series",
@@ -564,39 +585,14 @@ export default defineExtension({
           readOnly: true,
           description: "The series that made it. Empty for a one-off class.",
         },
-        classType: {
-          type: "relation",
-          label: "Class type",
-          to: "bookings.classtype",
-          required: true,
-        },
-        startsAt: { type: "datetime", label: "Starts", required: true },
-        // Required (step 7): no-shows are written after it, and a class is cancelled only before.
-        endsAt: { type: "datetime", label: "Ends", required: true },
+        classType: { label: "Class type" },
         // Left empty, the organisation's zone (ADR 0460): a class always has one.
-        timezone: { type: "timezone", label: "Time zone", required: true },
-        room: { type: "relation", label: "Room", to: "bookings.room" },
+        timezone: { required: true },
         // A person's to change (ADR 0626), as the series' coach: an AI's swap waits for a person.
-        staffMember: {
-          type: "relation",
-          label: "Coach",
-          to: "bookings.staffmember",
-          renamedFrom: "coach",
-          personApproves: true,
-        },
+        staffMember: { label: "Coach", renamedFrom: "coach", personApproves: true },
         // Required: a class is never unlimited by leaving its places empty.
         places: { type: "number", label: "Places", required: true, min: 0, step: 1 },
         notes: { type: "longText", label: "Notes for members" },
-        state: {
-          type: "select",
-          label: "State",
-          track: "timeline",
-          options: [
-            { value: "scheduled", label: "Scheduled" },
-            { value: "cancelled", label: "Cancelled" },
-            { value: "done", label: "Done" },
-          ],
-        },
         changed: {
           type: "boolean",
           label: "Changed from its series",
@@ -620,8 +616,11 @@ export default defineExtension({
         },
       },
       states: {
-        field: "state",
         initial: "scheduled",
+        add: [
+          { value: "scheduled", label: "Scheduled" },
+          { value: "done", label: "Done" },
+        ],
         moves: [
           // The host cancels a class (a closure, a series ended, each confirmed by a person, ADR
           // 0500), and so does cancelClass: a person's act, or an AI's request a person approves
@@ -648,11 +647,7 @@ export default defineExtension({
       // coach). A coach profile with no account (a visiting coach) covers the class for members
       // and claims nobody's time. A class done still counts (pay reads it); a cancelled one not.
       staffed: {
-        who: { field: "staffMember", account: "user" },
-        starts: "startsAt",
-        ends: "endsAt",
-        zone: "timezone",
-        kind: "classType",
+        who: { account: "user" },
         live: ["scheduled", "done"],
         place: "room.name",
         pattern: { link: "series", who: "staffMember" },
@@ -666,14 +661,7 @@ export default defineExtension({
       // 49, ADR 0765): the host refuses a second class (or, later, an appointment) in it at an
       // overlapping time, for every writer. A shared room is never claimed. The room calendar
       // shows it by its title (stage 57, ADR 0844).
-      occupies: {
-        thing: "room",
-        starts: "startsAt",
-        ends: "endsAt",
-        live: ["scheduled", "done"],
-        only: "exclusive",
-        title: "title",
-      },
+      occupies: { live: ["scheduled", "done"], title: "title" },
       public: {
         read: CLASS_READ,
         when: { field: "state", in: ["scheduled"] },
@@ -684,14 +672,25 @@ export default defineExtension({
         field: "class",
         read: CLASS_READ,
       },
-      indexes: [
-        ["startsAt"],
-        ["state", "startsAt"],
-        ["series"],
-        ["classType", "startsAt"],
-        ["endsAt"],
+      indexes: [["series"], ["classType", "startsAt"], ["endsAt"]],
+      // The order its fields had before it took the archetype (ADR 1140): forms are unchanged.
+      order: [
+        "title",
+        "series",
+        "classType",
+        "startsAt",
+        "endsAt",
+        "timezone",
+        "room",
+        "staffMember",
+        "places",
+        "notes",
+        "state",
+        "changed",
+        "cancelledReason",
+        "closed",
       ],
-    },
+    }),
     closure: {
       label: "Closure",
       plural: "Closures",
@@ -1191,13 +1190,10 @@ export default defineExtension({
       },
       indexes: [["active"]],
     },
-    appointment: {
+    appointment: adopt(appointmentScheduled, {
       label: "Appointment",
       plural: "Appointments",
       icon: "calendar-heart",
-      titleField: "title",
-      // What its records are about in time: its list's calendar (ADR 1051).
-      calendar: { date: "startsAt", end: "endsAt" },
       titleDefault: { from: ["service", "person"] },
       // Booked by hand from its list (ADR 1052): the form calls bookAppointment, so the coach and
       // room must be free and it spends what the client holds, as the desk's booking does.
@@ -1224,30 +1220,19 @@ export default defineExtension({
         "the room it takes.",
       place: { key: "bookings", order: 33 },
       fields: {
-        title: { type: "text", label: "Title" },
-        service: { type: "relation", label: "Service", to: "bookings.service", required: true },
+        service: { label: "Service" },
         // Required when it is made (states.create.requires); not `required`, so erasing the client
         // keeps the appointment for pay and the business's books with the client cleared.
         person: { type: "relation", label: "Client", to: "person" },
         // Who gives it: a coach profile holding a staff account (account required, ADR 0760).
         // Empty only once a coach has left (uncovered): a manager gives it to another coach
         // (reassignAppointment, which an AI may only ask a person to do).
-        staffMember: {
-          type: "relation",
-          label: "Coach",
-          to: "bookings.staffmember",
-          renamedFrom: "coach",
-        },
+        staffMember: { label: "Coach", renamedFrom: "coach" },
         room: {
-          type: "relation",
-          label: "Room",
-          to: "bookings.room",
           description: "Left empty, the host gives it the first of the service's rooms free then.",
         },
         // Its times and service change only by a move (a new appointment, ADR 0764).
-        startsAt: { type: "datetime", label: "Starts", required: true },
-        endsAt: { type: "datetime", label: "Ends", required: true },
-        timezone: { type: "timezone", label: "Time zone", required: true },
+        timezone: { required: true },
         lateAnchor: {
           type: "datetime",
           label: "Late cancel counted from",
@@ -1255,12 +1240,6 @@ export default defineExtension({
           description:
             "Set by the host: its start, or, when it was moved, the start of the appointment it " +
             "replaced. The late-cancel point is counted back from it.",
-        },
-        state: {
-          type: "select",
-          label: "State",
-          track: "timeline",
-          options: APPOINTMENT_STATES,
         },
         // The holder's id, shown by the pass's or membership's name (U14).
         holder: {
@@ -1341,8 +1320,8 @@ export default defineExtension({
         },
       },
       states: {
-        field: "state",
         initial: "booked",
+        add: APPOINTMENT_STATES,
         create: {
           // Held while paying (stage 49 step 8) and not paid yet (a standing series' date, step 9)
           // are the host's alone.
@@ -1458,11 +1437,7 @@ export default defineExtension({
       // free times (ADRs 0762, 0763): the coach's open hours, the service's length, step and
       // rooms, the client's own appointments, the closures; staff are warned outside them.
       staffed: {
-        who: { field: "staffMember", account: "user" },
-        starts: "startsAt",
-        ends: "endsAt",
-        zone: "timezone",
-        kind: "service",
+        who: { account: "user" },
         live: APPOINTMENT_LIVE,
         place: "room.name",
         claimBefore: { field: "service.bufferBefore" },
@@ -1481,13 +1456,9 @@ export default defineExtension({
       // Its room while it is on, when the room takes one booking at a time (ADR 0765), the
       // service's buffer kept free in it too. The room calendar shows the service, not the client.
       occupies: {
-        thing: "room",
-        starts: "startsAt",
-        ends: "endsAt",
         live: APPOINTMENT_LIVE,
         before: { field: "service.bufferBefore" },
         after: { field: "service.bufferAfter" },
-        only: "exclusive",
       },
       // A spender of the Memberships pack's holders, as a class booking is: booked spends one
       // session of a pass or membership that covers the service; an in-time cancel, a move, an
@@ -1526,15 +1497,33 @@ export default defineExtension({
         inlineStep: true,
       },
       timelineLinks: ["person"],
-      indexes: [
-        ["startsAt"],
-        ["staffMember", "startsAt"],
-        ["person", "startsAt"],
-        ["state", "startsAt"],
-        ["service"],
-        ["endsAt"],
+      indexes: [["staffMember", "startsAt"], ["person", "startsAt"], ["service"], ["endsAt"]],
+      // The order its fields had before it took the archetype (ADR 1140): forms are unchanged.
+      order: [
+        "title",
+        "service",
+        "person",
+        "staffMember",
+        "room",
+        "startsAt",
+        "endsAt",
+        "timezone",
+        "lateAnchor",
+        "state",
+        "holder",
+        "serviceId",
+        "weekday",
+        "minute",
+        "paidOtherwise",
+        "bookedBy",
+        "movedFrom",
+        "note",
+        "markedAt",
+        "markedBy",
+        "markedByName",
+        "cancelledReason",
       ],
-    },
+    }),
   },
   views: {
     todaysClasses: {

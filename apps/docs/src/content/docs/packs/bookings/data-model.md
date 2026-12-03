@@ -293,7 +293,7 @@ One dated class: made by a series, or a one-off. Members book its places; its re
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 30 |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`capacity`](/reference/behaviours/#capacity), [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia) |
+| Behaviours | [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`byHand`](/reference/behaviours/#byhand), [`capacity`](/reference/behaviours/#capacity), [`public`](/reference/behaviours/#public), [`customerVia`](/reference/behaviours/#customervia), [`states`](/reference/behaviours/#states) |
 | Indexes | `startsAt`; `state, startsAt`; `series`; `classType, startsAt`; `endsAt` |
 
 ### Fields
@@ -310,7 +310,7 @@ One dated class: made by a series, or a one-off. Members book its places; its re
 | `staffMember` | `relation` | Coach |   | to `bookings.staffmember`; a person's to change |   |
 | `places` | `number` | Places | yes | min 0 |   |
 | `notes` | `longText` | Notes for members |   |   |   |
-| `state` | `select` | State |   | one of `scheduled`, `cancelled`, `done` |   |
+| `state` | `select` | State |   | one of `cancelled`, `scheduled`, `done` |   |
 | `changed` | `boolean` | Changed from its series |   | read-only | Moved, or its state changed, by hand: its series no longer changes it. A field changed by hand alone (another coach that day) stays this class's own, and later changes to its series still reach the rest. |
 | `cancelledReason` | `longText` | Why it was cancelled |   | read-only | The reason staff gave when they cancelled the class. |
 | `closed` | `formula` | Closed to members |   |   |   |
@@ -329,52 +329,6 @@ One dated class: made by a series, or a one-off. Members book its places; its re
 
 ```json
 {
-  "byHand": {
-    "label": "Add a one-off class",
-    "help": "A class outside the weekly timetable. Classes every week come from a weekly class.",
-    "fields": [
-      "classType",
-      "startsAt",
-      "endsAt",
-      "room",
-      "staffMember",
-      "places"
-    ]
-  },
-  "states": {
-    "field": "state",
-    "initial": "scheduled",
-    "moves": [
-      {
-        "from": "scheduled",
-        "to": "cancelled",
-        "by": [
-          "host"
-        ],
-        "tools": [
-          "cancelClass"
-        ],
-        "window": {
-          "until": "endsAt"
-        },
-        "bindsStaff": true,
-        "final": true
-      },
-      {
-        "from": "scheduled",
-        "to": "done",
-        "by": [
-          "staff",
-          "host"
-        ],
-        "final": true
-      }
-    ]
-  },
-  "capacity": {
-    "places": "places",
-    "show": "exact"
-  },
   "staffed": {
     "who": {
       "field": "staffMember",
@@ -409,12 +363,28 @@ One dated class: made by a series, or a one-off. Members book its places; its re
     "thing": "room",
     "starts": "startsAt",
     "ends": "endsAt",
+    "only": "exclusive",
     "live": [
       "scheduled",
       "done"
     ],
-    "only": "exclusive",
     "title": "title"
+  },
+  "byHand": {
+    "label": "Add a one-off class",
+    "help": "A class outside the weekly timetable. Classes every week come from a weekly class.",
+    "fields": [
+      "classType",
+      "startsAt",
+      "endsAt",
+      "room",
+      "staffMember",
+      "places"
+    ]
+  },
+  "capacity": {
+    "places": "places",
+    "show": "exact"
   },
   "public": {
     "read": [
@@ -448,6 +418,36 @@ One dated class: made by a series, or a one-off. Members book its places; its re
       "staffMember",
       "notes",
       "state"
+    ]
+  },
+  "states": {
+    "field": "state",
+    "initial": "scheduled",
+    "moves": [
+      {
+        "from": "scheduled",
+        "to": "cancelled",
+        "by": [
+          "host"
+        ],
+        "tools": [
+          "cancelClass"
+        ],
+        "window": {
+          "until": "endsAt"
+        },
+        "bindsStaff": true,
+        "final": true
+      },
+      {
+        "from": "scheduled",
+        "to": "done",
+        "by": [
+          "staff",
+          "host"
+        ],
+        "final": true
+      }
     ]
   }
 }
@@ -1012,8 +1012,8 @@ One booked one-to-one session: a client, a coach, a service, a start and an end,
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `bookings`, position 33 |
-| Behaviours | [`byHand`](/reference/behaviours/#byhand), [`states`](/reference/behaviours/#states), [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`allowance`](/reference/behaviours/#allowance), [`agreements`](/reference/behaviours/#agreements) |
-| Indexes | `startsAt`; `staffMember, startsAt`; `person, startsAt`; `state, startsAt`; `service`; `endsAt` |
+| Behaviours | [`staffed`](/reference/behaviours/#staffed), [`occupies`](/reference/behaviours/#occupies), [`byHand`](/reference/behaviours/#byhand), [`allowance`](/reference/behaviours/#allowance), [`agreements`](/reference/behaviours/#agreements), [`states`](/reference/behaviours/#states) |
+| Indexes | `startsAt`; `state, startsAt`; `staffMember, startsAt`; `person, startsAt`; `service`; `endsAt` |
 
 ### Fields
 
@@ -1028,7 +1028,7 @@ One booked one-to-one session: a client, a coach, a service, a start and an end,
 | `endsAt` | `datetime` | Ends | yes |   |   |
 | `timezone` | `timezone` | Time zone | yes |   |   |
 | `lateAnchor` | `datetime` | Late cancel counted from |   | read-only | Set by the host: its start, or, when it was moved, the start of the appointment it replaced. The late-cancel point is counted back from it. |
-| `state` | `select` | State |   | one of `booked`, `pending`, `unpaid`, `cancelled`, `late_cancelled`, `excused`, `attended`, `no_show`, `cancelled_by_us`, `moved`, `expired` |   |
+| `state` | `select` | State |   | one of `cancelled`, `booked`, `pending`, `unpaid`, `late_cancelled`, `excused`, `attended`, `no_show`, `cancelled_by_us`, `moved`, `expired` |   |
 | `holder` | `text` | Paid from |   |   | The pass or membership the appointment spent a session of (its id). Left empty, the host chooses the one whose session would lapse first. |
 | `serviceId` | `text` | Service (for passes) |   | read-only | The service, copied by the host: what a pass's services are compared with. |
 | `weekday` | `number` | Weekday |   | read-only | The local weekday (1 Monday to 7 Sunday), set by the host. |
@@ -1057,6 +1057,69 @@ One booked one-to-one session: a client, a coach, a service, a start and an end,
 
 ```json
 {
+  "staffed": {
+    "who": {
+      "field": "staffMember",
+      "account": "user"
+    },
+    "starts": "startsAt",
+    "ends": "endsAt",
+    "zone": "timezone",
+    "kind": "service",
+    "live": [
+      "pending",
+      "unpaid",
+      "booked",
+      "attended",
+      "no_show"
+    ],
+    "place": "room.name",
+    "claimBefore": {
+      "field": "service.bufferBefore"
+    },
+    "claimAfter": {
+      "field": "service.bufferAfter"
+    },
+    "account": "required",
+    "private": true,
+    "open": {
+      "length": {
+        "field": "service.length"
+      },
+      "step": {
+        "field": "service.step"
+      },
+      "rooms": {
+        "field": "service.rooms"
+      },
+      "client": "person",
+      "closedBy": {
+        "object": "closure",
+        "from": "fromDate",
+        "until": "untilDate"
+      },
+      "customer": true
+    }
+  },
+  "occupies": {
+    "thing": "room",
+    "starts": "startsAt",
+    "ends": "endsAt",
+    "only": "exclusive",
+    "live": [
+      "pending",
+      "unpaid",
+      "booked",
+      "attended",
+      "no_show"
+    ],
+    "before": {
+      "field": "service.bufferBefore"
+    },
+    "after": {
+      "field": "service.bufferAfter"
+    }
+  },
   "byHand": {
     "label": "Book an appointment",
     "help": "One session with a coach for a client. It uses a session of a pass or membership they hold, unless they paid at the desk.",
@@ -1082,6 +1145,63 @@ One booked one-to-one session: a client, a coach, a service, a start and an end,
       },
       "made": "appointmentId"
     }
+  },
+  "allowance": {
+    "spends": {
+      "person": "person",
+      "holder": "holder",
+      "spendIn": [
+        "booked"
+      ],
+      "returnIn": [
+        "cancelled",
+        "excused",
+        "cancelled_by_us",
+        "moved"
+      ],
+      "at": "startsAt",
+      "copy": {
+        "serviceId": "service.id"
+      },
+      "local": {
+        "weekday": "weekday",
+        "minute": "minute",
+        "zone": "timezone"
+      },
+      "movedFrom": {
+        "field": "movedFrom",
+        "state": "moved",
+        "fixed": [
+          "startsAt",
+          "endsAt",
+          "service"
+        ],
+        "anchor": {
+          "field": "lateAnchor",
+          "from": "startsAt"
+        }
+      },
+      "paidBy": [
+        "memberships.membership",
+        "memberships.pass"
+      ],
+      "waived": "paidOtherwise",
+      "released": "cancelled_by_us"
+    }
+  },
+  "agreements": {
+    "point": "appointment",
+    "label": "Before an appointment",
+    "suggests": [
+      "waiver",
+      "health",
+      "guardian"
+    ],
+    "enter": [
+      "booked"
+    ],
+    "person": "person",
+    "inlineStep": true
   },
   "states": {
     "field": "state",
@@ -1124,6 +1244,17 @@ One booked one-to-one session: a client, a coach, a service, a start and an end,
         "late_cancelled"
       ]
     },
+    "after": [
+      {
+        "from": "booked",
+        "to": "attended",
+        "at": "endsAt",
+        "minutesAfter": 30,
+        "ifSet": [
+          "staffMember"
+        ]
+      }
+    ],
     "moves": [
       {
         "from": "pending",
@@ -1277,138 +1408,7 @@ One booked one-to-one session: a client, a coach, a service, a start and an end,
         ],
         "final": true
       }
-    ],
-    "after": [
-      {
-        "from": "booked",
-        "to": "attended",
-        "at": "endsAt",
-        "minutesAfter": 30,
-        "ifSet": [
-          "staffMember"
-        ]
-      }
     ]
-  },
-  "staffed": {
-    "who": {
-      "field": "staffMember",
-      "account": "user"
-    },
-    "starts": "startsAt",
-    "ends": "endsAt",
-    "zone": "timezone",
-    "kind": "service",
-    "live": [
-      "pending",
-      "unpaid",
-      "booked",
-      "attended",
-      "no_show"
-    ],
-    "place": "room.name",
-    "claimBefore": {
-      "field": "service.bufferBefore"
-    },
-    "claimAfter": {
-      "field": "service.bufferAfter"
-    },
-    "account": "required",
-    "private": true,
-    "open": {
-      "length": {
-        "field": "service.length"
-      },
-      "step": {
-        "field": "service.step"
-      },
-      "rooms": {
-        "field": "service.rooms"
-      },
-      "client": "person",
-      "closedBy": {
-        "object": "closure",
-        "from": "fromDate",
-        "until": "untilDate"
-      },
-      "customer": true
-    }
-  },
-  "occupies": {
-    "thing": "room",
-    "starts": "startsAt",
-    "ends": "endsAt",
-    "live": [
-      "pending",
-      "unpaid",
-      "booked",
-      "attended",
-      "no_show"
-    ],
-    "before": {
-      "field": "service.bufferBefore"
-    },
-    "after": {
-      "field": "service.bufferAfter"
-    },
-    "only": "exclusive"
-  },
-  "allowance": {
-    "spends": {
-      "person": "person",
-      "holder": "holder",
-      "spendIn": [
-        "booked"
-      ],
-      "returnIn": [
-        "cancelled",
-        "excused",
-        "cancelled_by_us",
-        "moved"
-      ],
-      "at": "startsAt",
-      "copy": {
-        "serviceId": "service.id"
-      },
-      "local": {
-        "weekday": "weekday",
-        "minute": "minute",
-        "zone": "timezone"
-      },
-      "movedFrom": {
-        "field": "movedFrom",
-        "state": "moved",
-        "fixed": [
-          "startsAt",
-          "endsAt",
-          "service"
-        ],
-        "anchor": {
-          "field": "lateAnchor",
-          "from": "startsAt"
-        }
-      },
-      "paidBy": [
-        "memberships.membership",
-        "memberships.pass"
-      ],
-      "waived": "paidOtherwise",
-      "released": "cancelled_by_us"
-    }
-  },
-  "agreements": {
-    "point": "appointment",
-    "label": "Before an appointment",
-    "suggests": [
-      "waiver",
-      "health",
-      "guardian"
-    ],
-    "enter": [
-      "booked"
-    ],
-    "person": "person",
-    "inlineStep": true
   }
 }
 ```

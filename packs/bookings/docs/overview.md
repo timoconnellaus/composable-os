@@ -35,7 +35,8 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
 - **Series** (`bookings.series`): a class type on chosen weekdays at a local time, with its coach,
   room and places. The host makes its classes ahead of time.
 - **Class** (`bookings.class`): one dated class, made by a series or by hand. It has places, a
-  coach and a room.
+  coach and a room. Its start, end, time zone, class type, coach, room and state are the scheduled
+  archetype's, the shape an appointment and Jobs' visit take too.
 - **Booking** (`bookings.booking`): one Person's place in one class. Its state says where it is:
   booked, waiting, held while paying, cancelled, cancelled late, attended, no-show, moved and the
   rest.
@@ -56,7 +57,7 @@ training, requires Bookings and assigns its class programs to Bookings' class ty
   attended, no-show, excused (a late cancel or no-show given back) or cancelled by the business.
   Staff book one from its list with "Book an appointment", which calls `bookAppointment`: the
   coach and room must be free, and it spends a session of what the client holds unless they paid
-  at the desk.
+  at the desk. Like a class, it takes the scheduled archetype.
 
 ## How the pieces fit
 

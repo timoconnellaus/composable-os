@@ -545,8 +545,7 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   and retired packs), and `cos fleet upgrade` refuses, before it pauses anyone, a release that
   lacks a client's product or one of its additions. The package's tests run it. A client runs a product by the client setting `COS_PRODUCT` (stage 81
   step 3; `currentProduct` in core reads it per request).
-- **Archetypes** (stage 89, ADR 1140; the mechanism, staged and held built, scheduled not
-  yet): shapes a pack's object adopts from `packages/sdk/src/archetypes/` (staged, held,
+- **Archetypes** (stage 89, ADR 1140; the mechanism, staged, held and scheduled built): shapes a pack's object adopts from `packages/sdk/src/archetypes/` (staged, held,
   scheduled), each a function returning part of a manifest (`defineArchetype`) that the object only
   adds to (`adopt`, which refuses by name a part named again), with what goes with the object
   (set-up objects, offered views and record tabs, settings) taken by `adoptAlongside`; no base
@@ -554,7 +553,10 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   stage fields wired to the `stages` behaviour) is taken by Deals and Jobs; held (a holder, what
   is held, from, until and a status whose own state is active) by Memberships' membership and pass
   and Courses' enrolment, whose holder, what is held and end the archetype leaves unlabelled for
-  the object's words. The person page's "What they hold" (core's `holdings` section, drawn only
+  the object's words; scheduled (a title, start, end, zone and calendar, a state whose own state
+  is cancelled, the kind, and one person `staffed` on it or a crew of places whose times follow
+  it, with `occupies` on a room) by Bookings' class and appointment and Jobs' visit and crew place.
+  The person page's "What they hold" (core's `holdings` section, drawn only
   while a held object is installed) lists every held object's records through the mark, not a tab
   per pack. The object carries a mark (`archetype: { name, fields }`, its field map) through its
   definition to `schema.objects`. Every shipped object's expanded manifest is snapshot-tested

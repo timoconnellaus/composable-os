@@ -175,7 +175,30 @@ describe("adopt", () => {
         states: { moves: [{ from: ["active"], to: "ended", by: ["host"] }] },
       }),
     );
-    expect(move.refused).toEqual([{ kind: "move", name: "states.moves.active->ended" }]);
+    expect(move.refused).toEqual([{ kind: "move", name: "states.moves.active->ended.by" }]);
+    expect(move.message).toContain("the move states.moves.active->ended.by");
+    const overlapping = refusalOf(() =>
+      adopt(kept({ of: "club.plan" }), {
+        ...own,
+        states: { moves: [{ from: ["active", "paused"], to: "ended", by: ["staff"] }] },
+      }),
+    );
+    expect(overlapping.refused).toEqual([
+      { kind: "move", name: "states.moves.active|paused->ended" },
+    ]);
+  });
+
+  it("lets an object give an archetype's move only what the archetype left out", () => {
+    const object = adopt(kept({ of: "club.plan" }), {
+      ...own,
+      states: { moves: [{ from: "active", to: "ended", tools: ["endIt"] }] },
+    });
+    expect(object.states?.moves.find((m) => m.to === "ended")).toMatchObject({
+      from: "active",
+      to: "ended",
+      by: ["staff"],
+      tools: ["endIt"],
+    });
   });
 
   it("refuses, by name, a behaviour setting the archetype set", () => {

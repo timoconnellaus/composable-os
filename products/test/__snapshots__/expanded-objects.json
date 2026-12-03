@@ -427,6 +427,16 @@
     "titleField": "title"
   },
   "bookings.class": {
+    "archetype": {
+      "fields": {
+        "starts": "startsAt",
+        "ends": "endsAt",
+        "zone": "timezone",
+        "type": "classType",
+        "staff": "staffMember"
+      },
+      "name": "scheduled"
+    },
     "byHand": {
       "fields": [
         "classType",
@@ -523,12 +533,12 @@
         "label": "State",
         "options": [
           {
-            "label": "Scheduled",
-            "value": "scheduled"
-          },
-          {
             "label": "Cancelled",
             "value": "cancelled"
+          },
+          {
+            "label": "Scheduled",
+            "value": "scheduled"
           },
           {
             "label": "Done",
@@ -1526,6 +1536,16 @@
         "waived": "paidOtherwise"
       }
     },
+    "archetype": {
+      "fields": {
+        "starts": "startsAt",
+        "ends": "endsAt",
+        "zone": "timezone",
+        "type": "service",
+        "staff": "staffMember"
+      },
+      "name": "scheduled"
+    },
     "byHand": {
       "fields": [
         "person",
@@ -1610,6 +1630,10 @@
         "label": "State",
         "options": [
           {
+            "label": "Cancelled",
+            "value": "cancelled"
+          },
+          {
             "label": "Booked",
             "value": "booked"
           },
@@ -1620,10 +1644,6 @@
           {
             "label": "Not paid yet",
             "value": "unpaid"
-          },
-          {
-            "label": "Cancelled",
-            "value": "cancelled"
           },
           {
             "label": "Cancelled late",
@@ -1742,15 +1762,15 @@
         "startsAt"
       ],
       [
+        "state",
+        "startsAt"
+      ],
+      [
         "staffMember",
         "startsAt"
       ],
       [
         "person",
-        "startsAt"
-      ],
-      [
-        "state",
         "startsAt"
       ],
       [
@@ -6446,6 +6466,12 @@
     "titleField": "name"
   },
   "jobs.visit": {
+    "archetype": {
+      "fields": {
+        "type": "visitType"
+      },
+      "name": "scheduled"
+    },
     "calendar": {
       "date": "starts",
       "end": "ends"
@@ -6500,6 +6526,10 @@
         "label": "State",
         "options": [
           {
+            "label": "Cancelled",
+            "value": "cancelled"
+          },
+          {
             "color": "blue",
             "label": "Booked",
             "value": "booked"
@@ -6523,11 +6553,6 @@
             "color": "red",
             "label": "Missed",
             "value": "missed"
-          },
-          {
-            "color": "gray",
-            "label": "Cancelled",
-            "value": "cancelled"
           }
         ],
         "track": "timeline",
@@ -6543,7 +6568,6 @@
     "icon": "calendar-clock",
     "indexes": [
       [
-        "job",
         "starts"
       ],
       [
@@ -6551,6 +6575,7 @@
         "starts"
       ],
       [
+        "job",
         "starts"
       ]
     ],

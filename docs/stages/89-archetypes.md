@@ -248,6 +248,15 @@ the next agreed brief can test them, not built:
 2. A fixture object made only from `archetypes.scheduled({ staff: { crew: … } })` refuses a crew
    member booked in two places at once (the `staffed` rule, a test), with no rule of its own.
 
+   *Amended 2026-12-03 (coordinator, at the build): the three objects share one state,
+   `cancelled`, so the archetype's state is that alone and each object adds its first state, the
+   rest and its moves (a class's scheduled and done, an appointment's booked and attended, a
+   visit's on the way and on site); their state lists put Cancelled first and the visit's
+   Cancelled loses its grey. The cancelled reason stays each object's own: a class's and an
+   appointment's are worded differently and a visit has none, and adding one to a visit would
+   change it. An object may give the archetype's fields the guards it left out (a class's
+   required zone, a visit's `personApproves`), and a crew place's cancel the tools that make it.*
+
 **Step 5, parties.**
 1. Migration 1830 adds `core_party` (record kind and id, person or organisation, role, note,
    who added it); erase and merge carry it (tests), and the Trash keeps it with its record.
@@ -320,7 +329,14 @@ parallel).
   Courses' person tabs, and Memberships' screen is renamed "Memberships and passes"; no
   migration, no ADR (ADR 1140 amended)
 
-- **Step 4** — not built — needs: step 1 — Scheduled, adopted by Bookings and Jobs
+- **Step 4** — built — PR (to come) — `archetypes.scheduled` (title, starts, ends, zone, the
+  calendar, a state whose own state is cancelled, the kind with `type`; one person `staffed` with
+  `staff.one`, or with `staff.crew` the crew place alongside, its times following the record and
+  cancelled with it; `occupies` with `room`; the offered `week` calendar view); optional parts in
+  `defineArchetype`; an object may add a guard to an archetype's field and the tools to one of its
+  moves; Bookings' class and appointment and Jobs' visit and crew place adopt it, their snapshot
+  diff the mark, the state option order, the visit's Cancelled colour and index order; no
+  migration, no ADR (ADR 1140 amended)
 
 - **Step 5** — not built — Parties, a core record;
   Deals' participants moved onto it; Jobs' roles

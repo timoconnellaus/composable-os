@@ -480,9 +480,12 @@ exactly what you could write by hand.
   moves (`states: { moves }`). Naming one of the archetype's fields, states, moves (the same `to`
   from a same `from`) or behaviour settings again throws `ArchetypeAdoptError`, naming each. One
   exception: an object may name an archetype's field again to give it only what the archetype
-  left out (`FieldAddition`: `label`, `description`, `readOnly`), as a held record's holder is
-  "Member" on a membership and "Student" on an enrolment; a property the archetype set is refused
-  as `fields.<name>.<property>`, and a field left with no label is an error.
+  left out (`FieldAddition`: `label`, `description`, `readOnly`, a guard: `required`,
+  `personApproves`; `renamedFrom`, `default`), as a held record's holder is "Member" on a
+  membership and "Student" on an enrolment and a class's zone is required; a property the
+  archetype set is refused as `fields.<name>.<property>`, the message naming the property re-set,
+  and a field left with no label is an error. An archetype's move (the same `from` and `to`) may be
+  named again in the same way, to give it only what it left out (the `tools` that make it).
 - **Field maps.** An object already holding data keeps its names: `archetypes.held({ …, fields:
   { holder: "person" } })`. `own.order` lists every field once to keep the order the object had.
 - **What goes with the object.** An archetype may also give, in `alongside`, set-up objects (a
@@ -508,6 +511,17 @@ exactly what you could write by hand.
   `holder`, `of` and `until` unlabelled: the object gives each its label, description and
   readOnly. Memberships' membership and pass and Courses' enrolment take it; the person page's
   "What they hold" lists every held object's records.
+- **Built:** `archetypes.scheduled({ object: "<pack>.<object>", type?, staff?, room?, fields? })`
+  (stage 89 step 4): the record's `title`, `starts`, `ends`, `zone`, its list's calendar, and
+  `state` (its own state `cancelled`, the one every kind shares; add the first state, the rest and
+  the moves); with `type`, a required relation to the kind it is of; with `staff: { one:
+  "<object>" }`, a relation to the person and `staffed`; with `room`, the room and `occupies`
+  (`only: "exclusive"`). The kind and staff are unlabelled, and the states `staffed` and
+  `occupies` are live in are the object's. With `staff: { crew: "<child>" }` (and `type`) it
+  gives, alongside, the crew place `<pack>.<child>`: the record, `staff` (a user), the kind and
+  times the host copies from the record (`timesFrom`), `booked` and `cancelled`, cancelled with
+  the record (`states.follows`) and taken off by the host. It offers the view `week` (the week's
+  calendar). Bookings' class and appointment (one) and Jobs' visit (crew) take it.
 - **Snapshot.** Every shipped object's expanded manifest is committed in
   `products/test/__snapshots__/expanded-objects.json` (`products/test/expanded-objects.test.ts`): a
   change to an archetype shows its effect on each object that took it.
