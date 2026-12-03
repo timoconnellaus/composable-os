@@ -8,7 +8,8 @@
 //   launch <id>           launch the session for the item's current station
 //   event <id> <type>     [--sha <sha>] [--pr <n>] [--detail <text>]   (machine.mjs lists the types)
 //   scenarios <id> [--sha <sha>] [--walkthrough]   run the hidden scenarios from a clean checkout
-//   reconcile             check every open item against GitHub
+//   reconcile             check every open item against GitHub and the owner's answers in kim
+//   watch [--every <s>]   reconcile on a loop (the heartbeat until the Factory bot runs it)
 //   merge <id>            merge, if the verdict and green CI are both for the PR's latest commit
 //   rework <id> --by <#> --cause <class>   record rework on a merged item (a bug, a follow-up, a revert)
 //   action <class> --fix <text>             record a retro's fix for a cause
@@ -21,7 +22,7 @@
 //   automations [--dry-run]  the Factory bot's standing GitHub automations (FACTORY_BOT names it)
 //   where <path>          the item and role for a path
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   copyFileSync,
   existsSync,
@@ -745,6 +746,21 @@ const commands = {
       if (["idle", null].includes(role(item))) continue;
       const l = launch(item);
       console.log(`launched ${l.role} for ${item.id} on ${l.model}`);
+    }
+  },
+
+  // The heartbeat without the Factory bot: reconcile every two minutes (CI results, merges, the
+  // owner's answers in kim), each in its own process so a failure never ends the loop.
+  watch(f) {
+    const every = Number(f.every ?? 120) * 1000;
+    console.log(`reconciling every ${every / 1000}s; Ctrl-C to stop`);
+    for (;;) {
+      const r = spawnSync(process.execPath, [process.argv[1], "reconcile"], {
+        stdio: "inherit",
+        cwd: ROOT,
+      });
+      if (r.status) console.error(`(reconcile failed at ${new Date().toISOString()})`);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, every);
     }
   },
 
