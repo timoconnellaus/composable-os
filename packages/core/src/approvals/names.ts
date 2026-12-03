@@ -11,7 +11,7 @@ import type { ObjectDefinition } from "../fields/types.ts";
 import { isProvisionalId } from "../ids.ts";
 import { jsonList } from "../records/common.ts";
 import { displayNameSql } from "../records/display-name.ts";
-import { type Reader, visibleSource } from "../visibility/index.ts";
+import { type Reader, visibleObject, visibleSource } from "../visibility/index.ts";
 import { type PreviewEntry, toolOf } from "./describe.ts";
 import { objectOfId } from "./queue.ts";
 
@@ -201,8 +201,10 @@ function nameQuery(reader: Reader, name: string, object: ObjectDefinition, ids: 
         upper(substr(t.type, 1, 1)) || substr(t.type, 2)) AS name
       FROM ${source} WHERE t.id IN ${jsonList(ids)}`;
   }
+  // Named from the fields the reader may read: a customer's source has only those columns, so a
+  // title, or a relation it is named after, that they may not read is not in it.
   return sql<{ id: string; name: string | null }>`
-    SELECT t.id, ${displayNameSql(reader, object, "t")} AS name FROM ${source}
+    SELECT t.id, ${displayNameSql(reader, visibleObject(reader, object), "t")} AS name FROM ${source}
     WHERE t.id IN ${jsonList(ids)}`;
 }
 
