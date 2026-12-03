@@ -185,3 +185,24 @@ test("a clean item has no troubles; one with a bounce, a CI fix or a block has t
     "a session was blocked 1 time(s)",
   ]);
 });
+
+test("a PR that conflicts with main goes to the CI fixer, on its own count", () => {
+  const atCi = run(toVerify(), { type: "verify-pass", sha: SHA });
+  const i = apply(atCi, { type: "conflict", detail: "conflicts with main" });
+  assert.equal(i.station, "ci-fix");
+  assert.equal(i.conflicts, 1);
+  assert.equal(i.ciFixes, 0);
+  assert.equal(role(i), "ci-fixer");
+  let j = atCi;
+  for (let k = 0; k < LIMITS.conflicts; k++)
+    j = run(apply(j, { type: "conflict" }), "fixed", { type: "verify-pass", sha: SHA });
+  const stuck = apply(j, { type: "conflict" });
+  assert.match(stuck.waiting.reason, /conflicted with main/);
+});
+
+test("a PR on which no CI runs waits for the owner", () => {
+  const atCi = run(toVerify(), { type: "verify-pass", sha: SHA });
+  const i = apply(atCi, { type: "ci-silent", detail: "no check started in 31 min" });
+  assert.equal(i.station, "ci");
+  assert.match(i.waiting.reason, /no CI/);
+});
