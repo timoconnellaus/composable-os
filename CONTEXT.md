@@ -525,6 +525,26 @@ The contract's declarative `stages` key (ADR 0100): it makes an extension object
 records with stage rules, probability, status, a closed date, stage history and "Moved to" posts.
 Deals uses it; AI-written extensions can too.
 
+**Archetype**
+A shape an object takes from the SDK (ADR 1140, stage 89): a function returning fields, behaviours,
+record tabs, views, the object role and the screen binding, which a pack's object adopts and only
+adds to (`adopt`). The first are **staged** (a record moving through pipelines of stages), **held**
+(something a person holds for a period) and **scheduled** (a booked time staff work). Nothing is
+inherited at run time and there is no base table; the object carries a mark naming its archetype.
+Not a parent pack (ADR 0980). Wording: an object *takes* or *adopts* an archetype.
+_Avoid_: base class, template, inheritance
+
+**Party**
+A person or organisation on a record in a role the record's object declares (a job's tenant, a
+deal's decision maker): the core record `core_party` (ADR 1141). Being a party gives no access to
+the record.
+_Avoid_: participant (Deals' old object), contact (a person's details)
+
+**Domain brief**
+What one kind of business needs, written before it is built (`docs/domains/`): who uses it, its
+words, objects and roles, journeys, and each need met by a pack, the platform, the product or
+nothing yet (a gap).
+
 **Stage history**
 One row per stage a record has been in, with entered and left times (`rec_stage_history`). It powers
 time in stage and velocity. State-driven objects have the same in `rec_state_history`; both are

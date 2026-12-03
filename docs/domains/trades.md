@@ -78,7 +78,7 @@ Jobs is not yet in stage 86's role table; the roles below are proposed for it.
 | --- | --- | --- | --- |
 | Job (work order) | work | Jobs | Queue: new work orders, waiting for access, to book, done and not invoiced |
 | Site (property) | library | Jobs | With its tenant, landlord and agency, and its jobs |
-| Job party | log, `partOf` job | none (gap) | Agency, property manager, landlord, tenant, each with a role |
+| Job party | core party | core (stage 89 step 5) | Agency, property manager, landlord, tenant: roles Jobs declares (ADR 1141) |
 | Visit | scheduled | Jobs | The schedule: a week by person, and the day's runs |
 | Crew place | log, `partOf` visit | Jobs | A shift on the roster |
 | Run | scheduled | none (gap) | One van's visits for a day, in order, with drive times |
@@ -148,7 +148,7 @@ A crew account sees one place on the phone: My day (today's run in order), with 
 | **Real estate work** | | |
 | Work orders from agencies, with their number and approval limit | Pack (partly) | A job with an organisation (built); the agency's number and limit are fields Jobs lacks |
 | Work orders arriving by email from agencies' systems | Platform (not built) | Inbound email (stage 36 step 2); reading a work order out of an email is new |
-| Agency, property manager, landlord and tenant on a job, each with a role | Gap | Deals has participants; nothing general holds parties with roles on a record |
+| Agency, property manager, landlord and tenant on a job, each with a role | Platform (not built) | Parties, a core record (stage 89 step 5, ADR 1141) |
 | Texting the tenant for a time and recording it | Platform (not built) | Texts (stage 30, waits on the first client's provider accounts) |
 | The job report (photos, notes) to the agency | Gap | Media (stage 28) holds the photos; nothing sends a report of a record |
 | Invoice to the agency on the landlord's behalf | Platform (partly) | Core invoices (stage 35, steps 1 to 5 built) to an organisation; "on behalf of" and the agency's number on the invoice are not there |
@@ -165,6 +165,32 @@ A crew account sees one place on the phone: My day (today's run in order), with 
 | Repeat service visits | Gap | `recurring` exists; nothing makes visits of a job from a service agreement |
 | Compliance certificates | Gap | Nothing fills a document from a record's fields |
 | Reorder points, purchase orders | Pack (not built) | Shop (stage 37 step 6) |
+
+## The first version's gaps, by layer and owner
+
+Every line above not yet met, with the layer that would meet it and the stage that owns it.
+
+| Gap | Layer | Owner |
+| --- | --- | --- |
+| Stock at several places, transfers | Behaviour (`stock` and `stockMoves` gain a place) | Stage 37 step 14 (its trades client is this one) |
+| Stock takes and receipts | Pack | Stage 37 step 6 |
+| A parts object stocked but not sold | Pack | Stage 37 (Shop) or a Stock pack split from it: stage 78's question (approach 3) |
+| A part used on a job comes off the crew's van | Pack (Jobs' material line moves stock) | Nobody yet: a new Jobs step after stage 37 step 14 |
+| Vans (a vehicle, a stock place, a crew, a start point) | Pack | Nobody yet: the route planning stage (new) |
+| Positions of sites on a map (geocoding) | Platform (a gatekeeper) | Nobody yet: the route planning stage (new) |
+| Planning every van's run at once, optimised | Platform (a routing gatekeeper) and pack (the run) | Nobody yet: the route planning stage (new); the run takes `scheduled` (stage 89 step 4) |
+| The crew's day in order on the phone | Pack | Stage 39 step 7, with the run |
+| The agency's number and approval limit on a job | Pack | Stage 39 (a new Jobs step) |
+| Work orders arriving by email | Platform | Stage 36 step 2 (inbound email); reading the order out of it: nobody yet |
+| Parties on a job | Platform (core record) | Stage 89 step 5 |
+| Texting the tenant for a time | Platform | Stage 30 |
+| The job report to the agency | Pack | Nobody yet: a Jobs step (photos from stage 28's media) |
+| Invoice to the agency on the landlord's behalf | Platform (core invoice) | Stage 35 (a new step), with `billable` (stage 39 step 8) |
+| Time on the job | Platform | Stage 58 step 7 |
+| Invoice paid online | Platform | Stage 35 step 8 |
+| Working with poor signal | Platform | Nobody yet |
+| Screens for every trades object | Product and platform (patterns and bindings) | Stage 86 and approach 2's amendment; Jobs step 7 |
+| Words (job, work order, van, run) | Product | Stage 86 Part H, the trades product (stage 91) |
 
 **Gaps in the first version:** stock at several places and parts used from a van; vans, positions
 and the route planner (a new connection); parties with roles on a job; the job report; working
