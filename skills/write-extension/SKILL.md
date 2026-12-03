@@ -90,7 +90,7 @@ Read these before writing. They are the source of truth; this skill only gives t
      order it had with `order: [ … ]`, so no data moves and nothing on screen changes.
    - When the object needs to differ in a part the archetype gives, don't adopt it: write the
      object by hand.
-   - Every shipped object's expanded manifest is in `packs/test/__snapshots__/expanded-objects.json`.
+   - Every shipped object's expanded manifest is in `products/test/__snapshots__/expanded-objects.json`.
      Adding or changing an object changes it: run `pnpm --filter @composable-os/products exec
      vitest run test/expanded-objects.test.ts -u` and commit the diff, which shows reviewers
      exactly what the object (and, for an archetype change, every object that took it) became.

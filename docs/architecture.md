@@ -517,7 +517,7 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   (`adopt`, which refuses by name a part named again); no base table, no parent pack, nothing at
   run time. The object carries a mark (`archetype: { name, fields }`, its field map) through its
   definition to `schema.objects`. Every shipped object's expanded manifest is snapshot-tested
-  (`packs/test/__snapshots__/expanded-objects.json`), so an archetype change shows its effect on
+  (`products/test/__snapshots__/expanded-objects.json`), so an archetype change shows its effect on
   each object. **Parties** (ADR 1141) are a core record, `core_party`, on any object that declares
   its roles.
 - **`places.mine`** (stage 79 step 5; `packages/core/src/operations/places.ts`, the arranging in

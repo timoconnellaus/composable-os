@@ -484,7 +484,7 @@ exactly what you could write by hand.
   `src/archetypes/<name>.ts`, exported from `src/archetypes/list.ts`. `build` names every field
   through `field(part)`.
 - **Snapshot.** Every shipped object's expanded manifest is committed in
-  `packs/test/__snapshots__/expanded-objects.json` (`products/test/expanded-objects.test.ts`): a
+  `products/test/__snapshots__/expanded-objects.json` (`products/test/expanded-objects.test.ts`): a
   change to an archetype shows its effect on each object that took it.
 
 ## Exports

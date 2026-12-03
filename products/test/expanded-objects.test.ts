@@ -1,6 +1,6 @@
 // The expanded-objects snapshot (stage 89, ADR 1140 decision 4): every shipped pack object as the
 // host reads it (`toManifest`), after any archetype it took is spread, committed in
-// `packs/test/__snapshots__/expanded-objects.json`. An archetype has no versions, so a change to
+// `products/test/__snapshots__/expanded-objects.json`. An archetype has no versions, so a change to
 // one shows here, object by object, in the PR that makes it; the test fails on any change until
 // the snapshot is updated (`pnpm --filter @composable-os/products exec vitest run -u`).
 //
@@ -33,6 +33,6 @@ it("every shipped pack object's expanded manifest is the committed one", async (
     }
   }
   await expect(`${JSON.stringify(objects, null, 2)}\n`).toMatchFileSnapshot(
-    join(root, "packs/test/__snapshots__/expanded-objects.json"),
+    join(root, "products/test/__snapshots__/expanded-objects.json"),
   );
 });

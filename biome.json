@@ -21,7 +21,7 @@
       "!.claude/skills/landing-page-generator",
       "!docs/stages/assets",
       "!scripts/release/test/testdata",
-      "!packs/test/__snapshots__",
+      "!products/test/__snapshots__",
       "!packages/client/test/generated",
       "!templates/client/apps/web/src/client",
       "!templates/client/apps/mobile/src/client",
