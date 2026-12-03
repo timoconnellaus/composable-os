@@ -245,3 +245,14 @@ test("choosing an option is its event, with the owner's note and what held it", 
   );
   assert.equal(gateEvent(g, { decision: "drop", option: "drop", round: 1 }), null);
 });
+
+test("an example acted out at both widths reads once; a width with findings says so apart", () => {
+  const s = sceneSummary([
+    { example: "A", width: 1280, findings: [] },
+    { example: "B", width: 1280, findings: [] },
+    { example: "A", width: 390, findings: [] },
+    { example: "B", width: 390, findings: ["the button is cut off"] },
+  ]);
+  assert.match(s, /^- \*\*A\*\* at 1280 and 390px: checks pass$/m);
+  assert.match(s, /^- \*\*B\*\*: at 1280px, checks pass; at 390px, the button is cut off$/m);
+});

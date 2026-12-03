@@ -89,12 +89,22 @@ export function walkthroughParts(videos) {
 // What the owner reads beside the recording: each scene (an agreed example acted out) and what
 // the screen checks found. The run doesn't time its scenes, so they are listed, not pinned.
 export function sceneSummary(scenes) {
-  const lines = scenes.map((s) => {
-    const found = s.findings?.length
-      ? `: ${s.findings.map((f) => String(f)).join("; ")}`
-      : ": checks pass";
-    const known = s.known?.length ? ` (${s.known.length} known on main)` : "";
-    return `- **${s.example}** at ${s.width}px${found}${known}`;
+  // One line per example, with the widths it was acted out at: the same example at both widths
+  // reads once ("at 1280 and 390px: checks pass"), and a width with findings says so apart.
+  const byExample = new Map();
+  for (const s of scenes) {
+    if (!byExample.has(s.example)) byExample.set(s.example, []);
+    byExample.get(s.example).push(s);
+  }
+  const found = (s) => {
+    const f = s.findings?.length ? s.findings.map((x) => String(x)).join("; ") : "checks pass";
+    return `${f}${s.known?.length ? ` (${s.known.length} known on main)` : ""}`;
+  };
+  const lines = [...byExample].map(([example, at]) => {
+    const results = new Set(at.map(found));
+    if (results.size === 1)
+      return `- **${example}** at ${at.map((s) => s.width).join(" and ")}px: ${[...results][0]}`;
+    return `- **${example}**: ${at.map((s) => `at ${s.width}px, ${found(s)}`).join("; ")}`;
   });
   return [
     "The agreed examples, acted out at both widths. The checks and the design check passed it.",
