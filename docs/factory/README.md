@@ -121,6 +121,11 @@ only those files.
   it as known.
 - **The CI fixer can't edit tests.** If a test is wrong, the item goes back to the owner.
 - **A red `main` stops the line** (`factory line stop`).
+- **Browser work runs through the factory.** Chromium can't start in a session's sandbox (it
+  registers a macOS service at launch). So a session asks `factory browser e2e|shoot|docs`, and
+  the factory runs only those commands in the item's workspace, under its own macOS sandbox
+  (`scripts/factory/browser.mjs`). That sandbox hides the factory's home as the session's does,
+  but doesn't limit the network (the owner's choice, 2026-12-04).
 
 ## Design
 

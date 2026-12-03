@@ -25,6 +25,8 @@
 //   kim [--init | push | events --file <batch.json>]   the factory in Keep it moving: its link;
 //                         --init makes it and its GitHub webhook (once); push sends the state now;
 //                         events applies a batch from `kim factory wait` (watch does this)
+//   browser e2e|shoot|docs [args] [--checks]  from an item's workspace: e2e tests, the
+//                         pictures or the docs, run by the factory under its own sandbox
 //   status [<id>] [--json] the items on the line; with an id, its history; --json the state file
 //   install               copy the guard hook into the factory's home
 //   automations [--dry-run]  the Factory bot's standing GitHub automations (FACTORY_BOT names it)
@@ -46,6 +48,7 @@ import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { readSpecs, summarise } from "../stage-status.mjs";
 import { flags } from "./args.mjs";
+import { browserCommand } from "./browser.mjs";
 import {
   closeGate,
   decisionGate,
@@ -1059,6 +1062,22 @@ const commands = {
     commands.start({ _: [item.id] });
   },
 
+  // Browser work a session's sandbox can't do (browser.mjs): the factory runs it in the caller's
+  // workspace, outside that sandbox but inside its own, which hides the factory's home just as the
+  // session's does. Only the commands in BROWSER_COMMANDS, with their arguments as given.
+  browser() {
+    const item = itemAt(load(), process.cwd());
+    if (!item) throw new TransitionError("factory browser runs in an item's workspace");
+    const run = browserCommand(rest, { home: home() });
+    console.log(`running ${run.show} (the factory's home stays hidden)`);
+    const r = spawnSync(run.command, run.args, {
+      cwd: item.worktree,
+      stdio: "inherit",
+      env: { ...process.env, ...run.env, PATH: `${dirname(process.execPath)}:${process.env.PATH}` },
+    });
+    process.exitCode = r.status ?? 1;
+  },
+
   screens(f) {
     const s = load();
     s.screensProved = f._[0] === "proved";
@@ -1627,10 +1646,10 @@ if (!commands[cmd]) {
 const ROLE_COMMANDS = {
   contract: ["event", "scenarios", "status", "where"],
   designer: ["event", "status", "where"],
-  builder: ["event", "status", "where"],
+  builder: ["event", "browser", "status", "where"],
   verifier: ["event", "scenarios", "status", "where"],
-  design: ["event", "scenarios", "status", "where"],
-  "ci-fixer": ["event", "status", "where"],
+  design: ["event", "browser", "scenarios", "status", "where"],
+  "ci-fixer": ["event", "browser", "status", "where"],
   idle: ["status", "where"],
 };
 try {

@@ -15,11 +15,19 @@ You build one item to its spec, in this workspace, as one PR.
   `docs/factory/design/decisions.md` in your PR: what they chose, and their reason in their own
   words (the pick's comment, in "Why you were called"). Write each user journey's e2e test as `scene(page,
   "<the agreed example>", async () => …)` (`apps/app/e2e/factory-scene.ts`), then run it with
-  `FACTORY_CHECKS=1` at both widths. Fix every screen-check finding: your screen must show
+  the screen checks at both widths: `factory browser e2e <spec> --project=desktop
+  --project=phone --checks`. Fix every screen-check finding: your screen must show
   people's words, not keys, ids, raw dates or empty values, and pass the accessibility and layout
   checks. You may not add to the list of known problems.
 - **Run before you finish:** `pnpm lint`, `pnpm typecheck`, and the tests for the area you changed.
   Run e2e only for the specs you touched.
+- **Anything that opens a browser runs through `factory browser`.** Chromium can't start in your
+  sandbox, so the factory runs it in your workspace under its own sandbox:
+  - e2e tests: `factory browser e2e <spec> [--project=…] [--checks]`;
+  - the screens' pictures: `factory browser shoot`;
+  - the docs that embed them: `factory browser docs`.
+
+  Call it plainly, like every `factory` command.
 - **Open the PR against `main`.** Its body starts with the step, the acceptance criteria and how
   each is met, and ends with `Factory-Item: <id>`. If the item repairs an earlier PR (a bug), add
   `Reworks: #N`.
