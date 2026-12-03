@@ -1,7 +1,7 @@
-# Stage 88: The product as a whole composition
+# Stage 91: The product as a whole composition
 
 Read first: [`AGENTS.md`](../../AGENTS.md), [`CONTEXT.md`](../../CONTEXT.md) (Product, Host,
-Client, Seed record, Shipped extension), ADRs [1110](../adr/1110-a-product-holds-its-whole-composition.md)
+Client, Seed record, Shipped extension), ADRs [1160](../adr/1160-a-product-holds-its-whole-composition.md)
 (the decisions this stage builds), [1002](../adr/1002-products-built-once-added-to-or-bespoke.md)
 (products, built once, added to, or bespoke), [0980](../adr/0980-general-and-domain-packs.md)
 (general and domain packs), [1080](../adr/1080-slices-object-roles-and-words-in-files.md) (words
@@ -18,7 +18,7 @@ the architecture review `composability-report.md` (2026-12-03, approach 1); code
 `packages/core/src/build/draft.ts`, `packages/core/src/operations/demo.ts`,
 `packages/demo-data/src/types.ts`, `packs/jobs/index.ts`.
 
-Status: **spec agreed (owner, 2026-12-03).** ADR 1110 holds the decisions. Build may start.
+Status: **spec agreed (owner, 2026-12-03).** ADR 1160 holds the decisions. Build may start.
 
 ## Goal
 
@@ -96,7 +96,7 @@ the code and ADR 1090:
 
 ## Decided by the owner (2026-12-03)
 
-The owner answered the interview of 2026-12-03 (`.kim/plans/2026-12-03-stage-88-the-product-as-a-full-composition.md`),
+The owner answered the interview of 2026-12-03 (`.kim/plans/2026-12-03-stage-91-the-product-as-a-full-composition.md`),
 each question as recommended, and agreed the spec:
 
 1. **Setup after a business has started** follows stage 82's starters: an untouched copy follows
@@ -188,7 +188,7 @@ export const setup = [
   release that changes setup runs it once per client at its next request, as a new pack is
   installed today. A failure writes no stamp, so the next request tries again; an entry that
   failed is retried, one that applied is not.
-- **The ledger.** `core_product_setup` (migration 1770) has one row per entry key: its kind, the
+- **The ledger.** `core_product_setup` (migration 1870) has one row per entry key: its kind, the
   ids it made, the hash of the entry as shipped, the hash of the values it wrote, and its state
   (`applied`, `skipped`, `kept`, `failed` with the reason). It is the client's, exported and
   imported with its database. Stage 82 step 8's starters use the same table (kind `starter`) in
@@ -374,9 +374,9 @@ ADR 0405). Written last, from composing the first new product.
 
 ## Migrations and numbers
 
-Block **CT** in [`parallel-work.md`](../parallel-work.md): migrations 1770 to 1789, ADRs 1110 to
-1119. ADR 1110 is written (this stage's decisions). Migration 1770 is step 2's
-(`core_product_setup`). ADR 1111 is reserved for setup as built (step 2). A later step that needs
+Block **CY** in [`parallel-work.md`](../parallel-work.md): migrations 1870 to 1889, ADRs 1160 to
+1169. ADR 1160 is written (this stage's decisions). Migration 1870 is step 2's
+(`core_product_setup`). ADR 1161 is reserved for setup as built (step 2). A later step that needs
 a number takes the next.
 
 ## Suggested build order
@@ -384,7 +384,7 @@ a number takes the next.
 | # | Step | Needs | Where |
 | --- | --- | --- | --- |
 | 1 | Setup in the product, checked | stage 81 step 4 | `products/src` (type, check, catalog), `products/released.json`, `products/test` |
-| 2 | Setup at install, the ledger and the upgrade rule | 1 | `packages/db` (1770), `packages/core` (`extensions/shipped.ts`, setup runner), `apps/runner` (stamp), `products/test/workerd` |
+| 2 | Setup at install, the ledger and the upgrade rule | 1 | `packages/db` (1870), `packages/core` (`extensions/shipped.ts`, setup runner), `apps/runner` (stamp), `products/test/workerd` |
 | 3 | Jobs' pipelines leave the pack | 2, stage 89's trades product | `packs/jobs`, `products/trades/setup.ts`, Jobs tests, e2e |
 | 4 | Features: a product's parts | 1, stage 78's parts step | `products/src`, `packages/db` (`COS_ADDITIONS` parts), `packages/core` (install) |
 | 5 | Bindings on the product | 1, stage 86 step 1 | `products/src` |

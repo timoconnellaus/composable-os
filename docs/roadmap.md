@@ -350,13 +350,13 @@ records, tools and screens, and make it live with a Publish button, never editin
 | --- | --- | --- | --- |
 | 87 | The builder | A full-screen Build page every admin reaches from the frame: chat beside the real app running on the draft; one shared draft per business as a list of changes in plain words, each with Undo; a preview on a copy of the business's data (Owner, Staff, Customer; desktop or phone; sample rows only there; nothing sends); the business's own extensions, packs, menu and words, a product of its own when it changes the menu; Publish gated only by `cos ext check`, `cos ext test` and the screen lint, and History to go back; point at something; the full builder on a phone; a monthly model limit; invited businesses only ([ADR 1090](adr/1090-the-builder.md); [spec](stages/87-the-builder.md)) | spec agreed (owner, 2026-12-02) |
 
-## Stage 88: the product as a whole composition
+## Stage 91: the product as a whole composition
 
 A new kind of business is mostly a `products/<id>/` folder: its packs, menu and words, plus the
 set-up records and settings a business starts with, the switchable parts of packs it uses, how
 its objects' screens are ordered, its demo business and scenario tests, all checked and released
-together ([ADR 1110](adr/1110-a-product-holds-its-whole-composition.md)).
+together ([ADR 1160](adr/1160-a-product-holds-its-whole-composition.md)).
 
 | # | Stage | Scope | Status |
 | --- | --- | --- | --- |
-| 88 | The product as a whole composition | `setup` on a product (record, settings and call entries run once per business by the host after its packs install, a per-client ledger, untouched copies following the product as stage 82's starters do, upgrade entries for running businesses); pack seeds only neutral, Jobs' Trades and Projects pipelines moved to the trades product; `features` (a pack's switchable parts, an addition may switch one on); `bindings` (stage 86's overrides, order only); a demo and scenarios per product; `released.json` with setup and parts; the compose-product skill ([ADR 1110](adr/1110-a-product-holds-its-whole-composition.md); [spec](stages/88-product-composition.md)) | spec agreed (owner, 2026-12-03) |
+| 91 | The product as a whole composition | `setup` on a product (record, settings and call entries run once per business by the host after its packs install, a per-client ledger, untouched copies following the product as stage 82's starters do, upgrade entries for running businesses); pack seeds only neutral, Jobs' Trades and Projects pipelines moved to the trades product; `features` (a pack's switchable parts, an addition may switch one on); `bindings` (stage 86's overrides, order only); a demo and scenarios per product; `released.json` with setup and parts; the compose-product skill ([ADR 1160](adr/1160-a-product-holds-its-whole-composition.md); [spec](stages/91-product-composition.md)) | spec agreed (owner, 2026-12-03) |

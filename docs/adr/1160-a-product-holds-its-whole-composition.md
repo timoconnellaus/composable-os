@@ -1,6 +1,6 @@
-# ADR 1110: A product holds its whole composition
+# ADR 1160: A product holds its whole composition
 
-Status: accepted, 2026-12-03 (stage 88, [spec](../stages/88-product-composition.md)). Decisions 3,
+Status: accepted, 2026-12-03 (stage 91, [spec](../stages/91-product-composition.md)). Decisions 3,
 4, 5 and 7 are the owner's, from his interview of 2026-12-03 (each as recommended); the rest are
 the spec's. Amends ADRs
 [1002](1002-products-built-once-added-to-or-bespoke.md) (what a product holds) and

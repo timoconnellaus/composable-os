@@ -1,4 +1,4 @@
-# Stage 88: the product as a full composition
+# Stage 91: the product as a full composition
 
 **Goal.** A new kind of business is mostly a `products/<id>/` folder: its packs and menu (today), plus its words, its setup, which optional parts of each pack it uses, how its objects' screens are ordered, its demo business and scenario tests. All checked and released with the platform. A product still *names what packs offer; it declares nothing* (ADR 1002).
 
@@ -36,4 +36,4 @@ packages/demo-data/src/trades/   its sample business (keyed by product id)
 2. Jobs' Trades and Projects pipelines move to products; the pack keeps one plain pipeline so it still works as an addition.
 3. An addition may switch a part on, never off.
 4. Every product ships a demo and scenario tests, or fails the check; the CRM gets a short grace list.
-5. The spec (`docs/stages/88-product-composition.md`) is agreed; build may start.
+5. The spec (`docs/stages/91-product-composition.md`) is agreed; build may start.
