@@ -88,7 +88,10 @@ extension code is never acceptable (ADR 0405).
   parts: never hand-write one; add the part when it is missing. Which patterns a screen uses is a
   design choice, made in a mockup the owner agrees before the build; a generic screen (the table,
   form or record page made from an object's fields) is used only for set-up lists and only where
-  the mockup chose it (ADR 1081, U33, U34). `pnpm lint` refuses a hand-written `<select>`,
+  the mockup chose it (ADR 1081, U33, U34). A screen that fits a named pattern is a binding the
+  pack declares on its object, every slot filled by name; a hand-written block is for a screen no
+  pattern fits; a pattern gets a new slot or option only by a line the owner agreed in
+  [`docs/screen-patterns.md`](docs/screen-patterns.md) (ADR 1120, U37; built in stage 86). `pnpm lint` refuses a hand-written `<select>`,
   `<textarea>`, `<table>`, `<input>` or `<button>` in a web block or the app, and a hand-written
   `<label>`, error line (`role="alert"`, or words in the destructive colour) or `aria-pressed` button
   (`scripts/check-shared-parts.mjs`; the parts are listed in `packages/ui/README.md`), and a

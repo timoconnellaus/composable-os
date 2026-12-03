@@ -27,6 +27,13 @@ Status: **spec agreed (owner, 2026-12-02).** ADR 1080 holds his decisions and is
 here. This spec turns them into parts and steps. He answered its three questions the same day,
 each as recommended, which agrees it. Build may start.
 
+**Amended 2026-12-03 (declared screen patterns, ADR
+[1120](../adr/1120-declared-screen-patterns-and-bindings.md)), agreed with the owner in an
+interview that day.** Each named pattern is a shared component with typed slots, and a pack
+declares a binding per object. Part K holds the design and steps 11 to 17 build it. Steps 1 and 2
+(built) are not changed, and no step is renumbered. Read
+[`docs/screen-patterns.md`](../screen-patterns.md) with it.
+
 ## Goal
 
 The owner opens the admin on Today. It lists what needs doing in every part of the business, each
@@ -243,6 +250,19 @@ ADR 1080 is the record. In short:
   activity and their record pages are deleted, not redesigned.
 - **The coach's hour is rebuilt first** (step 2 below), with "orders to send" proving the queue.
 - Screen-building sessions run on the Fable model (the owner, for quality).
+
+**Amended by the owner, 2026-12-03 (declared screen patterns; ADR 1120):**
+- Each named pattern is one shared component with typed slots. A pack declares, per object, a
+  **binding** that fills them. A hand-written block is the exception, for a screen no pattern
+  fits.
+- The **board** is an eighth pattern (work that moves through stages).
+- A binding to a pattern he has agreed is reviewed **in the workbench, in batches**: no mockup
+  interview and no running review. A pattern is still agreed running; a hand-written block keeps
+  the whole process.
+- A slot or an option is added only with his agreement, in `docs/screen-patterns.md`. A screen
+  that does not fit is a hand-written block.
+- Steps 11 to 17 are added after steps 1 and 2, and the slice steps use bindings wherever a
+  pattern fits (Part K, and the build order).
 
 ## The design
 
@@ -570,6 +590,218 @@ a kim interview with mockups first. Each row is that interview's starting draft.
 - **The CRM product** (built in the foundations) has one slice: Home (Today), Inbox, Organisations, Leads and Deals, then its
   settings, and People, Payments, Reports and Settings across. It shows no links.
 
+### Part K: declared screen patterns (added 2026-12-03, ADR 1120)
+
+Steps 1 and 2 are built (PRs #650 and #649) and this part changes neither. It builds on what they
+made: `ObjectSpec.queue` and `act` (`packages/sdk/src/roles.ts`, ADR 1082), the list models
+(`packages/sdk/src/lists.ts`), the parts `Queue`, `Library`, `RowAction` and `ItemSheet`, and step
+2's `WorkRow`, `WeekCalendar`, `Tick` and `Thumbs`.
+
+**What is still not declared after steps 1 and 2.**
+- **What a row shows.** A `work` object's list works its row out: the title field, the select
+  fields its actions' `when`s name (`rowDetailFields`), the days waited. A library offers a filter
+  for every select, relation and yes/no field (`Facet`). Nobody chose them.
+- **The screen.** Shop's orders to send and Bookings' timetable and roll are hand-written pack
+  screens over the parts. Each was agreed running, which is right for the first of a pattern.
+  The next queue should not be written by hand again.
+
+**The patterns.** Eight, each one shared component: the queue, the board, the library, the
+catalogue, the calendar with its roll, the record page, the set-up page and the sell editor.
+[`docs/screen-patterns.md`](../screen-patterns.md) lists each one's slots, which are required,
+what a slot takes, the limits and what no binding can say. It is the agreed list and is not
+repeated here.
+
+**Where they live.** `packages/ui/src/patterns/<pattern>.tsx` for the app and a `ui-pattern-*`
+block each for pack screens, each put together from the parts above. Where `WorkRow` and
+`QueueRow` are still two parts when step 12 starts, the pattern uses the one the owner kept in
+the workbench. A pattern takes a resolved binding and rows; it reads no manifest itself.
+Patterns are for staff screens. A customer's screens stay blocks.
+
+**The declaration.** In `packages/sdk/src/bindings.ts`, exported from `@composable-os/sdk`.
+`queue` and `act` stay where they are; a binding names neither the waiting states nor the
+actions again.
+
+```ts
+type Value = string;   // "photo" | "item.location" | a key of the read tool's row | "age" | "waiting"
+
+interface ObjectBindings {
+  queue?: QueueBinding | HandWritten;
+  board?: BoardBinding | HandWritten;
+  library?: LibraryBinding | HandWritten;
+  catalogue?: CatalogueBinding | HandWritten;
+  calendar?: CalendarBinding | HandWritten;
+  record?: RecordBinding | HandWritten;
+}
+interface HandWritten { block: string; why: string }   // "<pack>/<screen>": a pack screen stands in
+
+interface QueueBinding {
+  answers: MessageKey;
+  groups?: Record<string, MessageKey>;     // a waiting state's heading, where its label will not do
+  row: { title: Value; line?: Value | readonly [Value, Value]; picture?: Value;
+         facts?: readonly Value[]; attention?: { when: ActWhen; label?: MessageKey } };
+  mine?: string;
+  filters?: readonly Value[];
+  create?: "byHand" | { tool: string; label: MessageKey };
+  read?: string;
+  empty: MessageKey;
+  density: "roomy" | "compact";
+}
+
+// added to ActSpec (roles.ts), beside inPlace, sheet and expanded:
+more?: readonly (ActAction | ActSheet)[];   // other actions, under More
+```
+
+The other bindings follow the same shape, slot for slot from `docs/screen-patterns.md`. A set-up
+page is bound by the pack's `settings` (each gains its `sentence` key and `unit`), not by an
+object. A sold object's sell editor is bound by stage 84's `editor`.
+
+**Two worked declarations** (the mockups the owner judged, `.kim/mockups/`):
+
+```ts
+// packs/equipment: faults to fix, a queue
+fault: {
+  role: "work",
+  queue: { waiting: ["reported", "acknowledged"], order: { field: "severity" } },
+  act: {
+    inPlace: [{ tool: "triage", when: { state: "reported" }, with: { action: "acknowledge" }, label: "faults.onIt" }],
+    sheet: { tool: "triage", when: { state: "acknowledged" }, with: { action: "fixed" }, fields: ["closedWhy"], final: true },
+    more: [
+      { tool: "triage", with: { action: "not_a_fault" }, fields: ["closedWhy"], final: true, label: "faults.notAFault" },
+      { tool: "triage", with: { action: "duplicate" }, fields: ["closedWhy"], final: true, label: "faults.duplicate" },
+    ],
+  },
+  bindings: {
+    queue: {
+      answers: "faults.answer",
+      row: {
+        picture: "photo", title: "item", line: "description",
+        facts: ["severity", "item.location", "reported"],
+        attention: { when: { severity: "safety_risk" } },
+      },
+      filters: ["severity", "item.location"],
+      read: "faultsToFix",
+      empty: "faults.empty",
+      density: "roomy",
+    },
+  },
+}
+
+// packs/jobs: jobs by stage, a board
+job: {
+  role: "work",
+  queue: { waiting: ["open"] },
+  bindings: {
+    board: {
+      answers: "jobs.answer",
+      read: "jobSummary", total: "price", mine: "owner",
+      card: {
+        title: "title", line: ["customer", "site"], facts: ["price", "nextVisit"], who: "owner",
+        attention: [
+          { when: { waitingOn: "quote" }, label: "jobs.quoteWaiting" },
+          { when: { waitingOn: "visit" }, label: "jobs.noVisit" },
+        ],
+      },
+      stageSheets: { accepted: { tool: "recordAcceptance", fields: ["acceptedHow"] } },
+      create: { tool: "enquire", label: "jobs.newEnquiry" },
+      closed: "jobs.closed", empty: "jobs.empty", density: "compact",
+    },
+  },
+}
+```
+
+**A read tool.** A binding with `read` gets its rows from that tool of the pack, in place of
+`record.list`. The tool takes the pattern's paging and filter inputs and returns rows with the
+record's id and state and the keys the binding names. Its output schema is how the check knows
+those keys and their types. It is an ordinary tool: its permission and audience apply. What
+needs arithmetic or another object (what is in an order, a quote waiting more than a week) is
+worked out there and returned as a value or a word, never written as an expression in a binding.
+
+**The check.** `checkObjectRole` and `validateManifest` keep every rule of ADR 1082. They add,
+naming the object, the pattern and the slot:
+
+- a required slot left empty; a slot over its limit;
+- a value that is not a field, a field one relation away, a key of the read tool's output or a
+  built-in; a picture slot holding something that is not a picture; a `total` that is not a
+  number or money;
+- a `when` on something that is not a field or a key of the read tool's row;
+- a waiting state of `queue` with no action in `act.inPlace` or `act.sheet` that matches it;
+- a message key the pack's file does not hold; an `empty` key used by another binding;
+- for a library, a field in no editor section and not in `leftOut`;
+- a role's pattern with neither a binding nor a hand-written block and its `why`, once the object
+  is off `WAITING_FOR_BINDING` (below).
+
+**The nine tests, on a binding (U34).**
+
+| Test | How a binding is held to it | By |
+| --- | --- | --- |
+| 1 As people know it | A value is drawn by its type: dates in words, money as money, a select's label, a person's name. An id, an `internal` field, a key or a formula's raw number in a slot is refused | the check |
+| 2 Answers first | `answers` is required | the check |
+| 3 One main action | The first action of `act.inPlace` that matches is the row's; `create` is the page's one button | the check |
+| 4 Only what the job needs | The limits; `createdAt`, `updatedAt` and `createdBy` are refused as facts (`"age"` and `"waiting"` say it in words) | the check |
+| 5 Density | `density` is required and chosen | the owner |
+| 6 Its own empty state | `empty` is required and not shared | the check |
+| 7 Phone | The pattern's phone layout, agreed with the pattern | the pattern |
+| 8 One thing first, colour for attention | Only `attention` is coloured; an option's `color` is not drawn | the check |
+| 9 No machinery | A time zone, an id, a version or an `internal` field in a slot is refused | the check |
+
+`cos ext check` prints this table for each binding, with what it found.
+
+**How the admin draws it.** `/x/<pack>.<object>` draws the pattern the object's role gives, from
+its binding (a `work` object with both a queue and a board: the first it declares).
+`/x/<pack>.<object>:<pattern>` draws another. A product's tab names either. An object whose
+binding names a hand-written block opens that pack screen. A slice's home and Today keep drawing
+their rows with the same row slots.
+
+**Objects without a binding yet.** `packages/sdk` holds `WAITING_FOR_BINDING`, every object whose
+role asks for a pattern and has no binding, as `SOLD_WAITING_FOR_EDITOR` does for editors. For
+those the admin keeps what step 1 draws (the row worked out from the fields, a filter for every
+field). The list only shrinks: each step that binds objects takes them off. It is empty at the
+end of the stage, and the worked-out row and filters are then deleted from `lists.ts`.
+
+**What a product may change.** Words: the product's message file overrides any key a binding
+names (Part H). Order:
+
+```ts
+// @composable-os/sdk, packages/sdk/src/bindings.ts
+type BindingOverride = {
+  queue?: { order?: QueueSpec["order"]; facts?: readonly Value[]; filters?: readonly Value[] };
+  board?: { facts?: readonly Value[] };
+  library?: { groupBy?: Value; facts?: readonly Value[]; filters?: readonly Value[]; sections?: readonly string[] };
+  catalogue?: { filters?: readonly Value[] };
+  calendar?: { filters?: readonly Value[] };
+  record?: { tabs?: readonly string[]; sections?: Record<string, readonly string[]> };
+};
+function checkBindingOverride(object: ObjectSpec, override: BindingOverride): string[]; // problems
+```
+
+A list in an override holds items the pack's binding already has: it reorders them and may leave
+an optional one out. It never adds one. Where the product keeps its overrides
+(`Product.bindings`, keyed `<pack>.<object>`), the check that the key names an object of its
+packs, and its release history are stage 91's; that check calls `checkBindingOverride`.
+
+**Sample rows and the workbench.** A pack keeps sample rows for each binding
+(`packs/<id>/samples/<object>.ts`: six to ten rows as the binding reads them, with the awkward
+cases: a long name, no picture, the attention state, one state with nothing waiting, nothing at
+all). The component workbench (stage 88, PR #654) draws every binding from them as a part of its
+own, layer "bindings", at its four widths, with the check's table beside it. `apps/screens` takes
+the docs pictures from the same rows. The docs check fails on a binding without sample rows or
+with stale pictures, as it does for a block. When a product has demo data (stage 91), its
+pictures are drawn in the product's words.
+
+**Which screens are bindings.** The starting split, settled for each screen in its own step:
+
+| Where | Bindings | Hand-written blocks |
+| --- | --- | --- |
+| Gym | Classes and appointments (calendar with its roll), Programs and the exercise bank (library), faults (queue), equipment (library and record page) | Booking someone in (step 2's), the program builder, editing the timetable |
+| Shop | Orders (queue), the catalogue, Shop settings (set-up page) | Stock (a count stepper in place) |
+| Events | The catalogue, the event's page with Who's coming (record page), Check-in (calendar with its roll) | none expected |
+| Online | Courses (catalogue), a course's students (record page) | The course player's preview |
+| Memberships | Plans and passes (catalogue), the ones in trouble (queue, on step 1's `heldBy` queue) | Who holds what, if a queue does not hold it |
+| Team | Time off (queue), Procedures (library) | The roster, Pay |
+| Website | Posts, Help pages, Forms (library), new answers (queue) | The post and form editors' canvases |
+| CRM | Leads (queue), Deals (board), Discounts (library) | none expected |
+| Jobs (no product yet) | Jobs (board and record page), visits (calendar with its roll), sites (library) | none expected |
+
 ## What changes in stages 82 to 85
 
 ADR 1080 says screen-building steps are checked against it before they are built. Platform steps
@@ -656,6 +888,28 @@ its own session and its own worktree:
 4. **A PR, then merge.** The PR names each screen's kind and the lines it meets (screen
    standards), and links the interview and the review.
 
+**Amended 2026-12-03 (ADR 1120): three kinds of work, three reviews.**
+
+| What is built | Before the build | The owner's review |
+| --- | --- | --- |
+| **A pattern** (the component and one worked binding) | Nothing: its slots are in `docs/screen-patterns.md` | A `kim review` of the running screen on the demo gym, as above. Agreed once |
+| **A binding** to a pattern he has agreed | Nothing | In the workbench, in batches (below) |
+| **A hand-written block** | Part 1 above: the interview with mockups | Part 3 above: the running review |
+
+**The review of bindings, in batches.** A session that has written its bindings and their sample
+rows opens a workbench review (`pnpm workbench review start`, stage 88). Each binding is a part
+there, drawn from its sample rows at four widths, with the check's table of the nine tests.
+
+- One review holds every binding of the step. He comments on a frame; the session fixes it and
+  marks it fixed; he closes it and approves the binding. The step is not done while a comment is
+  open or a binding is unapproved.
+- The PR lists the bindings and their approvals.
+- A comment that asks for something no slot holds is not fixed in the binding. The session says
+  so on the comment and stops: the answer is a new slot he agrees (`docs/screen-patterns.md`) or
+  a hand-written block.
+- A change to a binding he has approved (a different fact, another action) makes it stale in the
+  workbench and is approved again. A change of words alone is not reviewed.
+
 **The order:**
 - **Foundations first**, as one step, reviewed the same way: object roles, slices with links
   across the top, in place, sheet and expanded sheet, the queue and the library, message files
@@ -716,7 +970,9 @@ slice has its own:
 
 ## Acceptance criteria
 
-**Every step that changes screens.**
+**Every step that changes screens.** (From step 3 on, amended 2026-12-03: items 1 and 2 are for
+a pattern's worked screen and a hand-written block. A binding to an agreed pattern instead names
+its pattern in the PR and is approved in the workbench, with no comment open.)
 1. Its "what good looks like" was agreed in a kim interview with mockups, linked in the PR.
 2. The owner reviewed it running on the demo gym through `kim review`, and every pin is closed.
 3. The PR names each screen's kind and the lines it meets, or which it leaves out and why.
@@ -804,6 +1060,83 @@ slice has its own:
    and 85 carry the notes of "What changes in stages 82 to 85"; generated docs and pictures are
    current; `SITE.md` is checked.
 
+**Step 11, the binding contract and its check** (added 2026-12-03).
+1. `packages/sdk/src/bindings.ts` holds the binding types for every pattern in
+   `docs/screen-patterns.md`, `BindingOverride` and `checkBindingOverride`, exported from
+   `@composable-os/sdk`. `ObjectSpec.bindings` and `ActSpec.more` exist. `queue` and `act` are
+   otherwise as step 1 built them, and every manifest that passed still passes.
+2. The check refuses each rule of Part K, each by a test, and returns the table of the nine
+   tests for a binding; `cos ext check` prints it.
+3. `WAITING_FOR_BINDING` lists every object whose role asks for a pattern.
+4. `scripts/check-screen-patterns.mjs` (run by `pnpm lint`) fails when the types hold a pattern,
+   slot, option or limit that `docs/screen-patterns.md` does not, or the other way round.
+5. Part K's two worked declarations typecheck in a test fixture. No pack declares a binding and
+   no screen changes.
+
+**Step 12, the queue and the library from a binding** (added 2026-12-03).
+1. `packages/ui/src/patterns/queue.tsx` and `library.tsx`, and their `ui-pattern-*` blocks, draw
+   every slot the list gives them from a resolved binding, built from steps 1 and 2's parts. The
+   app's `/x/<object>` and a slice's home draw a bound object through them.
+2. **`shop.shipment` is bound**, and Shop → Orders drawn from the binding matches the screen step
+   2 built and the owner passed, at phone and laptop widths, by a picture comparison. Step 2's
+   hand-written orders screen is then removed.
+3. **`equipment.item` is bound** as a library, with its editor's sections and what is left out.
+4. A read tool gives a queue's rows (Shop's `shipmentsToSend`), and its permission holds.
+5. The owner agreed both running, in a `kim review`. Both objects leave `WAITING_FOR_BINDING`.
+
+**Step 13, bindings in the workbench** (added 2026-12-03).
+1. A pack's sample rows (`packs/<id>/samples/`) draw each of its bindings in the workbench as a
+   part of the layer "bindings", at four widths, with the check's table. `pnpm workbench verify`
+   draws them all.
+2. An approval is recorded for a binding and goes stale when its declaration, its messages or its
+   pattern change.
+3. `apps/screens` takes a binding's docs pictures from the same rows, and the docs check fails on
+   a binding with no sample rows or a stale picture.
+4. The `write-extension` skill says how to choose a pattern, write a binding and its sample rows,
+   and what review it gets.
+5. A batch review ran once, on step 12's two bindings.
+
+**Step 14, the calendar with its roll and the catalogue from a binding** (added 2026-12-03).
+1. Both patterns are in `packages/ui/src/patterns/` and as blocks, drawing every slot the list
+   gives them, built from `WeekCalendar`, `WorkRow`, `Tick` and `Thumbs`.
+2. **`bookings.class` and `bookings.appointment` are bound**, and the timetable and a class's roll
+   drawn from the binding match what step 2 built and the owner passed. Booking someone in and
+   Today's "up next" stay step 2's hand-written screens.
+3. **`shop.item` is bound** as a catalogue. New and open go to the sell editor where stage 84 has
+   built it, and to today's screen until then.
+4. The owner agreed the catalogue running; the calendar he passed in step 2 and approves in the
+   workbench.
+
+**Step 15, the record page, the set-up page and the board** (added 2026-12-03). For each:
+1. The pattern is in `packages/ui/src/patterns/` and as a block, drawing every slot the list
+   gives it.
+2. One worked binding: the record page for `equipment.item`; the set-up page for Bookings'
+   settings, as sentences with their units (U36); the board for `deals.deal`, on step 1's queue
+   over stages.
+3. The owner agreed each running, in a `kim review`.
+
+**Step 16, bindings for the packs with no screens** (added 2026-12-03).
+1. Leads (a queue), Deals (its record page), Offers (a library of discounts, with codes as rows
+   of the discount's page), Equipment (faults as a queue) and Jobs (a board and a record page for
+   a job, a calendar with its roll for visits, a library of sites) declare their bindings,
+   messages and sample rows, and leave `WAITING_FOR_BINDING`.
+2. None of their objects is drawn by the generic list, but their `setup` objects.
+3. The owner approved each in the workbench.
+4. One e2e journey for the CRM product: a lead is taken, qualified and made a deal, and the deal
+   is dragged to its next stage.
+
+**Step 17, a product changes a binding's words and order** (added 2026-12-03).
+1. The host resolves a binding for a client as the pack's binding, then the product's
+   `BindingOverride`, then the product's messages and glossary, and the app draws that.
+2. `checkBindingOverride` is called by the product check; an override that adds an item or names
+   an unknown one fails it, each by a test.
+3. A test product reorders a queue's facts and renames its terms, and its workbench frame shows
+   it.
+
+**Step 10, added 2026-12-03.** `WAITING_FOR_BINDING` is empty, and the row and the filters step 1
+works out from an object's fields are deleted from `lists.ts`. `CONTEXT.md` has Screen pattern
+and Binding, and `docs/architecture.md` describes them.
+
 ## Dependencies
 
 - **Stage 84's editors.** Stage 84 step 2 (the sell editor) and step 5 (the shop item editor)
@@ -817,6 +1150,15 @@ slice has its own:
 - **Stage 83 step 1, live updates**: the queue's D6 and the dots' refresh. Without it they poll,
   as today.
 - **Stage 79**: built. Its menu is what the foundations regroup.
+- **Stage 88, the component workbench** (PR #654; added 2026-12-03): step 13 draws bindings in it.
+- **Stage 91, the product as a composition spec** (added 2026-12-03): its `Product.bindings`
+  field before step 17. Stage 91 needs step 11 here for `BindingOverride`. Its demo data, when
+  built, feeds the pictures; step 13 does not wait for it.
+- **The archetypes stage and the process-as-a-behaviour stage** (specced beside this amendment):
+  an archetype may carry a binding for the object that spreads it, and a process's gates show as
+  a board's stage sheets. Both build on steps 11 and 15 and change nothing here.
+- **Stage 78, general packs**: a rename of a general pack's identifiers changes the names
+  bindings use. Steps 3 to 8 and 16 read the names as they are when they start.
 - **The owner's answers** to the questions below: question 1 before the foundations place
   Equipment, question 2 before they set the gym's glossary, question 3 before the Shop step.
 
@@ -829,6 +1171,9 @@ batch (#609 and #616), so this takes the next.
 - ADR **1081**, message files and the glossary as built (format, keys, formatter, how a block
   carries them), and ADR **1082**, the `act` depths and the queue and library parts as built,
   both with step 1.
+- Block **CU** (migrations 1790 to 1809, ADRs 1120 to 1129) is the declared screen patterns'
+  (2026-12-03). ADR **1120** is written. ADR **1121**, the patterns and the binding check as
+  built, with steps 11 and 12. Steps 11 to 17 take no number from block CQ.
 - **No migration is expected.** Roles, slices and messages are code. `archivedAt` and
   `shipment.courier` are pack fields the reconciler adds. A step that finds it needs one takes
   1710 onwards.
@@ -847,6 +1192,19 @@ batch (#609 and #616), so this takes the next.
 | 8 | Website | 5181 | Content, Forms, Knowledge |
 | 9 | Across the business: People, the person page, Payments | 5182 | app, core |
 | 10 | The last words and the docs | none | everywhere, docs |
+| 11 | The binding contract and its check (added 2026-12-03) | none | sdk, scripts |
+| 12 | The queue and the library from a binding; Shop orders and equipment bound | 5184 | ui, `blocks/ui-pattern-*`, app, Shop, Equipment |
+| 13 | Bindings in the workbench: sample rows, approvals, docs pictures | the workbench's | `apps/workbench`, `apps/screens`, `apps/docs`, the skill |
+| 14 | The calendar with its roll and the catalogue from a binding; classes and shop items bound | 5185 | ui, blocks, app, Bookings, Shop |
+| 15 | The record page, the set-up page and the board, each with one worked binding | 5186 | ui, blocks, app, Equipment, Bookings' settings, Deals |
+| 16 | Bindings for the packs with no screens: Leads, Deals, Offers, Equipment, Jobs | the workbench's | those packs |
+| 17 | A product changes a binding's words and order | none | core, app, products |
+
+**Amended 2026-12-03:** after step 2, step 11, then step 12, then steps 13, 14 and 15 beside each
+other (12, 14 and 15 change the app's list routes in turn, so each merges before the next
+rebases). A slice step starts when the patterns its screens use are agreed: Team and Website
+after 13; Gym and the Shop, Events, Online and Memberships after 13 and 14. Step 16 after 13, 14
+and 15. Step 17 when stage 91 has the product's field.
 
 **In parallel:** step 1 alone, then step 2 alone. Then steps 3 to 9, at most three at once,
 each when its needs are met, never 7 and 8 together. Step 10 last. The foundations are one step
@@ -908,28 +1266,51 @@ What ADR 1080 left open, decided here:
 Proposed (from the owner's interview of 2026-12-02). Each build step changes its own line here
 (CONTRIBUTING.md, Working in parallel).
 
+Amended and agreed (owner, 2026-12-03, ADR 1120): steps 11 to 17 added, and the needs of steps 3
+to 8 and 10 widened. Steps 1 and 2 are as their own PRs record them.
+
 - **Step 1** — not built — needs: the owner's agreement to this spec, stage 81 step 3, the demo
   gym on main — The foundations: roles, slices and the frame, Today and search, the parts, the
   queue and library, words and the lint
 
 - **Step 2** — not built — needs: step 1, stage 84 step 5 — The Shop, end to end (the pilot)
 
-- **Step 3** — not built — needs: step 2 — Gym
+- **Step 3** — not built — needs: step 2, step 13, step 14 — Gym
 
-- **Step 4** — not built — needs: step 2, stage 84 step 12 — Events
+- **Step 4** — not built — needs: step 2, step 13, step 14, stage 84 step 12 — Events
 
-- **Step 5** — not built — needs: step 2, stage 84 step 14 — Online
+- **Step 5** — not built — needs: step 2, step 13, step 14, stage 84 step 14 — Online
 
-- **Step 6** — not built — needs: step 2, stage 84 step 13 — Memberships
+- **Step 6** — not built — needs: step 2, step 13, step 14, stage 84 step 13 — Memberships
 
-- **Step 7** — not built — needs: step 2 — Team
+- **Step 7** — not built — needs: step 2, step 13 — Team
 
-- **Step 8** — not built — needs: step 2 — Website
+- **Step 8** — not built — needs: step 2, step 13 — Website
 
 - **Step 9** — not built — needs: step 2 — Across the business: People, the person page, Payments
 
-- **Step 10** — not built — needs: step 3, step 4, step 5, step 6, step 7, step 8, step 9 — The
-  last words and the docs
+- **Step 10** — not built — needs: step 3, step 4, step 5, step 6, step 7, step 8, step 9,
+  step 16, step 17 — The last words and the docs
+
+- **Step 11** — not built — needs: step 1, step 2 — The binding contract and its check (sdk only)
+
+- **Step 12** — not built — needs: step 11 — The queue and the library from a binding; Shop
+  orders and equipment bound
+
+- **Step 13** — not built — needs: step 12, the component workbench on main (stage 88; PR #654) — Bindings in the workbench: sample
+  rows, approvals, docs pictures
+
+- **Step 14** — not built — needs: step 12 — The calendar with its roll and the catalogue from a
+  binding; classes and shop items bound
+
+- **Step 15** — not built — needs: step 12 — The record page, the set-up page and the board, each
+  with one worked binding
+
+- **Step 16** — not built — needs: step 13, step 14, step 15 — Bindings for the packs with no
+  screens: Leads, Deals, Offers, Equipment, Jobs
+
+- **Step 17** — not built — needs: step 13, the product's bindings field (stage 91) — A product
+  changes a binding's words and order
 
 ## Questions for the owner
 

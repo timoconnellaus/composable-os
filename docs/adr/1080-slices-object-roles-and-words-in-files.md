@@ -152,3 +152,14 @@ pushed back on parts of this decision. The owner agreed, in an interview that da
 - **"Remove" is a fourth audit verdict.** Screens that exist only because a table does
   (Bookings, Tickets, Passes, Memberships, Students, Who has what, Recent activity, and their
   record pages) are deleted, not redesigned.
+
+## Amended 2026-12-03: declared screen patterns
+
+Agreed with the owner in an interview that day
+([ADR 1120](1120-declared-screen-patterns-and-bindings.md)):
+
+- **What a role gives is a pattern, bound by the pack.** Decision 1's "what it gets" is drawn by a
+  shared pattern from the object's binding, not worked out from the role and the fields.
+- **Act where you are (decision 3) stays declared as `act`** (ADR 1082). The binding declares
+  what the row and the screen show around it.
+- **A `work` object that moves through stages may get a board** in place of a queue.
