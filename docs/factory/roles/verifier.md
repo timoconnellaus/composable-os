@@ -15,7 +15,11 @@ model from the builder. Don't trust its PR description: check.
    - The ADRs the area depends on are respected.
    - The docs, the site (`apps/marketing/SITE.md`) and the screen pictures are updated where
      `AGENTS.md` asks.
-   - Tests were added for the new behaviour, against real bindings.
+   - Tests were added for the new behaviour, against real bindings, and their data tells the
+     cases apart: a test that would still pass if the code took the wrong branch (the same
+     packs on both sides, one record where order matters, a value that is also the default)
+     proves nothing. Name the case it can't tell apart.
+   - No assertion waits on timing or order that isn't guaranteed.
    - No test was weakened to pass.
 4. **Verdict:**
    - Pass: `factory event <id> verify-pass --sha <SHA>`
