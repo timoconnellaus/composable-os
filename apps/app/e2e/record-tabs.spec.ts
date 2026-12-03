@@ -31,12 +31,13 @@ test("a contact's page shows the preset's tabs, joined sections and old links", 
   );
   await expect(page.getByRole("form", { name: "Add activity" })).toBeVisible();
 
-  // Sales holds Leads' list under its heading.
+  // Sales holds Leads' list alone (a deal's people are its parties now, ADR 1141): one section
+  // is the tab itself, with no heading of its own.
   await page.getByRole("tab", { name: "Sales" }).click();
   await expect(page).toHaveURL(/tab=sales/);
   const sales = page.getByTestId("record-tab-sales");
-  await expect(sales.getByTestId("record-section-leads.personLeads")).toBeVisible();
-  await expect(sales.getByRole("heading", { name: "Leads" })).toBeVisible();
+  await expect(sales.getByText("No leads yet")).toBeVisible();
+  await expect(sales.getByTestId(/^record-section-/)).toHaveCount(0);
 
   // Overview joins core's sections: the records they are on (ADR 1141) and what needs
   // attention; a task added there is counted on the tab.
