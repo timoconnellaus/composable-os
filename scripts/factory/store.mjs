@@ -1,11 +1,17 @@
-// Where the factory keeps its state: outside every checkout, so no session working in a repo can
-// read the hidden scenarios by accident, and the Orca plugin can read one file.
+// Where the factory keeps things, outside every checkout, in two places:
 //
-//   $FACTORY_HOME (default ~/.composable-os-factory)
-//     state.json            items, the owner's stage ranking, the line's state, parallelism
+//   $FACTORY_HOME (default ~/.composable-os-factory): hidden. The OS sandbox and the guard close it
+//   to every session in an item's workspace (the contract session may write its own scenarios).
 //     scenarios/<item>/     the item's executable scenarios and manifest.json, until merge
-//     walkthroughs/<item>/  recorded walkthrough videos
 //     briefs/<item>.md      a private item's brief (one not on GitHub)
+//     runs/                 scenario runs: clean checkouts and their logs
+//
+//   $FACTORY_SHARED (default ~/.local/share/composable-os-factory): open, so the `factory` command
+//   loads even inside a sandbox, and the design check can read the walkthroughs.
+//     bin/                  the installed factory (`factory install`)
+//     state.json            items, the owner's stage ranking, the line's state, parallelism
+//     walkthroughs/<item>/  recorded walkthroughs: videos, scene pictures, their words and findings
+//     floor.html            the floor, as last sent to kim
 
 import {
   existsSync,
@@ -22,10 +28,16 @@ export function home() {
   return resolve(process.env.FACTORY_HOME ?? join(homedir(), ".composable-os-factory"));
 }
 
+export function shared() {
+  return resolve(
+    process.env.FACTORY_SHARED ?? join(homedir(), ".local/share/composable-os-factory"),
+  );
+}
+
 export const paths = {
-  state: () => join(home(), "state.json"),
+  state: () => join(shared(), "state.json"),
   scenarios: (id) => join(home(), "scenarios", id),
-  walkthroughs: (id) => join(home(), "walkthroughs", id),
+  walkthroughs: (id) => join(shared(), "walkthroughs", id),
   brief: (id) => join(home(), "briefs", `${id}.md`),
 };
 
@@ -38,7 +50,7 @@ export function load() {
 }
 
 export function save(state) {
-  mkdirSync(home(), { recursive: true });
+  mkdirSync(shared(), { recursive: true });
   const file = paths.state();
   const tmp = `${file}.${process.pid}.tmp`;
   writeFileSync(tmp, `${JSON.stringify(state, null, 2)}\n`);

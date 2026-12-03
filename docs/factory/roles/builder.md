@@ -21,7 +21,7 @@ You build one item to its spec, in this workspace, as one PR.
   each is met, and ends with `Factory-Item: <id>`. If the item repairs an earlier PR (a bug), add
   `Reworks: #N`.
 - **Commit everything, then finish with:**
-  `factory event <id> built --pr <N> --sha $(git rev-parse HEAD)`
+  `factory event <id> built --pr <N>`
 
 **On a bounce,** the verifier's findings are in the item's history (`factory status`). Fix
 the cause, not the symptom, then send `built` again.

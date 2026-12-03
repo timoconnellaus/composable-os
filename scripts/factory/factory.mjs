@@ -37,7 +37,7 @@ import { renderFloor } from "./floor.mjs";
 import { apply, newItem, order, role, TransitionError, verifierModel } from "./machine.mjs";
 import { measures, reworkLinks } from "./measures.mjs";
 import { readManifest, runScenarios } from "./scenarios.mjs";
-import { home, itemAt, load, paths, save } from "./store.mjs";
+import { home, itemAt, load, paths, save, shared } from "./store.mjs";
 
 // The checkout the factory reads specs, roles and docs from. The installed copy (`factory install`)
 // is told it by the shim, so item workspaces branched from an older main still get today's rules.
@@ -137,7 +137,7 @@ function factoryIssues() {
 function refreshFloor(s) {
   if (!s.floor) return;
   try {
-    const file = join(home(), "floor.html");
+    const file = join(shared(), "floor.html");
     writeFileSync(file, renderFloor(s, { repo: s.floor.repo }));
     sh("kim", ["artifact", "update", s.floor.session, s.floor.artifact, "--file", file]);
   } catch (err) {
@@ -182,7 +182,7 @@ function rolePrompt(item, r) {
     `You are the ${r} for factory item ${item.id}: ${item.title}. ${src}`,
     `Read ${join(ROOT, "docs/factory/README.md")} and your role below before anything else. When you`,
     `finish, run the event your role names (factory event ${item.id} <type> ...) and stop.`,
-    `\`factory\` is a command on your PATH; this workspace's branch may not have the factory's files.`,
+    `\`factory\` is a command on your PATH; this workspace's branch may not have the factory's files. Run it as a plain command (no cd, pipe, redirect or $(...)): only a plain call runs outside the sandbox. It takes your commit from HEAD, and \`--sha main\` for main.`,
     ...request,
     "",
     brief,
@@ -227,6 +227,7 @@ function launch(item, { dryRun } = {}) {
     "--json",
   ];
   if (dryRun) return { role: r, model, args };
+  guardWorkspace(item.worktree, { role: r, id: item.id });
   sh("orca", args);
   return { role: r, model };
 }
@@ -317,12 +318,16 @@ const STANDING = (repo) => [
 // Every session in an item's workspace runs the guard (scripts/factory/guard.mjs) before each tool
 // call. It goes in the workspace's local Claude settings, which git ignores, so it needs nothing on
 // the branch and no change to the repo's shared settings.
-function guardWorkspace(worktree) {
-  const guard = join(home(), "bin", "guard.mjs");
+function guardWorkspace(worktree, { role: r, id } = {}) {
+  const guard = join(shared(), "bin", "guard.mjs");
   if (!existsSync(guard)) throw new Error("the guard isn't installed: run factory install");
   const file = join(worktree, ".claude", "settings.local.json");
   const current = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
-  const homeRel = home().startsWith(homedir()) ? `~${home().slice(homedir().length)}` : home();
+  const tilde = (p) => (p.startsWith(homedir()) ? `~${p.slice(homedir().length)}` : p);
+  const homeRel = tilde(home());
+  // Written again before each session, for its role: only the contract session may write its own
+  // item's scenarios (the narrower allow wins over the home's deny).
+  const own = r === "contract" && id ? tilde(paths.scenarios(id)) : null;
   // Three layers: the OS sandbox denies every Bash process the factory's home (globs, python and
   // node included); permission rules cover the Read, Grep and Glob tools and this file; the guard
   // hook checks every tool call against the item's role. Only the `factory` command runs outside
@@ -333,13 +338,16 @@ function guardWorkspace(worktree) {
     allowUnsandboxedCommands: false,
     autoAllowBashIfSandboxed: true,
     excludedCommands: ["factory *"],
-    filesystem: { denyRead: [homeRel] },
+    filesystem: {
+      denyRead: [homeRel],
+      ...(own ? { allowRead: [own], allowWrite: [own] } : {}),
+    },
   };
-  const deny = [`Read(${homeRel}/**)`, `Edit(${homeRel}/**)`, "Edit(.claude/**)"];
-  current.permissions = {
-    ...current.permissions,
-    deny: [...new Set([...(current.permissions?.deny ?? []), ...deny])],
-  };
+  const hidden = own ? [`${homeRel}/briefs`, `${homeRel}/runs`] : [homeRel];
+  const deny = [...hidden.flatMap((h) => [`Read(${h}/**)`, `Edit(${h}/**)`]), "Edit(.claude/**)"];
+  // Permission rules are rewritten whole each time (the previous role's are not kept), and
+  // `factory` runs without a prompt, so a session can't stall waiting for one.
+  current.permissions = { allow: ["Bash(factory *)"], deny };
   current.hooks = {
     ...current.hooks,
     PreToolUse: [
@@ -500,7 +508,7 @@ const commands = {
       worktree: worktree ?? `<worktree for ${item.id}>`,
     });
     if (!f["dry-run"]) {
-      guardWorkspace(s.items[item.id].worktree);
+      guardWorkspace(s.items[item.id].worktree, { role: "contract", id: item.id });
       save(s);
     }
     const l = launch(s.items[item.id], { dryRun: f["dry-run"] });
@@ -529,6 +537,10 @@ const commands = {
           `the ${r} of ${caller.id} may send only: ${(ROLE_EVENTS[r] ?? []).join(", ") || "nothing"}`,
         );
     }
+    // A commit defaults to the caller's HEAD, so no session needs `$(git rev-parse HEAD)`, which
+    // would keep the call in the sandbox.
+    if (["built", "verify-pass", "fixed"].includes(type) && !f.sha && caller)
+      f.sha = sh("git", ["rev-parse", "HEAD"]).trim();
     if (type === "verify-pass") {
       const ran = item.scenarioRun;
       if (!ran || ran.sha !== f.sha || !ran.passed)
@@ -563,6 +575,10 @@ const commands = {
     const s = load();
     const item = s.items[f._[0]];
     if (!item) throw new Error(`no item ${f._[0]}`);
+    if (f.sha === "main") {
+      sh("git", ["fetch", "-q", "origin", "main"], { cwd: ROOT });
+      f.sha = sh("git", ["rev-parse", "origin/main"], { cwd: ROOT }).trim();
+    }
     const sha =
       f.sha ??
       (item.pr
@@ -772,7 +788,7 @@ main: ${m.mainGreen} of the last finished CI runs green`);
           { cwd: ROOT },
         ),
       );
-      const file = join(home(), "floor.html");
+      const file = join(shared(), "floor.html");
       writeFileSync(file, renderFloor(s, { repo }));
       const art = JSON.parse(
         sh("kim", [
@@ -821,7 +837,7 @@ main: ${m.mainGreen} of the last finished CI runs green`);
   // `factory` command on the PATH. Sessions run that command, so an item's workspace needs nothing
   // from the branch it was cut from, and a builder can't edit the guard or the rules it runs under.
   install() {
-    const bin = join(home(), "bin");
+    const bin = join(shared(), "bin");
     mkdirSync(bin, { recursive: true });
     for (const f of readdirSync(import.meta.dirname).filter(
       (f) => f.endsWith(".mjs") && !f.endsWith(".test.mjs"),
@@ -829,7 +845,7 @@ main: ${m.mainGreen} of the last finished CI runs green`);
       copyFileSync(join(import.meta.dirname, f), join(bin, f));
     copyFileSync(
       join(import.meta.dirname, "../stage-status.mjs"),
-      join(home(), "stage-status.mjs"),
+      join(shared(), "stage-status.mjs"),
     );
     const shim = join(homedir(), ".local/bin/factory");
     mkdirSync(dirname(shim), { recursive: true });

@@ -147,7 +147,7 @@ The factory proposes changes to this table from the measures. The owner approves
 ## Commands
 
 `pnpm factory install` puts the factory outside every checkout: its scripts in
-`~/.composable-os-factory/bin/` and a `factory` command on the PATH that reads its rules from this
+`~/.local/share/composable-os-factory/bin/` and a `factory` command on the PATH that reads its rules from this
 checkout. Sessions use that command, so an item's workspace needs nothing from its branch, and a
 builder can't change the rules it runs under. Run it again after changing `scripts/factory/`.
 `factory` with no arguments lists the commands. The commands used most:
@@ -164,7 +164,7 @@ factory merge s91-2      # only when the verdict and green CI are for the latest
 factory measures
 ```
 
-The state file is `~/.composable-os-factory/state.json` (`$FACTORY_HOME` moves it).
+The state file is `~/.local/share/composable-os-factory/state.json`, next to the walkthroughs (`$FACTORY_SHARED` moves them). The hidden scenarios, private briefs and scenario runs are in `~/.composable-os-factory/` (`$FACTORY_HOME`), closed to every session but the contract.
 
 ## Where the owner sees it
 

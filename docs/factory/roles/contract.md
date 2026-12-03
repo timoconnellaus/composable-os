@@ -24,7 +24,7 @@ session that may write to the factory's home.
 
    Add `manifest.json` (format in `scripts/factory/scenarios.mjs`), with `files[].to` where each
    test belongs in the repo, and `walkthrough` for screen items.
-5. **Check they fail now.** Run `factory scenarios <id> --sha $(git rev-parse origin/main)`.
+5. **Check they fail now.** Run `factory scenarios <id> --sha main`.
    On today's `main` they should fail for the right reason (the feature is missing), not crash. A
    scenario that passes before the build tests nothing: rewrite it.
 6. Write `examples.md` next to them, in plain words, for the owner and the retro.

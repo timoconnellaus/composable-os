@@ -56,7 +56,7 @@ to see:
 |---|---|
 | spec drift | the contract session's finding |
 | agree the mockup | the kim interview with the designer's options, the critic's scores and the pick |
-| watch the walkthrough | the video in `~/.composable-os-factory/walkthroughs/<id>/`, opened in Orca |
+| watch the walkthrough | the video in `~/.local/share/composable-os-factory/walkthroughs/<id>/`, opened in Orca |
 | stuck | the history and the last session's output |
 
 The owner answers. Then:

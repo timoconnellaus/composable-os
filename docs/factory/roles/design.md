@@ -19,7 +19,7 @@ rubric. The deterministic checks have already run on every scene. You judge what
    - `.txt`: the visible words
    - `.json`: the findings, and the known problems it skipped
 
-   They are in `~/.composable-os-factory/walkthroughs/<id>/<sha>/`. Open each picture and look at
+   They are in `~/.local/share/composable-os-factory/walkthroughs/<id>/<sha>/`. Open each picture and look at
    it, reading the words beside it so small text isn't misread. Pull frames from the video where
    something moves (`ffmpeg -i <video> -vf fps=1 frame-%03d.png`).
 3. **Read every value as the person would.** The checks catch text that is plainly code. You catch
