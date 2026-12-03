@@ -22,12 +22,13 @@ import { TwoStepButton } from "../assistant/cards/parts.tsx";
 import { ChangePreview, RiskBadge, StatusBadge } from "./change-preview.tsx";
 import {
   groupPreview,
+  type ObjectLookup,
   pendingActionTitle,
   readAgainSuggestion,
   summariseDecision,
   toolOf,
 } from "./describe.ts";
-import { decide, useRecordNames, useRefreshAfterDecision } from "./hooks.ts";
+import { decide, useObjectWords, useRecordNames, useRefreshAfterDecision } from "./hooks.ts";
 import { OutboundPreview } from "./outbound-preview.tsx";
 import { DryRunNotes, ToolCallPreview } from "./tool-call-preview.tsx";
 import { VerdictNote } from "./verdict-note.tsx";
@@ -146,11 +147,11 @@ function ChangeSetView({
   const pending = actions.filter((a) => a.status === "pending");
   const selected = pending.filter((a) => !deselected.has(a.id));
   const all = selected.length === pending.length;
-  const allEntries = useMemo(() => actions.flatMap((a) => a.preview), [actions]);
-  const names = useRecordNames(allEntries);
+  const names = useRecordNames(actions);
+  const objects = useObjectWords();
   const titles = useMemo(
-    () => new Map(actions.map((a) => [a.id, pendingActionTitle(a)])),
-    [actions],
+    () => new Map(actions.map((a) => [a.id, pendingActionTitle(a, objects)])),
+    [actions, objects],
   );
 
   async function run(decision: Decision, confirm?: string) {
@@ -317,6 +318,7 @@ function ChangeSetView({
               title={titles.get(action.id) ?? action.operation}
               titles={titles}
               names={names}
+              objects={objects}
               selected={!deselected.has(action.id)}
               onSelect={(checked) =>
                 setDeselected((current) => {
@@ -344,6 +346,7 @@ function ActionItem({
   title,
   titles,
   names,
+  objects,
   selected,
   onSelect,
   isAdmin,
@@ -354,6 +357,7 @@ function ActionItem({
   title: string;
   titles: Map<string, string>;
   names: Map<string, string>;
+  objects: ObjectLookup;
   selected: boolean;
   onSelect: (checked: boolean) => void;
   isAdmin: boolean;
@@ -362,7 +366,10 @@ function ActionItem({
 }) {
   const [details, setDetails] = useState(false);
   const suggested = useMemo(() => readAgainSuggestion(action.preview), [action.preview]);
-  const groups = useMemo(() => groupPreview(action.preview), [action.preview]);
+  const groups = useMemo(
+    () => groupPreview(action.preview, { names, objects }),
+    [action.preview, names, objects],
+  );
   const pending = action.status === "pending";
   const checkboxId = `select-${action.id}`;
   return (
@@ -405,7 +412,7 @@ function ActionItem({
           />
         ) : (
           <>
-            <ChangePreview groups={groups} names={names} />
+            <ChangePreview groups={groups} names={names} objects={objects} />
             {(!action.preview.length || action.notes.length > 0) && (
               <ToolCallPreview
                 input={action.input}

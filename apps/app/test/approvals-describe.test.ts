@@ -5,10 +5,13 @@ import {
   actionTitle,
   diffLines,
   groupPreview,
+  isRecordId,
+  type ObjectWords,
   type PreviewEntry,
+  pendingActionTitle,
   readAgainSuggestion,
-  shortId,
   summariseDecision,
+  unnamed,
 } from "../src/components/approvals/describe.ts";
 
 const update = (id: string, diff: PreviewEntry["diff"]): PreviewEntry => ({
@@ -90,10 +93,120 @@ describe("groupPreview", () => {
   });
 });
 
-describe("shortId", () => {
-  it("shortens real ids and names provisional ones", () => {
-    expect(shortId("per_01JBCDEFGHJKMNPQRSTVWXYZ12")).toBe("per_01JB…");
-    expect(shortId("per_pending_01JB")).toBe("new person");
+describe("unnamed", () => {
+  it("names a record with no name to show by its kind, never its id (U14)", () => {
+    expect(unnamed("person", "per_01JBCDEFGHJKMNPQRSTVWXYZ12")).toBe("Person");
+    expect(unnamed("", "per_pending_01JBCDEFGHJKMNPQRSTVWXYZ12")).toBe("New person");
+    expect(unnamed("shop.variant", VARIANT, objects)).toBe("Variant");
+    expect(unnamed("shop.variant", VARIANT)).toBe("Variant");
+  });
+});
+
+// Issue #695: an approval card names each record the way the record's page does.
+const VARIANT = "rec_01M8ABCDEFGHJKMNPQRSTVWXYZ";
+const TEE = "rec_01M8BBCDEFGHJKMNPQRSTVWXYZ";
+const HOODIE = "rec_01M8CBCDEFGHJKMNPQRSTVWXYZ";
+const WORDS: Record<string, ObjectWords> = {
+  "shop.variant": {
+    label: "Variant",
+    plural: "Variants",
+    fields: [
+      { name: "item", label: "Item", fieldType: "relation", options: { to: "shop.item" } },
+      { name: "name", label: "Name", fieldType: "text", options: null },
+    ],
+  },
+  "shop.item": { label: "Item", plural: "Items", fields: [] },
+};
+const objects = (name: string) => WORDS[name];
+const names = new Map([
+  [VARIANT, "Club tee, M"],
+  [TEE, "Club tee"],
+  [HOODIE, "Club hoodie"],
+]);
+
+/** Every word a card would show for these groups, its heading's kind included. */
+function shown(groups: ReturnType<typeof groupPreview>): string[] {
+  return groups.flatMap((g) => g.lines.flatMap((l) => [l.label, l.text, l.before ?? ""]));
+}
+
+describe("an approval card names records, never ids (issue #695)", () => {
+  const moveVariant: PreviewEntry = {
+    object: "shop.variant",
+    id: VARIANT,
+    action: "update",
+    diff: { item: { before: TEE, after: HOODIE } },
+  };
+
+  it("names a relation's records before and after", () => {
+    expect(diffLines(moveVariant, { names, objects })).toEqual([
+      { kind: "change", label: "Item", text: "Club hoodie", before: "Club tee" },
+    ]);
+  });
+
+  it("says a record it cannot name by its kind", () => {
+    const lines = diffLines(moveVariant, { objects });
+    expect(lines).toEqual([{ kind: "change", label: "Item", text: "an item", before: "an item" }]);
+    expect(diffLines(moveVariant).flatMap((l) => [l.text, l.before])).not.toContain(TEE);
+  });
+
+  it("names records in lists and links", () => {
+    const lines = diffLines(
+      {
+        object: "task",
+        id: "tsk_01M8ABCDEFGHJKMNPQRSTVWXYZ",
+        action: "update",
+        diff: { links: { before: [], after: [{ object: "shop.variant", id: VARIANT }] } },
+      },
+      { names, objects },
+    );
+    expect(lines).toEqual([{ kind: "add", label: "Links", text: "Club tee, M" }]);
+  });
+
+  it("titles the action by the object's label, not its key", () => {
+    expect(
+      pendingActionTitle(
+        { operation: "record.update", preview: [moveVariant], input: { object: "shop.variant" } },
+        objects,
+      ),
+    ).toBe("Update variant");
+    expect(actionTitle("record.update", [moveVariant, { ...moveVariant, id: TEE }])).toBe(
+      "Update 2 variants",
+    );
+  });
+
+  it("says a stock correction as the stock of its record, with its reason", () => {
+    const groups = groupPreview(
+      [
+        {
+          object: "stock_movement",
+          id: "stm_01M8ABCDEFGHJKMNPQRSTVWXYZ",
+          action: "create",
+          diff: {
+            object: { before: null, after: "shop.variant" },
+            record: { before: null, after: VARIANT },
+            place: { before: null, after: "default" },
+            kind: { before: null, after: "adjusted" },
+            quantity: { before: null, after: 12 },
+            reason: { before: null, after: "A box of 12 arrived from the supplier" },
+          },
+        },
+      ],
+      { names, objects },
+    );
+    expect(groups).toHaveLength(1);
+    expect(groups[0]?.about).toEqual({ object: "shop.variant", id: VARIANT });
+    expect(groups[0]?.lines).toEqual([
+      { kind: "add", label: "Correction", text: "+12" },
+      { kind: "note", label: "Reason", text: "A box of 12 arrived from the supplier" },
+    ]);
+    expect(shown(groups).filter(isRecordId)).toEqual([]);
+    expect(shown(groups).join(" ")).not.toMatch(/shop\.variant|adjusted|default/);
+  });
+
+  it("recognises record ids", () => {
+    expect(isRecordId(VARIANT)).toBe(true);
+    expect(isRecordId("per_pending_01M8ABCDEFGHJKMNPQRSTVWXYZ")).toBe(true);
+    expect(isRecordId("Club tee")).toBe(false);
   });
 });
 

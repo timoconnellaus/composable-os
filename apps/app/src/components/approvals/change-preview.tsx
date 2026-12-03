@@ -8,10 +8,11 @@ import { useState } from "react";
 import {
   type DiffLine,
   isProvisional,
-  noun,
+  nounOf,
+  type ObjectLookup,
   objectOfPrefix,
   type PreviewGroup,
-  shortId,
+  unnamed,
 } from "./describe.ts";
 
 const RISK_STYLE: Record<string, string> = {
@@ -62,47 +63,46 @@ export function StatusBadge({ status }: { status: string }) {
   );
 }
 
-/** A record's name (or short id) linking to its page; provisional records are not links yet. */
+/**
+ * A record's name, as its page names it, linking to its page; never its id (U14). One with no
+ * name to show reads as its kind. Provisional records are not links yet.
+ */
 export function RecordLink({
   object,
   id,
   names,
+  objects,
 }: {
   object: string;
   id: string;
-  names: Map<string, string>;
+  names: ReadonlyMap<string, string>;
+  objects?: ObjectLookup | undefined;
 }) {
   const kind = object || objectOfPrefix(id.split("_")[0] ?? "");
   const name = names.get(id);
-  const label = name ?? shortId(id);
+  const label = name ?? unnamed(kind, id, objects);
   if (isProvisional(id)) {
-    return (
-      <span className="font-medium" title={id}>
-        {name ? `${name} (new)` : label}
-      </span>
-    );
+    return <span className="font-medium">{name ? `${name} (new)` : label}</span>;
   }
   const className = "font-medium underline-offset-2 hover:underline";
   if (kind === "person") {
     return (
-      <Link to="/people/$id" params={{ id }} className={className} title={id}>
+      <Link to="/people/$id" params={{ id }} className={className}>
         {label}
       </Link>
     );
   }
   if (kind === "organisation") {
     return (
-      <Link to="/organisations/$id" params={{ id }} className={className} title={id}>
+      <Link to="/organisations/$id" params={{ id }} className={className}>
         {label}
       </Link>
     );
   }
-  return (
-    <span className="font-medium" title={id}>
-      {label}
-    </span>
-  );
+  return <span className="font-medium">{label}</span>;
 }
+
+const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 function Line({ line }: { line: DiffLine }) {
   const label = line.label ? `${line.label}: ` : "";
@@ -137,16 +137,24 @@ function Line({ line }: { line: DiffLine }) {
       </div>
     );
   }
-  return <div className="text-muted-foreground">{line.text}</div>;
+  return (
+    <div className="text-muted-foreground">
+      {label}
+      {line.text}
+    </div>
+  );
 }
 
 /** The diff of one pending action, grouped by records that change the same way. */
 export function ChangePreview({
   groups,
   names,
+  objects,
 }: {
   groups: PreviewGroup[];
-  names: Map<string, string>;
+  names: ReadonlyMap<string, string>;
+  /** Objects' words (`useObjectWords`), for objects the browser's registry does not hold. */
+  objects?: ObjectLookup | undefined;
 }) {
   if (!groups.length) return null;
   return (
@@ -156,6 +164,7 @@ export function ChangePreview({
           key={`${group.object}:${group.action}:${group.ids[0]}`}
           group={group}
           names={names}
+          objects={objects}
           labelled={groups.length > 1 || group.ids.length === 1}
         />
       ))}
@@ -166,10 +175,12 @@ export function ChangePreview({
 function PreviewGroupView({
   group,
   names,
+  objects,
   labelled,
 }: {
   group: PreviewGroup;
-  names: Map<string, string>;
+  names: ReadonlyMap<string, string>;
+  objects: ObjectLookup | undefined;
   labelled: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -177,17 +188,30 @@ function PreviewGroupView({
   const first = group.ids[0] ?? "";
   return (
     <div className="grid gap-1 rounded-md bg-muted/60 px-2.5 py-1.5 font-mono text-xs leading-relaxed">
-      {labelled && (
+      {group.about ? (
+        // A stock movement reads as the stock of the record it changes.
         <div className="font-sans text-xs text-muted-foreground">
-          {many ? (
-            `${group.ids.length} ${noun(group.object, group.ids.length)}`
-          ) : (
-            <>
-              <span className="capitalize">{noun(group.object)}</span>{" "}
-              <RecordLink object={group.object} id={first} names={names} />
-            </>
-          )}
+          Stock of{" "}
+          <RecordLink
+            object={group.about.object}
+            id={group.about.id}
+            names={names}
+            objects={objects}
+          />
         </div>
+      ) : (
+        labelled && (
+          <div className="font-sans text-xs text-muted-foreground">
+            {many ? (
+              `${group.ids.length} ${nounOf(group.object, group.ids.length, objects)}`
+            ) : (
+              <>
+                {upperFirst(nounOf(group.object, 1, objects))}{" "}
+                <RecordLink object={group.object} id={first} names={names} objects={objects} />
+              </>
+            )}
+          </div>
+        )
       )}
       {group.lines.map((line) => (
         <Line key={`${line.kind}:${line.label}:${line.text}`} line={line} />
@@ -209,7 +233,7 @@ function PreviewGroupView({
             <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1" data-testid="record-list">
               {group.ids.map((id) => (
                 <li key={id}>
-                  <RecordLink object={group.object} id={id} names={names} />
+                  <RecordLink object={group.object} id={id} names={names} objects={objects} />
                 </li>
               ))}
             </ul>

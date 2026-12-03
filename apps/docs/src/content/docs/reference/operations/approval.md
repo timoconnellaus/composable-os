@@ -139,6 +139,7 @@ One change set with every action in it: operation, risk class, the agent's reaso
 | `actions[].preview[].id` | string | yes |   |   |
 | `actions[].preview[].action` | string | yes |   |   |
 | `actions[].preview[].diff` | map of object | yes |   |   |
+| `actions[].names` | map of string | yes |   |   |
 | `actions[].simulatedOutput` | any or null | yes |   |   |
 | `actions[].bulkSize` | number | yes |   |   |
 | `actions[].notes` | array of string | yes |   |   |
@@ -408,6 +409,7 @@ Check what happened to changes queued for approval. Pass actionId for one pendin
 | `changeSets[].actions[].preview[].id` | string | yes |   |   |
 | `changeSets[].actions[].preview[].action` | string | yes |   |   |
 | `changeSets[].actions[].preview[].diff` | map of object | yes |   |   |
+| `changeSets[].actions[].names` | map of string | yes |   |   |
 | `changeSets[].actions[].simulatedOutput` | any or null | yes |   |   |
 | `changeSets[].actions[].bulkSize` | number | yes |   |   |
 | `changeSets[].actions[].notes` | array of string | yes |   |   |

@@ -20,7 +20,11 @@ Each operation call passes through the approval pipeline
 
 A `review` decision dry-runs the operation, which causes no real effect, and records a pending
 action with its diff; a person approves or rejects it
-([ADR 0022](../adr/0022-approval-queue-and-simulation.md)). Every decision is audited.
+([ADR 0022](../adr/0022-approval-queue-and-simulation.md)). Every decision is audited. The diff
+names each record it shows as the record's page names it, never by its id: reading a pending
+action (`approval.get`, `approval.status`) gives `names`, the name of every record its diff
+names (the record it changes, the records its relations point at, the record whose stock it
+changes), as the reader may see them.
 
 ## What only a person does
 

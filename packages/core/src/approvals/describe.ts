@@ -1,6 +1,7 @@
 // A pending action in words a reviewer reads: "Update 38 people", "Create person", "Log activity".
 // Pure and browser-safe: the Approvals inbox and the chat's cards show these titles, and the server
 // builds the second step's labels and the exact phrase from them (ADR 0345), so they always agree.
+import { getObject } from "../fields/index.ts";
 
 export interface PreviewEntry {
   object: string;
@@ -17,11 +18,29 @@ const NOUNS: Record<string, [string, string]> = {
   affiliation: ["affiliation", "affiliations"],
   connected_app: ["connected app", "connected apps"],
   view: ["saved view", "saved views"],
+  stock_movement: ["stock movement", "stock movements"],
 };
 
+/**
+ * A record's kind in words: the core's own, else its object's label ("Variant" → "variant"),
+ * else the last part of its name spelled out. Never the object's key ("shop.variant").
+ */
 export function noun(object: string, count = 1): string {
-  const [one, many] = NOUNS[object] ?? [object.replace(/_/g, " "), `${object.replace(/_/g, " ")}s`];
-  return count === 1 ? one : many;
+  const known = NOUNS[object];
+  if (known) return count === 1 ? known[0] : known[1];
+  const definition = getObject(object);
+  if (definition?.label) {
+    return lowerFirst(
+      count === 1 ? definition.label : (definition.plural ?? `${definition.label}s`),
+    );
+  }
+  const plain = (object.split(".").at(-1) ?? object).replace(/_/g, " ");
+  return count === 1 ? plain : `${plain}s`;
+}
+
+/** "Variant" → "variant", in a sentence; an acronym ("SKU") stays as it is. */
+export function lowerFirst(label: string): string {
+  return /^[A-Z][^A-Z]/.test(label) ? label.charAt(0).toLowerCase() + label.slice(1) : label;
 }
 
 const VERBS: Record<string, string> = {
@@ -78,9 +97,20 @@ export function toolInputs(input: unknown): { name: string; value: string }[] {
   }));
 }
 
+/**
+ * The object an operation acts on: its first part (`person.update` → person), or for the
+ * generic record operations (`record.update`) the object it is called with.
+ */
+function objectOf(operation: string, preview: readonly PreviewEntry[], input?: unknown): string {
+  const head = operation.split(".")[0] ?? operation;
+  if (head !== "record") return head;
+  const named = (input as { object?: unknown } | null | undefined)?.object;
+  if (typeof named === "string" && named) return named;
+  return preview[0]?.object ?? head;
+}
+
 /** Records of the operation's own object the preview touches, falling back to any record. */
-function mainRecords(operation: string, preview: readonly PreviewEntry[]): PreviewEntry[] {
-  const object = operation.split(".")[0] ?? "";
+function mainRecords(object: string, preview: readonly PreviewEntry[]): PreviewEntry[] {
   const own = preview.filter((p) => p.object === object);
   return own.length ? own : [...preview];
 }
@@ -91,14 +121,21 @@ export function actionTitle(
   preview: readonly PreviewEntry[],
   input?: unknown,
   bulkSize = 1,
+  /** A record's kind in words, for a screen that knows more objects than this registry. */
+  nounOf: (object: string, count: number) => string = noun,
 ): string {
-  const base = baseTitle(operation, preview, input);
+  const base = baseTitle(operation, preview, input, nounOf);
   // Nothing to preview (it runs on approval, or is a tool): the count it was queued with says
   // how much it touches, so "Run automation" over 500 records says so.
   return !preview.length && bulkSize > 1 ? `${base} (${bulkSize} records)` : base;
 }
 
-function baseTitle(operation: string, preview: readonly PreviewEntry[], input?: unknown): string {
+function baseTitle(
+  operation: string,
+  preview: readonly PreviewEntry[],
+  input: unknown,
+  nounOf: (object: string, count: number) => string,
+): string {
   const args = (input ?? {}) as {
     id?: unknown;
     version?: unknown;
@@ -117,10 +154,10 @@ function baseTitle(operation: string, preview: readonly PreviewEntry[], input?: 
   }
   const tool = toolOf(operation);
   if (tool) return `${spelled(tool.tool)} (${tool.extension} tool)`;
-  const object = operation.split(".")[0] ?? operation;
-  const count = new Set(mainRecords(operation, preview).map((p) => p.id)).size;
+  const object = objectOf(operation, preview, input);
+  const count = new Set(mainRecords(object, preview).map((p) => p.id)).size;
   const verb = verbOf(operation);
-  return count > 1 ? `${verb} ${count} ${noun(object, count)}` : `${verb} ${noun(object)}`;
+  return count > 1 ? `${verb} ${count} ${nounOf(object, count)}` : `${verb} ${nounOf(object, 1)}`;
 }
 
 /** The operation outbound (gatekeeper) items carry (ADR 0051). */
