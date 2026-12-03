@@ -75,6 +75,7 @@ import {
   stockMovesManifestSchema,
 } from "./stock.ts";
 import { checkObjectTeam, teamManifestSchema } from "./team.ts";
+import { PACK_TIERS } from "./tier.ts";
 import { checkObjectUnique, uniqueManifestSchema } from "./unique.ts";
 import { checkObjectWorkedOn, workedOnManifestSchema } from "./worked-on.ts";
 
@@ -893,6 +894,8 @@ export const manifestSchema = z.object({
   contractVersion: z.number().int(),
   label: z.string().max(100).optional(),
   description: z.string().max(2000).optional(),
+  /** General or domain (ADR 0980, stage 78 step 4); every shipped pack declares one. */
+  tier: z.enum(PACK_TIERS).optional(),
   requires: z
     .array(z.string().regex(/^[a-z][a-z0-9]*$/))
     .max(10)
@@ -1106,6 +1109,7 @@ export function toManifest(extension: Extension): ExtensionManifest {
     contractVersion: extension.contractVersion,
     ...(extension.label ? { label: extension.label } : {}),
     ...(extension.description ? { description: extension.description } : {}),
+    ...(extension.tier ? { tier: extension.tier } : {}),
     permissions: extension.permissions ?? {},
     objects: Object.fromEntries(
       Object.entries(extension.objects ?? {}).map(([name, object]) => [

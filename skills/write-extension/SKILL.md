@@ -47,6 +47,12 @@ Read these before writing. They are the source of truth; this skill only gives t
    its own `packs` too, and must list it if its menu names it (step 8). Keep `composableOs.optional: true` in `package.json` unless the
    request says everyone gets it: an optional extension does nothing until an admin installs it,
    so say that when you report the work.
+   **Declare its tier** in `defineExtension`: `tier: "general"` when a business of a different
+   kind would install it unchanged (words do not decide it, its objects and rules do), else
+   `tier: "domain"` (Programs, a gym's training, is the one today; ADR 0980). Every pack in
+   `packs/` declares one: `pnpm lint` refuses a pack without (`scripts/check-pack-tiers.mjs`). A
+   general pack never requires a domain pack, nor names a domain pack's object outside a part that
+   needs it: `cos ext check` and the install refuse both, naming the two packs.
 4. **Declare the objects** in `index.ts` with `defineExtension`. For each: `label`, `plural`,
    `icon`, `titleField`, `description`, `fields`. Use the field type that says what the value is
    (`currency`, `date`, `user`, `select` with options), not `text` for everything. A `formula`
@@ -571,7 +577,8 @@ extension declares it; it never implements it. Each behaviour the platform has i
   above. See Memberships' `plan` (ADR 0510).
 - **An extension built on another** declares `requires: ["<id>"]` (Courses requires Programs and
   Content): the host refuses to install it until that one is installed and on, and `cos deploy`
-  installs a required pack the product does not list. Require a pack whose blocks yours need too
+  installs a required pack the product does not list. A general pack requires only general packs
+  (step 3's tier); Courses on Programs is the one dated exception, until stage 78 step 6. Require a pack whose blocks yours need too
   (Courses' player draws text lessons with Content's rich text, and its block.json `dependsOn`
   names that block).
 

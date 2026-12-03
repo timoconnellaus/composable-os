@@ -36,6 +36,7 @@ export default defineExtension({
   id: "forms",
   version: "0.1.0",
   contractVersion: 1,
+  tier: "general",
   label: "Forms",
   description:
     "Forms the business builds and publishes (enquiries, sign-ups, surveys, feedback, staff " +

@@ -14,6 +14,7 @@ import {
   type RolePack,
   refreshSchemaRegistry,
 } from "@composable-os/core/extension-check";
+import { type TieredPack, tierOf } from "@composable-os/sdk";
 import { evaluateFiles, readExtensionFiles } from "./evaluate.ts";
 import { createLocalDb, type LocalDb } from "./local-db.ts";
 import { findPlatform, type Platform } from "./platform.ts";
@@ -40,7 +41,12 @@ interface SiblingRun {
   done: Set<string>;
   deferred: Map<string, string>;
   objects: Map<string, readonly string[]>;
+  /** Each sibling evaluated, with its tier and objects, for the tier rule (ADR 0980). */
+  tiers: Map<string, TieredPack>;
 }
+
+/** The siblings evaluated so far, as the tier rule reads them. */
+const beside = (run: SiblingRun): TieredPack[] => [...run.tiers.values()];
 
 export class ExtCheckError extends Error {
   override name = "ExtCheckError";
@@ -100,6 +106,13 @@ async function installSibling(
   done.add(id);
   const evaluated = await evaluateFiles(platform, readExtensionFiles(dir));
   if (!evaluated.ok) return evaluated.issues[0]?.message ?? "it does not evaluate";
+  run.tiers.set(id, {
+    id,
+    tier: tierOf(evaluated.manifest),
+    objects: Object.keys(
+      (evaluated.manifest as { objects?: Record<string, unknown> }).objects ?? {},
+    ),
+  });
   const requires = (evaluated.manifest as { requires?: unknown } | null)?.requires;
   const waits = Array.isArray(requires)
     ? requires.filter((r): r is string => typeof r === "string" && pending.has(r))
@@ -121,6 +134,7 @@ async function installSibling(
   await refreshSchemaRegistry(local.db);
   const { issues, plan } = await checkManifest(local.db, id, evaluated.manifest, now, {
     installed: [...done],
+    beside: beside(run),
   });
   if (issues.length || !plan) return issues[0]?.message ?? "it has no reconcile plan";
   local.batch(plan.statements);
@@ -266,7 +280,12 @@ export async function checkExtensionDir(
   try {
     const before: CheckIssue[] = [];
     const done = new Set([id]);
-    const run: SiblingRun = { done, deferred: new Map(), objects: new Map() };
+    const run: SiblingRun = {
+      done,
+      deferred: new Map(),
+      objects: new Map(),
+      tiers: new Map(),
+    };
     if (evaluated.ok) {
       for (const sibling of siblingsNamed(root, id, evaluated.manifest)) {
         const why = await installSibling(
@@ -293,6 +312,7 @@ export async function checkExtensionDir(
     const result = await checkEvaluated(local.db, id, evaluated, now, {
       installed: [...done],
       peers,
+      beside: beside(run),
     });
     // A pack's sections of My account name blocks in its folder (stage 48, ADR 0710): read here,
     // where the files are; the host has only the manifest.

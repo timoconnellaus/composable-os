@@ -1718,8 +1718,11 @@ kind would install unchanged (Bookings, Memberships, Rostering, Forms, Shop and 
 **domain pack** serves one kind of business (Programs, a gym's exercise bank and training). A domain
 pack may require a general pack; a general pack never requires a domain pack. A gym is general
 packs, plus Programs, plus the gym's words. There is no parent pack: behaviours and base records
-are the layer packs share. The tier is to be declared in each manifest and checked (stage 78 step
-4, ADR 1130).
+are the layer packs share. Each manifest declares its tier (`tier: "general" | "domain"`, stage 78
+step 4, ADR 1130): `pnpm lint` refuses a shipped pack without one, and `cos ext check` and the
+install refuse a general pack that requires a domain pack or names a domain pack's object outside a
+part that needs it. The release's `roles.json` carries each pack's tier. Courses, on Programs, is the
+one dated exception until stage 78 step 6.
 _Avoid_: vertical pack, core pack (core is the host), parent pack
 
 ### Declared part
