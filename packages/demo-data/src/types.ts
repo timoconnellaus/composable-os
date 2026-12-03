@@ -4,8 +4,9 @@
 // host's own. Nothing here touches a table.
 //
 // A step names its operation and input. An input may hold references to records an earlier step
-// made (`{ $ref: key }`), or to a record the host made itself that the job finds (`{ $find }`):
-// a class the timetable generated. `at` runs the call on a past clock, so history happens when it
+// made (`{ $ref: key }`), to a record the host made itself that the job finds (`{ $find }`): a
+// class the timetable generated, or to a set-up record the product's setup made (`{ $setup }`,
+// stage 91 Part G): the demo runs on top of setup and makes no set-up record of its own. `at` runs the call on a past clock, so history happens when it
 // happened (booked two days before a class eight weeks ago, ticked during it), with the host's
 // windows and allowances as they were then.
 
@@ -24,6 +25,17 @@ export interface Find {
    * leaves it.
    */
   $find: { key: string; object: string; where: Record<string, unknown>; kept?: true };
+}
+
+/**
+ * A record the client's product's setup made (stage 91 Part G, ADR 1160): its `record` entry by
+ * key, read from the client's setup ledger (`core_product_setup`). The demo job keeps it as used,
+ * never made, so Clear leaves it. Where setup made nothing here (a business already running when
+ * the entry shipped, or one that deleted the record), the job makes the entry's record itself, as
+ * the entry says, and Clear removes that one.
+ */
+export interface SetupRef {
+  $setup: string;
 }
 
 /** The id of the staff account that pressed Load (a coach profile that is theirs). */
@@ -80,6 +92,7 @@ export const PAYMENTS_STEP = "demo:payments";
 export const FAIL_CHARGE_STEP = "demo:fail-charge";
 
 export interface DemoDataset {
+  /** The product it is the demo of (stage 91 Part G): one dataset per product, by its id. */
   key: string;
   label: string;
   /** What it holds, said in a line on the button. */
@@ -120,6 +133,24 @@ export interface DemoOptions {
 export const ref = (key: string): Ref => ({ $ref: key });
 
 export const me: Me = { $me: true };
+
+/** The record the product's setup entry `key` made (`SetupRef`). */
+export const setup = (key: string): SetupRef => ({ $setup: key });
+
+export const isSetup = (v: unknown): v is SetupRef =>
+  typeof v === "object" && v !== null && typeof (v as SetupRef).$setup === "string";
+
+/** Every `$setup` key `steps` name, in the order first named. */
+export function setupKeys(steps: readonly DemoStep[]): string[] {
+  const keys = new Set<string>();
+  const walk = (v: unknown): void => {
+    if (isSetup(v)) keys.add(v.$setup);
+    else if (Array.isArray(v)) for (const x of v) walk(x);
+    else if (v && typeof v === "object") for (const x of Object.values(v)) walk(x);
+  };
+  for (const step of steps) walk(step.input);
+  return [...keys];
+}
 
 export const isMe = (v: unknown): v is Me =>
   typeof v === "object" && v !== null && (v as Me).$me === true;

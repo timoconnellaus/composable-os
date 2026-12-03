@@ -13,14 +13,49 @@
 // Only add (ADR 1140 decision 3, as ADR 1002 decision 4 for a product): an object adds fields,
 // states, moves and settings the archetype left out. Naming one of the archetype's fields, states,
 // moves or behaviour settings again is refused by name, so a feature written against the
-// archetype's parts holds for every object that took it.
-import type { ArchetypeMark, FieldSpecs, ObjectSpec, SelectOption } from "../contract.ts";
+// archetype's parts holds for every object that took it. What goes with the object in the pack's
+// manifest (set-up objects, offered views and record tabs, settings) is taken by `adoptAlongside`,
+// which only adds in the same way.
+import type {
+  ArchetypeMark,
+  FieldSpecs,
+  ObjectSpec,
+  RecordViewSpec,
+  SelectOption,
+  SettingSpec,
+  ViewSpec,
+} from "../contract.ts";
 import type { StateMove, StatesSpec } from "../states.ts";
 
 /** What an archetype gives an object: fields and behaviours (as their declarations). */
 export type ArchetypeObject = Partial<Omit<ObjectSpec, "archetype">>;
 
-/** What an archetype function returns, for `adopt`. */
+/**
+ * What goes with an archetype's object in the pack's manifest, taken with `adoptAlongside`: the
+ * set-up objects the shape needs (a staged record's pipeline and stage), the views and record
+ * tabs it offers, and the settings its behaviours read.
+ */
+export interface ArchetypeAlongside {
+  /**
+   * Set-up objects, by their name in the adopting pack (`pipeline`, `stage`): the archetype's
+   * object relates to them as `<pack>.<name>`, so a pack takes every one, under that name, and
+   * adds its own parts (label, description, place, seeds, more fields) as an object adds to the
+   * archetype's.
+   */
+  objects?: Readonly<Record<string, ArchetypeObject>>;
+  /**
+   * Views the shape offers, by the archetype's name for each (`board`, `open`, `mine`): what
+   * makes it the shape's (the object, the grouping, the filter). A pack takes each it names, under
+   * its own key, adding its words and columns; one it leaves out it does not take.
+   */
+  views?: Readonly<Record<string, Partial<ViewSpec>>>;
+  /** Record tabs the shape offers, by the archetype's name for each, taken as views are. */
+  recordTabs?: Readonly<Record<string, Partial<RecordViewSpec>>>;
+  /** Settings the archetype's behaviours read (a default pipeline): every one is taken. */
+  settings?: Readonly<Record<string, SettingSpec>>;
+}
+
+/** What an archetype function returns, for `adopt` and `adoptAlongside`. */
 export interface ArchetypePart {
   /** The archetype's name, carried by the adopting object's mark. */
   name: string;
@@ -28,6 +63,8 @@ export interface ArchetypePart {
   fields: Readonly<Record<string, string>>;
   /** The object's parts the archetype gives, written with the field names above. */
   object: ArchetypeObject;
+  /** What goes with the object in the pack's manifest (`adoptAlongside`). */
+  alongside?: ArchetypeAlongside;
 }
 
 /** A behaviour's settings, any of them left out: an object names only the ones it adds. */
@@ -155,9 +192,20 @@ function mergeStates(
  * moves or behaviour settings again.
  */
 export function adopt(part: ArchetypePart, own: AdoptOwn): ObjectSpec {
+  const merged = mergeObject(part.name, part.object, own);
+  const renamed = Object.entries(part.fields).filter(([from, to]) => from !== to);
+  const archetype: ArchetypeMark = {
+    name: part.name,
+    ...(renamed.length ? { fields: Object.fromEntries(renamed) } : {}),
+  };
+  return { ...merged, archetype } as ObjectSpec;
+}
+
+/** An archetype's object with the object's own parts added (only adding), unmarked. */
+function mergeObject(archetype: string, base: ArchetypeObject, own: AdoptOwn, at = "") {
   const refused: ArchetypeRefusal[] = [];
   const { fields: ownFields = {}, states: ownStates, order, ...ownRest } = own;
-  const { fields: baseFields = {}, states: baseStates, ...baseRest } = part.object;
+  const { fields: baseFields = {}, states: baseStates, ...baseRest } = base;
 
   const fields: FieldSpecs = { ...baseFields };
   for (const [name, field] of Object.entries(ownFields)) {
@@ -166,16 +214,90 @@ export function adopt(part: ArchetypePart, own: AdoptOwn): ObjectSpec {
   }
   const states = mergeStates(baseStates, ownStates, fields, refused);
   const rest = mergeAdding(baseRest, ownRest, "", refused) as ArchetypeObject;
-  for (const r of refused) r.name = r.name.replace(/^\./, "");
-  if (refused.length) throw new ArchetypeAdoptError(part.name, refused);
-  const ordered = order ? orderFields(part.name, fields, order) : fields;
+  for (const r of refused) r.name = `${at}${r.name.replace(/^\./, "")}`;
+  if (refused.length) throw new ArchetypeAdoptError(archetype, refused);
+  const ordered = order ? orderFields(archetype, fields, order) : fields;
+  return { ...rest, fields: ordered, ...(states ? { states } : {}) } as Omit<
+    ObjectSpec,
+    "archetype"
+  >;
+}
 
-  const renamed = Object.entries(part.fields).filter(([from, to]) => from !== to);
-  const archetype: ArchetypeMark = {
-    name: part.name,
-    ...(renamed.length ? { fields: Object.fromEntries(renamed) } : {}),
+/** What a pack adds to what goes with an archetype's object (`adoptAlongside`). */
+export interface AlongsideOwn {
+  /** Each set-up object's own parts, by its name; one left out is taken as the archetype gives it. */
+  objects?: Record<string, AdoptOwn>;
+  /** The offered views the pack takes: the key it lists each under, and its own parts. */
+  views?: Record<string, { key: string } & Adding<Partial<ViewSpec>>>;
+  /** The offered record tabs the pack takes, as views. */
+  recordTabs?: Record<string, { key: string } & Adding<Partial<RecordViewSpec>>>;
+}
+
+/** The keys a pack gave the views or tabs it took. */
+type TakenKeys<T> = T extends Record<string, { key: infer K extends string }> ? K : never;
+
+/** What goes with an archetype's object, adopted: spread each into the pack's manifest. */
+export interface Alongside<Own extends AlongsideOwn = AlongsideOwn> {
+  objects: Record<string, ObjectSpec>;
+  views: Record<TakenKeys<Own["views"]>, ViewSpec>;
+  recordTabs: Record<TakenKeys<Own["recordTabs"]>, RecordViewSpec>;
+  settings: Record<string, SettingSpec>;
+}
+
+/**
+ * What goes with an archetype's object (ADR 1140): its set-up objects, every one, each with the
+ * pack's own parts added; the views and record tabs the pack names, under the keys it gives; the
+ * settings, as they are. Only adds, as `adopt` does, and throws `ArchetypeAdoptError` naming
+ * each part named again; naming a set-up object, view or tab the archetype has not is an error.
+ *
+ *   const staged = archetypes.staged({ object: "deals.deal", noun: "deal", … });
+ *   const setup = adoptAlongside(staged, { objects: { stage: { label: "Stage" } },
+ *     views: { board: { key: "pipelineBoard", label: "Pipeline board" } } });
+ *   objects: { ...setup.objects, deal: adopt(staged, { … }) }, views: { ...setup.views },
+ *   settings: { ...setup.settings },
+ */
+export function adoptAlongside<const Own extends AlongsideOwn = Record<never, never>>(
+  part: ArchetypePart,
+  own: Own = {} as Own,
+): Alongside<Own> {
+  const offered = part.alongside ?? {};
+  const unknown = (kind: string, names: string[], has: object) => {
+    const missing = names.filter((n) => !Object.hasOwn(has, n));
+    if (missing.length) {
+      throw new Error(
+        `The ${part.name} archetype has no ${kind} ${missing.join(", ")} (it has: ${
+          Object.keys(has).join(", ") || "none"
+        })`,
+      );
+    }
   };
-  return { ...rest, fields: ordered, ...(states ? { states } : {}), archetype } as ObjectSpec;
+  const baseObjects = offered.objects ?? {};
+  unknown("set-up object", Object.keys(own.objects ?? {}), baseObjects);
+  const objects = Object.fromEntries(
+    Object.entries(baseObjects).map(([name, base]) => [
+      name,
+      mergeObject(part.name, base, own.objects?.[name] ?? {}, `objects.${name}.`) as ObjectSpec,
+    ]),
+  );
+  const take = <T>(kind: string, base: Readonly<Record<string, object>>, mine = {}) => {
+    unknown(kind, Object.keys(mine), base);
+    const refused: ArchetypeRefusal[] = [];
+    const taken: Record<string, T> = {};
+    for (const [name, { key, ...add }] of Object.entries<{ key: string }>(mine)) {
+      if (Object.hasOwn(taken, key)) {
+        throw new Error(`Two of the ${part.name} ${kind}s are "${key}"`);
+      }
+      taken[key] = mergeAdding(base[name], add, `${kind}s.${name}`, refused) as T;
+    }
+    if (refused.length) throw new ArchetypeAdoptError(part.name, refused);
+    return taken;
+  };
+  return {
+    objects,
+    views: take<ViewSpec>("view", offered.views ?? {}, own.views),
+    recordTabs: take<RecordViewSpec>("recordTab", offered.recordTabs ?? {}, own.recordTabs),
+    settings: { ...(offered.settings ?? {}) },
+  } as Alongside<Own>;
 }
 
 function orderFields(archetype: string, fields: FieldSpecs, order: readonly string[]): FieldSpecs {
@@ -206,6 +328,8 @@ export function defineArchetype<Part extends string, Options extends object = ob
   name: string;
   parts: readonly Part[];
   build: (options: Options, field: (part: Part) => string) => ArchetypeObject;
+  /** What goes with the object in the pack's manifest, naming its fields through `field`. */
+  alongside?: (options: Options, field: (part: Part) => string) => ArchetypeAlongside;
 }): (options: Options & { fields?: Partial<Record<Part, string>> }) => ArchetypePart {
   if (!NAME_RE.test(definition.name)) {
     throw new Error(`An archetype's name is camelCase letters and digits: "${definition.name}"`);
@@ -234,6 +358,7 @@ export function defineArchetype<Part extends string, Options extends object = ob
         throw new Error(`The ${definition.name} archetype declares no field for its part "${p}"`);
       }
     }
-    return { name: definition.name, fields, object };
+    const alongside = definition.alongside?.(options, (p) => fields[p]);
+    return { name: definition.name, fields, object, ...(alongside ? { alongside } : {}) };
   };
 }

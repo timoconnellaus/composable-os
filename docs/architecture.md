@@ -90,9 +90,17 @@ gatekeepers.
   update that would break a runtime extension; history and bookmarks in `core_update_runs`.
 - **Setup wizard** ([ADR 0167](adr/0167-first-run-setup-wizard.md)): `/setup` on the first admin
   visit; `setup.*` and `sample.*` operations.
-- **Demo data** (`packages/demo-data`, `packages/core/src/operations/demo.ts`): a dataset (the demo
-  gym, key `gym`) is a list of steps, each an operation and its input, generated from a seed and
-  the day it is loaded, with references to what earlier steps made. `demo.step` runs a budget of
+- **Demo data** (`packages/demo-data`, `packages/core/src/operations/demo.ts`): a dataset is a
+  product's demo, keyed by the product's id (the demo gym, `gym`; stage 91 Part G), a list of
+  steps, each an operation and its input, generated from a seed and the day it is loaded, with
+  references to what earlier steps made. A client is offered its product's dataset only
+  (`currentProduct`; another product's still loaded is offered to clear). It runs on top of the
+  product's setup: a step names a set-up record by `{ $setup: key }`, read from the client's
+  `core_product_setup` and kept as used (Clear leaves it); where setup made nothing (a business
+  running before the entry shipped, or one that deleted the record) the demo makes the entry's
+  record itself, as the entry says, and Clear removes that one. `checkProduct` fails a product
+  with no dataset unless it is on `DEMO_PENDING` (only shrinks; the CRM), and a `$setup` naming
+  no `record` entry of the product's setup (`demoSetupKeys` feeds the catalog's `demos`). `demo.step` runs a budget of
   them through the pipeline as the admin who pressed Load (Settings → Your business → General),
   keeping what each made in `core_demo_records` (migration 1670), so a re-run makes nothing twice
   and `demo.clear` removes exactly those (the subscriptions it started first, then people: erasing a
@@ -525,11 +533,13 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   and retired packs), and `cos fleet upgrade` refuses, before it pauses anyone, a release that
   lacks a client's product or one of its additions. The package's tests run it. A client runs a product by the client setting `COS_PRODUCT` (stage 81
   step 3; `currentProduct` in core reads it per request).
-- **Archetypes** (stage 89, ADR 1140; the mechanism built, the archetypes not yet): shapes a
-  pack's object adopts from `packages/sdk/src/archetypes/` (staged, held, scheduled), each a
-  function returning part of a manifest (`defineArchetype`) that the object only adds to
-  (`adopt`, which refuses by name a part named again); no base table, no parent pack, nothing at
-  run time. The object carries a mark (`archetype: { name, fields }`, its field map) through its
+- **Archetypes** (stage 89, ADR 1140; the mechanism and staged built, held and scheduled not
+  yet): shapes a pack's object adopts from `packages/sdk/src/archetypes/` (staged, held,
+  scheduled), each a function returning part of a manifest (`defineArchetype`) that the object only
+  adds to (`adopt`, which refuses by name a part named again), with what goes with the object
+  (set-up objects, offered views and record tabs, settings) taken by `adoptAlongside`; no base
+  table, no parent pack, nothing at run time. Staged (a pipeline, its stages, and the record's
+  stage fields wired to the `stages` behaviour) is taken by Deals and Jobs. The object carries a mark (`archetype: { name, fields }`, its field map) through its
   definition to `schema.objects`. Every shipped object's expanded manifest is snapshot-tested
   (`products/test/__snapshots__/expanded-objects.json`), so an archetype change shows its effect on
   each object. **Parties** (ADR 1141) are a core record, `core_party`, on any object that declares

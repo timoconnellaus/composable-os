@@ -78,10 +78,10 @@ Read these before writing. They are the source of truth; this skill only gives t
    **Take an archetype when the object has a familiar shape** (ADR 1140, stage 89). An archetype
    is an SDK function returning the parts of an object of one shape, already right: its fields,
    behaviours, and what goes with them. Each is `archetypes.<name>` from `@composable-os/sdk`;
-   `packages/sdk/src/archetypes/list.ts` lists the ones built. Stage 89 builds staged (a record
-   moving through stages an admin edits: a deal, a job), held (something a person holds for a
-   period: a membership, a pass, an enrolment) and scheduled (a booked time staff work: a class,
-   a visit).
+   `packages/sdk/src/archetypes/list.ts` lists the ones built: staged (a record moving through
+   pipelines of stages an admin edits: a deal, a job). Stage 89 builds held (something a person
+   holds for a period: a membership, a pass, an enrolment) and scheduled (a booked time staff
+   work: a class, a visit) next.
    - Take one when the object *is* that shape, so features written once against the shape (the
      person page's "What they hold", a board by stage) work for it. Don't take one for a few of
      its fields; write those by hand.
@@ -91,6 +91,13 @@ Read these before writing. They are the source of truth; this skill only gives t
      `adopt` refuses, by name, a field, state, move or behaviour setting the archetype already
      has: the archetype's parts stay as they are. Words (a "Tenant", a "Member") are the
      product's glossary, never a changed label.
+   - What goes with the object (a staged record's pipeline and stage, the views it offers, the
+     settings its behaviours read) comes from `adoptAlongside(part, own)`: spread its `objects`,
+     `views`, `recordTabs` and `settings` into the manifest. Give each set-up object its words
+     (`objects: { stage: { label: "Stage", plural: "Stages", description, place } }`) and any
+     seeds; take an offered view under your own key with your columns
+     (`views: { board: { key: "ordersBoard", label: "Board", cardFields: [ … ] } }`); leave out a
+     view you don't want. `packs/deals/index.ts` is the example.
    - A new object uses the archetype's field names. An object that already holds data keeps its
      own: map them in the archetype's options (`fields: { holder: "person" }`) and keep the field
      order it had with `order: [ … ]`, so no data moves and nothing on screen changes.

@@ -8,6 +8,7 @@ import {
   checkHistory,
   checkProduct,
   crm,
+  DEMO_PENDING,
   gym,
   PRODUCT_IDS,
   type Product,
@@ -353,5 +354,36 @@ describe("a release changing a product (stage 81 step 4)", () => {
       crm: { packs: ["deals", "leads", "lifecycle"], retired: [] },
       gym: { packs: [...gym.packs], retired: [] },
     });
+  });
+});
+
+describe("a product's demo (stage 91 step 6)", () => {
+  const withDemos = (demos: Record<string, readonly string[]>): Catalog => ({ ...catalog, demos });
+
+  it("the gym has one, naming its set-up records; the CRM is pending, and the list only shrinks", () => {
+    expect(Object.keys(catalog.demos)).toEqual(["gym"]);
+    const named = catalog.demos.gym ?? [];
+    expect([...named].sort()).toEqual((gym.setup ?? []).map((e) => e.key).sort());
+    // A product leaves the list when it gets a demo; none joins it.
+    expect([...DEMO_PENDING]).toEqual(["crm"]);
+  });
+
+  it("refuses a product with no demo that is not pending, and a pending one that has one", () => {
+    const salon = { ...copy(gym), id: "salon" };
+    expect(messages(salon)).toEqual([
+      "demo: product salon has no demo: add its dataset in packages/demo-data/src/salon/, keyed by the product's id",
+    ]);
+    expect(messages(salon, withDemos({ ...catalog.demos, salon: [] }))).toEqual([]);
+    expect(messages(crm, withDemos({ ...catalog.demos, crm: [] }))).toEqual([
+      "demo: product crm has a demo: take it off DEMO_PENDING (the list only shrinks)",
+    ]);
+  });
+
+  it("refuses a demo naming a set-up record the product's setup does not make", () => {
+    const p = copy(gym);
+    p.setup = (p.setup ?? []).filter((e) => e.key !== "content:category:news");
+    expect(messages(p)).toEqual([
+      'demo.content:category:news: the demo names { $setup: "content:category:news" }, which is not a record entry of the product\'s setup',
+    ]);
   });
 });

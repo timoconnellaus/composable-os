@@ -91,6 +91,12 @@ export interface Catalog {
    * carries (`coreRegistry.list()`), read where the check runs. Packs' tools are in `packs`.
    */
   operations: Record<string, OperationFacts>;
+  /**
+   * The demo datasets the release carries, by the id of the product each is the demo of (stage 91
+   * Part G), with the setup keys its steps name (`{ $setup }`): `@composable-os/demo-data`'s
+   * `demoSetupKeys()`, read where the check runs.
+   */
+  demos: Readonly<Record<string, readonly string[]>>;
 }
 
 /** A field's facts for setup. */
@@ -182,12 +188,15 @@ export function packFacts(manifest: ExtensionManifest): PackFacts {
 }
 
 /**
- * The catalog of a set of packs, with core's own pages, screens and roles, and core's operations
- * (`coreRegistry.list()`; `@composable-os/core` depends on this package, so the caller passes them).
+ * The catalog of a set of packs, with core's own pages, screens and roles, core's operations
+ * (`coreRegistry.list()`; `@composable-os/core` depends on this package, so the caller passes them)
+ * and the demo datasets the release carries (`demos`, by product id: what demo-data's
+ * `demoSetupKeys` gives).
  */
 export function catalogOf(
   manifests: readonly ExtensionManifest[],
   coreOperations: readonly CarriedOperation[],
+  demos: Readonly<Record<string, readonly string[]>>,
 ): Catalog {
   const packs = Object.fromEntries(manifests.map((m) => [m.id, packFacts(m)]));
   const recordTabKeys: Record<string, string[]> = {};
@@ -211,6 +220,7 @@ export function catalogOf(
     coreScreens: CORE_SCREEN_KEYS,
     coreRoles: CORE_ROLE_KEYS,
     recordTabKeys,
+    demos,
     operations: Object.fromEntries(
       coreOperations.map((op) => [
         op.name,
