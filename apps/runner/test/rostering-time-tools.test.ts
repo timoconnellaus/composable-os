@@ -302,7 +302,7 @@ describe("a rosterer approves what differs", () => {
     expect(waiting.items.find((i) => i.entry.id === otherWork.entry.id)?.unrostered).toBe(true);
     const diff = await run<{ items: unknown[] }>(
       "x.rostering.differences",
-      { from: localDate(at), to: localDate(at), account: cleaner.id },
+      { from: localDate(at), to: localDate(at + 3 * HOUR), account: cleaner.id },
       asUser(rosterer),
     );
     expect(diff.items.length).toBeGreaterThanOrEqual(2);
@@ -327,7 +327,7 @@ describe("a rosterer approves what differs", () => {
     // The person reads why in My time; the notice never says it.
     const mine = await run<{ items: Entry[] }>(
       "x.rostering.myTime",
-      { from: localDate(at), to: localDate(at) },
+      { from: localDate(at), to: localDate(at + 3 * HOUR) },
       asUser(cleaner),
     );
     expect(mine.items.find((e) => e.id === otherWork.entry.id)?.rejectedWhy).toBe(
