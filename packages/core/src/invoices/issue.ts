@@ -283,7 +283,7 @@ export async function issueInvoice(
     });
   }
   // The bill-to as it is now: a Person out of the Trash, an organisation's contact still at it.
-  await checkBillTo(ctx, { personId: doc.person_id, organisationId: doc.organisation_id });
+  await checkBillTo(ctx, { personId: doc.person_id, organisationId: doc.organisation_id }, doc);
   const currency = await loadOrderCurrency(ctx.db);
   if (currency !== doc.currency) {
     throw new ConflictError(

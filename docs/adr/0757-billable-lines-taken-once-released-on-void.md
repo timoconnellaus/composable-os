@@ -41,12 +41,25 @@ price before tax is kept (`source_price`), so changing the document between with
 prices it again. A record with no price is refused (`not_priced`, naming it). On the draft its words
 and numbers are refused to `invoice.updateLine` (`from_billable`); a discount and its place change.
 
+**The contact need not be linked to the organisation.** Stage 35 requires an organisation's contact
+to be someone currently at it (`contact_not_at_organisation`), because a customer sees their
+organisation's documents where they are its named contact. A job names a customer and an
+organisation with no such link, and the spec bills the organisation with the customer as contact
+unconditionally. So for a document about a record whose billable lines declare `billTo`, the
+record's own pairing counts as the link: `checkBillTo` accepts the organisation and Person that
+record names together, when the draft is made, when staff set the bill-to again, and at issue. It
+grants nothing new: the job already shows its customer the work done for that organisation. Any
+other pairing (another Person, or a document about no such record) still needs the link.
+
 **The claim.** `core_billable_claim` (migration 1070) has one row per record (primary key object
 and record id), naming the invoice, the invoice line and what the record belongs to. It is written
 in the draft's batch, after the line (a trigger requires the line on a draft of that invoice), with
 the record's `invoice` set as the host. So two drafts can never hold one record: the second is
 refused by the operation's read, and by the primary key when both read at once (errors.ts answers
-it as `already_claimed`). A claim is never changed. Removing the line, or deleting the draft,
+the primary key's text as `already_claimed`). A claim is never changed. Each trigger raises its own
+text: a claim onto an invoice no longer a draft (`core_billable_claim_not_draft`, answered as
+`document_immutable`) and a changed claim (`core_billable_claim_final`), so neither is told as a line
+on another invoice. Removing the line, or deleting the draft,
 deletes the claim (before the line, which it names) and clears `invoice`.
 
 **Billed, released.** `invoice.issue`'s batch moves each claimed record to `billed` and sets what

@@ -368,15 +368,28 @@ describe("invoicing a job (step 8)", () => {
     // Every job's remaining line: "Invoice this job" leaves the held one out.
     const rest = await fromJob(job.jobId);
     expect(rest.lines.map((l) => l.description)).toEqual(["Vanity", "Niche"]);
-    // The database refuses a second claim whatever the code read.
-    const lineId = other.id;
-    await expect(
+    // The database refuses a second claim whatever the code read: a claim valid in every other
+    // way (a real line of a draft, claimed by nothing) is refused by the primary key alone.
+    const typed = await run<Invoice>(
+      "invoice.addLine",
+      { id: other.id, line: { description: "Call-out", unitPrice: 5000 } },
+      staff(office),
+    );
+    const freeLine = typed.lines.find((l) => l.description === "Call-out")?.id;
+    const claim = (recordId: string) =>
       env.DB.prepare(
         "INSERT INTO core_billable_claim (object, record_id, invoice_id, invoice_line_id, of_object, of_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
       )
-        .bind(LINE, job.tiling, other.id, lineId, JOB, job.jobId, new Date().toISOString())
-        .run(),
-    ).rejects.toThrow();
+        .bind(LINE, recordId, other.id, freeLine, JOB, job.jobId, new Date().toISOString())
+        .run();
+    await expect(claim(job.tiling)).rejects.toThrow(
+      /UNIQUE constraint failed: core_billable_claim\.object, core_billable_claim\.record_id/,
+    );
+    // The same row for a record nobody holds is taken: the refusal was the claim already made.
+    await claim(job.draftEstimate);
+    await env.DB.prepare("DELETE FROM core_billable_claim WHERE record_id = ?")
+      .bind(job.draftEstimate)
+      .run();
     // Two drafts at once: exactly one holds the line.
     const race = await fixedJob();
     const results = await Promise.allSettled([
@@ -581,6 +594,177 @@ describe("invoicing a job (step 8)", () => {
     await run("invoice.delete", { id: invoice.id }, staff(office));
     await run("x.jobs.voidLine", { lineId: job.vanity }, staff(office));
     expect(await lineState(job.vanity)).toBe("void");
+  });
+
+  it("bills the job's organisation with its customer as contact, though they are not linked", async () => {
+    const organisation = (
+      await run<{ id: string }>("organisation.create", { name: unique("Acme ") }, staff(admin))
+    ).id;
+    const jobId = (
+      await run<{ jobId: string }>(
+        "x.jobs.enquire",
+        { title: "Office fit-out", customerId: customer, organisationId: organisation },
+        staff(office),
+      )
+    ).jobId;
+    const fitOut = await addLine(jobId, "estimate", "Fit-out", 1, 1000);
+    await run(
+      "x.jobs.recordAcceptance",
+      { jobId, how: "Phone", estimateLines: [fitOut] },
+      staff(office),
+    );
+    const invoice = await fromJob(jobId);
+    expect(invoice.billTo).toMatchObject({ personId: customer, organisationId: organisation });
+    // Set again by staff on the draft, the job's pairing still stands.
+    await run(
+      "invoice.update",
+      { id: invoice.id, billTo: { personId: customer, organisationId: organisation } },
+      staff(office),
+    );
+    // Someone else, at no organisation and not the job's customer, is refused as its contact.
+    const stranger = (
+      await run<{ id: string }>(
+        "person.create",
+        { givenName: "Sam", familyName: unique("Stranger"), email: `${unique("s")}@example.com` },
+        staff(admin),
+      )
+    ).id;
+    expect(
+      (
+        await refusal(
+          run(
+            "invoice.update",
+            { id: invoice.id, billTo: { personId: stranger, organisationId: organisation } },
+            staff(office),
+          ),
+        )
+      ).details.rule,
+    ).toBe("contact_not_at_organisation");
+    // An invoice about no job gets no such pass: the contact must be someone at the organisation.
+    expect(
+      (
+        await refusal(
+          run(
+            "invoice.create",
+            { billTo: { personId: customer, organisationId: organisation } },
+            staff(office),
+          ),
+        )
+      ).details.rule,
+    ).toBe("contact_not_at_organisation");
+    // Issued to the organisation, its customer the contact.
+    const issued = await issue(invoice.id);
+    expect(issued.state).toBe("issued");
+    expect(issued.billTo).toMatchObject({ personId: customer, organisationId: organisation });
+  });
+
+  it("invoice.addLine takes one job line onto a draft, with a discount, and nothing else (1, 2)", async () => {
+    const job = await fixedJob();
+    const draft = await run<Invoice>(
+      "invoice.create",
+      { billTo: { personId: customer } },
+      staff(office),
+    );
+    const added = await run<Invoice>(
+      "invoice.addLine",
+      { id: draft.id, line: { billable: { object: LINE, id: job.vanity } } },
+      staff(office),
+    );
+    expect(added.lines).toHaveLength(1);
+    expect(added.lines[0]).toMatchObject({
+      description: "Vanity",
+      quantity: 1,
+      unitPrice: 80000,
+      net: 80000,
+      tax: 8000,
+      taxRate: { key: "gst" },
+    });
+    expect(await claimCount(job.vanity)).toBe(1);
+    expect((await get(LINE, job.vanity)).values.invoice).toBe(draft.id);
+    // With a discount: $10 off before tax.
+    const discounted = await run<Invoice>(
+      "invoice.addLine",
+      {
+        id: draft.id,
+        line: {
+          billable: { object: LINE, id: job.niche },
+          discount: { kind: "amount", value: 1000, reason: "Goodwill" },
+        },
+      },
+      staff(office),
+    );
+    expect(discounted.lines[1]).toMatchObject({
+      description: "Niche",
+      unitPrice: 25000,
+      net: 24000,
+      tax: 2400,
+    });
+    expect((await get(LINE, job.niche)).values.invoice).toBe(draft.id);
+    // Anything but a discount is refused: the line is written from the record.
+    for (const extra of [{ description: "Other words" }, { unitPrice: 1 }, { taxRate: "free" }]) {
+      expect(
+        (
+          await refusal(
+            run(
+              "invoice.addLine",
+              { id: draft.id, line: { billable: { object: LINE, id: job.tiling }, ...extra } },
+              staff(office),
+            ),
+          )
+        ).details.rule,
+      ).toBe("from_billable");
+    }
+    expect(await claimCount(job.tiling)).toBe(0);
+  });
+
+  it("on a document typed with tax, a line's price before tax has its tax added; a change of mode keeps its net (1)", async () => {
+    const settings = (amountsIncludeTax: boolean) =>
+      run(
+        "invoice.settings.update",
+        {
+          taxRates: [
+            { key: "gst", label: "GST", rate: 1000, retired: false },
+            { key: "free", label: "GST free", rate: 0, retired: false },
+          ],
+          defaultTaxRate: "gst",
+          amountsIncludeTax,
+        },
+        staff(admin),
+      );
+    const job = await fixedJob();
+    let invoice: Invoice;
+    await settings(true);
+    try {
+      invoice = await fromJob(job.jobId, office, [job.vanity]);
+    } finally {
+      await settings(false);
+    }
+    // $800 before tax at 10%: $880 typed with tax; its net and tax as the job line's.
+    expect(invoice.lines[0]).toMatchObject({
+      unitPrice: 88000,
+      net: 80000,
+      tax: 8000,
+      total: 88000,
+    });
+    // Typed without tax now: priced from the line's $800 again, not from $880 less tax.
+    const exclusive = await run<Invoice>(
+      "invoice.update",
+      { id: invoice.id, taxMode: "exclusive" },
+      staff(office),
+    );
+    expect(exclusive.lines[0]).toMatchObject({
+      unitPrice: 80000,
+      net: 80000,
+      tax: 8000,
+      total: 88000,
+    });
+    // And with tax again: the same.
+    const inclusive = await run<Invoice>(
+      "invoice.update",
+      { id: invoice.id, taxMode: "inclusive" },
+      staff(office),
+    );
+    expect(inclusive.lines[0]).toMatchObject({ unitPrice: 88000, net: 80000, tax: 8000 });
   });
 
   it("a job with no customer is refused, naming why", async () => {

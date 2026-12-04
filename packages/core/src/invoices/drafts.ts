@@ -14,7 +14,7 @@ import type {
 import type { Compilable, Kysely, Selectable } from "kysely";
 import { z } from "zod";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
-import { getObject } from "../fields/index.ts";
+import { getObject, listObjects } from "../fields/index.ts";
 import {
   creditNoteObject,
   type InvoiceKind,
@@ -559,10 +559,47 @@ export function requireDraft(kind: DraftKind, doc: DocumentRow): void {
 
 // --- Checking what a draft names ------------------------------------------------------------
 
-/** The bill-to exists and is out of the Trash; an organisation always has its contact Person. */
+/**
+ * The record the document is about (a job) names this organisation and this Person together, in
+ * the fields its billable lines declare as whom they bill (ADR 0757): the job's own pairing of a
+ * customer with their organisation stands for the link, as the job already shows that Person the
+ * work done for the organisation.
+ */
+async function pairedByAbout(
+  ctx: HandlerContext,
+  billTo: { personId: string; organisationId: string },
+  about: { about_object: string | null; about_id: string | null },
+): Promise<boolean> {
+  if (!about.about_object || !about.about_id) return false;
+  const declared = listObjects()
+    .map((o) => o.billable)
+    .filter((b) => b?.ofObject === about.about_object && b.billTo.organisation);
+  if (!declared.length) return false;
+  // A record gone to the Trash, or one this caller may not read, pairs nobody.
+  const record = await ctx.records
+    .get(about.about_object, about.about_id)
+    .catch((error: unknown) => {
+      if (error instanceof NotFoundError) return null;
+      throw error;
+    });
+  if (!record) return false;
+  return declared.some(
+    (b) =>
+      b?.billTo.organisation &&
+      record.values[b.billTo.person] === billTo.personId &&
+      record.values[b.billTo.organisation] === billTo.organisationId,
+  );
+}
+
+/**
+ * The bill-to exists and is out of the Trash; an organisation always has its contact Person: one
+ * currently at it, or the one the record the document is about (`about`, a job) names as the
+ * organisation's customer.
+ */
 export async function checkBillTo(
   ctx: HandlerContext,
   billTo: z.infer<typeof billToSchema>,
+  about?: { about_object: string | null; about_id: string | null },
 ): Promise<{ person_id: string; organisation_id: string | null }> {
   await ctx.records.get("person", billTo.personId);
   if (billTo.organisationId) {
@@ -577,7 +614,15 @@ export async function checkBillTo(
       .where("is_current", "=", 1)
       .where("deleted_at", "is", null)
       .executeTakeFirst();
-    if (!link) {
+    const paired =
+      !link &&
+      about &&
+      (await pairedByAbout(
+        ctx,
+        { personId: billTo.personId, organisationId: billTo.organisationId },
+        about,
+      ));
+    if (!link && !paired) {
       throw new ValidationError(
         "The contact Person is not someone at this organisation: link them to it first",
         { field: "billTo", rule: "contact_not_at_organisation" },

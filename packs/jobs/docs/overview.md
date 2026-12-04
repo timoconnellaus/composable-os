@@ -91,7 +91,8 @@ roster as everyone's shifts.
   (`invoice.fromRecord`) makes a draft invoice of what the job owes and is on no other invoice (a
   fixed-price job's approved estimate and variation lines, a time and materials job's approved
   labour and material lines), each at its price before tax with its tax code's rate, billing the
-  job's organisation with its customer as contact, or the customer. A line is held by one invoice
+  job's organisation with its customer as contact (whether or not the customer is linked to it),
+  or the customer. A line is held by one invoice
   at a time, refused to a second even at the same moment; while a draft holds it, it cannot be
   voided. Taking it off the draft, or deleting the draft, gives it back. Issuing the invoice bills
   the lines and records the job as invoiced, so the Invoiced stage takes it. Voiding the invoice,

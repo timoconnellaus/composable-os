@@ -37,12 +37,12 @@ WHEN NOT EXISTS (
   WHERE l.id = NEW.invoice_line_id AND l.invoice_id = NEW.invoice_id AND i.state = 'draft'
 )
 BEGIN
-  SELECT RAISE(ABORT, 'core_billable_claim');
+  SELECT RAISE(ABORT, 'core_billable_claim_not_draft');
 END;
 
 -- A claim is never changed: it is made, and deleted.
 CREATE TRIGGER core_billable_claim_update
 BEFORE UPDATE ON core_billable_claim
 BEGIN
-  SELECT RAISE(ABORT, 'core_billable_claim');
+  SELECT RAISE(ABORT, 'core_billable_claim_final');
 END;

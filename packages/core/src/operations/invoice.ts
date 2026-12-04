@@ -168,21 +168,26 @@ type DraftInput = {
   taxMode?: (typeof TAX_MODES)[number] | undefined;
 };
 
-/** The columns the shared fields set: only what was given. */
-async function draftColumns(ctx: HandlerContext, input: DraftInput) {
+/**
+ * The columns the shared fields set: only what was given. `doc` is the draft being changed: what
+ * it is about (unless changed here) is what a bill-to's organisation and contact are checked
+ * against (checkBillTo).
+ */
+async function draftColumns(ctx: HandlerContext, input: DraftInput, doc?: DocumentRow) {
   const set: Record<string, unknown> = {};
+  const about =
+    input.about === undefined
+      ? undefined
+      : input.about
+        ? await checkAbout(ctx, input.about)
+        : { about_object: null, about_id: null };
+  if (about) Object.assign(set, about);
   if (input.billTo !== undefined) {
     Object.assign(
       set,
       input.billTo
-        ? await checkBillTo(ctx, input.billTo)
+        ? await checkBillTo(ctx, input.billTo, about ?? doc)
         : { person_id: null, organisation_id: null },
-    );
-  }
-  if (input.about !== undefined) {
-    Object.assign(
-      set,
-      input.about ? await checkAbout(ctx, input.about) : { about_object: null, about_id: null },
     );
   }
   if (input.siteAddress !== undefined) set.site_address = input.siteAddress;
@@ -457,7 +462,7 @@ export const invoiceFromRecord = defineOperation({
     const billTo = billToOf(first, parent);
     const records = await takeAll(ctx, parentObject, parent, input.lineIds);
     requireRoom("invoice", [], records.length);
-    const bill = await checkBillTo(ctx, billTo);
+    const bill = await checkBillTo(ctx, billTo, about);
     const id = newId(KIND_TABLES.invoice.id);
     const base = {
       id,
@@ -528,7 +533,7 @@ async function updateDraft(
   const doc = await loadDocument(ctx.db, kind, id, ctx);
   requireDraft(kind, doc);
   checkVersion(doc, version);
-  const set = { ...(await draftColumns(ctx, input)), ...own };
+  const set = { ...(await draftColumns(ctx, input, doc)), ...own };
   if (!Object.keys(set).length) throw new ValidationError(NO_CHANGE);
   const before = await linesOf(ctx.db, kind, id);
   const mode = (set.tax_mode as DocumentRow["tax_mode"] | undefined) ?? doc.tax_mode;
