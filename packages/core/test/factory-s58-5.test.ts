@@ -11,7 +11,6 @@ import { context, createUser, db } from "./helpers.ts";
 
 const ext = extId("sumry");
 const KIND = `${ext}.kind`;
-const DUTY = `${ext}.duty`;
 const ZONE = "Australia/Sydney";
 
 const objects = {
