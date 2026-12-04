@@ -261,6 +261,19 @@ type AnyDb = import("kysely").Kysely<any>;
 const column = (object: ObjectDefinition, field: string | undefined) =>
   (field && object.fields.find((f) => f.name === field)?.column) || null;
 const text = (value: unknown) => (typeof value === "string" && value !== "" ? value : null);
+
+// One column of some records of an object's table, by id: host code reads it, with no caller.
+async function columnOf(
+  db: HandlerContext["db"],
+  table: string,
+  column: string,
+  ids: readonly string[],
+): Promise<Array<[string, unknown]>> {
+  const rows = await sql<{ id: string; value: unknown }>`SELECT id, ${sql.ref(
+    column,
+  )} AS value FROM ${sql.table(table)} WHERE id IN ${jsonList(ids)}`.execute(db);
+  return rows.rows.map((r) => [r.id, r.value]);
+}
 const seconds = (value: unknown): number | null => {
   const ms = typeof value === "string" ? Date.parse(value) : Number.NaN;
   return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
@@ -469,10 +482,8 @@ export async function periodLines(
     const holderCol = holder ? column(holder, def.who.account) : null;
     const ids = [...new Set(raws.filter((r) => r.shape === shape).map((r) => r.who as string))];
     if (!holderTable || !holderCol || !ids.length) continue;
-    const held = await sql<{ id: string; account: string | null }>`SELECT id, ${sql.ref(
-      holderCol,
-    )} AS account FROM ${sql.table(holderTable)} WHERE id IN ${jsonList(ids)}`.execute(ctx.db);
-    for (const h of held.rows) accountOf.set(`${shape.object.name}\u0000${h.id}`, text(h.account));
+    for (const [id, account] of await columnOf(ctx.db, holderTable, holderCol, ids))
+      accountOf.set(`${shape.object.name}\u0000${id}`, text(account));
   }
   const accountFor = (r: Raw) =>
     r.shape.object.staffed?.who.account
@@ -872,12 +883,9 @@ async function entryLines(
     const table = object ? objectTableOf(object.name) : undefined;
     if (!object || !kindField?.column || !kindTarget || !table) continue;
     const ids = [...new Set(refs.filter((r) => r.object === objectName).map((r) => r.id))];
-    const rows = await sql<{ id: string; kind: unknown }>`SELECT id, ${sql.ref(
-      kindField.column,
-    )} AS kind FROM ${sql.table(table)} WHERE id IN ${jsonList(ids)}`.execute(ctx.db);
-    for (const row of rows.rows) {
-      const kind = text(row.kind);
-      if (kind) kindOf.set(`${objectName}\u0000${row.id}`, { object: kindTarget, id: kind });
+    for (const [id, value] of await columnOf(ctx.db, table, kindField.column, ids)) {
+      const kind = text(value);
+      if (kind) kindOf.set(`${objectName}\u0000${id}`, { object: kindTarget, id: kind });
     }
   }
   const kindTitles = await againstTitles(ctx.db, [...kindOf.values()]);
