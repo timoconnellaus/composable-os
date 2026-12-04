@@ -17,6 +17,8 @@
 //   - record.update writing a field that decides the reach (`who`, a path's relation, the live
 //     states' field, the window's datetimes, and the record's datetimes the host copies onto them
 //     by `staffed.timesFrom`, ADR 0756), on any object: refused;
+//   - the host's calls on one record at a record point (`agreement.record.*`, ADR 0753): held as
+//     record.get, so the record must be reached;
 //   - a tool runs (its own calls are held in turn), and so do the account's own core operations
 //     (`screens.mine`, `ack.*`); every other operation is refused, whatever it names.
 // Nobody else is limited, and nothing is cached: the reach follows the records on the next call.
@@ -40,6 +42,16 @@ const CHECKED: ReadonlySet<string> = new Set([
   "record.get",
   "record.update",
   "record.create",
+]);
+
+/**
+ * The host's operations on one record at a record point (ADR 0753), called by a pack's tool: held
+ * as record.get is, so a crew account starts the customer's page only for a record it reaches.
+ */
+const RECORD_POINT_CALLS: ReadonlySet<string> = new Set([
+  "agreement.record.handover",
+  "agreement.record.office",
+  "agreement.record.acceptances",
 ]);
 
 /**
@@ -289,8 +301,24 @@ export async function holdRoleMine(
   // Fail closed: under the limit, only the record operations it checks, a tool (its own calls are
   // held in turn), and the account's own core operations run. Anything else, whatever key its
   // input names a record by (`links`, `refs`, a batch, a count), is refused.
-  if (!operation.startsWith("x.") && !LIMIT_PASSES.has(operation) && !CHECKED.has(operation)) {
+  if (
+    !operation.startsWith("x.") &&
+    !LIMIT_PASSES.has(operation) &&
+    !CHECKED.has(operation) &&
+    !RECORD_POINT_CALLS.has(operation)
+  ) {
     throw refuse("it reaches only the records that name its holder");
+  }
+  if (RECORD_POINT_CALLS.has(operation)) {
+    const { object, id } = (input ?? {}) as { object?: unknown; id?: unknown };
+    if (
+      typeof object === "string" &&
+      Object.hasOwn(limit.reach, object) &&
+      !(await reachable(db, limit, object, String(id ?? ""), now))
+    ) {
+      throw new NotFoundError(object, String(id ?? ""));
+    }
+    return;
   }
   if (!CHECKED.has(operation)) return;
   const record = (input ?? {}) as Record<string, unknown>;

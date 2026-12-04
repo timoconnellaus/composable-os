@@ -165,6 +165,11 @@ export interface HandlerContext {
    * the host into every call and tool run this one makes.
    */
   readonly carriedAt?: string | undefined;
+  /**
+   * The desk origin's address (ADR 0753), on a staff call or a tool run's, when the deployment has
+   * one: where a hand-over page is. Unlike `desk`, it holds no secret, so a tool's run carries it.
+   */
+  readonly deskOrigin?: string | undefined;
   /** The id of this invocation's audit row (written with the batch, when the call is audited). */
   readonly auditId?: string;
   /** Typed Kysely for reads and for building the statements passed to `write`. */

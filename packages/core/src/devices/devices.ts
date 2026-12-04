@@ -68,11 +68,14 @@ export interface DeskRequest {
   readonly token: string | null;
   readonly userAgent: string | null;
   readonly address: string | null;
+  /** A hand-over page's cookie (stage 39 step 4, ADR 0753), if any. */
+  readonly handover?: string | null;
   /**
    * Sets the cookies on the answer, once the call has succeeded: a new device credential, a
-   * session token, or null to clear the token. Never in the answer's body.
+   * session token, or null to clear the token; a hand-over page's cookie. Never in the answer's
+   * body.
    */
-  issue(cookies: { credential?: string; token?: string | null }): void;
+  issue(cookies: { credential?: string; token?: string | null; handover?: string | null }): void;
 }
 
 export type DeviceRow = Awaited<ReturnType<typeof loadDevice>>;

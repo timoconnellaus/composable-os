@@ -2936,6 +2936,31 @@ the app (decision 21); a download shows them only to the person, their guardian 
 `agreements:health`. The **blank PDF** of a version is the form staff print for paper.
 _Avoid_: receipt, certificate, attachment (alone)
 
+### Record point
+
+and **acceptance of a record** (stage 39 step 4, ADR 0753)
+
+An agreement point asked for each record, not once per person: approving a variation
+(`variation`), signing a job off (`signoff`). The record's customer accepts exactly what they were
+shown: the acceptance keeps its **fingerprint** (SHA-256 of what was shown) and the **snapshot**
+itself, with the version of the business's wording at the point (none for the office's record),
+who, how and the **channel** (on the business's phone, the customer's link, their account, or
+recorded by the office on the customer's word, shown as the office's). It is refused when what was
+shown changed since (`changed`), sets the record's facts in the same write, and sends the customer
+a copy. Nobody changes it. Once a record has one, what it covers is **held**: the database refuses
+every writer a change to it (voiding an approved line stays possible).
+_Avoid_: approval (alone: the approval gate's), sign-off (alone: one of the two)
+
+### Hand-over page
+
+(stage 39 step 4, ADR 0753)
+
+The page on the desk origin (`/accept`) a person on the staff starts for one record, to hand the
+business's phone to the customer (or show as a QR code): its link opens once, within 15 minutes,
+and starting another for the record ends it. It holds no staff sign-in and asks "Are you
+[customer]?" before an approval. Not the desk session (a tablet's, ADR 0649).
+_Avoid_: handoff, kiosk, desk session
+
 ### Kept acceptance
 
 and **retention** (stage 44, built in step 8)
@@ -4154,8 +4179,20 @@ A line is something quoted, added, used or owed on a job (`jobs.line`): an estim
 material or labour line with a quantity and a unit price. Its words and numbers never change once
 written (a draft is corrected by a replacement); it is draft, approved, billed or void. A
 **variation** is a change to agreed work (`jobs.variation`), decided before the work is done; its
-lines are approved or voided with it.
+lines are approved or voided with it. The job's customer approves it (on the business's phone, or
+by the office recording their word), and what they approved is then **held**.
 _Avoid_: invoice line (stage 35's), item (the Shop's or Equipment's)
+
+### Sign-off
+
+and **work done** (the Jobs pack; stage 39 step 4, ADR 0753)
+
+A customer's, or someone's present for them, acceptance that a job's work is finished, on the
+business's phone: it covers the job's title, its **work done** (`workDone`, what was done, written
+by the crew or the office first), the site's address, the dates of its done visits and the titles
+of its approved variations, never prices or lines. It sets the job's `signedOffAt`; the office
+moves the stage. A job is signed off once.
+_Avoid_: completion, handover (the page's), acceptance (alone: the job's quote)
 
 ### Item
 

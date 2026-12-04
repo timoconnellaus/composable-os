@@ -692,7 +692,7 @@ Proposes extra work on a job (a variation): what, why and who asked, with its li
 
 ### approveVariation
 
-Records that the customer approved a proposed variation, on their word (a phone call, an email): recorded as the office's, never as the customer's own. Its lines are approved with it. A person's own act; the assistant cannot do it.
+Records that the customer approved a proposed variation, on their word (a phone call, an email): an acceptance recorded as the office's, never as the customer's own, of what the variation says now; what it covers is then held, and the customer is emailed a copy. Its lines are approved with it. A person's own act; the assistant cannot do it.
 
 |  |  |
 | --- | --- |
@@ -719,7 +719,7 @@ Records that the customer approved a proposed variation, on their word (a phone 
 
 ### declineVariation
 
-Records that the customer declined a proposed variation, on their word (a phone call, an email): recorded as the office's, never as the customer's own. Its lines are voided with it. A person's own act; the assistant cannot do it.
+Records that the customer declined a proposed variation, on their word (a phone call, an email): an acceptance recorded as the office's, never as the customer's own, of what the variation says now; what it covers is then held, and the customer is emailed a copy. Its lines are voided with it. A person's own act; the assistant cannot do it.
 
 |  |  |
 | --- | --- |
@@ -768,6 +768,79 @@ Withdraws a proposed variation nobody wants any more: its lines are voided with 
 | `variationId` | string | yes |   |   |
 | `state` | `"proposed"`, `"approved"`, `"declined"`, `"withdrawn"` or null | yes |   |   |
 | `decidedBy` | string or null | yes |   |   |
+
+### writeWorkDone
+
+Writes what was done on a job (Work done), in words the customer reads when they sign it off. By someone with a place on the job, or the office. Held once the job is signed off.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `jobs:crew`, `jobs:manage` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string | yes | min length 1, max length 64 |   |
+| `workDone` | string | yes | min length 1, max length 5000 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string | yes |   |   |
+| `workDone` | string or null | yes |   |   |
+
+### startApproval
+
+Starts the page on the business's phone where the job's customer approves a proposed variation (extra cost): answers its URL, to open in the phone's browser or show as a QR code, and when it ends. Only the job's customer approves: confirm the person in front of you is them (customerPresent). On a fixed-price job every line is priced first. By someone with a place on the job, or the office; a person's own act, the assistant cannot do it.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `jobs:crew`, `jobs:manage` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `variationId` | string | yes | min length 1, max length 64 |   |
+| `customerPresent` | boolean |   |   | The person in front of you is the job's customer: you have checked. Left out or false, the host refuses customer_only |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `url` | string | yes |   | The page to open on the phone, or show as a QR code; it opens once |
+| `endsAt` | string | yes |   | When the page ends unless answered first (15 minutes) |
+
+### startSignOff
+
+Starts the page on the business's phone where the customer, or whoever is there for them, signs the finished work off: answers its URL, to open in the phone's browser or show as a QR code, and when it ends. Needs the work done written first, and no variation waiting. By someone with a place on the job, or the office; a person's own act, the assistant cannot do it.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `jobs:crew`, `jobs:manage` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `jobId` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `url` | string | yes |   | The page to open on the phone, or show as a QR code; it opens once |
+| `endsAt` | string | yes |   | When the page ends unless answered first (15 minutes) |
 
 ### unbilled
 
@@ -844,5 +917,8 @@ None.
 The operations its code may call through `ctx.ops`, as its manifest asks for them.
 
 - [`query.sql`](/reference/operations/query/#querysql)
+- [`agreement.record.handover`](/reference/operations/agreement/#agreementrecordhandover)
+- [`agreement.record.office`](/reference/operations/agreement/#agreementrecordoffice)
+- [`agreement.record.acceptances`](/reference/operations/agreement/#agreementrecordacceptances)
 
 Host modules it asks for: `ops`.

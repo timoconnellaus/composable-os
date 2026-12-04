@@ -979,6 +979,29 @@ export function toOperationError(error: unknown): OperationError {
       { rule: "agreements_changed" },
     );
   }
+  // Acceptance of a record (migration 1071, ADR 0753): what an acceptance covers is held once
+  // accepted; the accepting batch fails when what was shown changed before it committed; a
+  // hand-over that ended meanwhile; nothing an acceptance or a hand-over says changes.
+  if (message.includes("core_record_held")) {
+    return new ConflictError(
+      "This was accepted by the customer: what they accepted cannot be changed.",
+      { rule: "held" },
+    );
+  }
+  if (message.includes("core_record_changed")) {
+    return new ConflictError("This changed since it was shown. Look again.", { rule: "changed" });
+  }
+  if (message.includes("core_record_handover_ended")) {
+    return new ConflictError("This has ended. Hand the phone back.", { rule: "handover_ended" });
+  }
+  if (
+    message.includes("core_record_acceptance_immutable") ||
+    message.includes("core_record_handover_fixed")
+  ) {
+    return new ForbiddenError("An acceptance is never changed or deleted.", {
+      rule: "record_acceptance_immutable",
+    });
+  }
   if (message.includes("core_agreement_acceptance_immutable")) {
     return new ForbiddenError("An acceptance is never changed or deleted.", {
       rule: "agreement_acceptance_immutable",

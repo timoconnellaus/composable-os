@@ -14,8 +14,9 @@ import { type SupportEnv, supportPrincipal } from "./support.ts";
 const DEV = (import.meta as { env?: { DEV?: boolean } }).env?.DEV === true;
 // /desk, /enrol: the enrolled tablet's pages (stage 44 step 6, ADR 0649), which the Worker routes
 // here only from the desk origin (server.ts answers them as not found on the staff origin); they
-// take no sign-in, and their calls go to the desk origin's own handler.
-const PUBLIC_PATHS = new Set(["/sign-in", "/api/health", "/buy", "/desk", "/enrol"]);
+// take no sign-in, and their calls go to the desk origin's own handler. /accept: the page handed
+// to a customer on the business's phone (stage 39 step 4, ADR 0753), on the desk origin only too.
+const PUBLIC_PATHS = new Set(["/sign-in", "/api/health", "/buy", "/desk", "/enrol", "/accept"]);
 const DEV_PUBLIC_PATHS = new Set(["/blocks"]);
 // /gatekeeper/: OAuth redirects, connect pages and provider pushes (stage 6a); each gatekeeper
 // authenticates its own routes with nonces and signatures. /order/: a guest's order page, opened

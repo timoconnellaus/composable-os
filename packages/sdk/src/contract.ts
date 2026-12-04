@@ -343,6 +343,8 @@ export interface ObjectSpec {
   /**
    * An agreement point (see AgreementsSpec, ADR 0641): where a business may need a person to have
    * agreed to its documents first. The business attaches the documents; the pack names the place.
+   * With `record` (ADR 0753), a record point asked for each record: its customer accepts exactly
+   * what they were shown, which is then held.
    */
   agreements?: AgreementsSpec;
   /**

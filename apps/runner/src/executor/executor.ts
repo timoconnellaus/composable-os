@@ -380,6 +380,8 @@ export class Executor {
       ...(input.caller.roleWrites ? { roleWrites: input.caller.roleWrites } : {}),
       // And the carried clock its caller runs at (ADR 1060), from the host's caller marks.
       ...(input.caller.carriedAt ? { carriedAt: input.caller.carriedAt } : {}),
+      // And where the desk origin is (ADR 0753): a tool starting a hand-over page answers its URL.
+      ...(input.caller.deskOrigin ? { deskOrigin: input.caller.deskOrigin } : {}),
       // Which tool this run is, from the installed manifest (ADR 0513): a move only named tools
       // may make, and a holder's terms, read it from the run's calls.
       tool: {

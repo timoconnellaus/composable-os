@@ -10,7 +10,7 @@
 // clear to make that so. Without the secret nobody can work out the next one.
 
 /** What each kind of secret is HMACed as. */
-export type SecretPurpose = "enrol" | "credential" | "code" | "token";
+export type SecretPurpose = "enrol" | "credential" | "code" | "token" | "handover-page";
 
 const encoder = new TextEncoder();
 const keys = new Map<string, Promise<CryptoKey>>();

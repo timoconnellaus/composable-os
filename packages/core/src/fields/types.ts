@@ -210,6 +210,8 @@ export interface ObjectDefinition {
     importMovesOver?: boolean;
     /** The pack's screens show what is due and let a person agree on the way (stage 44 step 5). */
     inlineStep?: boolean;
+    /** A point asked every time, for one record (stage 39 step 4, ADR 0753), as declared. */
+    record?: import("@composable-os/sdk").RecordPointSpec;
   };
   /**
    * Extension objects: the journey signals its shipped extension declares on it (stage 53, ADR

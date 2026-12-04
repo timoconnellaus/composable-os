@@ -60,13 +60,19 @@ which a pack cannot hook.
   enrolled tablet, which has no sign-in of its own.
 - **Cooling off**: a new member may end a membership within the business's cooling-off period, for
   a refund a person approves.
+- **Record point** and **acceptance of a record**: a point asked for each record, not once per
+  person (Jobs' approving a variation, signing a job off). The customer accepts exactly what they
+  were shown: the acceptance keeps its fingerprint and the snapshot, and what it covers is then
+  held against every writer.
+- **Hand-over page**: a page on the desk address, started by a person on the staff for one record,
+  that opens once within 15 minutes on the business's phone, holding no sign-in.
 
 ## How the pieces fit
 
 - **Platform tables and operations** in `packages/core/src/agreements/`: documents, versions,
   acceptances, health answers, desk sessions and retention, reached through the
   [operations](/capabilities/agreements/operations/) named `agreement.*` (staff), `me.agreements.*`
-  (a signed-in customer) and `desk.*` (the tablet).
+  (a signed-in customer), `desk.*` (the tablet) and `handover.*` (the hand-over page).
 - **Packs declare points**: Memberships (plans, pass types, passes), Bookings (a booking),
   Ticketing (ticket types) and Courses (courses, bundles and plans). The platform declares `quote`
   on its Quote record (Invoices: `quote.accept`). See the
@@ -101,13 +107,18 @@ which a pack cannot hook.
 6. **At the desk.** Staff start a session for a member on an enrolled tablet
    (`agreement.desk.start`); the member claims it with a code and agrees there (`desk.claim`,
    `desk.documents`, `desk.accept`, `desk.finish`).
-7. **Copies.** Each acceptance sends its copy (`agreement.copy.send`); the member and staff
+7. **A record's acceptance.** A pack's tool a person calls starts the hand-over page for one record
+   (`agreement.record.handover`); the customer opens it (`handover.open`), reads it
+   (`handover.show`) and accepts or declines (`handover.accept`, `handover.decline`). The office
+   records a customer's word (`agreement.record.office`); `agreement.record.acceptances` lists a
+   record's acceptances in people's words.
+8. **Copies.** Each acceptance sends its copy (`agreement.copy.send`); the member and staff
    download PDFs (`me.agreements.pdf`, `agreement.acceptance.pdf`, `agreement.version.pdf`).
-8. **Health notes.** A coach sees who has a health note on a class list; a person with the
+9. **Health notes.** A coach sees who has a health note on a class list; a person with the
    permission reads the answers (`agreement.answers.get`), audited.
-9. **Cool off.** A new member ends a membership in the cooling-off period
+10. **Cool off.** A new member ends a membership in the cooling-off period
    (`subscription.coolOff`); the refund waits for a person.
-10. **Keep and purge.** After erase, acceptances are kept for the retention period
+11. **Keep and purge.** After erase, acceptances are kept for the retention period
     (`agreement.retention`, `agreement.setRetention`), held when needed (`agreement.kept.hold`)
     and purged after it (`agreement.purgeKept`).
 
@@ -125,10 +136,13 @@ Stage 44's steps 1 to 8, as the code has them:
 - the blocks and hooks for client apps (web and native);
 - signing at the desk on an enrolled tablet;
 - cooling off;
-- erase, merge, the Trash and retention.
+- erase, merge, the Trash and retention;
+- record points (stage 39 step 4): the acceptance of a record with its fingerprint and snapshot,
+  the hold, the office's record, the hand-over page on the desk address and the copy.
 
 Not in the code: a practitioner's consent as an acceptance (step 9, with stage 43), a copy to a
-member's previous address after an address change, and a QR code for the desk session.
+member's previous address after an address change, a QR code for the desk session, and a record's
+acceptance by the customer's link or in My account (stage 39 step 6).
 
 
 ## Reference

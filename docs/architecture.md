@@ -1032,9 +1032,12 @@ login to the active adapter. Identity is never runtime-pluggable.
 
 **The desk origin** ([ADR 0649](adr/0649-signing-at-the-desk.md)). A request to the host's second
 hostname (`DESK_HOSTNAME`, `desk.` before its name) is answered first, by its own handler, and
-serves only the enrolled tablet's two pages and its calls: no admin page, server function, HTTP
-surface, MCP or sign-in. The staff origin answers the desk's paths as not found. The tablet holds
-no sign-in, only an enrolled device's credential ([ADR 0780](adr/0780-the-enrolled-device.md)).
+serves only the enrolled tablet's two pages and its calls, and the **hand-over page** (`/accept`,
+[ADR 0753](adr/0753-acceptance-of-a-record.md)) and its four calls: no admin page, server
+function, HTTP surface, MCP or sign-in. The staff origin answers the desk's paths as not found. The
+tablet holds no sign-in, only an enrolled device's credential
+([ADR 0780](adr/0780-the-enrolled-device.md)); the business's phone holds only the one hand-over's
+cookie.
 
 In `cos-app`, one TanStack Start request middleware resolves the **Principal** for every page
 route, server route and server function call. Everything is private by default: only `/sign-in`,
@@ -3535,6 +3538,28 @@ minutes idle, 20 in all, a bounded heartbeat, wrong-code lock-outs, one session 
 migration 0858 holds every desk acceptance to a claimed, open session for its Person. The
 Acceptances list and the Person tab show how one was made and its **marks** (address changed
 recently, created that day, a staff account's address; `agreements/desk-marks.ts`).
+
+**The acceptance of a record** (stage 39 step 4, [ADR 0753](adr/0753-acceptance-of-a-record.md)):
+an object's `agreements.record` declares a **record point**, asked for each record (Jobs'
+`variation` and `signoff`): its customer, what is shown, what is held, and what accepting and
+declining set. `agreements/record.ts` reads the record as a **snapshot** (its fields, fields
+through a relation, its lists with a total, from the `rec_*` views) and its **fingerprint**
+(SHA-256 of the canonical JSON); `core_record_acceptance` (migration 1071, a row nobody changes but
+erase and merge) keeps both, the version of the wording at the point, who, how and the channel.
+The accepting batch inserts it with a statement that re-checks the record's covered columns, with a
+guard row that fails when nothing was inserted (`changed`), ends the hand-over, sets the record's
+facts with `updateRecordAsHost`, and queues the copy (`core_record_copy`, sent by
+`sendAgreementCopies` with the PDF of the snapshot). The schema reconciler builds the **hold**
+(`agreements/hold-sql.ts`): triggers on the record's table and its held lists' tables that refuse
+any change of what an acceptance covers (`core_record_held`). A pack's tool a person calls asks
+`agreement.record.handover` (a one-time `/accept#token` URL on the desk origin, 15 minutes, its
+SHA-256 kept; cos-runner is given the desk origin's address, never its secret) or
+`agreement.record.office` (the customer's word, recorded as the office's). On the desk origin,
+`handover.open` exchanges the token for a `__Host-cos-handover` cookie (an HMAC under
+`DESK_SECRET`), and `handover.show`, `handover.accept` and `handover.decline` (public, `deskOnly`,
+`hostInternal`) reach only that hand-over (`agreements/handover.ts`); their refusals come back
+with 200, as screens the page shows. A crew account's limit (ADR 0755) holds those operations as
+it holds `record.get`.
 
 **Cooling off** (stage 44 step 7, [ADR 0647](adr/0647-cooling-off-a-new-member-ends-it-for-a-full-refund-a-person-approves.md)):
 a plan's pack names a number setting of its own as the plan's cooling-off days

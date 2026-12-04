@@ -76,6 +76,11 @@ describe("default closed (criterion 1)", () => {
       "desk.heartbeat",
       "desk.status",
       "device.claim",
+      // Stage 39 step 4 (ADR 0753): the hand-over page's calls, on the same origin.
+      "handover.accept",
+      "handover.decline",
+      "handover.open",
+      "handover.show",
     ]);
     expect([...openTo("customer")].sort()).toEqual([
       // Stage 44 step 5 (ADR 0644 amended): the words of what a visitor is asked, no Person read.
@@ -509,6 +514,13 @@ describe("the closed handler context (ADR 0413)", () => {
       // records and their uses read org-wide).
       "discount.check",
       "fixture.bookkeeping",
+      // Stage 39 step 4 (ADR 0753): the hand-over page's calls keep the database: a hand-over and
+      // a record's acceptance are core tables, read for the request's own cookie only, and the
+      // record's facts are the host's own change.
+      "handover.accept",
+      "handover.decline",
+      "handover.open",
+      "handover.show",
       // Stage 29 step 2 (ADR 0720): the door reads a form past the caller's scope and makes the
       // submission, the Person and a destination as the host's own change.
       "intake.open",

@@ -6,19 +6,23 @@
 //
 // Who may call which:
 //   - jobs:manage (every admin and member): enquiries, a job's summary, the office's record of an
-//     acceptance and of a variation's decision (a person's own act), marking visits;
+//     acceptance and of a variation's decision on the customer's word (a person's own act: the
+//     host records it as the office's acceptance, holds what it covers and emails the customer a
+//     copy, ADR 0753), marking visits;
 //   - jobs:schedule (every admin and member; with Rostering installed the host lets only a
 //     rosterer say who works a shift, ADR 0626): booking, moving and cancelling visits, putting
 //     crew on and off them. Each is a person's act: an AI's call waits for a person;
 //   - jobs:crew (the crew role, and every member): their visits and jobs, marking a visit on the
-//     way, on site, done or missed (their own act), materials and variations. Under the crew role
+//     way, on site, done or missed (their own act), materials and variations, what was done, and
+//     starting the customer's approval or sign-off on the business's phone (their own act; the
+//     host makes the one-time page, ADR 0753, and holds who may sign it). Under the crew role
 //     the host holds the account to its own jobs (ADR 0755), so these tools take what it reaches;
 //   - jobs:prices (restricted, ADR 0625: admins and whoever an admin grants): lines with prices,
 //     approving and voiding lines, and what is unbilled, as numbers and as a CSV (audited).
 // No tool here returns a price, a cost or a rate but those naming jobs:prices.
 //
-// Not here yet: clocking in and out, and labour lines from approved time (stage 58 step 7); a
-// customer's acceptance, approval and sign-off (step 4) and their link (step 6).
+// Not here yet: clocking in and out, and labour lines from approved time (stage 58 step 7); the
+// customer's link and My account (step 6).
 import { defineTool, type ExtensionContext, OpsCallError, z } from "@composable-os/sdk";
 
 export const JOB = "jobs.job";
@@ -1269,7 +1273,8 @@ const decide = (to: "approved" | "declined", word: string) =>
   defineTool({
     description:
       `Records that the customer ${word} a proposed variation, on their word (a phone call, an ` +
-      "email): recorded as the office's, never as the customer's own. " +
+      "email): an acceptance recorded as the office's, never as the customer's own, of what the " +
+      "variation says now; what it covers is then held, and the customer is emailed a copy. " +
       (to === "approved" ? "Its lines are approved with it. " : "Its lines are voided with it. ") +
       "A person's own act; the assistant cannot do it.",
     input: z.object({
@@ -1282,34 +1287,28 @@ const decide = (to: "approved" | "declined", word: string) =>
     humanOnly: true,
     redact: ["note"],
     async handler(input, ctx) {
-      const caller = staffOf(ctx);
+      staffOf(ctx);
       try {
-        const moved = await ctx.ops.call<HostRecord>("record.update", {
+        // The host records the acceptance, moves the variation and its lines, holds what it
+        // covers and queues the copy, in one write (ADR 0753).
+        await ctx.ops.call("agreement.record.office", {
           object: VARIATION,
           id: input.variationId,
-          from: "proposed",
-          values: {
-            state: to,
-            decidedBy: "office",
-            decidedAt: new Date().toISOString(),
-            decidedByName: caller.name,
-            decisionNote: input.note,
-          },
+          decision: to === "approved" ? "accepted" : "declined",
+          note: input.note,
         });
-        return {
-          variationId: moved.id,
-          state: (text(moved.values.state) as (typeof VARIATION_STATES)[number] | null) ?? null,
-          decidedBy: text(moved.values.decidedBy),
-        };
       } catch (error) {
         if (!isConflict(error)) throw error;
         // Decided already (a retry, or someone else at once): say what it is.
         const now = await get(ctx, VARIATION, input.variationId);
-        if (now.values.state === to) {
-          return { variationId: now.id, state: to, decidedBy: text(now.values.decidedBy) };
-        }
-        throw error;
+        if (now.values.state !== to) throw error;
       }
+      const now = await get(ctx, VARIATION, input.variationId);
+      return {
+        variationId: now.id,
+        state: (text(now.values.state) as (typeof VARIATION_STATES)[number] | null) ?? null,
+        decidedBy: text(now.values.decidedBy),
+      };
     },
   });
 
@@ -1338,6 +1337,155 @@ export const withdrawVariation = defineTool({
       state: (text(moved.values.state) as (typeof VARIATION_STATES)[number] | null) ?? null,
       decidedBy: text(moved.values.decidedBy),
     };
+  },
+});
+
+// --- The customer's approval and sign-off on the business's phone (step 4, ADR 0753) -------------
+
+const handoverOut = z.object({
+  url: z.string().describe("The page to open on the phone, or show as a QR code; it opens once"),
+  endsAt: z.string().describe("When the page ends unless answered first (15 minutes)"),
+});
+
+const refuse = (rule: string, message: string, extra: Record<string, unknown> = {}) =>
+  new OpsCallError("conflict", message, { rule, ...extra });
+
+/** A job whose stage is a lost one is not asked anything. */
+function notLost(job: HostRecord) {
+  if (text(job.values.status) === "lost") {
+    throw refuse("lost", "This job is lost: the customer is not asked anything on it.");
+  }
+}
+
+/** Starts the host's page for a record, answering its URL and its end. */
+async function handover(
+  ctx: ExtensionContext,
+  object: string,
+  recordId: string,
+  customerPresent?: boolean,
+) {
+  const started = await ctx.ops.call<{ url: string; endsAt: string }>("agreement.record.handover", {
+    object,
+    id: recordId,
+    ...(customerPresent === undefined ? {} : { customerPresent }),
+  });
+  return { url: started.url, endsAt: started.endsAt };
+}
+
+export const startApproval = defineTool({
+  description:
+    "Starts the page on the business's phone where the job's customer approves a proposed " +
+    "variation (extra cost): answers its URL, to open in the phone's browser or show as a QR " +
+    "code, and when it ends. Only the job's customer approves: confirm the person in front of " +
+    "you is them (customerPresent). On a fixed-price job every line is priced first. By someone " +
+    "with a place on the job, or the office; a person's own act, the assistant cannot do it.",
+  input: z.object({
+    variationId: id,
+    customerPresent: z
+      .boolean()
+      .optional()
+      .describe(
+        "The person in front of you is the job's customer: you have checked. Left out or false, " +
+          "the host refuses customer_only",
+      ),
+  }),
+  output: handoverOut,
+  risk: "write",
+  permission: [CREW, MANAGE],
+  humanOnly: true,
+  async handler(input, ctx) {
+    staffOf(ctx);
+    const variation = await get(ctx, VARIATION, input.variationId);
+    // Under the crew role, the host answers not found for a job the caller is not on.
+    const job = await get(ctx, JOB, String(variation.values.job));
+    notLost(job);
+    if (text(job.values.billing) === "fixed") {
+      const lines = await ctx.ops.call<Page>("record.list", {
+        object: LINE,
+        filter: {
+          and: [
+            { field: "variation", op: "eq", value: variation.id },
+            { field: "state", op: "in", value: ["draft", "approved"] },
+          ],
+        },
+        limit: 100,
+      });
+      const unpriced = lines.items.filter((l) => num(l.values.unitPrice) === null);
+      if (unpriced.length) {
+        throw refuse(
+          "not_priced",
+          `On a fixed-price job every line is priced before the customer is asked: ${unpriced
+            .map((l) => text(l.values.description) ?? l.id)
+            .join(", ")} ${unpriced.length === 1 ? "has" : "have"} no price yet.`,
+          { lines: unpriced.map((l) => l.id) },
+        );
+      }
+    }
+    return handover(ctx, VARIATION, variation.id, input.customerPresent);
+  },
+});
+
+export const startSignOff = defineTool({
+  description:
+    "Starts the page on the business's phone where the customer, or whoever is there for them, " +
+    "signs the finished work off: answers its URL, to open in the phone's browser or show as a " +
+    "QR code, and when it ends. Needs the work done written first, and no variation waiting. By " +
+    "someone with a place on the job, or the office; a person's own act, the assistant cannot " +
+    "do it.",
+  input: z.object({ jobId: id }),
+  output: handoverOut,
+  risk: "write",
+  permission: [CREW, MANAGE],
+  humanOnly: true,
+  async handler(input, ctx) {
+    staffOf(ctx);
+    const job = await get(ctx, JOB, input.jobId);
+    notLost(job);
+    if (text(job.values.signedOffAt)) {
+      throw refuse("already_signed_off", "This job is signed off already.");
+    }
+    if (!text(job.values.workDone)) {
+      throw refuse(
+        "no_work_done",
+        "Write what was done (Work done) before the customer signs off.",
+      );
+    }
+    const waiting = await ctx.ops.call<Page>("record.list", {
+      object: VARIATION,
+      filter: {
+        and: [
+          { field: "job", op: "eq", value: job.id },
+          { field: "state", op: "eq", value: "proposed" },
+        ],
+      },
+      limit: 1,
+    });
+    if (waiting.items.length) {
+      throw refuse(
+        "variation_waiting",
+        "A variation on this job waits for a decision: it is approved, declined or withdrawn first.",
+      );
+    }
+    return handover(ctx, JOB, job.id);
+  },
+});
+
+export const writeWorkDone = defineTool({
+  description:
+    "Writes what was done on a job (Work done), in words the customer reads when they sign it " +
+    "off. By someone with a place on the job, or the office. Held once the job is signed off.",
+  input: z.object({ jobId: id, workDone: words(5000) }),
+  output: z.object({ jobId: z.string(), workDone: z.string().nullable() }),
+  risk: "write",
+  permission: [CREW, MANAGE],
+  async handler(input, ctx) {
+    staffOf(ctx);
+    const job = await ctx.ops.call<HostRecord>("record.update", {
+      object: JOB,
+      id: input.jobId,
+      values: { workDone: input.workDone },
+    });
+    return { jobId: job.id, workDone: text(job.values.workDone) };
   },
 });
 

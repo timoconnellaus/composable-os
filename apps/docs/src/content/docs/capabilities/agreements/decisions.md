@@ -24,6 +24,7 @@ The decisions this capability rests on, as recorded in the repository's ADRs.
 | [ADR 0647](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0647-cooling-off-a-new-member-ends-it-for-a-full-refund-a-person-approves.md) | Cooling off: a new member ends it for a full refund, a person approves each refund |
 | [ADR 0648](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0648-a-childs-paper-form-copy-goes-to-the-guardian-staff-pick.md) | A child's paper form copy goes to the guardian staff pick |
 | [ADR 0649](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0649-signing-at-the-desk.md) | Signing at the desk: a session a person starts, a tablet with no sign-in |
+| [ADR 0753](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0753-acceptance-of-a-record.md) | The acceptance of a record |
 | [ADR 0780](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0780-the-enrolled-device.md) | The enrolled device: one record, one use, a credential that rotates |
 
 The specification is stage 44's, [44-agreements.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/44-agreements.md).

@@ -296,6 +296,14 @@ execFileSync("pnpm", ["exec", "wrangler", "d1", "migrations", "apply", "DB", "--
       readFileSync(join(root, "packs/shop", file), "utf8"),
     ]),
   );
+  // And Jobs (stage 39), which requires nothing, the same way, for its e2e specs (the customer's
+  // approval and sign-off on the business's phone).
+  const jobs = Object.fromEntries(
+    ["index.ts", "tools.ts"].map((file) => [
+      file,
+      readFileSync(join(root, "packs/jobs", file), "utf8"),
+    ]),
+  );
   // Two ways to have a pack locally, which do not mix (a pack and an org extension may not share
   // an id, shipped-list.ts):
   // - The default, the CRM's local dev: the runner's COS_PACKS is "*" (the CRM's packs), and
@@ -334,6 +342,7 @@ execFileSync("pnpm", ["exec", "wrangler", "d1", "migrations", "apply", "DB", "--
       { id: "forms", version: "0.1.0", optional: true, files: forms },
       { id: "knowledge", version: "0.1.0", optional: true, files: knowledge },
       { id: "shop", version: "0.1.0", optional: true, files: shop },
+      { id: "jobs", version: "0.1.0", optional: true, files: jobs },
     ].filter((extension) => asOrgExtension(extension.id)),
   });
   const hash = createHash("sha256").update(text).digest("hex");

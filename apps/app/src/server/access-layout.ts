@@ -238,6 +238,12 @@ export const ACCESS_STAFF: readonly StaffPath[] = [
     why: "Enrolling the desk tablet (ADR 0780): on the desk origin only, as /desk.",
   },
   {
+    path: "/accept",
+    why:
+      "The page handed to a customer on the business's phone to approve a change or sign work " +
+      "off (stage 39 step 4, ADR 0753): on the desk origin only, as /desk.",
+  },
+  {
     path: "/api/desk/*",
     why: "The desk tablet's calls: on the desk origin only, as /desk.",
   },

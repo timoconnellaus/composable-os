@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as AcceptRouteImport } from './routes/accept'
 import { Route as BlocksRouteImport } from './routes/blocks'
 import { Route as BuildRouteImport } from './routes/build'
 import { Route as BuyRouteImport } from './routes/buy'
@@ -99,6 +100,11 @@ import { Route as ApiBuildChatStreamRouteImport } from './routes/api/build/chat.
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AcceptRoute = AcceptRouteImport.update({
+  id: '/accept',
+  path: '/accept',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BlocksRoute = BlocksRouteImport.update({
@@ -549,6 +555,7 @@ const ApiBuildChatStreamRoute = ApiBuildChatStreamRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
+  '/accept': typeof AcceptRoute
   '/blocks': typeof BlocksRoute
   '/build': typeof BuildRoute
   '/buy': typeof BuyRoute
@@ -636,6 +643,7 @@ export interface FileRoutesByFullPath {
   '/x/$object/': typeof AppXObjectIndexRoute
 }
 export interface FileRoutesByTo {
+  '/accept': typeof AcceptRoute
   '/blocks': typeof BlocksRoute
   '/build': typeof BuildRoute
   '/buy': typeof BuyRoute
@@ -726,6 +734,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
+  '/accept': typeof AcceptRoute
   '/blocks': typeof BlocksRoute
   '/build': typeof BuildRoute
   '/buy': typeof BuyRoute
@@ -817,6 +826,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/accept'
     | '/blocks'
     | '/build'
     | '/buy'
@@ -904,6 +914,7 @@ export interface FileRouteTypes {
     | '/x/$object/'
   fileRoutesByTo: FileRoutesByTo
   to:
+    | '/accept'
     | '/blocks'
     | '/build'
     | '/buy'
@@ -993,6 +1004,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/_app'
+    | '/accept'
     | '/blocks'
     | '/build'
     | '/buy'
@@ -1083,6 +1095,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
+  AcceptRoute: typeof AcceptRoute
   BlocksRoute: typeof BlocksRoute
   BuildRoute: typeof BuildRoute
   BuyRoute: typeof BuyRoute
@@ -1107,6 +1120,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/accept': {
+      id: '/accept'
+      path: '/accept'
+      fullPath: '/accept'
+      preLoaderRoute: typeof AcceptRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/blocks': {
@@ -1885,6 +1905,7 @@ const ApiBuildChatRouteWithChildren = ApiBuildChatRoute._addFileChildren(
 
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
+  AcceptRoute: AcceptRoute,
   BlocksRoute: BlocksRoute,
   BuildRoute: BuildRoute,
   BuyRoute: BuyRoute,

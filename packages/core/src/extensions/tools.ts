@@ -199,6 +199,8 @@ export function toolOperation(
                 ...callerMarks(ctx),
                 // A carried clock (ADR 1060): the host's own mark, never the tool's input.
                 ...(ctx.carriedAt ? { carriedAt: ctx.carriedAt } : {}),
+                // Where a hand-over page is (ADR 0753): the address only, never the secret.
+                ...(ctx.deskOrigin ? { deskOrigin: ctx.deskOrigin } : {}),
               }
             : ctx.principal.kind === "device"
               ? {
