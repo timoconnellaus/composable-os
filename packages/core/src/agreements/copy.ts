@@ -1215,7 +1215,7 @@ export async function paperCopyAddress(db: Db, personId: string): Promise<string
 // --- The copy of an acceptance of a record (stage 39 step 4, ADR 0753) ---------------------------
 //
 // The same mail, the same gatekeeper and the same rules as a document's copy (above), for an
-// acceptance of a record (core_record_copy, migration 1070): a PDF of exactly what was shown (the
+// acceptance of a record (core_record_copy, migration 1071): a PDF of exactly what was shown (the
 // snapshot) and the business's wording, to the customer's address, for every channel (the phone,
 // the link, the account, and the office's record of the customer's word, which says so).
 

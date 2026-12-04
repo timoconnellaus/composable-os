@@ -11,7 +11,7 @@
 //
 // The accepting batch inserts the acceptance only where every covered value is still the one read
 // (INSERT … SELECT … WHERE), and a guard row after it fails the whole batch when it was not
-// (migration 1070): so "what was shown" is checked against the record as it is at commit, and a
+// (migration 1071): so "what was shown" is checked against the record as it is at commit, and a
 // write that slipped in between refuses the acceptance (`changed`) with nothing written.
 import type { CoreDatabase } from "@composable-os/db";
 import type { RecordPointSpec } from "@composable-os/sdk";

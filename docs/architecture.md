@@ -3484,7 +3484,7 @@ an object's `agreements.record` declares a **record point**, asked for each reco
 `variation` and `signoff`): its customer, what is shown, what is held, and what accepting and
 declining set. `agreements/record.ts` reads the record as a **snapshot** (its fields, fields
 through a relation, its lists with a total, from the `rec_*` views) and its **fingerprint**
-(SHA-256 of the canonical JSON); `core_record_acceptance` (migration 1070, a row nobody changes but
+(SHA-256 of the canonical JSON); `core_record_acceptance` (migration 1071, a row nobody changes but
 erase and merge) keeps both, the version of the wording at the point, who, how and the channel.
 The accepting batch inserts it with a statement that re-checks the record's covered columns, with a
 guard row that fails when nothing was inserted (`changed`), ends the hand-over, sets the record's

@@ -1,4 +1,4 @@
--- Migration 1070: acceptance of a record (stage 39 step 4, ADR 0753). Nothing here touches
+-- Migration 1071: acceptance of a record (stage 39 step 4, ADR 0753). Nothing here touches
 -- core_write_guard or any x_* table: the hold on what an acceptance covers is triggers the schema
 -- reconciler builds on the declaring object's own tables (agreements/hold-sql.ts).
 --
@@ -320,5 +320,5 @@ BEGIN
 END;
 
 -- Guarded: migrations land out of order (docs/parallel-work.md).
-UPDATE core_meta SET value = '1070'
-  WHERE key = 'schema_version' AND CAST(value AS INTEGER) < 1070;
+UPDATE core_meta SET value = '1071'
+  WHERE key = 'schema_version' AND CAST(value AS INTEGER) < 1071;

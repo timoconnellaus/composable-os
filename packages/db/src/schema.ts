@@ -1698,7 +1698,7 @@ export interface CoreAgreementMinorTable {
  * Migration 0858 (stage 44 step 6, ADR 0649): one Person signing on the business's enrolled
  * tablet, in a session a person on the staff started. The code and the token as HMACs only.
  */
-/** A hand-over on the business's phone (migration 1070, ADR 0753): one record, one use. */
+/** A hand-over on the business's phone (migration 1071, ADR 0753): one record, one use. */
 export interface CoreRecordHandoverTable {
   id: string;
   object: string;
@@ -1717,7 +1717,7 @@ export interface CoreRecordHandoverTable {
   end_reason: Defaulted<"accepted" | "declined" | "replaced" | "expired" | "erased" | null>;
 }
 
-/** An acceptance of a record (migration 1070, ADR 0753): nobody changes what it says. */
+/** An acceptance of a record (migration 1071, ADR 0753): nobody changes what it says. */
 export interface CoreRecordAcceptanceTable {
   id: string;
   object: string;
@@ -1746,7 +1746,7 @@ export interface CoreRecordAcceptanceTable {
   erased_at: Defaulted<string | null>;
 }
 
-/** The copy of an acceptance of a record (migration 1070): only how sending went changes. */
+/** The copy of an acceptance of a record (migration 1071): only how sending went changes. */
 export interface CoreRecordCopyTable {
   acceptance_id: string;
   to_address: string | null;

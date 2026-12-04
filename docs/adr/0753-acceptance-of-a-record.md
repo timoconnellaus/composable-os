@@ -39,7 +39,7 @@ attached there (`no_wording`, naming the point); its "how" (a typed name or a dr
 the capture. The office may record a customer's word without it. Asking also needs a customer and
 their email address (`no_customer`, `no_address`), since every acceptance sends a copy.
 
-**The acceptance.** `core_record_acceptance` (migration 1070), a table of its own rather than
+**The acceptance.** `core_record_acceptance` (migration 1071), a table of its own rather than
 columns on `core_agreement_acceptance`, whose triggers are a document's: the record (object and
 id), the point, the decision (accepted or declined), the **fingerprint** (SHA-256 of the canonical
 JSON of the snapshot) and the snapshot itself, the attached document's version (none only for the

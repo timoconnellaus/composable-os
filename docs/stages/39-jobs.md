@@ -893,7 +893,7 @@ The answers for steps 4, 6 and 8 were agreed with the owner in an interview on 2
   access notes on the visit's day only (field rules, not the reach).
 
 - **Step 4** — built — PR #738 — Acceptance of a record: record points (`agreements.record`),
-  `core_record_acceptance` with fingerprint and snapshot (migration 1070), the hold triggers, the
+  `core_record_acceptance` with fingerprint and snapshot (migration 1071), the hold triggers, the
   office's record, the hand-over page on the desk origin (`/accept`), the emailed copy; Jobs'
   `workDone`, `startApproval`, `startSignOff`; ADR 0753
 

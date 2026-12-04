@@ -979,7 +979,7 @@ export function toOperationError(error: unknown): OperationError {
       { rule: "agreements_changed" },
     );
   }
-  // Acceptance of a record (migration 1070, ADR 0753): what an acceptance covers is held once
+  // Acceptance of a record (migration 1071, ADR 0753): what an acceptance covers is held once
   // accepted; the accepting batch fails when what was shown changed before it committed; a
   // hand-over that ended meanwhile; nothing an acceptance or a hand-over says changes.
   if (message.includes("core_record_held")) {

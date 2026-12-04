@@ -302,7 +302,7 @@ export async function queueEraseAgreements(
     ),
     sql`DELETE FROM core_agreement_minor WHERE person_id IN ${people}`.compile(ctx.db),
     // Their acceptances of records (ADR 0753): kept detached as evidence, as a document's; a copy
-    // not yet gone is never sent (migration 1070's erase trigger). A hand-over open for them ends.
+    // not yet gone is never sent (migration 1071's erase trigger). A hand-over open for them ends.
     sql`UPDATE core_record_acceptance SET person_id = NULL, account_id = NULL,
         erased_at = coalesce(erased_at, ${ctx.now}) WHERE person_id IN ${people}`.compile(ctx.db),
     sql`UPDATE core_record_handover SET person_id = NULL, email = NULL, token_hash = NULL,

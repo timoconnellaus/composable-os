@@ -181,7 +181,7 @@ async function decide(
     fingerprint: input.read.fingerprint,
     acceptedAt: input.now,
   };
-  // The copy (ADR 0645): queued with the acceptance by migration 1070, sent after the commit.
+  // The copy (ADR 0645): queued with the acceptance by migration 1071, sent after the commit.
   const integrations = ctx.integrations;
   return ctx.afterCommit(async () => {
     await sendCopiesNow({ db: ctx.db, integrations }, [planned.id]);

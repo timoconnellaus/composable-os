@@ -6092,6 +6092,69 @@
     "titleField": "name"
   },
   "jobs.job": {
+    "agreements": {
+      "label": "Signing off finished work",
+      "point": "signoff",
+      "record": {
+        "accept": {
+          "at": "signedOffAt"
+        },
+        "customer": "customer",
+        "holds": {
+          "fields": [
+            "title",
+            "workDone"
+          ]
+        },
+        "onSite": "present",
+        "shows": {
+          "fields": [
+            "title",
+            "workDone"
+          ],
+          "from": [
+            {
+              "fields": [
+                "line1",
+                "line2",
+                "suburb",
+                "region",
+                "postcode"
+              ],
+              "relation": "site"
+            }
+          ],
+          "lists": [
+            {
+              "fields": [
+                "starts",
+                "ends"
+              ],
+              "name": "visits",
+              "object": "jobs.visit",
+              "states": [
+                "done"
+              ],
+              "via": "job"
+            },
+            {
+              "fields": [
+                "title"
+              ],
+              "name": "variations",
+              "object": "jobs.variation",
+              "states": [
+                "approved"
+              ],
+              "via": "job"
+            }
+          ]
+        }
+      },
+      "suggests": [
+        "terms"
+      ]
+    },
     "archetype": {
       "name": "staged"
     },
@@ -6183,6 +6246,11 @@
       },
       "description": {
         "label": "Description",
+        "type": "longText"
+      },
+      "workDone": {
+        "description": "What was done, in the customer's words: written by the crew or the office before the customer signs the work off, and held once they have.",
+        "label": "Work done",
         "type": "longText"
       },
       "lostReason": {
@@ -7133,6 +7201,81 @@
     ]
   },
   "jobs.variation": {
+    "agreements": {
+      "label": "Approving a change to the work",
+      "point": "variation",
+      "record": {
+        "accept": {
+          "at": "decidedAt",
+          "by": "decidedBy",
+          "name": "decidedByName",
+          "note": "decisionNote",
+          "state": "approved"
+        },
+        "customer": "job.customer",
+        "decline": {
+          "at": "decidedAt",
+          "by": "decidedBy",
+          "name": "decidedByName",
+          "note": "decisionNote",
+          "state": "declined"
+        },
+        "holds": {
+          "fields": [
+            "title",
+            "why",
+            "askedBy"
+          ],
+          "lists": [
+            "lines"
+          ]
+        },
+        "office": true,
+        "onSite": "customer",
+        "shows": {
+          "fields": [
+            "title",
+            "why",
+            "askedBy"
+          ],
+          "from": [
+            {
+              "fields": [
+                "title"
+              ],
+              "relation": "job"
+            }
+          ],
+          "lists": [
+            {
+              "fields": [
+                "description",
+                "quantity",
+                "unit",
+                "unitPrice"
+              ],
+              "name": "lines",
+              "object": "jobs.line",
+              "states": [
+                "draft",
+                "approved"
+              ],
+              "total": {
+                "price": "unitPrice",
+                "quantity": "quantity"
+              },
+              "via": "variation"
+            }
+          ]
+        },
+        "while": [
+          "proposed"
+        ]
+      },
+      "suggests": [
+        "terms"
+      ]
+    },
     "description": "A change to agreed work: why, who asked, and its lines. Approved before the work is done, by the customer or by the office on the customer's word (recorded as which).",
     "fields": {
       "title": {
