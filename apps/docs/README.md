@@ -44,6 +44,11 @@ the pages; `scripts/generate.mjs` writes or checks them.
 
 ## Rules
 
+- **The docs change in the same PR as the code.** A PR that adds or changes a pack, a block or an
+  operation updates the pack's `packs/<id>/docs/overview.md` (or the capability's
+  `docs/overview.md`, or the guide in `docs/guides/` it touches), runs `generate` and commits what
+  it writes. A PR that adds a block adds its preview (`apps/screens/previews/<block>.tsx`); one
+  that changes a block, its pack's `client/` or a preview runs `shoot` and commits the pictures.
 - **Nothing under `src/content/docs/`, `src/sidebar.json` or `public/llms.txt` is edited by hand.**
   Change the source and run `generate`.
 - **A pack without an overview** is on `overviewsPending` in `docs.config.mjs`. The list only
