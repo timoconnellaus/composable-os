@@ -38,7 +38,7 @@ roster as everyone's shifts.
 - **Visit** (`jobs.visit`): one booked time at a job's site, with an arrival window for the customer
   and notes for the crew. Booked, on the way, on site, then done, missed or cancelled. Its times,
   zone, visit type and crew are the scheduled archetype's, the shape a class and an appointment
-  take too; booked is its scheduled.
+  take too: booked, on the way and on site are its scheduled, done and missed its done.
 - **Crew place** (`jobs.assignment`): one person's place on a visit, a shift at the visit's time,
   booked or cancelled, as the scheduled archetype gives a crew.
 - **Line** (`jobs.line`): something quoted, added, used or owed: an **estimate**, **variation**,

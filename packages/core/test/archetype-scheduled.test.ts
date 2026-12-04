@@ -28,9 +28,7 @@ const scheduled = archetypes.scheduled({
   type: { to: KIND, label: "Visit type" },
   staff: { crew: "place" },
 });
-const crew = adoptAlongside(scheduled, {
-  objects: { place: { label: "Crew place", plural: "Crew places" } },
-});
+const crew = adoptAlongside(scheduled);
 
 /** An object already holding data: its own names and states, the archetype's by a map. */
 const session = archetypes.scheduled({

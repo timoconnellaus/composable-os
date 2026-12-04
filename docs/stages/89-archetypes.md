@@ -165,8 +165,10 @@ states? })` returns (as built in step 4; ADR 1140, amended 2026-12-04):
 - a state, in one of two ways. A new object takes the archetype's: scheduled, done and cancelled,
   with why it was cancelled, the moves from scheduled to done and to cancelled, and states and
   moves it may add. An object already holding data gives a states map instead (`states:
-  { booked: "scheduled", attended: "done", cancelled: "cancelled" }`, each of its own states onto
-  the archetype's) and keeps its own state
+  { booked: "scheduled", pending: "scheduled", attended: "done", no_show: "done", cancelled:
+  "cancelled", … }`, every one of its own states onto the archetype's state it plays, several
+  sharing one, and every one of the archetype's played; a crew place follows each state playing
+  cancelled) and keeps its own state
   field and machine, as who may cancel, and when, differ by domain; the mark carries the map to
   `schema.objects`, so a feature reads a cancelled appointment and a cancelled visit alike;
 - staff, as one of two forms the code already has: `staff: { one: "<relation>" }` (a person on the
@@ -183,9 +185,11 @@ states? })` returns (as built in step 4; ADR 1140, amended 2026-12-04):
 
 Adopted, each with a field map and a states map, by `bookings.class` (`staff.one` its
 `staffMember`, with a room; `startsAt` is its `starts`; its states named as the archetype's),
-`bookings.appointment` (`staff.one` its `staffMember`, with a room; booked is its scheduled and
-attended its done; its own moves and booking windows) and `jobs.visit` (a crew of places,
-`assignment`; booked is its scheduled; its own states and moves, on the way, on site and missed,
+`bookings.appointment` (`staff.one` its `staffMember`, with a room; all eleven of its states
+mapped: booked, held while paying and not paid yet are scheduled, attended and no-show done, the
+rest, moved and expired among them, cancelled; its own moves and booking windows) and `jobs.visit`
+(a crew of places, `assignment`, which the archetype gives whole, words and all; booked, on the
+way and on site are scheduled, done and missed done, cancelled cancelled; its own states and moves,
 which it keeps and adds nothing to the archetype's). Their expanded manifests are unchanged bar the
 mark. The trades route planner's run (the brief's gap) is the first new object expected to use it.
 
@@ -328,9 +332,9 @@ parallel).
 
 - **Step 4** — built — PR #724 — `archetypes.scheduled` (title, starts, ends, zone, its kind,
   the calendar; `staff.one` its person's shift, `staff.crew` a crew of places given with the
-  pack, each a shift at its time cancelled with it; `occupies` a room) and a states map (an object
-  holding data keeps its own state machine and maps its states onto scheduled, done and cancelled; the mark
-  and `schema.objects` carry it); class, appointment and visit (with its crew places) adopt it,
+  pack, each a shift at its time cancelled with it, its words given; `occupies` a room) and a
+  states map (an object holding data keeps its own state machine and maps every one of its states
+  onto scheduled, done or cancelled, several sharing one; the mark and `schema.objects` carry it); class, appointment and visit (with its crew places) adopt it,
   their snapshot diff the mark only; ADR 1140 amended, no migration
 
 - **Step 5** — not built — Parties, a core record;

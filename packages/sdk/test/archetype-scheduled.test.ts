@@ -1,9 +1,10 @@
 // The scheduled archetype (stage 89 step 4, ADR 1140): a pack made only from
 // `archetypes.scheduled` is a valid manifest, with one person on the record (`staff.one`) or a
 // crew of places (`staff.crew`, given with the pack by `adoptAlongside`); a field map keeps an
-// object's own names; a states map keeps its own state machine, maps each of its states onto the
-// archetype's (its state → the archetype's) and is carried by the mark; a states map that names a
-// state the archetype or the object does not have is refused by name.
+// object's own names; a states map keeps its own state machine, maps every one of its states onto
+// the archetype's (its state → the archetype's, several sharing one) and is carried by the mark; a
+// states map that names a state the archetype or the object does not have, leaves one of the
+// object's out, or leaves one of the archetype's unplayed is refused by name.
 import { describe, expect, it } from "vitest";
 import {
   adopt,
@@ -145,9 +146,7 @@ describe("archetypes.scheduled with a crew", () => {
   });
 
   function works(own: Parameters<typeof adopt>[1] = { label: "Visit", plural: "Visits" }) {
-    const crew = adoptAlongside(scheduled, {
-      objects: { place: { label: "Crew place", plural: "Crew places" } },
-    });
+    const crew = adoptAlongside(scheduled);
     return defineExtension({
       id: "works",
       version: "1.0.0",
@@ -190,6 +189,77 @@ describe("archetypes.scheduled with a crew", () => {
     expect(place?.archetype).toBeUndefined();
   });
 
+  it("is a whole pack taken alone, in every shape its options make", () => {
+    const room = { ...kind, label: "Room", plural: "Rooms" };
+    const shapes = {
+      plain: {},
+      room: { room: "room" },
+      personApproves: { personApproves: true },
+      noun: { noun: "job visit" },
+      zoneRequired: { zoneRequired: true },
+      noTools: { staff: { crew: "place", tools: [] } },
+      fieldMap: {
+        fields: { starts: "startsAt", ends: "endsAt", zone: "timezone", type: "visitType" },
+      },
+      everything: { room: "room", personApproves: true, noun: "visit", zoneRequired: true },
+    } as const;
+    for (const [name, extra] of Object.entries(shapes)) {
+      for (const week of [false, true]) {
+        for (const added of [false, true]) {
+          const shape = archetypes.scheduled({
+            object: "works.visit",
+            type: { to: "works.kind", label: "Visit type" },
+            staff: { crew: "place" },
+            ...extra,
+          });
+          const taken = adoptAlongside(
+            shape,
+            week ? { views: { week: { key: "week", label: "This week" } } } : {},
+          );
+          const visit = adopt(shape, {
+            label: "Visit",
+            plural: "Visits",
+            ...("room" in extra
+              ? { fields: { room: { type: "relation", label: "Room", to: "works.room" } } }
+              : {}),
+            ...(added
+              ? {
+                  states: {
+                    add: [{ value: "on_site", label: "On site" }],
+                    moves: [
+                      { from: "scheduled", to: "on_site", by: ["staff"] },
+                      { from: "on_site", to: "done", by: ["staff"], final: true },
+                    ],
+                  },
+                }
+              : {}),
+          });
+          const { issues } = validateManifest(
+            toManifest(
+              defineExtension({
+                id: "works",
+                version: "1.0.0",
+                contractVersion: 1,
+                permissions: {},
+                objects: { kind, room, visit, ...taken.objects },
+                views: { ...taken.views },
+              }),
+            ),
+          );
+          expect({ name, week, added, issues }).toEqual({ name, week, added, issues: [] });
+        }
+      }
+    }
+  });
+
+  it("gives its crew place whole, words and all: a pack adds to it, or takes it as it is", () => {
+    const place = adoptAlongside(scheduled).objects.place;
+    expect(place).toMatchObject({ label: "Crew place", plural: "Crew places" });
+    expect(() =>
+      adoptAlongside(scheduled, { objects: { place: { label: "Crew member" } } }),
+    ).toThrow("the behaviour setting objects.place.label");
+  });
+
   it("offers the week's calendar, taken only when the pack names it", () => {
     expect(scheduled.alongside?.views?.week).toEqual({
       type: "calendar",
@@ -210,7 +280,12 @@ describe("a states map", () => {
     type: { to: "works.kind", label: "Visit type" },
     staff: { crew: "place" },
     fields: { starts: "startsAt", ends: "endsAt", type: "visitType" },
-    states: { booked: "scheduled", finished: "done", called_off: "cancelled" },
+    states: {
+      booked: "scheduled",
+      on_site: "scheduled",
+      finished: "done",
+      called_off: "cancelled",
+    },
   } as const;
   const own = {
     label: "Visit",
@@ -240,9 +315,7 @@ describe("a states map", () => {
 
   it("keeps the object's own state machine, and the mark says which state is which", () => {
     const scheduled = archetypes.scheduled(options);
-    const crew = adoptAlongside(scheduled, {
-      objects: { place: { label: "Crew place", plural: "Crew places" } },
-    });
+    const crew = adoptAlongside(scheduled);
     const visit = adopt(scheduled, own);
     const { issues, manifest } = validateManifest(
       toManifest(
@@ -262,7 +335,12 @@ describe("a states map", () => {
     expect(visit.archetype).toEqual({
       name: "scheduled",
       fields: { starts: "startsAt", ends: "endsAt", type: "visitType" },
-      states: { booked: "scheduled", finished: "done", called_off: "cancelled" },
+      states: {
+        booked: "scheduled",
+        on_site: "scheduled",
+        finished: "done",
+        called_off: "cancelled",
+      },
     });
     // A crew place is cancelled with its visit, by the visit's own cancelled state.
     expect(manifest?.objects.place?.states?.follows?.when).toEqual({ called_off: "cancelled" });
@@ -278,7 +356,13 @@ describe("a states map", () => {
     const visit = adopt(
       archetypes.scheduled({
         ...options,
-        states: { booked: "scheduled", finished: "done", cancelled: "cancelled" },
+        states: {
+          booked: "scheduled",
+          on_site: "scheduled",
+          finished: "done",
+          called_off: "cancelled",
+          cancelled: "cancelled",
+        },
       }),
       {
         ...own,
@@ -290,7 +374,89 @@ describe("a states map", () => {
         },
       },
     );
-    expect(visit.archetype?.states).toEqual({ booked: "scheduled", finished: "done" });
+    expect(visit.archetype?.states).toEqual({
+      booked: "scheduled",
+      on_site: "scheduled",
+      finished: "done",
+      called_off: "cancelled",
+    });
+  });
+
+  it("takes a state named as the archetype's, left out of the map, as playing its own name", () => {
+    const scheduled = archetypes.scheduled({
+      ...options,
+      states: { booked: "scheduled", on_site: "scheduled", finished: "done" },
+    });
+    const visit = adopt(scheduled, {
+      ...own,
+      fields: {
+        state: {
+          ...own.fields.state,
+          options: [
+            ...own.fields.state.options.filter((o) => o.value !== "called_off"),
+            { value: "cancelled", label: "Cancelled" },
+          ],
+        },
+      },
+      states: {
+        ...own.states,
+        moves: own.states.moves.map((m) => (m.to === "called_off" ? { ...m, to: "cancelled" } : m)),
+      },
+    });
+    expect(visit.archetype?.states).toEqual({
+      booked: "scheduled",
+      on_site: "scheduled",
+      finished: "done",
+    });
+    const crew = adoptAlongside(scheduled);
+    expect(crew.objects.place?.states?.follows?.when).toEqual({ cancelled: "cancelled" });
+  });
+
+  it("lets several of the object's states play one of the archetype's, each followed", () => {
+    const scheduled = archetypes.scheduled({
+      ...options,
+      states: {
+        booked: "scheduled",
+        on_site: "scheduled",
+        finished: "done",
+        called_off: "cancelled",
+        rained_off: "cancelled",
+      },
+    });
+    const crew = adoptAlongside(scheduled);
+    expect(crew.objects.place?.states?.follows?.when).toEqual({
+      called_off: "cancelled",
+      rained_off: "cancelled",
+    });
+    const visit = adopt(scheduled, {
+      ...own,
+      fields: {
+        state: {
+          ...own.fields.state,
+          options: [...own.fields.state.options, { value: "rained_off", label: "Rained off" }],
+        },
+      },
+      states: {
+        ...own.states,
+        moves: [...own.states.moves, { from: "booked", to: "rained_off", by: ["staff" as const] }],
+      },
+    });
+    const { issues } = validateManifest(
+      toManifest(
+        defineExtension({
+          id: "works",
+          version: "1.0.0",
+          contractVersion: 1,
+          permissions: {},
+          objects: { kind, visit, ...crew.objects },
+        }),
+      ),
+    );
+    expect(issues).toEqual([]);
+    expect(visit.archetype?.states).toMatchObject({
+      called_off: "cancelled",
+      rained_off: "cancelled",
+    });
   });
 
   it("is refused for a state the archetype does not have", () => {
@@ -306,29 +472,37 @@ describe("a states map", () => {
     expect(() =>
       archetypes.scheduled({
         ...options,
-        states: { booked: "scheduled", finished: "done" },
+        states: { booked: "scheduled", finished: "done", cancelled: "done" },
       }),
     ).toThrow("none plays cancelled");
+    const scheduled = archetypes.scheduled({
+      ...options,
+      states: { booked: "scheduled", on_site: "scheduled", finished: "done", called_off: "done" },
+    });
+    expect(() => adopt(scheduled, own)).toThrow(
+      "adopt(scheduled): none of the object's states plays cancelled",
+    );
   });
 
-  it("is refused when two of the object's states play one of the archetype's", () => {
-    expect(() =>
-      archetypes.scheduled({
-        ...options,
-        states: {
-          booked: "scheduled",
-          on_site: "scheduled",
-          finished: "done",
-          called_off: "cancelled",
-        },
-      }),
-    ).toThrow('state "scheduled" is played by one of the object\'s states, not two');
+  it("is refused by adopt when it leaves one of the object's states out", () => {
+    const scheduled = archetypes.scheduled({
+      ...options,
+      states: { booked: "scheduled", finished: "done", called_off: "cancelled" },
+    });
+    expect(() => adopt(scheduled, own)).toThrow(
+      `the states map leaves out "on_site": every one of the object's states plays one of the archetype's (scheduled, done, cancelled)`,
+    );
   });
 
   it("is refused by adopt when it names a state the object does not have", () => {
     const scheduled = archetypes.scheduled({
       ...options,
-      states: { booked: "scheduled", attended: "done", called_off: "cancelled" },
+      states: {
+        booked: "scheduled",
+        on_site: "scheduled",
+        attended: "done",
+        called_off: "cancelled",
+      },
     });
     expect(() => adopt(scheduled, own)).toThrow(
       `the states map names "attended" (as done), not a state of the object's state`,
@@ -342,11 +516,9 @@ describe("a states map", () => {
     ).toThrow("a states map names the object's own states, and it declares none");
   });
 
-  it("is checked in a manifest: each key one of the object's states, each value the archetype's, once", () => {
+  it("is checked in a manifest: each key one of the object's states, each value the archetype's, every state mapped", () => {
     const scheduled = archetypes.scheduled(options);
-    const crew = adoptAlongside(scheduled, {
-      objects: { place: { label: "Crew place", plural: "Crew places" } },
-    });
+    const crew = adoptAlongside(scheduled);
     const manifest = toManifest(
       defineExtension({
         id: "works",
@@ -357,14 +529,33 @@ describe("a states map", () => {
       }),
     );
     const visit = manifest.objects.visit as { archetype: { states: Record<string, string> } };
-    visit.archetype.states = { booked: "scheduled", teleported: "done", on_site: "scheduled" };
-    expect(validateManifest(manifest).issues.map((i) => `${i.path}: ${i.message}`)).toEqual([
+    const issues = () => validateManifest(manifest).issues.map((i) => `${i.path}: ${i.message}`);
+    // Two of its states playing scheduled is the map working, not a fault.
+    expect(issues()).toEqual([]);
+    visit.archetype.states = {
+      booked: "scheduled",
+      teleported: "done",
+      on_site: "scheduled",
+      finished: "done",
+      called_off: "cancelled",
+    };
+    expect(issues()).toEqual([
       `objects.visit.archetype.states.teleported: "teleported" is not a state of visit's state`,
-      `objects.visit.archetype.states.on_site: "scheduled" is already played by another state`,
     ]);
-    visit.archetype.states = { booked: "scheduled", finished: "finished" };
-    expect(validateManifest(manifest).issues.map((i) => `${i.path}: ${i.message}`)).toEqual([
+    visit.archetype.states = {
+      booked: "scheduled",
+      on_site: "scheduled",
+      finished: "finished",
+      called_off: "cancelled",
+    };
+    expect(issues()).toEqual([
       `objects.visit.archetype.states.finished: "finished" is not one of the scheduled archetype's states (scheduled, done, cancelled)`,
+      `objects.visit.archetype.states: none of visit's states plays done`,
+    ]);
+    // A state left out of the map, not named as one of the archetype's, plays none.
+    visit.archetype.states = { booked: "scheduled", finished: "done", called_off: "cancelled" };
+    expect(issues()).toEqual([
+      `objects.visit.archetype.states: visit's state "on_site" plays none of the scheduled archetype's states (scheduled, done, cancelled)`,
     ]);
   });
 });

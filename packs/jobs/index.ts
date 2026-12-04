@@ -122,7 +122,8 @@ const staged = archetypes.staged({
 
 /**
  * A visit is a booked time its crew works (the scheduled archetype, ADR 1140): its own states,
- * booked its scheduled; its times, type and crew a person's to change.
+ * booked, on the way and on site its scheduled, done and missed (its time gone by, its crew
+ * kept) done, cancelled cancelled; its times, type and crew a person's to change.
  */
 const scheduled = archetypes.scheduled({
   object: VISIT,
@@ -130,7 +131,14 @@ const scheduled = archetypes.scheduled({
   staff: { crew: "assignment", tools: ["removeCrew"] },
   personApproves: true,
   fields: { type: "visitType" },
-  states: { booked: "scheduled", done: "done", cancelled: "cancelled" },
+  states: {
+    booked: "scheduled",
+    on_the_way: "scheduled",
+    on_site: "scheduled",
+    done: "done",
+    missed: "done",
+    cancelled: "cancelled",
+  },
 });
 
 /**
@@ -140,8 +148,6 @@ const scheduled = archetypes.scheduled({
 const crew = adoptAlongside(scheduled, {
   objects: {
     assignment: {
-      label: "Crew place",
-      plural: "Crew places",
       icon: "user-check",
       description:
         "One person's place on a visit: a shift at the visit's time, on the roster and in their " +
@@ -485,7 +491,7 @@ export default defineExtension({
     },
     // A booked time at a job's site with its crew (the scheduled archetype, ADR 1140): its title,
     // times, zone, visit type and calendar; each crew place a shift at its time (`crew`). It keeps
-    // its own states (on the way, on site, missed), booked its scheduled.
+    // its own states, each mapped onto the archetype's (booked, on the way and on site scheduled).
     visit: adopt(scheduled, {
       label: "Visit",
       plural: "Visits",

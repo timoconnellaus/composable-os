@@ -103,8 +103,10 @@ Read these before writing. They are the source of truth; this skill only gives t
      order it had with `order: [ … ]`, so no data moves and nothing on screen changes.
    - An object that already holds data and has its own states (who may cancel, and when)
      keeps them with a states map: `states: { booked: "scheduled", attended: "done", cancelled:
-     "cancelled" }` maps each of its own states onto the archetype's, every one of the
-     archetype's played once. The
+     "cancelled", … }` maps every one of its own states onto the archetype's state it plays;
+     several may play one (an appointment's booked, pending and unpaid are each scheduled), and
+     every one of the archetype's is played. A state left out is refused, unless it is named as
+     the archetype's state and no other plays it. The
      object then declares its own state field and `states`, and names its live states in the
      behaviours the archetype wired (`staffed: { live: [ … ] }`); `adopt` refuses a map naming a
      state the object does not have, and the mark carries the map.

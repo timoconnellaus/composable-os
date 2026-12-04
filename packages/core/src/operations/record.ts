@@ -2391,8 +2391,9 @@ export const objectInfoSchema = z.object({
   /**
    * The archetype it took (stage 89, ADR 1140): its name, and which of its fields plays each of
    * the archetype's parts where the names differ (a part not listed is the field of its name),
-   * and, with a states map, which of its own states plays each of the archetype's where they
-   * differ (an appointment's `booked` is `scheduled`). Null: written by hand.
+   * and, with a states map, which of the archetype's states each of its own states plays where
+   * they differ (an appointment's `booked`, `pending` and `unpaid` each play `scheduled`; a state
+   * not listed plays the one of its name). Null: written by hand.
    */
   archetype: z
     .object({
@@ -2497,8 +2498,9 @@ export const schemaObjects = defineOperation({
     "fields: name, label, type, filterability, sortability, whether computed, and type options " +
     "(select choices, relation target, formula expression), and the archetype an object took " +
     "(staged, held, scheduled) with which of its fields plays each of the archetype's parts and " +
-    "which of its states plays each of the archetype's (a scheduled object's scheduled, done and " +
-    "cancelled). Use it before record.* and list filters. Read-only.",
+    "which of the archetype's states each of its own states plays (a scheduled object's " +
+    "scheduled, done or cancelled; several of its states may play one). Use it before record.* " +
+    "and list filters. Read-only.",
   input: z.object({ object: objectName.optional() }),
   output: z.object({ objects: z.array(objectInfoSchema) }),
   permission: "records:read",

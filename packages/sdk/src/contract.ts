@@ -535,9 +535,10 @@ export interface ArchetypeMark {
   /** The archetype's part → the object's field playing it, only where the two names differ. */
   fields?: Readonly<Record<string, string>>;
   /**
-   * The archetype's state → the object's own state playing it, only where the two differ (an
-   * appointment's `booked` is a scheduled object's `scheduled`). Set by a states map: the object
-   * keeps its own state machine, and a state not listed is the object's state of its own name.
+   * Each of the object's own states → the archetype's state it plays, only where the two differ
+   * (an appointment's `booked`, `pending` and `unpaid` each play a scheduled object's
+   * `scheduled`). Set by a states map: the object keeps its own state machine, every one of its
+   * states plays one of the archetype's, and a state not listed plays the one of its own name.
    */
   states?: Readonly<Record<string, string>>;
 }

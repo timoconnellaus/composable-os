@@ -60,11 +60,16 @@ cancels, a visit is moved on the way and on site by the crew's tools. Their stat
 windows cannot be the archetype's and stay unchanged. So decision 5 gains a second map:
 
 - **A states map.** An object already holding data gives `states: { booked: "scheduled", … }`,
-  mapping its own states onto the archetype's, every one of the archetype's played once. It then keeps its own state
+  mapping every one of its own states onto the archetype's state it plays: several may play one
+  (an appointment's booked, held while paying and not paid yet are each scheduled), and every one
+  of the archetype's is played by at least one. It then keeps its own state
   field and machine (the archetype gives none), and names its live states in the behaviours the
-  archetype wired. `adopt` refuses a map naming a state the object does not have, and
-  `validateManifest` checks the mark the same way (each key one of the object's states, each value
-  one of the archetype's, played once). The mark carries it as
+  archetype wired. `adopt` refuses a map naming a state the object does not have, leaving one of
+  its states out (one named as the archetype's state, which no other plays, plays that one), or
+  leaving one of the archetype's unplayed, and `validateManifest` checks the mark the same way
+  (each key one of the object's states, each value one of the archetype's, every state of the
+  object playing one and every one of the archetype's played). Where several states play
+  cancelled, a crew place follows each of them. The mark carries it as
   `archetype: { name, fields, states }`, the object's state → the archetype's, renamed states only, as for fields, so a feature written
   against the archetype reads a cancelled appointment and a cancelled visit alike. A new object
   takes the archetype's own states and may add to them.

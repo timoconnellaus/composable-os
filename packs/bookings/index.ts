@@ -177,7 +177,11 @@ const CLASS_SCHEDULED = archetypes.scheduled({
   states: { scheduled: "scheduled", done: "done", cancelled: "cancelled" },
 });
 
-/** An appointment: booked is its scheduled and attended its done; its own moves and windows. */
+/**
+ * An appointment: every one of its eleven states plays one of the archetype's three (held while
+ * paying, not paid yet and booked are scheduled; attended and no-show are done, its time spent;
+ * the rest, moved and expired among them, are cancelled); its own moves and windows.
+ */
 const APPOINTMENT_SCHEDULED = archetypes.scheduled({
   object: "bookings.appointment",
   type: { to: "bookings.service", label: "Service" },
@@ -185,7 +189,19 @@ const APPOINTMENT_SCHEDULED = archetypes.scheduled({
   room: "room",
   zoneRequired: true,
   fields: { ...SCHEDULED_FIELDS, type: "service" },
-  states: { booked: "scheduled", attended: "done", cancelled: "cancelled" },
+  states: {
+    booked: "scheduled",
+    pending: "scheduled",
+    unpaid: "scheduled",
+    attended: "done",
+    no_show: "done",
+    cancelled: "cancelled",
+    late_cancelled: "cancelled",
+    excused: "cancelled",
+    cancelled_by_us: "cancelled",
+    moved: "cancelled",
+    expired: "cancelled",
+  },
 });
 
 /**
@@ -1213,8 +1229,8 @@ export default defineExtension({
       },
       indexes: [["active"]],
     },
-    // A booked time a coach works for a client (the scheduled archetype, ADR 1140): booked is its
-    // scheduled, attended its done. It keeps its own states.
+    // A booked time a coach works for a client (the scheduled archetype, ADR 1140): it keeps its
+    // own states, every one mapped onto the archetype's three.
     appointment: adopt(APPOINTMENT_SCHEDULED, {
       label: "Appointment",
       plural: "Appointments",

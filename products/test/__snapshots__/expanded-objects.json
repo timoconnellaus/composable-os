@@ -1547,7 +1547,15 @@
       "name": "scheduled",
       "states": {
         "attended": "done",
-        "booked": "scheduled"
+        "booked": "scheduled",
+        "cancelled_by_us": "cancelled",
+        "excused": "cancelled",
+        "expired": "cancelled",
+        "late_cancelled": "cancelled",
+        "moved": "cancelled",
+        "no_show": "done",
+        "pending": "scheduled",
+        "unpaid": "scheduled"
       }
     },
     "byHand": {
@@ -6470,7 +6478,10 @@
       },
       "name": "scheduled",
       "states": {
-        "booked": "scheduled"
+        "booked": "scheduled",
+        "missed": "done",
+        "on_site": "scheduled",
+        "on_the_way": "scheduled"
       }
     },
     "calendar": {

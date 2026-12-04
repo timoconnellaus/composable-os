@@ -15,9 +15,11 @@
 //
 // The record's state: a new object takes the archetype's (scheduled, done, cancelled, with why it
 // was cancelled, and the moves between them), and may add states and moves. An object already
-// holding data gives a states map instead (`states: { booked: "scheduled", attended: "done",
-// cancelled: "cancelled" }`, its own state to the archetype's): it keeps its own state field and machine (who may cancel, and when,
-// differ by domain), the map says which of its states is which, and the mark carries it, so a
+// holding data gives a states map instead (`states: { booked: "scheduled", pending: "scheduled",
+// attended: "done", no_show: "done", cancelled: "cancelled", … }`, every one of its own states to
+// the archetype's it plays, several sharing one): it keeps its own state field and machine (who
+// may cancel, and when, differ by domain), the map says which of its states is which, and the
+// mark carries it, so a
 // feature written against the archetype reads a cancelled appointment and a cancelled visit alike.
 // Its `staffed` and `occupies` then name their live states themselves.
 //
@@ -86,7 +88,8 @@ const base = defineArchetype<
   optional: ["state", "cancelledReason", "staff", "room"],
   states: STATES,
   build: (o, field, own) => {
-    const live = [own?.scheduled ?? "scheduled", own?.done ?? "done"];
+    // With a states map the object names its live states itself (they differ by domain).
+    const live = ["scheduled", "done"];
     const fields: Record<string, FieldSpec> = {
       [field("title")]: { type: "text", label: "Title" },
       [field("type")]: {
@@ -171,6 +174,9 @@ const base = defineArchetype<
     // A crew member's place on the record: a shift at its time (`timesFrom`, ADR 0751), which the
     // host copies under the record's own field names, cancelled with it (ADR 0507).
     const place: ArchetypeObject = {
+      // Its words, so the pack takes it whole; another word is the glossary's (ADR 1140).
+      label: "Crew place",
+      plural: "Crew places",
       navigation: "none",
       titleField: "title",
       titleDefault: { from: [record], suffix: "crew" },
@@ -208,13 +214,14 @@ const base = defineArchetype<
             from: "booked",
             to: "cancelled",
             by: ["host"],
-            ...(o.staff.tools ? { tools: [...o.staff.tools] } : {}),
+            ...(o.staff.tools?.length ? { tools: [...o.staff.tools] } : {}),
             final: true,
           },
         ],
         follows: {
           relation: record,
-          when: { [own?.cancelled ?? "cancelled"]: "cancelled" },
+          // Every one of the record's states that plays cancelled cancels its crew.
+          when: Object.fromEntries((own?.cancelled ?? ["cancelled"]).map((s) => [s, "cancelled"])),
           from: ["booked"],
         },
       },
@@ -238,7 +245,7 @@ export function scheduled(
     fields?: Partial<
       Record<"title" | "starts" | "ends" | "zone" | "type" | "state" | "cancelledReason", string>
     >;
-    /** The object's own state → the archetype's state it plays (`booked: "scheduled"`). */
+    /** Every one of the object's own states → the archetype's it plays (`booked: "scheduled"`). */
     states?: Readonly<Record<string, State>>;
   },
 ) {
