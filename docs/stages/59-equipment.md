@@ -42,7 +42,7 @@ them): decisions 1 to 10 below. Nothing waits for an interview. Roadmap stage 59
   suites unchanged and green). No migration; ADR 0860 (0500 amended). Left: the plan and
   maintenance objects that use it are step 4's.
 
-- **Step 2** — in progress — branch `factory/s59-2` — P2 to P4: overseers, a move that needs its checklist done, the wording
+- **Step 2** — built — PR #757 — P2 to P4: overseers, a move that needs its checklist done, the wording
   (`factory/s59-2`): `checklists` gains `oversees` (a restricted, grantable permission of the pack;
   its holders and the admins read, tick for someone, correct, list, change which checklist a record
   carries, end a started record and approve an AI's change, in place of the rosterers; without it,
