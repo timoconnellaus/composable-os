@@ -3,7 +3,7 @@ title: Jobs
 summary: Jobs and projects moving through pipelines of stages, with sites, visits booked with a crew who are never in two places at once, lines of what is quoted, added and used, variations, charge-out rates and a download of what is unbilled.
 stage: 39
 spec: docs/stages/39-jobs.md
-adrs: [0100, 0507, 0513, 0621, 0626, 0650, 0750, 0751, 0755, 0756, 0863]
+adrs: [0100, 0507, 0513, 0621, 0626, 0641, 0642, 0649, 0650, 0750, 0751, 0753, 0755, 0756, 0863]
 ---
 
 ## What it is for
@@ -11,8 +11,10 @@ adrs: [0100, 0507, 0513, 0621, 0626, 0650, 0750, 0751, 0755, 0756, 0863]
 Jobs runs the work of a trades or services business (an electrician, a plumber, a cleaner, an
 installer) from the first call to what is owed. An enquiry becomes a job; the office records that
 the customer accepted the work; visits are booked with a crew; on site the crew records the
-materials they used and proposes extra work (a variation), which the office approves on the
-customer's word; and the office downloads what is owed for its accounting system. A business with
+materials they used and proposes extra work (a variation), which the customer approves on the
+business's phone or the office records on the customer's word; when the work is finished, the
+customer, or whoever is there for them, signs it off on the phone; and the office downloads what is
+owed for its accounting system. A business with
 no site visits (an agency, a studio) uses the same record as a plain project, with tasks and a
 board of stages.
 
@@ -23,7 +25,8 @@ roster as everyone's shifts.
 
 - **Job** (`jobs.job`): a piece of work for a customer (a Person), or an internal project: its
   title, customer, organisation, site, pipeline and stage, how it is charged (**fixed price** or
-  **time and materials**), default rate, owner, description and lost reason. It keeps three facts
+  **time and materials**), default rate, owner, description, **work done** (what was done, in the
+  words the customer signs off) and lost reason. It keeps three facts
   the host sets: **accepted** (when, and whether by a quote or by the office on the customer's
   word), **signed off** and **invoiced**.
 - **Pipeline** and **job stage** (`jobs.pipeline`, `jobs.stage`): a kind of job and its steps,
@@ -81,9 +84,27 @@ roster as everyone's shifts.
   material the crew recorded) voids it as replaced and makes a corrected copy. Approving a line,
   voiding it and billing it are moves only the tools and the host make, so an approved line is
   never edited, moved to another job, or put in the Trash by a record write.
-- **A variation is decided before the work.** The office approves or declines it on the
-  customer's word (a person's own act, recorded as the office's, never as the customer's), or
-  withdraws it; its lines are approved or voided with it, in the same write.
+- **A variation is decided before the work.** Only the job's customer approves extra cost: on the
+  business's phone (the crew confirms it is them, and the page asks "Are you …?"), or the office
+  records their word (a person's own act, recorded as the office's, never as the customer's). Its
+  lines are approved or voided with it, in the same write. On a fixed-price job every line is
+  priced first, and the customer sees each price and the total; on time and materials, unpriced
+  lines are "charged at the job's rates".
+- **The customer agrees to exactly what was shown.** Approving a variation and signing a job off
+  are [record points](/reference/behaviours/#agreements) (`variation`, `signoff`), asked for each
+  record, once the business has attached its wording at the point. The acceptance keeps a
+  fingerprint and a copy of what was shown, the wording's version, who and how; if anything shown
+  changed since, it is refused ("Look again") and nothing is written. Once accepted, a variation's
+  title, why, who asked and its lines' words and numbers, and a signed-off job's title and work
+  done, are held: every writer is refused a change (voiding an approved line, charging less, stays
+  possible). The customer is emailed a copy with a PDF of what they agreed to.
+- **The phone page.** `startApproval` and `startSignOff` (the crew on the job or the office; a
+  person's own act) answer a link on the business's desk address that opens once, within 15
+  minutes, holding no staff sign-in: open it in the phone's browser or show it as a QR code.
+  Starting another ends the earlier one. A sign-off is signed by whoever is there for the customer
+  (a tenant, a site manager), recorded as signed on site, never as the customer's own act; it shows
+  no prices or lines, and has no decline. Signing off sets the job's signed-off fact; the office
+  moves the stage. A deployment without the desk address has no phone page.
 - **What is owed.** A fixed-price job owes its approved estimate and variation lines; a time and
   materials job its approved labour and material lines. Each line's amount is its quantity times its
   unit price in cents, rounded once, and every total is a whole number of cents.
@@ -106,10 +127,14 @@ roster as everyone's shifts.
 4. **A day on site.** The crew reads `myVisits` and `myJob`, marks the visit with `markOnTheWay`,
    `markOnSite` and `markDone` (or `markMissed`), records materials with `addMaterial` and proposes
    extra work with `proposeVariation`.
-5. **Decide a variation.** Someone with prices prices its lines with `editLine`; the office calls
-   `approveVariation` or `declineVariation` with how the customer said so, or `withdrawVariation`.
+5. **Decide a variation.** Someone with prices prices its lines with `editLine`; on site the crew
+   calls `startApproval` (the customer in front of them) and hands over the phone; or the office
+   calls `approveVariation` or `declineVariation` with how the customer said so, or
+   `withdrawVariation`.
 6. **Approve what was used.** `approveLine` approves a material line; `voidLine` voids a line.
-7. **What is owed.** `unbilled` lists it by job with totals; `exportUnbilled` downloads it as a CSV.
+7. **Sign the work off.** The crew or the office writes what was done with `writeWorkDone`; with no
+   variation waiting, `startSignOff` starts the phone page, and the person there signs it off.
+8. **What is owed.** `unbilled` lists it by job with totals; `exportUnbilled` downloads it as a CSV.
    `jobSummary` shows a job, its visits and crew, variations and lines without prices.
 
 ## What is built
@@ -123,9 +148,10 @@ crew places, lines and variations are made by the tools; the default pipeline se
 tools `enquire`, `jobSummary`, `recordAcceptance`, `bookVisit`, `moveVisit`,
 `cancelVisit`, `assignCrew`, `removeCrew`, `myVisits`, `myJob`, `markOnTheWay`, `markOnSite`,
 `markDone`, `markMissed`, `addMaterial`, `addLine`, `editLine`, `approveLine`, `voidLine`,
-`proposeVariation`, `approveVariation`, `declineVariation`, `withdrawVariation`, `unbilled` and
-`exportUnbilled`.
+`proposeVariation`, `approveVariation`, `declineVariation`, `withdrawVariation`, `writeWorkDone`,
+`startApproval`, `startSignOff`, `unbilled` and `exportUnbilled`; the `variation` and `signoff`
+record points, their hold and copy, and the phone page on the desk address.
 
 Not in the code yet: clocking in and out, time on a job and labour lines from it; the customer's
-acceptance, approval and sign-off and their private link; access notes; notices to the customer
+private link and approving or signing off in My account; access notes; notices to the customer
 and staff; photos and files; the office, crew and My account screens; and invoicing.

@@ -434,6 +434,7 @@
 - [fieldOptions.* operations](https://docs.composableos.dev/reference/operations/fieldoptions/): The core operations named fieldOptions.*
 - [file.* operations](https://docs.composableos.dev/reference/operations/file/): The core operations named file.*
 - [finance.* operations](https://docs.composableos.dev/reference/operations/finance/): The core operations named finance.*
+- [handover.* operations](https://docs.composableos.dev/reference/operations/handover/): The core operations named handover.*
 - [import.* operations](https://docs.composableos.dev/reference/operations/import/): The core operations named import.*
 - [inbox.* operations](https://docs.composableos.dev/reference/operations/inbox/): The core operations named inbox.*
 - [Core operations](https://docs.composableos.dev/reference/operations/)

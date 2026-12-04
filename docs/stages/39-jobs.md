@@ -892,8 +892,8 @@ The answers for steps 4, 6 and 8 were agreed with the owner in an interview on 2
   `states.follows` onto the crew place as deciding (ADR 0755, Consequences); prices without `jobs:prices` and
   access notes on the visit's day only (field rules, not the reach).
 
-- **Step 4** — not built — needs: stage 44 step 6 — Acceptance of a record:
-  variation approval and sign-off, the phone view
+- **Step 4** — in progress — branch `factory/s39-4` — Acceptance of a record: variation approval
+  and sign-off, the phone view
 
 - **Step 5** — built — PR #505 — The Jobs pack's spine (branch `feat/stage-39-jobs-pack`):
   `packs/jobs` (`@composable-os/pack-jobs`). Jobs on `stages` with the seeded Trades and Projects

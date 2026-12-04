@@ -1272,6 +1272,136 @@ No fields.
 | `unscrubbed[].acceptanceId` | string | yes |   |   |
 | `unscrubbed[].gatekeepers` | array of string | yes |   | Each `<connection id> <sender key>` gone 30 days that was never scrubbed |
 
+## agreement.record.acceptances
+
+A record's acceptances at its record point (a variation's approval, a job's sign-off), newest first: the decision, how it was made in words, the channel, when, the fingerprint of what was shown and the snapshot itself. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Actors | `human`, `extension` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 | The pack's object that declares the point (jobs.variation) |
+| `id` | string | yes | min length 1, max length 64 | The record |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].decision` | `"accepted"`, `"declined"` | yes |   |   |
+| `items[].by` | `"self"`, `"customer"`, `"present"`, `"office"` | yes |   |   |
+| `items[].how` | `"typed"`, `"drawn"`, `"office"` | yes |   |   |
+| `items[].channel` | `"handover"`, `"link"`, `"account"`, `"office"` | yes |   |   |
+| `items[].words` | string | yes |   |   |
+| `items[].personId` | string or null | yes |   |   |
+| `items[].versionId` | string or null | yes |   |   |
+| `items[].fingerprint` | string | yes |   |   |
+| `items[].snapshot` | object | yes |   |   |
+| `items[].snapshot.point` | string | yes |   |   |
+| `items[].snapshot.object` | string | yes |   |   |
+| `items[].snapshot.record` | string | yes |   |   |
+| `items[].snapshot.label` | string | yes |   |   |
+| `items[].snapshot.title` | string or null | yes |   |   |
+| `items[].snapshot.currency` | string | yes |   |   |
+| `items[].snapshot.fields` | array of object | yes |   |   |
+| `items[].snapshot.fields[].name` | string | yes |   |   |
+| `items[].snapshot.fields[].label` | string | yes |   |   |
+| `items[].snapshot.fields[].type` | string | yes |   |   |
+| `items[].snapshot.fields[].value` | string or number or boolean or null | yes |   |   |
+| `items[].snapshot.fields[].text` | string |   |   |   |
+| `items[].snapshot.from` | array of object | yes |   |   |
+| `items[].snapshot.from[].relation` | string | yes |   |   |
+| `items[].snapshot.from[].label` | string | yes |   |   |
+| `items[].snapshot.from[].fields` | array of object | yes |   |   |
+| `items[].snapshot.from[].fields[].name` | string | yes |   |   |
+| `items[].snapshot.from[].fields[].label` | string | yes |   |   |
+| `items[].snapshot.from[].fields[].type` | string | yes |   |   |
+| `items[].snapshot.from[].fields[].value` | string or number or boolean or null | yes |   |   |
+| `items[].snapshot.from[].fields[].text` | string |   |   |   |
+| `items[].snapshot.lists` | array of object | yes |   |   |
+| `items[].snapshot.lists[].name` | string | yes |   |   |
+| `items[].snapshot.lists[].label` | string | yes |   |   |
+| `items[].snapshot.lists[].items` | array of object | yes |   |   |
+| `items[].snapshot.lists[].items[].id` | string | yes |   |   |
+| `items[].snapshot.lists[].items[].fields` | array of object | yes |   |   |
+| `items[].snapshot.lists[].items[].fields[].name` | string | yes |   |   |
+| `items[].snapshot.lists[].items[].fields[].label` | string | yes |   |   |
+| `items[].snapshot.lists[].items[].fields[].type` | string | yes |   |   |
+| `items[].snapshot.lists[].items[].fields[].value` | string or number or boolean or null | yes |   |   |
+| `items[].snapshot.lists[].items[].fields[].text` | string |   |   |   |
+| `items[].snapshot.lists[].total` | object |   |   |   |
+| `items[].snapshot.lists[].total.currency` | string | yes |   |   |
+| `items[].snapshot.lists[].total.minor` | number or null | yes |   |   |
+| `items[].acceptedAt` | string | yes |   |   |
+| `items[].copy` | `"queued"`, `"sending"`, `"sent"`, `"waiting"`, `"failed"`, `"cancelled"` or null | yes |   |   |
+
+## agreement.record.handover
+
+Pack code, in a tool a person called themselves: starts the one-time page on the business's phone for one record at a record point the pack declares (a variation to approve, a job to sign off). Answers its URL on the desk origin and when it ends (15 minutes; it opens once). Starting another for the same record ends the earlier one. Refused without the business's wording at the point, a customer with an address, or the desk hostname.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `extension` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 | The pack's object that declares the point (jobs.variation) |
+| `id` | string | yes | min length 1, max length 64 | The record |
+| `customerPresent` | boolean |   |   | The person handing the phone over confirms it is the record's customer |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `handoverId` | string | yes |   |   |
+| `url` | string | yes |   |   |
+| `endsAt` | string | yes |   |   |
+
+## agreement.record.office
+
+Pack code, in a tool a person called themselves: records the customer's decision on their word (a phone call, an email) at a record point that lets the office (a variation): an acceptance shown as the office's, never the customer's, with what the record says now; the record's facts are set in the same write, what it covers is held, and the customer is emailed a copy saying so.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `extension` |
+| Also | not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 | The pack's object that declares the point (jobs.variation) |
+| `id` | string | yes | min length 1, max length 64 | The record |
+| `decision` | `"accepted"`, `"declined"` | yes |   |   |
+| `note` | string | yes | min length 1, max length 500 | How the customer said so |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `acceptanceId` | string | yes |   |   |
+| `decision` | `"accepted"`, `"declined"` | yes |   |   |
+| `fingerprint` | string | yes |   |   |
+| `acceptedAt` | string | yes |   |   |
+
 ## agreement.recordPaper
 
 Record that a Person signed a version of a document on paper (printed from that version): the name on the form, the date written on it, who signed it for a child (signedBy), a note, and for a health form the answers typed in. Shown everywhere as recorded from paper by you, never as their own acceptance. A person on the staff with agreements:paper only.

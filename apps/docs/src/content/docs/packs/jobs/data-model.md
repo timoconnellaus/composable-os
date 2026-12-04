@@ -107,7 +107,7 @@ A piece of work for a customer, or an internal project, moving through the stage
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `jobs`, position 30 |
-| Behaviours | [`stages`](/reference/behaviours/#stages), [`unique`](/reference/behaviours/#unique) |
+| Behaviours | [`stages`](/reference/behaviours/#stages), [`agreements`](/reference/behaviours/#agreements), [`unique`](/reference/behaviours/#unique) |
 | Indexes | `stage`; `pipeline, status`; `status, updatedAt`; `customer`; `site`; `organisation`; `owner, status` |
 | Owner field | `owner` |
 
@@ -126,6 +126,7 @@ A piece of work for a customer, or an internal project, moving through the stage
 | `defaultRate` | `relation` | Default rate |   | to `jobs.rate` | The charge-out rate its labour is priced at unless changed. |
 | `owner` | `user` | Owner |   |   |   |
 | `description` | `longText` | Description |   |   |   |
+| `workDone` | `longText` | Work done |   |   | What was done, in the customer's words: written by the crew or the office before the customer signs the work off, and held once they have. |
 | `lostReason` | `select` | Lost reason |   | one of `price`, `competitor`, `timing`, `noResponse`, `cancelledByCustomer`, `notForUs`, `other` | Required to move a job to a lost stage. |
 | `closedAt` | `datetime` | Closed |   | read-only | Set when the job enters a won or lost stage; cleared when it reopens. |
 | `acceptedAt` | `datetime` | Accepted at |   | read-only | When the customer accepted the work. Set by the office's record of it (recordAcceptance) until quotes are built; the Accepted stage needs it. |
@@ -169,6 +170,69 @@ A piece of work for a customer, or an internal project, moving through the stage
       ]
     },
     "defaultGroupSetting": "defaultPipeline"
+  },
+  "agreements": {
+    "point": "signoff",
+    "label": "Signing off finished work",
+    "suggests": [
+      "terms"
+    ],
+    "record": {
+      "customer": "customer",
+      "shows": {
+        "fields": [
+          "title",
+          "workDone"
+        ],
+        "from": [
+          {
+            "relation": "site",
+            "fields": [
+              "line1",
+              "line2",
+              "suburb",
+              "region",
+              "postcode"
+            ]
+          }
+        ],
+        "lists": [
+          {
+            "name": "visits",
+            "object": "jobs.visit",
+            "via": "job",
+            "states": [
+              "done"
+            ],
+            "fields": [
+              "starts",
+              "ends"
+            ]
+          },
+          {
+            "name": "variations",
+            "object": "jobs.variation",
+            "via": "job",
+            "states": [
+              "approved"
+            ],
+            "fields": [
+              "title"
+            ]
+          }
+        ]
+      },
+      "holds": {
+        "fields": [
+          "title",
+          "workDone"
+        ]
+      },
+      "accept": {
+        "at": "signedOffAt"
+      },
+      "onSite": "present"
+    }
   },
   "unique": [
     {
@@ -646,7 +710,7 @@ A change to agreed work: why, who asked, and its lines. Approved before the work
 | Plural | Variations |
 | Title field | `title` |
 | Listed in | no menu: reached by links and search |
-| Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
+| Behaviours | [`agreements`](/reference/behaviours/#agreements), [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
 | Indexes | `job, state` |
 
 ### Fields
@@ -677,6 +741,81 @@ A change to agreed work: why, who asked, and its lines. Approved before the work
 
 ```json
 {
+  "agreements": {
+    "point": "variation",
+    "label": "Approving a change to the work",
+    "suggests": [
+      "terms"
+    ],
+    "record": {
+      "customer": "job.customer",
+      "shows": {
+        "fields": [
+          "title",
+          "why",
+          "askedBy"
+        ],
+        "from": [
+          {
+            "relation": "job",
+            "fields": [
+              "title"
+            ]
+          }
+        ],
+        "lists": [
+          {
+            "name": "lines",
+            "object": "jobs.line",
+            "via": "variation",
+            "states": [
+              "draft",
+              "approved"
+            ],
+            "fields": [
+              "description",
+              "quantity",
+              "unit",
+              "unitPrice"
+            ],
+            "total": {
+              "quantity": "quantity",
+              "price": "unitPrice"
+            }
+          }
+        ]
+      },
+      "holds": {
+        "fields": [
+          "title",
+          "why",
+          "askedBy"
+        ],
+        "lists": [
+          "lines"
+        ]
+      },
+      "while": [
+        "proposed"
+      ],
+      "accept": {
+        "state": "approved",
+        "at": "decidedAt",
+        "by": "decidedBy",
+        "name": "decidedByName",
+        "note": "decisionNote"
+      },
+      "decline": {
+        "state": "declined",
+        "at": "decidedAt",
+        "by": "decidedBy",
+        "name": "decidedByName",
+        "note": "decisionNote"
+      },
+      "onSite": "customer",
+      "office": true
+    }
+  },
   "unique": [
     {
       "fields": [
