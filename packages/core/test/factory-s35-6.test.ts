@@ -8,8 +8,8 @@
 // one whose SHA-256 (as every other token here, ADR 0428 and the feeds) is the hash kept on the
 // quote's row.
 import { env } from "cloudflare:workers";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createCrmDb } from "@composable-os/db";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   type ActingUser,
   type Actor,
