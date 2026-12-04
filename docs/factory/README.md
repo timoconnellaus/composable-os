@@ -59,17 +59,24 @@ runs it for this project from any checkout or item workspace of this repository.
   `machinery-text.ts` and `factory-known.json`. They run on every scene of a walkthrough:
   machinery text, accessibility, layout and console errors. Problems already on `main` are listed
   as known, and each is a factory item to fix. Only a factory item changes them.
-- **Models** (the owner's choice; the engine's table is in its README):
+- **Models** (the owner's choice, 2026-12-04; `models` in `.factory/config.mjs`, and the engine's
+  README, "Models"). The contract tags each item at `contract-ok` with its kind and size, and the
+  table picks the models:
 
   | Job | Model |
   |---|---|
   | Intake, item contract | Opus |
-  | Retro root cause | Sonnet (for cost, 2026-12-04) |
-  | Building: plumbing, operations, importers, migrations | Opus |
-  | Building: screens, components | Fable (`factory add … --builder fable`) |
-  | Verifier | the other model from the builder, always a fresh session |
-  | Design check, designer | Fable |
-  | CI fixes | Sonnet |
+  | Building: routine work | Sonnet, with Opus as its advisor (Claude Code's advisor tool) |
+  | Building: risky work (migrations, auth, audiences and permissions, money, the guard, crypto) | Opus |
+  | Building: screens | Opus; the designer and the design check Fable |
+  | Building: docs only | Sonnet |
+  | Building: any large item | Opus (size only raises a model) |
+  | Verifier | Opus (for cost), always a fresh session |
+  | Retro root cause | Sonnet (for cost) |
+  | CI fixes | Sonnet; two rounds without CI passing, then the coordinator looks |
+
+  An item's own `--builder` (`factory add … --builder fable`) still wins. Each item may cost $40 of
+  sessions at list prices before it is held, and every session runs in Claude Code's code mode.
 
   The factory proposes changes to this table from the measures. The owner approves each one.
 - **The owner's settings:** ten items at a time (`factory parallel 10`, since 2026-12-04), and two

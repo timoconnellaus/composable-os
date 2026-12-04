@@ -53,6 +53,9 @@ You build one item to its spec, in this workspace, as one PR.
   each is met, then lists each new test with the break it caught (above), and ends with
   `Factory-Item: <id>`. If the item repairs an earlier PR (a bug), add
   `Reworks: #N`.
+- **If your prompt gives you an advisor** (routine work: a Sonnet build with Opus advice), consult
+  it at each decision point (the approach, a design or data-model choice, when stuck after a
+  failed attempt) and once before `built`. Ask it something specific.
 - **Commit everything, then finish with:**
   `factory event <id> built --pr <N>`
 

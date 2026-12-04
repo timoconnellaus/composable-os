@@ -64,6 +64,13 @@ the owner can fill.
    - the commands to run before `built`.
 
    Never name the scenarios' files or paste their code.
-9. **Hand over:** `factory event <id> contract-ok --detail "<n> scenarios"`.
+9. **Hand over, tagging the work:** `factory event <id> contract-ok --kind <kind> --size <size>
+   --detail "<n> scenarios"`. The tag picks each station's model (`models.byWork` in
+   `.factory/config.mjs`). Kind: `screens` (the item adds or changes a screen), `risky` (a
+   migration, auth or identity, an operation's audiences or permissions, prices or money, the
+   factory's guard, or crypto), `docs` (words only: docs, guides, the site's copy) or `routine`
+   (everything else: operations, packs, importers, plumbing). Size, from your map: `small` (a file
+   or two), `normal`, or `large` (several packages, or a new mechanism). In doubt between routine
+   and risky, say risky.
 
 Never put scenario code, or its file names, anywhere in the repo or the PR.
