@@ -1184,3 +1184,690 @@ export const checklistCorrect = defineTool({
   redact: ["text"],
   handler: async (input, ctx) => (await ctx.ops.call("checklist.correct", input)) as never,
 });
+
+// --- Time worked (stage 58 step 5, ADRs 0850 and 0851) ---------------------------------------------
+// Staff record the time they actually work: started and finished with the host's clock, or
+// entered afterwards, against one of their own shifts, a job (a record that declares `workedOn`)
+// or nothing (other work). Whoever rosters approves what differs from the roster; entries that
+// match their shift within the tolerance are approved by the host. Every time tool, reads
+// included, is a person's own at the screen (`humanOnly`): an assistant or MCP never records,
+// reads or decides anyone's time, its own person's included (the host refuses it whatever is
+// granted). Recording works once the business switches it on (`recordsTime`, below). The host
+// decides everything: what an entry may be against, overlaps, the match, who may approve.
+
+/** A record time is against: one of the caller's shifts, or a job (a `workedOn` record). */
+const againstRef = z.object({ object: z.string().min(1).max(81), id: z.string().min(1).max(64) });
+const breakMinutes = z.number().int().min(0).max(600);
+const entryNote = z.string().max(500);
+/** Why an approver did something: seen by the person and whoever approves, never logged. */
+const decisionWhy = z.string().trim().min(1).max(200);
+
+const timeEntry = z.object({
+  id: z.string(),
+  account: z.string(),
+  state: z.enum(["open", "waiting", "approved", "rejected"]),
+  how: z.enum(["clocked", "entered", "by_approver"]),
+  startsAt: z.string().describe("ISO 8601, UTC: show it in `zone`"),
+  endsAt: z.string().nullable().describe("Null while it is open"),
+  breakMinutes: z.number(),
+  minutes: z.number().nullable().describe("Whole minutes worked less the break"),
+  zone: z.string(),
+  localDate: z.string(),
+  against: z
+    .object({ object: z.string(), id: z.string(), title: z.string(), shift: z.boolean() })
+    .nullable()
+    .describe("A shift, a job, or null for other work"),
+  finishMissing: z.boolean().describe("Left open too long: enter the time it finished"),
+  note: z.string().nullable(),
+  rejectedWhy: z.string().nullable(),
+  approval: z
+    .object({ by: z.enum(["host", "approver"]), at: z.string() })
+    .nullable()
+    .describe("host: it matched its shift within the tolerance"),
+  recorded: z
+    .object({ startsAt: z.string(), endsAt: z.string(), breakMinutes: z.number() })
+    .nullable()
+    .describe("The times as recorded, when an approver approved it changed"),
+  reopenedWhy: z.string().nullable(),
+});
+
+const entryAnswer = z.object({ id: z.string(), entry: timeEntry });
+
+const proposal = z.object({
+  object: z.string(),
+  id: z.string(),
+  title: z.string(),
+  startsAt: z.string(),
+  endsAt: z.string(),
+});
+
+/** One entry beside the roster, or a shift with nothing recorded. */
+const difference = z.object({
+  account: z.string(),
+  name: z.string(),
+  shift: proposal.nullable().describe("The shift as rostered, or null for time with no shift"),
+  startMinutes: z
+    .number()
+    .nullable()
+    .describe("Whole minutes it started after the shift (negative: before)"),
+  finishMinutes: z
+    .number()
+    .nullable()
+    .describe("Whole minutes it finished after the shift (negative: before)"),
+  matches: z.boolean().describe("Within the tolerance at both ends"),
+  notRecorded: z.boolean().describe("A past shift of someone counted by time with no entry"),
+  unrostered: z.boolean().describe("An entry with no shift: a job or other work"),
+  long: z.boolean().describe("An entry over 12 hours"),
+});
+
+export const clockIn = defineTool({
+  description:
+    "Start recording the time you work, now: the host's clock, never a time sent with the " +
+    "request. against: one of your own shifts, a job, or null for other work; left out, your own " +
+    "shift under way or starting within the hour is proposed (`proposed` says so, to offer 'not " +
+    "this shift'). One open entry at a time. key: an idempotency key, so a start retried on a " +
+    "weak connection makes one entry. A person's own act.",
+  input: z.object({
+    against: againstRef.nullable().optional(),
+    key: z
+      .string()
+      .regex(/^[A-Za-z0-9._:-]{16,128}$/, "16 to 128 letters, digits and . _ : -")
+      .optional(),
+    note: entryNote.optional(),
+  }),
+  output: entryAnswer.extend({ proposed: z.boolean(), replayed: z.boolean() }),
+  risk: "write",
+  ...TEAM_TOOL,
+  humanOnly: true,
+  redact: ["note"],
+  handler: async (input, ctx) => (await ctx.ops.call("staffing.time.clockIn", input)) as never,
+});
+
+export const clockOut = defineTool({
+  description:
+    "Finish the entry you started, now (the host's clock), with the unpaid break minutes you " +
+    "took. Approved at once when it matches your shift within the tolerance; otherwise it waits " +
+    "for whoever approves time. When its finish is missing (you forgot), enter the time you " +
+    "finished with editTime instead. A person's own act.",
+  input: z.object({ breakMinutes: breakMinutes.optional(), note: entryNote.optional() }),
+  output: entryAnswer,
+  risk: "write",
+  ...TEAM_TOOL,
+  humanOnly: true,
+  redact: ["note"],
+  handler: async (input, ctx) => (await ctx.ops.call("staffing.time.clockOut", input)) as never,
+});
+
+export const enterTime = defineTool({
+  description:
+    "Enter time you worked afterwards (you forgot, or had no signal): startsAt and endsAt, local " +
+    "date-times (the organisation's zone unless zone says), the unpaid break minutes, and what " +
+    "it was against (one of your own shifts, a job, or null for other work). Up to the setting's " +
+    "days back, never in a locked pay period, never over another of your entries. Approved at " +
+    "once when it matches your shift within the tolerance; otherwise it waits. A person's own act.",
+  input: z.object({
+    startsAt: localDateTime,
+    endsAt: localDateTime,
+    zone: z.string().min(1).max(64).optional(),
+    breakMinutes: breakMinutes.optional(),
+    against: againstRef.nullable().optional(),
+    note: entryNote.optional(),
+  }),
+  output: entryAnswer,
+  risk: "write",
+  ...TEAM_TOOL,
+  humanOnly: true,
+  redact: ["note"],
+  handler: async (input, ctx) => (await ctx.ops.call("staffing.time.enter", input)) as never,
+});
+
+export const editTime = defineTool({
+  description:
+    "Correct one of your own entries before it is approved (open, waiting or sent back): what it " +
+    "was against (null: other work), the break minutes, the note, and for a finished entry its " +
+    "startsAt and endsAt (local date-times). For an entry whose finish is missing, endsAt enters " +
+    "the time you finished. One sent back waits again once corrected (or is approved when it now " +
+    "matches its shift). A person's own act.",
+  input: z.object({
+    id: z.string().min(1).max(64),
+    startsAt: localDateTime.optional(),
+    endsAt: localDateTime.optional(),
+    zone: z.string().min(1).max(64).optional(),
+    breakMinutes: breakMinutes.optional(),
+    against: againstRef.nullable().optional(),
+    note: entryNote.nullable().optional(),
+  }),
+  output: entryAnswer,
+  risk: "write",
+  ...TEAM_TOOL,
+  humanOnly: true,
+  redact: ["note"],
+  handler: async (input, ctx) => (await ctx.ops.call("staffing.time.edit", input)) as never,
+});
+
+export const withdrawTime = defineTool({
+  description:
+    "Withdraw one of your own entries before it is approved (waiting, or open with its finish " +
+    "missing): it is removed. One an approver sent back or reopened is corrected instead. Never " +
+    "in a locked pay period. A person's own act.",
+  input: z.object({ id: z.string().min(1).max(64) }),
+  output: z.object({ id: z.string() }),
+  risk: "write",
+  ...TEAM_TOOL,
+  humanOnly: true,
+  handler: async (input, ctx) => (await ctx.ops.call("staffing.time.withdraw", input)) as never,
+});
+
+export const myTime = defineTool({
+  description:
+    "Your own time: the entry you have open, the shift a start would propose now, and your " +
+    "entries from `from` to `to` (local dates of their start; the last 14 days when left out, at " +
+    "most 62), each with its state, whether the host or an approver approved it, and why one was " +
+    "sent back. Yours only. A person's own read.",
+  input: z.object({ from: localDate.optional(), to: localDate.optional() }),
+  output: z.object({
+    open: timeEntry.nullable(),
+    proposed: proposal.nullable(),
+    items: z.array(timeEntry),
+  }),
+  risk: "read",
+  ...TEAM_TOOL,
+  humanOnly: true,
+  handler: async (input, ctx) => (await ctx.ops.call("staffing.time.mine", input)) as never,
+});
+
+export const timeWaiting = defineTool({
+  description:
+    "Time entries waiting for approval, dated from `from` to `to` (local dates; the last 62 days " +
+    "when left out, at most 62), everyone's or one person's (account), each beside its shift: " +
+    "minutes started and finished early or late and whether that is within the tolerance, " +
+    "unrostered (a job, other work), over 12 hours. Whoever approves time, a person only.",
+  input: z.object({
+    from: localDate.optional(),
+    to: localDate.optional(),
+    account: z.string().min(1).max(64).optional(),
+  }),
+  output: z.object({
+    from: z.string(),
+    to: z.string(),
+    tolerance: z.number().describe("Minutes either way that still match the shift"),
+    items: z.array(difference.extend({ entry: timeEntry.nullable() })),
+  }),
+  risk: "read",
+  permission: MANAGE,
+  humanOnly: true,
+  auditReads: true,
+  handler: async (input, ctx) => (await ctx.ops.call("staffing.time.waiting", input)) as never,
+});
+
+export const differences = defineTool({
+  description:
+    "The roster beside what was recorded, from `from` to `to` (local dates, at most 62 days), " +
+    "everyone's or one person's (account): each entry's minutes early or late against its " +
+    "shift, unrostered entries, entries over 12 hours, and each past shift of someone counted by " +
+    "time with nothing recorded (not recorded). Nothing about why. Whoever approves time, a " +
+    "person only.",
+  input: z.object({
+    from: localDate,
+    to: localDate,
+    account: z.string().min(1).max(64).optional(),
+  }),
+  output: z.object({
+    from: z.string(),
+    to: z.string(),
+    tolerance: z.number(),
+    items: z.array(
+      difference.extend({
+        entry: timeEntry.omit({ note: true, rejectedWhy: true, reopenedWhy: true }).nullable(),
+      }),
+    ),
+  }),
+  risk: "read",
+  permission: MANAGE,
+  humanOnly: true,
+  auditReads: true,
+  handler: async (input, ctx) => (await ctx.ops.call("staffing.time.differences", input)) as never,
+});
+
+export const approveTime = defineTool({
+  description:
+    "Approve time entries that wait (ids, up to 100), as they are or, for those in `changes`, " +
+    "changed: startsAt and endsAt (local date-times) and the break minutes; the times as " +
+    "recorded are kept beside. All or none. Never your own entries. The person is told when " +
+    "their time was approved changed. Whoever approves time, a person only.",
+  input: z.object({
+    ids: z.array(z.string().min(1).max(64)).min(1).max(100),
+    changes: z
+      .array(
+        z.object({
+          id: z.string().min(1).max(64),
+          startsAt: localDateTime.optional(),
+          endsAt: localDateTime.optional(),
+          zone: z.string().min(1).max(64).optional(),
+          breakMinutes: breakMinutes.optional(),
+        }),
+      )
+      .max(100)
+      .optional(),
+  }),
+  output: z.object({ approved: z.array(timeEntry) }),
+  risk: "write",
+  permission: MANAGE,
+  humanOnly: true,
+  // Changed times are the person's pay: never in the audit log.
+  redact: ["changes"],
+  handler: async (input, ctx) => (await ctx.ops.call("staffing.time.approve", input)) as never,
+});
+
+export const rejectTime = defineTool({
+  description:
+    "Send back a time entry that waits, saying why (seen by the person and whoever approves " +
+    "time). They are told, correct it, and it waits again. Never your own entries. Whoever " +
+    "approves time, a person only.",
+  input: z.object({ id: z.string().min(1).max(64), why: decisionWhy }),
+  output: z.object({ entry: timeEntry }),
+  risk: "write",
+  permission: MANAGE,
+  humanOnly: true,
+  redact: ["why"],
+  handler: async (input, ctx) => (await ctx.ops.call("staffing.time.reject", input)) as never,
+});
+
+export const reopenTime = defineTool({
+  description:
+    "Reopen an approved time entry, saying why, while its pay period is open: it waits again. " +
+    "Never your own entries. Whoever approves time, a person only.",
+  input: z.object({ id: z.string().min(1).max(64), why: decisionWhy }),
+  output: z.object({ entry: timeEntry }),
+  risk: "write",
+  permission: MANAGE,
+  humanOnly: true,
+  redact: ["why"],
+  handler: async (input, ctx) => (await ctx.ops.call("staffing.time.reopen", input)) as never,
+});
+
+export const enterTimeFor = defineTool({
+  description:
+    "Enter time someone else worked (they forgot, or have no phone), saying why: account, " +
+    "startsAt and endsAt (local date-times), the unpaid break minutes and what it was against " +
+    "(one of their shifts, a job, or null for other work). It waits, never approved on a match; " +
+    "you may approve it (it is not your own time). Whoever approves time, a person only.",
+  input: z.object({
+    account: z.string().min(1).max(64),
+    startsAt: localDateTime,
+    endsAt: localDateTime,
+    zone: z.string().min(1).max(64).optional(),
+    breakMinutes: breakMinutes.optional(),
+    against: againstRef.nullable().optional(),
+    note: entryNote.optional(),
+    why: decisionWhy,
+  }),
+  output: entryAnswer,
+  risk: "write",
+  permission: MANAGE,
+  humanOnly: true,
+  redact: ["note", "why"],
+  handler: async (input, ctx) => (await ctx.ops.call("staffing.time.enterFor", input)) as never,
+});
+
+// --- Leave (stage 58 step 5, ADR 0853) -------------------------------------------------------------
+// Leave is time off of a type the business sets, asked for and approved; saying when one cannot
+// work (`away`) stays as it is and is approved by nobody. Every leave tool but the list of types
+// is a person's own at the screen (`humanOnly`): a leave note may say why (a medical reason), so
+// no assistant asks for, decides or reads anyone's leave or balance. Approval, the balance, being
+// away and the shifts it takes someone off are all the host's. Amounts are whole numbers in the
+// type's unit: minutes for an hours type, hundredths of a day for a days type.
+
+const leaveUnit = z.enum(["hours", "days"]);
+
+const leaveType = z.object({
+  id: z.string(),
+  name: z.string(),
+  unit: leaveUnit,
+  keepsBalance: z.boolean(),
+  belowZero: z.enum(["warn", "refuse"]).describe("What a balance below zero does"),
+  paid: z.boolean().describe("A label for payroll's export only"),
+  active: z.boolean(),
+  position: z.number(),
+});
+
+const leaveRequest = z.object({
+  id: z.string(),
+  account: z.string(),
+  name: z.string(),
+  type: z.object({ id: z.string(), name: z.string(), unit: leaveUnit }),
+  startDate: z.string(),
+  endDate: z.string(),
+  startTime: z.string().nullable(),
+  endTime: z.string().nullable(),
+  zone: z.string(),
+  startsAt: z.string(),
+  endsAt: z.string(),
+  state: z.enum(["requested", "approved", "declined", "cancelled"]),
+  note: z.string().nullable(),
+  askedBy: z.string(),
+  askedAt: z.string(),
+  decidedBy: z.string().nullable(),
+  decidedByName: z.string().nullable(),
+  decidedAt: z.string().nullable(),
+  why: z.string().nullable(),
+  days: z.array(z.object({ date: z.string(), asked: z.number(), approved: z.number().nullable() })),
+  total: z.number().describe("The days' amounts summed: approved once approved, asked before"),
+});
+
+const covered = z.object({
+  object: z.string(),
+  id: z.string(),
+  title: z.string(),
+  startsAt: z.string(),
+});
+
+const leaveWarning = z.object({ code: z.literal("below_zero"), message: z.string() });
+
+const leaveAsk = {
+  type: z.string().min(1).max(64),
+  startDate: localDate,
+  endDate: localDate.optional().describe("The last whole day; leave out for one day"),
+  startTime: localTime.optional().describe("Part of one day: its local start"),
+  endTime: localTime.optional().describe("Part of one day: its local end"),
+  amounts: z
+    .array(z.object({ date: localDate, amount: z.number().int().min(0) }))
+    .max(366)
+    .optional()
+    .describe("Each date's amount in the type's unit; the host's proposal where left out"),
+  note: z.string().max(500).optional().describe("Seen by you and whoever approves leave only"),
+  preview: z
+    .boolean()
+    .optional()
+    .describe("Answer the proposed amounts, balance after and shifts covered; write nothing"),
+};
+
+const leaveAnswer = z.object({
+  request: leaveRequest.nullable().describe("Null for a preview"),
+  proposed: z.array(z.object({ date: z.string(), amount: z.number() })),
+  balance: z.number().nullable().describe("Now, in the type's unit; null for a type with none"),
+  balanceAfter: z.number().nullable(),
+  shifts: z.array(covered).describe("Their shifts it covers that have not started"),
+  shiftCount: z.number(),
+  warnings: z.array(leaveWarning),
+});
+
+const shiftsOff = {
+  offered: z.array(covered.extend({ told: z.number() })).describe("Taken off and offered"),
+  uncovered: z.array(covered).describe("Taken off with nobody to offer it to: reassign them"),
+};
+
+const balanceItem = z.object({
+  account: z.string(),
+  name: z.string(),
+  type: z.object({ id: z.string(), name: z.string(), unit: leaveUnit }),
+  balance: z.number(),
+});
+
+const balancesAnswer = z.object({
+  items: z.array(balanceItem),
+  history: z
+    .array(
+      z.object({
+        id: z.string(),
+        amount: z.number(),
+        why: z.enum(["set", "adjust", "approved", "cancelled"]),
+        request: z.string().nullable(),
+        note: z.string().nullable(),
+        by: z.string(),
+        byName: z.string(),
+        at: z.string(),
+      }),
+    )
+    .nullable()
+    .describe("With account and type: the ledger's entries, newest first"),
+});
+
+export const leaveTypes = defineTool({
+  description:
+    "The kinds of leave the business offers, in order: each one's name, unit (hours or days), " +
+    "whether it keeps a balance and what a balance below zero does, and whether it is paid. " +
+    "None ship: the business sets them. inactive: also those no longer offered.",
+  input: z.object({ inactive: z.boolean().optional() }),
+  output: z.object({ items: z.array(leaveType) }),
+  risk: "read",
+  ...TEAM_TOOL,
+  handler: async (input, ctx) => (await ctx.ops.call("staffing.leave.types", input)) as never,
+});
+
+export const requestLeave = defineTool({
+  description:
+    "Ask for leave of a type the business sets: whole days (startDate to endDate) or part of one " +
+    "day (startDate, startTime, endTime), local dates. Each date's amount is proposed from your " +
+    "rostered time that day (an hours type) or one day each (a days type); give amounts to " +
+    "change them. Answers the balance after and the shifts it covers; preview writes nothing. " +
+    "Whoever approves leave is told. A person's own act.",
+  input: z.object(leaveAsk),
+  output: leaveAnswer,
+  risk: "write",
+  ...TEAM_TOOL,
+  humanOnly: true,
+  redact: ["note", "amounts"],
+  handler: async (input, ctx) => (await ctx.ops.call("staffing.leave.request", input)) as never,
+});
+
+export const cancelLeave = defineTool({
+  description:
+    "Cancel your own leave request: one still waiting, or an approved one that has not started " +
+    "(the balance is given back; shifts it took you off are not). A person's own act.",
+  input: z.object({ id: z.string().min(1).max(64) }),
+  output: z.object({ request: leaveRequest }),
+  risk: "write",
+  ...TEAM_TOOL,
+  humanOnly: true,
+  handler: async (input, ctx) => (await ctx.ops.call("staffing.leave.cancel", input)) as never,
+});
+
+export const myLeave = defineTool({
+  description:
+    "Your own leave requests ending on or after `from` (a local date; all when left out), newest " +
+    "first, each with its dates, amounts and state. A person's own read.",
+  input: z.object({ from: localDate.optional() }),
+  output: z.object({ items: z.array(leaveRequest) }),
+  risk: "read",
+  ...TEAM_TOOL,
+  humanOnly: true,
+  handler: async (input, ctx) => (await ctx.ops.call("staffing.leave.mine", input)) as never,
+});
+
+export const myBalances = defineTool({
+  description:
+    "Your own leave balances, per type (with type, that type's history too): what the business " +
+    "entered plus and minus the leave approved. Nothing accrues on its own. Nobody else's. A " +
+    "person's own read.",
+  input: z.object({ type: z.string().min(1).max(64).optional() }),
+  output: balancesAnswer,
+  risk: "read",
+  ...TEAM_TOOL,
+  humanOnly: true,
+  auditReads: true,
+  handler: async (input, ctx) => {
+    // Your own: the account is the host-verified caller, never one the input names.
+    const caller = ctx.caller;
+    if (caller?.kind !== "staff") return { items: [], history: null };
+    return (await ctx.ops.call("staffing.leave.balances", {
+      ...input,
+      account: caller.userId,
+    })) as never;
+  },
+});
+
+export const leavePending = defineTool({
+  description:
+    "Leave requests waiting for a decision, soonest first (at most 50), each with the balance " +
+    "after it and the shifts it covers that have not started. Whoever approves leave, a person " +
+    "only.",
+  input: z.object({}),
+  output: z.object({
+    items: z.array(
+      leaveRequest.extend({
+        balanceAfter: z.number().nullable(),
+        shifts: z.array(covered),
+        shiftCount: z.number(),
+      }),
+    ),
+  }),
+  risk: "read",
+  permission: MANAGE,
+  humanOnly: true,
+  auditReads: true,
+  handler: async (_input, ctx) => (await ctx.ops.call("staffing.leave.pending", {})) as never,
+});
+
+export const approveLeave = defineTool({
+  description:
+    "Approve a leave request, as asked or with amounts changed. In one step: the balance entry " +
+    "(refused below zero for a type that refuses it, warned otherwise), the person away then, " +
+    "and the person taken off each shift it covers that has not started, each offered to " +
+    "everyone who could take it. Answers which shifts were offered and which nobody could be " +
+    "offered. Never your own. Whoever approves leave, a person only.",
+  input: z.object({
+    id: z.string().min(1).max(64),
+    amounts: leaveAsk.amounts,
+  }),
+  output: z.object({ request: leaveRequest, warnings: z.array(leaveWarning), ...shiftsOff }),
+  risk: "write",
+  permission: MANAGE,
+  humanOnly: true,
+  redact: ["amounts"],
+  handler: async (input, ctx) => (await ctx.ops.call("staffing.leave.approve", input)) as never,
+});
+
+export const declineLeave = defineTool({
+  description:
+    "Decline a leave request, saying why (seen by them and whoever approves leave). They are " +
+    "told. Never your own. Whoever approves leave, a person only.",
+  input: z.object({ id: z.string().min(1).max(64), why: decisionWhy }),
+  output: z.object({ request: leaveRequest }),
+  risk: "write",
+  permission: MANAGE,
+  humanOnly: true,
+  redact: ["why"],
+  handler: async (input, ctx) => (await ctx.ops.call("staffing.leave.decline", input)) as never,
+});
+
+export const requestLeaveFor = defineTool({
+  description:
+    "Ask for leave for someone else (account), as requestLeave takes it; with approve, record it " +
+    "already approved in the same step (a sick day phoned in), with everything approving does. " +
+    "Never for yourself. Whoever approves leave, a person only.",
+  input: z.object({
+    account: z.string().min(1).max(64),
+    ...leaveAsk,
+    approve: z.boolean().optional(),
+  }),
+  output: leaveAnswer.extend(shiftsOff),
+  risk: "write",
+  permission: MANAGE,
+  humanOnly: true,
+  redact: ["note", "amounts"],
+  handler: async (input, ctx) => (await ctx.ops.call("staffing.leave.requestFor", input)) as never,
+});
+
+export const cancelApprovedLeave = defineTool({
+  description:
+    "Cancel someone's approved leave, saying why, while its pay period is open: the balance is " +
+    "given back and they are no longer away; shifts it took them off are not given back " +
+    "(reassign them). They and whoever rosters are told. Never your own. Whoever approves " +
+    "leave, a person only.",
+  input: z.object({ id: z.string().min(1).max(64), why: decisionWhy }),
+  output: z.object({ request: leaveRequest }),
+  risk: "write",
+  permission: MANAGE,
+  humanOnly: true,
+  redact: ["why"],
+  handler: async (input, ctx) =>
+    (await ctx.ops.call("staffing.leave.cancelApproved", input)) as never,
+});
+
+export const saveLeaveType = defineTool({
+  description:
+    "Add a kind of leave (leave out id) or change one: its name, unit (hours or days), whether " +
+    "it keeps a balance, what a balance below zero does (warn or refuse), whether it is paid, " +
+    "whether it is still offered and its place in the list. A type is made inactive, never " +
+    "removed. Which types a business must offer is for it to confirm with its accountant or " +
+    "lawyer. Whoever handles pay; an assistant may draft one, and a person applies it.",
+  input: z.object({
+    id: z.string().min(1).max(64).optional(),
+    name: z.string().trim().min(1).max(80),
+    unit: leaveUnit,
+    keepsBalance: z.boolean(),
+    belowZero: z.enum(["warn", "refuse"]).optional(),
+    paid: z.boolean(),
+    active: z.boolean().optional(),
+    position: z.number().int().min(0).max(1000).optional(),
+  }),
+  output: z.object({ type: leaveType, created: z.boolean() }),
+  risk: "write",
+  permission: PAY,
+  personApproves: true,
+  handler: async (input, ctx) => (await ctx.ops.call("staffing.leave.saveType", input)) as never,
+});
+
+export const leaveBalances = defineTool({
+  description:
+    "Leave balances: everyone's per type that keeps one, or one person's (account) for every " +
+    "type, with type too that type's history. The ledger's sum, in the type's unit; nothing " +
+    "accrues. Whoever handles pay, a person only.",
+  input: z.object({
+    account: z.string().min(1).max(64).optional(),
+    type: z.string().min(1).max(64).optional(),
+  }),
+  output: balancesAnswer,
+  risk: "read",
+  permission: PAY,
+  humanOnly: true,
+  auditReads: true,
+  handler: async (input, ctx) => (await ctx.ops.call("staffing.leave.balances", input)) as never,
+});
+
+/** A ledger entry's amount, in the type's unit, and the note saying what it is. */
+const ledgerInput = {
+  account: z.string().min(1).max(64),
+  type: z.string().min(1).max(64),
+  note: z.string().trim().min(1).max(500),
+};
+
+export const setBalance = defineTool({
+  description:
+    "Set someone's balance of a leave type to an amount (an opening balance), in the type's " +
+    "unit, with a note: an entry of the ledger. Nothing accrues. They are told, never the " +
+    "amount. Whoever handles pay, a person only.",
+  input: z.object({
+    ...ledgerInput,
+    amount: z.number().int().min(-1_000_000).max(1_000_000),
+  }),
+  output: z.object({ account: z.string(), type: z.string(), entry: z.string() }),
+  risk: "write",
+  permission: PAY,
+  humanOnly: true,
+  redact: ["amount", "note"],
+  handler: async (input, ctx) => (await ctx.ops.call("staffing.leave.setBalance", input)) as never,
+});
+
+export const adjustBalance = defineTool({
+  description:
+    "Add to or take from someone's balance of a leave type (a signed amount in the type's unit, " +
+    "such as what the business worked out for a fortnight), with a note: an entry of the " +
+    "ledger. Nothing accrues. They are told, never the amount. Whoever handles pay, a person only.",
+  input: z.object({
+    ...ledgerInput,
+    amount: z
+      .number()
+      .int()
+      .min(-1_000_000)
+      .max(1_000_000)
+      .refine((n) => n !== 0, "an adjustment is not zero"),
+  }),
+  output: z.object({ account: z.string(), type: z.string(), entry: z.string() }),
+  risk: "write",
+  permission: PAY,
+  humanOnly: true,
+  redact: ["amount", "note"],
+  handler: async (input, ctx) => (await ctx.ops.call("staffing.leave.adjust", input)) as never,
+});

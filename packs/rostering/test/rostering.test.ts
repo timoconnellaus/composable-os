@@ -260,6 +260,10 @@ describe("the manifest", () => {
         payPeriod: "payPeriod",
         payPeriodStart: "payPeriodStart",
         payPeriodDay: "payPeriodDay",
+        recordsTime: "recordsTime",
+        matchMinutes: "matchMinutes",
+        enterDays: "enterDays",
+        finishMissingHours: "finishMissingHours",
       },
     });
     // The pay period: fortnightly by default, from a date the business sets; a person's to change.

@@ -1,13 +1,13 @@
 ---
 title: "Rostering"
-description: "Who works when. Duties that are not classes, their weekly patterns and dated shifts, and the roster of every shift, with offers, takes, time off, checklists and pay-period totals."
+description: "Who works when. Duties that are not classes, their weekly patterns and dated shifts, and the roster of every shift, with offers, takes, time off, checklists, recorded time, leave and pay-period totals."
 sidebar:
   label: "Overview"
   order: 0
 editUrl: false
 ---
 
-Who works when. Duties that are not classes, their weekly patterns and dated shifts, and the roster of every shift, with offers, takes, time off, checklists and pay-period totals.
+Who works when. Duties that are not classes, their weekly patterns and dated shifts, and the roster of every shift, with offers, takes, time off, checklists, recorded time, leave and pay-period totals.
 
 
 ## What it is for
@@ -18,7 +18,9 @@ while the owner edits the exceptions. Staff see their own shifts on the web and 
 their phone's calendar through a private feed. They say when they are away. They offer a shift
 they cannot work, and another qualified person takes it without anybody approving. The host
 refuses to put one person in two places at once and warns about the rest: someone away, someone
-not qualified, a shift with nobody on it. For staff paid by the hour or by the shift, the host
+not qualified, a shift with nobody on it. Once the business switches it on, staff record the time
+they actually work, and whoever rosters approves what differs from the roster. Staff ask for leave
+of the types the business sets, and see the balances it keeps for them. For staff paid by the hour or by the shift, the host
 totals each pay period and exports it for payroll. It holds no rates and no money: hours and
 counts only.
 
@@ -43,11 +45,20 @@ It requires no other pack. A business with shifts and no classes uses it alone; 
 - **Pay period**: weekly, fortnightly or monthly. The host totals each person's hours and shifts
   in it, with the shifts as evidence, and a person with the pay permission locks, reopens and
   exports it.
+- **Time entry**: a stretch of time a person worked: started and finished in the app on the
+  host's clock, or entered afterwards, against one of their shifts, a job or other work. One that
+  matches its shift within the tolerance is approved by the host; the rest wait for whoever
+  rosters, who approves it (as it is or changed) or sends it back.
+- **Leave**: time off of a type the business sets (hours or days, keeping a balance or not, paid
+  or not), asked for and approved. Approved leave makes the person away and takes them off the
+  shifts it covers, each offered. A **balance** is the business's number, set and adjusted by
+  whoever handles pay; the host never accrues.
 - **Checklist**: a template the business writes once (Settings → Your business → Checklists) and attaches to a
   duty. Each of its shifts gets a run, which the shift's person ticks off; a done run never
   changes.
 - **The team role** (`rostering.team`): for someone with no other access (a cleaner): the roster,
-  their own shifts, offers and takes, their time off, their calendar feed and their own pay totals.
+  their own shifts, offers and takes, their time off, their own time and leave, their calendar
+  feed and their own pay totals.
 
 ## How the pieces fit
 
@@ -67,8 +78,13 @@ The rules are platform behaviour, the screens and duties are the pack's:
   `rostering:team` (the team role), `rostering:roster` (the same tools, grantable to an account
   with another role; a coach has it through Rostering's part of the coach role, with no grant),
   `rostering:manage` (put people on shifts, qualifications,
-  others' time off, uncovered shifts; restricted: admins and those granted it) and `rostering:pay`
-  (pay totals, lock, reopen, export; restricted, and every pay tool is a person's only).
+  others' time off, uncovered shifts, approving time and leave; restricted: admins and those
+  granted it) and `rostering:pay` (pay totals, lock, reopen, export, leave types and balances;
+  restricted, and every pay tool is a person's only).
+- **Time and leave are a person's at the screen.** Every time and leave tool but the list of leave
+  types is `humanOnly`: an assistant or MCP never records, decides or reads anyone's time, leave
+  or balance. An assistant may draft a leave type, which a person with the pay permission applies.
+  Notes, reasons and amounts never reach the audit log or a notice.
 - **Who is on a shift, and a duty series' regular person, are a person's to change**: an
   assistant's change waits for a person.
 - **Checklists** are a platform piece any pack can use: the duty declares
@@ -102,7 +118,19 @@ list (Duties) are about too. Where they sit is the client's preset's (the gym's 
    reads the totals (`periods`, `periodTotals`), marks a shift not worked (`markNotWorked`), locks,
    reopens and exports a period (`lock`, `reopen`, `export`). Each rostered person reads only
    their own totals (`myPayPeriods`, `myPay`).
-9. **Bring in an existing roster.** `cos rostering import <roster.csv>` loads duties and who works
+9. **Record time.** With `recordsTime` on, a person starts and finishes (`clockIn`, `clockOut`),
+   enters time afterwards (`enterTime`), corrects or withdraws it before approval (`editTime`,
+   `withdrawTime`) and reads their own (`myTime`). Whoever rosters reads what waits beside the
+   roster (`timeWaiting`, `differences`), approves it as it is or changed (`approveTime`), sends it
+   back (`rejectTime`), reopens it (`reopenTime`) and enters time for someone (`enterTimeFor`).
+   Every morning from 07:00 each of them is told how many entries wait, in one notice.
+10. **Leave.** Whoever handles pay sets the types (`saveLeaveType`) and balances (`setBalance`,
+    `adjustBalance`, `leaveBalances`). A person reads the types (`leaveTypes`), asks for leave
+    (`requestLeave`), cancels it (`cancelLeave`) and reads their own requests and balances
+    (`myLeave`, `myBalances`). Whoever rosters approves or declines it (`leavePending`,
+    `approveLeave`, `declineLeave`), records it for someone (`requestLeaveFor`) and cancels
+    approved leave (`cancelApprovedLeave`).
+11. **Bring in an existing roster.** `cos rostering import <roster.csv>` loads duties and who works
    them, as a dry run unless `--apply`; the host checks every date for a clash first.
 
 ## What is built
@@ -118,13 +146,16 @@ All of stage 45's build steps, as the code has them:
 - pay periods: who is counted, totals with evidence, the not-worked mark, the lock, reopening and
   the export;
 - checklists on duties, and the screens as web and native blocks, role clients with grants and
-  `cos rostering import`.
+  `cos rostering import`;
+- from stage 58: time entries, differences from the roster and approval, leave types, requests and
+  the balance ledger, as the pack's tools and settings (`recordsTime`, `matchMinutes`,
+  `enterDays`, `finishMissingHours`), and the morning summary of time waiting.
 
 Checklists without a roster (a daily check on its own) are the [Daily checklists](/packs/dailychecks/)
 pack's.
 
-Not in the code: pay rates, amounts and payroll, timesheets and clocking in, leave approval and
-balances, connections to outside calendars, two coaches on one class, rules other than weekly,
+Not in the code: pay rates, amounts and payroll, pay counted from recorded time and leave in the
+export, screens for time and leave, connections to outside calendars, two coaches on one class, rules other than weekly,
 and a native screen for rostering others.
 
 

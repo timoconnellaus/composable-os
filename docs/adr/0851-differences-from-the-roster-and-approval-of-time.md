@@ -135,3 +135,17 @@ approves their own time (decision 12).
   times entered again, would undo that.
 - **Overwriting the recorded times when approved changed**: the person's record of what they
   worked would be lost; both are kept, and pay (step 3) counts the approved ones.
+
+## Amended 2026-12-04 (stage 58 step 5)
+
+The daily summary is built, as the host's notice on the minute cron (`staffing/due.ts`, beside
+the uncovered notice): once a local day, from 07:00 in the organisation's zone, each approver
+(whoever rosters) is told in one notice how many entries wait and whose ("5 time entries wait for
+approval", "From Sam (3), Ann (1) and Max (1)"), never one notice per entry. It counts the entries
+`staffing.time.waiting` shows by default (dated in the last 62 days), read through the index on
+their local date. An approver is not told of their own entries, unless they are an admin and the
+only approver (who may approve them). No time, note or reason is in it; the people whose time waits
+are not told. Nothing is sent when nothing waits, and a business that does not record time writes
+nothing on the cron. `staffing.due` answers how many entries it summarised (`waiting`). Rostering's
+tools over these operations and its `matchMinutes` setting are built too (ADR 0626's note of the
+same date).

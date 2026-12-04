@@ -1572,6 +1572,1385 @@ A pay period as a CSV file for payroll: a summary row per person and kind of wor
 | `locked` | boolean | yes |   |   |
 | `version` | number or null | yes |   |   |
 
+### clockIn
+
+Start recording the time you work, now: the host's clock, never a time sent with the request. against: one of your own shifts, a job, or null for other work; left out, your own shift under way or starting within the hour is proposed (`proposed` says so, to offer 'not this shift'). One open entry at a time. key: an idempotency key, so a start retried on a weak connection makes one entry. A person's own act.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:team`, `rostering:roster` |
+| Who may call it | a person only (`humanOnly`) |
+| Kept from the audit log | `note` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `against` | object or null |   |   |   |
+| `against.object` | string | yes | min length 1, max length 81 |   |
+| `against.id` | string | yes | min length 1, max length 64 |   |
+| `key` | string |   | pattern `^[A-Za-z0-9._:-]{16,128}$` |   |
+| `note` | string |   | max length 500 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `entry` | object | yes |   |   |
+| `entry.id` | string | yes |   |   |
+| `entry.account` | string | yes |   |   |
+| `entry.state` | `"open"`, `"waiting"`, `"approved"`, `"rejected"` | yes |   |   |
+| `entry.how` | `"clocked"`, `"entered"`, `"by_approver"` | yes |   |   |
+| `entry.startsAt` | string | yes |   | ISO 8601, UTC: show it in `zone` |
+| `entry.endsAt` | string or null | yes |   | Null while it is open |
+| `entry.breakMinutes` | number | yes |   |   |
+| `entry.minutes` | number or null | yes |   | Whole minutes worked less the break |
+| `entry.zone` | string | yes |   |   |
+| `entry.localDate` | string | yes |   |   |
+| `entry.against` | object or null | yes |   | A shift, a job, or null for other work |
+| `entry.against.object` | string | yes |   |   |
+| `entry.against.id` | string | yes |   |   |
+| `entry.against.title` | string | yes |   |   |
+| `entry.against.shift` | boolean | yes |   |   |
+| `entry.finishMissing` | boolean | yes |   | Left open too long: enter the time it finished |
+| `entry.note` | string or null | yes |   |   |
+| `entry.rejectedWhy` | string or null | yes |   |   |
+| `entry.approval` | object or null | yes |   | host: it matched its shift within the tolerance |
+| `entry.approval.by` | `"host"`, `"approver"` | yes |   |   |
+| `entry.approval.at` | string | yes |   |   |
+| `entry.recorded` | object or null | yes |   | The times as recorded, when an approver approved it changed |
+| `entry.recorded.startsAt` | string | yes |   |   |
+| `entry.recorded.endsAt` | string | yes |   |   |
+| `entry.recorded.breakMinutes` | number | yes |   |   |
+| `entry.reopenedWhy` | string or null | yes |   |   |
+| `proposed` | boolean | yes |   |   |
+| `replayed` | boolean | yes |   |   |
+
+### clockOut
+
+Finish the entry you started, now (the host's clock), with the unpaid break minutes you took. Approved at once when it matches your shift within the tolerance; otherwise it waits for whoever approves time. When its finish is missing (you forgot), enter the time you finished with editTime instead. A person's own act.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:team`, `rostering:roster` |
+| Who may call it | a person only (`humanOnly`) |
+| Kept from the audit log | `note` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `breakMinutes` | integer |   | ≥ 0, ≤ 600 |   |
+| `note` | string |   | max length 500 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `entry` | object | yes |   |   |
+| `entry.id` | string | yes |   |   |
+| `entry.account` | string | yes |   |   |
+| `entry.state` | `"open"`, `"waiting"`, `"approved"`, `"rejected"` | yes |   |   |
+| `entry.how` | `"clocked"`, `"entered"`, `"by_approver"` | yes |   |   |
+| `entry.startsAt` | string | yes |   | ISO 8601, UTC: show it in `zone` |
+| `entry.endsAt` | string or null | yes |   | Null while it is open |
+| `entry.breakMinutes` | number | yes |   |   |
+| `entry.minutes` | number or null | yes |   | Whole minutes worked less the break |
+| `entry.zone` | string | yes |   |   |
+| `entry.localDate` | string | yes |   |   |
+| `entry.against` | object or null | yes |   | A shift, a job, or null for other work |
+| `entry.against.object` | string | yes |   |   |
+| `entry.against.id` | string | yes |   |   |
+| `entry.against.title` | string | yes |   |   |
+| `entry.against.shift` | boolean | yes |   |   |
+| `entry.finishMissing` | boolean | yes |   | Left open too long: enter the time it finished |
+| `entry.note` | string or null | yes |   |   |
+| `entry.rejectedWhy` | string or null | yes |   |   |
+| `entry.approval` | object or null | yes |   | host: it matched its shift within the tolerance |
+| `entry.approval.by` | `"host"`, `"approver"` | yes |   |   |
+| `entry.approval.at` | string | yes |   |   |
+| `entry.recorded` | object or null | yes |   | The times as recorded, when an approver approved it changed |
+| `entry.recorded.startsAt` | string | yes |   |   |
+| `entry.recorded.endsAt` | string | yes |   |   |
+| `entry.recorded.breakMinutes` | number | yes |   |   |
+| `entry.reopenedWhy` | string or null | yes |   |   |
+
+### enterTime
+
+Enter time you worked afterwards (you forgot, or had no signal): startsAt and endsAt, local date-times (the organisation's zone unless zone says), the unpaid break minutes, and what it was against (one of your own shifts, a job, or null for other work). Up to the setting's days back, never in a locked pay period, never over another of your entries. Approved at once when it matches your shift within the tolerance; otherwise it waits. A person's own act.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:team`, `rostering:roster` |
+| Who may call it | a person only (`humanOnly`) |
+| Kept from the audit log | `note` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `startsAt` | string | yes | pattern `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$` |   |
+| `endsAt` | string | yes | pattern `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$` |   |
+| `zone` | string |   | min length 1, max length 64 |   |
+| `breakMinutes` | integer |   | ≥ 0, ≤ 600 |   |
+| `against` | object or null |   |   |   |
+| `against.object` | string | yes | min length 1, max length 81 |   |
+| `against.id` | string | yes | min length 1, max length 64 |   |
+| `note` | string |   | max length 500 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `entry` | object | yes |   |   |
+| `entry.id` | string | yes |   |   |
+| `entry.account` | string | yes |   |   |
+| `entry.state` | `"open"`, `"waiting"`, `"approved"`, `"rejected"` | yes |   |   |
+| `entry.how` | `"clocked"`, `"entered"`, `"by_approver"` | yes |   |   |
+| `entry.startsAt` | string | yes |   | ISO 8601, UTC: show it in `zone` |
+| `entry.endsAt` | string or null | yes |   | Null while it is open |
+| `entry.breakMinutes` | number | yes |   |   |
+| `entry.minutes` | number or null | yes |   | Whole minutes worked less the break |
+| `entry.zone` | string | yes |   |   |
+| `entry.localDate` | string | yes |   |   |
+| `entry.against` | object or null | yes |   | A shift, a job, or null for other work |
+| `entry.against.object` | string | yes |   |   |
+| `entry.against.id` | string | yes |   |   |
+| `entry.against.title` | string | yes |   |   |
+| `entry.against.shift` | boolean | yes |   |   |
+| `entry.finishMissing` | boolean | yes |   | Left open too long: enter the time it finished |
+| `entry.note` | string or null | yes |   |   |
+| `entry.rejectedWhy` | string or null | yes |   |   |
+| `entry.approval` | object or null | yes |   | host: it matched its shift within the tolerance |
+| `entry.approval.by` | `"host"`, `"approver"` | yes |   |   |
+| `entry.approval.at` | string | yes |   |   |
+| `entry.recorded` | object or null | yes |   | The times as recorded, when an approver approved it changed |
+| `entry.recorded.startsAt` | string | yes |   |   |
+| `entry.recorded.endsAt` | string | yes |   |   |
+| `entry.recorded.breakMinutes` | number | yes |   |   |
+| `entry.reopenedWhy` | string or null | yes |   |   |
+
+### editTime
+
+Correct one of your own entries before it is approved (open, waiting or sent back): what it was against (null: other work), the break minutes, the note, and for a finished entry its startsAt and endsAt (local date-times). For an entry whose finish is missing, endsAt enters the time you finished. One sent back waits again once corrected (or is approved when it now matches its shift). A person's own act.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:team`, `rostering:roster` |
+| Who may call it | a person only (`humanOnly`) |
+| Kept from the audit log | `note` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 |   |
+| `startsAt` | string |   | pattern `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$` |   |
+| `endsAt` | string |   | pattern `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$` |   |
+| `zone` | string |   | min length 1, max length 64 |   |
+| `breakMinutes` | integer |   | ≥ 0, ≤ 600 |   |
+| `against` | object or null |   |   |   |
+| `against.object` | string | yes | min length 1, max length 81 |   |
+| `against.id` | string | yes | min length 1, max length 64 |   |
+| `note` | string or null |   |   |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `entry` | object | yes |   |   |
+| `entry.id` | string | yes |   |   |
+| `entry.account` | string | yes |   |   |
+| `entry.state` | `"open"`, `"waiting"`, `"approved"`, `"rejected"` | yes |   |   |
+| `entry.how` | `"clocked"`, `"entered"`, `"by_approver"` | yes |   |   |
+| `entry.startsAt` | string | yes |   | ISO 8601, UTC: show it in `zone` |
+| `entry.endsAt` | string or null | yes |   | Null while it is open |
+| `entry.breakMinutes` | number | yes |   |   |
+| `entry.minutes` | number or null | yes |   | Whole minutes worked less the break |
+| `entry.zone` | string | yes |   |   |
+| `entry.localDate` | string | yes |   |   |
+| `entry.against` | object or null | yes |   | A shift, a job, or null for other work |
+| `entry.against.object` | string | yes |   |   |
+| `entry.against.id` | string | yes |   |   |
+| `entry.against.title` | string | yes |   |   |
+| `entry.against.shift` | boolean | yes |   |   |
+| `entry.finishMissing` | boolean | yes |   | Left open too long: enter the time it finished |
+| `entry.note` | string or null | yes |   |   |
+| `entry.rejectedWhy` | string or null | yes |   |   |
+| `entry.approval` | object or null | yes |   | host: it matched its shift within the tolerance |
+| `entry.approval.by` | `"host"`, `"approver"` | yes |   |   |
+| `entry.approval.at` | string | yes |   |   |
+| `entry.recorded` | object or null | yes |   | The times as recorded, when an approver approved it changed |
+| `entry.recorded.startsAt` | string | yes |   |   |
+| `entry.recorded.endsAt` | string | yes |   |   |
+| `entry.recorded.breakMinutes` | number | yes |   |   |
+| `entry.reopenedWhy` | string or null | yes |   |   |
+
+### withdrawTime
+
+Withdraw one of your own entries before it is approved (waiting, or open with its finish missing): it is removed. One an approver sent back or reopened is corrected instead. Never in a locked pay period. A person's own act.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:team`, `rostering:roster` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+
+### myTime
+
+Your own time: the entry you have open, the shift a start would propose now, and your entries from `from` to `to` (local dates of their start; the last 14 days when left out, at most 62), each with its state, whether the host or an approver approved it, and why one was sent back. Yours only. A person's own read.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `rostering:team`, `rostering:roster` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `from` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `to` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `open` | object or null | yes |   |   |
+| `open.id` | string | yes |   |   |
+| `open.account` | string | yes |   |   |
+| `open.state` | `"open"`, `"waiting"`, `"approved"`, `"rejected"` | yes |   |   |
+| `open.how` | `"clocked"`, `"entered"`, `"by_approver"` | yes |   |   |
+| `open.startsAt` | string | yes |   | ISO 8601, UTC: show it in `zone` |
+| `open.endsAt` | string or null | yes |   | Null while it is open |
+| `open.breakMinutes` | number | yes |   |   |
+| `open.minutes` | number or null | yes |   | Whole minutes worked less the break |
+| `open.zone` | string | yes |   |   |
+| `open.localDate` | string | yes |   |   |
+| `open.against` | object or null | yes |   | A shift, a job, or null for other work |
+| `open.against.object` | string | yes |   |   |
+| `open.against.id` | string | yes |   |   |
+| `open.against.title` | string | yes |   |   |
+| `open.against.shift` | boolean | yes |   |   |
+| `open.finishMissing` | boolean | yes |   | Left open too long: enter the time it finished |
+| `open.note` | string or null | yes |   |   |
+| `open.rejectedWhy` | string or null | yes |   |   |
+| `open.approval` | object or null | yes |   | host: it matched its shift within the tolerance |
+| `open.approval.by` | `"host"`, `"approver"` | yes |   |   |
+| `open.approval.at` | string | yes |   |   |
+| `open.recorded` | object or null | yes |   | The times as recorded, when an approver approved it changed |
+| `open.recorded.startsAt` | string | yes |   |   |
+| `open.recorded.endsAt` | string | yes |   |   |
+| `open.recorded.breakMinutes` | number | yes |   |   |
+| `open.reopenedWhy` | string or null | yes |   |   |
+| `proposed` | object or null | yes |   |   |
+| `proposed.object` | string | yes |   |   |
+| `proposed.id` | string | yes |   |   |
+| `proposed.title` | string | yes |   |   |
+| `proposed.startsAt` | string | yes |   |   |
+| `proposed.endsAt` | string | yes |   |   |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].account` | string | yes |   |   |
+| `items[].state` | `"open"`, `"waiting"`, `"approved"`, `"rejected"` | yes |   |   |
+| `items[].how` | `"clocked"`, `"entered"`, `"by_approver"` | yes |   |   |
+| `items[].startsAt` | string | yes |   | ISO 8601, UTC: show it in `zone` |
+| `items[].endsAt` | string or null | yes |   | Null while it is open |
+| `items[].breakMinutes` | number | yes |   |   |
+| `items[].minutes` | number or null | yes |   | Whole minutes worked less the break |
+| `items[].zone` | string | yes |   |   |
+| `items[].localDate` | string | yes |   |   |
+| `items[].against` | object or null | yes |   | A shift, a job, or null for other work |
+| `items[].against.object` | string | yes |   |   |
+| `items[].against.id` | string | yes |   |   |
+| `items[].against.title` | string | yes |   |   |
+| `items[].against.shift` | boolean | yes |   |   |
+| `items[].finishMissing` | boolean | yes |   | Left open too long: enter the time it finished |
+| `items[].note` | string or null | yes |   |   |
+| `items[].rejectedWhy` | string or null | yes |   |   |
+| `items[].approval` | object or null | yes |   | host: it matched its shift within the tolerance |
+| `items[].approval.by` | `"host"`, `"approver"` | yes |   |   |
+| `items[].approval.at` | string | yes |   |   |
+| `items[].recorded` | object or null | yes |   | The times as recorded, when an approver approved it changed |
+| `items[].recorded.startsAt` | string | yes |   |   |
+| `items[].recorded.endsAt` | string | yes |   |   |
+| `items[].recorded.breakMinutes` | number | yes |   |   |
+| `items[].reopenedWhy` | string or null | yes |   |   |
+
+### leaveTypes
+
+The kinds of leave the business offers, in order: each one's name, unit (hours or days), whether it keeps a balance and what a balance below zero does, and whether it is paid. None ship: the business sets them. inactive: also those no longer offered.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `rostering:team`, `rostering:roster` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `inactive` | boolean |   |   |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].name` | string | yes |   |   |
+| `items[].unit` | `"hours"`, `"days"` | yes |   |   |
+| `items[].keepsBalance` | boolean | yes |   |   |
+| `items[].belowZero` | `"warn"`, `"refuse"` | yes |   | What a balance below zero does |
+| `items[].paid` | boolean | yes |   | A label for payroll's export only |
+| `items[].active` | boolean | yes |   |   |
+| `items[].position` | number | yes |   |   |
+
+### requestLeave
+
+Ask for leave of a type the business sets: whole days (startDate to endDate) or part of one day (startDate, startTime, endTime), local dates. Each date's amount is proposed from your rostered time that day (an hours type) or one day each (a days type); give amounts to change them. Answers the balance after and the shifts it covers; preview writes nothing. Whoever approves leave is told. A person's own act.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:team`, `rostering:roster` |
+| Who may call it | a person only (`humanOnly`) |
+| Kept from the audit log | `note`, `amounts` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `type` | string | yes | min length 1, max length 64 |   |
+| `startDate` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `endDate` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The last whole day; leave out for one day |
+| `startTime` | string |   | pattern `^[0-2]\d:[0-5]\d$` | Part of one day: its local start |
+| `endTime` | string |   | pattern `^[0-2]\d:[0-5]\d$` | Part of one day: its local end |
+| `amounts` | array of object |   | at most 366 | Each date's amount in the type's unit; the host's proposal where left out |
+| `amounts[].date` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `amounts[].amount` | integer | yes | ≥ 0, ≤ 9007199254740991 |   |
+| `note` | string |   | max length 500 | Seen by you and whoever approves leave only |
+| `preview` | boolean |   |   | Answer the proposed amounts, balance after and shifts covered; write nothing |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `request` | object or null | yes |   | Null for a preview |
+| `request.id` | string | yes |   |   |
+| `request.account` | string | yes |   |   |
+| `request.name` | string | yes |   |   |
+| `request.type` | object | yes |   |   |
+| `request.type.id` | string | yes |   |   |
+| `request.type.name` | string | yes |   |   |
+| `request.type.unit` | `"hours"`, `"days"` | yes |   |   |
+| `request.startDate` | string | yes |   |   |
+| `request.endDate` | string | yes |   |   |
+| `request.startTime` | string or null | yes |   |   |
+| `request.endTime` | string or null | yes |   |   |
+| `request.zone` | string | yes |   |   |
+| `request.startsAt` | string | yes |   |   |
+| `request.endsAt` | string | yes |   |   |
+| `request.state` | `"requested"`, `"approved"`, `"declined"`, `"cancelled"` | yes |   |   |
+| `request.note` | string or null | yes |   |   |
+| `request.askedBy` | string | yes |   |   |
+| `request.askedAt` | string | yes |   |   |
+| `request.decidedBy` | string or null | yes |   |   |
+| `request.decidedByName` | string or null | yes |   |   |
+| `request.decidedAt` | string or null | yes |   |   |
+| `request.why` | string or null | yes |   |   |
+| `request.days` | array of object | yes |   |   |
+| `request.days[].date` | string | yes |   |   |
+| `request.days[].asked` | number | yes |   |   |
+| `request.days[].approved` | number or null | yes |   |   |
+| `request.total` | number | yes |   | The days' amounts summed: approved once approved, asked before |
+| `proposed` | array of object | yes |   |   |
+| `proposed[].date` | string | yes |   |   |
+| `proposed[].amount` | number | yes |   |   |
+| `balance` | number or null | yes |   | Now, in the type's unit; null for a type with none |
+| `balanceAfter` | number or null | yes |   |   |
+| `shifts` | array of object | yes |   | Their shifts it covers that have not started |
+| `shifts[].object` | string | yes |   |   |
+| `shifts[].id` | string | yes |   |   |
+| `shifts[].title` | string | yes |   |   |
+| `shifts[].startsAt` | string | yes |   |   |
+| `shiftCount` | number | yes |   |   |
+| `warnings` | array of object | yes |   |   |
+| `warnings[].code` | `"below_zero"` | yes |   |   |
+| `warnings[].message` | string | yes |   |   |
+
+### cancelLeave
+
+Cancel your own leave request: one still waiting, or an approved one that has not started (the balance is given back; shifts it took you off are not). A person's own act.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:team`, `rostering:roster` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `request` | object | yes |   |   |
+| `request.id` | string | yes |   |   |
+| `request.account` | string | yes |   |   |
+| `request.name` | string | yes |   |   |
+| `request.type` | object | yes |   |   |
+| `request.type.id` | string | yes |   |   |
+| `request.type.name` | string | yes |   |   |
+| `request.type.unit` | `"hours"`, `"days"` | yes |   |   |
+| `request.startDate` | string | yes |   |   |
+| `request.endDate` | string | yes |   |   |
+| `request.startTime` | string or null | yes |   |   |
+| `request.endTime` | string or null | yes |   |   |
+| `request.zone` | string | yes |   |   |
+| `request.startsAt` | string | yes |   |   |
+| `request.endsAt` | string | yes |   |   |
+| `request.state` | `"requested"`, `"approved"`, `"declined"`, `"cancelled"` | yes |   |   |
+| `request.note` | string or null | yes |   |   |
+| `request.askedBy` | string | yes |   |   |
+| `request.askedAt` | string | yes |   |   |
+| `request.decidedBy` | string or null | yes |   |   |
+| `request.decidedByName` | string or null | yes |   |   |
+| `request.decidedAt` | string or null | yes |   |   |
+| `request.why` | string or null | yes |   |   |
+| `request.days` | array of object | yes |   |   |
+| `request.days[].date` | string | yes |   |   |
+| `request.days[].asked` | number | yes |   |   |
+| `request.days[].approved` | number or null | yes |   |   |
+| `request.total` | number | yes |   | The days' amounts summed: approved once approved, asked before |
+
+### myLeave
+
+Your own leave requests ending on or after `from` (a local date; all when left out), newest first, each with its dates, amounts and state. A person's own read.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `rostering:team`, `rostering:roster` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `from` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].account` | string | yes |   |   |
+| `items[].name` | string | yes |   |   |
+| `items[].type` | object | yes |   |   |
+| `items[].type.id` | string | yes |   |   |
+| `items[].type.name` | string | yes |   |   |
+| `items[].type.unit` | `"hours"`, `"days"` | yes |   |   |
+| `items[].startDate` | string | yes |   |   |
+| `items[].endDate` | string | yes |   |   |
+| `items[].startTime` | string or null | yes |   |   |
+| `items[].endTime` | string or null | yes |   |   |
+| `items[].zone` | string | yes |   |   |
+| `items[].startsAt` | string | yes |   |   |
+| `items[].endsAt` | string | yes |   |   |
+| `items[].state` | `"requested"`, `"approved"`, `"declined"`, `"cancelled"` | yes |   |   |
+| `items[].note` | string or null | yes |   |   |
+| `items[].askedBy` | string | yes |   |   |
+| `items[].askedAt` | string | yes |   |   |
+| `items[].decidedBy` | string or null | yes |   |   |
+| `items[].decidedByName` | string or null | yes |   |   |
+| `items[].decidedAt` | string or null | yes |   |   |
+| `items[].why` | string or null | yes |   |   |
+| `items[].days` | array of object | yes |   |   |
+| `items[].days[].date` | string | yes |   |   |
+| `items[].days[].asked` | number | yes |   |   |
+| `items[].days[].approved` | number or null | yes |   |   |
+| `items[].total` | number | yes |   | The days' amounts summed: approved once approved, asked before |
+
+### myBalances
+
+Your own leave balances, per type (with type, that type's history too): what the business entered plus and minus the leave approved. Nothing accrues on its own. Nobody else's. A person's own read.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `rostering:team`, `rostering:roster` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `type` | string |   | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].account` | string | yes |   |   |
+| `items[].name` | string | yes |   |   |
+| `items[].type` | object | yes |   |   |
+| `items[].type.id` | string | yes |   |   |
+| `items[].type.name` | string | yes |   |   |
+| `items[].type.unit` | `"hours"`, `"days"` | yes |   |   |
+| `items[].balance` | number | yes |   |   |
+| `history` | array of object or null | yes |   | With account and type: the ledger's entries, newest first |
+| `history.id` | string | yes |   |   |
+| `history.amount` | number | yes |   |   |
+| `history.why` | `"set"`, `"adjust"`, `"approved"`, `"cancelled"` | yes |   |   |
+| `history.request` | string or null | yes |   |   |
+| `history.note` | string or null | yes |   |   |
+| `history.by` | string | yes |   |   |
+| `history.byName` | string | yes |   |   |
+| `history.at` | string | yes |   |   |
+
+### timeWaiting
+
+Time entries waiting for approval, dated from `from` to `to` (local dates; the last 62 days when left out, at most 62), everyone's or one person's (account), each beside its shift: minutes started and finished early or late and whether that is within the tolerance, unrostered (a job, other work), over 12 hours. Whoever approves time, a person only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `rostering:manage` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `from` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `to` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `account` | string |   | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `from` | string | yes |   |   |
+| `to` | string | yes |   |   |
+| `tolerance` | number | yes |   | Minutes either way that still match the shift |
+| `items` | array of object | yes |   |   |
+| `items[].account` | string | yes |   |   |
+| `items[].name` | string | yes |   |   |
+| `items[].shift` | object or null | yes |   | The shift as rostered, or null for time with no shift |
+| `items[].shift.object` | string | yes |   |   |
+| `items[].shift.id` | string | yes |   |   |
+| `items[].shift.title` | string | yes |   |   |
+| `items[].shift.startsAt` | string | yes |   |   |
+| `items[].shift.endsAt` | string | yes |   |   |
+| `items[].startMinutes` | number or null | yes |   | Whole minutes it started after the shift (negative: before) |
+| `items[].finishMinutes` | number or null | yes |   | Whole minutes it finished after the shift (negative: before) |
+| `items[].matches` | boolean | yes |   | Within the tolerance at both ends |
+| `items[].notRecorded` | boolean | yes |   | A past shift of someone counted by time with no entry |
+| `items[].unrostered` | boolean | yes |   | An entry with no shift: a job or other work |
+| `items[].long` | boolean | yes |   | An entry over 12 hours |
+| `items[].entry` | object or null | yes |   |   |
+| `items[].entry.id` | string | yes |   |   |
+| `items[].entry.account` | string | yes |   |   |
+| `items[].entry.state` | `"open"`, `"waiting"`, `"approved"`, `"rejected"` | yes |   |   |
+| `items[].entry.how` | `"clocked"`, `"entered"`, `"by_approver"` | yes |   |   |
+| `items[].entry.startsAt` | string | yes |   | ISO 8601, UTC: show it in `zone` |
+| `items[].entry.endsAt` | string or null | yes |   | Null while it is open |
+| `items[].entry.breakMinutes` | number | yes |   |   |
+| `items[].entry.minutes` | number or null | yes |   | Whole minutes worked less the break |
+| `items[].entry.zone` | string | yes |   |   |
+| `items[].entry.localDate` | string | yes |   |   |
+| `items[].entry.against` | object or null | yes |   | A shift, a job, or null for other work |
+| `items[].entry.against.object` | string | yes |   |   |
+| `items[].entry.against.id` | string | yes |   |   |
+| `items[].entry.against.title` | string | yes |   |   |
+| `items[].entry.against.shift` | boolean | yes |   |   |
+| `items[].entry.finishMissing` | boolean | yes |   | Left open too long: enter the time it finished |
+| `items[].entry.note` | string or null | yes |   |   |
+| `items[].entry.rejectedWhy` | string or null | yes |   |   |
+| `items[].entry.approval` | object or null | yes |   | host: it matched its shift within the tolerance |
+| `items[].entry.approval.by` | `"host"`, `"approver"` | yes |   |   |
+| `items[].entry.approval.at` | string | yes |   |   |
+| `items[].entry.recorded` | object or null | yes |   | The times as recorded, when an approver approved it changed |
+| `items[].entry.recorded.startsAt` | string | yes |   |   |
+| `items[].entry.recorded.endsAt` | string | yes |   |   |
+| `items[].entry.recorded.breakMinutes` | number | yes |   |   |
+| `items[].entry.reopenedWhy` | string or null | yes |   |   |
+
+### differences
+
+The roster beside what was recorded, from `from` to `to` (local dates, at most 62 days), everyone's or one person's (account): each entry's minutes early or late against its shift, unrostered entries, entries over 12 hours, and each past shift of someone counted by time with nothing recorded (not recorded). Nothing about why. Whoever approves time, a person only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `rostering:manage` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `from` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `to` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `account` | string |   | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `from` | string | yes |   |   |
+| `to` | string | yes |   |   |
+| `tolerance` | number | yes |   |   |
+| `items` | array of object | yes |   |   |
+| `items[].account` | string | yes |   |   |
+| `items[].name` | string | yes |   |   |
+| `items[].shift` | object or null | yes |   | The shift as rostered, or null for time with no shift |
+| `items[].shift.object` | string | yes |   |   |
+| `items[].shift.id` | string | yes |   |   |
+| `items[].shift.title` | string | yes |   |   |
+| `items[].shift.startsAt` | string | yes |   |   |
+| `items[].shift.endsAt` | string | yes |   |   |
+| `items[].startMinutes` | number or null | yes |   | Whole minutes it started after the shift (negative: before) |
+| `items[].finishMinutes` | number or null | yes |   | Whole minutes it finished after the shift (negative: before) |
+| `items[].matches` | boolean | yes |   | Within the tolerance at both ends |
+| `items[].notRecorded` | boolean | yes |   | A past shift of someone counted by time with no entry |
+| `items[].unrostered` | boolean | yes |   | An entry with no shift: a job or other work |
+| `items[].long` | boolean | yes |   | An entry over 12 hours |
+| `items[].entry` | object or null | yes |   |   |
+| `items[].entry.id` | string | yes |   |   |
+| `items[].entry.account` | string | yes |   |   |
+| `items[].entry.state` | `"open"`, `"waiting"`, `"approved"`, `"rejected"` | yes |   |   |
+| `items[].entry.how` | `"clocked"`, `"entered"`, `"by_approver"` | yes |   |   |
+| `items[].entry.startsAt` | string | yes |   | ISO 8601, UTC: show it in `zone` |
+| `items[].entry.endsAt` | string or null | yes |   | Null while it is open |
+| `items[].entry.breakMinutes` | number | yes |   |   |
+| `items[].entry.minutes` | number or null | yes |   | Whole minutes worked less the break |
+| `items[].entry.zone` | string | yes |   |   |
+| `items[].entry.localDate` | string | yes |   |   |
+| `items[].entry.against` | object or null | yes |   | A shift, a job, or null for other work |
+| `items[].entry.against.object` | string | yes |   |   |
+| `items[].entry.against.id` | string | yes |   |   |
+| `items[].entry.against.title` | string | yes |   |   |
+| `items[].entry.against.shift` | boolean | yes |   |   |
+| `items[].entry.finishMissing` | boolean | yes |   | Left open too long: enter the time it finished |
+| `items[].entry.approval` | object or null | yes |   | host: it matched its shift within the tolerance |
+| `items[].entry.approval.by` | `"host"`, `"approver"` | yes |   |   |
+| `items[].entry.approval.at` | string | yes |   |   |
+| `items[].entry.recorded` | object or null | yes |   | The times as recorded, when an approver approved it changed |
+| `items[].entry.recorded.startsAt` | string | yes |   |   |
+| `items[].entry.recorded.endsAt` | string | yes |   |   |
+| `items[].entry.recorded.breakMinutes` | number | yes |   |   |
+
+### approveTime
+
+Approve time entries that wait (ids, up to 100), as they are or, for those in `changes`, changed: startsAt and endsAt (local date-times) and the break minutes; the times as recorded are kept beside. All or none. Never your own entries. The person is told when their time was approved changed. Whoever approves time, a person only.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:manage` |
+| Who may call it | a person only (`humanOnly`) |
+| Kept from the audit log | `changes` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `ids` | array of string | yes | at least 1, at most 100 |   |
+| `changes` | array of object |   | at most 100 |   |
+| `changes[].id` | string | yes | min length 1, max length 64 |   |
+| `changes[].startsAt` | string |   | pattern `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$` |   |
+| `changes[].endsAt` | string |   | pattern `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$` |   |
+| `changes[].zone` | string |   | min length 1, max length 64 |   |
+| `changes[].breakMinutes` | integer |   | ≥ 0, ≤ 600 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `approved` | array of object | yes |   |   |
+| `approved[].id` | string | yes |   |   |
+| `approved[].account` | string | yes |   |   |
+| `approved[].state` | `"open"`, `"waiting"`, `"approved"`, `"rejected"` | yes |   |   |
+| `approved[].how` | `"clocked"`, `"entered"`, `"by_approver"` | yes |   |   |
+| `approved[].startsAt` | string | yes |   | ISO 8601, UTC: show it in `zone` |
+| `approved[].endsAt` | string or null | yes |   | Null while it is open |
+| `approved[].breakMinutes` | number | yes |   |   |
+| `approved[].minutes` | number or null | yes |   | Whole minutes worked less the break |
+| `approved[].zone` | string | yes |   |   |
+| `approved[].localDate` | string | yes |   |   |
+| `approved[].against` | object or null | yes |   | A shift, a job, or null for other work |
+| `approved[].against.object` | string | yes |   |   |
+| `approved[].against.id` | string | yes |   |   |
+| `approved[].against.title` | string | yes |   |   |
+| `approved[].against.shift` | boolean | yes |   |   |
+| `approved[].finishMissing` | boolean | yes |   | Left open too long: enter the time it finished |
+| `approved[].note` | string or null | yes |   |   |
+| `approved[].rejectedWhy` | string or null | yes |   |   |
+| `approved[].approval` | object or null | yes |   | host: it matched its shift within the tolerance |
+| `approved[].approval.by` | `"host"`, `"approver"` | yes |   |   |
+| `approved[].approval.at` | string | yes |   |   |
+| `approved[].recorded` | object or null | yes |   | The times as recorded, when an approver approved it changed |
+| `approved[].recorded.startsAt` | string | yes |   |   |
+| `approved[].recorded.endsAt` | string | yes |   |   |
+| `approved[].recorded.breakMinutes` | number | yes |   |   |
+| `approved[].reopenedWhy` | string or null | yes |   |   |
+
+### rejectTime
+
+Send back a time entry that waits, saying why (seen by the person and whoever approves time). They are told, correct it, and it waits again. Never your own entries. Whoever approves time, a person only.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:manage` |
+| Who may call it | a person only (`humanOnly`) |
+| Kept from the audit log | `why` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 |   |
+| `why` | string | yes | min length 1, max length 200 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `entry` | object | yes |   |   |
+| `entry.id` | string | yes |   |   |
+| `entry.account` | string | yes |   |   |
+| `entry.state` | `"open"`, `"waiting"`, `"approved"`, `"rejected"` | yes |   |   |
+| `entry.how` | `"clocked"`, `"entered"`, `"by_approver"` | yes |   |   |
+| `entry.startsAt` | string | yes |   | ISO 8601, UTC: show it in `zone` |
+| `entry.endsAt` | string or null | yes |   | Null while it is open |
+| `entry.breakMinutes` | number | yes |   |   |
+| `entry.minutes` | number or null | yes |   | Whole minutes worked less the break |
+| `entry.zone` | string | yes |   |   |
+| `entry.localDate` | string | yes |   |   |
+| `entry.against` | object or null | yes |   | A shift, a job, or null for other work |
+| `entry.against.object` | string | yes |   |   |
+| `entry.against.id` | string | yes |   |   |
+| `entry.against.title` | string | yes |   |   |
+| `entry.against.shift` | boolean | yes |   |   |
+| `entry.finishMissing` | boolean | yes |   | Left open too long: enter the time it finished |
+| `entry.note` | string or null | yes |   |   |
+| `entry.rejectedWhy` | string or null | yes |   |   |
+| `entry.approval` | object or null | yes |   | host: it matched its shift within the tolerance |
+| `entry.approval.by` | `"host"`, `"approver"` | yes |   |   |
+| `entry.approval.at` | string | yes |   |   |
+| `entry.recorded` | object or null | yes |   | The times as recorded, when an approver approved it changed |
+| `entry.recorded.startsAt` | string | yes |   |   |
+| `entry.recorded.endsAt` | string | yes |   |   |
+| `entry.recorded.breakMinutes` | number | yes |   |   |
+| `entry.reopenedWhy` | string or null | yes |   |   |
+
+### reopenTime
+
+Reopen an approved time entry, saying why, while its pay period is open: it waits again. Never your own entries. Whoever approves time, a person only.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:manage` |
+| Who may call it | a person only (`humanOnly`) |
+| Kept from the audit log | `why` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 |   |
+| `why` | string | yes | min length 1, max length 200 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `entry` | object | yes |   |   |
+| `entry.id` | string | yes |   |   |
+| `entry.account` | string | yes |   |   |
+| `entry.state` | `"open"`, `"waiting"`, `"approved"`, `"rejected"` | yes |   |   |
+| `entry.how` | `"clocked"`, `"entered"`, `"by_approver"` | yes |   |   |
+| `entry.startsAt` | string | yes |   | ISO 8601, UTC: show it in `zone` |
+| `entry.endsAt` | string or null | yes |   | Null while it is open |
+| `entry.breakMinutes` | number | yes |   |   |
+| `entry.minutes` | number or null | yes |   | Whole minutes worked less the break |
+| `entry.zone` | string | yes |   |   |
+| `entry.localDate` | string | yes |   |   |
+| `entry.against` | object or null | yes |   | A shift, a job, or null for other work |
+| `entry.against.object` | string | yes |   |   |
+| `entry.against.id` | string | yes |   |   |
+| `entry.against.title` | string | yes |   |   |
+| `entry.against.shift` | boolean | yes |   |   |
+| `entry.finishMissing` | boolean | yes |   | Left open too long: enter the time it finished |
+| `entry.note` | string or null | yes |   |   |
+| `entry.rejectedWhy` | string or null | yes |   |   |
+| `entry.approval` | object or null | yes |   | host: it matched its shift within the tolerance |
+| `entry.approval.by` | `"host"`, `"approver"` | yes |   |   |
+| `entry.approval.at` | string | yes |   |   |
+| `entry.recorded` | object or null | yes |   | The times as recorded, when an approver approved it changed |
+| `entry.recorded.startsAt` | string | yes |   |   |
+| `entry.recorded.endsAt` | string | yes |   |   |
+| `entry.recorded.breakMinutes` | number | yes |   |   |
+| `entry.reopenedWhy` | string or null | yes |   |   |
+
+### enterTimeFor
+
+Enter time someone else worked (they forgot, or have no phone), saying why: account, startsAt and endsAt (local date-times), the unpaid break minutes and what it was against (one of their shifts, a job, or null for other work). It waits, never approved on a match; you may approve it (it is not your own time). Whoever approves time, a person only.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:manage` |
+| Who may call it | a person only (`humanOnly`) |
+| Kept from the audit log | `note`, `why` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `account` | string | yes | min length 1, max length 64 |   |
+| `startsAt` | string | yes | pattern `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$` |   |
+| `endsAt` | string | yes | pattern `^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$` |   |
+| `zone` | string |   | min length 1, max length 64 |   |
+| `breakMinutes` | integer |   | ≥ 0, ≤ 600 |   |
+| `against` | object or null |   |   |   |
+| `against.object` | string | yes | min length 1, max length 81 |   |
+| `against.id` | string | yes | min length 1, max length 64 |   |
+| `note` | string |   | max length 500 |   |
+| `why` | string | yes | min length 1, max length 200 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `entry` | object | yes |   |   |
+| `entry.id` | string | yes |   |   |
+| `entry.account` | string | yes |   |   |
+| `entry.state` | `"open"`, `"waiting"`, `"approved"`, `"rejected"` | yes |   |   |
+| `entry.how` | `"clocked"`, `"entered"`, `"by_approver"` | yes |   |   |
+| `entry.startsAt` | string | yes |   | ISO 8601, UTC: show it in `zone` |
+| `entry.endsAt` | string or null | yes |   | Null while it is open |
+| `entry.breakMinutes` | number | yes |   |   |
+| `entry.minutes` | number or null | yes |   | Whole minutes worked less the break |
+| `entry.zone` | string | yes |   |   |
+| `entry.localDate` | string | yes |   |   |
+| `entry.against` | object or null | yes |   | A shift, a job, or null for other work |
+| `entry.against.object` | string | yes |   |   |
+| `entry.against.id` | string | yes |   |   |
+| `entry.against.title` | string | yes |   |   |
+| `entry.against.shift` | boolean | yes |   |   |
+| `entry.finishMissing` | boolean | yes |   | Left open too long: enter the time it finished |
+| `entry.note` | string or null | yes |   |   |
+| `entry.rejectedWhy` | string or null | yes |   |   |
+| `entry.approval` | object or null | yes |   | host: it matched its shift within the tolerance |
+| `entry.approval.by` | `"host"`, `"approver"` | yes |   |   |
+| `entry.approval.at` | string | yes |   |   |
+| `entry.recorded` | object or null | yes |   | The times as recorded, when an approver approved it changed |
+| `entry.recorded.startsAt` | string | yes |   |   |
+| `entry.recorded.endsAt` | string | yes |   |   |
+| `entry.recorded.breakMinutes` | number | yes |   |   |
+| `entry.reopenedWhy` | string or null | yes |   |   |
+
+### leavePending
+
+Leave requests waiting for a decision, soonest first (at most 50), each with the balance after it and the shifts it covers that have not started. Whoever approves leave, a person only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `rostering:manage` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+No fields.
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].account` | string | yes |   |   |
+| `items[].name` | string | yes |   |   |
+| `items[].type` | object | yes |   |   |
+| `items[].type.id` | string | yes |   |   |
+| `items[].type.name` | string | yes |   |   |
+| `items[].type.unit` | `"hours"`, `"days"` | yes |   |   |
+| `items[].startDate` | string | yes |   |   |
+| `items[].endDate` | string | yes |   |   |
+| `items[].startTime` | string or null | yes |   |   |
+| `items[].endTime` | string or null | yes |   |   |
+| `items[].zone` | string | yes |   |   |
+| `items[].startsAt` | string | yes |   |   |
+| `items[].endsAt` | string | yes |   |   |
+| `items[].state` | `"requested"`, `"approved"`, `"declined"`, `"cancelled"` | yes |   |   |
+| `items[].note` | string or null | yes |   |   |
+| `items[].askedBy` | string | yes |   |   |
+| `items[].askedAt` | string | yes |   |   |
+| `items[].decidedBy` | string or null | yes |   |   |
+| `items[].decidedByName` | string or null | yes |   |   |
+| `items[].decidedAt` | string or null | yes |   |   |
+| `items[].why` | string or null | yes |   |   |
+| `items[].days` | array of object | yes |   |   |
+| `items[].days[].date` | string | yes |   |   |
+| `items[].days[].asked` | number | yes |   |   |
+| `items[].days[].approved` | number or null | yes |   |   |
+| `items[].total` | number | yes |   | The days' amounts summed: approved once approved, asked before |
+| `items[].balanceAfter` | number or null | yes |   |   |
+| `items[].shifts` | array of object | yes |   |   |
+| `items[].shifts[].object` | string | yes |   |   |
+| `items[].shifts[].id` | string | yes |   |   |
+| `items[].shifts[].title` | string | yes |   |   |
+| `items[].shifts[].startsAt` | string | yes |   |   |
+| `items[].shiftCount` | number | yes |   |   |
+
+### approveLeave
+
+Approve a leave request, as asked or with amounts changed. In one step: the balance entry (refused below zero for a type that refuses it, warned otherwise), the person away then, and the person taken off each shift it covers that has not started, each offered to everyone who could take it. Answers which shifts were offered and which nobody could be offered. Never your own. Whoever approves leave, a person only.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:manage` |
+| Who may call it | a person only (`humanOnly`) |
+| Kept from the audit log | `amounts` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 |   |
+| `amounts` | array of object |   | at most 366 | Each date's amount in the type's unit; the host's proposal where left out |
+| `amounts[].date` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `amounts[].amount` | integer | yes | ≥ 0, ≤ 9007199254740991 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `request` | object | yes |   |   |
+| `request.id` | string | yes |   |   |
+| `request.account` | string | yes |   |   |
+| `request.name` | string | yes |   |   |
+| `request.type` | object | yes |   |   |
+| `request.type.id` | string | yes |   |   |
+| `request.type.name` | string | yes |   |   |
+| `request.type.unit` | `"hours"`, `"days"` | yes |   |   |
+| `request.startDate` | string | yes |   |   |
+| `request.endDate` | string | yes |   |   |
+| `request.startTime` | string or null | yes |   |   |
+| `request.endTime` | string or null | yes |   |   |
+| `request.zone` | string | yes |   |   |
+| `request.startsAt` | string | yes |   |   |
+| `request.endsAt` | string | yes |   |   |
+| `request.state` | `"requested"`, `"approved"`, `"declined"`, `"cancelled"` | yes |   |   |
+| `request.note` | string or null | yes |   |   |
+| `request.askedBy` | string | yes |   |   |
+| `request.askedAt` | string | yes |   |   |
+| `request.decidedBy` | string or null | yes |   |   |
+| `request.decidedByName` | string or null | yes |   |   |
+| `request.decidedAt` | string or null | yes |   |   |
+| `request.why` | string or null | yes |   |   |
+| `request.days` | array of object | yes |   |   |
+| `request.days[].date` | string | yes |   |   |
+| `request.days[].asked` | number | yes |   |   |
+| `request.days[].approved` | number or null | yes |   |   |
+| `request.total` | number | yes |   | The days' amounts summed: approved once approved, asked before |
+| `warnings` | array of object | yes |   |   |
+| `warnings[].code` | `"below_zero"` | yes |   |   |
+| `warnings[].message` | string | yes |   |   |
+| `offered` | array of object | yes |   | Taken off and offered |
+| `offered[].object` | string | yes |   |   |
+| `offered[].id` | string | yes |   |   |
+| `offered[].title` | string | yes |   |   |
+| `offered[].startsAt` | string | yes |   |   |
+| `offered[].told` | number | yes |   |   |
+| `uncovered` | array of object | yes |   | Taken off with nobody to offer it to: reassign them |
+| `uncovered[].object` | string | yes |   |   |
+| `uncovered[].id` | string | yes |   |   |
+| `uncovered[].title` | string | yes |   |   |
+| `uncovered[].startsAt` | string | yes |   |   |
+
+### declineLeave
+
+Decline a leave request, saying why (seen by them and whoever approves leave). They are told. Never your own. Whoever approves leave, a person only.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:manage` |
+| Who may call it | a person only (`humanOnly`) |
+| Kept from the audit log | `why` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 |   |
+| `why` | string | yes | min length 1, max length 200 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `request` | object | yes |   |   |
+| `request.id` | string | yes |   |   |
+| `request.account` | string | yes |   |   |
+| `request.name` | string | yes |   |   |
+| `request.type` | object | yes |   |   |
+| `request.type.id` | string | yes |   |   |
+| `request.type.name` | string | yes |   |   |
+| `request.type.unit` | `"hours"`, `"days"` | yes |   |   |
+| `request.startDate` | string | yes |   |   |
+| `request.endDate` | string | yes |   |   |
+| `request.startTime` | string or null | yes |   |   |
+| `request.endTime` | string or null | yes |   |   |
+| `request.zone` | string | yes |   |   |
+| `request.startsAt` | string | yes |   |   |
+| `request.endsAt` | string | yes |   |   |
+| `request.state` | `"requested"`, `"approved"`, `"declined"`, `"cancelled"` | yes |   |   |
+| `request.note` | string or null | yes |   |   |
+| `request.askedBy` | string | yes |   |   |
+| `request.askedAt` | string | yes |   |   |
+| `request.decidedBy` | string or null | yes |   |   |
+| `request.decidedByName` | string or null | yes |   |   |
+| `request.decidedAt` | string or null | yes |   |   |
+| `request.why` | string or null | yes |   |   |
+| `request.days` | array of object | yes |   |   |
+| `request.days[].date` | string | yes |   |   |
+| `request.days[].asked` | number | yes |   |   |
+| `request.days[].approved` | number or null | yes |   |   |
+| `request.total` | number | yes |   | The days' amounts summed: approved once approved, asked before |
+
+### requestLeaveFor
+
+Ask for leave for someone else (account), as requestLeave takes it; with approve, record it already approved in the same step (a sick day phoned in), with everything approving does. Never for yourself. Whoever approves leave, a person only.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:manage` |
+| Who may call it | a person only (`humanOnly`) |
+| Kept from the audit log | `note`, `amounts` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `account` | string | yes | min length 1, max length 64 |   |
+| `type` | string | yes | min length 1, max length 64 |   |
+| `startDate` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `endDate` | string |   | pattern `^\d{4}-\d{2}-\d{2}$` | The last whole day; leave out for one day |
+| `startTime` | string |   | pattern `^[0-2]\d:[0-5]\d$` | Part of one day: its local start |
+| `endTime` | string |   | pattern `^[0-2]\d:[0-5]\d$` | Part of one day: its local end |
+| `amounts` | array of object |   | at most 366 | Each date's amount in the type's unit; the host's proposal where left out |
+| `amounts[].date` | string | yes | pattern `^\d{4}-\d{2}-\d{2}$` |   |
+| `amounts[].amount` | integer | yes | ≥ 0, ≤ 9007199254740991 |   |
+| `note` | string |   | max length 500 | Seen by you and whoever approves leave only |
+| `preview` | boolean |   |   | Answer the proposed amounts, balance after and shifts covered; write nothing |
+| `approve` | boolean |   |   |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `request` | object or null | yes |   | Null for a preview |
+| `request.id` | string | yes |   |   |
+| `request.account` | string | yes |   |   |
+| `request.name` | string | yes |   |   |
+| `request.type` | object | yes |   |   |
+| `request.type.id` | string | yes |   |   |
+| `request.type.name` | string | yes |   |   |
+| `request.type.unit` | `"hours"`, `"days"` | yes |   |   |
+| `request.startDate` | string | yes |   |   |
+| `request.endDate` | string | yes |   |   |
+| `request.startTime` | string or null | yes |   |   |
+| `request.endTime` | string or null | yes |   |   |
+| `request.zone` | string | yes |   |   |
+| `request.startsAt` | string | yes |   |   |
+| `request.endsAt` | string | yes |   |   |
+| `request.state` | `"requested"`, `"approved"`, `"declined"`, `"cancelled"` | yes |   |   |
+| `request.note` | string or null | yes |   |   |
+| `request.askedBy` | string | yes |   |   |
+| `request.askedAt` | string | yes |   |   |
+| `request.decidedBy` | string or null | yes |   |   |
+| `request.decidedByName` | string or null | yes |   |   |
+| `request.decidedAt` | string or null | yes |   |   |
+| `request.why` | string or null | yes |   |   |
+| `request.days` | array of object | yes |   |   |
+| `request.days[].date` | string | yes |   |   |
+| `request.days[].asked` | number | yes |   |   |
+| `request.days[].approved` | number or null | yes |   |   |
+| `request.total` | number | yes |   | The days' amounts summed: approved once approved, asked before |
+| `proposed` | array of object | yes |   |   |
+| `proposed[].date` | string | yes |   |   |
+| `proposed[].amount` | number | yes |   |   |
+| `balance` | number or null | yes |   | Now, in the type's unit; null for a type with none |
+| `balanceAfter` | number or null | yes |   |   |
+| `shifts` | array of object | yes |   | Their shifts it covers that have not started |
+| `shifts[].object` | string | yes |   |   |
+| `shifts[].id` | string | yes |   |   |
+| `shifts[].title` | string | yes |   |   |
+| `shifts[].startsAt` | string | yes |   |   |
+| `shiftCount` | number | yes |   |   |
+| `warnings` | array of object | yes |   |   |
+| `warnings[].code` | `"below_zero"` | yes |   |   |
+| `warnings[].message` | string | yes |   |   |
+| `offered` | array of object | yes |   | Taken off and offered |
+| `offered[].object` | string | yes |   |   |
+| `offered[].id` | string | yes |   |   |
+| `offered[].title` | string | yes |   |   |
+| `offered[].startsAt` | string | yes |   |   |
+| `offered[].told` | number | yes |   |   |
+| `uncovered` | array of object | yes |   | Taken off with nobody to offer it to: reassign them |
+| `uncovered[].object` | string | yes |   |   |
+| `uncovered[].id` | string | yes |   |   |
+| `uncovered[].title` | string | yes |   |   |
+| `uncovered[].startsAt` | string | yes |   |   |
+
+### cancelApprovedLeave
+
+Cancel someone's approved leave, saying why, while its pay period is open: the balance is given back and they are no longer away; shifts it took them off are not given back (reassign them). They and whoever rosters are told. Never your own. Whoever approves leave, a person only.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:manage` |
+| Who may call it | a person only (`humanOnly`) |
+| Kept from the audit log | `why` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 |   |
+| `why` | string | yes | min length 1, max length 200 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `request` | object | yes |   |   |
+| `request.id` | string | yes |   |   |
+| `request.account` | string | yes |   |   |
+| `request.name` | string | yes |   |   |
+| `request.type` | object | yes |   |   |
+| `request.type.id` | string | yes |   |   |
+| `request.type.name` | string | yes |   |   |
+| `request.type.unit` | `"hours"`, `"days"` | yes |   |   |
+| `request.startDate` | string | yes |   |   |
+| `request.endDate` | string | yes |   |   |
+| `request.startTime` | string or null | yes |   |   |
+| `request.endTime` | string or null | yes |   |   |
+| `request.zone` | string | yes |   |   |
+| `request.startsAt` | string | yes |   |   |
+| `request.endsAt` | string | yes |   |   |
+| `request.state` | `"requested"`, `"approved"`, `"declined"`, `"cancelled"` | yes |   |   |
+| `request.note` | string or null | yes |   |   |
+| `request.askedBy` | string | yes |   |   |
+| `request.askedAt` | string | yes |   |   |
+| `request.decidedBy` | string or null | yes |   |   |
+| `request.decidedByName` | string or null | yes |   |   |
+| `request.decidedAt` | string or null | yes |   |   |
+| `request.why` | string or null | yes |   |   |
+| `request.days` | array of object | yes |   |   |
+| `request.days[].date` | string | yes |   |   |
+| `request.days[].asked` | number | yes |   |   |
+| `request.days[].approved` | number or null | yes |   |   |
+| `request.total` | number | yes |   | The days' amounts summed: approved once approved, asked before |
+
+### saveLeaveType
+
+Add a kind of leave (leave out id) or change one: its name, unit (hours or days), whether it keeps a balance, what a balance below zero does (warn or refuse), whether it is paid, whether it is still offered and its place in the list. A type is made inactive, never removed. Which types a business must offer is for it to confirm with its accountant or lawyer. Whoever handles pay; an assistant may draft one, and a person applies it.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:pay` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string |   | min length 1, max length 64 |   |
+| `name` | string | yes | min length 1, max length 80 |   |
+| `unit` | `"hours"`, `"days"` | yes |   |   |
+| `keepsBalance` | boolean | yes |   |   |
+| `belowZero` | `"warn"`, `"refuse"` |   |   |   |
+| `paid` | boolean | yes |   |   |
+| `active` | boolean |   |   |   |
+| `position` | integer |   | ≥ 0, ≤ 1000 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `type` | object | yes |   |   |
+| `type.id` | string | yes |   |   |
+| `type.name` | string | yes |   |   |
+| `type.unit` | `"hours"`, `"days"` | yes |   |   |
+| `type.keepsBalance` | boolean | yes |   |   |
+| `type.belowZero` | `"warn"`, `"refuse"` | yes |   | What a balance below zero does |
+| `type.paid` | boolean | yes |   | A label for payroll's export only |
+| `type.active` | boolean | yes |   |   |
+| `type.position` | number | yes |   |   |
+| `created` | boolean | yes |   |   |
+
+### leaveBalances
+
+Leave balances: everyone's per type that keeps one, or one person's (account) for every type, with type too that type's history. The ledger's sum, in the type's unit; nothing accrues. Whoever handles pay, a person only.
+
+|  |  |
+| --- | --- |
+| Risk | `read` |
+| Audiences | `staff` |
+| Permission | `rostering:pay` |
+| Who may call it | a person only (`humanOnly`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `account` | string |   | min length 1, max length 64 |   |
+| `type` | string |   | min length 1, max length 64 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `items` | array of object | yes |   |   |
+| `items[].account` | string | yes |   |   |
+| `items[].name` | string | yes |   |   |
+| `items[].type` | object | yes |   |   |
+| `items[].type.id` | string | yes |   |   |
+| `items[].type.name` | string | yes |   |   |
+| `items[].type.unit` | `"hours"`, `"days"` | yes |   |   |
+| `items[].balance` | number | yes |   |   |
+| `history` | array of object or null | yes |   | With account and type: the ledger's entries, newest first |
+| `history.id` | string | yes |   |   |
+| `history.amount` | number | yes |   |   |
+| `history.why` | `"set"`, `"adjust"`, `"approved"`, `"cancelled"` | yes |   |   |
+| `history.request` | string or null | yes |   |   |
+| `history.note` | string or null | yes |   |   |
+| `history.by` | string | yes |   |   |
+| `history.byName` | string | yes |   |   |
+| `history.at` | string | yes |   |   |
+
+### setBalance
+
+Set someone's balance of a leave type to an amount (an opening balance), in the type's unit, with a note: an entry of the ledger. Nothing accrues. They are told, never the amount. Whoever handles pay, a person only.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:pay` |
+| Who may call it | a person only (`humanOnly`) |
+| Kept from the audit log | `amount`, `note` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `account` | string | yes | min length 1, max length 64 |   |
+| `type` | string | yes | min length 1, max length 64 |   |
+| `note` | string | yes | min length 1, max length 500 |   |
+| `amount` | integer | yes | ≥ -1000000, ≤ 1000000 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `account` | string | yes |   |   |
+| `type` | string | yes |   |   |
+| `entry` | string | yes |   |   |
+
+### adjustBalance
+
+Add to or take from someone's balance of a leave type (a signed amount in the type's unit, such as what the business worked out for a fortnight), with a note: an entry of the ledger. Nothing accrues. They are told, never the amount. Whoever handles pay, a person only.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `rostering:pay` |
+| Who may call it | a person only (`humanOnly`) |
+| Kept from the audit log | `amount`, `note` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `account` | string | yes | min length 1, max length 64 |   |
+| `type` | string | yes | min length 1, max length 64 |   |
+| `note` | string | yes | min length 1, max length 500 |   |
+| `amount` | integer | yes | ≥ -1000000, ≤ 1000000 |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `account` | string | yes |   |   |
+| `type` | string | yes |   |   |
+| `entry` | string | yes |   |   |
+
 ## Automations
 
 None.
@@ -1613,6 +2992,31 @@ The operations its code may call through `ctx.ops`, as its manifest asks for the
 - [`staffing.feed.status`](/reference/operations/staffing/#staffingfeedstatus)
 - [`staffing.feed.rotate`](/reference/operations/staffing/#staffingfeedrotate)
 - [`staffing.feed.revoke`](/reference/operations/staffing/#staffingfeedrevoke)
+- [`staffing.time.clockIn`](/reference/operations/staffing/#staffingtimeclockin)
+- [`staffing.time.clockOut`](/reference/operations/staffing/#staffingtimeclockout)
+- [`staffing.time.enter`](/reference/operations/staffing/#staffingtimeenter)
+- [`staffing.time.edit`](/reference/operations/staffing/#staffingtimeedit)
+- [`staffing.time.withdraw`](/reference/operations/staffing/#staffingtimewithdraw)
+- [`staffing.time.mine`](/reference/operations/staffing/#staffingtimemine)
+- [`staffing.time.waiting`](/reference/operations/staffing/#staffingtimewaiting)
+- [`staffing.time.differences`](/reference/operations/staffing/#staffingtimedifferences)
+- [`staffing.time.approve`](/reference/operations/staffing/#staffingtimeapprove)
+- [`staffing.time.reject`](/reference/operations/staffing/#staffingtimereject)
+- [`staffing.time.reopen`](/reference/operations/staffing/#staffingtimereopen)
+- [`staffing.time.enterFor`](/reference/operations/staffing/#staffingtimeenterfor)
+- [`staffing.leave.types`](/reference/operations/staffing/#staffingleavetypes)
+- [`staffing.leave.saveType`](/reference/operations/staffing/#staffingleavesavetype)
+- [`staffing.leave.request`](/reference/operations/staffing/#staffingleaverequest)
+- [`staffing.leave.requestFor`](/reference/operations/staffing/#staffingleaverequestfor)
+- [`staffing.leave.cancel`](/reference/operations/staffing/#staffingleavecancel)
+- [`staffing.leave.mine`](/reference/operations/staffing/#staffingleavemine)
+- [`staffing.leave.pending`](/reference/operations/staffing/#staffingleavepending)
+- [`staffing.leave.approve`](/reference/operations/staffing/#staffingleaveapprove)
+- [`staffing.leave.decline`](/reference/operations/staffing/#staffingleavedecline)
+- [`staffing.leave.cancelApproved`](/reference/operations/staffing/#staffingleavecancelapproved)
+- [`staffing.leave.balances`](/reference/operations/staffing/#staffingleavebalances)
+- [`staffing.leave.setBalance`](/reference/operations/staffing/#staffingleavesetbalance)
+- [`staffing.leave.adjust`](/reference/operations/staffing/#staffingleaveadjust)
 - [`checklist.forRecord`](/reference/operations/checklist/#checklistforrecord)
 - [`checklist.tick`](/reference/operations/checklist/#checklisttick)
 - [`checklist.complete`](/reference/operations/checklist/#checklistcomplete)

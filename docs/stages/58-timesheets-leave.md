@@ -86,7 +86,16 @@ builds is in [Step 7: the Jobs seam](#step-7-the-jobs-seam-amended-2026-12-04); 
   triggers over leave and leave lines in pay (step 3, migration 1272), Rostering's tools and
   notification words (step 5), the screens (step 6), the `forget` additions (with `staffing.forget`).
 
-- **Step 5** — not built — needs: step 1, step 2, step 4 — Rostering's tools, settings, labels, notification words
+- **Step 5** — in progress — branch `factory/s58-5` — Rostering's tools, settings, labels, notification words
+  (no migration; ADRs 0851 and 0626 amended): Rostering's 26 tools over the host's time and leave
+  operations (the team's 11, the rosterers' 11, pay's 4), every one `humanOnly` but `leaveTypes`
+  and `saveLeaveType` (`personApproves`), notes, whys, amounts and changed times redacted; the
+  settings `recordsTime`, `matchMinutes`, `enterDays`, `finishMissingHours` declared in
+  `staffing.settings`; the grantable labels and the team and coach roles' words; the 07:00 daily
+  summary of time waiting to each approver on the minute cron (`staffing/due.ts`). The notices'
+  words stay the host's. Tests: `packs/rostering/test/time-leave.test.ts`,
+  `packages/core/test/staffing-time-summary.test.ts`, `apps/runner/test/rostering-time-tools.test.ts`.
+  Left: `recordedFrom` (step 3), the screens (step 6).
 
 - **Step 6** — not built — needs: step 5 — Screens: My time; leave in My time off and Time off; Time to approve, Differences, Leave types and balances, Pay's additions; stage 47 declarations
 

@@ -230,7 +230,7 @@ Tool-only (a shipped pack's tool): the dry run of putting someone on a shift. Fo
 
 ## staffing.due
 
-Platform use only (the minute cron, as the host): open offers past their cut-off lapse and their offerers and the rosterers are told; once a day the rosterers hear of every shift with nobody on it in the uncovered window; a time entry left open past its finish is marked finish missing and its person told. Returns what it did.
+Platform use only (the minute cron, as the host): open offers past their cut-off lapse and their offerers and the rosterers are told; once a day the rosterers hear of every shift with nobody on it in the uncovered window; a time entry left open past its finish is marked finish missing and its person told; once a day each approver hears how many time entries wait. Returns what it did.
 
 |  |  |
 | --- | --- |
@@ -252,6 +252,7 @@ No fields.
 | `cancelled` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `uncovered` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `finishMissing` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `waiting` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 
 ## staffing.feed.revoke
 

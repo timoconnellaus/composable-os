@@ -9,12 +9,16 @@
 // - **Finish missing** (stage 58, ADR 0850): an entry left open past its shift's end and the
 //   setting's hours (or long after its start with no shift) is marked so and its person told to
 //   enter their finish. No finish is invented.
+// - **The daily summary of time waiting** (stage 58 step 5, ADR 0851): once a local day, from
+//   07:00, each approver hears how many time entries wait for them and whose, in one notice, not
+//   one per entry. No time, note or reason is in it.
 import type { CoreDatabase } from "@composable-os/db";
 import { type Kysely, sql } from "kysely";
 import { objectTableOf } from "../extensions/schema.ts";
 import { listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
 import type { HandlerContext } from "../operation.ts";
+import { jsonList } from "../records/common.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { localParts } from "../time/local.ts";
 import { shiftTitle, shiftZone } from "./changes.ts";
@@ -28,7 +32,7 @@ import {
   staffName,
   timeSettings,
 } from "./rosterers.ts";
-import { finishMissing, missingFinishes } from "./time.ts";
+import { addDays, finishMissing, missingFinishes, RANGE_MAX_DAYS } from "./time.ts";
 
 /** The most open offers one tick looks at. */
 const OFFERS_PER_TICK = 50;
@@ -188,6 +192,93 @@ async function dailyUncovered(ctx: HandlerContext, uncoveredDays: number): Promi
   return shifts.length;
 }
 
+/** The run's name in core_staff_run for the daily summary of time waiting. */
+const WAITING_RUN = "time_waiting";
+/** The most people one summary names; the rest are counted. */
+const WAITING_NAMED = 10;
+
+/**
+ * The first local date the daily summary counts: the waiting entries Time to approve shows by
+ * default (the last RANGE_MAX_DAYS days), read through the index on their local date.
+ */
+const waitingFrom = (today: string) => addDays(today, -(RANGE_MAX_DAYS - 1));
+
+/** Waiting entries per person dated from `from`. */
+async function waitingByAccount(
+  db: Kysely<CoreDatabase>,
+  from: string,
+): Promise<{ account: string; n: number }[]> {
+  const rows = await db
+    .selectFrom("core_time_entry")
+    .select(["account_id as account", (eb) => eb.fn.countAll<number>().as("n")])
+    .where("local_date", ">=", from)
+    .where("state", "=", "waiting")
+    .groupBy("account_id")
+    .execute();
+  return rows.map((r) => ({ account: r.account, n: Number(r.n) }));
+}
+
+/**
+ * Once a local day, from DAILY_NOTICE_HOUR: each approver (whoever rosters, decision 12) is told
+ * how many entries wait and whose, other than their own (an admin who is the only approver is told
+ * their own too: they may approve it). One notice each, never one per entry; no time, note or
+ * reason. Nothing when nothing waits.
+ */
+async function dailyWaiting(ctx: HandlerContext): Promise<number> {
+  const { timezone } = await loadGeneralSettings(ctx.db);
+  const local = localParts(Date.parse(ctx.now), timezone);
+  if (local.hour < DAILY_NOTICE_HOUR) return 0;
+  const ran = await ctx.db
+    .selectFrom("core_staff_run")
+    .select("last_date")
+    .where("name", "=", WAITING_RUN)
+    .executeTakeFirst();
+  if (ran && ran.last_date >= local.date) return 0;
+  ctx.write(
+    ctx.db
+      .insertInto("core_staff_run")
+      .values({ name: WAITING_RUN, last_date: local.date })
+      .onConflict((oc) => oc.column("name").doUpdateSet({ last_date: local.date })),
+  );
+  const waiting = await waitingByAccount(ctx.db, waitingFrom(local.date));
+  if (!waiting.length) return 0;
+  const approvers = await rosterers(ctx.db);
+  if (!approvers.length) return 0;
+  const roles = await ctx.db
+    .selectFrom("core_user")
+    .select(["id", "role"])
+    .where("id", "in", jsonList(approvers))
+    .execute();
+  const admin = new Set(roles.filter((r) => r.role === "admin").map((r) => r.id));
+  const names = new Map<string, string>();
+  for (const w of waiting) names.set(w.account, await staffName(ctx.db, w.account));
+  // Most first, then by name: the same order every morning.
+  waiting.sort(
+    (a, b) => b.n - a.n || (names.get(a.account) ?? "").localeCompare(names.get(b.account) ?? ""),
+  );
+  for (const approver of approvers) {
+    const alone = approvers.length === 1 && admin.has(approver);
+    const theirs = waiting.filter((w) => alone || w.account !== approver);
+    const total = theirs.reduce((n, w) => n + w.n, 0);
+    if (!total) continue;
+    const named = theirs
+      .slice(0, WAITING_NAMED)
+      .map((w) => `${names.get(w.account) ?? "Someone"} (${w.n})`);
+    const more = theirs.length - named.length;
+    const parts = more ? [...named, `${more} more ${more === 1 ? "person" : "people"}`] : named;
+    const from =
+      parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`;
+    await queueNotice(ctx, {
+      to: [approver],
+      title: `${total} time ${total === 1 ? "entry waits" : "entries wait"} for approval`,
+      body: `From ${from}. ${total === 1 ? "Approve it, or send it back" : "Approve them, or send them back"}, in Time to approve.`,
+      humanOnly: true,
+      dedupeKey: `staffing.timeWaiting.${local.date}`,
+    });
+  }
+  return waiting.reduce((n, w) => n + w.n, 0);
+}
+
 /** Whether an open time entry's finish is missing now: only when one has been open an hour. */
 async function finishMissingDue(db: Kysely<CoreDatabase>, nowIso: string): Promise<boolean> {
   const now = Math.floor(Date.parse(nowIso) / 1000);
@@ -205,12 +296,38 @@ async function finishMissingDue(db: Kysely<CoreDatabase>, nowIso: string): Promi
 }
 
 /**
+ * Whether the daily summary of time waiting is due: from DAILY_NOTICE_HOUR, not yet run today,
+ * and either the business records time or an entry waits (one indexed probe). A business that
+ * does not record time writes nothing.
+ */
+async function waitingSummaryDue(db: Kysely<CoreDatabase>, nowIso: string): Promise<boolean> {
+  const { timezone } = await loadGeneralSettings(db);
+  const local = localParts(Date.parse(nowIso), timezone);
+  if (local.hour < DAILY_NOTICE_HOUR) return false;
+  const ran = await db
+    .selectFrom("core_staff_run")
+    .select("last_date")
+    .where("name", "=", WAITING_RUN)
+    .executeTakeFirst();
+  if (ran && ran.last_date >= local.date) return false;
+  const waits = await db
+    .selectFrom("core_time_entry")
+    .select("id")
+    .where("local_date", ">=", waitingFrom(local.date))
+    .where("state", "=", "waiting")
+    .limit(1)
+    .executeTakeFirst();
+  return waits !== undefined || (await timeSettings(db)).recordsTime;
+}
+
+/**
  * Whether the minute cron has roster work now (read outside any operation, so a quiet minute
  * writes nothing, not even an audit row): an open offer past its cut-off or whose shift is gone,
  * the daily notice due, or an open time entry whose finish is missing.
  */
 export async function staffingWorkDue(db: Kysely<CoreDatabase>, nowIso: string): Promise<boolean> {
   if (await finishMissingDue(db, nowIso)) return true;
+  if (await waitingSummaryDue(db, nowIso)) return true;
   if (!listObjects().some((o) => o.staffed)) return false;
   const due = await db
     .selectFrom("core_staff_offer")
@@ -232,12 +349,17 @@ export async function staffingWorkDue(db: Kysely<CoreDatabase>, nowIso: string):
 }
 
 /** The minute cron's roster work, in the caller's batch. */
-export async function staffingDue(
-  ctx: HandlerContext,
-): Promise<{ lapsed: number; cancelled: number; uncovered: number; finishMissing: number }> {
+export async function staffingDue(ctx: HandlerContext): Promise<{
+  lapsed: number;
+  cancelled: number;
+  uncovered: number;
+  finishMissing: number;
+  waiting: number;
+}> {
   const numbers = await rosterNumbers(ctx.db);
   const { lapsed, cancelled } = await lapseOffers(ctx, numbers.cutoffMinutes);
   const uncovered = await dailyUncovered(ctx, numbers.uncoveredDays);
   const missing = await finishMissing(ctx, (await timeSettings(ctx.db)).finishMissingHours);
-  return { lapsed, cancelled, uncovered, finishMissing: missing };
+  const waiting = await dailyWaiting(ctx);
+  return { lapsed, cancelled, uncovered, finishMissing: missing, waiting };
 }
