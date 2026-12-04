@@ -2674,13 +2674,19 @@ behalf**, with why: shown as "ticked by X for Y", never as the person's own. Mar
 never changes; one not done by then is **missed**, and the rosterers are told. A **correction** is a
 note someone who rosters adds beside a closed run. Read only by the run's person and people who
 roster, never by other staff or an AI; templates are read by everyone.
+A record's checklist may name **who oversees** it (ADR 0861): a restricted permission of its pack
+(Equipment's managers). Its holders and the admins then take every place people who roster have
+above, for that record's runs; where none is named, it is those who roster. A declaration may also
+hold a record until its run is done (an **inspection**, a maintenance that carries a checklist,
+cannot be marked done with it untouched), and move it to a missed state when its run is missed.
 A checklist may also be **done on its own** (ADR 0651): a **schedule** on the template (the days of
 the week it is due in the business's time zone, a time it is due by, and who may do it: everyone on
 staff, a role or pack role, or a grant). Each due day gets one **day's run**, open for that local
 day, ticked by anyone who may do it; whoever ticks the last step **finishes** it; not finished by
 the end of the day, it is missed. Those who **manage checklists** (`checklists:write`) see how each
 day went and may tick for someone. Its screens are the Daily checklists pack's.
-_Avoid_: task list, to-do (a task is something else), inspection, daily task
+_Avoid_: task list, to-do (a task is something else), inspection (a maintenance that carries a
+checklist, not the checklist itself), daily task
 
 **Finance period**, **Close**, **Book entry** and **Day summary** (stage 52, steps 1 and 3 built:
 ADRs 0790, 0791 and 0796)

@@ -920,6 +920,12 @@ export interface ChecklistsDefinition {
   opens: string;
   closes: string;
   live: readonly string[];
+  /** Who oversees its runs (ADR 0861): a restricted permission of the pack; absent, who rosters. */
+  oversees?: string | undefined;
+  /** States a record enters only once its run is done (ADR 0861). */
+  requiredFor?: readonly string[] | undefined;
+  /** The state the host moves a live record to when its run is closed missed (ADR 0861). */
+  onMissed?: string | undefined;
 }
 
 /**

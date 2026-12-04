@@ -7,8 +7,10 @@
 //   names another checklist, only before its window opens (once open, a run keeps the checklist it
 //   opened with); and closes an open run past its close and grace: missed when its record is live,
 //   or when it left its live states after the run opened by someone who does not roster; cancelled
-//   when it left them before the run opened or by someone who rosters (or the host), with who.
-//   The rosterers are told of every miss;
+//   when it left them before the run opened or by someone who oversees it (or the host), with
+//   who. Whoever oversees each record's checklist is told of every miss, once (ADR 0861: the
+//   declaration's `oversees` holders, else those who roster), and a live record whose declaration
+//   names `onMissed` is moved to that state by the host in the same batch;
 // - **making** (`make`): runs for live records whose checklist is active and whose holder (the
 //   duty) is not in the Trash, opening within a day (or already open and not past their grace),
 //   copying the template's steps as they are then.
@@ -17,12 +19,14 @@
 // that keep a closed run unchanged are never what refuses it.
 import type { CoreDatabase } from "@composable-os/db";
 import { CompiledQuery, type Kysely, sql } from "kysely";
+import { getObject } from "../fields/index.ts";
 import { newId } from "../ids.ts";
 import type { HandlerContext } from "../operation.ts";
+import { updateRecord } from "../operations/record.ts";
 import { jsonList } from "../records/common.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { whenOf } from "../staffing/offers.ts";
-import { queueNotice, rosterers, shiftLink } from "../staffing/rosterers.ts";
+import { queueNotice, shiftLink } from "../staffing/rosterers.ts";
 import {
   checklistManagers,
   DAY_OBJECT,
@@ -49,6 +53,7 @@ import {
   templateCopies,
   usable,
 } from "./index.ts";
+import { overseers } from "./overseers.ts";
 
 /** A run's row. */
 export type RunRow = {
@@ -557,6 +562,8 @@ export async function checklistDue(
       const closers = Object.fromEntries(missed.map((m) => [m.run.id, null]));
       ctx.write(...closeStatements(Object.keys(people), "missed", people, closers, ctx.now));
       missedRuns.push(...missed);
+      // A record still live whose declaration names where a missed run leaves it (ADR 0861).
+      for (const m of missed) if (m.facts.live) await moveMissed(ctx, d, m.facts.id);
     }
     if (cancelled.length) {
       const people = Object.fromEntries(cancelled.map((c) => [c.run.id, c.run.account_id]));
@@ -597,6 +604,50 @@ export async function checklistDue(
     cancelled: cancelledRuns,
     moved,
   };
+}
+
+/**
+ * Moves a live record whose run was just closed missed to its declaration's `onMissed` state, as
+ * the host, in the cron's batch (ADR 0861). Only when the move is one the object declares from
+ * where the record is; a record the move cannot be made on stays where it is (its run is missed
+ * all the same, and nothing of the move is written), so the close never fails for ever on it.
+ */
+async function moveMissed(ctx: HandlerContext, d: Declared, id: string): Promise<void> {
+  const to = d.object.checklists?.onMissed;
+  const states = d.object.states;
+  if (!to || !states) return;
+  const row = await sql<{
+    state: string | null;
+  }>`SELECT ${sql.ref(d.state)} AS state FROM ${sql.table(d.table)} WHERE id = ${id} AND deleted_at IS NULL`.execute(
+    ctx.db,
+  );
+  const from = row.rows[0]?.state ?? null;
+  if (!from || from === to || !d.live.includes(from)) return;
+  const move = states.moves.find(
+    (m) => m.to === to && (Array.isArray(m.from) ? m.from.includes(from) : m.from === from),
+  );
+  const object = getObject(d.object.name);
+  if (!move || !object) return;
+  // What the host writes is kept apart until the move is planned whole: a refusal leaves nothing.
+  const queued: Parameters<HandlerContext["write"]> = [];
+  const sub = Object.create(ctx, {
+    write: {
+      value: (...statements: Parameters<HandlerContext["write"]>) => {
+        queued.push(...statements);
+      },
+    },
+  }) as HandlerContext;
+  try {
+    await updateRecord(sub, object, id, { [states.field]: to }, { by: "host", from });
+  } catch (error) {
+    console.warn(
+      `checklist: ${object.name} ${id} not moved to ${to} after its missed run: ${
+        error instanceof Error ? error.message : String(error)
+      }`,
+    );
+    return;
+  }
+  ctx.write(...queued);
 }
 
 /**
@@ -670,11 +721,27 @@ async function tellDaysMissed(ctx: HandlerContext, runs: readonly RunRow[]): Pro
 const NOTICE_LINES = 20;
 
 /**
- * Rosterers hear of the runs missed this minute, in one notice: each record, its person and the
- * required steps nobody ticked (one run: its steps; several: a line each). Never a note.
+ * Whoever oversees each record's checklist hears of the runs missed this minute (ADR 0861), once:
+ * one notice per object to its overseers (the declaration's `oversees` holders and the admins, or
+ * those who roster where it names none), each record, its person and the required steps nobody
+ * ticked (one run: its steps; several: a line each). Never a note.
  */
 async function tellMissed(
   ctx: HandlerContext,
+  missedRuns: readonly { run: RunRow; facts: RecordFacts }[],
+): Promise<void> {
+  const byObject = new Map<string, { run: RunRow; facts: RecordFacts }[]>();
+  for (const m of missedRuns) {
+    byObject.set(m.run.object_type, [...(byObject.get(m.run.object_type) ?? []), m]);
+  }
+  for (const [object, runs] of byObject) {
+    await tellMissedOf(ctx, await overseers(ctx.db, object), runs);
+  }
+}
+
+async function tellMissedOf(
+  ctx: HandlerContext,
+  to: readonly string[],
   missedRuns: readonly { run: RunRow; facts: RecordFacts }[],
 ): Promise<void> {
   const shown = missedRuns.slice(0, NOTICE_LINES);
@@ -694,7 +761,7 @@ async function tellMissed(
     const when = await whenOf(ctx, facts.opens ?? run.opens, facts.zone ?? timezone);
     const account = facts.account ?? run.account_id;
     const who = account ? (names.get(account) ?? "Someone") : "nobody";
-    const ended = facts.live ? "" : " Its shift was cancelled or removed after it opened.";
+    const ended = facts.live ? "" : " It was cancelled or removed after it opened.";
     const steps =
       left.length > 10
         ? `${left
@@ -709,14 +776,14 @@ async function tellMissed(
   if (missedRuns.length > shown.length) lines.push(`and ${missedRuns.length - shown.length} more`);
   const first = missedRuns[0] as { run: RunRow; facts: RecordFacts };
   await queueNotice(ctx, {
-    to: await rosterers(ctx.db),
+    to,
     title:
       missedRuns.length === 1
         ? `A checklist was missed: ${first.run.name}, ${first.facts.title}`
         : `${missedRuns.length} checklists were missed`,
     body: lines.join("\n"),
     ...(missedRuns.length === 1 ? { link: shiftLink(first.facts.object, first.facts.id) } : {}),
-    // How a checklist went is a person's to read: no AI acting for a rosterer lists it.
+    // How a checklist went is a person's to read: no AI acting for an overseer lists it.
     humanOnly: true,
     dedupeKey: `checklist.missed.${first.run.id}`,
   });
