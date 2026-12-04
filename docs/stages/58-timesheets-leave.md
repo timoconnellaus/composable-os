@@ -14,6 +14,19 @@ Status: **spec agreed** (owner interviewed 2026-11-24: decision 1; the owner's e
 decisions of 2026-11-24 stand as decisions 2 to 4; decisions 5 to 13 decided as best practice by
 the coordinator, open to override). Build may start.
 
+_Amended 2026-12-04 (step 7, the Jobs seam; factory item s58-7):_ stage 39 (Jobs, agreed with the
+owner) and [ADR 0756](../adr/0756-the-jobs-pack.md) left three decisions to step 7 that this spec
+did not state. The coordinator decided them, following what the owner agreed in stage 39: `workedOn`
+accepts an object on stages (ADR 0100) as well as one on states, live while its record is in an
+open stage; `partOf` may be a path of up to three relations (crew place, visit, job), by the mine
+reach's rules (ADR 0755); and step 7 takes stage 39's two amendments: the declaring pack's tools
+call the clocking operations for their caller, and where Rostering is not installed, entries
+against a `workedOn` record are approved by holders of its `readers` permission (and, so that
+this works, recording against such a record needs no switch there: `recordsTime` is Rostering's
+setting). What step 7
+builds is in [Step 7: the Jobs seam](#step-7-the-jobs-seam-amended-2026-12-04); ADRs 0850 and
+0851 carry dated notes. No other step changes.
+
 ## Status
 
 - **Step 1** — built — PR #364 — Time entries
@@ -77,7 +90,7 @@ the coordinator, open to override). Build may start.
 
 - **Step 6** — not built — needs: step 5 — Screens: My time; leave in My time off and Time off; Time to approve, Differences, Leave types and balances, Pay's additions; stage 47 declarations
 
-- **Step 7** — not built — needs: step 1 — The Jobs seam: a test pack with `workedOn` and `partOf`; `forRecord`
+- **Step 7** — not built — needs: step 1 — The Jobs seam: `workedOn` on stages, `partOf` as a path, the declaring pack's tools and approvers; a test pack; `forRecord`
 
 - **Step 8** — not built — needs: step 6, the first client — The first client: hours and leave recorded, leave types and balances entered, a fortnight recorded, the export checked
 
@@ -280,7 +293,8 @@ minutes, against a shift, a job or nothing. **Clocked** when made by starting an
 **entered** when typed afterwards. A person's **timesheet** for a pay period is their time entries
 in it (a view, not a record). A **difference** is where an entry and the roster disagree: early,
 late, **not recorded** (a past shift of someone counted by time with no entry) or **unrostered**
-(an entry with no shift). An **approver** is a rosterer. **Leave** is approved time off of a **leave
+(an entry with no shift). An **approver** is a rosterer (where Rostering is not installed, a holder
+of a `workedOn` record's `readers` permission, for entries against its records: step 7). **Leave** is approved time off of a **leave
 type** the business sets; a **leave request** asks for it; a **balance** is what the business says
 a person has of a type. **Unavailable** stays as stage 45 defines it. _Avoid_: shift (the plan),
 entitlement, accrual.
@@ -336,12 +350,14 @@ reassign). An approver may record leave already approved for someone (a sick day
 
   ```ts
   workedOn: {
-    live: ["scheduled", "in_progress"],   // states in which time may be recorded against it
+    live: ["scheduled", "in_progress"],   // states in which time may be recorded against it;
+                                          // on an object on stages: ["open"] (step 7)
     title: "name",                        // shown on the entry, the timesheet and the export
     kind?: "jobType",                     // a relation, shown as the export's kind
     place?: "site.suburb",
     readers: "jobs:manage",               // a permission of the same pack: who reads its time
-    partOf?: "job",                       // on a staffed visit: the record its time also counts to
+    partOf?: "job",                       // on a staffed visit: the record its time also counts to;
+                                          // or a path, "visit.job" (step 7)
   }
   ```
 
@@ -466,6 +482,11 @@ a dated amendment; ADR 0626 gets one for the new settings. In the code:
 
 All are tool-only staff operations (callable only from Rostering's tools, the verified caller from
 `calledBy`), audience **staff** only (ADR 0402). None is opened to customers or the public.
+_Amended 2026-12-04 (step 7):_ the clocking operations (`clockIn`, `clockOut`, `enter`, `edit`,
+`withdraw`, `mine`) may also be called from the tools of a pack that declares `workedOn` (Jobs),
+for their caller, by the same rules; and where Rostering is not installed, `waiting`, `approve`,
+`reject` and `reopen` are a holder's of a `workedOn` object's `readers` permission, for entries
+against that object's records ([Step 7](#step-7-the-jobs-seam-amended-2026-12-04)).
 
 | Operation | Who may | Risk |
 | --- | --- | --- |
@@ -620,7 +641,9 @@ Nothing here is customer-facing: My account (stage 48) gains no section from thi
     is in the audit log, a notice or an error; an assistant and MCP are refused every tool above,
     whatever is granted.
 13. **Jobs seam**: a test pack declaring `workedOn` (and a staffed visit with `partOf`) gets entries
-    against its records and `forRecord` totals, read only with its declared permission.
+    against its records and `forRecord` totals, read only with its declared permission. Amended
+    2026-12-04: as step 7's own criteria say (an object on stages, a path, the pack's own tools,
+    approval without Rostering).
 14. **Cost**: a period's totals and lock with 10,000 lines and a year of entries read the period's
     rows only (a statement-count test beside `staffing-pay-cost.test.ts`).
 15. `pnpm lint typecheck test`, `cos ext check` and `cos ext test` on `packs/rostering`, the block
@@ -639,7 +662,10 @@ Nothing here is customer-facing: My account (stage 48) gains no section from thi
   includes the other's tables.
 - **Stage 39, Jobs** (not specced): declares `workedOn` and refers to this stage's time entry. This
   stage ships first with a test pack; the Jobs spec must use the declaration's shape above (or amend
-  it here) before either builds the seam.
+  it here) before either builds the seam. _Amended 2026-12-04:_ stage 39 is specced and agreed; its
+  job is on stages, its crew place reaches the job through the visit, its tools clock in, and it
+  works without Rostering. Step 7 takes all four
+  ([Step 7](#step-7-the-jobs-seam-amended-2026-12-04)); stage 39's step 5 waits for it.
 
 ## Migrations and numbers
 
@@ -668,11 +694,99 @@ Block **BT**: migrations 1270 to 1289, ADRs 0850 to 0859.
 | 4 | **Leave**: types, requests, days, the ledger, approval writing `core_staff_away` and the shift changes; `staffing.back` and `staffing.away` amended; leaving | `staffing/leave.ts` (new), `operations/staffing-leave.ts` (new), `operations/staffing.ts`, `staffing/offers.ts`, `staffing/leaving.ts`, migration 1271 | Beside 1 and 2. Touches `staffing.ts` and `leaving.ts`: not beside other work on the roster's operations |
 | 5 | **Rostering's tools, settings, labels, notification words** | `packs/rostering/index.ts`, `tools.ts`, tests | Each step adds its own tools; merge in order, as `index.ts` collides |
 | 6 | **Screens**: My time; leave in My time off and Time off (web and native); Time to approve, Differences, Leave types and balances, Pay's additions (web); stage 47 declarations | `packs/rostering/blocks`, `packs/rostering/client`, the pack's `screens` | After 5; beside Jobs' screens. If stage 47 has not merged, mount on `/blocks` |
-| 7 | **The Jobs seam**: a test pack with `workedOn` and `partOf`; `forRecord` | `packages/core/test`, `staffing/time.ts` | After 1; beside everything else |
+| 7 | **The Jobs seam**: `workedOn` on stages, `partOf` as a path, the declaring pack's tools and approvers; a test pack; `forRecord` | `packages/sdk/src/worked-on.ts`, `staffing/time.ts`, `operations/staffing-time.ts`, `operations/staffing-time-approve.ts`, `staffing/rosterers.ts`, `packages/core/test` | After 1 and 2 (built); beside everything else, but after step 5 merges if both touch `staffing-time.ts`'s caller check: merge in order |
 | 8 | **The first client**: how it records hours and leave today checked (decision 13), leave types and opening balances entered, a fortnight recorded, the export checked by the owner and their payroll | the client's repository | After 6 |
 
 No step touches `orders/`, `subscriptions/`, the email gatekeeper, `pack-roles.ts` or
 `core_write_guard` (guarded updates and triggers, as stage 45's).
+
+## Step 7: the Jobs seam (amended 2026-12-04)
+
+Stage 39 (Jobs) declares its job on **stages**, has its crew place reach the job **through the
+visit**, clocks in from **its own tools**, and works **without Rostering**. Step 1's `workedOn`
+allowed none of these. Step 7 makes the seam take them, proves it with a test pack, and builds
+`forRecord`. Nothing here changes how a shift, other work, pay or leave behave where Rostering is
+installed.
+
+**`workedOn` on an object on stages.** `live` names states on an object with `states`, as today. On
+an object with `stages` (ADR 0100) and no `states`, `live` is `["open"]`: time may be recorded
+against a record while its stage's type is `open`, never once it is `won` or `lost` (a job won,
+finished and closed, or lost). The host reads the record's stage and its type when an entry is
+started, entered or corrected against it, as it reads a state today (`not_live`). The contract
+check refuses any other value on a stages object, and an object with neither `states` nor `stages`.
+
+**`partOf` as a path.** `partOf` is a relation, as today, or a path of at most three relations from
+the staffed object to the `workedOn` object it counts to: `"visit.job"` on a crew place. The rules
+are the mine reach's path (ADR 0755): each step a relation (one record) between the pack's own
+objects; the path ends at another object of the pack that declares `workedOn` and has no `partOf`
+of its own; each relation on it `personApproves` (it decides which record's readers read the time,
+so moving a visit to another job is a person's choice). `cos ext check` refuses any other. The host
+follows the path when it reads, never copying it onto the entry: `forRecord` of a job counts every
+entry against a crew place whose path leads to it now, each object on the path read through its
+view, so a visit in the Trash leads nowhere; a visit moved to another job moves its time with it.
+One statement, its bound values the same whatever the number of crew places.
+
+**The declaring pack's tools call the clocking operations.** `staffing.time.clockIn`, `clockOut`,
+`enter`, `edit`, `withdraw` and `mine` may be called from the tools of a shipped pack that declares
+`workedOn` (Jobs' `clockIn` and `clockOut`), for the verified caller, by every rule of step 1: the
+calling tool `humanOnly`, the caller a person, their own entries only, an assistant or MCP refused
+whatever is granted. Such a tool may record against its own pack's `workedOn` records, its own
+pack's shifts and nothing (other work), never another pack's record. The approver's operations
+stay Rostering's tools, and the declaring pack's where Rostering is not installed (below).
+
+**Approval where Rostering is not installed.** With no pack declaring the roster's rules
+(`staffing.rosters`), an entry against a record of an object that declares `workedOn` (a crew place
+with `partOf` included) is approved, approved changed, rejected and reopened by a holder of that
+object's `readers` permission (`jobs:manage`), through the declaring pack's tools; `waiting` gives
+such a holder the entries against the objects whose `readers` they hold, and no one else's. Every
+other rule of step 2 holds: nobody decides their own entry (an admin may when no other person holds
+the permission), all or none, the recorded times kept beside, the person told. Where Rostering is
+installed, its rosterers approve every entry, as decision 12 says, and `readers` only reads. With
+no pack declaring the roster's rules, recording is on for entries against a `workedOn` record (the
+pack is installed to record it), with the default numbers (back 14 days, finish missing after 4
+hours); other work and shifts with no `workedOn` are not recorded, since nobody approves them.
+Where Rostering is installed, its `recordsTime` switches all recording on or off, as today.
+
+**`staffing.time.forRecord { object, id }`** (tool-only, read, audited as a read): for a person
+holding the object's `readers` permission, through that pack's tool: each entry against the record,
+and against each staffed record whose `partOf` leads to it, with its person (name), local date,
+minutes and state, and the total of approved minutes. No note, why or approver. A caller without the
+permission, an assistant or MCP is refused; a record of an object that does not declare `workedOn`
+is `not_worked_on`; one the caller cannot read is not found.
+
+**The test pack** (in `packages/core/test`, shipped-source, as stage 45's test packs): a job on
+stages with `workedOn` (`live: ["open"]`, `readers` its own manage permission), a visit with a
+relation to the job, and a staffed crew place with `partOf: "visit.job"`, its tools calling the
+clocking operations, approval and `forRecord`; once with Rostering installed and once without.
+
+Acceptance criteria for step 7:
+
+1. **Stages**: an entry against a test job in an open stage is made; one against a job in a won or
+   lost stage, started, entered or corrected, is refused (`not_live`); a job moved back to an open
+   stage takes time again. The check refuses `live` other than `["open"]` on a stages object, and
+   `workedOn` on an object with neither states nor stages.
+2. **A path**: `partOf: "visit.job"` passes the check; a path of four relations, a many relation,
+   another extension's object, a path ending at an object without `workedOn` or with its own
+   `partOf`, and a relation on it not `personApproves` are each refused. Time against a crew place
+   counts to its visit's job in `forRecord`; moving the visit to another job moves it; a visit in
+   the Trash counts to nothing. A direct `partOf` relation works as before.
+3. **The pack's own tools**: the test pack's `humanOnly` tools start, finish, enter, correct and
+   withdraw a person's own entries and read their own; its tool called by an assistant or MCP is
+   refused, as is one not `humanOnly`, one recording for someone else, and one recording against
+   another pack's record. Rostering's tools work as before.
+4. **Approval without Rostering**: with no Rostering, a holder of the job's `readers` permission
+   approves, approves changed, rejects and reopens an entry against a job and against a crew place
+   counting to it; never their own (an admin may when nobody else holds it); someone without the
+   permission is refused; `waiting` lists only the entries against those objects. Recording works
+   against the job with no setting, and other work is refused. With Rostering installed, a
+   `readers` holder who does not roster cannot approve, and a rosterer can.
+5. **`forRecord`**: the total is the approved minutes of the entries against the record and its
+   crew places, matching a hand-worked fixture; waiting and rejected entries are listed and not
+   totalled; nothing names a note or an approver; a caller without the permission, an assistant and
+   MCP are refused; a record of another object is `not_worked_on`. A statement-count test shows
+   one read whatever the number of crew places.
+6. Every existing test in `staffing-time*.test.ts` passes unchanged; ADRs 0850 and 0851 carry the
+   dated notes; `pnpm lint typecheck test`.
 
 ## Size
 

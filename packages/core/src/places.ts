@@ -3,7 +3,7 @@
 // (operations/places.ts) reads the rows and the gates; this module only arranges them, so the
 // arrangement is tested without a database.
 //
-// - With a preset, the role's menu (`menus[role key]`) in the preset's order, each place holding
+// - With a preset, the role's menu (`menus[role key]`) in that menu's order, each place holding
 //   the tabs the preset gives it. A tab whose pack is not installed, or whose gate the caller
 //   fails, is dropped; a tab of several parts keeps the parts the caller passes.
 // - Anything offered that the preset does not mention (an uncovered pack's screen or list, an
@@ -296,9 +296,13 @@ export function buildPlaces({ menu: preset, role, packRole, offers }: BuildPlace
     suggest(key, offer);
   }
 
+  // In the role's menu's order: a shipped product's menus follow its places' order (checkProduct),
+  // a bespoke product's may give their own.
+  const byKey = new Map(preset.places.map((p) => [p.key, p]));
   const places: MyPlace[] = [];
-  for (const place of preset.places) {
-    if (!inMenu.has(place.key)) continue;
+  for (const key of [...inMenu]) {
+    const place = byKey.get(key);
+    if (!place) continue;
     const tabs: PlaceTab[] = [];
     for (const tab of place.holds) {
       const parts = tabItems(tab)

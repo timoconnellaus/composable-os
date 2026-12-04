@@ -26,8 +26,8 @@
 // and `checkHistory` refuses a pack that leaves a product without being retired, and a released
 // setup key reused for another kind or a released call changed, and a released part dropped
 // without `retiredFeatures` (stage 91).
-import type { Catalog } from "./catalog.ts";
-import { coreRecordSections } from "./core-pages.ts";
+import type { Catalog, PackFacts } from "./catalog.ts";
+import { CORE_PAGES, CORE_ROLE_KEYS, CORE_SCREEN_KEYS, coreRecordSections } from "./core-pages.ts";
 import { itemRef, type PlaceItem, type Product, tabItems } from "./product.ts";
 import { type SetupKind, setupEntryHash, setupKind } from "./setup.ts";
 import { checkSetup } from "./setup-check.ts";
@@ -557,6 +557,160 @@ export function checkHistory(product: Product, released: Released): ProductIssue
             ? `setup call ${entry.key} changed since it was released: a call never runs again, so give the changed call a new key`
             : `setup entry ${entry.key} changed: set its hash in products/released.json to ${line}`,
       });
+    }
+  }
+  return issues;
+}
+
+/**
+ * What `cos deploy` holds a client repository's bespoke product to (stage 81 step 6, ADR 1002):
+ * its `menu` in `product.ts`, against the packs the release carries (its `packs.json`: their ids,
+ * as a client repository knows them) and the repository's own extensions (`own`: each one's facts,
+ * read from its manifest at the deploy).
+ *
+ * It refuses what it can know there: a menu of the wrong shape (place keys, labels, icons, tabs;
+ * role menus naming places it does not have, or one twice; absorbs and Settings naming other
+ * places; record tabs with no label or one twice), a thing held twice, a pack the release does not
+ * carry, and a menu that names a pack `packs` does not list and no own extension is. A role's menu
+ * may give its own order of places. What an own extension's tabs name must exist in it. What a
+ * carried pack's tabs name is held to the packs by the host, which shows of the menu only what is
+ * installed and the caller may open (`places.mine`).
+ */
+export function checkBespokeProduct(
+  product: Pick<Product, "packs" | "menu">,
+  carried: readonly string[],
+  own: Readonly<Record<string, PackFacts>> = {},
+): ProductIssue[] {
+  const issues: ProductIssue[] = [];
+  const issue = (path: string, message: string) => issues.push({ path, message });
+  const menu = product.menu;
+  const carriedIds = new Set(carried);
+  const ownIds = new Set(Object.keys(own));
+  const named = new Set([...product.packs, ...ownIds]);
+  // Core's pages and screens, and the own extensions' facts: what a menu item can be checked
+  // against here.
+  const catalog: Catalog = {
+    packs: { ...own },
+    corePages: Object.keys(CORE_PAGES),
+    coreScreens: CORE_SCREEN_KEYS,
+    coreRoles: CORE_ROLE_KEYS,
+    recordTabKeys: {},
+    operations: {},
+    demos: {},
+    scenarios: {},
+  };
+  const known = (pack: string | null, at: string, check: () => string | null) => {
+    if (pack === null || pack === "core") {
+      const why = check();
+      if (why) issue(at, why);
+      return;
+    }
+    if (!named.has(pack)) {
+      issue(at, `names pack ${pack}, which product.ts does not list and no own extension is`);
+      return;
+    }
+    if (ownIds.has(pack)) {
+      const why = check();
+      if (why) issue(at, why);
+    }
+  };
+
+  for (const pack of product.packs) {
+    if (!carriedIds.has(pack)) issue(`packs.${pack}`, `no pack "${pack}" is carried`);
+  }
+
+  const placeKeys = new Set<string>();
+  const heldAt = new Map<string, string>();
+  const holdOnce = (key: string, path: string) => {
+    const at = heldAt.get(key);
+    if (at) issue(path, `${key} is held twice: here and at ${at} (U2, one way in)`);
+    else heldAt.set(key, path);
+  };
+  const places = Array.isArray(menu?.places) ? menu.places : [];
+  if (places.length === 0) issue("places", "a product has at least one place");
+  for (const [i, place] of places.entries()) {
+    const at = `places.${place.key || i}`;
+    if (!PLACE_KEY_RE.test(place.key)) issue(at, `"${place.key}" is not a place key (camelCase)`);
+    if (placeKeys.has(place.key)) issue(at, `place "${place.key}" is declared twice`);
+    placeKeys.add(place.key);
+    if (typeof place.label !== "string" || !place.label.trim()) issue(at, "a place has a label");
+    if (!ICON_RE.test(place.icon)) issue(at, `"${place.icon}" is not a lucide icon name`);
+    if (!Array.isArray(place.holds) || place.holds.length === 0) {
+      issue(at, "a place holds at least one tab");
+      continue;
+    }
+    const labels = new Set<string>();
+    for (const [t, tab] of place.holds.entries()) {
+      const tabAt = `${at}.holds[${t}]`;
+      const items = tabItems(tab);
+      if ("parts" in tab && items.length === 0) issue(tabAt, "a tab of parts has at least one");
+      if (tab.label !== undefined) {
+        if (labels.has(tab.label)) issue(tabAt, `two tabs of ${place.key} are "${tab.label}"`);
+        labels.add(tab.label);
+      }
+      for (const item of items) {
+        known(packOf(item), tabAt, () => missing(item, catalog));
+        holdOnce(
+          "list" in item ? `list ${item.list}${item.view ? `@${item.view}` : ""}` : itemRef(item),
+          tabAt,
+        );
+      }
+    }
+  }
+
+  const menus = menu?.menus ?? {};
+  if (!menus.admin) issue("menus", "a product gives the admin role a menu");
+  // A bespoke menu is in its own order: each role's menu lists its places in the order it shows
+  // them (`places.mine` follows it), so it is not held to the places' order as a shipped one is.
+  for (const [role, keys] of Object.entries(menus)) {
+    const at = `menus.${role}`;
+    if (!/^[a-z][a-zA-Z0-9]*$/.test(role)) issue(at, `"${role}" is not a role key`);
+    if (keys.length === 0) issue(at, "a menu has at least one place");
+    const seen = new Set<string>();
+    for (const key of keys) {
+      if (!placeKeys.has(key)) {
+        issue(at, `the menu names place "${key}", which the product does not have`);
+        continue;
+      }
+      if (seen.has(key)) issue(at, `the menu names place "${key}" twice`);
+      seen.add(key);
+    }
+  }
+
+  for (const [suggested, key] of Object.entries(menu?.absorbs ?? {})) {
+    const at = `absorbs.${suggested}`;
+    if (!PLACE_KEY_RE.test(suggested)) issue(at, `"${suggested}" is not a place key`);
+    if (!placeKeys.has(key)) issue(at, `maps onto place "${key}", which the product does not have`);
+  }
+
+  for (const [key, held] of Object.entries(menu?.settings ?? {})) {
+    const at = `settings.${key}`;
+    if (!placeKeys.has(key)) issue(at, `place "${key}" is not one of the product's places`);
+    for (const pack of held.packs ?? []) {
+      known(pack, at, () => (own[pack]?.hasSettings ? null : `pack ${pack} has no settings`));
+    }
+    for (const list of held.lists ?? []) {
+      known(list.split(".")[0] ?? null, at, () => missing({ list }, catalog));
+      holdOnce(`list ${list}`, at);
+    }
+  }
+
+  for (const ref of menu?.leaves ?? []) {
+    known(ref.split(/[./]/)[0] ?? null, "leaves", () => missingLeft(ref, catalog));
+  }
+
+  for (const [object, tabs] of Object.entries(menu?.recordTabs ?? {})) {
+    const at = `recordTabs.${object}`;
+    if (tabs.length === 0) issue(at, "a record page has at least one tab");
+    const keys = new Set<string>();
+    const labels = new Set<string>();
+    for (const tab of tabs) {
+      if (keys.has(tab.key)) issue(at, `tab key "${tab.key}" is ordered twice`);
+      keys.add(tab.key);
+      if (typeof tab.label !== "string" || !tab.label.trim())
+        issue(at, `tab "${tab.key}" has a label`);
+      if (labels.has(tab.label)) issue(at, `two tabs are "${tab.label}" (U26)`);
+      labels.add(tab.label);
     }
   }
   return issues;
