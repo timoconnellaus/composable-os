@@ -5,6 +5,8 @@
 // only to someone who could approve the action themselves:
 // - a restricted pack tool's call: someone who holds the tool (their role or a grant of it);
 // - a write of who works a shift, where a pack declares who rosters: someone who rosters;
+// - a change of which checklist a record carries, where its declaration names who oversees it:
+//   someone who oversees it (ADR 0861);
 // - anything else: someone who may approve at all (`records:write`, a person).
 // Anyone else (a viewer, a member reading another's rosterer request, an AI actor reading its own
 // queue) sees `[redacted]` in their place, in the input, the preview and the simulated output.
@@ -15,7 +17,7 @@ import type { AnyOperation, HandlerContext } from "../operation.ts";
 import { loadStaffRights, staffAuthority } from "../pack-roles.ts";
 import { redactInput } from "../pipeline.ts";
 import { holdsPermission } from "../principals.ts";
-import { rosterChangeCall } from "../staffing/approvals.ts";
+import { overseesCall, rosterChangeCall } from "../staffing/approvals.ts";
 import { isRosterer, rosteringDeclared } from "../staffing/rosterers.ts";
 
 async function operationOf(
@@ -40,6 +42,8 @@ async function couldApprove(
   } else if (!holdsPermission(ctx.user, ctx.permissionGrants, "records:write")) {
     return false;
   }
+  // A change to which checklist a record carries, where its declaration names who oversees it.
+  if (!(await overseesCall(ctx.db, ctx.user.id, op.name, input))) return false;
   const roster = await rosterChangeCall(ctx.db, op.name, input, ctx.now);
   if (roster && (await rosteringDeclared(ctx.db))) {
     return isRosterer(ctx.db, ctx.user.id);

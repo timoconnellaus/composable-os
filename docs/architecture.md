@@ -2250,7 +2250,8 @@ window, one statement per declaring object.
 pack composes. Templates (`core_checklist`, `core_checklist_step`) are read by every staff account
 and written with `checklists:write` (a grantable core permission; an AI's save waits for a person
 who holds it); Settings → Your business → Checklists is their admin screen. A `checklist` field names an active
-template; an object declares `checklists: { template, who, opens, closes, live }` (shipped packs and
+template; an object declares `checklists: { template, who, opens, closes, live, oversees?,
+requiredFor?, onMissed? }` (shipped packs and
 the org's own only), as Rostering's duty shift does through `duty.checklist`. Each live record with a
 template gets one **run** (`core_checklist_run`), its steps copied as they were, made by the minute
 cron's `checklist.due` a day before it opens (or by the first tick); the cron keeps an open run's
@@ -2263,6 +2264,14 @@ tool-only operations (`checklist.forRecord`, `.tick`, `.complete`, `.correct`, `
 run's person and people who roster, at the screen, never an AI; the tables are in no `rec_*` view.
 `staffing.week` gives everyone a shift's checklist name and its state only to its person and
 rosterers. Notes and reasons are redacted from the audit log and never answered by a write.
+**Who oversees** ([ADR 0861](adr/0861-who-oversees-a-checklist-and-a-move-that-needs-its-checklist-done.md),
+`checklists/overseers.ts`): a declaration may name `oversees`, a restricted, grantable permission of
+its pack; its holders and the admins then stand where "people who roster" stand above, for that
+object's runs (reads, ticks for someone, corrections, `checklist.runs`, which checklist a record
+carries, ending a started record, approvals, the missed notice). Without it, those who roster.
+`requiredFor` names states the transition engine refuses until the record's run is done
+(`assertChecklistDoneFor`, every writer and path, `checklist_not_done`); `onMissed` names the state
+the cron moves a live record to, as the host, in the batch that closes its run missed.
 **Checklists on their own** ([ADR 0651](adr/0651-checklists-on-their-own-a-schedule-a-run-a-day-and-who-may-do-it.md),
 `checklists/days.ts`, `operations/checklist-days.ts`, migrations 0816 and 0817): a template may carry a
 schedule (weekdays, a due time, who may do it: staff, a role or pack role, or a grant). Each due day

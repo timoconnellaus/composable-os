@@ -25,6 +25,8 @@ import {
   checklistViaFields,
   holdersCarryChecklist,
 } from "../checklists/index.ts";
+import { assertOversees, overseesOf } from "../checklists/overseers.ts";
+import { checklistDeclarersOf } from "../checklists/writes.ts";
 import { ConflictError, ValidationError } from "../errors.ts";
 import { objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
@@ -491,16 +493,21 @@ export async function assertRosterWrite(
     await assertMayRoster(ctx, "change the set-up and pack-down minutes pay counts");
   }
   // Which checklist staff tick off on a kind of work (a duty's `checklist`, ADR 0650, the review of
-  // PR #298): a rosterer's, or a member could make a checklist disappear before it is missed.
+  // PR #298): whoever oversees it (ADR 0861: a rosterer, where the declaration names no
+  // `oversees`), or a member could make a checklist disappear before it is missed.
   if (changes(checklistTemplateFields(object)).length) {
-    await assertMayRoster(ctx, "change which checklist is ticked off");
+    await assertOversees(
+      ctx,
+      checklistDeclarersOf(object.name),
+      "change which checklist is ticked off",
+    );
   }
   // ...and so is moving a record to another holder of a checklist, or off one (a shift's duty).
   if (before !== null) {
     for (const via of checklistViaFields(object)) {
       if (!changes([via.field]).length) continue;
       if (await holdersCarryChecklist(ctx.db, via.holder, [before[via.field], after[via.field]])) {
-        await assertMayRoster(ctx, "change which checklist is ticked off");
+        await assertOversees(ctx, [object.name], "change which checklist is ticked off");
       }
     }
   }
@@ -555,8 +562,11 @@ export function setsRosterFields(object: ObjectDefinition, values: Record<string
   return [
     ...rosterFields(object, false),
     ...payMinuteFields(object),
-    ...checklistTemplateFields(object),
-    ...checklistViaFields(object).map((v) => v.field),
+    // A checklist whose declaration names who oversees it is theirs, not the rosterers' (ADR 0861).
+    ...(checklistDeclarersOf(object.name).some((o) => overseesOf(o) === null)
+      ? checklistTemplateFields(object)
+      : []),
+    ...(overseesOf(object.name) === null ? checklistViaFields(object).map((v) => v.field) : []),
   ].some((f) => Object.hasOwn(values, f));
 }
 
