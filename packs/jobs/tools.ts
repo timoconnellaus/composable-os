@@ -1382,7 +1382,11 @@ export const startApproval = defineTool({
     variationId: id,
     customerPresent: z
       .boolean()
-      .describe("The person in front of you is the job's customer: you have checked"),
+      .optional()
+      .describe(
+        "The person in front of you is the job's customer: you have checked. Left out or false, " +
+          "the host refuses customer_only",
+      ),
   }),
   output: handoverOut,
   risk: "write",

@@ -25,7 +25,9 @@ import {
   resolveChannelTarget,
   sendAgreementCopies,
 } from "@composable-os/core";
+import { toManifest } from "@composable-os/sdk";
 import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import jobsPack from "../../../packs/jobs/index.ts";
 import { fakeProviderStub } from "../src/integrations/fake.ts";
 import { blobStore, integrationRuntime } from "../src/integrations/runtime.ts";
 import { setPreset } from "./automation-fixture.ts";
@@ -398,7 +400,7 @@ describe("starting the hand-over (AC 1, 2, 10, 11)", () => {
             staff(crew),
           ),
         ),
-      ).toMatchObject({ rule: customerPresent === undefined ? undefined : "customer_only" });
+      ).toMatchObject({ code: "forbidden", rule: "customer_only" });
     }
     // Confirmed, the page still asks before anything is recorded.
     const started = await run<{ url: string }>(
@@ -453,16 +455,26 @@ describe("starting the hand-over (AC 1, 2, 10, 11)", () => {
     ).toBe("forbidden");
     // The host's operation itself is the pack's, inside a person's own tool call.
     expect(
-      (
-        await refusal(
-          run(
-            "agreement.record.handover",
-            { object: VARIATION, id: variationId, customerPresent: true },
-            staff(admin),
-          ),
-        )
-      ).code,
-    ).toBeDefined();
+      await refusal(
+        run(
+          "agreement.record.handover",
+          { object: VARIATION, id: variationId, customerPresent: true },
+          staff(admin),
+        ),
+      ),
+    ).toMatchObject({ code: "forbidden", details: { allowed: ["extension"] } });
+    // Called by pack code outside a tool a person started, the host refuses it too.
+    const outside = await refusal(
+      run(
+        "agreement.record.handover",
+        { object: VARIATION, id: variationId, customerPresent: true },
+        staff(admin, {
+          actor: "extension",
+          extension: { id: "jobs", permissions: toManifest(jobsPack).permissions },
+        }),
+      ),
+    );
+    expect(outside).toMatchObject({ code: "forbidden", rule: "person_only" });
   });
 
   it("a customer with no address is refused, and the crew cannot add one", async () => {
@@ -513,7 +525,29 @@ describe("the page on the business's phone (AC 3, 4, 5, 6)", () => {
     // The first phone still reads its page.
     expect((await p.call<{ act: string }>("handover.show")).act).toBe("approve");
     // A staff session never reaches the page's calls.
-    expect((await refusal(run("handover.show", {}, staff(admin)))).code).toBeDefined();
+    // A staff session never reaches the page's calls: no surface but the desk origin's handler, for
+    // a caller with no staff session, resolves them, so a staff call (even one carrying the desk's
+    // request) is answered as an unknown name.
+    for (const ctx of [
+      staff(admin),
+      staff(admin, {
+        desk: {
+          ...DESK,
+          request: {
+            credential: null,
+            token: null,
+            handover: null,
+            userAgent: null,
+            address: null,
+            issue: () => {},
+          },
+        },
+      }),
+    ]) {
+      expect(await refusal(run("handover.show", {}, ctx))).toMatchObject({
+        code: "unknown_operation",
+      });
+    }
     // Starting another for the same record ends the earlier page.
     await run("x.jobs.startApproval", { variationId, customerPresent: true }, staff(crew));
     expect(await refusal(p.call("handover.show"))).toMatchObject({ rule: "handover_ended" });
@@ -658,7 +692,61 @@ describe("the page on the business's phone (AC 3, 4, 5, 6)", () => {
         .bind(variationId)
         .run(),
     ).rejects.toThrow(/core_record_held/);
-    // A tool's correction of a line is refused (nothing is added to what was approved).
+    // Every held column of a line, by a raw statement.
+    for (const set of ["description = 'x'", "unit = 'box'", "unit_price = 1"]) {
+      await expect(
+        env.DB.prepare(`UPDATE x_jobs_line SET ${set} WHERE id = ?`).bind(lineId).run(),
+      ).rejects.toThrow(/core_record_held/);
+    }
+    // Nothing is added to what was approved: a line naming the variation, by a raw insert (a
+    // copy of the approved line under a new id) and by the host.
+    const columns = (
+      await env.DB.prepare("SELECT name FROM pragma_table_info('x_jobs_line')").all<{
+        name: string;
+      }>()
+    ).results
+      .map((c) => c.name)
+      .filter((c) => c !== "id");
+    await expect(
+      env.DB.prepare(
+        `INSERT INTO x_jobs_line (id, ${columns.join(", ")}) SELECT ?, ${columns.join(", ")} FROM x_jobs_line WHERE id = ?`,
+      )
+        .bind(unique("ln"), lineId)
+        .run(),
+    ).rejects.toThrow(/core_record_held/);
+    // The pack's own writes (what any of its tools would send; a line's fields are the pack's
+    // alone): adding a line to the approved variation, and changing an approved line's price.
+    const asPack = staff(admin, {
+      actor: "extension",
+      extension: { id: "jobs", permissions: toManifest(jobsPack).permissions },
+    });
+    expect(
+      await refusal(
+        run(
+          "record.create",
+          {
+            object: LINE,
+            values: {
+              job: jobId,
+              variation: variationId,
+              kind: "variation",
+              description: "One more",
+              quantity: 1,
+              unitPrice: 10,
+              state: "draft",
+            },
+          },
+          asPack,
+        ),
+      ),
+    ).toMatchObject({ code: "conflict", rule: "held" });
+    expect(
+      await refusal(
+        run("record.update", { object: LINE, id: lineId, values: { unitPrice: 1 } }, asPack),
+      ),
+    ).toMatchObject({ code: "conflict", rule: "held" });
+    // A tool's correction of an approved line is refused already by the line's own rule (only a
+    // draft is replaced, ADR 0863), before the hold.
     expect(
       (await refusal(run("x.jobs.editLine", { lineId, unitPrice: 1 }, staff(pricer)))).code,
     ).toBe("conflict");

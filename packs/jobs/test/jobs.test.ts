@@ -5,7 +5,7 @@
 // and jobs-rostering.test.ts run the same pack in the real host: the facts, the crew moving with
 // its visit, the clash, the crew's reach, what is unbilled, the CSV, and what an AI may do.
 import { type ExtensionManifest, toManifest, validateManifest } from "@composable-os/sdk";
-import { createTestHost } from "@composable-os/sdk/testing";
+import { createTestHost, ExtensionToolError } from "@composable-os/sdk/testing";
 import { describe, expect, it } from "vitest";
 import extension from "../index.ts";
 
@@ -627,6 +627,12 @@ describe("the customer's approval and sign-off on the business's phone (step 4)"
   const started: Record<string, unknown>[] = [];
   const handoverOp = {
     "agreement.record.handover": (input: Record<string, unknown>) => {
+      // As the host: a variation is approved on the phone only by the customer, confirmed.
+      if (input.object === VARIATION && input.customerPresent !== true) {
+        throw new ExtensionToolError("forbidden", "Only the customer approves this on the phone.", {
+          rule: "customer_only",
+        });
+      }
       started.push(input);
       return { handoverId: "rho_1", url: "https://desk.example.com/accept#t", endsAt: "later" };
     },
@@ -680,6 +686,14 @@ describe("the customer's approval and sign-off on the business's phone (step 4)"
     });
     expect(out).toEqual({ url: "https://desk.example.com/accept#t", endsAt: "later" });
     expect(started).toEqual([{ object: VARIATION, id: "var_1", customerPresent: true }]);
+    // Not confirmed (false or left out), the host refuses: only the customer approves.
+    for (const input of [
+      { variationId: "var_1", customerPresent: false },
+      { variationId: "var_1" },
+    ]) {
+      expect(await refusedWith(tm.host.runTool("startApproval", input))).toBe("customer_only");
+    }
+    expect(started).toHaveLength(1);
     const lost = hostWith(
       rows({ status: "lost" }, { [VARIATION]: [variation], [LINE]: [line(10)] }),
       undefined,

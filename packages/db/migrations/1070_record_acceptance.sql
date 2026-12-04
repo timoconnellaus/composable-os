@@ -15,8 +15,8 @@
 --
 -- A hand-over is the one-time page on the business's phone (the desk origin's /accept, ADR 0649's
 -- model): a person on the staff starts it for one record, the host answers a URL holding a token
--- (256 bits, kept only as its HMAC), opened once within 15 minutes, exchanged for a cookie (its
--- HMAC kept too) that reaches that one hand-over's calls until it ends.
+-- (256 bits, kept only as its SHA-256), opened once within 15 minutes, exchanged for a cookie (kept
+-- only as its HMAC) that reaches that one hand-over's calls until it ends.
 --
 -- None of these tables is a record: no rec_* view reads them, so query.sql, dashboards, exports,
 -- search and the assistant's bulk reads never see them.
