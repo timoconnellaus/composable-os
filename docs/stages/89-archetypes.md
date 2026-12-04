@@ -312,7 +312,12 @@ parallel).
 - **Step 3** — not built — needs: step 1 — Held, adopted by Memberships and Courses; "What they
   hold" on the person page
 
-- **Step 4** — not built — needs: step 1 — Scheduled, adopted by Bookings and Jobs
+- **Step 4** — built — PR #724 — `archetypes.scheduled` (title, starts, ends, zone, its kind,
+  the calendar; `staff.one` its person's shift, `staff.crew` a crew of places given with the
+  pack, each a shift at its time cancelled with it; `occupies` a room) and a states map (an object
+  holding data keeps its own state machine and names its scheduled, done and cancelled; the mark
+  and `schema.objects` carry it); class, appointment and visit (with its crew places) adopt it,
+  their snapshot diff the mark only; ADR 1140 amended, no migration
 
 - **Step 5** — not built — Parties, a core record;
   Deals' participants moved onto it; Jobs' roles
