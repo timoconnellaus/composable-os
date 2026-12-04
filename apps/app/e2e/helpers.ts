@@ -275,14 +275,35 @@ export async function moveCard(page: Page, source: Locator, target: Locator, men
     }).toPass({ timeout: 20_000 });
     return;
   }
-  // The card's title (its first line) finds it again once it is in the target column.
-  await expect(source).toBeVisible();
-  const cardText = (await source.innerText()).split("\n")[0]?.trim() ?? "";
+  // The card's title (its link) finds it again once it is in the target column.
+  const title = source.getByRole("link").first();
+  await expect(title).toBeVisible();
+  const cardText = (await title.textContent())?.trim() ?? "";
   const landed = target.getByTestId("board-card").filter({ hasText: cardText });
   const ask = page.getByTestId("missing-field-dialog");
+  let tries = 0;
   await expect(async () => {
     if (await ask.isVisible()) return;
-    if ((await landed.count()) === 0) await source.dragTo(target, { timeout: 5_000 });
+    if ((await landed.count()) === 0) {
+      if (tries++ === 0) await source.dragTo(target, { timeout: 5_000 });
+      else await dispatchDrag(page, source, target);
+    }
     await expect(landed.or(ask).first()).toBeVisible({ timeout: 2_000 });
   }).toPass({ timeout: 20_000 });
+}
+
+/**
+ * A drag as the board's own handlers see it: dragstart on the card, then dragenter, dragover and
+ * drop on the column, sharing one DataTransfer. A mouse drag that started while the board
+ * re-rendered can leave the browser's drag session stuck, so later mouse drags never start;
+ * these events reach the handlers regardless.
+ */
+async function dispatchDrag(page: Page, source: Locator, target: Locator) {
+  await page.mouse.up();
+  const dataTransfer = await page.evaluateHandle(() => new DataTransfer());
+  await source.dispatchEvent("dragstart", { dataTransfer }, { timeout: 5_000 });
+  for (const type of ["dragenter", "dragover", "drop"]) {
+    await target.dispatchEvent(type, { dataTransfer }, { timeout: 5_000 });
+  }
+  await dataTransfer.dispose();
 }
