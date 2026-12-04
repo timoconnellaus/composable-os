@@ -41,11 +41,7 @@ const PAY_TOOLS = ["saveLeaveType", "leaveBalances", "setBalance", "adjustBalanc
 
 /** Each tool, the host operation it asks, and an input it passes on as given. */
 const ASKS: [tool: string, operation: string, input: Record<string, unknown>][] = [
-  [
-    "clockIn",
-    "staffing.time.clockIn",
-    { against: null, key: "start-key-0123456789", note: "Late bus" },
-  ],
+  ["clockIn", "staffing.time.clockIn", { against: null, key: "start-key-0123456789", note: "Late bus" }],
   ["clockOut", "staffing.time.clockOut", { breakMinutes: 30, note: "Done" }],
   [
     "enterTime",
