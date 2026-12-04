@@ -1,9 +1,10 @@
 // Factory s89-5 (stage 89 step 5): with `deals.participant` retired, Leads' convert still puts
 // the lead's person on the new deal, now as a party in the role Other, through the real runtime.
+
+import type { ActingUser } from "@composable-os/core";
 import { installShippedExtensions } from "@composable-os/core";
 import { beforeAll, describe, expect, it } from "vitest";
 import { call, createAdmin, db, host, unique } from "./helpers.ts";
-import type { ActingUser } from "@composable-os/core";
 
 let admin: ActingUser;
 

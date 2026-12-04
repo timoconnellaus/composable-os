@@ -8,8 +8,8 @@ import deals from "@composable-os/pack-deals";
 import { type ExtensionManifest, toManifest } from "@composable-os/sdk";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invoke } from "../src/index.ts";
-import dealsBefore from "./fixtures/factory-s89-5-deals-before.json";
 import { extId, manifest, plan, reconcile } from "./extension-helpers.ts";
+import dealsBefore from "./fixtures/factory-s89-5-deals-before.json";
 import { context, createUser, refusal, unique } from "./helpers.ts";
 
 // `invoke` is typed by the registry; these operations are new, so call them loosely.
