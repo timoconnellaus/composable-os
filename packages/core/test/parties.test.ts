@@ -161,21 +161,42 @@ describe("erase, merge and the Trash carry parties", () => {
     expect((await list({ object: `${ext}.job`, recordId: b.id })).map((p) => p.personId)).toEqual([
       kept.id,
     ]);
+    // The double on a is dropped, not left behind on the merged person (hidden, but still a row).
+    const left = await env.DB.prepare("SELECT count(*) AS n FROM core_party WHERE person_id = ?")
+      .bind(merged.id)
+      .first<{ n: number }>();
+    expect(left?.n).toBe(0);
   });
 
-  it("erase takes the erased person's parties", async () => {
+  it("erase takes the erased person's parties, and clears another party's note naming them", async () => {
     const p = await person();
+    const other = await person();
     const { id } = await record("job");
     await invoke(
       "party.add",
       { object: `${ext}.job`, recordId: id, personId: p.id, role: "tenant" },
       context(member),
     );
+    const named = (await invoke(
+      "party.add",
+      {
+        object: `${ext}.job`,
+        recordId: id,
+        personId: other.id,
+        role: "landlord",
+        note: `Rents to ${p.id}`,
+      },
+      context(member),
+    )) as { id: string };
     await invoke("person.erase", { id: p.id }, context(admin));
     const left = await env.DB.prepare("SELECT count(*) AS n FROM core_party WHERE person_id = ?")
       .bind(p.id)
       .first<{ n: number }>();
     expect(left?.n).toBe(0);
+    // The other party stays, its note naming the erased person cleared.
+    expect(await list({ object: `${ext}.job`, recordId: id })).toMatchObject([
+      { id: named.id, personId: other.id, note: null },
+    ]);
   });
 
   it("the Trash keeps a person's parties, shown again on restore, and the purge takes them", async () => {
