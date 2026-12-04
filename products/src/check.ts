@@ -569,12 +569,12 @@ export function checkHistory(product: Product, released: Released): ProductIssue
  * read from its manifest at the deploy).
  *
  * It refuses what it can know there: a menu of the wrong shape (place keys, labels, icons, tabs;
- * role menus naming places it does not have, out of order or twice; absorbs and Settings naming
- * other places; record tabs with no label or one twice), a thing held twice, a pack the release
- * does not carry, and a menu that names a pack `packs` does not list and no own extension is. What
- * an own extension's tabs name must exist in it. What a carried pack's tabs name is held to the
- * packs by the host, which shows of the menu only what is installed and the caller may open
- * (`places.mine`).
+ * role menus naming places it does not have, or one twice; absorbs and Settings naming other
+ * places; record tabs with no label or one twice), a thing held twice, a pack the release does not
+ * carry, and a menu that names a pack `packs` does not list and no own extension is. A role's menu
+ * may give its own order of places. What an own extension's tabs name must exist in it. What a
+ * carried pack's tabs name is held to the packs by the host, which shows of the menu only what is
+ * installed and the caller may open (`places.mine`).
  */
 export function checkBespokeProduct(
   product: Pick<Product, "packs" | "menu">,
@@ -660,12 +660,12 @@ export function checkBespokeProduct(
 
   const menus = menu?.menus ?? {};
   if (!menus.admin) issue("menus", "a product gives the admin role a menu");
-  const order = places.map((p) => p.key);
+  // A bespoke menu is in its own order: each role's menu lists its places in the order it shows
+  // them (`places.mine` follows it), so it is not held to the places' order as a shipped one is.
   for (const [role, keys] of Object.entries(menus)) {
     const at = `menus.${role}`;
     if (!/^[a-z][a-zA-Z0-9]*$/.test(role)) issue(at, `"${role}" is not a role key`);
     if (keys.length === 0) issue(at, "a menu has at least one place");
-    let last = -1;
     const seen = new Set<string>();
     for (const key of keys) {
       if (!placeKeys.has(key)) {
@@ -674,9 +674,6 @@ export function checkBespokeProduct(
       }
       if (seen.has(key)) issue(at, `the menu names place "${key}" twice`);
       seen.add(key);
-      const index = order.indexOf(key);
-      if (index < last) issue(at, `"${key}" is out of the places' order`);
-      last = Math.max(last, index);
     }
   }
 

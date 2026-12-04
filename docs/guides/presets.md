@@ -84,9 +84,12 @@ export const studio = defineProduct({
 
   `label` replaces its own name. A tab of several `parts` shows them one under another on its first
   part's page (the gym's Today holds today's checklists under Today).
-- **`menus`** gives each role's places by role key:
+- **`menus`** gives each role's places by role key, in the order the role sees them:
   - `admin`, `member` and `viewer`;
   - a pack role's key (`staffmember`).
+
+  A shipped product's menus follow its places' order (`checkProduct`); a bespoke product's may
+  give their own.
 
   A pack role with no menu gets every place holding something it may open.
 - **`settings`** files each pack's typed settings (`packs`) and set-up lists (`lists`) under a place
@@ -280,7 +283,8 @@ repository (stage 81 step 6, ADR 1002). Its `product.ts` (`defineClientProduct`)
 pnpm cos product copy gym   # writes the gym's menu into product.ts and lists the gym's packs
 ```
 
-The copy is the company's own: change its places, tabs, role menus and record tabs freely. `cos
+The copy is the company's own: change its places, tabs, role menus (their order too) and record
+tabs freely. `cos
 product copy` refuses a product the platform does not ship and a `product.ts` that has a menu
 already. `cos deploy` checks the menu before anything changes (`checkBespokeProduct`: its shape,
 nothing held twice, and every pack it names listed in `packs` and carried by the release, or one of

@@ -442,7 +442,8 @@ Spec proposed (2026-12-01). Each build step changes its own line here (CONTRIBUT
   `defaultProduct` on a host (`preset` still read) and `COS_PACKS="*"` as the deployment's
   product's packs; `menu` in a client repository's `product.ts`, `cos product copy <product>`,
   `checkBespokeProduct` at `cos deploy`, pinned by hash in BLOBS (`product-definitions/`) and named
-  by `COS_PRODUCT_DEFINITION`, read and checked by `setDeployedProduct`. No migration, no ADR
+  by `COS_PRODUCT_DEFINITION`, read and checked by `setDeployedProduct`; a role's menu gives its places' order
+  (`places.mine`), and a bespoke one may differ from its places'. No migration, no ADR
 
 - **Step 7** — not built — needs: step 6, stage 75 step 1 — A bespoke client on the shared host
 

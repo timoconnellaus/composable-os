@@ -3709,7 +3709,7 @@ reached by links and search only, and a pack's settings name the place they are 
 `navigation: "main"` and `navigationOrder` on an object) by name. `screens.mine` and
 `schema.objects` carry the suggestion (`place`), and a screen's placement is not part of its gate
 fingerprint. The admin's sidebar renders `places.mine` (step 6, `components/app-sidebar.tsx`):
-one entry per place in the preset's order, a place of several tabs showing them as a strip over
+one entry per place in the order of the role's menu (a shipped preset's follows its places'), a place of several tabs showing them as a strip over
 the page (`components/places/place-tabs.tsx`, links to today's routes, so URLs do not change; a
 list opened on a saved view by `?view=` applies that view), the approvals count on the place
 holding Approvals and the duplicates count on the place holding Duplicates, and no entry for the

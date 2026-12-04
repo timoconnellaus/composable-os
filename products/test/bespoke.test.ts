@@ -76,4 +76,15 @@ describe("a bespoke product's menu", () => {
       'menus.member: the menu names place "nowhere", which the product does not have',
     ]);
   });
+
+  it("may give a role's menu its own order of places", () => {
+    const admin = [...(gym.menu.menus.admin ?? [])];
+    const classes = admin.indexOf("classes");
+    const events = admin.indexOf("events");
+    expect(classes).toBeLessThan(events);
+    admin.splice(events, 1);
+    admin.splice(classes, 0, "events");
+    const menu: Menu = { ...gym.menu, menus: { ...gym.menu.menus, admin } };
+    expect(checkBespokeProduct({ packs: [...gym.packs], menu }, carried)).toEqual([]);
+  });
 });

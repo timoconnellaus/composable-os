@@ -14,6 +14,7 @@ import {
 import { afterEach, describe, expect, it } from "vitest";
 import { sha256Hex } from "../src/digest.ts";
 import { CORE_SCREEN_PACK as CORE_PACK, CORE_SCREENS } from "../src/operations/screens.ts";
+import { buildPlaces, corePageOffer } from "../src/places.ts";
 import { ROLES } from "../src/principals.ts";
 import {
   currentProduct,
@@ -131,5 +132,27 @@ describe("a bespoke product pinned by hash", () => {
     expect(currentProduct()?.id).toBe("crm");
     await setDeployedProduct({ [PRODUCT_VAR]: "gym", BLOBS: bucket });
     expect(currentProduct()?.id).toBe("gym");
+  });
+});
+
+// A bespoke menu gives its own order: a role's places come out as its menu lists them, not as the
+// places are declared (a shipped product's menus follow its places' order, so it is unchanged).
+describe("a role's menu in its own order", () => {
+  it("builds the places in the order the role's menu gives", () => {
+    const offers = new Map(
+      (["today", "people", "tasks"] as const).map((id) => [id, corePageOffer(id, true)]),
+    );
+    const menu = {
+      places: [
+        { key: "today", label: "Today", icon: "sun", holds: [{ core: "today" as const }] },
+        { key: "people", label: "Clients", icon: "users", holds: [{ core: "people" as const }] },
+        { key: "work", label: "Work", icon: "list", holds: [{ core: "tasks" as const }] },
+      ],
+      menus: { admin: ["work", "today", "people"], member: ["people", "today"] },
+    };
+    const keys = (role: string) =>
+      buildPlaces({ menu, role, packRole: false, offers }).map((p) => p.key);
+    expect(keys("admin")).toEqual(["work", "today", "people"]);
+    expect(keys("member")).toEqual(["people", "today"]);
   });
 });

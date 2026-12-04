@@ -406,7 +406,6 @@ describe("cos deploy", () => {
   });
 });
 
-/** product.ts with these packs on. */
 // Stage 81 step 6 (ADR 1002): a bespoke product in its own account. `cos product copy gym` starts
 // product.ts's menu from the gym's; `cos deploy` checks it against the release's packs and the
 // repository's own extensions, pins it by hash in BLOBS beside them and names it on the host.
@@ -516,6 +515,29 @@ export default defineExtension({
     expect(definitionOf(pinned()).menu.places[1].holds).toEqual([{ list: "renewals.renewal" }]);
   });
 
+  it("deploys a menu in its own order and words: Events before Classes for the admin", async () => {
+    await publish("1.0.0");
+    const dir = await created();
+    expect((await cos("product", "copy", "gym")).code).toBe(0);
+    const text = read(dir, "product.ts");
+    const admin = /"admin": \[([^\]]*)\]/.exec(text);
+    expect(admin).not.toBeNull();
+    const keys: string[] = JSON.parse(`[${admin?.[1]}]`);
+    const reordered = keys.filter((k) => k !== "events");
+    reordered.splice(reordered.indexOf("classes"), 0, "events");
+    writeFileSync(
+      join(dir, "product.ts"),
+      text
+        .replace(admin?.[0] ?? "", `"admin": ${JSON.stringify(reordered)}`)
+        .replace('"label": "Members"', '"label": "Clients"'),
+    );
+    const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
+    expect(deployed.code, deployed.output).toBe(0);
+    const definition = definitionOf(pinned());
+    const order: string[] = definition.menu.menus.admin;
+    expect(order.indexOf("events")).toBeLessThan(order.indexOf("classes"));
+  });
+
   it("a menu taken out of product.ts clears the pinned one", async () => {
     await publish("1.0.0");
     const dir = await created();
@@ -530,6 +552,7 @@ export default defineExtension({
   });
 });
 
+/** product.ts with these packs on. */
 function setPacks(dir: string, packs: string[]) {
   writeFileSync(
     join(dir, "product.ts"),
