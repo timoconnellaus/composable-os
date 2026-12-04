@@ -36,9 +36,11 @@ roster as everyone's shifts.
 - **Visit type** (`jobs.visittype`): a kind of visit (Site visit, Electrical, Plumbing, Clean): its
   usual length, the checklist each person on it ticks, and what someone must be qualified for.
 - **Visit** (`jobs.visit`): one booked time at a job's site, with an arrival window for the customer
-  and notes for the crew. Booked, on the way, on site, then done, missed or cancelled.
+  and notes for the crew. Booked, on the way, on site, then done, missed or cancelled. Its times,
+  zone, visit type and crew are the scheduled archetype's, the shape a class and an appointment
+  take too: booked, on the way and on site are its scheduled, done and missed its done.
 - **Crew place** (`jobs.assignment`): one person's place on a visit, a shift at the visit's time,
-  booked or cancelled.
+  booked or cancelled, as the scheduled archetype gives a crew.
 - **Line** (`jobs.line`): something quoted, added, used or owed: an **estimate**, **variation**,
   **material** or **labour** line, with a quantity, unit, unit price, cost and tax code. Draft,
   approved, billed or void.

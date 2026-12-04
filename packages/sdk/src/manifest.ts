@@ -562,6 +562,7 @@ const objectManifestSchema = z.object({
     .object({
       name: z.string().max(40),
       fields: z.record(z.string().max(40), z.string().max(40)).optional(),
+      states: z.record(z.string().max(100), z.string().max(100)).optional(),
     })
     .strict()
     .optional(),

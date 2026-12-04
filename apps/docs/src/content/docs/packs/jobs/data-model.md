@@ -420,7 +420,7 @@ One person's place on a visit: a shift at the visit's time, on the roster and in
 | Plural | Crew places |
 | Title field | `title` |
 | Listed in | no menu: reached by links and search |
-| Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states), [`staffed`](/reference/behaviours/#staffed), [`checklists`](/reference/behaviours/#checklists) |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`staffed`](/reference/behaviours/#staffed), [`checklists`](/reference/behaviours/#checklists), [`states`](/reference/behaviours/#states) |
 | Indexes | `visit`; `staff, starts`; `state, starts` |
 
 ### Fields
@@ -460,6 +460,29 @@ One person's place on a visit: a shift at the visit's time, on the roster and in
       ]
     }
   ],
+  "staffed": {
+    "who": {
+      "field": "staff"
+    },
+    "starts": "starts",
+    "ends": "ends",
+    "zone": "zone",
+    "kind": "visitType",
+    "live": [
+      "booked"
+    ],
+    "timesFrom": "visit",
+    "private": true
+  },
+  "checklists": {
+    "template": "visitType.checklist",
+    "who": "staff",
+    "opens": "starts",
+    "closes": "ends",
+    "live": [
+      "booked"
+    ]
+  },
   "states": {
     "field": "state",
     "initial": "booked",
@@ -485,29 +508,6 @@ One person's place on a visit: a shift at the visit's time, on the roster and in
         "booked"
       ]
     }
-  },
-  "staffed": {
-    "who": {
-      "field": "staff"
-    },
-    "starts": "starts",
-    "ends": "ends",
-    "zone": "zone",
-    "kind": "visitType",
-    "live": [
-      "booked"
-    ],
-    "private": true,
-    "timesFrom": "visit"
-  },
-  "checklists": {
-    "template": "visitType.checklist",
-    "who": "staff",
-    "opens": "starts",
-    "closes": "ends",
-    "live": [
-      "booked"
-    ]
   }
 }
 ```

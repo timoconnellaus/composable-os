@@ -8,7 +8,7 @@ editUrl: false
 
 ## schema.objects
 
-List every object in the field registry (core objects and extension objects) with their fields: name, label, type, filterability, sortability, whether computed, and type options (select choices, relation target, formula expression), and the archetype an object took (staged, held, scheduled) with which of its fields plays each of the archetype's parts. Use it before record.* and list filters. Read-only.
+List every object in the field registry (core objects and extension objects) with their fields: name, label, type, filterability, sortability, whether computed, and type options (select choices, relation target, formula expression), and the archetype an object took (staged, held, scheduled) with which of its fields plays each of the archetype's parts and which of the archetype's states each of its own states plays (a scheduled object's scheduled, done or cancelled; several of its states may play one). Use it before record.* and list filters. Read-only.
 
 |  |  |
 | --- | --- |
@@ -95,3 +95,4 @@ List every object in the field registry (core objects and extension objects) wit
 | `objects[].archetype` | object or null | yes |   |   |
 | `objects[].archetype.name` | string | yes |   |   |
 | `objects[].archetype.fields` | map of string | yes |   |   |
+| `objects[].archetype.states` | map of string |   |   |   |
