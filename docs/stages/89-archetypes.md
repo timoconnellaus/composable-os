@@ -312,7 +312,7 @@ parallel).
 
 - **Step 4** — not built — needs: step 1 — Scheduled, adopted by Bookings and Jobs
 
-- **Step 5** — built — PR #9999 — Parties, a core record: `core_party` (migration 1830),
+- **Step 5** — built — PR #726 — Parties, a core record: `core_party` (migration 1830),
   `parties: { roles }` checked by `validateManifest`, `party.add`, `party.remove` and `party.list`
   granted by the object, erase, merge and the Trash; Deals' participants carried by the pack data
   step `parties.carry` (counted by the dry run first) and `deals.participant` retired, Leads'
