@@ -25,9 +25,11 @@
 // one for the ticks, one for the names; nothing is read per step or per record.
 import type { CoreDatabase } from "@composable-os/db";
 import { CompiledQuery, type Kysely, sql } from "kysely";
+import { ConflictError } from "../errors.ts";
 import { objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
 import type { ObjectDefinition } from "../fields/types.ts";
+import type { HandlerContext } from "../operation.ts";
 import { jsonList } from "../records/common.ts";
 
 /** A run is made this long before its record opens (guess: a day). */
@@ -455,4 +457,77 @@ export async function holdersCarryChecklist(
     sql` OR `,
   )}) LIMIT 1`.execute(db);
   return row.rows.length > 0;
+}
+
+// --- A move that needs its checklist done (ADR 0861) ----------------------------------------------
+
+/**
+ * Refuses a write that moves a record of `object` into a state its `checklists` declaration lists
+ * in `requiredFor` (an inspection marked done) unless the record's run is done, for every writer:
+ * a pack's tool, the record page, a board, an import. A record that carries no usable checklist
+ * and has no run moves as before; a guard in the write's batch fails it if a run was made for it
+ * meanwhile and is not done. A done run never changes (migration 0815), so it needs no guard.
+ */
+export async function assertChecklistDoneFor(
+  ctx: HandlerContext,
+  object: ObjectDefinition,
+  id: string,
+  after: Record<string, unknown>,
+  to: { id: string; title: string },
+): Promise<void> {
+  const def = object.checklists;
+  if (!def?.requiredFor?.includes(to.id)) return;
+  const run = await ctx.db
+    .selectFrom("core_checklist_run")
+    .select("state")
+    .where("object_type", "=", object.name)
+    .where("record_id", "=", id)
+    .executeTakeFirst();
+  if (run?.state === "done") return;
+  if (!run) {
+    const template = await templateOfValues(ctx.db, object, after);
+    const copy = template ? (await templateCopies(ctx.db, [template])).get(template) : undefined;
+    if (!usable(copy)) {
+      if (!ctx.simulation) {
+        ctx.write(
+          CompiledQuery.raw(
+            "INSERT INTO core_staff_guard (expected, actual) SELECT 0, count(1) FROM core_checklist_run WHERE object_type = ? AND record_id = ? AND state != 'done'",
+            [object.name, id],
+          ),
+        );
+      }
+      return;
+    }
+  }
+  const why =
+    run && run.state !== "open"
+      ? `its checklist was ${run.state}`
+      : "its checklist is not done yet: tick it and mark it done first";
+  throw new ConflictError(`${object.label} cannot be marked ${to.title}: ${why}.`, {
+    rule: "checklist_not_done",
+    state: to.id,
+    run: run?.state ?? null,
+  });
+}
+
+/** The checklist a record carries as `values` leave it: its own field, or its holder's (one read). */
+async function templateOfValues(
+  db: Kysely<CoreDatabase>,
+  object: ObjectDefinition,
+  values: Record<string, unknown>,
+): Promise<string | null> {
+  const def = object.checklists;
+  if (!def) return null;
+  if (!def.template.via) return text(values[def.template.field]);
+  const holderId = text(values[def.template.via]);
+  const holder = def.template.viaObject ? getObject(def.template.viaObject) : undefined;
+  const table = holder ? objectTableOf(holder.name) : undefined;
+  const col = holder ? column(holder, def.template.field) : null;
+  if (!holderId || !table || !col) return null;
+  const row = await sql<{
+    t: string | null;
+  }>`SELECT ${sql.ref(col)} AS t FROM ${sql.table(table)} WHERE id = ${holderId} AND deleted_at IS NULL`.execute(
+    db,
+  );
+  return text(row.rows[0]?.t);
 }

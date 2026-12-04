@@ -440,7 +440,7 @@ One person's place on a visit: a shift at the visit's time, on the roster and in
 | Plural | Crew places |
 | Title field | `title` |
 | Listed in | no menu: reached by links and search |
-| Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states), [`staffed`](/reference/behaviours/#staffed), [`checklists`](/reference/behaviours/#checklists) |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`staffed`](/reference/behaviours/#staffed), [`checklists`](/reference/behaviours/#checklists), [`states`](/reference/behaviours/#states) |
 | Indexes | `visit`; `staff, starts`; `state, starts` |
 
 ### Fields
@@ -480,6 +480,29 @@ One person's place on a visit: a shift at the visit's time, on the roster and in
       ]
     }
   ],
+  "staffed": {
+    "who": {
+      "field": "staff"
+    },
+    "starts": "starts",
+    "ends": "ends",
+    "zone": "zone",
+    "kind": "visitType",
+    "live": [
+      "booked"
+    ],
+    "timesFrom": "visit",
+    "private": true
+  },
+  "checklists": {
+    "template": "visitType.checklist",
+    "who": "staff",
+    "opens": "starts",
+    "closes": "ends",
+    "live": [
+      "booked"
+    ]
+  },
   "states": {
     "field": "state",
     "initial": "booked",
@@ -505,29 +528,6 @@ One person's place on a visit: a shift at the visit's time, on the roster and in
         "booked"
       ]
     }
-  },
-  "staffed": {
-    "who": {
-      "field": "staff"
-    },
-    "starts": "starts",
-    "ends": "ends",
-    "zone": "zone",
-    "kind": "visitType",
-    "live": [
-      "booked"
-    ],
-    "private": true,
-    "timesFrom": "visit"
-  },
-  "checklists": {
-    "template": "visitType.checklist",
-    "who": "staff",
-    "opens": "starts",
-    "closes": "ends",
-    "live": [
-      "booked"
-    ]
   }
 }
 ```
@@ -543,7 +543,7 @@ Something quoted, added, used or owed on a job: an estimate line, a variation's 
 | Plural | Job lines |
 | Title field | `description` |
 | Listed in | no menu: reached by links and search |
-| Behaviours | [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
+| Behaviours | [`unique`](/reference/behaviours/#unique), [`billable`](/reference/behaviours/#billable), [`states`](/reference/behaviours/#states) |
 | Indexes | `job, kind, state`; `variation`; `state, kind` |
 
 ### Fields
@@ -564,6 +564,7 @@ Something quoted, added, used or owed on a job: an estimate line, a variation's 
 | `voidReason` | `select` | Why void |   | one of `voided`, `replaced`; read-only |   |
 | `recordedBy` | `user` | Recorded by |   | read-only |   |
 | `recordedByName` | `text` | Recorded by (name) |   | read-only |   |
+| `invoice` | `text` | Invoice |   | read-only | The invoice holding the line, a draft or issued one. Set by the host when the line is put on an invoice, cleared when it is taken off or the invoice is voided. |
 | `requestKey` | `text` | Request key |   | read-only | Set by the tool that added it: the same request again finds this line. |
 | `state` | `select` | State |   | one of `draft`, `approved`, `billed`, `void`; default `"draft"` |   |
 
@@ -587,6 +588,37 @@ Something quoted, added, used or owed on a job: an estimate line, a variation's 
       ]
     }
   ],
+  "billable": {
+    "of": "job",
+    "billTo": {
+      "person": "customer",
+      "organisation": "organisation"
+    },
+    "invoicedAt": "invoicedAt",
+    "description": "description",
+    "quantity": "quantity",
+    "unit": "unit",
+    "unitPrice": "unitPrice",
+    "taxCode": "taxCode",
+    "claimable": "approved",
+    "billed": "billed",
+    "invoice": "invoice",
+    "takes": {
+      "by": "billing",
+      "field": "kind",
+      "when": {
+        "fixed": [
+          "estimate",
+          "variation"
+        ],
+        "time_and_materials": [
+          "labour",
+          "material"
+        ]
+      }
+    },
+    "permission": "jobs:prices"
+  },
   "states": {
     "field": "state",
     "initial": "draft",

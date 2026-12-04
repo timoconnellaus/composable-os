@@ -20,4 +20,6 @@ and send `fixed`. Otherwise:
      retro can fix the flake.
    - **Never raise a rows-read budget, loosen an assertion or skip a test** (`CONTRIBUTING.md`).
 3. **Push, then:** `factory event <id> fixed`. The item goes
-   back to the verifier, because a fix is a commit nobody has verified.
+   back to the verifier, because a fix is a commit nobody has verified. After a re-run with no
+   new commit, send `fixed` all the same: HEAD is still the verified commit, so the verdict
+   stands and the item goes straight back to wait on CI.

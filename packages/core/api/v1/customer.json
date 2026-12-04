@@ -9468,6 +9468,82 @@
       "pack": "courses"
     },
     {
+      "name": "x.equipment.reportFaultAsMember",
+      "description": "Report a problem with a piece of equipment, as a signed-in member: which item (one the business lists for members), what is wrong and how bad (safety_risk, not_working, worn). Do not describe an injury: tell a member of staff. The staff are told at once and look at it; nothing is taken out of use by a member's report. One open report per member per item: reporting the same item again while staff have not closed the first answers with it (alreadyReported). An item that is not listed, or not there, is not found. Your reports and their state are in My reports (my.list of equipment.fault). (Extension tool from Equipment 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "description": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 2000
+          },
+          "severity": {
+            "type": "string",
+            "enum": ["safety_risk", "not_working", "worn"]
+          }
+        },
+        "required": ["itemId", "description", "severity"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "faultId": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": "string"
+          },
+          "alreadyReported": {
+            "type": "boolean",
+            "description": "You had already reported a problem with this item that staff have not closed: that report stands, and no second one is made"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["reported", "acknowledged", "fixed", "not_a_fault", "duplicate"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": ["faultId", "itemId", "alreadyReported", "state", "message"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthday.get",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.family",
+        "me.get",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list"
+      ],
+      "pack": "equipment"
+    },
+    {
       "name": "x.forms.form",
       "description": "A form by its address, as the caller may answer it now: its version, title, questions and thank-you words, whether it is anonymous, whether a Turnstile token is needed, and the host's token of when it was shown (send it back with the answers). A form that is not open to the caller now (a draft, closed, not published, out of its dates, for signed-in customers only, or no such address) is not found, the same answer whatever the reason. Or open the form a personal link is for: `link`, the token from its email (no sign-in needed; a signed-in member's own link from Needs your attention is `linkedForm`). A link that cannot be used (used, expired, unknown) is one answer whatever is wrong, and opening it uses nothing. Read-only. (Extension tool from Forms 0.1.0.)",
       "risk": "read",

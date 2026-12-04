@@ -16,12 +16,18 @@
 import type { CoreDatabase } from "@composable-os/db";
 import type { ExpressionBuilder } from "kysely";
 import { z } from "zod";
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
-import { getObject } from "../fields/index.ts";
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  UnknownOperationError,
+  ValidationError,
+} from "../errors.ts";
+import { getObject, listObjects } from "../fields/index.ts";
 import { newId } from "../ids.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { isTimezone, loadGeneralSettings } from "../settings.ts";
-import { actingAccount, timeSettings } from "../staffing/rosterers.ts";
+import { actingAccount, rosteringPacks, timeSettings } from "../staffing/rosterers.ts";
 import {
   type Against,
   type AgainstRef,
@@ -51,10 +57,25 @@ const note = z.string().max(500);
 // --- Who calls ------------------------------------------------------------------------------------
 
 /**
- * A time call: a shipped pack's tool, a person's own (never an AI acting for one, whatever is
- * granted), with recording switched on. Refused otherwise, saying nothing of any entry.
+ * Who a time call comes through (stage 58 step 7): whether a pack declares the roster's rules
+ * (Rostering), and the calling pack when it is not that pack but one declaring `workedOn` (Jobs),
+ * which records against its own pack's records only.
  */
-export async function assertTimeCall(ctx: HandlerContext, name: string): Promise<void> {
+export interface TimeCall {
+  /** A pack declares the roster's rules: its `recordsTime` switches all recording, its rosterers approve. */
+  rostering: boolean;
+  /** The calling pack, when it records against its own records only; null for the roster's pack. */
+  ownPack: string | null;
+}
+
+/**
+ * A time call: a shipped pack's tool (the pack declaring the roster's rules, or one declaring
+ * `workedOn`), a person's own (never an AI acting for one, whatever is granted), with recording
+ * switched on where a pack declares the roster's rules. Refused otherwise, saying nothing of any
+ * entry. Where no pack declares the roster's rules, recording is on for time against a `workedOn`
+ * record (`againstOf` refuses the rest).
+ */
+export async function assertTimeCall(ctx: HandlerContext, name: string): Promise<TimeCall> {
   await assertShippedToolRun(ctx, name);
   const tool = ctx.extension?.tool;
   if (tool?.humanOnly !== true || tool.calledBy?.actor !== "human") {
@@ -63,13 +84,53 @@ export async function assertTimeCall(ctx: HandlerContext, name: string): Promise
       { rule: "human_only" },
     );
   }
-  if (!(await timeSettings(ctx.db)).recordsTime) {
+  const caller = ctx.extension?.id ?? "";
+  const roster = await rosteringPacks(ctx.db);
+  const ownPack = roster.includes(caller) ? null : caller;
+  if (ownPack && !listObjects().some((o) => o.extension === ownPack && o.workedOn)) {
+    throw new UnknownOperationError(name);
+  }
+  if (roster.length && !(await timeSettings(ctx.db)).recordsTime) {
     throw new ConflictError(
       "Staff do not record their time here: whoever runs the roster switches it on in Rostering's settings.",
       { rule: "time_not_recorded" },
     );
   }
+  return { rostering: roster.length > 0, ownPack };
 }
+
+/**
+ * Refuses recording against `ref` through this call before anything of it is read: another pack's
+ * record from a pack that records against its own only, and, where no pack declares the roster's
+ * rules, anything but a `workedOn` record (other work and plain shifts: nobody approves them).
+ */
+export function assertMayRecordAgainst(call: TimeCall, ref: AgainstRef | null): void {
+  const object = ref ? getObject(ref.object) : undefined;
+  if (ref && call.ownPack && object?.extension !== call.ownPack) {
+    throw new ForbiddenError("This tool records time against its own pack's records only.", {
+      rule: "other_pack",
+    });
+  }
+  if (!call.rostering && !object?.workedOn) {
+    throw new ConflictError(
+      ref
+        ? "Time is recorded here against a job only."
+        : "Time is recorded here against a job: say which one.",
+      { rule: "time_not_recorded" },
+    );
+  }
+}
+
+/** Whether a proposed shift may be recorded through this call (else nothing is proposed). */
+const mayPropose = (call: TimeCall, a: Against | null) => {
+  if (!a) return false;
+  try {
+    assertMayRecordAgainst(call, a);
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 /** The caller's own entry, or not found (someone else's is as if it were not there). */
 async function ownEntry(ctx: HandlerContext, id: string): Promise<StoredEntry> {
@@ -169,12 +230,18 @@ export async function checkEntered(
   return localDateOfStart;
 }
 
-/** What an entry is against: `undefined` keeps it, null is other work, a ref is checked. */
+/**
+ * What an entry is against: `undefined` keeps it, null is other work, a ref is checked (and, as
+ * the person chose it, refused through this call where `assertMayRecordAgainst` says).
+ */
 async function againstOf(
   ctx: HandlerContext,
+  call: TimeCall,
   ref: AgainstRef | null | undefined,
 ): Promise<Against | null | undefined> {
-  if (ref === undefined || ref === null) return ref;
+  if (ref === undefined) return ref;
+  assertMayRecordAgainst(call, ref);
+  if (ref === null) return ref;
   return resolveAgainst(ctx, actingAccount(ctx), ref);
 }
 
@@ -314,7 +381,7 @@ export const staffingTimeClockIn = defineOperation({
   redact: ["note"],
   auditSummary: (output) => ({ id: output.id, replayed: output.replayed }),
   async handler(input, ctx) {
-    await assertTimeCall(ctx, "staffing.time.clockIn");
+    const call = await assertTimeCall(ctx, "staffing.time.clockIn");
     const account = actingAccount(ctx);
     if (input.key) {
       const made = await ctx.db
@@ -346,9 +413,12 @@ export const staffingTimeClockIn = defineOperation({
     }
     const now = secondsOf(ctx.now);
     const proposed = input.against === undefined;
-    const against = proposed
+    let against = proposed
       ? await proposedShift(ctx, account, now)
-      : await againstOf(ctx, input.against);
+      : await againstOf(ctx, call, input.against);
+    // A shift this call may not record against is not proposed: the start is other work, which
+    // `againstOf` refuses where other work is not recorded.
+    if (proposed && !mayPropose(call, against ?? null)) against = await againstOf(ctx, call, null);
     if (against?.shift && against.ends !== null && against.ends <= now) {
       throw new ValidationError(
         "This shift is over: enter the time you worked on it instead of starting the clock",
@@ -490,14 +560,14 @@ export const staffingTimeEnter = defineOperation({
   redact: ["note"],
   auditSummary: (output) => ({ id: output.id }),
   async handler(input, ctx) {
-    await assertTimeCall(ctx, "staffing.time.enter");
+    const call = await assertTimeCall(ctx, "staffing.time.enter");
     const account = actingAccount(ctx);
     const { org, zone } = await zones(ctx, input.zone);
     const starts = instantOf(input.startsAt, zone);
     const ends = instantOf(input.endsAt, zone);
     const breakMins = input.breakMinutes ?? 0;
     const date = await checkEntered(ctx, starts, ends, breakMins, org);
-    const against = await againstOf(ctx, input.against ?? null);
+    const against = await againstOf(ctx, call, input.against ?? null);
     await assertNoOverlap(ctx, account, starts, ends);
     const id = newId("timeEntry");
     const made = {
@@ -549,7 +619,7 @@ export const staffingTimeEdit = defineOperation({
   redact: ["note"],
   auditSummary: (output) => ({ id: output.id }),
   async handler(input, ctx) {
-    await assertTimeCall(ctx, "staffing.time.edit");
+    const call = await assertTimeCall(ctx, "staffing.time.edit");
     const entry = await ownEntry(ctx, input.id);
     if (entry.state === "approved") {
       throw new ConflictError(
@@ -584,13 +654,17 @@ export const staffingTimeEdit = defineOperation({
       date = await checkEntered(ctx, starts, ends, breakMins, org, { late });
     }
     // What it is against: as given, or the shift it is against checked again (a shift given to
-    // someone else since stays theirs, never this person's time).
+    // someone else since stays theirs, never this person's time). What it was against already
+    // is not the person's choice now, so this call's limits are for a new choice only.
     const against =
       input.against === undefined && entry.against_object && entry.against_record
         ? getObject(entry.against_object)?.staffed
-          ? await againstOf(ctx, { object: entry.against_object, id: entry.against_record })
+          ? await resolveAgainst(ctx, account, {
+              object: entry.against_object,
+              id: entry.against_record,
+            })
           : undefined
-        : await againstOf(ctx, input.against);
+        : await againstOf(ctx, call, input.against);
     if (timesChanged) await assertNoOverlap(ctx, account, starts, ends, entry.id);
     const finished = ends !== null;
     const retimed = timesChanged || breakMins !== entry.break_minutes;
@@ -706,7 +780,7 @@ export const staffingTimeMine = defineOperation({
   toolOnly: true,
   mcp: { expose: false },
   async handler(input, ctx) {
-    await assertTimeCall(ctx, "staffing.time.mine");
+    const call = await assertTimeCall(ctx, "staffing.time.mine");
     const account = actingAccount(ctx);
     const { org } = await zones(ctx);
     const today = localParts(Date.parse(ctx.now), org).date;
@@ -738,7 +812,7 @@ export const staffingTimeMine = defineOperation({
     const proposed = open ? null : await proposedShift(ctx, account, secondsOf(ctx.now));
     return {
       open: open ? (items[0] ?? null) : null,
-      proposed: proposalOf(proposed),
+      proposed: mayPropose(call, proposed) ? proposalOf(proposed) : null,
       items: open ? items.slice(1) : items,
     };
   },

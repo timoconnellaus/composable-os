@@ -1,13 +1,13 @@
 ---
 title: "Equipment"
-description: "A register of what a business owns and looks after, with tags, suppliers, costs and warranties; faults reported by staff; items taken out of service by any staff member and put back by a manager."
+description: "A register of what a business owns and looks after, with tags, suppliers, costs and warranties; faults reported by staff and signed-in members; items taken out of service by any staff member and put back by a manager; members see what is out of order."
 sidebar:
   label: "Overview"
   order: 0
 editUrl: false
 ---
 
-A register of what a business owns and looks after, with tags, suppliers, costs and warranties; faults reported by staff; items taken out of service by any staff member and put back by a manager.
+A register of what a business owns and looks after, with tags, suppliers, costs and warranties; faults reported by staff and signed-in members; items taken out of service by any staff member and put back by a manager; members see what is out of order.
 
 
 ## What it is for
@@ -16,7 +16,8 @@ Equipment keeps a register of the things a business owns and must look after: a 
 racks, cable machines and sauna; a tradesperson's tools, test gear and vans. Each item has its
 details, where it is, who supplied it, what it cost and when its warranty ends. Staff report faults
 from the floor, and anyone who sees something unsafe takes the machine out of service in the same
-step. Only a manager puts it back.
+step. Only a manager puts it back. Signed-in members report problems from the app or the website,
+see which listed machines are out of order, and follow their own reports.
 
 It requires no other pack.
 
@@ -30,8 +31,9 @@ It requires no other pack.
   is listed for members (not listed by default) and notes.
 - **States of an item**: in service, **out of service** (why, and since when) or retired (final).
 - **Fault** (`equipment.fault`): a report that something is wrong with an item: what is wrong, how
-  bad (safety risk, not working, worn or cosmetic), an optional photo, and who reported it. Its
-  title reads "<item> fault" unless one is given.
+  bad (safety risk, not working, worn or cosmetic), an optional photo, when it was reported and who
+  reported it: a member of staff, or a signed-in member (set by the host). Its title reads
+  "<item> fault" unless one is given.
 - **States of a fault**: reported, acknowledged, then fixed, not a fault or a duplicate (final),
   each close with why.
 
@@ -73,6 +75,20 @@ It requires no other pack.
   corrections they ask for wait for a person to approve, whatever the approval preset. Putting an
   item back in service is a person's own act: it is refused to them.
 - **Costs** (what an item cost to buy) are read by every staff member.
+- **What members see.** An item is listed for members or not (not listed by default). Every
+  signed-in member reads the listed items' name, category, place, state and since when it is out
+  of service, and nothing else: no cost, supplier, tag, notes, keeper, why it is out or who
+  reported what. The Out of order list is the listed items out of service (`my.list` of
+  `equipment.item` with `state` out of service). Once an item is added, only a manager lists or
+  unlists it (`setListed`), so nobody hides a machine that must not be used from members;
+  retiring unlists it.
+- **A member's report.** A signed-in member reports a problem on a listed item with
+  `reportFaultAsMember` (what is wrong, how bad): the host records them as the reporter, and an
+  item that is not listed, retired or not there is not found. Nothing is taken out of use by it; the
+  item's keeper, or the admins when it has none, is told at once, and a person decides. A member
+  has one open report per item: reporting it again while staff have not closed the first answers
+  with that one. Once made, nothing of it is theirs to change. My reports is their own faults
+  (`my.list` of `equipment.fault`): the item, what they said, how bad, its state and when.
 
 **In the admin's menu** the pack names no section of its own (ADR 1000): its lists, Equipment and
 Faults, suggest the place `equipment`. Where they sit is the client's preset's (the gym's Equipment), each place a few tabs over the routes that exist; with no preset, the menu has one place per suggested key. Its settings and set-up lists are edited in Settings → Your business, under the same place.
@@ -90,7 +106,10 @@ Faults, suggest the place `equipment`. Where they sit is the client's preset's (
    or a duplicate, with why.
 5. **Put it back.** Once it is safe, a manager calls `putBack`, or presses "Put back in service".
 6. **Retire it.** A manager calls `retire` with why (worn out, replaced, sold, lost).
-7. **Read the register.** `register` lists items with their state, keeper, supplier, warranty and
+7. **A member reports a problem.** From the app or the website, a signed-in member picks a listed
+   machine and calls `reportFaultAsMember`; the keeper or the admins are told; the member follows
+   it in My reports while a manager triages it.
+8. **Read the register.** `register` lists items with their state, keeper, supplier, warranty and
    open faults, out-of-service items and safety risks first; `item` shows one item with its faults
    newest first.
 
@@ -98,11 +117,14 @@ Faults, suggest the place `equipment`. Where they sit is the client's preset's (
 
 Items and faults, the tag's uniqueness, the states and their tools, the two permissions, the
 item's Faults tab, and the tools `register`, `item`, `reportFault`, `reportFaultOnly`, `takeOut`,
-`putBack`, `retire`, `triage`, `correctFault`, `correctOutReason` and `correctTag`.
+`putBack`, `retire`, `triage`, `correctFault`, `correctOutReason`, `correctTag` and `setListed`;
+for members, `reportFaultAsMember`, the listed items' read and their own reports, and the notice
+of a member's report.
 
 Not in the code yet: service plans, maintenance, inspections and their checklists; the item's
-keeper triaging its faults; members' fault reports, the out-of-order list and My reports;
-notices, the Task per maintenance, the dashboard and views; the blocks and screens.
+keeper triaging its faults; the notices of staff reports, overdue maintenance and warranties, the
+Task per maintenance, the dashboard and views; the blocks and screens (Report a problem, Out of
+order, the My reports section).
 
 
 ## Reference

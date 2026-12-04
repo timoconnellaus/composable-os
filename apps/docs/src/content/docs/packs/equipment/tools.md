@@ -354,14 +354,75 @@ Change an item's tag (the code on its sticker), when a sticker is replaced or wa
 | `itemId` | string | yes |   |   |
 | `tag` | string or null | yes |   |   |
 
+### setListed
+
+List an item for members, or stop listing it: a listed item is in the members' Out of order list while it is out of service (its name, category, place, state and since when, nothing else), and members may report a fault on it. Not listed, members see nothing of it. Once an item is added only a manager (equipment:manage) changes this, so nobody hides an item that must not be used from members. A retired item is never listed. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it.
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `staff` |
+| Permission | `equipment:manage` |
+| Approval | a person approves anyone else's call (`personApproves`) |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `itemId` | string | yes | min length 1, max length 64 |   |
+| `listed` | boolean | yes |   |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `itemId` | string | yes |   |   |
+| `listForMembers` | `"listed"`, `"not_listed"` | yes |   |   |
+
+### reportFaultAsMember
+
+Report a problem with a piece of equipment, as a signed-in member: which item (one the business lists for members), what is wrong and how bad (safety_risk, not_working, worn). Do not describe an injury: tell a member of staff. The staff are told at once and look at it; nothing is taken out of use by a member's report. One open report per member per item: reporting the same item again while staff have not closed the first answers with it (alreadyReported). An item that is not listed, or not there, is not found. Your reports and their state are in My reports (my.list of equipment.fault).
+
+|  |  |
+| --- | --- |
+| Risk | `write` |
+| Audiences | `customer` |
+
+#### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `itemId` | string | yes | min length 1, max length 64 |   |
+| `description` | string | yes | min length 3, max length 2000 |   |
+| `severity` | `"safety_risk"`, `"not_working"`, `"worn"` | yes |   |   |
+
+#### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `faultId` | string | yes |   |   |
+| `itemId` | string | yes |   |   |
+| `alreadyReported` | boolean | yes |   | You had already reported a problem with this item that staff have not closed: that report stands, and no second one is made |
+| `state` | `"reported"`, `"acknowledged"`, `"fixed"`, `"not_a_fault"`, `"duplicate"` or null | yes |   |   |
+| `message` | string | yes |   |   |
+
 ## Automations
 
-None.
+### memberReport
+
+**Tell of a member's report.** When a signed-in member reports a fault, tells the item's keeper, or the admins when it has none, at once. A safety risk says so first. Nothing is taken out of service: a person decides.
+
+|  |  |
+| --- | --- |
+| Trigger | record on equipment.fault (created) |
+| Steps | `tell` Tell the keeper, or the admins |
 
 ## Core operations it may call
 
 The operations its code may call through `ctx.ops`, as its manifest asks for them.
 
 - [`query.sql`](/reference/operations/query/#querysql)
+- [`me.family`](/reference/operations/me/#mefamily)
+- [`notification.send`](/reference/operations/notification/#notificationsend)
 
 Host modules it asks for: `ops`.

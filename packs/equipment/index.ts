@@ -27,9 +27,15 @@
 //     the report is `triage`'s, a manager's, and every close says why.
 // The tools in tools.ts compose the host's operations and add no rule of their own.
 //
-// Service plans and maintenance (step 4), the member's report and what members read (step 5),
-// automations, the dashboard and views (step 6), and the blocks (step 7) come later.
+// Step 5 opens it to signed-in members (reviewed, ADR 0402): they read the items the business
+// lists (`signedIn`), so what is out of order, report a fault on one (reportFaultAsMember, over
+// my.create, the host setting them as its reporter) and read their own reports (`customer`); a
+// manager alone lists or unlists an item once it is added (setListed).
+//
+// Service plans and maintenance (step 4), the other automations, the dashboard and views (step 6),
+// and the blocks (step 7) come later.
 import { defineExtension } from "@composable-os/sdk";
+import { equipmentAutomations } from "./automations.ts";
 import {
   correctFault,
   correctOutReason,
@@ -42,8 +48,10 @@ import {
   REPORT,
   register,
   reportFault,
+  reportFaultAsMember,
   reportFaultOnly,
   retire,
+  setListed,
   takeOut,
   triage,
 } from "./tools.ts";
@@ -78,7 +86,10 @@ export default defineExtension({
     // query.sql: the register's one read, items with their supplier and open faults over the
     // rec_* views. organisation: the supplier's name on an item.
     read: ["organisation"],
-    operations: ["query.sql"],
+    // notification.send: the member's report told to the keeper or the admins (automations.ts).
+    // me.family: a member's own Person, for the key that holds one open report per member per
+    // item (reportFaultAsMember). my.* is not listed: it is granted by object.
+    operations: ["query.sql", "me.family", "notification.send"],
     modules: ["ops"],
   },
   // Reporting (and taking out of service) is every staff member's, and a coach's or a cleaner's
@@ -176,8 +187,13 @@ export default defineExtension({
             { value: "not_listed", label: "Not listed" },
           ],
           description:
-            "Whether members may see it in the out-of-order list. Not listed until someone " +
-            "chooses; retiring an item unlists it.",
+            "Whether members may see it in the out-of-order list and report a fault on it. Not " +
+            "listed until someone chooses; after the item is added only a manager changes it " +
+            "(setListed); retiring an item unlists it.",
+          // Who may hide an item from members is a manager (ADR 0862, step 5): once the item
+          // exists, only the pack's setListed (equipment:manage) and retire change it, so nobody
+          // unlists a machine that must not be used from the members' Out of order list.
+          lockedIn: ["in_service", "out_of_service", "retired"],
         },
         state: {
           type: "select",
@@ -213,7 +229,21 @@ export default defineExtension({
           expression: 'coalesce(state, "in_service") == "retired"',
         },
       },
-      indexes: [["state", "category"], ["category"], ["keeper"], ["warrantyUntil"]],
+      indexes: [
+        ["state", "category"],
+        ["category"],
+        ["keeper"],
+        ["warrantyUntil"],
+        // The members' read (signedIn): the listed items, out of service first.
+        ["listForMembers", "state"],
+      ],
+      // Every signed-in member reads the items the business lists (decision 5, ADR 0447): their
+      // name, category, place, state and since when out of service, and nothing else (no cost,
+      // supplier, notes, keeper, tag or why). The Out of order list is those out of service.
+      signedIn: {
+        read: ["name", "category", "place", "state", "outSince"],
+        when: { field: "listForMembers", in: ["listed"] },
+      },
       // The code on its sticker names one item in or out of service (ADR 0502): the database
       // refuses the second, whoever writes it, an import included. Folded (ADR 0864): `tm-03 `
       // is `TM-03`. A retired item gives its tag up to its replacement; one without a tag is
@@ -254,7 +284,8 @@ export default defineExtension({
       titleDefault: { from: ["item"], suffix: "fault" },
       description:
         "A report that something is wrong with an item: what is wrong and how bad. Reported by " +
-        "staff, then acknowledged and closed as fixed, not a fault or a duplicate by a manager.",
+        "staff or a signed-in member, then acknowledged and closed as fixed, not a fault or a " +
+        "duplicate by a manager.",
       place: { key: "equipment", order: 71 },
       fields: {
         title: { type: "text", label: "Title" },
@@ -298,6 +329,15 @@ export default defineExtension({
           snapshotOf: "reportedBy",
           readOnly: true,
         },
+        // A member who reported it (step 5): set by the host to the caller, never given. Not
+        // required, so erasing the member clears it and the fault stays as the item's history.
+        reporter: {
+          type: "relation",
+          label: "Reported by member",
+          to: "person",
+          readOnly: true,
+          description: "The signed-in member who reported it, set by the host.",
+        },
         reportKey: {
           type: "text",
           label: "Report key",
@@ -328,7 +368,18 @@ export default defineExtension({
       indexes: [
         ["item", "state"],
         ["state", "severity"],
+        // A member's own reports (My reports), newest first.
+        ["reporter", "createdAt"],
       ],
+      // A member reads their own reports (My reports, decision 2): which item, what they said, how
+      // bad, its state and when. Never who else reported, why it was closed, or the staff's
+      // notes. They make one only through reportFaultAsMember (the reviewed customer write, ADR
+      // 0402), which sets what it says; nothing of it is theirs to change after.
+      customer: {
+        field: "reporter",
+        read: ["item", "description", "severity", "state", "createdAt"],
+        write: [],
+      },
       // One open fault per report (a retry of a call stopped part way makes no second).
       unique: [{ fields: ["reportKey"], states: OPEN_FAULT }],
       states: {
@@ -399,5 +450,8 @@ export default defineExtension({
     correctFault,
     correctOutReason,
     correctTag,
+    setListed,
+    reportFaultAsMember,
   },
+  automations: equipmentAutomations,
 });

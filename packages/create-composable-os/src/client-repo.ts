@@ -30,6 +30,14 @@ import {
   mobileRole,
 } from "@composable-os/product";
 import {
+  checkBespokeProduct,
+  type Menu,
+  type PackFacts,
+  PRODUCTS,
+  type ProductIssue,
+  packFacts,
+} from "@composable-os/products";
+import {
   assetHash,
   CloudflareClient,
   contentTypeOf,
@@ -41,6 +49,7 @@ import {
   sha256Hex,
   toBase64,
 } from "@composable-os/release";
+import type { ExtensionManifest } from "@composable-os/sdk";
 import { writeBrand } from "./app.ts";
 import { lineDiff } from "./diff.ts";
 import { HOST_MODULES, recordHostModules, STATE_FILE, upgradeHostModules } from "./host-modules.ts";
@@ -966,6 +975,47 @@ async function checkOrgExtensions(root: string, io: Io): Promise<boolean> {
   return ok;
 }
 
+/** What each of the org's own extensions offers a menu, read from its manifest. */
+async function ownExtensionFacts(root: string): Promise<Record<string, PackFacts>> {
+  const dirs = orgExtensionDirs(root);
+  if (!dirs.length) return {};
+  const { extensionManifest } = await import("@composable-os/extension-check/cli");
+  const facts: Record<string, PackFacts> = {};
+  for (const dir of dirs) {
+    const manifest = await extensionManifest(dir);
+    if (!manifest) continue;
+    try {
+      facts[basename(dir)] = packFacts(manifest as ExtensionManifest);
+    } catch {
+      // A manifest that cannot be read as a pack's offers nothing a menu may name.
+    }
+  }
+  return facts;
+}
+
+/**
+ * A bespoke product as the host reads it (`product-definitions/<sha256>.json`, stage 81 step 6):
+ * its id, label, packs and menu, checked (`checkBespokeProduct`), with its bytes and their hash.
+ */
+export async function bespokeDefinition(
+  root: string,
+  product: ClientProductDefinition,
+  packs: readonly string[],
+  carried: readonly string[],
+): Promise<{ bytes: Uint8Array; hash: string } | { issues: ProductIssue[] }> {
+  const menu = product.menu as unknown as Menu;
+  const issues = checkBespokeProduct(
+    { packs: [...packs], menu },
+    carried,
+    await ownExtensionFacts(root),
+  );
+  if (issues.length) return { issues };
+  const bytes = new TextEncoder().encode(
+    JSON.stringify({ id: product.id, label: product.label, packs, menu }),
+  );
+  return { bytes, hash: await sha256Hex(bytes) };
+}
+
 function walkFiles(dir: string, base = dir): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -1300,6 +1350,8 @@ export async function deploy(flags: Flags, deps: Deps): Promise<number> {
   }
   const ownBytes = new TextEncoder().encode(JSON.stringify({ extensions: own }));
   const ownHash = own.length ? await sha256Hex(ownBytes) : "";
+  // A bespoke product's menu (stage 81 step 6) is pinned by hash too; none pinned clears it.
+  let definitionBytes: Uint8Array | null = null;
   const envSettings = environment ? product.environments?.[environment] : undefined;
   const hostFlags: Flags = {
     ...flags,
@@ -1309,6 +1361,7 @@ export async function deploy(flags: Flags, deps: Deps): Promise<number> {
     yes: flags.yes ?? true,
     packs: product.packs.join(","),
     "org-extensions": ownHash,
+    "product-definition": "",
     ...(envSettings?.hostname && !str(flags, "hostname") ? { hostname: envSettings.hostname } : {}),
   };
   const scoped: Deps = {
@@ -1330,6 +1383,24 @@ export async function deploy(flags: Flags, deps: Deps): Promise<number> {
       `${release.label} ${product.platform.version} does not carry the pack${missing.length > 1 ? "s" : ""} ${missing.join(", ")} that product.ts lists${brought.some((p) => missing.includes(p)) ? " or its packs require" : ""} (it carries ${[...inRelease].sort().join(", ") || "none"}): the platform needs it in a release first. Nothing was deployed.`,
     );
     return 1;
+  }
+  if (product.menu) {
+    // A bespoke product (ADR 1002): its menu held to the release's packs and the repository's own
+    // extensions before anything changes, then pinned by hash beside them for the host to read.
+    const definition = await bespokeDefinition(
+      root,
+      product,
+      [...product.packs, ...brought],
+      [...inRelease],
+    );
+    if ("issues" in definition) {
+      for (const issue of definition.issues)
+        io.err(`product.ts menu.${issue.path}: ${issue.message}`);
+      io.err("product.ts's menu does not hold to the release's packs: nothing was deployed.");
+      return 1;
+    }
+    definitionBytes = definition.bytes;
+    hostFlags["product-definition"] = definition.hash;
   }
   if (brought.length) {
     hostFlags.packs = [...product.packs, ...brought].join(",");
@@ -1436,6 +1507,20 @@ export async function deploy(flags: Flags, deps: Deps): Promise<number> {
     const bucket = blobsBucket(manifest, located.state);
     await api.putR2Object(accountId, bucket, `org-extensions/${ownHash}.json`, ownBytes);
     io.out(`Org extensions: ${own.map((e) => e.id).join(", ")} (${ownHash.slice(0, 12)}…)`);
+  }
+  // The bespoke product, pinned by hash: the host builds menus from it.
+  const definitionHash = str(hostFlags, "product-definition") ?? "";
+  if (definitionBytes && definitionHash) {
+    const located = await locateDeployment(api, accountId, database);
+    if (!located?.state) throw new CliError("The host's deployment state is missing.");
+    const bucket = blobsBucket(manifest, located.state);
+    await api.putR2Object(
+      accountId,
+      bucket,
+      `product-definitions/${definitionHash}.json`,
+      definitionBytes,
+    );
+    io.out(`Product: ${product.label}'s own menu (${definitionHash.slice(0, 12)}…)`);
   }
 
   // The gatekeepers' secrets: set by a person, never by product.ts. Which are missing, and how.
@@ -1618,4 +1703,89 @@ export async function regenerate(flags: Flags, deps: Deps): Promise<number> {
 export function isClientRepo(dir: string): boolean {
   const file = join(dir, "product.ts");
   return existsSync(file) && readFileSync(file, "utf8").includes("defineClientProduct");
+}
+
+// ---- cos product copy ----------------------------------------------------------------------------
+
+/**
+ * `cos product copy <id>` in a client repo (stage 81 step 6, ADR 1002): a bespoke product started
+ * from one the platform ships. Writes that product's menu into product.ts (`menu`), to change
+ * freely, and adds its packs to `packs`, so the menu's packs are listed. Refused for a product the
+ * platform does not ship and for a product.ts that has a menu already (it is the client's own
+ * now: change it there). Deploys nothing: `cos deploy` checks the menu and pins it.
+ */
+export async function productCopy(positional: string[], flags: Flags, deps: Deps): Promise<number> {
+  const { io } = deps;
+  const known = Object.keys(PRODUCTS).sort().join(", ");
+  const id = positional[0];
+  if (!id) {
+    io.err(`Name the product to copy: cos product copy <product> (${known}).`);
+    return 2;
+  }
+  const source = Object.hasOwn(PRODUCTS, id) ? PRODUCTS[id] : undefined;
+  if (!source) {
+    io.err(`The platform ships no product "${id}" (it ships ${known}). Nothing was changed.`);
+    return 1;
+  }
+  const root = resolve(str(flags, "dir") ?? process.cwd());
+  const product = await loadClientProduct(root);
+  if (product.menu) {
+    io.err(
+      "product.ts has a menu already: it is this product's own, so change it there. Nothing was changed.",
+    );
+    return 1;
+  }
+  const file = join(root, "product.ts");
+  const before = readFileSync(file, "utf8");
+  const packs = [...source.packs, ...product.packs.filter((p) => !source.packs.includes(p))];
+  const after = withMenu(before, source.menu, packs);
+  if (!after) {
+    io.err(
+      "Could not find defineClientProduct({ … }) and its packs in product.ts to add the menu. Nothing was changed.",
+    );
+    return 1;
+  }
+  writeFileSync(file, after);
+  try {
+    const copied = await loadClientProduct(root);
+    if (!copied.menu) throw new CliError("the menu written is not read back from product.ts");
+  } catch (error) {
+    writeFileSync(file, before);
+    io.err(
+      `product.ts would not load with the menu (${(error as Error).message}). Nothing was changed.`,
+    );
+    return 1;
+  }
+  const added = packs.filter((p) => !product.packs.includes(p));
+  io.out(
+    `Copied the ${source.label} product's menu into product.ts (${source.menu.places.length} places: ${source.menu.places.map((p) => p.label).join(", ")}).`,
+  );
+  if (added.length) io.out(`Its packs are listed too: ${added.join(", ")}.`);
+  io.out(
+    "The menu is this product's own now: change it freely in product.ts. cos deploy checks it against the release's packs and your own extensions, then pins it for the host.",
+  );
+  return 0;
+}
+
+/** product.ts with `menu` added to its client product and `packs` set, or null when not found. */
+function withMenu(text: string, menu: Menu, packs: readonly string[]): string | null {
+  const call = /defineClientProduct\s*\(\s*\{/.exec(text);
+  if (!call) return null;
+  const open = call.index + call[0].length - 1;
+  const close = closingBrace(text, open);
+  if (close < 0) return null;
+  const body = text.slice(open, close);
+  const packsAt = /(["']?packs["']?\s*:\s*)\[[^\]]*\]/.exec(body);
+  if (!packsAt) return null;
+  const indent = /\n([ \t]+)\S/.exec(body)?.[1] ?? "  ";
+  const quoted = /["']packs["']/.test(packsAt[0]);
+  const withPacks =
+    body.slice(0, packsAt.index) +
+    `${packsAt[1]}${JSON.stringify(packs)}` +
+    body.slice(packsAt.index + packsAt[0].length);
+  const value = JSON.stringify(menu, null, 2).replaceAll("\n", `\n${indent}`);
+  const trimmed = withPacks.trimEnd();
+  const comma = trimmed.endsWith(",") || trimmed.endsWith("{") ? "" : ",";
+  const key = quoted ? '"menu"' : "menu";
+  return `${text.slice(0, open)}${trimmed}${comma}\n${indent}// The product's own menu (cos product copy, stage 81): change it freely; cos deploy checks it.\n${indent}${key}: ${value},\n${text.slice(close)}`;
 }

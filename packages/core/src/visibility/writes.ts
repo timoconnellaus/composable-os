@@ -166,14 +166,14 @@ export interface RecordWriter {
     ctx: HandlerContext,
     object: ObjectDefinition,
     values: Record<string, unknown>,
-    options?: { seamSet?: ReadonlySet<string> },
+    options?: { seamSet?: ReadonlySet<string>; toolSet?: ReadonlySet<string> },
   ): Promise<string>;
   update(
     ctx: HandlerContext,
     object: ObjectDefinition,
     id: string,
     values: Record<string, unknown>,
-    options?: { from?: string | undefined },
+    options?: { from?: string | undefined; toolSet?: ReadonlySet<string> },
   ): Promise<boolean>;
   /** Moves a record to Trash with every rule `record.delete` holds. */
   delete(ctx: HandlerContext, object: ObjectDefinition, id: string): Promise<void>;
@@ -385,8 +385,13 @@ export async function createVisible(
   };
   // For a dependant, the final check (assertVisibleWrites) adds the link's guard to the batch.
   const create = recordWriter.create;
-  const seamSet = new Set(madeBy ? [madeBy] : []);
-  const id = await recording(writer, (host) => create(host, object, owned, { seamSet }));
+  // Whose it is is the seam's to set (so the field may be read-only to everyone else), as is who
+  // made it. The fields the calling tool lists in customerFields are its extension's own to set
+  // when the record is made, read-only ones included (ADR 0862, stage 59 step 5).
+  const seamSet = new Set([scope.declaration.field, ...(madeBy ? [madeBy] : [])]);
+  const widened = writer.widened?.get(object.name);
+  const toolSet = new Set(Object.keys(plain).filter((field) => widened?.has(field)));
+  const id = await recording(writer, (host) => create(host, object, owned, { seamSet, toolSet }));
   writer.host.write(...restrictedWrites(writer.host, object, id, restricted));
   return { id };
 }
@@ -447,7 +452,11 @@ export async function updateVisible(
   if (!update) throw new OperationError("internal", `No writer for ${object.name}`);
   // `from` is passed by the tool and judged by the record code: a move made from a current read.
   const from = options.from === undefined ? {} : { from: options.from };
-  await recording(writer, (host) => update(host, object, id, plain, from));
+  // The fields the calling tool lists go to the record code as on a create, which refuses the
+  // read-only ones on an update: a tool sets them once, when it makes the record (ADR 0862).
+  const widened = writer.widened?.get(object.name);
+  const toolSet = new Set(Object.keys(plain).filter((field) => widened?.has(field)));
+  await recording(writer, (host) => update(host, object, id, plain, { ...from, toolSet }));
 }
 
 /**

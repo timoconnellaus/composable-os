@@ -12,8 +12,9 @@ export const host = defineHost({
     resourcePrefix: "crm-",
   },
   packs: ["deals", "leads", "lifecycle"],
-  // Its menu (stage 79, ADR 1000): the CRM's places, Organisations kept as one.
-  preset: "crm",
+  // Its product (stage 81 step 6, ADR 1002): the CRM's packs and its menu (stage 79, ADR 1000:
+  // its places, Organisations kept as one). A deployment's COS_PRODUCT var overrides it.
+  defaultProduct: "crm",
   updateRepository: "timoconnellaus/composable-os",
   // Where the hosted CRM is served from is still open (ADR 0400): the value is unchanged.
   billingUrl: "https://app.relationshiposcrm.com/billing",

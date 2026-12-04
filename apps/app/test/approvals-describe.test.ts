@@ -5,11 +5,15 @@ import {
   actionTitle,
   diffLines,
   groupPreview,
+  isRecordId,
+  type ObjectWords,
   type PreviewEntry,
+  pendingActionTitle,
   readAgainSuggestion,
-  shortId,
   summariseDecision,
+  unnamed,
 } from "../src/components/approvals/describe.ts";
+import { formatDateTime } from "../src/lib/format.ts";
 
 const update = (id: string, diff: PreviewEntry["diff"]): PreviewEntry => ({
   object: "person",
@@ -90,10 +94,192 @@ describe("groupPreview", () => {
   });
 });
 
-describe("shortId", () => {
-  it("shortens real ids and names provisional ones", () => {
-    expect(shortId("per_01JBCDEFGHJKMNPQRSTVWXYZ12")).toBe("per_01JB…");
-    expect(shortId("per_pending_01JB")).toBe("new person");
+describe("unnamed", () => {
+  it("names a record with no name to show by its kind, never its id (U14)", () => {
+    expect(unnamed("person", "per_01JBCDEFGHJKMNPQRSTVWXYZ12")).toBe("Person");
+    expect(unnamed("", "per_pending_01JBCDEFGHJKMNPQRSTVWXYZ12")).toBe("New person");
+    expect(unnamed("shop.variant", VARIANT, objects)).toBe("Variant");
+    expect(unnamed("shop.variant", VARIANT)).toBe("Variant");
+  });
+});
+
+// Issue #695: an approval card names each record the way the record's page does.
+const VARIANT = "rec_01M8ABCDEFGHJKMNPQRSTVWXYZ";
+const TEE = "rec_01M8BBCDEFGHJKMNPQRSTVWXYZ";
+const HOODIE = "rec_01M8CBCDEFGHJKMNPQRSTVWXYZ";
+const WORDS: Record<string, ObjectWords> = {
+  "shop.variant": {
+    label: "Variant",
+    plural: "Variants",
+    fields: [
+      { name: "item", label: "Item", fieldType: "relation", options: { to: "shop.item" } },
+      { name: "name", label: "Name", fieldType: "text", options: null },
+      { name: "price", label: "Price", fieldType: "currency", options: null },
+      { name: "cost", label: "Supplier cost", fieldType: "currency", options: { currency: "USD" } },
+      { name: "weight", label: "Weight (g)", fieldType: "number", options: null },
+      { name: "margin", label: "Margin", fieldType: "percent", options: null },
+      {
+        name: "restockDay",
+        label: "Restock day",
+        fieldType: "number",
+        options: { format: "weekday" },
+      },
+      { name: "onSaleFrom", label: "On sale from", fieldType: "date", options: null },
+      { name: "countedAt", label: "Last counted", fieldType: "datetime", options: null },
+      { name: "tracked", label: "Track stock", fieldType: "boolean", options: null },
+      {
+        name: "status",
+        label: "Status",
+        fieldType: "select",
+        options: { choices: [{ value: "on_sale", label: "On sale" }] },
+      },
+    ],
+  },
+  "shop.item": { label: "Item", plural: "Items", fields: [] },
+};
+const objects = (name: string) => WORDS[name];
+const names = new Map([
+  [VARIANT, "Club tee, M"],
+  [TEE, "Club tee"],
+  [HOODIE, "Club hoodie"],
+]);
+
+/** Every word a card would show for these groups, its heading's kind included. */
+function shown(groups: ReturnType<typeof groupPreview>): string[] {
+  return groups.flatMap((g) => g.lines.flatMap((l) => [l.label, l.text, l.before ?? ""]));
+}
+
+describe("an approval card names records, never ids (issue #695)", () => {
+  const moveVariant: PreviewEntry = {
+    object: "shop.variant",
+    id: VARIANT,
+    action: "update",
+    diff: { item: { before: TEE, after: HOODIE } },
+  };
+
+  it("names a relation's records before and after", () => {
+    expect(diffLines(moveVariant, { names, objects })).toEqual([
+      { kind: "change", label: "Item", text: "Club hoodie", before: "Club tee" },
+    ]);
+  });
+
+  it("says a record it cannot name by its kind", () => {
+    const lines = diffLines(moveVariant, { objects });
+    expect(lines).toEqual([{ kind: "change", label: "Item", text: "an item", before: "an item" }]);
+    expect(diffLines(moveVariant).flatMap((l) => [l.text, l.before])).not.toContain(TEE);
+  });
+
+  it("names records in lists and links", () => {
+    const lines = diffLines(
+      {
+        object: "task",
+        id: "tsk_01M8ABCDEFGHJKMNPQRSTVWXYZ",
+        action: "update",
+        diff: { links: { before: [], after: [{ object: "shop.variant", id: VARIANT }] } },
+      },
+      { names, objects },
+    );
+    expect(lines).toEqual([{ kind: "add", label: "Links", text: "Club tee, M" }]);
+  });
+
+  it("titles the action by the object's label, not its key", () => {
+    expect(
+      pendingActionTitle(
+        { operation: "record.update", preview: [moveVariant], input: { object: "shop.variant" } },
+        objects,
+      ),
+    ).toBe("Update variant");
+    expect(actionTitle("record.update", [moveVariant, { ...moveVariant, id: TEE }])).toBe(
+      "Update 2 variants",
+    );
+  });
+
+  it("says a stock correction as the stock of its record, with its reason", () => {
+    const groups = groupPreview(
+      [
+        {
+          object: "stock_movement",
+          id: "stm_01M8ABCDEFGHJKMNPQRSTVWXYZ",
+          action: "create",
+          diff: {
+            object: { before: null, after: "shop.variant" },
+            record: { before: null, after: VARIANT },
+            place: { before: null, after: "default" },
+            kind: { before: null, after: "adjusted" },
+            quantity: { before: null, after: 12 },
+            reason: { before: null, after: "A box of 12 arrived from the supplier" },
+          },
+        },
+      ],
+      { names, objects },
+    );
+    expect(groups).toHaveLength(1);
+    expect(groups[0]?.about).toEqual({ object: "shop.variant", id: VARIANT });
+    expect(groups[0]?.lines).toEqual([
+      { kind: "add", label: "Correction", text: "+12" },
+      { kind: "note", label: "Reason", text: "A box of 12 arrived from the supplier" },
+    ]);
+    expect(shown(groups).filter(isRecordId)).toEqual([]);
+    expect(shown(groups).join(" ")).not.toMatch(/shop\.variant|adjusted|default/);
+  });
+
+  it("says a record moved to Trash in words: dates, money and choices as its page shows them", () => {
+    const lines = diffLines(
+      {
+        object: "shop.variant",
+        id: VARIANT,
+        action: "delete",
+        diff: {
+          item: { before: TEE, after: null },
+          price: { before: 70, after: null },
+          cost: { before: 12.5, after: null },
+          weight: { before: 1250, after: null },
+          margin: { before: 35, after: null },
+          restockDay: { before: 3, after: null },
+          onSaleFrom: { before: "2026-11-02", after: null },
+          countedAt: { before: "2026-12-01T09:30:00.000Z", after: null },
+          tracked: { before: true, after: null },
+          status: { before: "on_sale", after: null },
+          deletedAt: { before: null, after: "2026-12-03T19:58:00.000Z" },
+          deletedBy: { before: null, after: "usr_01M8ABCDEFGHJKMNPQRSTVWXYZ" },
+        },
+      },
+      { names, objects, currency: "EUR" },
+    );
+    const words = lines.flatMap((l) => [l.label, l.text, l.before ?? ""]).join("\n");
+    expect(lines[0]).toEqual({ kind: "remove", label: "", text: "Moved to Trash" });
+    expect(lines).toContainEqual({ kind: "remove", label: "Item", text: "Club tee" });
+    // Money in the host's base currency, never a default; a field's own currency says its code.
+    expect(lines).toContainEqual({ kind: "remove", label: "Price", text: "€70.00" });
+    expect(lines).toContainEqual({ kind: "remove", label: "Supplier cost", text: "$12.50 USD" });
+    expect(lines).toContainEqual({ kind: "remove", label: "Weight (g)", text: "1,250" });
+    expect(lines).toContainEqual({ kind: "remove", label: "Margin", text: "35%" });
+    expect(lines).toContainEqual({ kind: "remove", label: "Restock day", text: "Wednesday" });
+    expect(lines).toContainEqual({
+      kind: "remove",
+      label: "Last counted",
+      text: formatDateTime("2026-12-01T09:30:00.000Z"),
+    });
+    expect(formatDateTime("2026-12-01T09:30:00.000Z")).toMatch(/1 Dec 2026/);
+    expect(lines).toContainEqual({ kind: "remove", label: "On sale from", text: "2 Nov 2026" });
+    expect(lines).toContainEqual({ kind: "remove", label: "Track stock", text: "Yes" });
+    expect(lines).toContainEqual({ kind: "remove", label: "Status", text: "On sale" });
+    // When it went to Trash, and who moved it, the action's own line already says.
+    expect(words).not.toMatch(/Deleted|usr_/);
+    // No raw date or time anywhere, nor a field's key or a choice's code.
+    expect(words).not.toMatch(/\d{4}-\d{2}-\d{2}/);
+    expect(words).not.toMatch(/countedAt|onSaleFrom|on_sale/);
+  });
+
+  it("says a date the screen has no field for as a date, never raw", () => {
+    const lines = diffLines(update("per_1", { renewsOn: { before: null, after: "2027-01-15" } }));
+    expect(lines).toEqual([{ kind: "add", label: "Renews on", text: "15 Jan 2027" }]);
+  });
+
+  it("recognises record ids", () => {
+    expect(isRecordId(VARIANT)).toBe(true);
+    expect(isRecordId("per_pending_01M8ABCDEFGHJKMNPQRSTVWXYZ")).toBe(true);
+    expect(isRecordId("Club tee")).toBe(false);
   });
 });
 

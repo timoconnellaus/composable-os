@@ -24,7 +24,7 @@ import { ForbiddenError } from "../errors.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import type { NotificationLink } from "../notifications/types.ts";
 import type { HandlerContext } from "../operation.ts";
-import { parseGrants } from "../pack-roles.ts";
+import { loadStaffRights, parseGrants } from "../pack-roles.ts";
 import { jsonList } from "../records/common.ts";
 import { extensionSettingValues } from "../records/windows.ts";
 
@@ -77,6 +77,7 @@ interface StaffingDeclaration {
     enterDays?: string;
     finishMissingHours?: string;
     matchMinutes?: string;
+    recordedFrom?: string;
   };
 }
 
@@ -90,6 +91,7 @@ const SETTING_KEYS = [
   "enterDays",
   "finishMissingHours",
   "matchMinutes",
+  "recordedFrom",
 ] as const;
 
 /** The installed, active, shipped packs that declare the roster's rules (ADR 0626). */
@@ -185,6 +187,76 @@ export async function rosteringDeclared(db: Kysely<CoreDatabase>): Promise<boole
   return (await declarations(db)).length > 0;
 }
 
+/** The installed, active, shipped packs that declare the roster's rules (Rostering), by id. */
+export async function rosteringPacks(db: Kysely<CoreDatabase>): Promise<string[]> {
+  return (await declarations(db)).map((d) => d.extension);
+}
+
+/**
+ * Whether the staff account `account` holds the pack permission `permission` (a `workedOn`
+ * object's `readers`, stage 58 step 7): an active person who is an admin, who was granted it, or
+ * whose pack role holds it. A permission every member's role reaches is not "held" here: who
+ * reads and approves a job's time is someone chosen for it.
+ */
+export async function holdsPackPermission(
+  db: Kysely<CoreDatabase>,
+  account: string,
+  permission: string,
+): Promise<boolean> {
+  const row = await db
+    .selectFrom("core_user")
+    .select(["role", "kind", "deactivated_at"])
+    .where("id", "=", account)
+    .executeTakeFirst();
+  if (!row || row.kind !== "human" || row.deactivated_at) return false;
+  if (row.role === "admin") return true;
+  const rights = await loadStaffRights(db, account);
+  return (
+    rights.grants.includes(permission) || (rights.packRole?.permissions ?? []).includes(permission)
+  );
+}
+
+/**
+ * The active people other than `except` holding any of `permissions` (as `holdsPackPermission`
+ * says): admins, those granted one, and those whose pack role holds one.
+ */
+export async function packPermissionHolders(
+  db: Kysely<CoreDatabase>,
+  permissions: readonly string[],
+  except: string,
+): Promise<string[]> {
+  const rows = await db
+    .selectFrom("core_user")
+    .select(["id", "role", "granted_permissions", "pack_role"])
+    .where("kind", "=", "human")
+    .where("deactivated_at", "is", null)
+    .where("id", "!=", except)
+    .where((eb) =>
+      eb.or([
+        eb("role", "=", "admin"),
+        eb("granted_permissions", "is not", null),
+        eb("pack_role", "is not", null),
+      ]),
+    )
+    .orderBy("id")
+    .limit(500)
+    .execute();
+  const out: string[] = [];
+  for (const r of rows) {
+    if (
+      r.role === "admin" ||
+      parseGrants(r.granted_permissions).some((p) => permissions.includes(p))
+    ) {
+      out.push(r.id);
+      continue;
+    }
+    if (!r.pack_role) continue;
+    const held = (await loadStaffRights(db, r.id)).packRole?.permissions ?? [];
+    if (held.some((p) => permissions.includes(p))) out.push(r.id);
+  }
+  return out;
+}
+
 /**
  * Refuses the caller's write of who works a shift (or a pattern's person, or a coach profile's
  * account) unless they roster, where a pack declares who rosters (ADR 0626, the review of PR #284;
@@ -244,6 +316,24 @@ export async function payPeriodSettings(db: Kysely<CoreDatabase>): Promise<{
     period: values[declared.payPeriod],
     start: values[declared.payPeriodStart],
     day: values[declared.payPeriodDay],
+  };
+}
+
+/**
+ * Where pay counts approved recorded hours from (stage 58, ADR 0852): the declaring pack's
+ * setting, with the extension that declares it, and its stored value as given (checked by the
+ * caller). Undefined when no installed pack declares it: pay counts the roster.
+ */
+export async function recordedFromDeclaration(
+  db: Kysely<CoreDatabase>,
+): Promise<{ extension: string; setting: string; value: unknown } | undefined> {
+  const declared = (await declarations(db)).find((d) => d.settings.recordedFrom);
+  if (!declared?.settings.recordedFrom) return undefined;
+  const values = await extensionSettingValues(db, declared.extension);
+  return {
+    extension: declared.extension,
+    setting: declared.settings.recordedFrom,
+    value: values[declared.settings.recordedFrom],
   };
 }
 

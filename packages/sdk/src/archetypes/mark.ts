@@ -1,10 +1,21 @@
 // The archetype mark's contract check (stage 89, ADR 1140), called by validateManifest for every
 // declared object. `adopt` refuses an object that names an archetype's part again when the pack
 // is loaded (its merged object can no longer tell); what a manifest shows is checked here: the
-// mark names an archetype, and each part it maps is played by a field of the object, once.
+// mark names an archetype, each part it maps is played by a field of the object, once, and each
+// of the object's states it maps plays one of the archetype's states (several may share one). A
+// mark may name some of the object's states: that the map covers every state, and that every one
+// of the archetype's states is played, is `adopt`'s check, made where the pack is loaded.
 import type { ObjectManifest } from "../manifest.ts";
 
 const NAME_RE = /^[a-z][a-zA-Z0-9]{0,39}$/;
+
+/**
+ * Each archetype that has states of its own, and those states: what a states map's values may be
+ * (the object's own state → the archetype's state it plays).
+ */
+export const ARCHETYPE_STATES: Readonly<Record<string, readonly string[]>> = {
+  scheduled: ["scheduled", "done", "cancelled"],
+};
 
 export function checkArchetypeMark(
   name: string,
@@ -26,5 +37,29 @@ export function checkArchetypeMark(
       contract(`${path}.fields.${part}`, `"${field}" already plays another part`);
     }
     seen.add(field);
+  }
+  const states = Object.entries(mark.states ?? {});
+  if (!states.length) return;
+  const machine = object.states;
+  const select = machine ? object.fields[machine.field] : undefined;
+  const own = new Set(select?.type === "select" ? (select.options ?? []).map((o) => o.value) : []);
+  const archetypes = ARCHETYPE_STATES[mark.name] ?? [];
+  for (const [state, as] of states) {
+    if (!machine) {
+      contract(`${path}.states.${state}`, `${name} has no states for "${state}" to be one of`);
+    } else if (!own.has(state)) {
+      contract(
+        `${path}.states.${state}`,
+        `"${state}" is not a state of ${name}'s ${machine.field}`,
+      );
+    }
+    if (!archetypes.includes(as)) {
+      contract(
+        `${path}.states.${state}`,
+        archetypes.length
+          ? `"${as}" is not one of the ${mark.name} archetype's states (${archetypes.join(", ")})`
+          : `the ${mark.name} archetype has no states for "${as}" to be one of`,
+      );
+    }
   }
 }

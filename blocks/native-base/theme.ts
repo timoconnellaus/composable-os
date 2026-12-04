@@ -9,7 +9,8 @@ export const theme = {
     background: brand.background,
     surface: "#f4f4f5",
     text: brand.text,
-    muted: "#71717a",
+    /** Quiet words, readable (4.5:1) on the background and on `surface`. */
+    muted: "#63636b",
     primary: brand.primary,
     onPrimary: brand.onPrimary,
     border: "#e4e4e7",

@@ -438,11 +438,20 @@ Spec proposed (2026-12-01). Each build step changes its own line here (CONTRIBUT
   and the fleet workflow's `client-product-set`; the staging run, moving the first client, is the
   owner's. No migration, no ADR. Runner main module 7,390 KiB of 7,680
 
-- **Step 6** — not built — needs: step 3 — Single-client hosts and a bespoke product in its own account
+- **Step 6** — built — PR #723 — Single-client hosts and a bespoke product in its own account:
+  `defaultProduct` on a host (`preset` still read) and `COS_PACKS="*"` as the deployment's
+  product's packs; `menu` in a client repository's `product.ts`, `cos product copy <product>`,
+  `checkBespokeProduct` at `cos deploy`, pinned by hash in BLOBS (`product-definitions/`) and named
+  by `COS_PRODUCT_DEFINITION`, read and checked by `setDeployedProduct`; a role's menu gives its places' order
+  (`places.mine`), and a bespoke one may differ from its places'. No migration, no ADR
 
 - **Step 7** — not built — needs: step 6, stage 75 step 1 — A bespoke client on the shared host
 
-- **Step 8** — not built — needs: step 5, step 6 — Docs and the ADR notes
+- **Step 8** — built — PR #759 — Docs and the ADR notes: dated notes on ADRs 0400, 0618 and 1000,
+  ADR 1002's "As built"; `CONTEXT.md` (Product rewritten, Addition and Bespoke added),
+  `docs/architecture.md` (`hosts/` in the layout), the presets guide renamed
+  `docs/guides/products.md`, the skills and the generated docs. `SITE.md` checked: no claim
+  changes. No migration, no ADR
 
 ## Questions for the owner
 

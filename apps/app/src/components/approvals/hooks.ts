@@ -1,10 +1,11 @@
 // Data hooks for the approval queue UI: the pending count behind the sidebar badge, record names
-// for diff previews, and approve/reject as mutations that refresh everything they can change.
+// and objects' words for diff previews, and approve/reject as mutations that refresh everything they can change.
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { callOp } from "#/lib/operations";
 import { useOp } from "#/lib/query";
-import { isProvisional, nameFromDiff, type PreviewEntry } from "./describe.ts";
+import { useSchemaObjects } from "#/lib/schema";
+import { nameFromDiff, type ObjectLookup, type PreviewEntry } from "./describe.ts";
 
 /** Pending actions waiting for review, across every change set. Refreshed on focus. */
 export function usePendingCount(): number | undefined {
@@ -17,58 +18,36 @@ export function usePendingCount(): number | undefined {
 }
 
 /**
- * Display names for the records in `entries`: from each diff (creates, renames) and, for real
- * people and organisations, from their list operation (one call per object).
+ * Names for the records the actions' previews name, by id, as their pages name them: the host's
+ * (`names` on each action, issue #695), and for records not made yet the name in their own diff
+ * (creates carry one).
  */
-export function useRecordNames(entries: readonly PreviewEntry[]): Map<string, string> {
-  const fromDiff = useMemo(() => {
-    const names = new Map<string, string>();
-    for (const entry of entries) {
-      const name = nameFromDiff(entry);
-      if (name && !names.has(entry.id)) names.set(entry.id, name);
-    }
-    return names;
-  }, [entries]);
-  const idsOf = (object: string) =>
-    [
-      ...new Set(
-        entries
-          .filter((e) => e.object === object && !isProvisional(e.id) && !fromDiff.has(e.id))
-          .map((e) => e.id),
-      ),
-    ].slice(0, 200);
-  const people = idsOf("person");
-  const orgs = idsOf("organisation");
-  const personNames = useOp(
-    "person.list",
-    {
-      filter: { field: "id", op: "in", value: people },
-      fields: ["displayName"],
-      limit: 200,
-    },
-    { enabled: people.length > 0 },
-  );
-  const orgNames = useOp(
-    "organisation.list",
-    {
-      filter: { field: "id", op: "in", value: orgs },
-      fields: ["name"],
-      limit: 200,
-    },
-    { enabled: orgs.length > 0 },
-  );
+export function useRecordNames(
+  actions: readonly { preview: readonly PreviewEntry[]; names?: Record<string, string> }[],
+): Map<string, string> {
   return useMemo(() => {
-    const names = new Map(fromDiff);
-    for (const row of personNames.data?.items ?? []) {
-      const name = (row as Record<string, unknown>).displayName;
-      if (typeof name === "string") names.set(row.id, name);
+    const names = new Map<string, string>();
+    for (const action of actions) {
+      for (const entry of action.preview) {
+        const name = nameFromDiff(entry);
+        if (name && !names.has(entry.id)) names.set(entry.id, name);
+      }
     }
-    for (const row of orgNames.data?.items ?? []) {
-      const name = (row as Record<string, unknown>).name;
-      if (typeof name === "string") names.set(row.id, name);
+    // The host's names win: they are the records' own, as they are now.
+    for (const action of actions) {
+      for (const [id, name] of Object.entries(action.names ?? {})) names.set(id, name);
     }
     return names;
-  }, [fromDiff, personNames.data, orgNames.data]);
+  }, [actions]);
+}
+
+/** Objects' words (label, plural, fields' labels) from `schema.objects`, by name. */
+export function useObjectWords(): ObjectLookup {
+  const schema = useSchemaObjects();
+  return useMemo(() => {
+    const byName = new Map((schema.data?.objects ?? []).map((o) => [o.name, o]));
+    return (object: string) => byName.get(object);
+  }, [schema.data]);
 }
 
 /** Refetches everything after a decision: applying can change any record, list or timeline. */

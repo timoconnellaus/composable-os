@@ -75,6 +75,14 @@ export function unitPriceFromRecord(price: number, rate: number, mode: TaxMode):
   return mode === "inclusive" ? price : mulDivHalfUp(price, 10000, 10000 + rate);
 }
 
+/**
+ * A price before tax (a billable record's, ADR 0757) as a unit price on a document: as it is on a
+ * document typed without tax; with the rate's tax added, rounded half up, on one typed with it.
+ */
+export function unitPriceFromNet(price: number, rate: number, mode: TaxMode): number {
+  return mode === "exclusive" ? price : mulDivHalfUp(price, 10000 + rate, 10000);
+}
+
 export interface RateTotal {
   key: string;
   label: string;

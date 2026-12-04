@@ -41,10 +41,15 @@ Read these before writing. They are the source of truth; this skill only gives t
    and its name must equal the id. An object may not take a core name (`person`, `task`, ...).
 3. **Create the package.** Copy `package.json`, `tsconfig.json` and `vitest.config.ts` from
    `packs/lifecycle/`, rename the package `@composable-os/pack-<id>`, then run `pnpm install`.
-   Add the id to `packs` in the host's definition (`hosts/<host>/host.ts`): only the
-   packs a host lists are bundled into its release, and each is installed in every deployment
-   of that host at boot. A product (`products/<id>/product.ts`) that should run it lists it in
-   its own `packs` too, and must list it if its menu names it (step 8). Keep `composableOs.optional: true` in `package.json` unless the
+   Add the id to `packs` in the hosted product's definition (`hosts/composable/host.ts`), or to
+   `HOSTED_PACKS_LEFT_OUT` there with the reason it is left out:
+   `scripts/release/test/hosted-product.test.ts` fails on a pack in neither. A host's `packs` are
+   what a client with no product is offered; a pack the CRM host should offer goes in the `packs`
+   of `hosts/crm/host.ts` too. Every release carries every pack in `packs/` (stage 81, ADR
+   1002); what a business runs is its product's. A product (`products/<id>/product.ts`) that should run it lists it in its
+   `packs` (and in its `packs` in `products/released.json`), and must list it if its menu names
+   it (step 8); each client of that product installs it at its next request. A client whose
+   product does not list it gets it only as an addition (`COS_ADDITIONS`). Keep `composableOs.optional: true` in `package.json` unless the
    request says everyone gets it: an optional extension does nothing until an admin installs it,
    so say that when you report the work.
    **Declare its tier** in `defineExtension`: `tier: "general"` when a business of a different
@@ -79,9 +84,9 @@ Read these before writing. They are the source of truth; this skill only gives t
    is an SDK function returning the parts of an object of one shape, already right: its fields,
    behaviours, and what goes with them. Each is `archetypes.<name>` from `@composable-os/sdk`;
    `packages/sdk/src/archetypes/list.ts` lists the ones built: staged (a record moving through
-   pipelines of stages an admin edits: a deal, a job). Stage 89 builds held (something a person
-   holds for a period: a membership, a pass, an enrolment) and scheduled (a booked time staff
-   work: a class, a visit) next.
+   pipelines of stages an admin edits: a deal, a job) and scheduled (a booked time staff work: a
+   class, an appointment, a visit). Stage 89 builds held (something a person holds for a period:
+   a membership, a pass, an enrolment) next.
    - Take one when the object *is* that shape, so features written once against the shape (the
      person page's "What they hold", a board by stage) work for it. Don't take one for a few of
      its fields; write those by hand.
@@ -101,6 +106,24 @@ Read these before writing. They are the source of truth; this skill only gives t
    - A new object uses the archetype's field names. An object that already holds data keeps its
      own: map them in the archetype's options (`fields: { holder: "person" }`) and keep the field
      order it had with `order: [ … ]`, so no data moves and nothing on screen changes.
+   - An object that already holds data and has its own states (who may cancel, and when)
+     keeps them with a states map: `states: { booked: "scheduled", attended: "done", cancelled:
+     "cancelled", … }` maps every one of its own states onto the archetype's state it plays;
+     several may play one (an appointment's booked, pending and unpaid are each scheduled), and
+     every one of the archetype's is played. A state left out is refused, unless it is named as
+     the archetype's state and no other plays it. The
+     object then declares its own state field and `states`, and names its live states in the
+     behaviours the archetype wired (`staffed: { live: [ … ] }`); `adopt` refuses a map naming a
+     state the object does not have, and the mark carries the map. `validateManifest` checks a
+     mark's map only for what it names (each key a state of the object, each value one of the
+     archetype's); covering every state is `adopt`'s check, when the pack is loaded.
+   - Scheduled: `archetypes.scheduled({ object: "<id>.<object>", type: { to: "<id>.<kind>",
+     label? }, staff: { one: "<the object's person field>" } | { crew: "<child object>", tools },
+     room: "<its room relation>" })`; `type` may be just `"<id>.<kind>"`, and without a label its
+     field is "Type". A record always has a kind (a shift needs one). With `one`, the record is its person's shift; with `crew`,
+     `adoptAlongside` gives the child object, each record a crew member's place at the record's
+     time, so the host refuses anyone booked in two places at once. `packs/bookings/index.ts`
+     (class, appointment) and `packs/jobs/index.ts` (visit) are the examples.
    - When the object needs to differ in a part the archetype gives, don't adopt it: write the
      object by hand.
    - Every shipped object's expanded manifest is in `products/test/__snapshots__/expanded-objects.json`.
@@ -136,7 +159,10 @@ Read these before writing. They are the source of truth; this skill only gives t
    customer field set only when the record is made (a booking's class) goes in
    `customer.createOnly` (ADR 0507). A record its customer may take back (a logged set ticked by
    mistake) declares `customer.delete: true`, and the tool puts it in the Trash with `my.delete`
-   (ADR 0414, amended); without it a customer deletes nothing.
+   (ADR 0414, amended); without it a customer deletes nothing. When it was made is the record's
+   own `createdAt`: list it in `customer.read`, never add a field that copies it (ADR 0862). A
+   field the customer's tool sets once and nobody changes after (what a report says) stays
+   read-only and goes in the tool's `customerFields`: the tool sets it when it makes the record.
 7. **Add indexes and seeds.** One index for each field a list filters or sorts by. `seed` for
    set-up records people will then edit (Deals: `objects.pipeline.seed`, `objects.stage.seed`).
 8. **Show it.** `place: { key, order }` suggests the place the object's list goes in (ADR 1000):
@@ -148,7 +174,7 @@ Read these before writing. They are the source of truth; this skill only gives t
    `navigation: "settings"`, with the `place` their list sits under in Settings. `settingsPlace`
    names the place your `settings` are about. `nav`, `navigation: "main"` and `navigationOrder`
    are refused. Where a place sits is the product's **menu** (`menu` in `products/<id>/product.ts`,
-   `docs/guides/presets.md`): for a pack a product lists, add each new screen and list to that
+   `docs/guides/products.md`): for a pack a product lists, add each new screen and list to that
    menu (or its `menu.leaves`) in the same change, or the products' check (`checkProduct`,
    `products/src/check.ts`) fails. Then `owner`; `views` for saved lists and boards; `recordTabs` and `recordPanels` to show your
    records on another record's page: each record tab (and a record screen's `record`) names the

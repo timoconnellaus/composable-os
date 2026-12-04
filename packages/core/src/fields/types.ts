@@ -235,6 +235,8 @@ export interface ObjectDefinition {
   staffed?: StaffedDefinition;
   /** Extension objects: time can be recorded against the record (stage 58, ADR 0850). */
   workedOn?: WorkedOnDefinition;
+  /** Extension objects: its records are lines an invoice takes, once (stage 39, ADR 0757). */
+  billable?: BillableDefinition;
   /** Extension objects: a claim on a thing (a room) for the record's time (stage 49, ADR 0765). */
   occupies?: OccupiesDefinition;
   /**
@@ -923,12 +925,42 @@ export interface ChecklistsDefinition {
   opens: string;
   closes: string;
   live: readonly string[];
+  /** Who oversees its runs (ADR 0861): a restricted permission of the pack; absent, who rosters. */
+  oversees?: string | undefined;
+  /** States a record enters only once its run is done (ADR 0861). */
+  requiredFor?: readonly string[] | undefined;
+  /** The state the host moves a live record to when its run is closed missed (ADR 0861). */
+  onMissed?: string | undefined;
 }
 
 /**
  * The SDK's WorkedOnSpec (ADR 0850): field names are local (as `staffed`'s are); `partOfObject` is
  * the registry name of the record a staffed visit's time also counts to, when declared.
  */
+/**
+ * The SDK's BillableSpec (ADR 0757), with the registry name of the object its records belong to
+ * (`ofObject`: a job). Field names are this object's, and `billTo`, `invoicedAt` and `takes.by`
+ * that object's.
+ */
+export interface BillableDefinition {
+  of: string;
+  ofObject: string;
+  billTo: { person: string; organisation?: string | undefined };
+  invoicedAt?: string | undefined;
+  description: string;
+  quantity: string;
+  unit?: string | undefined;
+  unitPrice: string;
+  taxCode?: string | undefined;
+  claimable: string;
+  billed: string;
+  invoice: string;
+  takes?:
+    | { by: string; field: string; when: Readonly<Record<string, readonly string[]>> }
+    | undefined;
+  permission: string;
+}
+
 export interface WorkedOnDefinition {
   live: readonly string[];
   title: string;

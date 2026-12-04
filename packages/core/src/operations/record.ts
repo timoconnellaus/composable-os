@@ -312,7 +312,12 @@ async function prepareValues(
   object: ObjectDefinition,
   values: Record<string, unknown>,
   mode: "create" | "update",
-  options: { checkReferences?: boolean; by?: Mover; seamSet?: ReadonlySet<string> } = {},
+  options: {
+    checkReferences?: boolean;
+    by?: Mover;
+    seamSet?: ReadonlySet<string>;
+    toolSet?: ReadonlySet<string>;
+  } = {},
 ): Promise<PreparedValue[]> {
   const prepared: PreparedValue[] = [];
   for (const [name, value] of Object.entries(values)) {
@@ -377,6 +382,14 @@ async function prepareValues(
         { field: name, rule: "times_follow" },
       );
     }
+    // The invoice holding a billable record (ADR 0757) is the host's alone: set and cleared by the
+    // invoice operations, never by a write, the declaring extension's own tools included.
+    if (!hostCode && object.billable?.invoice === name) {
+      throw new ValidationError(
+        `${object.name}.${name} is set by the host and cannot be written: it names the invoice holding the line`,
+        { field: name, rule: "billable_invoice" },
+      );
+    }
     if (!hostCode && hostFilled(object).has(name)) {
       throw new ValidationError(`${object.name}.${name} is set by the host and cannot be written`, {
         field: name,
@@ -385,7 +398,18 @@ async function prepareValues(
     // A publishable record's author's fields (ADR 0810): theirs alone, never staff's or an AI's,
     // the declaring extension's own code included.
     assertAuthorWrite(ctx, object, name, hostCode);
-    if (field.readOnly && !ownCode && !hostCode) {
+    // A read-only field a customer's tool lists in its customerFields (ADR 0414, amended by ADR
+    // 0862 for stage 59 step 5), set when the tool makes the customer's record through the seam:
+    // the declaring extension's own code writing its own field (customerFields names only that
+    // extension's objects), as its staff tools do. Never a holder's term or a fact a stage waits
+    // on, and never after the record is made.
+    const toolCode =
+      mode === "create" &&
+      options.toolSet?.has(name) === true &&
+      field.fieldType !== "formula" &&
+      field.extension !== undefined &&
+      !term;
+    if (field.readOnly && !ownCode && !hostCode && !toolCode) {
       throw new ValidationError(
         field.fieldType === "formula"
           ? `${object.name}.${name} is computed and cannot be set`
@@ -784,6 +808,8 @@ export async function createRecord(
     recurringConfirm?: number | undefined;
     /** Fields the visibility seam itself sets for a customer (`guardians.madeBy`, ADR 0540). */
     seamSet?: ReadonlySet<string>;
+    /** Read-only fields the customer's tool sets through the seam (its customerFields). */
+    toolSet?: ReadonlySet<string>;
     /** Fields the host copies from other records (ADR 0590): their marks are the sources'. */
     copied?: Record<string, MarkSource[]>;
     /** Fields the host generates itself, not anyone's words (a ticket's code): `default`. */
@@ -1343,6 +1369,10 @@ export async function updateRecord(
     copied?: Record<string, MarkSource[]>;
     /** The record import writes it (`record.import`): someone moving over (issue #281). */
     imported?: boolean;
+    /** Host facts platform code withdraws without moving the record (ADR 0757). */
+    withdraws?: readonly string[];
+    // Read-only fields the customer's tool lists (its customerFields): never set on an update.
+    toolSet?: ReadonlySet<string>;
   } = {},
 ): Promise<boolean> {
   const before = await loadRecord(ctx, object, id);
@@ -1412,6 +1442,7 @@ export async function updateRecord(
   const outcome = await applyTransition(ctx, object, id, before.values, valuesOf(prepared), {
     by,
     imported: options.imported,
+    withdraws: by === "host" ? options.withdraws : undefined,
   });
   const spent = await spenderWrite(
     ctx,
@@ -2390,10 +2421,18 @@ export const objectInfoSchema = z.object({
     .nullable(),
   /**
    * The archetype it took (stage 89, ADR 1140): its name, and which of its fields plays each of
-   * the archetype's parts where the names differ (a part not listed is the field of its name).
-   * Null: written by hand.
+   * the archetype's parts where the names differ (a part not listed is the field of its name),
+   * and, with a states map, which of the archetype's states each of its own states plays where
+   * they differ (an appointment's `booked`, `pending` and `unpaid` each play `scheduled`; a state
+   * not listed plays the one of its name). Null: written by hand.
    */
-  archetype: z.object({ name: z.string(), fields: z.record(z.string(), z.string()) }).nullable(),
+  archetype: z
+    .object({
+      name: z.string(),
+      fields: z.record(z.string(), z.string()),
+      states: z.record(z.string(), z.string()).optional(),
+    })
+    .nullable(),
   /**
    * The roles a person or an organisation can have on its records (stage 89 step 5, ADR 1141),
    * which party.add, party.remove and party.list take. Null: it has no parties.
@@ -2443,7 +2482,11 @@ export function objectInfo(object: ObjectDefinition): ObjectInfo {
     titleDefaultFrom: [...(object.titleDefault?.from ?? [])],
     layouts: objectLayouts(object),
     archetype: object.archetype
-      ? { name: object.archetype.name, fields: { ...(object.archetype.fields ?? {}) } }
+      ? {
+          name: object.archetype.name,
+          fields: { ...(object.archetype.fields ?? {}) },
+          ...(object.archetype.states ? { states: { ...object.archetype.states } } : {}),
+        }
       : null,
     parties: object.parties
       ? { roles: object.parties.roles.map((r) => ({ value: r.value, label: r.label })) }
@@ -2495,9 +2538,10 @@ export const schemaObjects = defineOperation({
     "List every object in the field registry (core objects and extension objects) with their " +
     "fields: name, label, type, filterability, sortability, whether computed, and type options " +
     "(select choices, relation target, formula expression), and the archetype an object took " +
-    "(staged, held, scheduled) with which of its fields plays each of the archetype's parts, and " +
-    "the roles parties can have on its records (party.add). Use " +
-    "it before record.* and list filters. Read-only.",
+    "(staged, held, scheduled) with which of its fields plays each of the archetype's parts and " +
+    "which of the archetype's states each of its own states plays (a scheduled object's " +
+    "scheduled, done or cancelled; several of its states may play one), and the roles parties " +
+    "can have on its records (party.add). Use it before record.* and list filters. Read-only.",
   input: z.object({ object: objectName.optional() }),
   output: z.object({ objects: z.array(objectInfoSchema) }),
   permission: "records:read",

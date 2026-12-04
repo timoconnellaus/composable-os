@@ -20,6 +20,7 @@ import { checkArchetypeMark } from "./archetypes/mark.ts";
 import { automationManifestSchema } from "./automation.ts";
 import { checkAutomation, laterObject } from "./automation-check.ts";
 import { checkObjectBehaviour } from "./behaviour.ts";
+import { billableManifestSchema, checkObjectBillable } from "./billable.ts";
 import { checkObjectByHand } from "./by-hand.ts";
 import { calendarEntryManifestSchema, checkObjectCalendarEntry } from "./calendar-entry.ts";
 import {
@@ -122,6 +123,9 @@ export const RESERVED_FIELD_NAMES = new Set([
   "deletedBy",
   "tags",
 ]);
+// The record's own times: fields every record has, set by the host, that a customer
+// declaration's read may list beside its own fields (when their record was made or changed).
+export const CUSTOMER_READ_HOST_FIELDS: ReadonlySet<string> = new Set(["createdAt", "updatedAt"]);
 /** Operation prefixes no extension may be granted. */
 export const FORBIDDEN_OPERATION_PREFIXES = ["extension.", "policy.", "user.", "audit."] as const;
 const TEXT_LIKE: FieldTypeName[] = ["text", "email", "phone", "url", "select"];
@@ -401,6 +405,7 @@ const objectManifestSchema = z.object({
   recurring: recurringManifestSchema.optional(),
   staffed: staffedManifestSchema.optional(),
   workedOn: workedOnManifestSchema.optional(),
+  billable: billableManifestSchema.optional(),
   team: teamManifestSchema.optional(),
   occupies: occupiesManifestSchema.optional(),
   located: locatedManifestSchema.optional(),
@@ -565,6 +570,7 @@ const objectManifestSchema = z.object({
     .object({
       name: z.string().max(40),
       fields: z.record(z.string().max(40), z.string().max(40)).optional(),
+      states: z.record(z.string().max(100), z.string().max(100)).optional(),
     })
     .strict()
     .optional(),
@@ -1029,6 +1035,11 @@ export const manifestSchema = z.object({
           finishMissingHours: z.string().max(64).optional(),
           /** Minutes an entry may differ from its shift and still match it (ADR 0851). */
           matchMinutes: z.string().max(64).optional(),
+          /**
+           * Pay counts approved recorded hours from this local date (ADR 0852): a text setting,
+           * empty by default (pay from the roster). A pay holder's: needs `pays`.
+           */
+          recordedFrom: z.string().max(64).optional(),
         })
         .strict()
         .optional(),
@@ -2277,6 +2288,7 @@ function validateWhole(
     checkObjectRecurring(m, name, object, contract);
     checkObjectStaffed(m, name, object, contract);
     checkObjectWorkedOn(m, name, object, contract);
+    checkObjectBillable(m, name, object, contract);
     checkObjectTeam(m, name, object, contract);
     checkObjectOccupies(m, name, object, contract);
     checkObjectLocated(m, name, object, contract);
@@ -2342,6 +2354,9 @@ function validateWhole(
           contract(`${path}.customer.${key}`, `customer.${key} lists a field twice`);
         }
         for (const fieldName of c[key]) {
+          // The record's own times are fields every record has (the host sets them): a customer
+          // may read when their record was made or last changed, never set it.
+          if (key === "read" && CUSTOMER_READ_HOST_FIELDS.has(fieldName)) continue;
           if (!object.fields[fieldName]) {
             contract(
               `${path}.customer.${key}`,
@@ -3259,6 +3274,7 @@ function validateWhole(
       payPeriod: "select",
       payPeriodStart: "text",
       payPeriodDay: "number",
+      recordedFrom: "text",
     };
     const pay = ["payPeriod", "payPeriodStart", "payPeriodDay"];
     const settings = m.staffing.settings ?? {};
@@ -3271,6 +3287,10 @@ function validateWhole(
           contract(`staffing.settings.${k}`, "Declare the pay period's three settings together");
         }
       }
+    }
+    // Where pay counts recorded hours from (ADR 0852) is the pay holder's.
+    if (settings.recordedFrom !== undefined && m.staffing.pays === undefined) {
+      contract("staffing.settings.recordedFrom", "Paying from recorded hours needs staffing.pays");
     }
     for (const [key, setting] of Object.entries(settings)) {
       if (setting === undefined) continue;

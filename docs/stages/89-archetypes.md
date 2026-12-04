@@ -48,10 +48,10 @@ The same shapes are written out by hand, more than once:
   end, a status with states, a reason it was given or ended, and record tabs on the person and on
   what is held. All three are logs (stage 86's table) made by buying or by "Give a …" on the
   person.
-- **Scheduled** (a booked time staff work). `bookings.class` (one coach, `staffed` on the class,
-  `occupies` its room), `bookings.appointment` and `jobs.visit` (a crew: each place a shift,
-  `staffed` with `timesFrom`) each have a start, an end, a time zone, a kind (class type, visit
-  type), a state with cancelling, and the calendar view.
+- **Scheduled** (a booked time staff work). `bookings.class` and `bookings.appointment` (one
+  person, `staffed` on the record itself, `occupies` its room) and `jobs.visit` (a crew: each place
+  a shift, `staffed` with `timesFrom`) each have a start, an end, a time zone, a kind (class type,
+  service, visit type), a state with cancelling, and the calendar view.
 - **Parties** (people on a record, each with a role). Only `deals.participant` (a deal, a person,
   a role: decision maker, champion, influencer, user, other). The trades brief needs agency,
   property manager, landlord and tenant on a job; the insurance and law drafts need the same on a
@@ -156,21 +156,44 @@ expanded manifests unchanged except the tabs the person page now draws once.
 
 ### Scheduled
 
-`archetypes.scheduled({ type?, staff, room? })` returns:
+`archetypes.scheduled({ object, type, staff, room?, zoneRequired?, personApproves?, noun?, fields?,
+states? })` returns (as built in step 4; ADR 1140, amended 2026-12-04):
 
-- on the object: `starts`, `ends`, `zone`, `title`, a state (scheduled, done, cancelled, with a
-  cancelled reason) and the moves between them, which an object may add to (Jobs' on the way and
-  on site); `type`, a relation to the object's set-up kind (a class type, a visit type) when given;
-  role `scheduled`;
-- staff, as one of two forms the code already has: `staff: { one: "<relation>" }` (a class's
-  coach: `staffed` on the object itself) or `staff: { crew: "<child object>" }` (a visit's crew
-  places: `staffed` on the child with `timesFrom` and `states.follows`, ADRs 0621 and 0751);
-- `occupies` on the room when `room` is given;
-- views: the week calendar by person, opening on today.
+- on the object: `title`, `starts`, `ends`, `zone` (required when `zoneRequired`), and `type`, a
+  required relation to the object's set-up kind (a class type, a service, a visit type), as a
+  shift needs a kind: `type` is its full name (`"<pack>.<object>"`) or `{ to, label? }`, the
+  field called "Type" when no label is given, on the record and on a crew place alike; a call
+  with no kind is refused by name; its list's calendar on `starts` and `ends`;
+- a state, in one of two ways. A new object takes the archetype's: scheduled, done and cancelled,
+  with why it was cancelled, the moves from scheduled to done and to cancelled, and states and
+  moves it may add. An object already holding data gives a states map instead (`states:
+  { booked: "scheduled", pending: "scheduled", attended: "done", no_show: "done", cancelled:
+  "cancelled", … }`, every one of its own states onto the archetype's state it plays, several
+  sharing one, and every one of the archetype's played; a crew place follows each state playing
+  cancelled) and keeps its own state
+  field and machine, as who may cancel, and when, differ by domain; the mark carries the map to
+  `schema.objects`, so a feature reads a cancelled appointment and a cancelled visit alike;
+- staff, as one of two forms the code already has: `staff: { one: "<relation>" }` (a person on the
+  record itself, its `staffed` shift on the record's times and kind) or `staff: { crew: "<child
+  object>", tools? }` (a crew: each place a child record the archetype gives with the pack through
+  `adoptAlongside`, a shift at the record's time copied by the host with `timesFrom`, cancelled
+  with it by `states.follows`, one place a person; ADRs 0621, 0751, 0507). The host refuses anyone
+  on two overlapping shifts, so a crew member is never booked in two places at once, with no rule
+  of the pack's own;
+- `occupies` on the room when `room` is given (ADR 0765);
+- `personApproves`: its times, kind and crew wait for a person when an AI changes them (ADR 0626);
+- views: a calendar of its records by week, opening on today (not by person);
+- no role: the object's role (`scheduled`) is set in step 6, once stage 86 step 1 has roles.
 
-Adopted by `bookings.class` (one, with a room), `bookings.appointment` and `jobs.visit` (crew),
-with field maps (`startsAt` is a class's `starts`) and expanded manifests unchanged bar the mark.
-The trades route planner's run (the brief's gap) is the first new object expected to use it.
+Adopted, each with a field map and a states map, by `bookings.class` (`staff.one` its
+`staffMember`, with a room; `startsAt` is its `starts`; its states named as the archetype's),
+`bookings.appointment` (`staff.one` its `staffMember`, with a room; all eleven of its states
+mapped: booked, held while paying and not paid yet are scheduled, attended and no-show done, the
+rest, moved and expired among them, cancelled; its own moves and booking windows) and `jobs.visit`
+(a crew of places, `assignment`, which the archetype gives whole, words and all; booked, on the
+way and on site are scheduled, done and missed done, cancelled cancelled; its own states and moves,
+which it keeps and adds nothing to the archetype's). Their expanded manifests are unchanged bar the
+mark. The trades route planner's run (the brief's gap) is the first new object expected to use it.
 
 ### Parties
 
@@ -237,8 +260,9 @@ the next agreed brief can test them, not built:
 
 **Step 4, scheduled.**
 1. `archetypes.scheduled` exists with `staff.one` and `staff.crew`; `bookings.class`,
-   `bookings.appointment` and `jobs.visit` adopt it with field maps; their expanded manifests differ
-   only by the mark.
+   `bookings.appointment` and `jobs.visit` adopt it with field maps (and, keeping their own state
+   machines, states maps; amended 2026-12-04, ADR 1140); their expanded manifests differ only by
+   the mark.
 2. A fixture object made only from `archetypes.scheduled({ staff: { crew: … } })` refuses a crew
    member booked in two places at once (the `staffed` rule, a test), with no rule of its own.
 
@@ -310,7 +334,12 @@ parallel).
 - **Step 3** — not built — needs: step 1 — Held, adopted by Memberships and Courses; "What they
   hold" on the person page
 
-- **Step 4** — not built — needs: step 1 — Scheduled, adopted by Bookings and Jobs
+- **Step 4** — built — PR #724 — `archetypes.scheduled` (title, starts, ends, zone, its kind,
+  the calendar; `staff.one` its person's shift, `staff.crew` a crew of places given with the
+  pack, each a shift at its time cancelled with it, its words given; `occupies` a room) and a
+  states map (an object holding data keeps its own state machine and maps every one of its states
+  onto scheduled, done or cancelled, several sharing one; the mark and `schema.objects` carry it); class, appointment and visit (with its crew places) adopt it,
+  their snapshot diff the mark only; ADR 1140 amended, no migration
 
 - **Step 5** — built — PR #726 — Parties, a core record: `core_party` (migration 1830),
   `parties: { roles }` checked by `validateManifest`, `party.add`, `party.remove` and `party.list`

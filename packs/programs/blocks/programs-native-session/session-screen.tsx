@@ -19,6 +19,7 @@ import {
   EFFORTS,
   exerciseDone,
   exerciseKey,
+  formatDay,
   type Item,
   type LogState,
   levelExercises,
@@ -155,9 +156,18 @@ export function SessionScreen({
   return (
     <Screen title={session.name ?? "Session"}>
       <Text style={styles.muted}>
-        {[session.programTitle, session.classTypeName, session.date].filter(Boolean).join(" · ")}
+        {[session.programTitle, session.classTypeName, formatDay(session.date)]
+          .filter(Boolean)
+          .join(" · ")}
       </Text>
-      <View accessibilityRole="progressbar" style={styles.progress}>
+      <View
+        accessibilityRole="progressbar"
+        aria-label="Sets done"
+        aria-valuemin={0}
+        aria-valuemax={progress.planned}
+        aria-valuenow={progress.done}
+        style={styles.progress}
+      >
         <Text style={styles.heading}>
           {progress.done} of {progress.planned} sets
         </Text>
@@ -344,12 +354,7 @@ function NativeExercise({
   );
   if (folded && !open) {
     return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${name}, all sets done. Show the sets`}
-        onPress={() => setOpen(true)}
-        style={styles.folded}
-      >
+      <Pressable accessibilityRole="button" onPress={() => setOpen(true)} style={styles.folded}>
         <Text style={styles.name}>✓ {name}</Text>
         <Text style={styles.muted}>{targets.length} sets done</Text>
       </Pressable>
@@ -452,7 +457,7 @@ function NativeSet({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={
-            row.rpe !== null ? `Set ${setNumber} effort ${row.rpe}` : `Set ${setNumber} effort`
+            row.rpe !== null ? `RPE @${row.rpe}, set ${setNumber}` : `RPE, set ${setNumber}`
           }
           onPress={() => setEffortOpen((o) => !o)}
           style={styles.effort}
@@ -486,6 +491,7 @@ function NativeSet({
           accessibilityRole="checkbox"
           accessibilityLabel={`Set ${setNumber} done`}
           accessibilityState={{ checked: row.done }}
+          aria-checked={row.done}
           hitSlop={8}
           onPress={() => {
             if (!row.done) onTicked(target);
