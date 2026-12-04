@@ -63,7 +63,26 @@ builds is in [Step 7: the Jobs seam](#step-7-the-jobs-seam-amended-2026-12-04); 
   from `recordedFrom` (step 3), the 07:00 summary to approvers and Rostering's tools and setting
   (step 5), the screens (step 6).
 
-- **Step 3** — not built — needs: step 2, step 4 — Pay: `recordedFrom`, lines from entries and leave, the lock's refusals and triggers, export columns, `myPay` (migration 1272)
+- **Step 3** — built — PR #751 — Pay
+  (branch `factory/s58-3`; migration 1272,
+  [ADR 0852](../adr/0852-pay-counts-approved-recorded-hours.md); amends ADRs 0627 and 0626): built
+  in core. Rostering's `recordedFrom` (declared in `staffing.settings`, empty by default, settable
+  only after the last stored period ends: `pay_period_held`); `periodLines` counts a by-time
+  shift's approved entries less breaks (no set-up or pack-down), a shift with none from the roster
+  flagged `notRecorded`, and an approved entry with no shift of its person as its own line (a
+  `workedOn` record's title and kind, or "Other work"); each line gains `source`,
+  `rosteredMinutes`, `recordedMinutes`, `breakMinutes`, `entries`, `notRecorded`, `approvedBy`
+  (`core_pay_line`'s new columns, old lines read as roster lines); leave lines (`periodLeave`,
+  `core_pay_leave_line` at the lock); the lock refused while an entry is open or waiting
+  (`time_waiting`) or leave undecided (`leave_waiting`), its fingerprint over entries, leave and
+  settings, and triggers refusing every change to an entry, leave request, day or the ledger's
+  entry for one in a locked period; the export's appended columns and leave section once the
+  business pays from recorded hours or has a leave type (byte for byte as before otherwise);
+  `myPay` with the same fields and the person's own leave days, never an approver. Tests:
+  `packages/core/test/staffing-pay-recorded.test.ts` (the hand-worked fortnight),
+  `staffing-pay-recorded-cost.test.ts`; `staffing-pay.test.ts` unchanged. Left for later steps:
+  Rostering's `periodTotals` and `myPay` tools passing the new fields and leave on (step 5), the
+  screens (step 6).
 
 - **Step 4** — built — PR #374 — Leave
   (branch `feat/stage-58-leave`; migration 1271, ADR 0853; amends ADRs 0622,

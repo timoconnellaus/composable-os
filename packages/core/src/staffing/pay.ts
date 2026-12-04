@@ -21,9 +21,9 @@
 //   summed, hours to two decimals: the owner's decision of 2026-11-24).
 // - **A person's own totals** (`only`, the owner's decision of 2026-11-24) are these same lines
 //   read for one account.
-import { CompiledQuery, sql } from "kysely";
+import { CompiledQuery, type Selectable, sql } from "kysely";
 import { csvText } from "../csv.ts";
-import { ValidationError } from "../errors.ts";
+import { ConflictError, ValidationError } from "../errors.ts";
 import { columnName, ident, sideTable } from "../extensions/naming.ts";
 import { objectTableOf } from "../extensions/schema.ts";
 import { getObject, listObjects } from "../fields/index.ts";
@@ -32,9 +32,11 @@ import type { HandlerContext } from "../operation.ts";
 import { jsonList } from "../records/common.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { addLocalDays, localParts, parseLocalDate, wallClockToInstant } from "../time/local.ts";
+import { orgReader, visibleTable } from "../visibility/index.ts";
 import { kindObjectOf } from "./kinds.ts";
-import { payPeriodSettings } from "./rosterers.ts";
+import { payPeriodSettings, recordedFromDeclaration } from "./rosterers.ts";
 import { literal } from "./sql.ts";
+import { againstTitles, HOST } from "./time.ts";
 
 export type PayBasis = "by_time" | "by_class" | "not_counted";
 export const PAY_BASES = ["by_time", "by_class", "not_counted"] as const;
@@ -224,7 +226,35 @@ export interface PayLine {
   listTaken: boolean | null;
   markedBy: string | null;
   flagged: boolean;
+  // Stage 58 step 3 (ADR 0852): pay from approved recorded hours, for a person counted by time
+  // on and after the switch date (`recordedFrom`). Every other line reads as before: a roster
+  // line, nothing recorded.
+  /** Where `countedMinutes` came from: the roster, or approved time entries. */
+  source: "roster" | "entry";
+  /** The shift's minutes plus its set-up and pack-down minutes (0 for an entry with no shift). */
+  rosteredMinutes: number;
+  /** The approved entries' minutes, start to finish, before their breaks. */
+  recordedMinutes: number;
+  breakMinutes: number;
+  /** How many approved entries it counts. */
+  entries: number;
+  /** A by-time shift with no approved entry: counted from the roster, for review. */
+  notRecorded: boolean;
+  /** Who approved its entries: names, "; " separated ("Matched the roster" for the host). */
+  approvedBy: string | null;
 }
+
+/** What an approved entry the host approved on a match says in "approved by". */
+export const MATCHED_THE_ROSTER = "Matched the roster";
+/** The kind and title of an approved entry against nothing. */
+export const OTHER_WORK = "Other work";
+
+/**
+ * Whether a line is for review: someone else took its list, it was not recorded, or it was
+ * marked not worked though an entry against it was approved.
+ */
+export const forReview = (l: Pick<PayLine, "flagged" | "notRecorded" | "counted" | "entries">) =>
+  l.flagged || l.notRecorded || (!l.counted && l.entries > 0);
 
 // biome-ignore lint/suspicious/noExplicitAny: x_* tables are not in CoreDatabase; names come from the registry.
 type AnyDb = import("kysely").Kysely<any>;
@@ -342,6 +372,7 @@ export async function periodLines(
   ctx: HandlerContext,
   range: PeriodRange,
   only?: { account: string },
+  recordedFrom?: string | null,
 ): Promise<PayLine[]> {
   type Raw = {
     shape: StaffedShape;
@@ -456,12 +487,28 @@ export async function periodLines(
       (x): x is { r: Raw; account: string } =>
         x.account !== null && (!only || x.account === only.account),
     );
-  const bases = await basesOf(ctx, [...new Set(withAccount.map((x) => x.account))], range.end);
+  // The approved entries of the period on and after the switch date (ADR 0852), whoever's: one
+  // read by local date, never an account's history.
+  const from = recordedFrom === undefined ? await recordedFromOf(ctx.db) : recordedFrom;
+  const approved = from && range.end >= from ? await approvedEntries(ctx, range, from, only) : [];
+  if (raws.length + approved.length > MAX_PERIOD_SHIFTS) {
+    throw new ValidationError(
+      `A pay period totals at most ${MAX_PERIOD_SHIFTS.toLocaleString("en")} shifts; this one has more. Use a shorter pay period.`,
+      { rule: "pay_period_too_large" },
+    );
+  }
+  const bases = await basesOf(
+    ctx,
+    [...new Set([...withAccount.map((x) => x.account), ...approved.map((e) => e.account)])],
+    range.end,
+  );
   const counted = withAccount
     .map((x) => ({ ...x, date: localDateOf(x.r.starts, range.zone) }))
     .map((x) => ({ ...x, basis: basisOn(bases.get(x.account), x.date) }))
     .filter((x): x is typeof x & { basis: "by_time" | "by_class" } => x.basis !== "not_counted");
-  if (!counted.length) return [];
+  // Entries count for people counted by time only: a per-class coach's change nothing.
+  const timed = approved.filter((e) => basisOn(bases.get(e.account), e.date) === "by_time");
+  if (!counted.length && !timed.length) return [];
 
   // The marks, the kinds (name, before and after minutes), the places and the evidence, once each.
   const marks = new Map<string, string>();
@@ -559,6 +606,10 @@ export async function periodLines(
   // Names and emails as they are now (kept on the lines at the lock).
   const people = new Set(counted.map((x) => x.account));
   for (const set of evidence.values()) for (const a of set) people.add(a);
+  for (const e of timed) {
+    people.add(e.account);
+    if (e.approvedBy && e.approvedBy !== HOST) people.add(e.approvedBy);
+  }
   const users = await ctx.db
     .selectFrom("core_user")
     .select(["id", "name", "email"])
@@ -566,6 +617,31 @@ export async function periodLines(
     .execute();
   const userOf = new Map(users.map((u) => [u.id, u]));
   const nameOf = (id: string) => userOf.get(id)?.name || userOf.get(id)?.email || "Someone";
+  const approversOf = (list: readonly ApprovedEntry[]) => {
+    const names = [
+      ...new Set(
+        list.map((e) => (e.approvedBy === HOST ? MATCHED_THE_ROSTER : nameOf(e.approvedBy ?? ""))),
+      ),
+    ];
+    return names.length ? names.sort().join("; ") : null;
+  };
+
+  // A by-time shift on or after the switch date takes the approved entries against it of its own
+  // person; every other approved entry of a by-time person is a line of its own.
+  const shiftKey = (account: string, object: string, id: string) =>
+    `${account}\u0000${object}\u0000${id}`;
+  const recordedShifts = new Set(
+    counted
+      .filter((x) => x.basis === "by_time" && !!from && x.date >= from)
+      .map((x) => shiftKey(x.account, x.r.shape.object.name, x.r.id)),
+  );
+  const entriesOf = new Map<string, ApprovedEntry[]>();
+  const ownLines: ApprovedEntry[] = [];
+  for (const e of timed) {
+    const key = e.object && e.record ? shiftKey(e.account, e.object, e.record) : null;
+    if (key && recordedShifts.has(key)) entriesOf.set(key, [...(entriesOf.get(key) ?? []), e]);
+    else ownLines.push(e);
+  }
 
   const lines: PayLine[] = counted.map(({ r, account, basis, date }) => {
     const name = r.shape.object.name;
@@ -578,6 +654,14 @@ export async function periodLines(
     const def = r.shape.object.staffed;
     const markers = def?.evidence ? (evidence.get(`${name}\u0000${r.id}`) ?? new Set()) : null;
     const placeOf = def?.place?.includes(".");
+    const recorded = recordedShifts.has(shiftKey(account, name, r.id));
+    const mine = entriesOf.get(shiftKey(account, name, r.id)) ?? [];
+    const recordedMinutes = mine.reduce((sum, e) => sum + e.minutes, 0);
+    const breakMinutes = mine.reduce((sum, e) => sum + e.breakMinutes, 0);
+    // Counted from its entries when it has approved ones (their minutes less their breaks; the
+    // entries cover set-up and pack-down), else from the roster as before, flagged when it should
+    // have been recorded. Marked not worked counts nothing, as before.
+    const fromEntries = reason === null && mine.length > 0;
     return {
       account,
       name: nameOf(account),
@@ -599,16 +683,29 @@ export async function periodLines(
       localStart: localStamp(r.starts, range.zone),
       localEnd: localStamp(r.ends, range.zone),
       shiftMinutes,
-      beforeMinutes: before,
-      afterMinutes: after,
-      countedMinutes: reason === null ? shiftMinutes + before + after : 0,
+      beforeMinutes: fromEntries ? 0 : before,
+      afterMinutes: fromEntries ? 0 : after,
+      countedMinutes:
+        reason !== null
+          ? 0
+          : fromEntries
+            ? Math.max(recordedMinutes - breakMinutes, 0)
+            : shiftMinutes + before + after,
       counted: reason === null,
       notWorkedReason: reason,
       listTaken: markers === null ? null : markers.size > 0,
       markedBy: markers?.size ? [...markers].map(nameOf).sort().join("; ") : null,
       flagged: markers !== null && [...markers].some((m) => m !== account),
+      source: fromEntries ? "entry" : "roster",
+      rosteredMinutes: shiftMinutes + before + after,
+      recordedMinutes,
+      breakMinutes,
+      entries: mine.length,
+      notRecorded: recorded && reason === null && mine.length === 0,
+      approvedBy: approversOf(mine),
     };
   });
+  lines.push(...(await entryLines(ctx, ownLines, range.zone, nameOf, userOf, approversOf)));
   return lines.sort(
     (a, b) =>
       a.name.localeCompare(b.name) ||
@@ -619,8 +716,224 @@ export async function periodLines(
   );
 }
 
+// --- Recorded hours (stage 58 step 3, ADR 0852) ----------------------------------------------------
+
+/**
+ * The local date pay counts approved recorded hours from (the declaring pack's `recordedFrom`),
+ * or null: empty, not a date, or not declared. Null pays from the roster exactly as before.
+ */
+export async function recordedFromOf(db: HandlerContext["db"]): Promise<string | null> {
+  const declared = await recordedFromDeclaration(db);
+  const value = typeof declared?.value === "string" ? declared.value.trim() : "";
+  return DATE_RE.test(value) && parseLocalDate(value) ? value : null;
+}
+
+/**
+ * Refuses a new `recordedFrom` (ADR 0852) that is not a date, or not after the last stored
+ * (locked or reopened) pay period ends: what a period already locked counted never moves. Empty
+ * (pay from the roster) is always allowed.
+ */
+export async function assertRecordedFrom(db: HandlerContext["db"], value: unknown): Promise<void> {
+  const date = typeof value === "string" ? value.trim() : "";
+  if (value === null || value === undefined || date === "") return;
+  if (!DATE_RE.test(date) || !parseLocalDate(date)) {
+    throw new ValidationError(`${date} is not a date (YYYY-MM-DD)`, { field: "recordedFrom" });
+  }
+  const last = await db
+    .selectFrom("core_pay_period")
+    .select("end_date")
+    .where("state", "in", ["locking", "locked", "reopened"])
+    .orderBy("end_date", "desc")
+    .limit(1)
+    .executeTakeFirst();
+  if (last && date <= last.end_date) {
+    throw new ConflictError(
+      `Pay can count recorded hours only from a date after the last locked pay period, which ends ${last.end_date}.`,
+      { rule: "pay_period_held", after: last.end_date },
+    );
+  }
+}
+
+/** Whether the business has any leave type (the export then has its leave section). */
+export async function hasLeaveTypes(db: HandlerContext["db"]): Promise<boolean> {
+  return Boolean(await db.selectFrom("core_leave_type").select("id").limit(1).executeTakeFirst());
+}
+
+/**
+ * Whether pay shows what was recorded and the leave (the export's added columns and section,
+ * the lines' added fields in a person's own read): once the business pays from recorded hours or
+ * has a leave type. Until then every answer is exactly as before (criterion 7).
+ */
+export async function payRecordsTime(db: HandlerContext["db"]): Promise<boolean> {
+  return (await recordedFromOf(db)) !== null || (await hasLeaveTypes(db));
+}
+
+/** One approved entry a period counts. */
+interface ApprovedEntry {
+  id: string;
+  account: string;
+  starts: number;
+  ends: number;
+  /** Its local date in the period's zone. */
+  date: string;
+  /** Whole minutes from start to finish, before its break. */
+  minutes: number;
+  breakMinutes: number;
+  object: string | null;
+  record: string | null;
+  approvedBy: string | null;
+}
+
+const daysFrom = (date: string, days: number) => {
+  const d = parseLocalDate(date);
+  return d ? fmt(addLocalDays(d, days)) : date;
+};
+
+/**
+ * The approved entries whose start is in the period, dated on or after `from` (one person's when
+ * `only`): read by local date through its index (a day either side, for a zone changed since),
+ * then exactly by the period's instants, so a year of entries reads this period's rows only.
+ */
+async function approvedEntries(
+  ctx: HandlerContext,
+  range: PeriodRange,
+  from: string,
+  only?: { account: string },
+): Promise<ApprovedEntry[]> {
+  let query = ctx.db
+    .selectFrom("core_time_entry")
+    .select([
+      "id",
+      "account_id",
+      "starts",
+      "ends",
+      "break_minutes",
+      "against_object",
+      "against_record",
+      "approved_by",
+    ])
+    .where("local_date", ">=", daysFrom(range.start, -1))
+    .where("local_date", "<=", daysFrom(range.end, 1))
+    .where("starts", ">=", range.starts)
+    .where("starts", "<", range.ends)
+    .where("state", "=", "approved");
+  if (only) query = query.where("account_id", "=", only.account);
+  const rows = await query
+    .orderBy("starts")
+    .orderBy("id")
+    .limit(MAX_PERIOD_SHIFTS + 1)
+    .execute();
+  const out: ApprovedEntry[] = [];
+  for (const r of rows) {
+    if (r.ends === null || r.ends <= r.starts) continue;
+    const date = localDateOf(r.starts, range.zone);
+    if (date < from) continue;
+    out.push({
+      id: r.id,
+      account: r.account_id,
+      starts: r.starts,
+      ends: r.ends,
+      date,
+      minutes: Math.floor((r.ends - r.starts) / 60),
+      breakMinutes: r.break_minutes,
+      object: r.against_object,
+      record: r.against_record,
+      approvedBy: r.approved_by,
+    });
+  }
+  return out;
+}
+
+/**
+ * The lines of approved entries with no shift of their own person in the period: against a
+ * `workedOn` record (its title, its kind's name), against nothing ("Other work"), or against a
+ * shift that is no longer theirs (named by its object). One line each; titles read set-based.
+ */
+async function entryLines(
+  ctx: HandlerContext,
+  entries: readonly ApprovedEntry[],
+  zone: string,
+  nameOf: (id: string) => string,
+  userOf: Map<string, { name: string | null; email: string }>,
+  approversOf: (list: readonly ApprovedEntry[]) => string | null,
+): Promise<PayLine[]> {
+  if (!entries.length) return [];
+  const refs = entries.flatMap((e) =>
+    e.object && e.record ? [{ object: e.object, id: e.record }] : [],
+  );
+  const titles = await againstTitles(ctx.db, refs);
+  // A workedOn record's kind (a relation), and the kind's own title.
+  const kindOf = new Map<string, { object: string; id: string }>();
+  for (const objectName of new Set(refs.map((r) => r.object))) {
+    const object = getObject(objectName);
+    const kindField = object?.workedOn?.kind
+      ? object.fields.find((f) => f.name === object.workedOn?.kind)
+      : undefined;
+    const kindTarget = kindField?.options?.to;
+    if (!object || !kindField?.column || !kindTarget) continue;
+    const ids = [...new Set(refs.filter((r) => r.object === objectName).map((r) => r.id))];
+    // Through the seam, org-wide: pay reads every approved entry, and a record in the Trash
+    // still names the work an entry recorded (its table, as before).
+    const rows = (await (ctx.db as AnyDb)
+      .selectFrom(visibleTable(orgReader(ctx.db), object))
+      .select(["id", `${kindField.column} as kind`])
+      .where("id", "in", ids)
+      .execute()) as Array<{ id: string; kind: unknown }>;
+    for (const row of rows) {
+      const kind = text(row.kind);
+      if (kind) kindOf.set(`${objectName}\u0000${row.id}`, { object: kindTarget, id: kind });
+    }
+  }
+  const kindTitles = await againstTitles(ctx.db, [...kindOf.values()]);
+  return entries.map((e) => {
+    const key = e.object && e.record ? `${e.object}\u0000${e.record}` : null;
+    const kind = key ? (kindOf.get(key) ?? null) : null;
+    const label = e.object ? (getObject(e.object)?.label ?? e.object) : OTHER_WORK;
+    const recordedMinutes = e.minutes;
+    return {
+      account: e.account,
+      name: nameOf(e.account),
+      email: userOf.get(e.account)?.email ?? "",
+      basis: "by_time" as const,
+      object: e.object ?? "core_time_entry",
+      id: e.record ?? e.id,
+      kind,
+      kindName: kind
+        ? (kindTitles.get(`${kind.object}\u0000${kind.id}`)?.title ?? label)
+        : e.object
+          ? label
+          : OTHER_WORK,
+      title: key ? (titles.get(key)?.title ?? label) : OTHER_WORK,
+      place: null,
+      starts: e.starts,
+      ends: e.ends,
+      localDate: e.date,
+      localStart: localStamp(e.starts, zone),
+      localEnd: localStamp(e.ends, zone),
+      shiftMinutes: 0,
+      beforeMinutes: 0,
+      afterMinutes: 0,
+      countedMinutes: Math.max(recordedMinutes - e.breakMinutes, 0),
+      counted: true,
+      notWorkedReason: null,
+      listTaken: null,
+      markedBy: null,
+      flagged: false,
+      source: "entry" as const,
+      rosteredMinutes: 0,
+      recordedMinutes,
+      breakMinutes: e.breakMinutes,
+      entries: 1,
+      notRecorded: false,
+      approvedBy: approversOf([e]),
+    };
+  });
+}
+
 /** A stored line as a PayLine. */
-export function lineFromRow(r: import("@composable-os/db").CoreDatabase["core_pay_line"]): PayLine {
+export function lineFromRow(
+  r: Selectable<import("@composable-os/db").CoreDatabase["core_pay_line"]>,
+): PayLine {
   return {
     account: r.account_id,
     name: r.name,
@@ -646,7 +959,180 @@ export function lineFromRow(r: import("@composable-os/db").CoreDatabase["core_pa
     listTaken: r.list_taken === null ? null : r.list_taken === 1,
     markedBy: r.marked_by,
     flagged: r.flagged === 1,
+    // A line locked before migration 1272 reads as a roster line, nothing recorded.
+    source: r.source === "entry" ? "entry" : "roster",
+    rosteredMinutes: r.rostered_minutes ?? r.shift_minutes + r.before_minutes + r.after_minutes,
+    recordedMinutes: r.recorded_minutes ?? 0,
+    breakMinutes: r.break_minutes ?? 0,
+    entries: r.entries ?? 0,
+    notRecorded: r.not_recorded === 1,
+    approvedBy: r.approved_by ?? null,
   };
+}
+
+// --- Leave lines (stage 58 step 3, ADR 0852) ---------------------------------------------------------
+
+/**
+ * One approved leave day in a period: anyone's, counted or not (payroll keeps salaried staff's
+ * leave too). The amount is the one approved, an integer in the type's unit: minutes for an hours
+ * type, hundredths of a day for a days type. Leave is in no total: it is its own section.
+ */
+export interface LeaveLine {
+  account: string;
+  name: string;
+  email: string;
+  request: string;
+  localDate: string;
+  typeId: string;
+  /** The type's name. */
+  type: string;
+  /** A label for payroll, never a rate. */
+  paid: boolean;
+  unit: "hours" | "days";
+  amount: number;
+  /** Who approved it (a name). */
+  approvedBy: string | null;
+}
+
+/**
+ * The approved leave days dated in the period (one person's when `only`), read by date through
+ * the days' index: the period's rows only. In order of name, date and type.
+ */
+export async function periodLeave(
+  ctx: HandlerContext,
+  range: Pick<PeriodRange, "start" | "end">,
+  only?: { account: string },
+): Promise<LeaveLine[]> {
+  let query = ctx.db
+    .selectFrom("core_leave_day as d")
+    .innerJoin("core_leave_request as r", "r.id", "d.request_id")
+    .innerJoin("core_leave_type as t", "t.id", "r.type_id")
+    .select([
+      "d.request_id as request",
+      "d.date as date",
+      "d.asked as asked",
+      "d.approved as approved",
+      "r.account_id as account",
+      "r.decided_by as decidedBy",
+      "t.id as typeId",
+      "t.name as typeName",
+      "t.paid as paid",
+      "t.unit as unit",
+    ])
+    .where("d.date", ">=", range.start)
+    .where("d.date", "<=", range.end)
+    .where("r.state", "=", "approved");
+  if (only) query = query.where("r.account_id", "=", only.account);
+  const rows = await query.limit(MAX_PERIOD_SHIFTS + 1).execute();
+  if (rows.length > MAX_PERIOD_SHIFTS) {
+    throw new ValidationError(
+      `A pay period lists at most ${MAX_PERIOD_SHIFTS.toLocaleString("en")} leave days; this one has more. Use a shorter pay period.`,
+      { rule: "pay_period_too_large" },
+    );
+  }
+  if (!rows.length) return [];
+  const people = new Set<string>();
+  for (const r of rows) {
+    people.add(r.account);
+    if (r.decidedBy) people.add(r.decidedBy);
+  }
+  const users = await ctx.db
+    .selectFrom("core_user")
+    .select(["id", "name", "email"])
+    .where("id", "in", jsonList([...people]))
+    .execute();
+  const userOf = new Map(users.map((u) => [u.id, u]));
+  const nameOf = (id: string) => userOf.get(id)?.name || userOf.get(id)?.email || "Someone";
+  return rows
+    .map((r) => ({
+      account: r.account,
+      name: nameOf(r.account),
+      email: userOf.get(r.account)?.email ?? "",
+      request: r.request,
+      localDate: r.date,
+      typeId: r.typeId,
+      type: r.typeName,
+      paid: r.paid === 1,
+      unit: r.unit,
+      amount: r.approved ?? r.asked,
+      approvedBy: r.decidedBy ? nameOf(r.decidedBy) : null,
+    }))
+    .sort(
+      (a, b) =>
+        a.name.localeCompare(b.name) ||
+        a.account.localeCompare(b.account) ||
+        a.localDate.localeCompare(b.localDate) ||
+        a.type.localeCompare(b.type) ||
+        a.request.localeCompare(b.request),
+    );
+}
+
+/** A stored leave line as a LeaveLine. */
+export function leaveLineFromRow(
+  r: import("@composable-os/db").CoreDatabase["core_pay_leave_line"],
+): LeaveLine {
+  return {
+    account: r.account_id,
+    name: r.name,
+    email: r.email,
+    request: r.request_id,
+    localDate: r.local_date,
+    typeId: r.type_id,
+    type: r.type_name,
+    paid: r.paid === 1,
+    unit: r.unit,
+    amount: r.amount,
+    approvedBy: r.approved_by,
+  };
+}
+
+/** The leave lines' insert into a version being locked, in chunks of one JSON parameter each. */
+export function leaveLineInserts(periodId: string, lines: readonly LeaveLine[]): CompiledQuery[] {
+  const out: CompiledQuery[] = [];
+  const CHUNK = 100;
+  const cols: [string, string][] = [
+    ["period_id", "p"],
+    ["n", "n"],
+    ["account_id", "a"],
+    ["name", "nm"],
+    ["email", "em"],
+    ["request_id", "r"],
+    ["local_date", "d"],
+    ["type_id", "ti"],
+    ["type_name", "tn"],
+    ["paid", "pd"],
+    ["unit", "u"],
+    ["amount", "am"],
+    ["approved_by", "ab"],
+  ];
+  const statement =
+    `INSERT INTO core_pay_leave_line (${cols.map(([c]) => c).join(", ")}) SELECT ` +
+    `${cols.map(([, k]) => `json_extract(value, '$.${k}')`).join(", ")} FROM json_each(?)`;
+  for (let i = 0; i < lines.length; i += CHUNK) {
+    const rows = lines.slice(i, i + CHUNK).map((l, j) => ({
+      p: periodId,
+      n: i + j + 1,
+      a: l.account,
+      nm: l.name,
+      em: l.email,
+      r: l.request,
+      d: l.localDate,
+      ti: l.typeId,
+      tn: l.type,
+      pd: l.paid ? 1 : 0,
+      u: l.unit,
+      am: l.amount,
+      ab: l.approvedBy,
+    }));
+    out.push(CompiledQuery.raw(statement, [JSON.stringify(rows)]));
+  }
+  return out;
+}
+
+/** A leave amount in its unit, as payroll reads it: hours or days to two places. */
+export function leaveAmountOf(l: Pick<LeaveLine, "unit" | "amount">): string {
+  if (l.unit === "hours") return hoursOf(l.amount);
+  return `${Math.floor(l.amount / 100)}.${String(l.amount % 100).padStart(2, "0")}`;
 }
 
 /** One person's total for one kind of work. */
@@ -732,6 +1218,13 @@ export function lineInserts(periodId: string, lines: readonly PayLine[]): Compil
     ["list_taken", "lt"],
     ["marked_by", "mb"],
     ["flagged", "f"],
+    ["source", "src"],
+    ["rostered_minutes", "rm"],
+    ["recorded_minutes", "rec"],
+    ["break_minutes", "brk"],
+    ["entries", "en"],
+    ["not_recorded", "nr"],
+    ["approved_by", "ab"],
   ];
   const statement =
     `INSERT INTO core_pay_line (${cols.map(([c]) => c).join(", ")}) SELECT ` +
@@ -765,6 +1258,13 @@ export function lineInserts(periodId: string, lines: readonly PayLine[]): Compil
       lt: l.listTaken === null ? null : l.listTaken ? 1 : 0,
       mb: l.markedBy,
       f: l.flagged ? 1 : 0,
+      src: l.source,
+      rm: l.rosteredMinutes,
+      rec: l.recordedMinutes,
+      brk: l.breakMinutes,
+      en: l.entries,
+      nr: l.notRecorded ? 1 : 0,
+      ab: l.approvedBy,
     }));
     out.push(CompiledQuery.raw(statement, [JSON.stringify(rows)]));
   }
@@ -808,7 +1308,96 @@ export function periodFingerprint(range: PeriodRange): string[] {
     "SELECT count(*) FROM core_staff_pay_basis",
     `SELECT ${msOf("set_at")} FROM core_staff_pay_basis`,
   );
+  // Stage 58 step 3 (ADR 0852): the period's time entries (by local date, then exactly by their
+  // start), its leave requests (a request spans at most MAX_LEAVE_DAYS, so those starting earlier
+  // reach no date of it), their days and the ledger's entries for them, the leave types' names,
+  // and the settings (`recordedFrom`): all read through their indexes, this period's rows only.
+  const entries =
+    `local_date >= ${literal(daysFrom(range.start, -1))} AND local_date <= ${literal(daysFrom(range.end, 1))} ` +
+    `AND starts >= ${range.starts} AND starts < ${range.ends}`;
+  const requests =
+    `start_date >= ${literal(daysFrom(range.start, -LEAVE_SPAN_DAYS))} AND start_date <= ${literal(range.end)} ` +
+    `AND end_date >= ${literal(range.start)}`;
+  out.push(
+    `SELECT count(*) FROM core_time_entry WHERE ${entries}`,
+    `SELECT ${msOf("updated_at")} FROM core_time_entry WHERE ${entries}`,
+    `SELECT count(*) FROM core_leave_request WHERE ${requests}`,
+    `SELECT ${msOf("updated_at")} FROM core_leave_request WHERE ${requests}`,
+    `SELECT count(*) FROM core_leave_day WHERE date >= ${literal(range.start)} AND date <= ${literal(range.end)}`,
+    `SELECT count(*) FROM core_leave_balance_entry WHERE request_id IN (SELECT id FROM core_leave_request WHERE ${requests})`,
+    `SELECT ${msOf("updated_at")} FROM core_leave_type`,
+    `SELECT ${msOf("updated_at")} FROM core_extension_settings`,
+  );
   return [...new Set(out)];
+}
+
+/** A leave request's dates span at most this many days (MAX_LEAVE_DAYS in leave.ts). */
+const LEAVE_SPAN_DAYS = 62;
+
+// What the lock guards to be none in its own batch (ADR 0852): entries open or waiting in the
+// period and requests not yet decided with a date in it. waitingIn says whose before the batch;
+// these hold the refusal under a race, when an entry is opened or reopened, or leave requested,
+// after that read (the fingerprint's latest change is to the millisecond, so it alone can miss one).
+export function waitingQueries(range: PeriodRange): string[] {
+  const from = literal(daysFrom(range.start, -1));
+  const to = literal(daysFrom(range.end, 1));
+  const earliest = literal(daysFrom(range.start, -LEAVE_SPAN_DAYS));
+  return [
+    "SELECT count(*) FROM core_time_entry WHERE " +
+      `local_date >= ${from} AND local_date <= ${to} ` +
+      `AND starts >= ${range.starts} AND starts < ${range.ends} ` +
+      "AND state IN ('open', 'waiting')",
+    "SELECT count(*) FROM core_leave_request WHERE state = 'requested' " +
+      `AND start_date >= ${earliest} AND start_date <= ${literal(range.end)} ` +
+      `AND end_date >= ${literal(range.start)}`,
+  ];
+}
+
+/**
+ * What still waits in a period, which its lock refuses (ADR 0852): time entries open or waiting
+ * (per person, how many) and leave requests not yet decided with a date in it. Read through the
+ * entries' date index and the waiting requests' index.
+ */
+export async function waitingIn(
+  ctx: HandlerContext,
+  range: PeriodRange,
+): Promise<{ entries: { account: string; name: string; count: number }[]; leave: number }> {
+  const entries = await ctx.db
+    .selectFrom("core_time_entry")
+    .select(["account_id", (eb) => eb.fn.countAll<number>().as("n")])
+    .where("local_date", ">=", daysFrom(range.start, -1))
+    .where("local_date", "<=", daysFrom(range.end, 1))
+    .where("starts", ">=", range.starts)
+    .where("starts", "<", range.ends)
+    .where("state", "in", ["open", "waiting"])
+    .groupBy("account_id")
+    .execute();
+  const leave = await ctx.db
+    .selectFrom("core_leave_request")
+    .select((eb) => eb.fn.countAll<number>().as("n"))
+    .where("state", "=", "requested")
+    .where("start_date", ">=", daysFrom(range.start, -LEAVE_SPAN_DAYS))
+    .where("start_date", "<=", range.end)
+    .where("end_date", ">=", range.start)
+    .executeTakeFirst();
+  const users = entries.length
+    ? await ctx.db
+        .selectFrom("core_user")
+        .select(["id", "name", "email"])
+        .where("id", "in", jsonList(entries.map((e) => e.account_id)))
+        .execute()
+    : [];
+  const nameOf = new Map(users.map((u) => [u.id, u.name || u.email]));
+  return {
+    entries: entries
+      .map((e) => ({
+        account: e.account_id,
+        name: nameOf.get(e.account_id) ?? "Someone",
+        count: Number(e.n),
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.account.localeCompare(b.account)),
+    leave: Number(leave?.n ?? 0),
+  };
 }
 
 /** Reads the fingerprint now: the values the lock's guards expect. */
@@ -870,6 +1459,13 @@ export function payCsv(
   range: { start: string; end: string },
   lines: readonly PayLine[],
   state: { locked: boolean; version: number | null },
+  /**
+   * Stage 58 step 3 (ADR 0852): once the business pays from recorded hours or has a leave type,
+   * each line gains (at its end) its source, rostered, recorded and break minutes, whether it was
+   * not recorded and who approved it; "for review" says yes for a line not recorded; and a third
+   * section lists the leave. Left out, the file is byte for byte as before.
+   */
+  recorded?: { leave: readonly LeaveLine[] } | null,
 ): string {
   const out: string[] = [];
   if (!state.locked) {
@@ -923,10 +1519,47 @@ export function payCsv(
         "taken by",
         "for review",
         "note",
+        ...(recorded
+          ? [
+              "source",
+              "rostered minutes",
+              "recorded minutes",
+              "break minutes",
+              "not recorded",
+              "approved by",
+            ]
+          : []),
       ].map(csvText),
     ),
   );
   for (const l of lines) {
+    if (recorded) {
+      out.push(
+        row([
+          csvText(l.name),
+          csvText(l.email),
+          csvText(l.localDate),
+          csvText(l.localStart),
+          csvText(l.localEnd),
+          csvText(l.kindName),
+          csvText(l.title),
+          csvText(l.place),
+          csvNumber(l.countedMinutes),
+          csvText(l.notWorkedReason),
+          csvText(l.listTaken === null ? "" : l.listTaken ? "yes" : "no"),
+          csvText(l.markedBy),
+          csvText(forReview(l) ? "yes" : ""),
+          csvText(l.shiftMinutes ? clockChangeNote(l) : null),
+          csvText(l.source),
+          csvNumber(l.rosteredMinutes),
+          csvNumber(l.recordedMinutes),
+          csvNumber(l.breakMinutes),
+          csvText(l.notRecorded ? "yes" : ""),
+          csvText(l.approvedBy),
+        ]),
+      );
+      continue;
+    }
     out.push(
       row([
         csvText(l.name),
@@ -945,6 +1578,23 @@ export function payCsv(
         csvText(clockChangeNote(l)),
       ]),
     );
+  }
+  if (recorded) {
+    out.push("");
+    out.push(row(["name", "staff email", "date", "type", "paid", "unit", "amount"].map(csvText)));
+    for (const l of recorded.leave) {
+      out.push(
+        row([
+          csvText(l.name),
+          csvText(l.email),
+          csvText(l.localDate),
+          csvText(l.type),
+          csvText(l.paid ? "yes" : "no"),
+          csvText(l.unit),
+          csvNumber(leaveAmountOf(l)),
+        ]),
+      );
+    }
   }
   return `${out.join("\r\n")}\r\n`;
 }

@@ -42,7 +42,9 @@ It requires no other pack. A business with shifts and no classes uses it alone; 
   bulk read.
 - **Pay period**: weekly, fortnightly or monthly. The host totals each person's hours and shifts
   in it, with the shifts as evidence, and a person with the pay permission locks, reopens and
-  exports it.
+  exports it. From the date set in "Pay counts recorded hours from", staff paid by the hour are
+  paid from their approved recorded hours: a shift with nothing recorded counts its rostered time
+  and is flagged for review, and approved leave days are listed in their own section.
 - **Checklist**: a template the business writes once (Settings → Your business → Checklists) and attaches to a
   duty. Each of its shifts gets a run, which the shift's person ticks off; a done run never
   changes.
@@ -116,15 +118,16 @@ All of stage 45's build steps, as the code has them:
 - restricted pack permissions, the team role and the pack's objects and tools;
 - the private calendar feed and the shared calendar writer;
 - pay periods: who is counted, totals with evidence, the not-worked mark, the lock, reopening and
-  the export;
+  the export; from a date the business sets, pay from approved recorded hours, with leave days
+  listed and the lock waiting for every entry and leave request in the period;
 - checklists on duties, and the screens as web and native blocks, role clients with grants and
   `cos rostering import`.
 
 Checklists without a roster (a daily check on its own) are the [Daily checklists](/packs/dailychecks/)
 pack's.
 
-Not in the code: pay rates, amounts and payroll, timesheets and clocking in, leave approval and
-balances, connections to outside calendars, two coaches on one class, rules other than weekly,
+Not in the code: pay rates, amounts and payroll, Rostering's own tools and screens for clocking in
+and for leave, connections to outside calendars, two coaches on one class, rules other than weekly,
 and a native screen for rostering others.
 
 

@@ -2159,6 +2159,21 @@ verified caller only (`periodLines` narrowed to one account, or the locked lines
 through the pack that declares the pay periods, a person only, never an AI, with no one else's
 lines, who took a class's list or why a shift was not worked; audited as which period.
 
+**Pay from recorded hours** (stage 58 step 3, [ADR 0852](adr/0852-pay-counts-approved-recorded-hours.md),
+`staffing/pay.ts`, `operations/staffing-pay.ts`, migration 1272): from the declaring pack's
+`staffing.settings.recordedFrom` date (empty: the roster, exactly as before; settable only after the
+last locked period ends), a by-time person's shift with approved entries is counted from them
+(minutes less breaks, `source: entry`), one with none from the roster and flagged `notRecorded`, and
+an approved entry with no shift of theirs is a line of its own (a `workedOn` record's title and
+kind, or "Other work"). The entries are read once by local date and the period's instants. Each
+line keeps its rostered, recorded and break minutes, entries and approvers (`core_pay_line`'s added
+columns, read as roster lines on versions locked before); every approved leave day is a leave line
+(`core_pay_leave_line` at the lock). The lock is refused while an entry is open or waiting
+(`time_waiting`) or a leave request undecided (`leave_waiting`), fingerprints the entries, leave and
+settings, and triggers then refuse every change to an entry, leave request, day or the ledger's
+entry for one dated in the period. The export gains columns at each line's end and a leave section
+once the business pays from recorded hours or has a leave type, else is byte for byte as before.
+
 **Leave** (stage 58 step 4, [ADR 0853](adr/0853-leave-types-requests-the-balance-ledger-and-approved-leave-as-unavailability.md),
 `packages/core/src/staffing/leave.ts`, `operations/staffing-leave.ts`, migration 1271): leave types
 the business sets (`core_leave_type`: hours or days, keeps a balance or not, below zero warned or

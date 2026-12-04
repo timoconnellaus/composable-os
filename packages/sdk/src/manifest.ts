@@ -1029,6 +1029,11 @@ export const manifestSchema = z.object({
           finishMissingHours: z.string().max(64).optional(),
           /** Minutes an entry may differ from its shift and still match it (ADR 0851). */
           matchMinutes: z.string().max(64).optional(),
+          /**
+           * Pay counts approved recorded hours from this local date (ADR 0852): a text setting,
+           * empty by default (pay from the roster). A pay holder's: needs `pays`.
+           */
+          recordedFrom: z.string().max(64).optional(),
         })
         .strict()
         .optional(),
@@ -3259,6 +3264,7 @@ function validateWhole(
       payPeriod: "select",
       payPeriodStart: "text",
       payPeriodDay: "number",
+      recordedFrom: "text",
     };
     const pay = ["payPeriod", "payPeriodStart", "payPeriodDay"];
     const settings = m.staffing.settings ?? {};
@@ -3271,6 +3277,10 @@ function validateWhole(
           contract(`staffing.settings.${k}`, "Declare the pay period's three settings together");
         }
       }
+    }
+    // Where pay counts recorded hours from (ADR 0852) is the pay holder's.
+    if (settings.recordedFrom !== undefined && m.staffing.pays === undefined) {
+      contract("staffing.settings.recordedFrom", "Paying from recorded hours needs staffing.pays");
     }
     for (const [key, setting] of Object.entries(settings)) {
       if (setting === undefined) continue;
