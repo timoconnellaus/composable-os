@@ -8,7 +8,7 @@
 //   (c) the acceptance is the customer's own by the link, with the quote as its context;
 //   (d) staff, an AI, an MCP client and an extension cannot accept or decline.
 import { env } from "cloudflare:workers";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { sha256Hex } from "../src/digest.ts";
 import {
   type ActingUser,
@@ -329,6 +329,114 @@ describe("with the quote terms published at the quote point", () => {
         taxTotal: 2500,
       });
       expect(invoice.orderId).toBeTruthy();
+    });
+
+    it("a quote with an untaxed line gives the deposit invoice a GST line and an untaxed one", async () => {
+      // $900.00 labour plus GST ($990.00) and $100.00 untaxed: $1,090.00, of which $90.00 tax.
+      // 25% deposit: $247.50 at GST ($22.50 tax) and $25.00 untaxed, $272.50 with $22.50 tax.
+      const { quote, token } = await send(
+        (
+          await draft({
+            deposit: { kind: "percent", value: 2500 },
+            lines: [
+              { description: "Labour", quantity: 10, unit: "hours", unitPrice: 9000 },
+              { description: "Permit", quantity: 1, unitPrice: 10_000, taxRate: null },
+            ],
+          })
+        ).id,
+      );
+      expect(quote).toMatchObject({ total: 109_000, taxTotal: 9000 });
+      const done = await accept(quote.id, token);
+      expect(done.depositInvoice).toMatchObject({ total: 27_250 });
+      const invoice = await run<{
+        kind: string;
+        state: string;
+        total: number;
+        taxTotal: number;
+        lines: {
+          taxRate: { key: string; rate: number } | null;
+          net: number;
+          tax: number;
+          total: number;
+        }[];
+      }>("invoice.get", { id: done.depositInvoice?.id }, staff());
+      expect(invoice).toMatchObject({
+        kind: "deposit",
+        state: "issued",
+        total: 27_250,
+        taxTotal: 2250,
+      });
+      expect(
+        invoice.lines.map((l) => ({
+          rate: l.taxRate?.key ?? null,
+          net: l.net,
+          tax: l.tax,
+          total: l.total,
+        })),
+      ).toEqual([
+        { rate: "gst", net: 22_500, tax: 2250, total: 24_750 },
+        { rate: null, net: 2500, tax: 0, total: 2500 },
+      ]);
+    });
+
+    describe("when the quote terms are signed by drawing", () => {
+      let drawn: { id: string; versionId: string };
+      const SIGNATURE = {
+        width: 1000,
+        height: 400,
+        strokes: [
+          [
+            [100, 200],
+            [200, 100],
+            [300, 300],
+            [400, 100],
+          ],
+        ],
+      };
+
+      beforeAll(async () => {
+        const call = (name: string, input: unknown) => run(name, input, staff());
+        drawn = await publishAgreement(call, "terms", {
+          points: ["quote"],
+          title: "Quote terms, signed",
+          how: "drawn",
+        });
+      });
+
+      afterAll(async () => {
+        await run("agreement.detach", { documentId: drawn.id, points: ["quote"] }, staff());
+      });
+
+      it("a typed name alone is refused and writes nothing; with strokes it is drawn, signed", async () => {
+        const { quote, token } = await send((await draft()).id);
+        const before = (await acceptancesOf(personId)).length;
+        const refused = await refusal(accept(quote.id, token, { versionId: drawn.versionId }));
+        expect(refused.details).toMatchObject({ rule: "agreement_signature" });
+        expect(await quoteRow(quote.id)).toMatchObject({ state: "sent", acceptance_id: null });
+        expect((await acceptancesOf(personId)).length).toBe(before);
+
+        const done = await accept(quote.id, token, {
+          versionId: drawn.versionId,
+          signature: SIGNATURE,
+        });
+        expect(done.state).toBe("accepted");
+        const row = (await acceptancesOf(personId)).find((r) => r.id === done.acceptanceId);
+        expect(row).toMatchObject({
+          by: "self",
+          channel: "link",
+          how: "drawn",
+          typed_name: "Pat Customer",
+          document_id: drawn.id,
+        });
+        const signed = (await env.DB.prepare(
+          "SELECT strokes FROM core_agreement_signature WHERE acceptance_id = ?",
+        )
+          .bind(done.acceptanceId)
+          .first()) as { strokes: string } | null;
+        expect(JSON.parse(signed?.strokes ?? "null")).toMatchObject({
+          strokes: SIGNATURE.strokes,
+        });
+      });
     });
   });
 
