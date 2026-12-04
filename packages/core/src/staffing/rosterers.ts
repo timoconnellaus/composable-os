@@ -77,6 +77,7 @@ interface StaffingDeclaration {
     enterDays?: string;
     finishMissingHours?: string;
     matchMinutes?: string;
+    recordedFrom?: string;
   };
 }
 
@@ -90,6 +91,7 @@ const SETTING_KEYS = [
   "enterDays",
   "finishMissingHours",
   "matchMinutes",
+  "recordedFrom",
 ] as const;
 
 /** The installed, active, shipped packs that declare the roster's rules (ADR 0626). */
@@ -244,6 +246,24 @@ export async function payPeriodSettings(db: Kysely<CoreDatabase>): Promise<{
     period: values[declared.payPeriod],
     start: values[declared.payPeriodStart],
     day: values[declared.payPeriodDay],
+  };
+}
+
+/**
+ * Where pay counts approved recorded hours from (stage 58, ADR 0852): the declaring pack's
+ * setting, with the extension that declares it, and its stored value as given (checked by the
+ * caller). Undefined when no installed pack declares it: pay counts the roster.
+ */
+export async function recordedFromDeclaration(
+  db: Kysely<CoreDatabase>,
+): Promise<{ extension: string; setting: string; value: unknown } | undefined> {
+  const declared = (await declarations(db)).find((d) => d.settings.recordedFrom);
+  if (!declared?.settings.recordedFrom) return undefined;
+  const values = await extensionSettingValues(db, declared.extension);
+  return {
+    extension: declared.extension,
+    setting: declared.settings.recordedFrom,
+    value: values[declared.settings.recordedFrom],
   };
 }
 

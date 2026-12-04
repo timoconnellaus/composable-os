@@ -737,7 +737,7 @@ describe("the review's sequences (PR #364)", () => {
 describe("overlaps, refused by the database", () => {
   const insert = (verb: string, id: string, account: string, starts: number, ends: number | null) =>
     env.DB.prepare(
-      `${verb} INTO core_time_entry (id, account_id, starts, ends, zone, local_date, how, state, made_by, created_at, updated_at) VALUES (?, ?, ?, ?, 'UTC', '2026-06-01', 'entered', ?, ?, ?, ?)`,
+      `${verb} INTO core_time_entry (id, account_id, starts, ends, zone, local_date, how, state, made_by, created_at, updated_at) VALUES (?, ?, ?, ?, 'UTC', '2026-05-04', 'entered', ?, ?, ?, ?)`,
     )
       .bind(id, account, starts, ends, ends === null ? "open" : "waiting", account, NOW, NOW)
       .run();
@@ -751,7 +751,8 @@ describe("overlaps, refused by the database", () => {
     );
   };
   const H = 3600;
-  const T0 = s("2026-06-01T08:00:00.000Z");
+  // Before every pay period this file locks: an entry in a locked one is refused (migration 1272).
+  const T0 = s("2026-05-04T08:00:00.000Z");
 
   it("every statement shape: insert, replace, upsert, update and update or replace", async () => {
     const who = await createUser("member");
@@ -768,7 +769,7 @@ describe("overlaps, refused by the database", () => {
     // An upsert moving a row onto another's time.
     await overlap(
       env.DB.prepare(
-        "INSERT INTO core_time_entry (id, account_id, starts, ends, zone, local_date, how, state, made_by, created_at, updated_at) VALUES ('tme_b', ?, ?, ?, 'UTC', '2026-06-01', 'entered', 'waiting', ?, ?, ?) ON CONFLICT (id) DO UPDATE SET starts = excluded.starts",
+        "INSERT INTO core_time_entry (id, account_id, starts, ends, zone, local_date, how, state, made_by, created_at, updated_at) VALUES ('tme_b', ?, ?, ?, 'UTC', '2026-05-04', 'entered', 'waiting', ?, ?, ?) ON CONFLICT (id) DO UPDATE SET starts = excluded.starts",
       )
         .bind(a, T0 + H, T0 + 150 * 60, a, NOW, NOW)
         .run(),

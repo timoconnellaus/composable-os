@@ -84,7 +84,8 @@ This pack sets the host's roster rules (`staffing`).
     "uncoveredDays": "uncoveredDays",
     "payPeriod": "payPeriod",
     "payPeriodStart": "payPeriodStart",
-    "payPeriodDay": "payPeriodDay"
+    "payPeriodDay": "payPeriodDay",
+    "recordedFrom": "recordedFrom"
   }
 }
 ```

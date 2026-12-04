@@ -22,7 +22,11 @@ import {
   basisOn,
   clockChangeNote,
   fingerprintGuards,
+  forReview,
   hoursOf,
+  type LeaveLine,
+  leaveLineFromRow,
+  leaveLineInserts,
   lineFromRow,
   lineInserts,
   localDateOf,
@@ -33,12 +37,15 @@ import {
   type PeriodRange,
   payConfig,
   payCsv,
+  payRecordsTime,
   periodFingerprint,
   periodFor,
+  periodLeave,
   periodLines,
   readFingerprint,
   type StoredPeriod,
   totalsOf,
+  waitingIn,
 } from "../staffing/pay.ts";
 import {
   actingAccount,
@@ -216,6 +223,36 @@ const lineSchema = z.object({
   listTaken: z.boolean().nullable().describe("Null: this kind of shift keeps no list"),
   markedBy: z.string().nullable().describe("Who took its list"),
   flagged: z.boolean().describe("Someone other than its person took its list: review it"),
+  source: z
+    .enum(["roster", "entry"])
+    .describe("Where its minutes came from: the roster, or approved time entries"),
+  rosteredMinutes: z.number().int().describe("The shift's minutes with set-up and pack-down"),
+  recordedMinutes: z.number().int().describe("Its approved entries' minutes, before breaks"),
+  breakMinutes: z.number().int(),
+  entries: z.number().int().describe("How many approved entries it counts"),
+  notRecorded: z
+    .boolean()
+    .describe("Paid from recorded hours, but nothing approved was recorded: counted as rostered"),
+  approvedBy: z.string().nullable().describe("Who approved its entries"),
+  forReview: z.boolean().describe("Flagged, not recorded, or not worked with an entry"),
+});
+
+/** An approved leave day in the period (stage 58, ADR 0852): in no total, its own section. */
+const leaveLineSchema = z.object({
+  account: z.string(),
+  name: z.string(),
+  email: z.string(),
+  request: z.string(),
+  localDate: z.string(),
+  typeId: z.string(),
+  type: z.string().describe("The leave type's name"),
+  paid: z.boolean().describe("A label for payroll, never a rate"),
+  unit: z.enum(["hours", "days"]),
+  amount: z
+    .number()
+    .int()
+    .describe("Approved, in the type's unit: minutes for hours, hundredths of a day for days"),
+  approvedBy: z.string().nullable(),
 });
 
 const totalSchema = z.object({
@@ -248,7 +285,7 @@ async function versionOut(ctx: HandlerContext, row: PeriodRow) {
 
 const lineOut = (l: PayLine) => {
   const { starts: _s, ends: _e, ...rest } = l;
-  return rest;
+  return { ...rest, forReview: forReview(l) };
 };
 
 /**
@@ -260,7 +297,13 @@ async function linesFor(
   range: PeriodRange,
   version: number | undefined,
   only?: { account: string },
-): Promise<{ lines: PayLine[]; locked: boolean; version: PeriodRow | null; range: PeriodRange }> {
+): Promise<{
+  lines: PayLine[];
+  leave: LeaveLine[];
+  locked: boolean;
+  version: PeriodRow | null;
+  range: PeriodRange;
+}> {
   const versions = await versionsOf(ctx, [range.start]);
   const chosen =
     version !== undefined
@@ -275,14 +318,30 @@ async function linesFor(
       .orderBy("n")
       .limit(MAX_PERIOD_SHIFTS + 1)
       .execute();
+    let leaveQuery = ctx.db
+      .selectFrom("core_pay_leave_line")
+      .selectAll()
+      .where("period_id", "=", chosen.id);
+    if (only) leaveQuery = leaveQuery.where("account_id", "=", only.account);
+    const leave = await leaveQuery
+      .orderBy("n")
+      .limit(MAX_PERIOD_SHIFTS + 1)
+      .execute();
     return {
       lines: rows.map(lineFromRow),
+      leave: leave.map(leaveLineFromRow),
       locked: chosen.state === "locked",
       version: chosen,
       range: rangeOf(chosen),
     };
   }
-  return { lines: await periodLines(ctx, range, only), locked: false, version: null, range };
+  return {
+    lines: await periodLines(ctx, range, only),
+    leave: await periodLeave(ctx, range, only),
+    locked: false,
+    version: null,
+    range,
+  };
 }
 
 /** The period asked for: a stored version's dates when one starts then, else the setting's. */
@@ -572,6 +631,19 @@ export const staffingPayPeriodTotals = defineOperation({
     lines: z.array(lineSchema),
     minutes: z.number().int(),
     hours: z.string(),
+    leave: z.array(leaveLineSchema).describe("Approved leave days in the period, anyone's"),
+    waiting: z
+      .object({
+        entries: z.array(
+          z.object({ account: z.string(), name: z.string(), count: z.number().int() }),
+        ),
+        leave: z.number().int(),
+      })
+      .nullable()
+      .describe(
+        "An open period: the time entries open or waiting, per person, and the leave requests " +
+          "not yet decided, which its lock waits for. Null when locked",
+      ),
   }),
   permission: "records:read",
   risk: "read",
@@ -587,9 +659,11 @@ export const staffingPayPeriodTotals = defineOperation({
   async handler(input, ctx) {
     await assertPayCall(ctx, "staffing.payPeriod.totals");
     const asked = await rangeFor(ctx, input.start);
-    const { lines, locked, version, range } = await linesFor(ctx, asked, input.version);
+    const { lines, leave, locked, version, range } = await linesFor(ctx, asked, input.version);
     const minutes = lines.reduce((sum, l) => sum + l.countedMinutes, 0);
     return {
+      leave,
+      waiting: version === null ? await waitingIn(ctx, range) : null,
       period: {
         start: range.start,
         end: range.end,
@@ -663,11 +737,30 @@ export const staffingPayPeriodLock = defineOperation({
         { rule: "pay_period_held" },
       );
     }
+    // Nothing frozen by the lock is left undecided (ADR 0852): every time entry dated in it is
+    // finished and decided, and every leave request with a date in it decided. Said to the pay
+    // holder only: how many, and whose entries.
+    const waiting = await waitingIn(ctx, range);
+    if (waiting.entries.length) {
+      const count = waiting.entries.reduce((sum, e) => sum + e.count, 0);
+      const whose = waiting.entries.map((e) => `${e.name} (${e.count})`).join(", ");
+      throw new ConflictError(
+        `${count} time ${count === 1 ? "entry" : "entries"} in this pay period ${count === 1 ? "is" : "are"} still open or waiting for approval: ${whose}. Approve or reject ${count === 1 ? "it" : "them"} (or have ${count === 1 ? "it" : "them"} finished) first.`,
+        { rule: "time_waiting", count, people: waiting.entries },
+      );
+    }
+    if (waiting.leave) {
+      throw new ConflictError(
+        `${waiting.leave} leave ${waiting.leave === 1 ? "request" : "requests"} with a date in this pay period ${waiting.leave === 1 ? "is" : "are"} still waiting. Approve or decline ${waiting.leave === 1 ? "it" : "them"} first.`,
+        { rule: "leave_waiting", count: waiting.leave },
+      );
+    }
     // What the lines are read from, read first and guarded in the batch: a write in between
     // fails the lock whole (roster_changed), so the lines are exactly the roster it locks.
     const fingerprint = periodFingerprint(range);
     const values = await readFingerprint(ctx, fingerprint);
     const lines = await periodLines(ctx, range);
+    const leave = await periodLeave(ctx, range);
     const id = newId("payPeriod");
     const version = (last?.version ?? 0) + 1;
     ctx.write(...fingerprintGuards(fingerprint, values));
@@ -688,6 +781,7 @@ export const staffingPayPeriodLock = defineOperation({
         reopen_reason: null,
       }),
       ...lineInserts(id, lines),
+      ...leaveLineInserts(id, leave),
       ctx.db.updateTable("core_pay_period").set({ state: "locked" }).where("id", "=", id),
     );
     return { id, start: range.start, end: range.end, version };
@@ -768,12 +862,14 @@ export const staffingPayPeriodExport = defineOperation({
   async handler(input, ctx) {
     await assertPayCall(ctx, "staffing.payPeriod.export");
     const asked = await rangeFor(ctx, input.start);
-    const { lines, locked, version, range } = await linesFor(ctx, asked, input.version);
+    const { lines, leave, locked, version, range } = await linesFor(ctx, asked, input.version);
     const suffix = version ? `-v${version.version}` : "-preview";
+    // Byte for byte as before until the business pays from recorded hours or has a leave type.
+    const recorded = (await payRecordsTime(ctx.db)) ? { leave } : null;
     return {
       filename: `pay-${range.start}-to-${range.end}${suffix}.csv`,
       contentType: "text/csv" as const,
-      csv: payCsv(range, lines, { locked, version: version?.version ?? null }),
+      csv: payCsv(range, lines, { locked, version: version?.version ?? null }, recorded),
       locked,
       version: version?.version ?? null,
     };
@@ -911,6 +1007,26 @@ const myLineSchema = z.object({
     .string()
     .nullable()
     .describe("It crosses a clock change: its minutes are the time worked"),
+  // Once the business pays from recorded hours or has a leave type (ADR 0852); never who
+  // approved (another person's name).
+  source: z.enum(["roster", "entry"]).optional(),
+  rosteredMinutes: z.number().int().optional(),
+  recordedMinutes: z.number().int().optional(),
+  breakMinutes: z.number().int().optional(),
+  entries: z.number().int().optional(),
+  notRecorded: z
+    .boolean()
+    .optional()
+    .describe("Nothing approved was recorded for this shift: counted as rostered, for review"),
+});
+
+/** A person's own approved leave day (no one else's name). */
+const myLeaveSchema = z.object({
+  localDate: z.string(),
+  type: z.string(),
+  paid: z.boolean(),
+  unit: z.enum(["hours", "days"]),
+  amount: z.number().int().describe("Minutes for an hours type, hundredths of a day for days"),
 });
 
 const myTotalSchema = z.object({
@@ -954,6 +1070,7 @@ export const staffingMyPay = defineOperation({
     lines: z.array(myLineSchema),
     minutes: z.number().int().nullable(),
     hours: z.string().nullable(),
+    leave: z.array(myLeaveSchema).describe("Their own approved leave days in the period"),
   }),
   permission: "records:read",
   risk: "read",
@@ -982,7 +1099,17 @@ export const staffingMyPay = defineOperation({
       start = current.start;
     }
     const asked = await rangeFor(ctx, start);
-    const { lines, locked, version, range } = await linesFor(ctx, asked, undefined, { account });
+    const { lines, leave, locked, version, range } = await linesFor(ctx, asked, undefined, {
+      account,
+    });
+    const myLeave = leave.map((l) => ({
+      localDate: l.localDate,
+      type: l.type,
+      paid: l.paid,
+      unit: l.unit,
+      amount: l.amount,
+    }));
+    const recorded = await payRecordsTime(ctx.db);
     const now = nowSeconds(ctx);
     const bases = await ctx.db
       .selectFrom("core_staff_pay_basis")
@@ -1009,7 +1136,16 @@ export const staffingMyPay = defineOperation({
     };
     const basis = basisOn(rows, on);
     if (!counted) {
-      return { period, counted, basis, totals: [], lines: [], minutes: null, hours: null };
+      return {
+        period,
+        counted,
+        basis,
+        totals: [],
+        lines: [],
+        minutes: null,
+        hours: null,
+        leave: myLeave,
+      };
     }
     const minutes = lines.reduce((sum, l) => sum + l.countedMinutes, 0);
     return {
@@ -1044,10 +1180,21 @@ export const staffingMyPay = defineOperation({
         notWorked: !l.counted,
         listTaken: l.listTaken,
         flagged: l.flagged,
-        clockChange: clockChangeNote(l),
+        clockChange: l.shiftMinutes ? clockChangeNote(l) : null,
+        ...(recorded
+          ? {
+              source: l.source,
+              rosteredMinutes: l.rosteredMinutes,
+              recordedMinutes: l.recordedMinutes,
+              breakMinutes: l.breakMinutes,
+              entries: l.entries,
+              notRecorded: l.notRecorded,
+            }
+          : {}),
       })),
       minutes,
       hours: hoursOf(minutes),
+      leave: myLeave,
     };
   },
 });
