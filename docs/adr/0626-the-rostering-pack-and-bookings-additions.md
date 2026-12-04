@@ -188,3 +188,22 @@ Rostering gains the setting `recordedFrom` ("Pay counts recorded hours from", a 
 default, a person approves it), declared in `staffing.settings` beside the pay period's. It may be
 set only to a date after the last locked pay period ends. See
 [ADR 0852](0852-pay-counts-approved-recorded-hours.md).
+
+## Amended 2026-12-04 (stage 58 step 5, ADRs 0850, 0851 and 0853)
+Rostering gains the tools over the host's time and leave operations: the team's (`clockIn`,
+`clockOut`, `enterTime`, `editTime`, `withdrawTime`, `myTime`, `leaveTypes`, `requestLeave`,
+`cancelLeave`, `myLeave`, `myBalances`), the rosterers' (`timeWaiting`, `differences`,
+`approveTime`, `rejectTime`, `reopenTime`, `enterTimeFor`, `leavePending`, `approveLeave`,
+`declineLeave`, `requestLeaveFor`, `cancelApprovedLeave`) and pay's (`saveLeaveType`,
+`leaveBalances`, `setBalance`, `adjustBalance`). Every one is `humanOnly` but `leaveTypes` (a
+read open to an assistant) and `saveLeaveType` (`personApproves`: an assistant drafts, a pay holder
+applies), as the host's operations require. Notes, whys, amounts and changed times are redacted
+from each tool's audit row; reads of others' time, leave and balances are audited as reads. Its
+settings gain `recordsTime` (off), `matchMinutes` (5, 0 to 30), `enterDays` (14) and
+`finishMissingHours` (4), each `personApproves` and declared in `staffing.settings`;
+`recordedFrom` is stage 58 step 3's. The grantable labels and the team and coach roles say what
+they now give. `myBalances` reads the host-verified caller's own, never an account in its input.
+
+The notices' words stay the host's own, as this ADR's consequences said: each names the pack's
+screen to go to (My time, Time to approve, My time off, Time off), and none names a time, a note,
+a reason or an amount. Nothing in them is pack-specific enough to declare.

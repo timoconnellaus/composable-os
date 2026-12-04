@@ -142,6 +142,18 @@ const TEAM_TOOLS = [
   "checklist",
   "tick",
   "checklistDone",
+  // Their own time and leave (stage 58 step 5).
+  "clockIn",
+  "clockOut",
+  "enterTime",
+  "editTime",
+  "withdrawTime",
+  "myTime",
+  "leaveTypes",
+  "requestLeave",
+  "cancelLeave",
+  "myLeave",
+  "myBalances",
 ].map((t) => `x.rostering.${t}`);
 /** The rosterers' tools: restricted. */
 const MANAGE_TOOLS = [

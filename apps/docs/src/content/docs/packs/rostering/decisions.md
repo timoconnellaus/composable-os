@@ -28,5 +28,8 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 0650](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0650-checklists-templates-runs-ticks-and-a-done-run-kept-unchanged.md) | Checklists: templates, runs, ticks, and a done run kept unchanged |
 | [ADR 0651](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0651-checklists-on-their-own-a-schedule-a-run-a-day-and-who-may-do-it.md) | Checklists on their own: a schedule, a run a day, and who may do it |
 | [ADR 0652](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0652-a-tool-for-every-staff-account-and-a-tool-held-to-a-core-permission.md) | A tool for every staff account, and a tool held to a core permission |
+| [ADR 0850](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0850-time-entries-the-hosts-clock-overlaps-refused-and-worked-on.md) | Time entries: one record of time worked, the host's clock, overlaps refused, and `workedOn` |
+| [ADR 0851](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0851-differences-from-the-roster-and-approval-of-time.md) | Differences from the roster and approval of time: the tolerance, approval on a match, approved changed, nobody their own |
+| [ADR 0853](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0853-leave-types-requests-the-balance-ledger-and-approved-leave-as-unavailability.md) | Leave: types, requests, days and the balance ledger; approved leave as unavailability, taking the person off shifts |
 
 The specification is stage 45's, [45-rostering.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/45-rostering.md).

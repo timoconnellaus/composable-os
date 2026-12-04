@@ -34,6 +34,17 @@
 //   - every rostered person's own totals for a pay period (`myPayPeriods`, `myPay`, the team's;
 //     the owner's decision of 2026-11-24): their own hours and shifts only, a person's own read
 //     (`humanOnly`), worked out exactly as the pay totals are; nothing about anyone else.
+//   - the time worked and leave (stage 58 step 5, ADRs 0850, 0851 and 0853), once the business
+//     switches recording on (`recordsTime`): the team record their own time (`clockIn`,
+//     `clockOut`, `enterTime`, `editTime`, `withdrawTime`, `myTime`) and ask for leave
+//     (`leaveTypes`, `requestLeave`, `cancelLeave`, `myLeave`, `myBalances`); whoever rosters
+//     approves time and leave (`timeWaiting`, `differences`, `approveTime`, `rejectTime`,
+//     `reopenTime`, `enterTimeFor`, `leavePending`, `approveLeave`, `declineLeave`,
+//     `requestLeaveFor`, `cancelApprovedLeave`); whoever handles pay sets leave types and balances
+//     (`saveLeaveType`, `leaveBalances`, `setBalance`, `adjustBalance`). Every one but the list of
+//     leave types and saving a type is a person's at the screen (`humanOnly`): no assistant
+//     records, decides or reads anyone's time or leave. The host holds every rule and every word
+//     its notices say.
 //   - every rostered person's own private calendar feed (step 5, ADR 0628): `feed`, `feedRotate`
 //     and `feedRevoke`, the team's, a person's own acts; the host serves the feed and keeps only
 //     its token's hash.
@@ -48,29 +59,47 @@
 // the host's (the `checklists` declaration below); every checklist tool is a person's own.
 import { defineExtension } from "@composable-os/sdk";
 import {
+  adjustBalance,
+  approveLeave,
+  approveTime,
   assign,
   away,
   awayFor,
   awayList,
   back,
+  cancelApprovedLeave,
+  cancelLeave,
   candidates,
   check,
   checklist,
   checklistCorrect,
   checklistDone,
   checklistRuns,
+  clockIn,
+  clockOut,
+  declineLeave,
+  differences,
+  editTime,
+  enterTime,
+  enterTimeFor,
   exportPeriod,
   feed,
   feedRevoke,
   feedRotate,
   follow,
+  leaveBalances,
+  leavePending,
+  leaveTypes,
   lock,
   markNotWorked,
   me,
   mine,
   myAway,
+  myBalances,
+  myLeave,
   myPay,
   myPayPeriods,
+  myTime,
   offer,
   offers,
   patterns,
@@ -82,13 +111,21 @@ import {
   planCheck,
   qualifications,
   qualify,
+  rejectTime,
   reopen,
+  reopenTime,
+  requestLeave,
+  requestLeaveFor,
+  saveLeaveType,
+  setBalance,
   setPattern,
   take,
   tick,
+  timeWaiting,
   uncovered,
   week,
   withdraw,
+  withdrawTime,
 } from "./tools.ts";
 
 const WEEKDAYS = [
@@ -149,6 +186,31 @@ export default defineExtension({
       "staffing.feed.status",
       "staffing.feed.rotate",
       "staffing.feed.revoke",
+      "staffing.time.clockIn",
+      "staffing.time.clockOut",
+      "staffing.time.enter",
+      "staffing.time.edit",
+      "staffing.time.withdraw",
+      "staffing.time.mine",
+      "staffing.time.waiting",
+      "staffing.time.differences",
+      "staffing.time.approve",
+      "staffing.time.reject",
+      "staffing.time.reopen",
+      "staffing.time.enterFor",
+      "staffing.leave.types",
+      "staffing.leave.saveType",
+      "staffing.leave.request",
+      "staffing.leave.requestFor",
+      "staffing.leave.cancel",
+      "staffing.leave.mine",
+      "staffing.leave.pending",
+      "staffing.leave.approve",
+      "staffing.leave.decline",
+      "staffing.leave.cancelApproved",
+      "staffing.leave.balances",
+      "staffing.leave.setBalance",
+      "staffing.leave.adjust",
       "checklist.forRecord",
       "checklist.tick",
       "checklist.complete",
@@ -441,6 +503,51 @@ export default defineExtension({
       max: 28,
       personApproves: true,
     },
+    // Recording the time worked (stage 58, ADRs 0850 and 0851): off until the business switches it
+    // on, so nothing changes for one that does not use it. Each a person's to change.
+    recordsTime: {
+      type: "boolean",
+      label: "Staff record the time they work",
+      description:
+        "Staff start and finish their time in the app, or enter it afterwards, and whoever " +
+        "rosters approves what differs from the roster. Off: nobody records time.",
+      default: false,
+      personApproves: true,
+    },
+    matchMinutes: {
+      type: "number",
+      label: "Time that matches the roster (minutes either way)",
+      description:
+        "Recorded time that starts and finishes within this many minutes of its shift is " +
+        "approved on its own; the rest waits for whoever rosters. Exact minutes are always kept.",
+      default: 5,
+      min: 0,
+      max: 30,
+      personApproves: true,
+    },
+    enterDays: {
+      type: "number",
+      label: "Time can be entered afterwards (days back)",
+      description:
+        "How many days back staff may enter time they forgot to record. Earlier time is entered " +
+        "for them by whoever rosters.",
+      default: 14,
+      min: 0,
+      max: 62,
+      personApproves: true,
+    },
+    finishMissingHours: {
+      type: "number",
+      label: "A finish is missing (hours after the shift ends)",
+      description:
+        "Time started on a shift and not finished this many hours after the shift ends (14 " +
+        "hours after it started, with no shift) is marked as missing its finish, and the person " +
+        "is asked to enter it. No finish is ever made up.",
+      default: 4,
+      min: 1,
+      max: 24,
+      personApproves: true,
+    },
     // Pay counts approved recorded hours from this date (stage 58, ADR 0852): empty, pay counts
     // the roster as it always has. Only a date after the last locked pay period ends.
     recordedFrom: {
@@ -465,6 +572,10 @@ export default defineExtension({
       payPeriod: "payPeriod",
       payPeriodStart: "payPeriodStart",
       payPeriodDay: "payPeriodDay",
+      recordsTime: "recordsTime",
+      matchMinutes: "matchMinutes",
+      enterDays: "enterDays",
+      finishMissingHours: "finishMissingHours",
       recordedFrom: "recordedFrom",
     },
   },
@@ -475,8 +586,9 @@ export default defineExtension({
       label: "Rostered team",
       description:
         "Sees the roster and their own shifts, offers and takes shifts, says when they are away, " +
-        "has their own calendar feed and sees their own hours for each pay period. Nothing else: " +
-        "no records, no people, no settings.",
+        "records their time and asks for leave, sees their own leave balances, has their own " +
+        "calendar feed and sees their own hours for each pay period. Nothing else: no records, " +
+        "no people, no settings.",
       permissions: ["rostering:team"],
       read: [],
     },
@@ -486,7 +598,8 @@ export default defineExtension({
       label: "Coach",
       description:
         "Shifts: sees the roster and their own shifts, offers and takes shifts, says when they " +
-        "are away, has their own calendar feed and sees their own hours for each pay period.",
+        "are away, records their time and asks for leave, sees their own leave balances, has " +
+        "their own calendar feed and sees their own hours for each pay period.",
       permissions: ["rostering:team"],
       read: [],
     },
@@ -497,15 +610,16 @@ export default defineExtension({
   grantableLabels: {
     "rostering:roster":
       "Rostering: see the roster and their own shifts, offer and take shifts, say when they are " +
-      "away, have their own calendar feed and see their own hours for each pay period. For a " +
-      "coach or anyone with another role who is rostered.",
+      "away, record their time and ask for leave, have their own calendar feed and see their " +
+      "own hours. For a coach or anyone with another role who is rostered.",
     "rostering:manage":
       "Rostering, rosters others: put people on shifts, say who may do which work, record " +
-      "others' time off and see everyone's, see shifts with nobody on them, mark a shift not " +
-      "worked, and see how everyone's checklists went and tick one for someone. Admins hold it.",
+      "others' time off, see shifts with nobody on them, mark a shift not worked, see everyone's " +
+      "checklists, and approve time and leave. Admins hold it.",
     "rostering:pay":
       "Rostering, pay: say who is counted for pay, see each pay period's hours and shifts, lock, " +
-      "reopen and export them for payroll. No rates or money are held. Admins hold it.",
+      "reopen and export them for payroll, and set leave types and balances. No rates or money " +
+      "are held. Admins hold it.",
   },
   // Held by admins and by grant only (ADR 0625): a member does not hold the rosterers' tools or
   // pay.
@@ -552,6 +666,32 @@ export default defineExtension({
     lock,
     reopen,
     export: exportPeriod,
+    clockIn,
+    clockOut,
+    enterTime,
+    editTime,
+    withdrawTime,
+    myTime,
+    leaveTypes,
+    requestLeave,
+    cancelLeave,
+    myLeave,
+    myBalances,
+    timeWaiting,
+    differences,
+    approveTime,
+    rejectTime,
+    reopenTime,
+    enterTimeFor,
+    leavePending,
+    approveLeave,
+    declineLeave,
+    requestLeaveFor,
+    cancelApprovedLeave,
+    saveLeaveType,
+    leaveBalances,
+    setBalance,
+    adjustBalance,
   },
   // Staff screens in the product's admin (stage 47, ADR 0660), each gated by the tools that decide
   // who may use it (its main read and the write it is for; the host refuses the rest): the team's screens for the rostered team (the

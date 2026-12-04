@@ -260,6 +260,10 @@ describe("the manifest", () => {
         payPeriod: "payPeriod",
         payPeriodStart: "payPeriodStart",
         payPeriodDay: "payPeriodDay",
+        recordsTime: "recordsTime",
+        matchMinutes: "matchMinutes",
+        enterDays: "enterDays",
+        finishMissingHours: "finishMissingHours",
         recordedFrom: "recordedFrom",
       },
     });

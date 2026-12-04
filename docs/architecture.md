@@ -2135,7 +2135,12 @@ approved by the host. The tool-only `staffing.time.waiting` and `differences`
 (an approver reads everyone's, a person their own), `approve` (up to 100, as is or changed, the
 recorded times kept beside), `reject` (with why), `reopen` (with why, while the period is open) and
 `enterFor` (an approver's entry for someone: it always waits) are a person's at the screen; the
-approvers are the rosterers, never deciding their own entries.
+approvers are the rosterers, never deciding their own entries. Once a local day from 07:00 the
+minute cron (`staffing.due`, `dailyWaiting` in `staffing/due.ts`, stage 58 step 5) tells each
+approver in one notice how many entries wait and whose, never their own, never a time or note.
+Rostering's tools over these operations and leave's (stage 58 step 5) and its `recordsTime`,
+`matchMinutes`, `enterDays` and `finishMissingHours` settings are the pack's; every one is
+`humanOnly` but the list of leave types and an AI's draft of a type (`personApproves`).
 
 **The Jobs seam** (stage 58 step 7, ADRs 0850 and 0851's notes of 2026-12-04,
 `packages/sdk/src/worked-on.ts`, `staffing/time.ts` (`partOfPath`, `recordTime`),

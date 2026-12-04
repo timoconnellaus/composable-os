@@ -12,16 +12,16 @@ A tool with no permission of its own is held by admins and members as any tool i
 
 | Permission | Tools | Restricted | Grantable | Roles holding it | What a grant gives |
 | --- | --- | --- | --- | --- | --- |
-| `rostering:team` | [me](/packs/rostering/tools/#me), [week](/packs/rostering/tools/#week), [mine](/packs/rostering/tools/#mine), [offers](/packs/rostering/tools/#offers), [offer](/packs/rostering/tools/#offer), [withdraw](/packs/rostering/tools/#withdraw), [take](/packs/rostering/tools/#take), [away](/packs/rostering/tools/#away), [back](/packs/rostering/tools/#back), [myAway](/packs/rostering/tools/#myaway), [feed](/packs/rostering/tools/#feed), [feedRotate](/packs/rostering/tools/#feedrotate), [feedRevoke](/packs/rostering/tools/#feedrevoke), [myPayPeriods](/packs/rostering/tools/#mypayperiods), [myPay](/packs/rostering/tools/#mypay), [checklist](/packs/rostering/tools/#checklist), [tick](/packs/rostering/tools/#tick), [checklistDone](/packs/rostering/tools/#checklistdone) |   |   | `rostering.team`, `rostering.staffmember` |   |
-| `rostering:roster` | [me](/packs/rostering/tools/#me), [week](/packs/rostering/tools/#week), [mine](/packs/rostering/tools/#mine), [offers](/packs/rostering/tools/#offers), [offer](/packs/rostering/tools/#offer), [withdraw](/packs/rostering/tools/#withdraw), [take](/packs/rostering/tools/#take), [away](/packs/rostering/tools/#away), [back](/packs/rostering/tools/#back), [myAway](/packs/rostering/tools/#myaway), [feed](/packs/rostering/tools/#feed), [feedRotate](/packs/rostering/tools/#feedrotate), [feedRevoke](/packs/rostering/tools/#feedrevoke), [myPayPeriods](/packs/rostering/tools/#mypayperiods), [myPay](/packs/rostering/tools/#mypay), [checklist](/packs/rostering/tools/#checklist), [tick](/packs/rostering/tools/#tick), [checklistDone](/packs/rostering/tools/#checklistdone) |   | yes |   | Rostering: see the roster and their own shifts, offer and take shifts, say when they are away, have their own calendar feed and see their own hours for each pay period. For a coach or anyone with another role who is rostered. |
-| `rostering:manage` | [assign](/packs/rostering/tools/#assign), [check](/packs/rostering/tools/#check), [qualify](/packs/rostering/tools/#qualify), [qualifications](/packs/rostering/tools/#qualifications), [awayFor](/packs/rostering/tools/#awayfor), [awayList](/packs/rostering/tools/#awaylist), [uncovered](/packs/rostering/tools/#uncovered), [markNotWorked](/packs/rostering/tools/#marknotworked), [candidates](/packs/rostering/tools/#candidates), [checklistRuns](/packs/rostering/tools/#checklistruns), [checklistCorrect](/packs/rostering/tools/#checklistcorrect), [follow](/packs/rostering/tools/#follow), [people](/packs/rostering/tools/#people), [patterns](/packs/rostering/tools/#patterns), [setPattern](/packs/rostering/tools/#setpattern), [planCheck](/packs/rostering/tools/#plancheck) | yes | yes |   | Rostering, rosters others: put people on shifts, say who may do which work, record others' time off and see everyone's, see shifts with nobody on them, mark a shift not worked, and see how everyone's checklists went and tick one for someone. Admins hold it. |
-| `rostering:pay` | [payBasis](/packs/rostering/tools/#paybasis), [payBases](/packs/rostering/tools/#paybases), [periods](/packs/rostering/tools/#periods), [periodTotals](/packs/rostering/tools/#periodtotals), [lock](/packs/rostering/tools/#lock), [reopen](/packs/rostering/tools/#reopen), [export](/packs/rostering/tools/#export) | yes | yes |   | Rostering, pay: say who is counted for pay, see each pay period's hours and shifts, lock, reopen and export them for payroll. No rates or money are held. Admins hold it. |
+| `rostering:team` | [me](/packs/rostering/tools/#me), [week](/packs/rostering/tools/#week), [mine](/packs/rostering/tools/#mine), [offers](/packs/rostering/tools/#offers), [offer](/packs/rostering/tools/#offer), [withdraw](/packs/rostering/tools/#withdraw), [take](/packs/rostering/tools/#take), [away](/packs/rostering/tools/#away), [back](/packs/rostering/tools/#back), [myAway](/packs/rostering/tools/#myaway), [feed](/packs/rostering/tools/#feed), [feedRotate](/packs/rostering/tools/#feedrotate), [feedRevoke](/packs/rostering/tools/#feedrevoke), [myPayPeriods](/packs/rostering/tools/#mypayperiods), [myPay](/packs/rostering/tools/#mypay), [checklist](/packs/rostering/tools/#checklist), [tick](/packs/rostering/tools/#tick), [checklistDone](/packs/rostering/tools/#checklistdone), [clockIn](/packs/rostering/tools/#clockin), [clockOut](/packs/rostering/tools/#clockout), [enterTime](/packs/rostering/tools/#entertime), [editTime](/packs/rostering/tools/#edittime), [withdrawTime](/packs/rostering/tools/#withdrawtime), [myTime](/packs/rostering/tools/#mytime), [leaveTypes](/packs/rostering/tools/#leavetypes), [requestLeave](/packs/rostering/tools/#requestleave), [cancelLeave](/packs/rostering/tools/#cancelleave), [myLeave](/packs/rostering/tools/#myleave), [myBalances](/packs/rostering/tools/#mybalances) |   |   | `rostering.team`, `rostering.staffmember` |   |
+| `rostering:roster` | [me](/packs/rostering/tools/#me), [week](/packs/rostering/tools/#week), [mine](/packs/rostering/tools/#mine), [offers](/packs/rostering/tools/#offers), [offer](/packs/rostering/tools/#offer), [withdraw](/packs/rostering/tools/#withdraw), [take](/packs/rostering/tools/#take), [away](/packs/rostering/tools/#away), [back](/packs/rostering/tools/#back), [myAway](/packs/rostering/tools/#myaway), [feed](/packs/rostering/tools/#feed), [feedRotate](/packs/rostering/tools/#feedrotate), [feedRevoke](/packs/rostering/tools/#feedrevoke), [myPayPeriods](/packs/rostering/tools/#mypayperiods), [myPay](/packs/rostering/tools/#mypay), [checklist](/packs/rostering/tools/#checklist), [tick](/packs/rostering/tools/#tick), [checklistDone](/packs/rostering/tools/#checklistdone), [clockIn](/packs/rostering/tools/#clockin), [clockOut](/packs/rostering/tools/#clockout), [enterTime](/packs/rostering/tools/#entertime), [editTime](/packs/rostering/tools/#edittime), [withdrawTime](/packs/rostering/tools/#withdrawtime), [myTime](/packs/rostering/tools/#mytime), [leaveTypes](/packs/rostering/tools/#leavetypes), [requestLeave](/packs/rostering/tools/#requestleave), [cancelLeave](/packs/rostering/tools/#cancelleave), [myLeave](/packs/rostering/tools/#myleave), [myBalances](/packs/rostering/tools/#mybalances) |   | yes |   | Rostering: see the roster and their own shifts, offer and take shifts, say when they are away, record their time and ask for leave, have their own calendar feed and see their own hours. For a coach or anyone with another role who is rostered. |
+| `rostering:manage` | [assign](/packs/rostering/tools/#assign), [check](/packs/rostering/tools/#check), [qualify](/packs/rostering/tools/#qualify), [qualifications](/packs/rostering/tools/#qualifications), [awayFor](/packs/rostering/tools/#awayfor), [awayList](/packs/rostering/tools/#awaylist), [uncovered](/packs/rostering/tools/#uncovered), [markNotWorked](/packs/rostering/tools/#marknotworked), [candidates](/packs/rostering/tools/#candidates), [checklistRuns](/packs/rostering/tools/#checklistruns), [checklistCorrect](/packs/rostering/tools/#checklistcorrect), [follow](/packs/rostering/tools/#follow), [people](/packs/rostering/tools/#people), [patterns](/packs/rostering/tools/#patterns), [setPattern](/packs/rostering/tools/#setpattern), [planCheck](/packs/rostering/tools/#plancheck), [timeWaiting](/packs/rostering/tools/#timewaiting), [differences](/packs/rostering/tools/#differences), [approveTime](/packs/rostering/tools/#approvetime), [rejectTime](/packs/rostering/tools/#rejecttime), [reopenTime](/packs/rostering/tools/#reopentime), [enterTimeFor](/packs/rostering/tools/#entertimefor), [leavePending](/packs/rostering/tools/#leavepending), [approveLeave](/packs/rostering/tools/#approveleave), [declineLeave](/packs/rostering/tools/#declineleave), [requestLeaveFor](/packs/rostering/tools/#requestleavefor), [cancelApprovedLeave](/packs/rostering/tools/#cancelapprovedleave) | yes | yes |   | Rostering, rosters others: put people on shifts, say who may do which work, record others' time off, see shifts with nobody on them, mark a shift not worked, see everyone's checklists, and approve time and leave. Admins hold it. |
+| `rostering:pay` | [payBasis](/packs/rostering/tools/#paybasis), [payBases](/packs/rostering/tools/#paybases), [periods](/packs/rostering/tools/#periods), [periodTotals](/packs/rostering/tools/#periodtotals), [lock](/packs/rostering/tools/#lock), [reopen](/packs/rostering/tools/#reopen), [export](/packs/rostering/tools/#export), [saveLeaveType](/packs/rostering/tools/#saveleavetype), [leaveBalances](/packs/rostering/tools/#leavebalances), [setBalance](/packs/rostering/tools/#setbalance), [adjustBalance](/packs/rostering/tools/#adjustbalance) | yes | yes |   | Rostering, pay: say who is counted for pay, see each pay period's hours and shifts, lock, reopen and export them for payroll, and set leave types and balances. No rates or money are held. Admins hold it. |
 
 ## Roles
 
 ### Rostered team (`rostering.team`)
 
-Sees the roster and their own shifts, offers and takes shifts, says when they are away, has their own calendar feed and sees their own hours for each pay period. Nothing else: no records, no people, no settings.
+Sees the roster and their own shifts, offers and takes shifts, says when they are away, records their time and asks for leave, sees their own leave balances, has their own calendar feed and sees their own hours for each pay period. Nothing else: no records, no people, no settings.
 
 |  |  |
 | --- | --- |
@@ -30,7 +30,7 @@ Sees the roster and their own shifts, offers and takes shifts, says when they ar
 
 ### Coach (`rostering.staffmember`)
 
-Shifts: sees the roster and their own shifts, offers and takes shifts, says when they are away, has their own calendar feed and sees their own hours for each pay period.
+Shifts: sees the roster and their own shifts, offers and takes shifts, says when they are away, records their time and asks for leave, sees their own leave balances, has their own calendar feed and sees their own hours for each pay period.
 
 |  |  |
 | --- | --- |
@@ -70,6 +70,31 @@ Shifts: sees the roster and their own shifts, offers and takes shifts, says when
 | [lock](/packs/rostering/tools/#lock) | yes |   |   |   |
 | [reopen](/packs/rostering/tools/#reopen) | yes |   |   |   |
 | [export](/packs/rostering/tools/#export) | yes |   |   |   |
+| [clockIn](/packs/rostering/tools/#clockin) | yes |   |   |   |
+| [clockOut](/packs/rostering/tools/#clockout) | yes |   |   |   |
+| [enterTime](/packs/rostering/tools/#entertime) | yes |   |   |   |
+| [editTime](/packs/rostering/tools/#edittime) | yes |   |   |   |
+| [withdrawTime](/packs/rostering/tools/#withdrawtime) | yes |   |   |   |
+| [myTime](/packs/rostering/tools/#mytime) | yes |   |   |   |
+| [requestLeave](/packs/rostering/tools/#requestleave) | yes |   |   |   |
+| [cancelLeave](/packs/rostering/tools/#cancelleave) | yes |   |   |   |
+| [myLeave](/packs/rostering/tools/#myleave) | yes |   |   |   |
+| [myBalances](/packs/rostering/tools/#mybalances) | yes |   |   |   |
+| [timeWaiting](/packs/rostering/tools/#timewaiting) | yes |   |   |   |
+| [differences](/packs/rostering/tools/#differences) | yes |   |   |   |
+| [approveTime](/packs/rostering/tools/#approvetime) | yes |   |   |   |
+| [rejectTime](/packs/rostering/tools/#rejecttime) | yes |   |   |   |
+| [reopenTime](/packs/rostering/tools/#reopentime) | yes |   |   |   |
+| [enterTimeFor](/packs/rostering/tools/#entertimefor) | yes |   |   |   |
+| [leavePending](/packs/rostering/tools/#leavepending) | yes |   |   |   |
+| [approveLeave](/packs/rostering/tools/#approveleave) | yes |   |   |   |
+| [declineLeave](/packs/rostering/tools/#declineleave) | yes |   |   |   |
+| [requestLeaveFor](/packs/rostering/tools/#requestleavefor) | yes |   |   |   |
+| [cancelApprovedLeave](/packs/rostering/tools/#cancelapprovedleave) | yes |   |   |   |
+| [saveLeaveType](/packs/rostering/tools/#saveleavetype) |   | yes |   |   |
+| [leaveBalances](/packs/rostering/tools/#leavebalances) | yes |   |   |   |
+| [setBalance](/packs/rostering/tools/#setbalance) | yes |   |   |   |
+| [adjustBalance](/packs/rostering/tools/#adjustbalance) | yes |   |   |   |
 
 ## The roster's rules
 
@@ -85,6 +110,10 @@ This pack sets the host's roster rules (`staffing`).
     "payPeriod": "payPeriod",
     "payPeriodStart": "payPeriodStart",
     "payPeriodDay": "payPeriodDay",
+    "recordsTime": "recordsTime",
+    "matchMinutes": "matchMinutes",
+    "enterDays": "enterDays",
+    "finishMissingHours": "finishMissingHours",
     "recordedFrom": "recordedFrom"
   }
 }

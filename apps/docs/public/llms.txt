@@ -135,7 +135,7 @@
 - [Programs: operations and tools](https://docs.composableos.dev/packs/programs/tools/)
 - [Rostering: data model](https://docs.composableos.dev/packs/rostering/data-model/)
 - [Rostering: decisions](https://docs.composableos.dev/packs/rostering/decisions/)
-- [Rostering](https://docs.composableos.dev/packs/rostering/): Who works when. Duties that are not classes, their weekly patterns and dated shifts, and the roster of every shift, with offers, takes, time off, checklists and pay-period totals.
+- [Rostering](https://docs.composableos.dev/packs/rostering/): Who works when. Duties that are not classes, their weekly patterns and dated shifts, and the roster of every shift, with offers, takes, time off, checklists, recorded time, leave and pay-period totals.
 - [Rostering: messages](https://docs.composableos.dev/packs/rostering/messages/)
 - [Rostering: permissions and roles](https://docs.composableos.dev/packs/rostering/permissions/)
 - [Rostering: screens](https://docs.composableos.dev/packs/rostering/screens/)

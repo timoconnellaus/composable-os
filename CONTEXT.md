@@ -2701,7 +2701,7 @@ and in no total. A period is not locked while an entry or a leave request in it 
 lock they never change.
 _Avoid_: payroll, wages; timesheet (a person's time entries in a period, below, not the period)
 
-**Time entry**, **Timesheet** and **Worked on** (stage 58, built in steps 1, 2 and 7: ADRs 0850, 0851)
+**Time entry**, **Timesheet** and **Worked on** (stage 58, built in steps 1, 2, 5 and 7: ADRs 0850, 0851)
 A **time entry** is one stretch of time a staff member worked: a start and a finish, unpaid break
 minutes they entered, against one of their own shifts, a job (a record whose object declares
 **`workedOn`**: time can be recorded against it) or nothing (**other work**). **Clocked** when they
@@ -2721,6 +2721,8 @@ entries against it, and against each crew place whose visit's job it is (**part 
 whoever holds the job's **readers** permission. A job on stages takes time while its stage is open.
 Where no Rostering is installed, those readers are its approvers, and time is recorded against jobs
 only. Personal: in no `rec_*` view, read and changed by the person, never an AI.
+Recorded once the business switches it on (Rostering's **records time** setting); every morning
+from 07:00 each approver is told in one notice how many entries wait.
 _Avoid_: shift (the plan, not what was worked), clock-in record, time spent
 
 **Checklist** (stage 45, built in step 4b: ADR 0650)
