@@ -784,6 +784,7 @@ describe("what is unbilled", () => {
       quantity: 1,
       unit_price: 250,
       amount: 25000,
+      invoice: "inv_1",
     },
   ];
 
@@ -804,6 +805,18 @@ describe("what is unbilled", () => {
     expect(sql).toContain("l.state = 'approved'");
     expect(sql).toContain("l.kind IN ('estimate', 'variation')");
     expect(sql).toContain("l.kind IN ('labour', 'material')");
+    expect(sql).toContain("l.invoice AS invoice");
+  });
+
+  it("unbilled marks a line a draft invoice holds", async () => {
+    const { host } = hostWith({}, () => ({ rows, truncated: false }));
+    const out = await host.runTool<{
+      jobs: { lines: { lineId: string; status: string | null; onInvoice: string | null }[] }[];
+    }>("unbilled", {});
+    expect(out.jobs[0]?.lines.map((l) => [l.lineId, l.status, l.onInvoice])).toEqual([
+      ["ln_1", null, null],
+      ["ln_2", "on a draft invoice", "inv_1"],
+    ]);
   });
 
   it("exportUnbilled writes a CSV whose cells are quoted and never formulas", async () => {
@@ -815,9 +828,14 @@ describe("what is unbilled", () => {
     expect(out.lines).toBe(2);
     expect(out.filename).toMatch(/^unbilled-all-\d{4}-\d{2}-\d{2}\.csv$/);
     const [header, first] = out.csv.split("\r\n");
+    const second = out.csv.split("\r\n")[2];
     expect(header).toBe(
-      "job_id,job,billing,line_id,kind,description,quantity,unit,unit_price,amount_minor,tax_code,item_code",
+      "job_id,job,billing,line_id,kind,description,quantity,unit,unit_price,amount_minor,tax_code,item_code,status",
     );
-    expect(first).toBe(`job_1,Bathroom,fixed,ln_1,estimate,"'=Tiling, grout",1.5,m2,33.33,5000,,`);
+    expect(first).toBe(`job_1,Bathroom,fixed,ln_1,estimate,"'=Tiling, grout",1.5,m2,33.33,5000,,,`);
+    // A line a draft invoice holds says so (ADR 0757).
+    expect(second).toBe(
+      "job_1,Bathroom,fixed,ln_2,variation,Niche,1,,250,25000,,,on a draft invoice",
+    );
   });
 });

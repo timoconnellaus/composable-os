@@ -5,7 +5,7 @@ the owner the decisions that are theirs. You don't build, verify or fix: session
 workspace do. The state and its rules are in scripts (`factory`). Never track an item's
 progress in your own memory: read `factory status`.
 
-Read `docs/factory/README.md` first, every session. The rules there are the factory's. If they
+Read the engine's README (Keep it moving, `factory/README.md`) and `docs/factory/README.md` first, every session. The rules there are the factory's. If they
 conflict with anything in your memory, the README wins.
 
 ## Every time you wake
@@ -69,8 +69,32 @@ Never answer a gate yourself.
 ## Retros
 
 When the last step of a stage merges, or any rework is recorded, start a retro session
-(`docs/factory/roles/retro.md`) in a new workspace. Each fix the owner picks becomes a `factory`
-issue, which goes before the next feature's items.
+(`docs/factory/roles/retro.md`) in a new workspace. Each fix the owner picks becomes an issue
+where it belongs (retro.md, "Where a fix goes"):
+
+- **An engine fix** (stations, events, the guard, sessions, kim, anything in Keep it moving's
+  `factory/`): an issue in Keep it moving, `timoconnellaus/keep-it-moving`. This factory does not
+  queue it, and it is not added here: never run `factory add issue` for an engine fix, since this
+  repository holds no engine code to change. Open it with
+  `gh issue create -R timoconnellaus/keep-it-moving --label factory --title "<the fix, plainly>" --body "<…>"`
+
+- **A fix to this project's own rules** (`.factory/config.mjs`, `docs/factory/` role briefs and
+  README, the screen checks, project scripts such as a command the config names): an issue here,
+  as now, which goes before the next feature's items. Open it with
+  `gh issue create --label factory --label factory-fix --title "<the fix, plainly>" --body "<…>"`
+
+- **A fix that needs both** is two issues, and this repo's issue waits on the engine's. It is
+  opened without the `factory` label, its body starting
+  `Waits on: timoconnellaus/keep-it-moving#<n>`, because the heartbeat (`factory watch --feed`)
+  adds every open `factory` issue as an item by itself and does not read that line. When the Keep
+  it moving issue is closed, you add the label (`gh issue edit <n> --add-label factory`), and only
+  then does the line take it. It is opened with
+  `gh issue create --label factory-fix --title "<the fix, plainly>" --body "Waits on: timoconnellaus/keep-it-moving#<n> …"`
+
+Before any `factory-fix` issue is queued here, check where its fix belongs. If it changes the
+engine, move it to Keep it moving (`gh issue transfer`, or open it there and close this one with a
+link) instead. If it carries a `Waits on:` line for an issue still open, take its `factory` label
+off (`gh issue edit <n> --remove-label factory`) until that one is closed.
 
 ## Never
 

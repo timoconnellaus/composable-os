@@ -26,6 +26,9 @@ Add a line to a draft quote: a record for sale (item: its object and id), priced
 | `line.item` | object |   |   | A record for sale: the host reads its price. Left out: a typed line |
 | `line.item.object` | string | yes | min length 1, max length 80 | A sellable object: a pass type, a ticket type |
 | `line.item.id` | string | yes | min length 1, max length 64 |   |
+| `line.billable` | object |   |   | Invoices only (invoice.addLine): a billable record, such as a job's line. The host writes the line from it (its description, quantity, unit, price before tax and tax code) and holds it on this invoice; give nothing else but a discount |
+| `line.billable.object` | string | yes | min length 1, max length 80 | An object whose records are billable lines: jobs.line |
+| `line.billable.id` | string | yes | min length 1, max length 64 |   |
 | `line.description` | string |   | min length 1, max length 500 | What it is, as printed. A record's line defaults to its title |
 | `line.quantity` | number |   | &gt; 0, ≤ 10000, default `1` | How many: up to three decimals, for hours and metres |
 | `line.unit` | string or null |   |   | hours, m, each |
@@ -134,6 +137,9 @@ Start a quote as a draft: whom it is for (a Person, or an Organisation with its 
 | `lines[].item` | object |   |   | A record for sale: the host reads its price. Left out: a typed line |
 | `lines[].item.object` | string | yes | min length 1, max length 80 | A sellable object: a pass type, a ticket type |
 | `lines[].item.id` | string | yes | min length 1, max length 64 |   |
+| `lines[].billable` | object |   |   | Invoices only (invoice.addLine): a billable record, such as a job's line. The host writes the line from it (its description, quantity, unit, price before tax and tax code) and holds it on this invoice; give nothing else but a discount |
+| `lines[].billable.object` | string | yes | min length 1, max length 80 | An object whose records are billable lines: jobs.line |
+| `lines[].billable.id` | string | yes | min length 1, max length 64 |   |
 | `lines[].description` | string |   | min length 1, max length 500 | What it is, as printed. A record's line defaults to its title |
 | `lines[].quantity` | number |   | &gt; 0, ≤ 10000, default `1` | How many: up to three decimals, for hours and metres |
 | `lines[].unit` | string or null |   |   | hours, m, each |

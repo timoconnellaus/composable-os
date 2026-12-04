@@ -22,8 +22,23 @@ session that may write to the factory's home.
    - a vitest test against real bindings for behaviour (`AGENTS.md`, Tooling)
    - a Playwright test for a journey on screen, one `test.step` per example, titled with it
 
-   Add `manifest.json` (format in `scripts/factory/scenarios.mjs`), with `files[].to` where each
+   Add `manifest.json` (format in the engine's `factory/scenarios.mjs`, in Keep it moving), with `files[].to` where each
    test belongs in the repo, and `walkthrough` for screen items: its command runs both `--project=desktop` and `--project=phone` (the factory refuses `contract-ok` otherwise).
+   Here, for example:
+
+   ```json
+   {
+     "files": [{ "from": "setup.test.ts", "to": "packages/core/test/factory-s91-2.test.ts" }],
+     "commands": ["pnpm --filter @composable-os/core exec vitest run test/factory-s91-2.test.ts"],
+     "walkthrough": {
+       "command": "pnpm --filter @composable-os/app exec playwright test e2e/factory-s29-6.spec.ts --project=desktop --project=phone",
+       "videos": "apps/app/test-results"
+     }
+   }
+   ```
+
+   A script test under `scripts/` (`node --test`) is added to `pnpm lint`'s list when it joins
+   the PR (`scenarios.listTests` in `.factory/config.mjs`).
 5. **Check they fail now.** Run `factory scenarios <id> --sha main`.
    On today's `main` they should fail for the right reason (the feature is missing), not crash. A
    scenario that passes before the build tests nothing: rewrite it.

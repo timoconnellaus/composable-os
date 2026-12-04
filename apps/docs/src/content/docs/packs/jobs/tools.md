@@ -628,7 +628,7 @@ Approves a draft material or labour line: it then counts as owed on a time and m
 
 ### voidLine
 
-Voids a draft or approved line: it no longer counts. A billed line is given back only when its invoice is voided. An assistant's call waits for a person.
+Voids a draft or approved line: it no longer counts. A line on an invoice is refused (on_invoice, naming it) until it is taken off the draft; a billed line is given back only when its invoice is voided. An assistant's call waits for a person.
 
 |  |  |
 | --- | --- |
@@ -809,7 +809,7 @@ Starts the page on the business's phone where the job's customer approves a prop
 | Field | Type | Required | Limits | Description |
 | --- | --- | --- | --- | --- |
 | `variationId` | string | yes | min length 1, max length 64 |   |
-| `customerPresent` | boolean | yes |   | The person in front of you is the job's customer: you have checked |
+| `customerPresent` | boolean |   |   | The person in front of you is the job's customer: you have checked. Left out or false, the host refuses customer_only |
 
 #### Output
 
@@ -844,7 +844,7 @@ Starts the page on the business's phone where the customer, or whoever is there 
 
 ### unbilled
 
-What is owed and not yet billed, by job: on a fixed-price job its approved estimate and variation lines, on a time and materials job its approved labour and material lines. Each line's amount and each job's total are integers in minor units of the base currency (cents), before tax. One job with jobId, else every job, at most 500 lines (truncated says when there were more). Read-only.
+What is owed and not yet billed, by job: on a fixed-price job its approved estimate and variation lines, on a time and materials job its approved labour and material lines. A billed line is not listed; one on a draft invoice says so. Each line's amount and each job's total are integers in minor units of the base currency (cents), before tax. One job with jobId, else every job, at most 500 lines (truncated says when there were more). Read-only.
 
 |  |  |
 | --- | --- |
@@ -876,12 +876,14 @@ What is owed and not yet billed, by job: on a fixed-price job its approved estim
 | `jobs[].lines[].unitPrice` | number or null | yes |   |   |
 | `jobs[].lines[].amount` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `jobs[].lines[].taxCode` | string or null | yes |   |   |
+| `jobs[].lines[].onInvoice` | string or null | yes |   | The draft invoice holding it, or null: not on one yet |
+| `jobs[].lines[].status` | string or null | yes |   | "on a draft invoice" while a draft invoice holds it; null otherwise |
 | `total` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `truncated` | boolean | yes |   |   |
 
 ### exportUnbilled
 
-What is owed and not yet billed, as a CSV file for the accounting system: one row per approved line that is owed (unbilled's), amounts in minor units of the base currency before tax. At most 500 lines; truncated says when there were more. A person only, and every download is in the audit log.
+What is owed and not yet billed, as a CSV file for the accounting system: one row per approved line that is owed (unbilled's), amounts in minor units of the base currency before tax, a line on a draft invoice saying so in its status. At most 500 lines; truncated says when there were more. A person only, and every download is in the audit log.
 
 |  |  |
 | --- | --- |

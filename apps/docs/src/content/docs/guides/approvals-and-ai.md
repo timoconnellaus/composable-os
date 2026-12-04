@@ -22,7 +22,17 @@ Each operation call passes through the approval pipeline
 
 A `review` decision dry-runs the operation, which causes no real effect, and records a pending
 action with its diff; a person approves or rejects it
-([ADR 0022](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0022-approval-queue-and-simulation.md)). Every decision is audited.
+([ADR 0022](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0022-approval-queue-and-simulation.md)). Every decision is audited. The diff
+names each record it shows as the record's page names it, never by its id: reading a pending
+action (`approval.get`, `approval.status`) gives `names`, the name of every record its diff
+names (the record it changes, the records its relations point at, the record whose stock it
+changes), of every record in the input a call with nothing to preview runs with (a tool, or a
+call that runs on approval: `{ object, id }`, core ids, and the record a tool's record action
+takes), and of the records its creates became, as the reader may see them. A card shows such an
+input in words: each record by its name or its kind, never its id or its object's key. Its
+fields read as the record's page shows them: by their labels, money in its currency, dates and
+times as the rest of the app words them, a choice by its label; when a record went to Trash is
+said by the card's "Moved to Trash" line, not by a timestamp.
 
 ## What only a person does
 

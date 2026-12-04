@@ -74,3 +74,11 @@ The first version let any code of the declaring extension write a host fact, and
 with `records:write` edit, add or remove the gated stages; it called removing a fact "an admin's
 choice", which was not true. Both are closed above; the contract also refuses the behaviour's own
 kept fields.
+
+## Amended 2026-12-04 (stage 39 step 8, ADR 0757)
+The host may **withdraw** a fact it set without moving the record: platform code that clears a
+fact names it (`withdraws` on the write, `by: "host"` only), and the stage it requires does not
+refuse the write. An invoice voided clears a job's `invoicedAt`, and the job stays in Invoiced for
+the office to move (the office is told). Any other write that would empty a fact the record's
+stage requires, the host's included, is still refused.
+

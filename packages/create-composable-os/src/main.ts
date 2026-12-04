@@ -110,6 +110,10 @@ A client repo (stage 24)
                                          when you edited it;
                                          --accept: record them as merged by hand)
                                          (cos add with no block lists them, with their skins)
+  cos product copy <product>             in a client repo: a bespoke product started from one the
+                                         platform ships (gym, crm): its menu written into
+                                         product.ts, to change freely, and its packs listed;
+                                         cos deploy checks the menu and pins it by hash
   cos client generate                    in a client repo: each app's typed client, again (and
                                          the mobile app's brand.ts from product.ts)
   cos app check                          the mobile app before a store build: ids, icon, listing,
@@ -438,6 +442,8 @@ export const CUSTOMER_SECRET = "CUSTOMER_AUTH_SECRET";
 /** The desk origin's own secret (stage 44 step 6, ADR 0649), made once on a custom domain. */
 export const DESK_SECRET = "DESK_SECRET";
 export const ORG_EXTENSIONS_VAR = "COS_ORG_EXTENSIONS";
+/** A client repository's bespoke product, pinned by hash in BLOBS (stage 81 step 6, ADR 1002). */
+export const PRODUCT_DEFINITION_VAR = "COS_PRODUCT_DEFINITION";
 
 export function str(flags: Flags, key: string): string | undefined {
   const value = flags[key];
@@ -1128,11 +1134,13 @@ export async function install(flags: Flags, deps: Deps): Promise<number> {
     // Per deployment, in the deployment state: upgrades keep it (ADR 0192).
     vars = withDeploymentVar(vars, manifest, MODEL_ROLES_VAR, modelRoles);
   }
-  // A client repo's deploy (stage 24, ADR 0422): the packs its product lists and the org's own
-  // extensions pinned by hash. Set as given, "" included (no packs); kept by upgrades.
+  // A client repo's deploy (stage 24, ADR 0422): the packs its product lists, the org's own
+  // extensions pinned by hash and its bespoke product's menu pinned by hash (stage 81 step 6). Set
+  // as given, "" included (no packs, none pinned); kept by upgrades.
   for (const [flag, name] of [
     ["packs", PACKS_VAR],
     ["org-extensions", ORG_EXTENSIONS_VAR],
+    ["product-definition", PRODUCT_DEFINITION_VAR],
   ] as const) {
     const value = str(flags, flag);
     if (value === undefined) continue;
@@ -1921,6 +1929,31 @@ async function subscriptions(argv: string[], deps: Deps): Promise<number> {
   }
 }
 
+/** `cos product copy <product>` in a client repo (stage 81 step 6): a bespoke product's menu. */
+async function productCommand(argv: string[], deps: Deps): Promise<number> {
+  const usage = "Usage: cos product copy <product> [--dir <repo>]";
+  if (argv[0] !== "copy") {
+    deps.io.err(usage);
+    return 2;
+  }
+  const rest = argv.slice(1);
+  const positional = rest[0] && !rest[0].startsWith("-") ? [rest[0]] : [];
+  let parsed: ReturnType<typeof parseArgs>;
+  try {
+    parsed = parseArgs(["copy", ...rest.slice(positional.length)]);
+  } catch (error) {
+    deps.io.err(`${(error as Error).message}\n${usage}`);
+    return 2;
+  }
+  const repo = await import("./client-repo.ts");
+  try {
+    return await repo.productCopy(positional, parsed.flags, deps);
+  } catch (error) {
+    deps.io.err(`Error: ${(error as Error).message}`);
+    return 1;
+  }
+}
+
 export async function runCli(argv: string[], input: Deps): Promise<number> {
   const deps = input;
   if (argv[0] === "content") return content(argv.slice(1), deps);
@@ -1939,6 +1972,7 @@ export async function runCli(argv: string[], input: Deps): Promise<number> {
     return client(argv.slice(1), deps);
   }
   if (argv[0] === "app") return (await import("./app.ts")).runApp(argv.slice(1), deps);
+  if (argv[0] === "product") return productCommand(argv.slice(1), deps);
   // Commands that take one argument before their flags (stage 24).
   const positional =
     ["create", "add", "diff"].includes(argv[0] ?? "") && argv[1] && !argv[1].startsWith("-")

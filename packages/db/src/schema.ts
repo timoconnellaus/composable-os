@@ -2484,6 +2484,22 @@ export interface CoreCreditNoteLineTable extends DocumentLineColumns {
 }
 
 /**
+ * Migration 1070 (stage 39 step 8, ADR 0757): a record of a `billable` object taken by an invoice,
+ * once (the primary key). Made with its draft line, deleted when the line leaves the draft or the
+ * invoice releases it (a void, a credit note for the whole line); never changed.
+ */
+export interface CoreBillableClaimTable {
+  object: string;
+  record_id: string;
+  invoice_id: string;
+  invoice_line_id: string;
+  of_object: string;
+  of_id: string;
+  created_at: string;
+  created_by: string | null;
+}
+
+/**
  * Migration 1030 (decision 11 of stage 35): the document event log, read by `seq`. Insert only:
  * the database refuses any update or delete, and a row below the newest.
  */
@@ -5088,6 +5104,7 @@ export interface CoreDatabase {
   core_credit_note: CoreCreditNoteTable;
   core_credit_note_line: CoreCreditNoteLineTable;
   core_invoice_event: CoreInvoiceEventTable;
+  core_billable_claim: CoreBillableClaimTable;
   core_time_entry: CoreTimeEntryTable;
   core_staff_feed: CoreStaffFeedTable;
   core_customer_feed: CoreCustomerFeedTable;

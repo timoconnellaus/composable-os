@@ -882,6 +882,32 @@ export function toOperationError(error: unknown): OperationError {
       reason: "not_full",
     });
   }
+  // Billable records (migration 1070, ADR 0757). Its two triggers each raise their own text,
+  // matched before the primary key's, so each fault is told as what it is.
+  // A claim onto an invoice that is no longer a draft: it was issued (or deleted) meanwhile.
+  if (message.includes("core_billable_claim_not_draft")) {
+    return new ConflictError(
+      "This invoice was issued or deleted meanwhile: nothing was put on it. Look at it again.",
+      { rule: "document_immutable" },
+    );
+  }
+  // A claim is made and deleted, never changed.
+  if (message.includes("core_billable_claim_final")) {
+    return new ConflictError(
+      "A line's place on an invoice is never changed: nothing was changed.",
+      {
+        rule: "claim_final",
+      },
+    );
+  }
+  // A billable record taken by a second invoice at the same moment: the claim's primary key
+  // (object, record_id) refuses it; nothing of this batch was written.
+  if (message.includes("UNIQUE constraint failed: core_billable_claim.object")) {
+    return new ConflictError(
+      "A line was put on another invoice at the same moment: it is on that one now. Look again.",
+      { rule: "already_claimed" },
+    );
+  }
   // Quotes, invoices and credit notes (migration 1030, ADR 0730): an issued document nobody
   // changes; a draft changed by someone else since it was read; a number given out of turn; a
   // series changed meanwhile; the event log, insert only.

@@ -24,6 +24,7 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 | [ADR 0753](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0753-acceptance-of-a-record.md) | The acceptance of a record |
 | [ADR 0755](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0755-the-mine-reach-for-pack-roles.md) | The "mine" reach for pack roles |
 | [ADR 0756](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0756-the-jobs-pack.md) | The Jobs pack |
+| [ADR 0757](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0757-billable-lines-taken-once-released-on-void.md) | `billable`: lines an invoice takes once, released on void |
 | [ADR 0863](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0863-a-state-only-tools-leave-keeps-its-record-out-of-the-trash.md) | A state only tools leave keeps its record out of the Trash |
 
 The specification is stage 39's, [39-jobs.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/39-jobs.md).

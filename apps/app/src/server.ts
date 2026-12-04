@@ -29,9 +29,18 @@ import { deploymentEnv } from "./server/request-env.ts";
 // surface that shows the product's name uses. Unset: the build's own name.
 setProductLabel(clientNameOf(deploymentEnv));
 
-// The deployment's preset (stage 79 step 4): a single client's menu; a many-client host reads each
-// client's from its scope instead.
-setDeployedProduct(deploymentEnv);
+// The deployment's product (stage 79 step 4, stage 81 step 6): a single client's menu; a many-client
+// host reads each client's from its scope instead. A bespoke product pinned by hash
+// (COS_PRODUCT_DEFINITION) is read from BLOBS, which a Worker may read only inside a request: the
+// first request reads it (`deployedProduct`), and one refused is logged and read again by the next.
+let productRead: Promise<void> | null = null;
+function deployedProduct(): Promise<void> {
+  productRead ??= setDeployedProduct(deploymentEnv).catch((error: unknown) => {
+    console.error(`cos-app: ${(error as Error).message}`);
+    productRead = null;
+  });
+  return productRead;
+}
 setDeployedTestEnvironment(deploymentEnv);
 
 // Videos in Cloudflare Stream (stage 42, ADR 0475): the account, its token and signing key are
@@ -70,7 +79,16 @@ const parts: AppParts = {
 };
 
 export default {
-  fetch: (request, env, ctx) => hostFetch(request, env, ctx, parts),
-  queue: (batch, env) => hostQueue(batch, env),
-  scheduled: (controller, env, ctx) => hostScheduled(controller, env, ctx),
+  fetch: async (request, env, ctx) => {
+    await deployedProduct();
+    return hostFetch(request, env, ctx, parts);
+  },
+  queue: async (batch, env) => {
+    await deployedProduct();
+    return hostQueue(batch, env);
+  },
+  scheduled: async (controller, env, ctx) => {
+    await deployedProduct();
+    return hostScheduled(controller, env, ctx);
+  },
 } satisfies ExportedHandler<Env>;

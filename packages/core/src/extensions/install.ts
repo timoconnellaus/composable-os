@@ -721,6 +721,15 @@ function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
         message: `A runtime extension cannot declare ${name} something staff record their time against. ${why}`,
       });
     }
+    // Lines an invoice takes write invoices and bill customers (ADR 0757): a reviewed change.
+    if (object.billable) {
+      issues.push({
+        stage: "contract",
+        code: "outside_audience",
+        path: `objects.${name}.billable`,
+        message: `A runtime extension cannot declare ${name} lines an invoice takes. ${why}`,
+      });
+    }
     // Who looks after whom opens a pack role's reach to a Person's records (ADRs 0831, 0889).
     if (object.team) {
       issues.push({

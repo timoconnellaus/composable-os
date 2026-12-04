@@ -1,37 +1,128 @@
 // Turns a pending action (operation + diff preview) into words a reviewer reads in the Approvals
 // inbox: a title ("Update 38 people"), and per group of records the field changes as added,
 // removed and changed lines, with labels from the field registry. Pure, so it is unit tested.
+import { formatMajor } from "@composable-os/client";
 import {
   actionTitle,
+  FIELD_TYPE_REGISTRY,
   getObject,
+  lowerFirst,
   noun,
   outboundTitle,
   type PreviewEntry,
 } from "@composable-os/core/client";
-import { diffValue } from "#/lib/format";
+import { diffValue, formatDate, formatDateTime, formatNumberIn } from "#/lib/format";
 
 export {
   actionTitle,
   noun,
   OUTBOUND_OPERATION,
   outboundTitle,
-  toolInputs,
   toolOf,
   verbOf,
 } from "@composable-os/core/client";
 export type { PreviewEntry };
 
+/**
+ * What a review screen knows of an object beyond the browser's registry (which holds only the
+ * core's): its label and its fields' labels, from `schema.objects`.
+ */
+export interface ObjectWords {
+  label: string;
+  plural?: string | null;
+  fields: readonly {
+    name: string;
+    label: string;
+    fieldType?: string | null;
+    options?: Record<string, unknown> | null;
+  }[];
+}
+
+/** Looks an object up by name, for its words. */
+export type ObjectLookup = (object: string) => ObjectWords | undefined;
+
+/** What a review screen reads a preview with: records' names by id, and objects' words. */
+export interface PreviewContext {
+  names?: ReadonlyMap<string, string>;
+  objects?: ObjectLookup;
+  /** The deployment's base currency (`useBaseCurrency`), for money fields. */
+  currency?: string;
+}
+
+/** What the formatter reads of a field: its type and options (the core's or an extension's). */
+interface FieldWords {
+  fieldType?: string | null;
+  options?: object | null;
+}
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const ISO_MOMENT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?$/;
+
+/**
+ * One field's value as its record page shows it, in text: money in its currency, dates and times
+ * by the display helpers, a choice by its label, a checkbox as Yes or No (U14: never a raw date,
+ * key or code). A value of a field the screen does not know reads as itself, a moment still as a
+ * date.
+ */
+export function fieldText(
+  field: FieldWords | undefined,
+  value: unknown,
+  context: PreviewContext = {},
+): string {
+  if (value === null || value === undefined || value === "") return diffValue(value);
+  const type = (field?.fieldType ?? "") as keyof typeof FIELD_TYPE_REGISTRY;
+  const kind = FIELD_TYPE_REGISTRY[type]?.widget.display;
+  const options = (field?.options ?? {}) as Record<string, unknown>;
+  if (kind === "currency" && typeof value === "number") {
+    const base = context.currency ?? "USD";
+    const currency = typeof options.currency === "string" ? options.currency : base;
+    return formatMajor(value, currency, { among: [base] });
+  }
+  if ((kind === "number" || kind === "percent") && typeof value === "number") {
+    const shown = formatNumberIn(options.format, value) ?? value.toLocaleString("en");
+    return kind === "percent" && shown === value.toLocaleString("en") ? `${shown}%` : shown;
+  }
+  if (kind === "checkbox") return value ? "Yes" : "No";
+  if ((kind === "select" || kind === "multiSelect") && typeof value === "string") {
+    const choices = Array.isArray(options.choices)
+      ? (options.choices as { value?: unknown; label?: unknown }[])
+      : [];
+    const choice = choices.find((c) => c.value === value);
+    return typeof choice?.label === "string" ? choice.label : value;
+  }
+  if (typeof value === "string") {
+    if (kind === "date" || ISO_DATE_RE.test(value)) return formatDate(value);
+    if (kind === "datetime" || ISO_MOMENT_RE.test(value)) return formatDateTime(value);
+  }
+  return diffValue(value);
+}
+
+/**
+ * A record's kind in words ("variant", "3 people"): the core's own, else its object's label from
+ * `objects`. Never the object's key.
+ */
+export function nounOf(object: string, count = 1, objects?: ObjectLookup): string {
+  const info = getObject(object) ? undefined : objects?.(object);
+  if (!info) return noun(object, count);
+  return lowerFirst(count === 1 ? info.label : (info.plural ?? `${info.label}s`));
+}
+
 /** A pending action's title, as every review screen gives it: its outbound item's, or its own. */
-export function pendingActionTitle(action: {
-  operation: string;
-  preview: readonly PreviewEntry[];
-  input?: unknown;
-  bulkSize?: number;
-  outbound?: Parameters<typeof outboundTitle>[0] | null;
-}): string {
+export function pendingActionTitle(
+  action: {
+    operation: string;
+    preview: readonly PreviewEntry[];
+    input?: unknown;
+    bulkSize?: number;
+    outbound?: Parameters<typeof outboundTitle>[0] | null;
+  },
+  objects?: ObjectLookup,
+): string {
   return action.outbound
     ? outboundTitle(action.outbound)
-    : actionTitle(action.operation, action.preview, action.input, action.bulkSize);
+    : actionTitle(action.operation, action.preview, action.input, action.bulkSize, (o, n) =>
+        nounOf(o, n, objects),
+      );
 }
 
 export type LineKind = "add" | "remove" | "change" | "note";
@@ -51,9 +142,210 @@ const isEmpty = (value: unknown) =>
   value === "" ||
   (Array.isArray(value) && value.length === 0);
 
-function asList(value: unknown): string[] {
-  if (!Array.isArray(value)) return isEmpty(value) ? [] : [diffValue(value)];
-  return value.map((item) => diffValue([item]));
+/** A record id (`rec_01M8…`, `per_pending_01J…`): never shown to a person (U14). */
+const RECORD_ID_RE = /^[a-z]{2,4}_(?:pending_)?[0-9A-HJKMNP-TV-Z]{26}$/;
+
+export function isRecordId(value: unknown): value is string {
+  return typeof value === "string" && RECORD_ID_RE.test(value);
+}
+
+/**
+ * A value as a reviewer reads it: a record id becomes the record's name, else (a record the
+ * reader can't see, or one not made yet) its kind ("an item", "a new item").
+ */
+function readable(value: unknown, context: PreviewContext, to?: string): unknown {
+  if (Array.isArray(value)) return value.map((item) => readable(item, context, to));
+  // A link written as its object and id (a task's or an activity's links).
+  if (value && typeof value === "object") {
+    const link = value as { object?: unknown; id?: unknown };
+    if (typeof link.object === "string" && isRecordId(link.id)) {
+      return readable(link.id, context, link.object);
+    }
+  }
+  if (!isRecordId(value)) return value;
+  return recordWords(value, context, to);
+}
+
+/** A record's reference in words: its name, else its kind ("a variant", "a new person"). */
+function recordWords(id: string, context: PreviewContext, to?: string): string {
+  const name = context.names?.get(id);
+  if (name) return name;
+  const kind = nounOf(to ?? objectOfPrefix(id.split("_")[0] ?? ""), 1, context.objects);
+  const words = isProvisional(id) ? `new ${kind}` : kind;
+  return `${/^[aeiou]/i.test(words) ? "an" : "a"} ${words}`;
+}
+
+/** An input key that holds record ids: `id`, `ids`, `record`, `leadId`, `recordIds`. */
+const ID_KEY_RE = /^(?:ids?|records?|[a-z][a-zA-Z0-9]*Ids?)$/;
+
+/** Whether `value` is an object's name (`person`, `shop.variant`), for this screen. */
+function isObjectName(value: unknown, context: PreviewContext): value is string {
+  return typeof value === "string" && Boolean(getObject(value) ?? context.objects?.(value));
+}
+
+/** The words of an object's name, capitalised: "Variant", "Person". */
+function kindWords(object: string, context: PreviewContext, count = 1): string {
+  const words = nounOf(object, count, context.objects);
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** At most this many items of a list are spelled out; the rest are counted. */
+const LIST_SHOWN = 10;
+
+/**
+ * One input value as text a reviewer reads: record ids named (or their kind), lists joined,
+ * objects as "Label: value" pairs; never JSON, an id or an object's key (U14).
+ */
+function inputText(value: unknown, context: PreviewContext, ids = false, to?: string): string {
+  if (value === null || value === undefined || value === "") return "None";
+  if (Array.isArray(value)) {
+    if (!value.length) return "None";
+    const shown = value.slice(0, LIST_SHOWN).map((item) => inputText(item, context, ids, to));
+    const more = value.length - shown.length;
+    return more > 0
+      ? `${shown.join(", ")} and ${more.toLocaleString("en")} more`
+      : shown.join(", ");
+  }
+  if (typeof value === "string") {
+    if (ids || isRecordId(value)) return recordWords(value, context, to);
+    if (isObjectName(value, context)) return kindWords(value, context);
+    return fieldText(undefined, value, context);
+  }
+  if (typeof value === "object") {
+    if ((value as { $truncated?: unknown }).$truncated === true) return diffValue(value);
+    // A link written as its object and id: the record, in words.
+    const link = value as { object?: unknown; id?: unknown };
+    if (
+      isObjectName(link.object, context) &&
+      typeof link.id === "string" &&
+      Object.keys(value).every((key) => key === "object" || key === "id" || key === "title")
+    ) {
+      const title = (value as { title?: unknown }).title;
+      return (
+        context.names?.get(link.id) ??
+        (typeof title === "string" && title.trim() ? title.trim() : undefined) ??
+        recordWords(link.id, context, link.object)
+      );
+    }
+    return inputRows(value as Record<string, unknown>, context)
+      .map(({ name, value: text }) => `${name}: ${text}`)
+      .join("; ");
+  }
+  return diffValue(value);
+}
+
+/** "leadId" → "Lead", "recordIds" → "Records", "dueAt" → "Due at". */
+function inputLabel(key: string): string {
+  const plain = key.replace(/Ids$/, "s").replace(/Id$/, "");
+  return humanize(plain);
+}
+
+function inputRows(
+  input: Record<string, unknown>,
+  context: PreviewContext,
+): { name: string; value: string }[] {
+  // `{ object, id }` names one record (or `ids`, many): the object is the kind it is of, so it
+  // labels the id and is not shown on its own.
+  const object = isObjectName(input.object, context) ? input.object : undefined;
+  const labelled = object ? Object.keys(input).filter((key) => ID_KEY_RE.test(key)) : [];
+  const rows: { name: string; value: string }[] = [];
+  for (const [key, value] of Object.entries(input)) {
+    if (key === "object" && object) {
+      if (!labelled.length) rows.push({ name: "Kind", value: kindWords(object, context) });
+      continue;
+    }
+    const ids = ID_KEY_RE.test(key);
+    const to = ids ? object : undefined;
+    const name =
+      object && labelled.includes(key) && (key === "id" || key === "record")
+        ? kindWords(object, context)
+        : object && labelled.includes(key) && (key === "ids" || key === "records")
+          ? kindWords(object, context, 2)
+          : key === "id" || key === "record"
+            ? "Record"
+            : inputLabel(key);
+    rows.push({ name, value: inputText(value, context, ids, to) });
+  }
+  return rows;
+}
+
+/**
+ * What a call will be run with, for the reviewer (a tool, or a call that runs on approval): one
+ * line per input, in words. Each record is named as its page names it (`context.names`, from the
+ * host), else by its kind; never by its id, and an object by its label, never its key (U14).
+ */
+export function readableInputs(
+  input: unknown,
+  context: PreviewContext = {},
+): { name: string; value: string }[] {
+  if (input === undefined || input === null) return [];
+  if (typeof input !== "object" || Array.isArray(input)) {
+    return [{ name: "Input", value: inputText(input, context) }];
+  }
+  return inputRows(input as Record<string, unknown>, context);
+}
+
+function asList(value: unknown, field?: FieldWords, context: PreviewContext = {}): string[] {
+  if (!Array.isArray(value)) return isEmpty(value) ? [] : [fieldText(field, value, context)];
+  return value.map((item) =>
+    typeof item === "string" ? fieldText(field, item, context) : diffValue([item]),
+  );
+}
+
+/**
+ * Fields a reviewer does not read: the record's id, its bookkeeping times and who wrote it, and
+ * when it went to Trash (the action's own line says that).
+ */
+const UNREAD_FIELDS = new Set([
+  "id",
+  "createdAt",
+  "updatedAt",
+  "createdBy",
+  "updatedBy",
+  "deletedAt",
+  "deletedBy",
+]);
+
+/** A stock movement's kind (ADR 0680), as the line that says it. */
+const STOCK_KINDS: Record<string, string> = {
+  opening: "Opening stock",
+  received: "Received",
+  sold: "Sold",
+  returned: "Returned",
+  written_off: "Written off",
+  counted: "Counted",
+  adjusted: "Correction",
+  used: "Used",
+};
+
+/** The record a stock movement is about (its `object` and `record`), if the entry is one. */
+export function stockRecordOf(entry: PreviewEntry): { object: string; id: string } | null {
+  if (entry.object !== "stock_movement") return null;
+  const object = entry.diff.object?.after ?? entry.diff.object?.before;
+  const id = entry.diff.record?.after ?? entry.diff.record?.before;
+  return typeof object === "string" && typeof id === "string" ? { object, id } : null;
+}
+
+/** A stock movement in words: "Correction: +12", and its reason. */
+function stockLines(entry: PreviewEntry): DiffLine[] {
+  const after = (field: string) => entry.diff[field]?.after;
+  const kind = after("kind");
+  const quantity = after("quantity");
+  const lines: DiffLine[] = [];
+  if (typeof quantity === "number") {
+    lines.push({
+      kind: quantity < 0 ? "remove" : "add",
+      label: STOCK_KINDS[String(kind)] ?? "Stock",
+      text: `${quantity > 0 ? "+" : "−"}${Math.abs(quantity).toLocaleString("en")}`,
+    });
+  }
+  for (const field of ["reason", "note"]) {
+    const text = after(field);
+    if (typeof text === "string" && text.trim()) {
+      lines.push({ kind: "note", label: "Reason", text: text.trim() });
+    }
+  }
+  return lines;
 }
 
 const ACTION_NOTES: Record<string, string> = {
@@ -63,24 +355,32 @@ const ACTION_NOTES: Record<string, string> = {
   reference: "Linked",
 };
 
-/** The field changes of one record as lines. */
-export function diffLines(entry: PreviewEntry): DiffLine[] {
-  const definition = getObject(entry.object);
-  const label = (field: string) =>
-    definition?.fields.find((f) => f.name === field)?.label ?? humanize(field);
+/** The field changes of one record as lines, record ids named (`context`). */
+export function diffLines(entry: PreviewEntry, context: PreviewContext = {}): DiffLine[] {
+  if (stockRecordOf(entry)) return stockLines(entry);
+  const definition = getObject(entry.object) ?? context.objects?.(entry.object);
+  const fieldOf = (field: string) => definition?.fields.find((f) => f.name === field);
+  const label = (field: string) => fieldOf(field)?.label ?? humanize(field);
+  const target = (field: string) => {
+    const to = fieldOf(field)?.options?.to;
+    return typeof to === "string" ? to : undefined;
+  };
   const lines: DiffLine[] = [];
   const note = ACTION_NOTES[entry.action];
   if (note)
     lines.push({ kind: entry.action === "restore" ? "add" : "remove", label: "", text: note });
-  for (const [field, { before, after }] of Object.entries(entry.diff)) {
-    if (field === "id" || field === "updatedAt" || field === "createdAt") continue;
+  const text = (field: string, value: unknown) => fieldText(fieldOf(field), value, context);
+  for (const [field, raw] of Object.entries(entry.diff)) {
+    if (UNREAD_FIELDS.has(field)) continue;
+    const before = readable(raw.before, context, target(field));
+    const after = readable(raw.after, context, target(field));
     // A publish request's working-copy fingerprint (ADR 0480): checked on approval, not read.
     if (field === "draftFingerprint") continue;
     // Its read-again suggestion (ADR 0702) is the approver's choice, shown as its own control.
     if (field === "readAgain") continue;
     if (Array.isArray(before) || Array.isArray(after)) {
-      const was = asList(before);
-      const now = asList(after);
+      const was = asList(before, fieldOf(field), context);
+      const now = asList(after, fieldOf(field), context);
       const added = now.filter((v) => !was.includes(v));
       const removed = was.filter((v) => !now.includes(v));
       if (added.length) lines.push({ kind: "add", label: label(field), text: added.join(", ") });
@@ -90,15 +390,15 @@ export function diffLines(entry: PreviewEntry): DiffLine[] {
       continue;
     }
     if (isEmpty(before) && isEmpty(after)) continue;
-    if (isEmpty(before)) lines.push({ kind: "add", label: label(field), text: diffValue(after) });
+    if (isEmpty(before)) lines.push({ kind: "add", label: label(field), text: text(field, after) });
     else if (isEmpty(after)) {
-      lines.push({ kind: "remove", label: label(field), text: diffValue(before) });
+      lines.push({ kind: "remove", label: label(field), text: text(field, before) });
     } else {
       lines.push({
         kind: "change",
         label: label(field),
-        text: diffValue(after),
-        before: diffValue(before),
+        text: text(field, after),
+        before: text(field, before),
       });
     }
   }
@@ -118,6 +418,8 @@ export interface PreviewGroup {
   action: string;
   ids: string[];
   lines: DiffLine[];
+  /** A stock movement's group: the record whose stock it changes, named in its place. */
+  about?: { object: string; id: string };
 }
 
 /**
@@ -125,13 +427,18 @@ export interface PreviewGroup {
  * update of 38 people reads as one change "on 38 records". Old values are dropped from a group's
  * change lines when its records had different ones.
  */
-export function groupPreview(preview: readonly PreviewEntry[]): PreviewGroup[] {
+export function groupPreview(
+  preview: readonly PreviewEntry[],
+  context: PreviewContext = {},
+): PreviewGroup[] {
   const groups = new Map<string, PreviewGroup & { befores: Set<string> }>();
   for (const entry of preview) {
-    const lines = diffLines(entry);
+    const lines = diffLines(entry, context);
+    const about = stockRecordOf(entry);
     const key = JSON.stringify([
       entry.object,
       entry.action,
+      about,
       lines.map((l) => [l.kind, l.label, l.text]),
     ]);
     const group = groups.get(key);
@@ -145,6 +452,7 @@ export function groupPreview(preview: readonly PreviewEntry[]): PreviewGroup[] {
         action: entry.action,
         ids: [entry.id],
         lines,
+        ...(about ? { about } : {}),
         befores: new Set([befores]),
       });
     }
@@ -160,11 +468,14 @@ export function isProvisional(id: string): boolean {
   return id.includes("_pending_");
 }
 
-/** A short form of an id for display: `per_01JB…`. */
-export function shortId(id: string): string {
-  const [prefix, rest = ""] = id.split(/_(.*)/s);
-  if (isProvisional(id)) return `new ${noun(objectOfPrefix(prefix ?? ""))}`;
-  return `${prefix}_${rest.slice(0, 4)}…`;
+/**
+ * A record with no name to show, in words (U14: never its id): its kind, "new" when it is not
+ * made yet. "Variant", "New person".
+ */
+export function unnamed(object: string, id: string, objects?: ObjectLookup): string {
+  const kind = nounOf(object || objectOfPrefix(id.split("_")[0] ?? ""), 1, objects);
+  const words = isProvisional(id) ? `new ${kind}` : kind;
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 const PREFIXES: Record<string, string> = {
@@ -173,6 +484,8 @@ const PREFIXES: Record<string, string> = {
   act: "activity",
   tsk: "task",
   aff: "affiliation",
+  // An extension's record: its kind is not in its id.
+  rec: "record",
 };
 
 export function objectOfPrefix(prefix: string): string {
@@ -181,6 +494,7 @@ export function objectOfPrefix(prefix: string): string {
 
 /** A name for a record from its own diff (creates and renames carry one). */
 export function nameFromDiff(entry: PreviewEntry): string | null {
+  if (entry.object === "stock_movement") return null;
   for (const field of ["displayName", "name", "title", "subject"]) {
     const value = entry.diff[field];
     const name = value?.after ?? value?.before;

@@ -2,7 +2,21 @@
 // `ext` on the command line; it returns the exit code.
 import { relative, resolve } from "node:path";
 import { checkExtensionDir, ExtCheckError, type LocatedIssue } from "./check.ts";
+import { evaluateFiles, readExtensionFiles } from "./evaluate.ts";
+import { findPlatform } from "./platform.ts";
 import { runVitest, untested } from "./test.ts";
+
+/**
+ * The manifest of the extension in `dir`, evaluated as `cos ext check` evaluates it, or null when
+ * it does not evaluate (the check says why). `cos deploy` holds a bespoke menu to it (stage 81
+ * step 6).
+ */
+export async function extensionManifest(dir: string): Promise<unknown> {
+  const platform = findPlatform(dir);
+  if (!platform) return null;
+  const evaluated = await evaluateFiles(platform, readExtensionFiles(dir));
+  return evaluated.ok ? evaluated.manifest : null;
+}
 
 export interface ExtIo {
   out(line: string): void;
