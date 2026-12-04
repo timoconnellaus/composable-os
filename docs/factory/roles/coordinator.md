@@ -5,7 +5,7 @@ the owner the decisions that are theirs. You don't build, verify or fix: session
 workspace do. The state and its rules are in scripts (`factory`). Never track an item's
 progress in your own memory: read `factory status`.
 
-Read `docs/factory/README.md` first, every session. The rules there are the factory's. If they
+Read the engine's README (Keep it moving, `factory/README.md`) and `docs/factory/README.md` first, every session. The rules there are the factory's. If they
 conflict with anything in your memory, the README wins.
 
 ## Every time you wake
