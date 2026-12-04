@@ -40,6 +40,14 @@ owner's earlier decisions in the Accounting sync interview and stage 48 (decisio
 built in. Build may start with steps 1 and 2. Step 3 waits for stage 34's step 1 (adjustments) to
 merge; step 4 builds on, or builds, stage 34's shared step "an order paid another way".
 
+Amended 2026-12-04 (the coordinator, for the software factory's held item s35-6): step 6 could not
+be built as written, because a quote is accepted only once sent, while sending, the link's token
+and accepting by it were steps 7 and 8. Step 6 now builds `quote.send` without the PDF and the
+email, `quote.accept` and `quote.decline` by the link's token, `quote.withdraw`, `quote.reviseAs`
+and `quote.expireDue`; step 7 adds the PDF and the email to `quote.send`; step 8 keeps the token
+reads (`quote.view`, `.pdf`) and `me.quotes.*`. A token holder's acceptance is the quote's
+customer's own (`self`) with channel `link`, as stage 39 records one. See "Step 6 in detail" below.
+
 ## Status
 
 - **Step 1** — built — PR #331 — The PDF writer generalised: `packages/agreement-pdf` became
@@ -86,11 +94,14 @@ merge; step 4 builds on, or builds, stage 34's shared step "an order paid anothe
   invoice's version moves with every money act; REPLACE guarded; a refund that may have reached the
   provider asked again as the same refund; one unconfirmed in five days owed and staff told
 
-- **Step 6** — not built — needs: step 2 — Quotes and acceptance (the deposit invoice needs step 3)
+- **Step 6** — not built — needs: step 2, step 3 — Quotes and acceptance: sending without the
+  email, accept and decline by the link's token, withdraw, revise, expiry, the deposit invoice
 
-- **Step 7** — not built — needs: step 1, step 2 — Sending, the `invoice` attachment, reminders
+- **Step 7** — not built — needs: step 1, step 2, step 6 — Sending (the PDF and the email added to
+  `quote.send`), the `invoice` attachment, reminders
 
-- **Step 8** — not built — needs: step 3, step 6 — Public and customer surfaces
+- **Step 8** — not built — needs: step 3, step 6 — Public and customer surfaces (token reads and
+  `me.quotes.*`; accept and decline by token are step 6's)
 
 - **Step 9** — not built — needs: step 8, stage 48 step 1, stage 48 step 4, stage 48 step 5 — My
   account
@@ -452,12 +463,12 @@ owner's standing rule; decisions 11 and 12 are the owner's own, from other inter
 | Operation | Audience | Who may | Risk |
 | --- | --- | --- | --- |
 | `quote.create`, `.update`, `.addLine`, `.updateLine`, `.removeLine`, `.delete` (drafts) | staff | `invoices:write` | write |
-| `quote.send` (number, PDF, email) | staff | `invoices:send`; an AI may ask, a person approves | outbound |
-| `quote.withdraw`, `quote.reviseAs` | staff | `invoices:send` | write |
+| `quote.send` (number, bill-to as printed, the link's token, event `sent`: step 6; the PDF and the email: step 7) | staff | `invoices:send`; an AI may ask, a person approves | outbound |
+| `quote.withdraw`, `quote.reviseAs` (step 6) | staff | `invoices:send` | write |
 | `quote.list`, `.get`, `.pdf` | staff | `records:read` | read |
-| `quote.view`, `.pdf` (by the link's token) | **public** (reviewed) | holder of the token | read |
-| `quote.accept`, `quote.decline` (by token, with the acceptance or a reason) | **public** (reviewed) | holder of the token | write |
-| `me.quotes.list`, `.get`, `.pdf`, `.accept`, `.decline` | **customer** (reviewed) | their own, and their organisation's where they are the named contact | read / write |
+| `quote.view`, `.pdf` (by the link's token; step 8) | **public** (reviewed) | holder of the token | read |
+| `quote.accept`, `quote.decline` (by token, with the acceptance or a reason; step 6) | **public** (reviewed) | holder of the token; the acceptance is the quote's customer's own (`self`, channel `link`) | write |
+| `me.quotes.list`, `.get`, `.pdf`, `.accept`, `.decline` (step 8) | **customer** (reviewed) | their own, and their organisation's where they are the named contact | read / write |
 | `invoice.create`, `.update`, `.addLine`, `.updateLine`, `.removeLine`, `.delete`, `invoice.fromQuote` (drafts) | staff | `invoices:write` | write |
 | `invoice.issue`, `invoice.send`, `invoice.resend` | staff | `invoices:send` (a line discount also needs `orders:discount`, within stage 34's limit or approved); an AI may ask, a person approves | outbound |
 | `invoice.recordPayment`, `invoice.reversePayment` | staff | `invoices:payments`, human only | write |
@@ -476,7 +487,8 @@ grantable one by one (ADR 0449); `invoices:payments` is restricted (decision 7).
 public operations are `mcp: { expose: false }`, rate limited and never queued.
 
 Tokens are per document, kept as a hash, shown only in the emailed link, and stop working 90 days
-after the document is settled, and at erase.
+after the document is settled, and at erase. A quote's token is made by `quote.send` (step 6), which
+keeps only its hash; step 7's email is the first place it is shown.
 
 ### Notifications and email
 
@@ -604,8 +616,10 @@ browser.
 10. A quote sent by email with its PDF; its page shows it; the customer accepts with the quote
     terms' capture (typed or drawn, as the document says); the acceptance's `context` holds the
     quote's number, lines and total under its hash; the copy is emailed; a quote past valid-until
-    cannot be accepted and becomes `expired`.
-11. A quote with a deposit, once accepted, issues and emails a deposit invoice in the same batch;
+    cannot be accepted and becomes `expired`. (Sending, the token, accepting by it and expiry are
+    step 6's; the PDF and the email step 7's; the page step 8's.)
+11. A quote with a deposit, once accepted, issues and emails a deposit invoice in the same batch
+    (issued in step 6; its email is step 7's);
     the final invoice made from the quote deducts what each deposit invoice was paid, never more,
     and an unpaid deposit invoice is listed, not deducted.
 12. Reminders go on the schedule's days, once each, and stop when the invoice is paid, credited,
@@ -679,13 +693,74 @@ build will need:
 | 3 | **Issue as an order**: `priced` lines, no expiry, due date, the invoice's tax, staff discounts and the `prepaid` adjustment, part payments allowed, the order's move hook to the invoice and the log | `orders/orders.ts`, `checkout.ts`, `tax.ts`, `late.ts`, `fields/order.ts`, `operations/order.ts` | After 2 and **after stage 34 step 1 merges**. **Collides with anything in `orders/`** (stage 34, 37's delivery and returns, the till, stage 44 step 7 cooling off, stage 48 step 6) |
 | 4 | **Recorded payments and reversal** on the shared step (building it to stage 34's design if nobody has) | `orders/payments.ts`, `orders/refunds.ts`, `invoices/` | Same session as 3. **Collides** with stage 34 step 3 and the till's payment step: whichever starts first owns the shared step, the others wait for it to merge |
 | 5 | **Credit notes and void** | `orders/` (`credited`), `refund-due.ts`, `invoices/` | After 3 and 4, same session |
-| 6 | **Quotes and acceptance**: the `quote` platform point, the context, accept and decline, expiry, the deposit invoice | `agreements/` (points, accept), `invoices/quotes.ts` | After 2; beside 3 to 5 (the deposit invoice needs 3 to finish). **Collides** with `agreements/` work (stage 44 steps 6, 7 and 9) |
-| 7 | **Sending, the `invoice` attachment, reminders** | `gatekeeper-email-send` (`validate.ts`, a renderer call), `integrations/runtime.ts` (purpose `invoices`), the cron, `invoices/reminders.ts` | After 1 and 2; beside 3 to 6. **Collides** with email gatekeeper work |
-| 8 | **Public and customer surfaces**: token reads, `me.quotes.*`, `me.invoices.*`, checkout from an invoice, `order.receipt`, the hosted document page, the typed client | operations, `packages/core/src/http/`, `packages/client`, `open-operations.json`, `apps/app/src/routes/` | After 3 and 6. **Collides** with the HTTP surface, the route tree and `open-operations.json` |
+| 6 | **Quotes and acceptance**: the `quote` platform point, the context, `quote.send` without the PDF and the email (number, bill-to as printed, the link's token as a hash, event `sent`), `quote.accept` and `quote.decline` by token, `quote.withdraw`, `quote.reviseAs`, `quote.expireDue`, the deposit invoice (amended 2026-12-04; "Step 6 in detail" below) | `agreements/` (points, accept, the `link` channel), `invoices/quotes.ts`, a migration (the token's hash), the operations registry, `open-operations.json` | After 2 and 3; beside 4 and 5. **Collides** with `agreements/` work (stage 44 steps 6, 7 and 9; stage 39 step 4's `link` channel) |
+| 7 | **Sending, the `invoice` attachment, reminders**; the PDF and the email added to step 6's `quote.send`, and the email of step 6's deposit invoice | `gatekeeper-email-send` (`validate.ts`, a renderer call), `integrations/runtime.ts` (purpose `invoices`), the cron, `invoices/reminders.ts`, `invoices/quotes.ts` | After 1, 2 and 6; beside 3 to 5. **Collides** with email gatekeeper work |
+| 8 | **Public and customer surfaces**: token reads (`quote.view`, `.pdf`, `invoice.view`, ...), `me.quotes.*`, `me.invoices.*`, checkout from an invoice, `order.receipt`, the hosted document page, the typed client (accept and decline by token are step 6's) | operations, `packages/core/src/http/`, `packages/client`, `open-operations.json`, `apps/app/src/routes/` | After 3 and 6. **Collides** with the HTTP surface, the route tree and `open-operations.json` |
 | 9 | **My account**: the base section blocks (web and native), the two attention kinds, the receipt field on the customer's order read, the Orders row | `blocks/`, `packages/core/src/customers/attention.ts` | After 8 and stage 48 steps 1, 4 and 5. **Collides** with stage 48's blocks and `attention.ts` |
 | 10 | **The Invoicing pack**: price list, screens, dashboards, views, record screens | `packs/invoicing` | After 2 for the price list; screens after stage 47 and 3 to 6. Beside any other pack (`pack-roles.ts` if it declares roles) |
 | 11 | **Erase, merge, retention, export; the site** | `records/erase.ts`, `retention.ts`, `apps/marketing`, `SITE.md` | Last. **Collides** with erase work |
 | 12 | **The first client** in test mode | — | — |
+
+### Step 6 in detail (amended 2026-12-04)
+
+**Sending, without the email.** `quote.send { quoteId }` (`invoices:send`; an AI's waits for a
+person) refuses a quote that is not a draft, has no lines, or whose valid-until has passed, and
+refuses while no published quote terms document is attached at the `quote` point (`no_wording`, as
+stage 39's points do). In one batch it gives the quote its number from the `quote` series, fixes the
+bill-to as printed (name, address, tax number, email), moves it to `sent`, stores the link's token
+and writes `sent` to the event log. The token is 256 bits; only its hash is kept (a migration from
+this stage's block adds it; `core_quote` has none). The plain token goes only to host code in the
+same call, for step 7's email to put in the link: never in the operation's answer, the audit, a log
+or an error. Until step 7 nothing is emailed and there is no PDF.
+
+**Accepting and declining by the link's token.** `quote.accept { quoteId, token, versionId,
+typedName, signature? }` and `quote.decline { quoteId, token, reason? }` are public (a reviewed
+change, ADR 0402, listed in `open-operations.json`), `mcp: { expose: false }`, rate limited and
+never queued. A wrong quote, a wrong token, a withdrawn, revised, expired or already decided quote
+are one answer that names no reason a guesser could use, except `expired` once the token matches.
+Accepting checks the version is the current quote terms at the `quote` point and the capture its
+"how" (a typed name, or strokes for a drawn document); the quote's number, lines, totals by rate,
+total and valid-until are the acceptance's `context` under `shown_hash`, recomputed in the accepting
+batch.
+- **Who it is by.** A token holder's acceptance is the quote's customer's own, as stage 39 step 4
+  records an acceptance by link: `by: "self"`, for the quote's customer (the bill-to Person, or the
+  Organisation's contact Person), no account, the bill-to's email as printed, and channel **`link`**.
+  The acceptance's channel today is `web`, `app`, `paper` or `desk`; `link` is stage 39 step 4's
+  value, and whichever of the two steps builds first adds it (the database's check included), the
+  other uses it.
+- **In one batch**: the acceptance, the quote `accepted` and naming it, a deposit invoice issued if
+  the quote asks for one (step 3's `invoice.issue` path; its email is step 7's), stage 44's copy
+  queued, and the staff notice "quote accepted". Declining writes the reason, moves the quote to
+  `declined` and tells staff. Both are final; the token then opens nothing to decide.
+
+**Withdraw, revise and expire.**
+- `quote.withdraw { quoteId, reason? }` (`invoices:send`): a sent quote becomes `withdrawn`; its
+  token decides nothing.
+- `quote.reviseAs { quoteId }` (`invoices:send`): a sent quote is copied into a new draft that names
+  it as the quote it replaces ("replaces Q-0041"). Sending the draft withdraws the old quote in the
+  same batch, and is refused if the old one was accepted meanwhile.
+- `quote.expireDue` (host, the daily cron, `automation` actor): every sent quote past its
+  valid-until becomes `expired`. Accepting is refused past valid-until even before the sweep.
+
+**Step 6's acceptance criteria**:
+
+1. `quote.send` gives `Q-<next>`, fixes the bill-to as printed, moves the quote to `sent`, writes
+   `sent` to the event log and stores only the token's hash; the plain token is in no answer, audit
+   row or log. It is refused without published quote terms, for a sent quote and without lines; an
+   AI's send waits for a person.
+2. With the token, the quote's customer accepts with the terms' capture (typed or drawn, as the
+   document says): one acceptance `by: "self"`, channel `link`, for the quote's customer, whose
+   `context` holds the quote's number, lines and total under its hash; the quote is `accepted`; the
+   copy is queued; staff are told.
+3. A wrong token, another quote's token, a withdrawn, revised, declined or accepted quote, and a
+   quote past valid-until cannot be accepted or declined, and nothing is written.
+4. Declining with a reason moves the quote to `declined` and tells staff.
+5. A quote with a deposit, once accepted, has its deposit invoice issued in the acceptance's batch,
+   its tax the quote's split in proportion to the deposit.
+6. `quote.withdraw` ends the token's power to decide; sending a `quote.reviseAs` draft gives it a
+   new number naming the old one and withdraws the old in the same batch.
+7. `quote.expireDue` moves every sent quote past valid-until to `expired`, and no other.
+8. An AI, an MCP client and an extension cannot accept or decline (each refused with the rule).
 
 **What can start first:** steps 1 and 2 together. Then, once stage 34 step 1 has merged, one
 session on orders (3, 4, 5), one on quotes and Agreements (6), one on sending (7); 8 and 9 after
