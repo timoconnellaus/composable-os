@@ -41,8 +41,12 @@ Read these before writing. They are the source of truth; this skill only gives t
    and its name must equal the id. An object may not take a core name (`person`, `task`, ...).
 3. **Create the package.** Copy `package.json`, `tsconfig.json` and `vitest.config.ts` from
    `packs/lifecycle/`, rename the package `@composable-os/pack-<id>`, then run `pnpm install`.
-   Every release carries every pack in `packs/` (stage 81, ADR 1002); what a business runs is
-   its product's. A product (`products/<id>/product.ts`) that should run it lists it in its
+   Add the id to `packs` in the hosted product's definition (`hosts/composable/host.ts`), or to
+   `HOSTED_PACKS_LEFT_OUT` there with the reason it is left out:
+   `scripts/release/test/hosted-product.test.ts` fails on a pack in neither. A host's `packs` are
+   what a client with no product is offered; a pack the CRM host should offer goes in the `packs`
+   of `hosts/crm/host.ts` too. Every release carries every pack in `packs/` (stage 81, ADR
+   1002); what a business runs is its product's. A product (`products/<id>/product.ts`) that should run it lists it in its
    `packs` (and in its `packs` in `products/released.json`), and must list it if its menu names
    it (step 8); each client of that product installs it at its next request. A client whose
    product does not list it gets it only as an addition (`COS_ADDITIONS`). Keep `composableOs.optional: true` in `package.json` unless the
