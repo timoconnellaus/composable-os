@@ -13,6 +13,7 @@ import {
   summariseDecision,
   unnamed,
 } from "../src/components/approvals/describe.ts";
+import { formatDateTime } from "../src/lib/format.ts";
 
 const update = (id: string, diff: PreviewEntry["diff"]): PreviewEntry => ({
   object: "person",
@@ -114,9 +115,18 @@ const WORDS: Record<string, ObjectWords> = {
       { name: "item", label: "Item", fieldType: "relation", options: { to: "shop.item" } },
       { name: "name", label: "Name", fieldType: "text", options: null },
       { name: "price", label: "Price", fieldType: "currency", options: null },
+      { name: "cost", label: "Supplier cost", fieldType: "currency", options: { currency: "USD" } },
+      { name: "weight", label: "Weight (g)", fieldType: "number", options: null },
+      { name: "margin", label: "Margin", fieldType: "percent", options: null },
+      {
+        name: "restockDay",
+        label: "Restock day",
+        fieldType: "number",
+        options: { format: "weekday" },
+      },
       { name: "onSaleFrom", label: "On sale from", fieldType: "date", options: null },
       { name: "countedAt", label: "Last counted", fieldType: "datetime", options: null },
-      { name: "tracked", label: "Track stock", fieldType: "checkbox", options: null },
+      { name: "tracked", label: "Track stock", fieldType: "boolean", options: null },
       {
         name: "status",
         label: "Status",
@@ -222,6 +232,10 @@ describe("an approval card names records, never ids (issue #695)", () => {
         diff: {
           item: { before: TEE, after: null },
           price: { before: 70, after: null },
+          cost: { before: 12.5, after: null },
+          weight: { before: 1250, after: null },
+          margin: { before: 35, after: null },
+          restockDay: { before: 3, after: null },
           onSaleFrom: { before: "2026-11-02", after: null },
           countedAt: { before: "2026-12-01T09:30:00.000Z", after: null },
           tracked: { before: true, after: null },
@@ -230,12 +244,23 @@ describe("an approval card names records, never ids (issue #695)", () => {
           deletedBy: { before: null, after: "usr_01M8ABCDEFGHJKMNPQRSTVWXYZ" },
         },
       },
-      { names, objects, currency: "AUD" },
+      { names, objects, currency: "EUR" },
     );
     const words = lines.flatMap((l) => [l.label, l.text, l.before ?? ""]).join("\n");
     expect(lines[0]).toEqual({ kind: "remove", label: "", text: "Moved to Trash" });
     expect(lines).toContainEqual({ kind: "remove", label: "Item", text: "Club tee" });
-    expect(lines).toContainEqual({ kind: "remove", label: "Price", text: "$70.00" });
+    // Money in the host's base currency, never a default; a field's own currency says its code.
+    expect(lines).toContainEqual({ kind: "remove", label: "Price", text: "€70.00" });
+    expect(lines).toContainEqual({ kind: "remove", label: "Supplier cost", text: "$12.50 USD" });
+    expect(lines).toContainEqual({ kind: "remove", label: "Weight (g)", text: "1,250" });
+    expect(lines).toContainEqual({ kind: "remove", label: "Margin", text: "35%" });
+    expect(lines).toContainEqual({ kind: "remove", label: "Restock day", text: "Wednesday" });
+    expect(lines).toContainEqual({
+      kind: "remove",
+      label: "Last counted",
+      text: formatDateTime("2026-12-01T09:30:00.000Z"),
+    });
+    expect(formatDateTime("2026-12-01T09:30:00.000Z")).toMatch(/1 Dec 2026/);
     expect(lines).toContainEqual({ kind: "remove", label: "On sale from", text: "2 Nov 2026" });
     expect(lines).toContainEqual({ kind: "remove", label: "Track stock", text: "Yes" });
     expect(lines).toContainEqual({ kind: "remove", label: "Status", text: "On sale" });
