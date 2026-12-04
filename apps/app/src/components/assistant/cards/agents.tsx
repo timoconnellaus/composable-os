@@ -10,11 +10,17 @@ import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { CheckIcon, XIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
+import { useBaseCurrency } from "#/components/fields/field-widgets";
 import { callOp } from "#/lib/operations";
 import { errorMessage, useOp } from "#/lib/query";
 import { ChangePreview } from "../../approvals/change-preview.tsx";
 import { groupPreview, pendingActionTitle } from "../../approvals/describe.ts";
-import { decide, useRecordNames, useRefreshAfterDecision } from "../../approvals/hooks.ts";
+import {
+  decide,
+  useObjectWords,
+  useRecordNames,
+  useRefreshAfterDecision,
+} from "../../approvals/hooks.ts";
 import { useCardHost } from "./host.tsx";
 import { Body, Facts, Footer, Frame, Header, LinkButton, Pill, TwoStepButton } from "./parts.tsx";
 
@@ -298,13 +304,18 @@ function ReviewRow({
   busy: boolean;
   onDecide(decision: "approve" | "reject", confirm?: string): void;
 }) {
-  const groups = useMemo(() => groupPreview(action.preview), [action.preview]);
+  const objects = useObjectWords();
+  const currency = useBaseCurrency();
+  const groups = useMemo(
+    () => groupPreview(action.preview, { names, objects, currency }),
+    [action.preview, names, objects, currency],
+  );
   const step = action.secondStep;
   return (
     <li className="grid min-w-0 gap-1.5 px-3 py-2" data-testid="change-review-row">
       <div className="flex min-w-0 items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <ChangePreview groups={groups} names={names} />
+          <ChangePreview groups={groups} names={names} objects={objects} />
           <p className="min-w-0 break-words text-xs text-muted-foreground">
             Agent's reason: {action.reason}
           </p>
@@ -321,7 +332,7 @@ function ReviewRow({
             <Button
               size="icon-xs"
               variant="outline"
-              aria-label={`Approve: ${pendingActionTitle(action)}`}
+              aria-label={`Approve: ${pendingActionTitle(action, objects)}`}
               disabled={busy}
               onClick={() => onDecide("approve")}
             >
@@ -331,7 +342,7 @@ function ReviewRow({
           <Button
             size="icon-xs"
             variant="outline"
-            aria-label={`Reject: ${pendingActionTitle(action)}`}
+            aria-label={`Reject: ${pendingActionTitle(action, objects)}`}
             disabled={busy}
             onClick={() => onDecide("reject")}
           >
@@ -351,7 +362,7 @@ export function ChangeReviewComponent({ props }: RendererProps<"changeReview">) 
   const [busy, setBusy] = useState(false);
   const actions = detail.data?.actions;
   const pending = useMemo(() => (actions ?? []).filter((a) => a.status === "pending"), [actions]);
-  const names = useRecordNames(useMemo(() => pending.flatMap((a) => a.preview), [pending]));
+  const names = useRecordNames(pending);
   if (detail.isError) {
     return (
       <Frame type="changeReview" className="px-3 py-2.5 text-muted-foreground">

@@ -15,6 +15,7 @@ import { Link } from "@tanstack/react-router";
 import { AlertTriangleIcon, CheckIcon, ChevronRightIcon, XIcon } from "lucide-react";
 import { type Ref, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useBaseCurrency } from "#/components/fields/field-widgets";
 import { formatDateTime, formatRelative } from "#/lib/format";
 import { errorMessage, useOp } from "#/lib/query";
 import { ChangeSetExplanation } from "../ai/summary.tsx";
@@ -22,12 +23,15 @@ import { TwoStepButton } from "../assistant/cards/parts.tsx";
 import { ChangePreview, RiskBadge, StatusBadge } from "./change-preview.tsx";
 import {
   groupPreview,
+  type ObjectLookup,
   pendingActionTitle,
   readAgainSuggestion,
+  readableInputs,
   summariseDecision,
   toolOf,
+  unnamed,
 } from "./describe.ts";
-import { decide, useRecordNames, useRefreshAfterDecision } from "./hooks.ts";
+import { decide, useObjectWords, useRecordNames, useRefreshAfterDecision } from "./hooks.ts";
 import { OutboundPreview } from "./outbound-preview.tsx";
 import { DryRunNotes, ToolCallPreview } from "./tool-call-preview.tsx";
 import { VerdictNote } from "./verdict-note.tsx";
@@ -146,11 +150,11 @@ function ChangeSetView({
   const pending = actions.filter((a) => a.status === "pending");
   const selected = pending.filter((a) => !deselected.has(a.id));
   const all = selected.length === pending.length;
-  const allEntries = useMemo(() => actions.flatMap((a) => a.preview), [actions]);
-  const names = useRecordNames(allEntries);
+  const names = useRecordNames(actions);
+  const objects = useObjectWords();
   const titles = useMemo(
-    () => new Map(actions.map((a) => [a.id, pendingActionTitle(a)])),
-    [actions],
+    () => new Map(actions.map((a) => [a.id, pendingActionTitle(a, objects)])),
+    [actions, objects],
   );
 
   async function run(decision: Decision, confirm?: string) {
@@ -317,6 +321,7 @@ function ChangeSetView({
               title={titles.get(action.id) ?? action.operation}
               titles={titles}
               names={names}
+              objects={objects}
               selected={!deselected.has(action.id)}
               onSelect={(checked) =>
                 setDeselected((current) => {
@@ -344,6 +349,7 @@ function ActionItem({
   title,
   titles,
   names,
+  objects,
   selected,
   onSelect,
   isAdmin,
@@ -354,6 +360,7 @@ function ActionItem({
   title: string;
   titles: Map<string, string>;
   names: Map<string, string>;
+  objects: ObjectLookup;
   selected: boolean;
   onSelect: (checked: boolean) => void;
   isAdmin: boolean;
@@ -362,7 +369,16 @@ function ActionItem({
 }) {
   const [details, setDetails] = useState(false);
   const suggested = useMemo(() => readAgainSuggestion(action.preview), [action.preview]);
-  const groups = useMemo(() => groupPreview(action.preview), [action.preview]);
+  const currency = useBaseCurrency();
+  const groups = useMemo(
+    () => groupPreview(action.preview, { names, objects, currency }),
+    [action.preview, names, objects, currency],
+  );
+  // The details' input, in words: never JSON, an id or an object's key (U14).
+  const inputs = useMemo(
+    () => readableInputs(action.input, { names, objects, currency }),
+    [action.input, names, objects, currency],
+  );
   const pending = action.status === "pending";
   const checkboxId = `select-${action.id}`;
   return (
@@ -402,15 +418,21 @@ function ActionItem({
             input={action.input}
             pending={pending}
             ranAtQueue={action.toolRanAtQueue}
+            names={names}
+            objects={objects}
+            currency={currency}
           />
         ) : (
           <>
-            <ChangePreview groups={groups} names={names} />
+            <ChangePreview groups={groups} names={names} objects={objects} />
             {(!action.preview.length || action.notes.length > 0) && (
               <ToolCallPreview
                 input={action.input}
                 pending={pending}
                 ranAtQueue={false}
+                names={names}
+                objects={objects}
+                currency={currency}
                 tool={false}
               />
             )}
@@ -444,10 +466,6 @@ function ActionItem({
         )}
         {details && (
           <dl className="grid gap-x-3 gap-y-1 rounded-md border p-2.5 text-xs sm:grid-cols-[8rem_1fr]">
-            <dt className="text-muted-foreground">Operation</dt>
-            <dd>
-              <code className="font-mono">{action.operation}</code>
-            </dd>
             <dt className="text-muted-foreground">Queued</dt>
             <dd>{formatDateTime(action.createdAt)}</dd>
             {pending && (
@@ -459,21 +477,37 @@ function ActionItem({
             {action.bindings && Object.keys(action.bindings).length > 0 && (
               <>
                 <dt className="text-muted-foreground">Created</dt>
-                <dd className="grid gap-0.5">
+                <dd className="grid gap-0.5" data-testid="action-created">
                   {Object.entries(action.bindings).map(([provisional, real]) => (
-                    <span key={provisional} className="break-all font-mono">
-                      {provisional} → {real}
+                    <span key={provisional}>
+                      {names.get(real) ??
+                        names.get(provisional) ??
+                        unnamed(
+                          action.preview.find((p) => p.id === provisional)?.object ?? "",
+                          real,
+                          objects,
+                        )}
                     </span>
                   ))}
                 </dd>
               </>
             )}
-            <dt className="text-muted-foreground">Input</dt>
-            <dd className="min-w-0">
-              <pre className="max-h-48 overflow-auto rounded bg-muted/60 p-2 font-mono whitespace-pre-wrap break-all">
-                {JSON.stringify(action.input, null, 2)}
-              </pre>
-            </dd>
+            {inputs.length > 0 && (
+              <>
+                <dt className="text-muted-foreground">Input</dt>
+                <dd className="min-w-0" data-testid="action-input">
+                  <dl className="grid gap-x-3 gap-y-0.5 sm:grid-cols-[8rem_1fr]">
+                    {inputs.map(({ name, value }, i) => (
+                      // biome-ignore lint/suspicious/noArrayIndexKey: the inputs are fixed for the action.
+                      <div key={`${i}-${name}`} className="contents">
+                        <dt className="text-muted-foreground">{name}</dt>
+                        <dd className="min-w-0 break-words">{value}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </dd>
+              </>
+            )}
             {isAdmin && (action.requestAuditId || action.appliedAuditId) && (
               <>
                 <dt className="text-muted-foreground">Audit log</dt>

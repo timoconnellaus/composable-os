@@ -175,6 +175,13 @@ const pay = (order: OrderOut) =>
 const moveOrder = (id: string, to: string) =>
   run("fixture.moveOrderAs", { id, to, by: "host" }, context(admin));
 
+async function variantName(id: string): Promise<string> {
+  const got = (await run("record.get", { object: VARIANT, id }, context(admin))) as {
+    values: { name: string };
+  };
+  return got.values.name;
+}
+
 async function variantWith(quantity: number, values: Record<string, unknown> = {}) {
   const id = await create(VARIANT, { name: unique("Hoodie"), price: 60, ...values });
   if (quantity > 0) await opening(VARIANT, id, quantity);
@@ -479,6 +486,13 @@ describe("opening stock and corrections", () => {
     expect(queued).toBeInstanceOf(PendingApprovalError);
     const actionId = (queued as PendingApprovalError).pending.actionId;
     expect((await stockOf(VARIANT, id)).onHand).toBe(3);
+    // The card names the variant whose stock it changes, never its id (issue #695).
+    const set = (await run(
+      "approval.get",
+      { changeSetId: (queued as PendingApprovalError).pending.changeSetId },
+      context(admin),
+    )) as { actions: { names: Record<string, string> }[] };
+    expect(set.actions[0]?.names[id]).toBe(await variantName(id));
     // A member without the permission cannot approve it.
     expect(
       (await refusal(run("approval.approve", { actionIds: [actionId] }, context(member)))).code,

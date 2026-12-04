@@ -7,6 +7,7 @@ import { defineConfig, devices } from "@playwright/test";
 //   each test (Biome refuses the option on a `test.describe`). Tag a test when its layout really
 //   differs at phone width (the nav drawer, sheets, a reflowing table or grid, touch in place of
 //   drag or hover, a phone-only assertion), not by default. See CONTRIBUTING.md (End-to-end tests).
+//   A factory walkthrough or screen-check run (below) runs every test at phone width too.
 // CI splits the run across runners with `--shard=N/4` (.github/workflows/ci.yml).
 const PORT = Number(process.env.E2E_PORT ?? 5179);
 const baseURL = `http://localhost:${PORT}`;
@@ -14,6 +15,9 @@ const storageState = "e2e/.auth/user.json";
 // The factory's recorded walkthrough (docs/factory/README.md): a video of every test, slowed so a
 // person can follow it, at desktop and phone widths alike.
 const walkthrough = process.env.FACTORY_VIDEO === "1";
+// The screen checks (FACTORY_CHECKS=1, `factory browser e2e … --checks`) look at every scene at
+// both widths, as the walkthrough records them: the phone project then runs every test too.
+const everyWidth = walkthrough || process.env.FACTORY_CHECKS === "1";
 // Recorded at the screen's own size, so its words are readable; the factory shrinks the file
 // before it is uploaded (the factory engine's scenarios.mjs, in Keep it moving).
 const video = (width: number, height: number) =>
@@ -55,7 +59,7 @@ export default defineConfig({
     {
       name: "phone",
       testIgnore: ["smoke.spec.ts", "live/**"],
-      grep: walkthrough ? undefined : /@phone/,
+      grep: everyWidth ? undefined : /@phone/,
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 390, height: 844 },

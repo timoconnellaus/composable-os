@@ -13,10 +13,16 @@ import { Skeleton } from "@composable-os/ui/components/skeleton";
 import { CheckIcon, XIcon } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { useBaseCurrency } from "#/components/fields/field-widgets";
 import { errorMessage, useOp } from "#/lib/query";
 import { ChangePreview, RiskBadge } from "../../approvals/change-preview.tsx";
 import { groupPreview, pendingActionTitle, toolOf } from "../../approvals/describe.ts";
-import { decide, useRecordNames, useRefreshAfterDecision } from "../../approvals/hooks.ts";
+import {
+  decide,
+  useObjectWords,
+  useRecordNames,
+  useRefreshAfterDecision,
+} from "../../approvals/hooks.ts";
 import { OutboundPreview } from "../../approvals/outbound-preview.tsx";
 import { DryRunNotes, ToolCallPreview } from "../../approvals/tool-call-preview.tsx";
 import { VerdictNote } from "../../approvals/verdict-note.tsx";
@@ -27,7 +33,12 @@ type Action = CoreOutput<"approval.status">["changeSets"][number]["actions"][num
 type Decision = "approve" | "reject";
 
 function ActionDetail({ action, names }: { action: Action; names: Map<string, string> }) {
-  const groups = useMemo(() => groupPreview(action.preview), [action.preview]);
+  const objects = useObjectWords();
+  const currency = useBaseCurrency();
+  const groups = useMemo(
+    () => groupPreview(action.preview, { names, objects, currency }),
+    [action.preview, names, objects, currency],
+  );
   return (
     <div className="grid min-w-0 gap-2" data-testid="assistant-pending-action">
       {action.outbound ? (
@@ -37,15 +48,21 @@ function ActionDetail({ action, names }: { action: Action; names: Map<string, st
           input={action.input}
           pending={action.status === "pending"}
           ranAtQueue={action.toolRanAtQueue}
+          names={names}
+          objects={objects}
+          currency={currency}
         />
       ) : (
         <>
-          <ChangePreview groups={groups} names={names} />
+          <ChangePreview groups={groups} names={names} objects={objects} />
           {(!action.preview.length || action.notes.length > 0) && (
             <ToolCallPreview
               input={action.input}
               pending={action.status === "pending"}
               ranAtQueue={false}
+              names={names}
+              objects={objects}
+              currency={currency}
               tool={false}
             />
           )}
@@ -192,7 +209,8 @@ export function ApprovalCard({ changeSetId, actionIds, title, youAsked, note }: 
     const all = status.data?.changeSets.flatMap((s) => s.actions) ?? [];
     return actionIds?.length ? all.filter((a) => actionIds.includes(a.id)) : all;
   }, [status.data, actionIds]);
-  const names = useRecordNames(useMemo(() => actions.flatMap((a) => a.preview), [actions]));
+  const names = useRecordNames(actions);
+  const objects = useObjectWords();
 
   if (status.isError) {
     return (
@@ -226,7 +244,9 @@ export function ApprovalCard({ changeSetId, actionIds, title, youAsked, note }: 
     <ApprovalView
       title={
         title ??
-        (actions.length === 1 && first ? pendingActionTitle(first) : `${actions.length} changes`)
+        (actions.length === 1 && first
+          ? pendingActionTitle(first, objects)
+          : `${actions.length} changes`)
       }
       state={pending.length ? "pending" : (first?.status ?? "pending")}
       youAsked={youAsked}

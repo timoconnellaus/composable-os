@@ -17428,6 +17428,15 @@
                     "additionalProperties": false
                   }
                 },
+                "names": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "type": "string"
+                  }
+                },
                 "simulatedOutput": {
                   "anyOf": [
                     {},
@@ -17858,6 +17867,7 @@
                 "statusReason",
                 "error",
                 "preview",
+                "names",
                 "simulatedOutput",
                 "bulkSize",
                 "notes",
@@ -18626,6 +18636,15 @@
                           "additionalProperties": false
                         }
                       },
+                      "names": {
+                        "type": "object",
+                        "propertyNames": {
+                          "type": "string"
+                        },
+                        "additionalProperties": {
+                          "type": "string"
+                        }
+                      },
                       "simulatedOutput": {
                         "anyOf": [
                           {},
@@ -19056,6 +19075,7 @@
                       "statusReason",
                       "error",
                       "preview",
+                      "names",
                       "simulatedOutput",
                       "bulkSize",
                       "notes",

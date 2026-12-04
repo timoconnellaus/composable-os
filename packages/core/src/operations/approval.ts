@@ -19,6 +19,7 @@ import {
 } from "../approvals/approvers.ts";
 import { actionTitle, outboundTitle, verbOf } from "../approvals/describe.ts";
 import { combinedStep, DEFAULT_PHRASE_THRESHOLD } from "../approvals/high-risk.ts";
+import { withRecordNames } from "../approvals/names.ts";
 import { ApprovalStateError, objectOfId } from "../approvals/queue.ts";
 import { redactForReader } from "../approvals/redact.ts";
 import { titlesFor } from "../approvals/simulation.ts";
@@ -116,6 +117,13 @@ export const pendingActionSchema = z.object({
   error: z.unknown().nullable(),
   /** The diff a reviewer approves: one entry per touched record, ids provisional for creates. */
   preview: z.array(previewSchema),
+  /**
+   * The records the action names (in its preview: each record, the records its relations point
+   * at, the record a stock movement is about; in its input: `{ object, id }` and core ids; the
+   * records its creates became), by id, as their pages name them (issue #695): what a reviewer reads
+   * in place of an id. A record the reader may not see, or one that is gone, is not in it.
+   */
+  names: z.record(z.string(), z.string()),
   /** What the session sees until it is decided. */
   simulatedOutput: z.unknown().nullable(),
   /** How many records the call touches, as the gate counted them when it was queued. */
@@ -311,6 +319,7 @@ function toActionView(row: PendingRow, now: string): PendingActionView {
         : row.status_reason,
     error: parse(row.error, null),
     preview: parse(row.preview, []),
+    names: {},
     simulatedOutput: simulated.output ?? null,
     bulkSize: row.bulk_size ?? 1,
     notes: Array.isArray(simulated.notes) ? simulated.notes.map(String) : [],
@@ -544,11 +553,14 @@ async function loadChangeSetDetail(ctx: HandlerContext, id: string) {
   const set = await changeSetQuery(ctx.db).where("c.id", "=", id).executeTakeFirst();
   if (!set) throw new NotFoundError("change set", id);
   assertCanSee(ctx, set.user_id);
-  const actions = await redactForReader(
+  const actions = await withRecordNames(
     ctx,
-    await withVerdicts(
+    await redactForReader(
       ctx,
-      (await loadActions(ctx.db, { changeSetIds: [id] })).map((r) => toActionView(r, ctx.now)),
+      await withVerdicts(
+        ctx,
+        (await loadActions(ctx.db, { changeSetIds: [id] })).map((r) => toActionView(r, ctx.now)),
+      ),
     ),
   );
   return { ...summarise(set, actions), actions };
@@ -599,12 +611,15 @@ export const approvalStatus = defineOperation({
       ? query.where("c.session_id", "=", ctx.origin.sessionId)
       : query.where("c.session_id", "is", null);
     const sets = await query.orderBy("c.id", "desc").limit(10).execute();
-    const actions = await redactForReader(
+    const actions = await withRecordNames(
       ctx,
-      await withVerdicts(
+      await redactForReader(
         ctx,
-        (await loadActions(ctx.db, { changeSetIds: sets.map((s) => s.id) })).map((a) =>
-          toActionView(a, ctx.now),
+        await withVerdicts(
+          ctx,
+          (await loadActions(ctx.db, { changeSetIds: sets.map((s) => s.id) })).map((a) =>
+            toActionView(a, ctx.now),
+          ),
         ),
       ),
     );
