@@ -389,7 +389,11 @@ export * from "./principals.ts";
 export {
   currentProduct,
   PRESET_VAR,
+  PRODUCT_DEFINITION_VAR,
   PRODUCT_VAR,
+  parseBespokeProduct,
+  productDefinitionKey,
+  productDefinitionOf,
   productIdOf,
   setDeployedProduct,
 } from "./product.ts";

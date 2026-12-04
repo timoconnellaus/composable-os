@@ -1,0 +1,90 @@
+// Stage 81 step 6 (ADR 1002): the check `cos deploy` holds a client repository's bespoke menu to,
+// against the release's packs (their ids, packs.json) and the repository's own extensions.
+import { describe, expect, it } from "vitest";
+import { checkBespokeProduct, gym, type Menu, type PackFacts } from "../src/index.ts";
+
+const carried = [...gym.packs, "deals", "leads", "lifecycle", "offers"];
+
+/** An own extension offering one list. */
+const renewals: PackFacts = {
+  screens: {},
+  objects: { renewal: { settings: false, place: "renewals", fields: {}, seeds: [] } },
+  adds: {},
+  settings: {},
+  tools: {},
+  views: {},
+  roles: [],
+  hasSettings: false,
+  requires: [],
+  recordTabs: {},
+  parts: {},
+};
+
+const messages = (issues: { path: string; message: string }[]) =>
+  issues.map((i) => `${i.path}: ${i.message}`);
+
+describe("a bespoke product's menu", () => {
+  it("passes when copied from the gym, with the gym's packs", () => {
+    expect(checkBespokeProduct({ packs: [...gym.packs], menu: gym.menu }, carried)).toEqual([]);
+  });
+
+  it("is refused for a pack product.ts does not list, and for one the release does not carry", () => {
+    const menu: Menu = {
+      ...gym.menu,
+      places: [
+        ...gym.menu.places,
+        { key: "sales", label: "Sales", icon: "handshake", holds: [{ list: "deals.deal" }] },
+      ],
+    };
+    expect(messages(checkBespokeProduct({ packs: [...gym.packs], menu }, carried))).toEqual([
+      "places.sales.holds[0]: names pack deals, which product.ts does not list and no own extension is",
+    ]);
+    expect(
+      messages(checkBespokeProduct({ packs: [...gym.packs, "tickets"], menu: gym.menu }, carried)),
+    ).toEqual(['packs.tickets: no pack "tickets" is carried']);
+  });
+
+  it("accepts an own extension's list, and refuses one it does not have", () => {
+    const menu = (list: string): Menu => ({
+      places: [
+        { key: "today", label: "Today", icon: "sun", holds: [{ core: "today" }] },
+        { key: "renewals", label: "Renewals", icon: "repeat", holds: [{ list }] },
+      ],
+      menus: { admin: ["today", "renewals"] },
+    });
+    expect(
+      checkBespokeProduct({ packs: [], menu: menu("renewals.renewal") }, carried, { renewals }),
+    ).toEqual([]);
+    expect(
+      messages(
+        checkBespokeProduct({ packs: [], menu: menu("renewals.notice") }, carried, { renewals }),
+      ),
+    ).toEqual(['places.renewals.holds[0]: pack renewals has no object "notice"']);
+  });
+
+  it("is refused when its shape is wrong: no admin menu, a place it lacks, a thing held twice", () => {
+    const menu: Menu = {
+      places: [
+        { key: "today", label: "Today", icon: "sun", holds: [{ core: "today" }] },
+        { key: "again", label: "Again", icon: "sun", holds: [{ core: "today" }] },
+      ],
+      menus: { member: ["today", "nowhere"] },
+    };
+    expect(messages(checkBespokeProduct({ packs: [], menu }, carried))).toEqual([
+      "places.again.holds[0]: core today is held twice: here and at places.today.holds[0] (U2, one way in)",
+      "menus: a product gives the admin role a menu",
+      'menus.member: the menu names place "nowhere", which the product does not have',
+    ]);
+  });
+
+  it("may give a role's menu its own order of places", () => {
+    const admin = [...(gym.menu.menus.admin ?? [])];
+    const classes = admin.indexOf("classes");
+    const events = admin.indexOf("events");
+    expect(classes).toBeLessThan(events);
+    admin.splice(events, 1);
+    admin.splice(classes, 0, "events");
+    const menu: Menu = { ...gym.menu, menus: { ...gym.menu.menus, admin } };
+    expect(checkBespokeProduct({ packs: [...gym.packs], menu }, carried)).toEqual([]);
+  });
+});

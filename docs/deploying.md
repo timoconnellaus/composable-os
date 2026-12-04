@@ -346,7 +346,10 @@ again: on the version the repo is already on, it type-checks (and checks the hos
 `cos deploy` installs (or upgrades, or repairs) the host from the release in `product.ts` with the
 product's packs (`COS_PACKS` on the runner) and the org's own extensions, which it checks with
 `cos ext check` first, puts in the BLOBS bucket and pins by hash (`COS_ORG_EXTENSIONS`); the runner
-installs them as shipped extensions, with no approval. A failed check, or a type error in an app,
+installs them as shipped extensions, with no approval. A `menu` in `product.ts` (a bespoke product,
+started by `cos product copy gym`, stage 81 step 6) is checked against the release's packs and the
+own extensions, put in the BLOBS bucket and pinned by hash on cos-app (`COS_PRODUCT_DEFINITION`);
+without one the var is cleared. A failed check, or a type error in an app,
 stops it before anything in the account changes. Then it uploads the built web app with its one
 binding, `HOST`, to the host's `ClientApp` entrypoint, and refuses a build with a database, bucket
 or KV binding of its own. **What a person does by hand:** the DNS for the web app's custom
@@ -1582,8 +1585,9 @@ cos client remove gym-a $P                   # export kept 90 days, then erased;
 - **A client's menu** is its product's (stage 79, ADR 1000; stage 81): the host reads the
   product per request from the client's scope, never another client's. A client added before
   stage 81 reads its `COS_PRESET` row until it is moved. A single-client deployment takes its
-  `COS_PRODUCT` var (`COS_PRESET`, its old name, still read), else its product's `preset` (`crm`
-  for the CRM).
+  `COS_PRODUCT` var (`COS_PRESET`, its old name, still read), else its host's `defaultProduct`
+  (`crm` for the CRM), and `COS_PACKS="*"` installs that product's packs. A client repository's
+  deployment with a bespoke product takes the one `COS_PRODUCT_DEFINITION` pins.
 - **Routine mail's reply address** is the client's admin's (Settings → Your business → Routine email, "Replies"):
   routine email (a booking's confirmation, a reminder) carries it as its Reply-To and still goes on
   its own. A Reply-To from anywhere else makes an email an ordinary send that waits for a person;

@@ -1,0 +1,1232 @@
+// Scenarios for stage 89 step 4: the scheduled archetype, adopted by Bookings and Jobs.
+// The owner's decision (2026-12-04): each adopting object maps its own states onto the
+// archetype's three (scheduled, done, cancelled) with a states map in the mark, beside the field
+// map; no state is renamed, no data moves, each object keeps its own moves and tools; an object
+// with no cancelled-reason field has the reason absent. An appointment has one staff member.
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import * as sdk from "@composable-os/sdk";
+import { describe, expect, it } from "vitest";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
+const THREE = ["scheduled", "done", "cancelled"];
+
+// The four objects as main expanded them before this step (products/test snapshot).
+const BEFORE: Record<string, Record<string, unknown>> = {
+  "bookings.class": {
+    byHand: {
+      fields: ["classType", "startsAt", "endsAt", "room", "staffMember", "places"],
+      help: "A class outside the weekly timetable. Classes every week come from a weekly class.",
+      label: "Add a one-off class",
+    },
+    calendar: {
+      date: "startsAt",
+      end: "endsAt",
+    },
+    capacity: {
+      places: "places",
+      show: "exact",
+    },
+    customerVia: {
+      field: "class",
+      from: "bookings.booking",
+      read: [
+        "title",
+        "classType",
+        "startsAt",
+        "endsAt",
+        "timezone",
+        "room",
+        "staffMember",
+        "notes",
+        "state",
+      ],
+    },
+    description:
+      "One dated class: made by a series, or a one-off. Members book its places; its record page is its list.",
+    fields: {
+      title: {
+        label: "Title",
+        type: "text",
+      },
+      series: {
+        description: "The series that made it. Empty for a one-off class.",
+        label: "Series",
+        readOnly: true,
+        to: "bookings.series",
+        type: "relation",
+      },
+      classType: {
+        label: "Class type",
+        required: true,
+        to: "bookings.classtype",
+        type: "relation",
+      },
+      startsAt: {
+        label: "Starts",
+        required: true,
+        type: "datetime",
+      },
+      endsAt: {
+        label: "Ends",
+        required: true,
+        type: "datetime",
+      },
+      timezone: {
+        label: "Time zone",
+        required: true,
+        type: "timezone",
+      },
+      room: {
+        label: "Room",
+        to: "bookings.room",
+        type: "relation",
+      },
+      staffMember: {
+        label: "Coach",
+        personApproves: true,
+        renamedFrom: "coach",
+        to: "bookings.staffmember",
+        type: "relation",
+      },
+      places: {
+        label: "Places",
+        min: 0,
+        required: true,
+        step: 1,
+        type: "number",
+      },
+      notes: {
+        label: "Notes for members",
+        type: "longText",
+      },
+      state: {
+        label: "State",
+        options: [
+          {
+            label: "Scheduled",
+            value: "scheduled",
+          },
+          {
+            label: "Cancelled",
+            value: "cancelled",
+          },
+          {
+            label: "Done",
+            value: "done",
+          },
+        ],
+        track: "timeline",
+        type: "select",
+      },
+      changed: {
+        description:
+          "Moved, or its state changed, by hand: its series no longer changes it. A field changed by hand alone (another coach that day) stays this class's own, and later changes to its series still reach the rest.",
+        label: "Changed from its series",
+        readOnly: true,
+        type: "boolean",
+      },
+      cancelledReason: {
+        description: "The reason staff gave when they cancelled the class.",
+        label: "Why it was cancelled",
+        readOnly: true,
+        type: "longText",
+      },
+      closed: {
+        expression: 'coalesce(state, "scheduled") != "scheduled"',
+        label: "Closed to members",
+        type: "formula",
+      },
+    },
+    icon: "calendar-clock",
+    indexes: [
+      ["startsAt"],
+      ["state", "startsAt"],
+      ["series"],
+      ["classType", "startsAt"],
+      ["endsAt"],
+    ],
+    label: "Class",
+    occupies: {
+      ends: "endsAt",
+      live: ["scheduled", "done"],
+      only: "exclusive",
+      starts: "startsAt",
+      thing: "room",
+      title: "title",
+    },
+    place: {
+      key: "bookings",
+      order: 30,
+    },
+    plural: "Classes",
+    public: {
+      read: [
+        "title",
+        "classType",
+        "startsAt",
+        "endsAt",
+        "timezone",
+        "room",
+        "staffMember",
+        "notes",
+        "state",
+      ],
+      when: {
+        field: "state",
+        in: ["scheduled"],
+      },
+    },
+    staffed: {
+      ends: "endsAt",
+      evidence: {
+        by: "markedBy",
+        link: "class",
+        object: "booking",
+      },
+      kind: "classType",
+      live: ["scheduled", "done"],
+      pattern: {
+        link: "series",
+        who: "staffMember",
+      },
+      payAfter: {
+        field: "classType.rosterAfterMinutes",
+      },
+      payBefore: {
+        field: "classType.rosterBeforeMinutes",
+      },
+      place: "room.name",
+      starts: "startsAt",
+      who: {
+        account: "user",
+        field: "staffMember",
+      },
+      zone: "timezone",
+    },
+    states: {
+      field: "state",
+      initial: "scheduled",
+      moves: [
+        {
+          bindsStaff: true,
+          by: ["host"],
+          final: true,
+          from: "scheduled",
+          to: "cancelled",
+          tools: ["cancelClass"],
+          window: {
+            until: "endsAt",
+          },
+        },
+        {
+          by: ["staff", "host"],
+          final: true,
+          from: "scheduled",
+          to: "done",
+        },
+      ],
+    },
+    titleDefault: {
+      from: ["classType"],
+    },
+    titleField: "title",
+  },
+  "bookings.appointment": {
+    agreements: {
+      enter: ["booked"],
+      inlineStep: true,
+      label: "Before an appointment",
+      person: "person",
+      point: "appointment",
+      suggests: ["waiver", "health", "guardian"],
+    },
+    allowance: {
+      spends: {
+        at: "startsAt",
+        copy: {
+          serviceId: "service.id",
+        },
+        holder: "holder",
+        local: {
+          minute: "minute",
+          weekday: "weekday",
+          zone: "timezone",
+        },
+        movedFrom: {
+          anchor: {
+            field: "lateAnchor",
+            from: "startsAt",
+          },
+          field: "movedFrom",
+          fixed: ["startsAt", "endsAt", "service"],
+          state: "moved",
+        },
+        paidBy: ["memberships.membership", "memberships.pass"],
+        person: "person",
+        released: "cancelled_by_us",
+        returnIn: ["cancelled", "excused", "cancelled_by_us", "moved"],
+        spendIn: ["booked"],
+        waived: "paidOtherwise",
+      },
+    },
+    byHand: {
+      fields: ["person", "service", "startsAt", "staffMember", "room", "paidOtherwise", "note"],
+      help: "One session with a coach for a client. It uses a session of a pass or membership they hold, unless they paid at the desk.",
+      label: "Book an appointment",
+      tool: {
+        input: {
+          note: "note",
+          paidOtherwise: "paidAtDesk",
+          person: "personId",
+          room: "roomId",
+          service: "serviceId",
+          staffMember: "staffMemberId",
+          startsAt: "startsAt",
+        },
+        made: "appointmentId",
+        name: "bookAppointment",
+      },
+    },
+    calendar: {
+      date: "startsAt",
+      end: "endsAt",
+    },
+    description:
+      "One booked one-to-one session: a client, a coach, a service, a start and an end, and the room it takes.",
+    fields: {
+      title: {
+        label: "Title",
+        type: "text",
+      },
+      service: {
+        label: "Service",
+        required: true,
+        to: "bookings.service",
+        type: "relation",
+      },
+      person: {
+        label: "Client",
+        to: "person",
+        type: "relation",
+      },
+      staffMember: {
+        label: "Coach",
+        renamedFrom: "coach",
+        to: "bookings.staffmember",
+        type: "relation",
+      },
+      room: {
+        description: "Left empty, the host gives it the first of the service's rooms free then.",
+        label: "Room",
+        to: "bookings.room",
+        type: "relation",
+      },
+      startsAt: {
+        label: "Starts",
+        required: true,
+        type: "datetime",
+      },
+      endsAt: {
+        label: "Ends",
+        required: true,
+        type: "datetime",
+      },
+      timezone: {
+        label: "Time zone",
+        required: true,
+        type: "timezone",
+      },
+      lateAnchor: {
+        description:
+          "Set by the host: its start, or, when it was moved, the start of the appointment it replaced. The late-cancel point is counted back from it.",
+        label: "Late cancel counted from",
+        readOnly: true,
+        type: "datetime",
+      },
+      state: {
+        label: "State",
+        options: [
+          {
+            label: "Booked",
+            value: "booked",
+          },
+          {
+            label: "Held while paying",
+            value: "pending",
+          },
+          {
+            label: "Not paid yet",
+            value: "unpaid",
+          },
+          {
+            label: "Cancelled",
+            value: "cancelled",
+          },
+          {
+            label: "Cancelled late",
+            value: "late_cancelled",
+          },
+          {
+            label: "Cancelled, session given back",
+            value: "excused",
+          },
+          {
+            label: "Attended",
+            value: "attended",
+          },
+          {
+            label: "No-show",
+            value: "no_show",
+          },
+          {
+            label: "Cancelled by the business",
+            value: "cancelled_by_us",
+          },
+          {
+            label: "Moved",
+            value: "moved",
+          },
+          {
+            label: "Expired",
+            value: "expired",
+          },
+        ],
+        track: "timeline",
+        type: "select",
+      },
+      holder: {
+        description:
+          "The pass or membership the appointment spent a session of (its id). Left empty, the host chooses the one whose session would lapse first.",
+        format: "record",
+        label: "Paid from",
+        refersTo: ["memberships.pass", "memberships.membership"],
+        type: "text",
+      },
+      serviceId: {
+        description: "The service, copied by the host: what a pass's services are compared with.",
+        internal: true,
+        label: "Service (for passes)",
+        readOnly: true,
+        type: "text",
+      },
+      weekday: {
+        description: "The local weekday (1 Monday to 7 Sunday), set by the host.",
+        format: "weekday",
+        label: "Weekday",
+        readOnly: true,
+        type: "number",
+      },
+      minute: {
+        description: "The local start, in minutes after midnight, set by the host.",
+        format: "timeOfDay",
+        label: "Local start time",
+        readOnly: true,
+        type: "number",
+      },
+      paidOtherwise: {
+        description: "Paid at the desk or another way: it spends no session. Set when it is made.",
+        label: "Paid at the desk",
+        readOnly: true,
+        type: "boolean",
+      },
+      bookedBy: {
+        description: "The staff account that booked it.",
+        label: "Booked by",
+        readOnly: true,
+        type: "user",
+      },
+      movedFrom: {
+        description: "The appointment this one replaced when it was moved to another time.",
+        label: "Moved from",
+        readOnly: true,
+        to: "bookings.appointment",
+        type: "relation",
+      },
+      note: {
+        label: "Staff note",
+        type: "longText",
+      },
+      markedAt: {
+        description: "When it was marked attended or not come.",
+        label: "Attendance marked",
+        readOnly: true,
+        type: "datetime",
+      },
+      markedBy: {
+        description: "The staff account that marked it. Empty when the host marked it attended.",
+        label: "Marked by",
+        readOnly: true,
+        type: "user",
+      },
+      markedByName: {
+        description: "That staff member's name as it was then.",
+        label: "Marked by",
+        readOnly: true,
+        snapshotOf: "markedBy",
+        type: "text",
+      },
+      cancelledReason: {
+        label: "Why it was cancelled or given back",
+        readOnly: true,
+        type: "longText",
+      },
+    },
+    icon: "calendar-heart",
+    indexes: [
+      ["startsAt"],
+      ["staffMember", "startsAt"],
+      ["person", "startsAt"],
+      ["state", "startsAt"],
+      ["service"],
+      ["endsAt"],
+    ],
+    label: "Appointment",
+    occupies: {
+      after: {
+        field: "service.bufferAfter",
+      },
+      before: {
+        field: "service.bufferBefore",
+      },
+      ends: "endsAt",
+      live: ["pending", "unpaid", "booked", "attended", "no_show"],
+      only: "exclusive",
+      starts: "startsAt",
+      thing: "room",
+    },
+    place: {
+      key: "bookings",
+      order: 33,
+    },
+    plural: "Appointments",
+    staffed: {
+      account: "required",
+      claimAfter: {
+        field: "service.bufferAfter",
+      },
+      claimBefore: {
+        field: "service.bufferBefore",
+      },
+      ends: "endsAt",
+      kind: "service",
+      live: ["pending", "unpaid", "booked", "attended", "no_show"],
+      open: {
+        client: "person",
+        closedBy: {
+          from: "fromDate",
+          object: "closure",
+          until: "untilDate",
+        },
+        customer: true,
+        length: {
+          field: "service.length",
+        },
+        rooms: {
+          field: "service.rooms",
+        },
+        step: {
+          field: "service.step",
+        },
+      },
+      place: "room.name",
+      private: true,
+      starts: "startsAt",
+      who: {
+        account: "user",
+        field: "staffMember",
+      },
+      zone: "timezone",
+    },
+    states: {
+      after: [
+        {
+          at: "endsAt",
+          from: "booked",
+          ifSet: ["staffMember"],
+          minutesAfter: 30,
+          to: "attended",
+        },
+      ],
+      create: {
+        closed: "service.closed",
+        in: {
+          pending: ["host"],
+          unpaid: ["host"],
+        },
+        requires: ["person"],
+        staffOnly: "service.staffOnly",
+        window: {
+          from: {
+            at: "startsAt",
+            daysBefore: {
+              field: "service.opensDays",
+              setting: "appointmentOpensDays",
+            },
+            zone: "timezone",
+          },
+          until: {
+            at: "startsAt",
+            minutesBefore: {
+              field: "service.closesMinutes",
+              setting: "appointmentClosesMinutes",
+            },
+          },
+        },
+      },
+      field: "state",
+      initial: "booked",
+      moves: [
+        {
+          by: ["host"],
+          from: "pending",
+          to: "booked",
+        },
+        {
+          by: ["host"],
+          final: true,
+          from: "pending",
+          to: "expired",
+        },
+        {
+          by: ["staff"],
+          from: "unpaid",
+          to: "booked",
+        },
+        {
+          bindsStaff: true,
+          by: ["staff", "customer"],
+          final: true,
+          from: "booked",
+          to: "cancelled",
+          window: {
+            until: {
+              at: "lateAnchor",
+              minutesBefore: {
+                field: "service.lateMinutes",
+                setting: "appointmentLateMinutes",
+              },
+            },
+          },
+        },
+        {
+          by: ["staff", "customer"],
+          from: "booked",
+          to: "late_cancelled",
+          window: {
+            from: {
+              at: "lateAnchor",
+              minutesBefore: {
+                field: "service.lateMinutes",
+                setting: "appointmentLateMinutes",
+              },
+            },
+            until: "startsAt",
+          },
+        },
+        {
+          bindsStaff: true,
+          by: ["staff"],
+          final: true,
+          from: "booked",
+          to: "moved",
+          window: {
+            until: "startsAt",
+          },
+        },
+        {
+          bindsStaff: true,
+          by: ["staff", "host"],
+          from: "booked",
+          to: "attended",
+          window: {
+            from: "startsAt",
+          },
+        },
+        {
+          bindsStaff: true,
+          by: ["staff", "host"],
+          from: "booked",
+          to: "no_show",
+          window: {
+            from: "startsAt",
+          },
+        },
+        {
+          bindsStaff: true,
+          by: ["staff"],
+          from: "attended",
+          to: "no_show",
+          window: {
+            until: {
+              at: "endsAt",
+              minutesBefore: -10080,
+            },
+          },
+        },
+        {
+          bindsStaff: true,
+          by: ["staff"],
+          from: "no_show",
+          to: "attended",
+          window: {
+            until: {
+              at: "endsAt",
+              minutesBefore: -10080,
+            },
+          },
+        },
+        {
+          by: ["host"],
+          final: true,
+          from: ["late_cancelled", "no_show"],
+          to: "excused",
+          tools: ["excuseAppointment"],
+        },
+        {
+          by: ["host"],
+          final: true,
+          from: ["pending", "unpaid", "booked"],
+          to: "cancelled_by_us",
+          tools: ["cancelAppointmentByUs"],
+        },
+      ],
+      requests: {
+        cancel: ["cancelled", "late_cancelled"],
+      },
+    },
+    timelineLinks: ["person"],
+    titleDefault: {
+      from: ["service", "person"],
+    },
+    titleField: "title",
+  },
+  "jobs.visit": {
+    calendar: {
+      date: "starts",
+      end: "ends",
+    },
+    description:
+      "One booked time at a job's site, with its crew. Moving it moves everyone on it; it is marked on the way, on site and done by the crew, or cancelled by the office.",
+    fields: {
+      title: {
+        label: "Title",
+        type: "text",
+      },
+      job: {
+        label: "Job",
+        personApproves: true,
+        readOnly: true,
+        to: "jobs.job",
+        type: "relation",
+      },
+      visitType: {
+        label: "Visit type",
+        personApproves: true,
+        required: true,
+        to: "jobs.visittype",
+        type: "relation",
+      },
+      starts: {
+        label: "Starts",
+        personApproves: true,
+        required: true,
+        type: "datetime",
+      },
+      ends: {
+        label: "Ends",
+        personApproves: true,
+        required: true,
+        type: "datetime",
+      },
+      zone: {
+        label: "Time zone",
+        type: "timezone",
+      },
+      arrivalWindow: {
+        description: "What the customer is told (between 8 and 10).",
+        label: "Arrival window",
+        type: "text",
+      },
+      crewNotes: {
+        label: "Notes for the crew",
+        type: "longText",
+      },
+      state: {
+        default: "booked",
+        label: "State",
+        options: [
+          {
+            color: "blue",
+            label: "Booked",
+            value: "booked",
+          },
+          {
+            color: "orange",
+            label: "On the way",
+            value: "on_the_way",
+          },
+          {
+            color: "orange",
+            label: "On site",
+            value: "on_site",
+          },
+          {
+            color: "green",
+            label: "Done",
+            value: "done",
+          },
+          {
+            color: "red",
+            label: "Missed",
+            value: "missed",
+          },
+          {
+            color: "gray",
+            label: "Cancelled",
+            value: "cancelled",
+          },
+        ],
+        track: "timeline",
+        type: "select",
+      },
+      requestKey: {
+        description: "Set by bookVisit: the same booking sent again finds this visit.",
+        label: "Request key",
+        readOnly: true,
+        type: "text",
+      },
+    },
+    icon: "calendar-clock",
+    indexes: [["job", "starts"], ["state", "starts"], ["starts"]],
+    label: "Visit",
+    place: {
+      key: "jobs",
+      order: 32,
+    },
+    plural: "Visits",
+    states: {
+      create: {
+        requires: ["job"],
+      },
+      field: "state",
+      initial: "booked",
+      moves: [
+        {
+          by: ["host"],
+          from: "booked",
+          to: "on_the_way",
+          tools: ["markOnTheWay"],
+        },
+        {
+          by: ["host"],
+          from: ["booked", "on_the_way"],
+          to: "on_site",
+          tools: ["markOnSite"],
+        },
+        {
+          by: ["host"],
+          final: true,
+          from: ["booked", "on_the_way", "on_site"],
+          to: "done",
+          tools: ["markDone"],
+        },
+        {
+          by: ["host"],
+          final: true,
+          from: ["booked", "on_the_way"],
+          to: "missed",
+          tools: ["markMissed"],
+        },
+        {
+          by: ["host"],
+          final: true,
+          from: ["booked", "on_the_way", "on_site"],
+          to: "cancelled",
+          tools: ["cancelVisit", "bookVisit"],
+        },
+      ],
+    },
+    titleDefault: {
+      from: ["job"],
+      suffix: "visit",
+    },
+    titleField: "title",
+    unique: [
+      {
+        fields: ["requestKey"],
+        states: ["booked", "on_the_way", "on_site"],
+      },
+    ],
+  },
+  "jobs.assignment": {
+    checklists: {
+      closes: "ends",
+      live: ["booked"],
+      opens: "starts",
+      template: "visitType.checklist",
+      who: "staff",
+    },
+    description:
+      "One person's place on a visit: a shift at the visit's time, on the roster and in their calendar. Cancelled with its visit, or when the person is taken off it.",
+    fields: {
+      title: {
+        label: "Title",
+        type: "text",
+      },
+      visit: {
+        label: "Visit",
+        personApproves: true,
+        required: true,
+        to: "jobs.visit",
+        type: "relation",
+      },
+      staff: {
+        label: "Who",
+        personApproves: true,
+        required: true,
+        type: "user",
+      },
+      lead: {
+        description: "The person the customer deals with on the day.",
+        label: "Leads the visit",
+        type: "boolean",
+      },
+      visitType: {
+        label: "Visit type",
+        readOnly: true,
+        to: "jobs.visittype",
+        type: "relation",
+      },
+      starts: {
+        label: "Starts",
+        personApproves: true,
+        readOnly: true,
+        type: "datetime",
+      },
+      ends: {
+        label: "Ends",
+        personApproves: true,
+        readOnly: true,
+        type: "datetime",
+      },
+      zone: {
+        label: "Time zone",
+        readOnly: true,
+        type: "timezone",
+      },
+      state: {
+        default: "booked",
+        label: "State",
+        options: [
+          {
+            color: "blue",
+            label: "Booked",
+            value: "booked",
+          },
+          {
+            color: "gray",
+            label: "Cancelled",
+            value: "cancelled",
+          },
+        ],
+        personApproves: true,
+        type: "select",
+      },
+    },
+    icon: "user-check",
+    indexes: [["visit"], ["staff", "starts"], ["state", "starts"]],
+    label: "Crew place",
+    navigation: "none",
+    plural: "Crew places",
+    staffed: {
+      ends: "ends",
+      kind: "visitType",
+      live: ["booked"],
+      private: true,
+      starts: "starts",
+      timesFrom: "visit",
+      who: {
+        field: "staff",
+      },
+      zone: "zone",
+    },
+    states: {
+      field: "state",
+      follows: {
+        from: ["booked"],
+        relation: "visit",
+        when: {
+          cancelled: "cancelled",
+        },
+      },
+      initial: "booked",
+      moves: [
+        {
+          by: ["host"],
+          final: true,
+          from: "booked",
+          to: "cancelled",
+          tools: ["removeCrew"],
+        },
+      ],
+    },
+    titleDefault: {
+      from: ["visit"],
+      suffix: "crew",
+    },
+    titleField: "title",
+    unique: [
+      {
+        fields: ["visit", "staff"],
+        states: ["booked"],
+      },
+    ],
+  },
+};
+
+// biome-ignore lint/suspicious/noExplicitAny: scenarios read manifests loosely, as the API is the builder's
+type Obj = Record<string, any>;
+const { archetypes, adopt, adoptAlongside, defineExtension, toManifest, validateManifest } =
+  sdk as unknown as Obj;
+
+function canonical(value: unknown, keepOrder = false): unknown {
+  if (Array.isArray(value)) return value.map((item) => canonical(item));
+  if (typeof value !== "object" || value === null) return value;
+  const entries = Object.entries(value as Record<string, unknown>);
+  if (!keepOrder) entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+  return Object.fromEntries(entries.map(([key, item]) => [key, canonical(item, key === "fields")]));
+}
+
+/** An object without its mark and without its fields' words (labels and descriptions). */
+function behaviour(object: Obj) {
+  const { archetype: _mark, ...rest } = object;
+  const fields = Object.fromEntries(
+    Object.entries(rest.fields ?? {}).map(([name, f]) => {
+      const { label: _l, description: _d, ...spec } = f as Obj;
+      return [name, spec];
+    }),
+  );
+  return canonical({ ...rest, fields });
+}
+
+const manifests: Record<string, Obj> = {};
+async function packObject(full: string): Promise<Obj> {
+  const [pack, name] = full.split(".") as [string, string];
+  manifests[pack] ??= toManifest(
+    (await import(join(root, "packs", pack, "index.ts"))).default,
+  ) as Obj;
+  return manifests[pack].objects[name];
+}
+
+/** The archetype's state an object's own state plays, through the mark's states map. */
+const plays = (mark: Obj, state: string) => (mark.states?.[state] ?? state) as string;
+const ownStates = (object: Obj) =>
+  (object.fields[object.states.field].options as Array<string | { value: string }>).map((o) =>
+    typeof o === "string" ? o : o.value,
+  );
+
+/** A pack made only from archetypes.scheduled with a crew, a kind and nothing of its own. */
+function crewFixture(id: string) {
+  const part = archetypes.scheduled({
+    object: `${id}.visit`,
+    type: `${id}.kind`,
+    staff: { crew: "place" },
+  });
+  const offered: Obj = part.alongside ?? {};
+  const childName = Object.entries(offered.objects ?? {}).find(([, o]) => (o as Obj).staffed)?.[0];
+  const childOwn: Obj = {};
+  if (childName && !offered.objects[childName].label) {
+    childOwn[childName] = { label: "Crew place", plural: "Crew places" };
+  }
+  const calendarKey = Object.entries(offered.views ?? {}).find(
+    ([, v]) => (v as Obj).type === "calendar",
+  )?.[0];
+  const views: Obj = {};
+  if (calendarKey) {
+    views[calendarKey] = {
+      key: "calendar",
+      ...(offered.views[calendarKey].label ? {} : { label: "Calendar" }),
+    };
+  }
+  const setup = adoptAlongside(part, { objects: childOwn, views });
+  const own: Obj = {};
+  if (!part.object.label) Object.assign(own, { label: "Visit", plural: "Visits" });
+  if (!part.object.titleField) own.titleField = part.fields.title ?? "title";
+  const extension = defineExtension({
+    id,
+    version: "1.0.0",
+    contractVersion: 1,
+    permissions: {},
+    objects: {
+      kind: {
+        label: "Kind",
+        plural: "Kinds",
+        titleField: "name",
+        fields: { name: { type: "text", label: "Name", required: true } },
+      },
+      ...setup.objects,
+      visit: adopt(part, own),
+    },
+    views: setup.views,
+    settings: setup.settings,
+  });
+  return { part, childName, calendarKey, manifest: toManifest(extension) as Obj };
+}
+
+describe("archetypes.scheduled on its own", () => {
+  it("makes a whole scheduled object: starts, ends, zone, title, a state with a cancelled reason, and its kind", () => {
+    const { manifest } = crewFixture("works");
+    expect(validateManifest(manifest).issues).toEqual([]);
+    const visit = manifest.objects.visit;
+    for (const f of ["starts", "ends", "zone", "title", "state", "cancelledReason", "type"]) {
+      expect(Object.keys(visit.fields)).toContain(f);
+    }
+    expect(visit.fields.starts.type).toBe("datetime");
+    expect(visit.fields.ends.type).toBe("datetime");
+    expect(visit.fields.zone.type).toBe("timezone");
+    expect(visit.fields.type).toMatchObject({ type: "relation", to: "works.kind" });
+    expect(visit.archetype).toEqual({ name: "scheduled" });
+  });
+
+  it("gives the states scheduled, done and cancelled, starting scheduled, with moves to done and to cancelled", () => {
+    const visit = crewFixture("works").manifest.objects.visit;
+    expect(visit.states.field).toBe("state");
+    expect(ownStates(visit).sort()).toEqual([...THREE].sort());
+    expect(visit.states.initial).toBe("scheduled");
+    const froms = (m: Obj) => (typeof m.from === "string" ? [m.from] : m.from);
+    for (const to of ["done", "cancelled"]) {
+      expect(
+        visit.states.moves.some((m: Obj) => m.to === to && froms(m).includes("scheduled")),
+      ).toBe(true);
+    }
+  });
+
+  it("offers the week calendar of the object, by its start", () => {
+    const { manifest, calendarKey } = crewFixture("works");
+    expect(calendarKey).toBeTruthy();
+    const view = manifest.views.calendar;
+    expect(view).toMatchObject({ type: "calendar", object: "works.visit", dateField: "starts" });
+    expect(view.mode).toBe("week");
+  });
+
+  it("with a crew, gives the child object whose places are shifts at the object's times, cancelled with it", () => {
+    const { manifest, childName } = crewFixture("works");
+    expect(childName).toBeTruthy();
+    const child = manifest.objects[childName as string];
+    const link = child.staffed.timesFrom as string;
+    expect(child.fields[link]).toMatchObject({
+      type: "relation",
+      to: "works.visit",
+      required: true,
+    });
+    expect(child.states.follows.relation).toBe(link);
+    expect(Object.values(child.states.follows.when)).toContain("cancelled");
+  });
+});
+
+describe("adopted by Bookings and Jobs", () => {
+  it("bookings.class is scheduled, with its own field names mapped and its states the archetype's", async () => {
+    const cls = await packObject("bookings.class");
+    expect(cls.archetype?.name).toBe("scheduled");
+    expect(cls.archetype.fields).toMatchObject({
+      starts: "startsAt",
+      ends: "endsAt",
+      zone: "timezone",
+      type: "classType",
+    });
+    for (const s of THREE) expect(plays(cls.archetype, s)).toBe(s);
+    for (const s of ownStates(cls)) expect(THREE).toContain(plays(cls.archetype, s));
+  });
+
+  it("bookings.appointment is scheduled with one coach, every one of its states mapped onto the three", async () => {
+    const appt = await packObject("bookings.appointment");
+    expect(appt.archetype?.name).toBe("scheduled");
+    expect(appt.archetype.fields).toMatchObject({
+      starts: "startsAt",
+      ends: "endsAt",
+      zone: "timezone",
+      type: "service",
+    });
+    for (const s of ownStates(appt)) expect(THREE).toContain(plays(appt.archetype, s));
+    expect(plays(appt.archetype, "booked")).toBe("scheduled");
+    expect(plays(appt.archetype, "attended")).toBe("done");
+    for (const s of ["cancelled", "late_cancelled", "cancelled_by_us"]) {
+      expect(plays(appt.archetype, s)).toBe("cancelled");
+    }
+    // One staff member: its shift is on the appointment itself, not on a crew child.
+    expect(appt.staffed.who.field).toBe("staffMember");
+    expect(appt.staffed.timesFrom).toBeUndefined();
+  });
+
+  it("jobs.visit is scheduled with its crew, every state mapped, and no cancelled reason", async () => {
+    const visit = await packObject("jobs.visit");
+    expect(visit.archetype?.name).toBe("scheduled");
+    expect(visit.archetype.fields ?? {}).toMatchObject({ type: "visitType" });
+    for (const s of ownStates(visit)) expect(THREE).toContain(plays(visit.archetype, s));
+    for (const s of ["booked", "on_the_way", "on_site"]) {
+      expect(plays(visit.archetype, s)).toBe("scheduled");
+    }
+    expect(plays(visit.archetype, "done")).toBe("done");
+    expect(plays(visit.archetype, "cancelled")).toBe("cancelled");
+    // The reason is absent: no field added, and the mark maps no part to a field it lacks.
+    expect(Object.keys(visit.fields)).not.toContain("cancelledReason");
+    for (const f of Object.values(visit.archetype.fields ?? {})) {
+      expect(Object.keys(visit.fields)).toContain(f);
+    }
+  });
+
+  it("each adopting object's expanded manifest is main's but for the mark: no field, state, move or tool changed", async () => {
+    for (const [name, before] of Object.entries(BEFORE)) {
+      const after = await packObject(name);
+      if (name !== "jobs.assignment") expect(after.archetype?.name, name).toBe("scheduled");
+      expect(Object.keys(after.fields), `${name}: fields and their order`).toEqual(
+        Object.keys(before.fields as Obj),
+      );
+      expect(behaviour(after), name).toEqual(behaviour(before));
+    }
+  });
+});
+
+describe("the states map in the mark is checked", () => {
+  const issuesAt = async (states: Record<string, string>) => {
+    await packObject("bookings.appointment");
+    const m = structuredClone(manifests.bookings) as Obj;
+    m.objects.appointment.archetype = { ...m.objects.appointment.archetype, states };
+    const path = "objects.appointment.archetype";
+    let issues: Obj[];
+    try {
+      issues = validateManifest(m).issues;
+    } catch (error) {
+      return [String(error)];
+    }
+    return issues.filter((i) => String(i.path).startsWith(path)).map((i) => i.message);
+  };
+
+  it("passes as shipped, the appointment's map naming its own states", async () => {
+    const appt = await packObject("bookings.appointment");
+    expect(appt.archetype?.states?.booked).toBe("scheduled");
+    const issues = validateManifest(manifests.bookings).issues as Obj[];
+    expect(issues.filter((i) => String(i.path).includes("archetype"))).toEqual([]);
+  });
+
+  it("refuses a state the object does not have, and takes the same map without it", async () => {
+    expect(await issuesAt({ booked: "scheduled", attended: "done" })).toEqual([]);
+    expect(await issuesAt({ booked: "scheduled", teleported: "done" })).not.toEqual([]);
+  });
+
+  it("refuses a state mapped onto anything but scheduled, done or cancelled", async () => {
+    expect(await issuesAt({ booked: "scheduled", attended: "done" })).toEqual([]);
+    expect(await issuesAt({ booked: "scheduled", attended: "finished" })).not.toEqual([]);
+  });
+});
+
+describe("the spec records the decision", () => {
+  const spec = readFileSync(join(root, "docs/stages/89-archetypes.md"), "utf8");
+  const scheduled = spec.slice(spec.indexOf("### Scheduled"), spec.indexOf("### Parties"));
+  it("says each adopting object maps its states with a states map, and an appointment has one staff member", () => {
+    expect(scheduled).toMatch(/states map/i);
+    expect(scheduled).not.toMatch(/`bookings\.appointment` and `jobs\.visit` \(crew\)/);
+  });
+});

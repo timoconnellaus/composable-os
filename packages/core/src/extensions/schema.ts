@@ -6,6 +6,7 @@ import {
   type AgreeManifest,
   type AgreementsManifest,
   type AllowanceManifest,
+  type BillableManifest,
   type CalendarEntryManifest,
   type CapacityManifest,
   type ChecklistsManifest,
@@ -124,6 +125,8 @@ export interface ObjectDefinitionJson {
   staffed?: StaffedManifest;
   /** A record time can be recorded against (stage 58, ADR 0850), as declared. */
   workedOn?: WorkedOnManifest;
+  /** Lines an invoice takes, once (stage 39, ADR 0757), as declared. */
+  billable?: BillableManifest;
   /** A claim on a thing (stage 49, ADR 0765), as declared. */
   occupies?: OccupiesManifest;
   /** Which location each record is at (stage 64, ADR 0911), as declared. */
@@ -184,7 +187,13 @@ export interface ObjectDefinitionJson {
   byHand?: ByHandDefinition;
   calendar?: { date: string; end?: string | undefined };
   /** The archetype it took (stage 89, ADR 1140), as declared. */
-  archetype?: { name: string; fields?: Record<string, string> | undefined };
+  archetype?:
+    | {
+        name: string;
+        fields?: Record<string, string> | undefined;
+        states?: Record<string, string> | undefined;
+      }
+    | undefined;
 }
 
 export type FieldDefinitionJson = FieldManifest & {
@@ -1074,6 +1083,34 @@ function workedOnDefinition(
   };
 }
 
+/** The billable declaration (ADR 0757), with the registry name of what its records belong to. */
+function billableDefinition(
+  object: ObjectState,
+  own: readonly FieldState[],
+): Pick<ObjectDefinition, "billable"> {
+  const declared = object.definition.billable;
+  if (!declared) return {};
+  const ofObject = own.find((f) => f.localName === declared.of)?.definition.to;
+  if (!ofObject) return {};
+  return {
+    billable: {
+      ...declared,
+      billTo: { ...declared.billTo },
+      ofObject,
+      ...(declared.takes
+        ? {
+            takes: {
+              ...declared.takes,
+              when: Object.fromEntries(
+                Object.entries(declared.takes.when).map(([k, v]) => [k, [...v]]),
+              ),
+            },
+          }
+        : {}),
+    },
+  };
+}
+
 /** `located` and `agree` (ADR 0911), each path with the object a relation names. */
 function locatedDefinition(
   object: ObjectState,
@@ -1544,6 +1581,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...recurringDefinition(object),
       ...staffedDefinition(object, own),
       ...workedOnDefinition(object, own),
+      ...billableDefinition(object, own),
       ...occupiesDefinition(object, own),
       ...locatedDefinition(object, own),
       ...(object.definition.calendarEntry

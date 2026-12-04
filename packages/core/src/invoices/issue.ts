@@ -42,6 +42,7 @@ import { holdsPermission } from "../principals.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { addLocalDays, localDateStart, localDay, parseLocalDate } from "../time/local.ts";
 import { SYSTEM_USER } from "../users.ts";
+import { billOnIssue } from "./billable.ts";
 import {
   auditSnapshot,
   checkBillTo,
@@ -295,7 +296,7 @@ export async function issueInvoice(
     });
   }
   // The bill-to as it is now: a Person out of the Trash, an organisation's contact still at it.
-  await checkBillTo(ctx, { personId: doc.person_id, organisationId: doc.organisation_id });
+  await checkBillTo(ctx, { personId: doc.person_id, organisationId: doc.organisation_id }, doc);
   const currency = await loadOrderCurrency(ctx.db);
   if (currency !== doc.currency) {
     throw new ConflictError(
@@ -455,6 +456,8 @@ export async function issueInvoice(
       byUser: options.host ? null : ctx.user.id,
     }),
   );
+  // The billable records it holds are billed, and what they belong to invoiced (ADR 0757).
+  await billOnIssue(ctx, doc);
   const next = { ...doc, ...set, version: doc.version + 1 } as InvoiceRow;
   ctx.recordChange({
     object: "invoice",

@@ -7,11 +7,17 @@ import { checkScene, checksOn, watchConsole } from "./factory-checks.ts";
 // (factory-checks.ts). Outside a walkthrough it is a plain `test.step`.
 const scenes = new WeakMap<Page, number>();
 
+// In a walkthrough the owner reads each caption, then sees the screen that proves the example
+// (issue #731). Ordinary e2e runs don't wait.
+const CAPTION_MS = 2000;
+const RESULT_MS = 2500;
+
 export async function scene(page: Page, example: string, act: () => Promise<void>) {
   await test.step(example, async () => {
     const checking = checksOn();
     if (checking) watchConsole(page);
-    if (process.env.FACTORY_VIDEO === "1") {
+    const recording = process.env.FACTORY_VIDEO === "1";
+    if (recording) {
       // The caption sits in a closed shadow root, marked aria-hidden: Playwright's locators and
       // `body.innerText` don't see it, so a scene that says some text is nowhere on the screen
       // isn't failed by its own caption (issue #714). Only the video shows it.
@@ -39,9 +45,12 @@ export async function scene(page: Page, example: string, act: () => Promise<void
         }
         if (host.label) host.label.textContent = text;
       }, example);
-      await page.waitForTimeout(1200);
+      await page.waitForTimeout(CAPTION_MS);
     }
     await act();
+    // Hold on the result before the checks (which hide the caption for a moment) and before the
+    // next scene's caption.
+    if (recording) await page.waitForTimeout(RESULT_MS);
     if (checking) {
       const n = (scenes.get(page) ?? 0) + 1;
       scenes.set(page, n);

@@ -41,6 +41,9 @@ business to confirm with its accountant.
   amount at one of its rates. It takes off what is still owed first, then gives back what was paid,
   the way it came.
 - **Void**: a full credit note on an invoice nothing was paid on.
+- **Billable record**: a record a pack declares an invoice may take as a line, once (a job's line,
+  ADR 0757). The invoice line is written from it and the record is claimed with it; issuing bills
+  it, and a void or a credit note for the whole line gives it back.
 - **Event log**: every issue, send, payment applied or reversed, credit, refund confirmed, paid
   back and void, in order, written in the same write as the event, never changed.
 - **Sent quote**: a quote with its number (`Q-0041`) and a link only its customer is given: a token
@@ -55,14 +58,16 @@ business to confirm with its accountant.
 ## How the pieces fit
 
 - **Platform code** in `packages/core/src/invoices/`: `drafts.ts` (drafts and their lines),
-  `issue.ts` (an invoice issued as an order), `credit.ts` (credit notes and void), `quotes.ts`
+  `issue.ts` (an invoice issued as an order), `credit.ts` (credit notes and void), `billable.ts`
+  (lines taken from billable records), `quotes.ts`
   (sending, the link, acceptance, the deposit invoice), `schedule.ts` (expiry, each minute), `tax.ts`, `numbering.ts`, `events.ts`, `settings.ts`.
   Accepting a quote goes through the agreements code (`packages/core/src/agreements/accept.ts`).
   Money moves only through the order code in `packages/core/src/orders/`: `createOrder` starts the
   order, stage 34's `applyOtherPayment` records a payment, and the existing refund approval gives
   money back.
 - **Tables**: `core_quote` (with its link's `token_hash`), `core_invoice`, `core_credit_note` and their lines,
-  `core_document_counter`, `core_invoice_event`, `core_credit_note_refund`, and `invoice_id` and
+  `core_document_counter`, `core_invoice_event`, `core_credit_note_refund`, `core_billable_claim`
+  (one row per billable record an invoice holds, so a second is refused), and `invoice_id` and
   `credited` on `core_order`. Triggers refuse any change to an issued document, any number out of
   turn, any change to an invoice's order's price, and anything that would credit more than is owed.
 - **Reads for reports**: `rec_quote`, `rec_invoice` and `rec_credit_note` carry numbers, states,
@@ -79,6 +84,9 @@ business to confirm with its accountant.
 
 1. **Draft.** Staff write a draft invoice (`invoice.create`, `invoice.addLine`, …) with lines from
    records for sale or typed. Goods are refused: they are sold on an order with a delivery.
+   An invoice can also be made from a record's billable lines (`invoice.fromRecord`, "Invoice this
+   job"), or take one such line (`invoice.addLine` with `billable`); its words and numbers are the
+   record's, a discount aside. This needs the pack's price permission too.
 2. **Issue.** A person issues it (`invoice.issue`): the number, the bill-to as printed, the
    business's details and bank details as they are, the due date, and its order, in one write. A
    price changed since a line was added, an agreement the bill-to still needs, or a discount over
@@ -111,7 +119,8 @@ business to confirm with its accountant.
 
 Stage 35's steps 1 to 6: the PDF writer, the records, numbering, settings and drafts, issuing as an
 order, recorded payments and their reversal, credit notes and void, and quotes: sending, accepting
-and declining by the link, withdrawing, revising, expiry and the deposit invoice.
+and declining by the link, withdrawing, revising, expiry and the deposit invoice. Stage 39 step 8: invoices made
+from billable records (a job's lines), each held once and given back on a void.
 
 Not in the code yet: the quote's and invoice's email and PDF attachment, reminders, the final
 invoice made from a quote, the customer's pages and My account, the Invoicing pack's price list and

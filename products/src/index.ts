@@ -16,6 +16,7 @@ export {
   type SettingFacts,
 } from "./catalog.ts";
 export {
+  checkBespokeProduct,
   checkHistory,
   checkProduct,
   DEMO_PENDING,

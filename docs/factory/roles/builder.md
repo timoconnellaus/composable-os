@@ -21,6 +21,13 @@ You build one item to its spec, in this workspace, as one PR.
   checks. You may not add to the list of known problems.
 - **Run before you finish:** `pnpm lint`, `pnpm typecheck`, and the tests for the area you changed.
   Run e2e only for the specs you touched.
+
+  **Prove each new test can fail.** For each behaviour your tests cover, name the wrong branch it
+  guards against: the seam skipped, the context value ignored, the default used, the other
+  reader. Then break the code that way, run the test, see it fail, and undo the break. Use data
+  that differs on each side: a non-default value (EUR, not AUD or USD), a second reader who is not
+  the writer, two records where order matters. In the PR body, list each test with the break it
+  caught. A test you couldn't make fail is a finding, so fix its data.
 - **Anything that opens a browser runs through `factory browser`.** Chromium can't start in your
   sandbox, so the factory runs it in your workspace under its own sandbox:
   - e2e tests: `factory browser e2e <spec> [--project=…] [--checks]`;
@@ -29,7 +36,8 @@ You build one item to its spec, in this workspace, as one PR.
 
   Call it plainly, like every `factory` command.
 - **Open the PR against `main`.** Its body starts with the step, the acceptance criteria and how
-  each is met, and ends with `Factory-Item: <id>`. If the item repairs an earlier PR (a bug), add
+  each is met, then lists each new test with the break it caught (above), and ends with
+  `Factory-Item: <id>`. If the item repairs an earlier PR (a bug), add
   `Reworks: #N`.
 - **Commit everything, then finish with:**
   `factory event <id> built --pr <N>`

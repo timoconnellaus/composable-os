@@ -377,6 +377,14 @@ async function prepareValues(
         { field: name, rule: "times_follow" },
       );
     }
+    // The invoice holding a billable record (ADR 0757) is the host's alone: set and cleared by the
+    // invoice operations, never by a write, the declaring extension's own tools included.
+    if (!hostCode && object.billable?.invoice === name) {
+      throw new ValidationError(
+        `${object.name}.${name} is set by the host and cannot be written: it names the invoice holding the line`,
+        { field: name, rule: "billable_invoice" },
+      );
+    }
     if (!hostCode && hostFilled(object).has(name)) {
       throw new ValidationError(`${object.name}.${name} is set by the host and cannot be written`, {
         field: name,
@@ -1343,6 +1351,8 @@ export async function updateRecord(
     copied?: Record<string, MarkSource[]>;
     /** The record import writes it (`record.import`): someone moving over (issue #281). */
     imported?: boolean;
+    /** Host facts platform code withdraws without moving the record (ADR 0757). */
+    withdraws?: readonly string[];
   } = {},
 ): Promise<boolean> {
   const before = await loadRecord(ctx, object, id);
@@ -1412,6 +1422,7 @@ export async function updateRecord(
   const outcome = await applyTransition(ctx, object, id, before.values, valuesOf(prepared), {
     by,
     imported: options.imported,
+    withdraws: by === "host" ? options.withdraws : undefined,
   });
   const spent = await spenderWrite(
     ctx,
@@ -2390,10 +2401,18 @@ export const objectInfoSchema = z.object({
     .nullable(),
   /**
    * The archetype it took (stage 89, ADR 1140): its name, and which of its fields plays each of
-   * the archetype's parts where the names differ (a part not listed is the field of its name).
-   * Null: written by hand.
+   * the archetype's parts where the names differ (a part not listed is the field of its name),
+   * and, with a states map, which of the archetype's states each of its own states plays where
+   * they differ (an appointment's `booked`, `pending` and `unpaid` each play `scheduled`; a state
+   * not listed plays the one of its name). Null: written by hand.
    */
-  archetype: z.object({ name: z.string(), fields: z.record(z.string(), z.string()) }).nullable(),
+  archetype: z
+    .object({
+      name: z.string(),
+      fields: z.record(z.string(), z.string()),
+      states: z.record(z.string(), z.string()).optional(),
+    })
+    .nullable(),
 });
 export type ObjectInfo = z.infer<typeof objectInfoSchema>;
 
@@ -2436,7 +2455,11 @@ export function objectInfo(object: ObjectDefinition): ObjectInfo {
     titleDefaultFrom: [...(object.titleDefault?.from ?? [])],
     layouts: objectLayouts(object),
     archetype: object.archetype
-      ? { name: object.archetype.name, fields: { ...(object.archetype.fields ?? {}) } }
+      ? {
+          name: object.archetype.name,
+          fields: { ...(object.archetype.fields ?? {}) },
+          ...(object.archetype.states ? { states: { ...object.archetype.states } } : {}),
+        }
       : null,
     byHand: object.byHand
       ? {
@@ -2485,8 +2508,10 @@ export const schemaObjects = defineOperation({
     "List every object in the field registry (core objects and extension objects) with their " +
     "fields: name, label, type, filterability, sortability, whether computed, and type options " +
     "(select choices, relation target, formula expression), and the archetype an object took " +
-    "(staged, held, scheduled) with which of its fields plays each of the archetype's parts. Use " +
-    "it before record.* and list filters. Read-only.",
+    "(staged, held, scheduled) with which of its fields plays each of the archetype's parts and " +
+    "which of the archetype's states each of its own states plays (a scheduled object's " +
+    "scheduled, done or cancelled; several of its states may play one). Use it before record.* " +
+    "and list filters. Read-only.",
   input: z.object({ object: objectName.optional() }),
   output: z.object({ objects: z.array(objectInfoSchema) }),
   permission: "records:read",

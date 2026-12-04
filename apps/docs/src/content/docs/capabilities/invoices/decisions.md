@@ -17,5 +17,6 @@ The decisions this capability rests on, as recorded in the repository's ADRs.
 | [ADR 0735](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0735-credit-notes-and-void.md) | Credit notes and void: what is owed reduced, refunds by method, never more than was paid |
 | [ADR 0736](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0736-accepting-a-quote-is-an-agreement-acceptance.md) | Accepting a quote is an agreement acceptance: the `quote` platform point, the quote as context |
 | [ADR 0737](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0737-the-shared-pdf-writer-the-invoice-attachment-and-host-mail-purpose-invoices.md) | The shared PDF writer, the `invoice` attachment, host mail purpose `invoices` |
+| [ADR 0757](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0757-billable-lines-taken-once-released-on-void.md) | `billable`: lines an invoice takes once, released on void |
 
 The specification is stage 35's, [35-invoices-quotes.md](https://github.com/timoconnellaus/composable-os/blob/main/docs/stages/35-invoices-quotes.md).

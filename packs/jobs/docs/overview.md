@@ -3,7 +3,7 @@ title: Jobs
 summary: Jobs and projects moving through pipelines of stages, with sites, visits booked with a crew who are never in two places at once, lines of what is quoted, added and used, variations, charge-out rates and a download of what is unbilled.
 stage: 39
 spec: docs/stages/39-jobs.md
-adrs: [0100, 0507, 0513, 0621, 0626, 0650, 0750, 0751, 0755, 0756, 0863]
+adrs: [0100, 0507, 0513, 0621, 0626, 0650, 0750, 0751, 0755, 0756, 0757, 0863]
 ---
 
 ## What it is for
@@ -36,12 +36,14 @@ roster as everyone's shifts.
 - **Visit type** (`jobs.visittype`): a kind of visit (Site visit, Electrical, Plumbing, Clean): its
   usual length, the checklist each person on it ticks, and what someone must be qualified for.
 - **Visit** (`jobs.visit`): one booked time at a job's site, with an arrival window for the customer
-  and notes for the crew. Booked, on the way, on site, then done, missed or cancelled.
+  and notes for the crew. Booked, on the way, on site, then done, missed or cancelled. Its times,
+  zone, visit type and crew are the scheduled archetype's, the shape a class and an appointment
+  take too: booked, on the way and on site are its scheduled, done and missed its done.
 - **Crew place** (`jobs.assignment`): one person's place on a visit, a shift at the visit's time,
-  booked or cancelled.
+  booked or cancelled, as the scheduled archetype gives a crew.
 - **Line** (`jobs.line`): something quoted, added, used or owed: an **estimate**, **variation**,
   **material** or **labour** line, with a quantity, unit, unit price, cost and tax code. Draft,
-  approved, billed or void.
+  approved, billed or void. A line on an invoice names it (**invoice**, set by the host).
 - **Variation** (`jobs.variation`): a change to agreed work (why, who asked, its lines), proposed,
   then approved, declined or withdrawn.
 - **Rate** (`jobs.rate`): a charge-out rate per hour (seeded Standard, After hours, Apprentice,
@@ -87,6 +89,18 @@ roster as everyone's shifts.
 - **What is owed.** A fixed-price job owes its approved estimate and variation lines; a time and
   materials job its approved labour and material lines. Each line's amount is its quantity times its
   unit price in cents, rounded once, and every total is a whole number of cents.
+- **Invoiced once.** Lines are billable: "Invoice this job"
+  (`invoice.fromRecord`) makes a draft invoice of what the job owes and is on no other invoice (a
+  fixed-price job's approved estimate and variation lines, a time and materials job's approved
+  labour and material lines), each at its price before tax with its tax code's rate, billing the
+  job's organisation with its customer as contact (whether or not the customer is linked to it),
+  or the customer. A line is held by one invoice
+  at a time, refused to a second even at the same moment; while a draft holds it, it cannot be
+  voided. Taking it off the draft, or deleting the draft, gives it back. Issuing the invoice bills
+  the lines and records the job as invoiced, so the Invoiced stage takes it. Voiding the invoice,
+  or a credit note for a whole line, makes the lines unbilled again; once no invoice holds any of
+  the job's lines, the job is no longer invoiced (its stage stays, and the office is told). A line
+  with no price is refused, and only someone with `jobs:prices` puts a job's lines on an invoice.
 - **Prices are the office's.** Pricing, approving and voiding lines and reading what is owed need
   `jobs:prices`, held by admins and whoever an admin grants it to. The download is a person's own
   and is in the audit log every time. `jobs:manage`, `jobs:schedule` and `jobs:crew` are every
@@ -110,7 +124,11 @@ roster as everyone's shifts.
    `approveVariation` or `declineVariation` with how the customer said so, or `withdrawVariation`.
 6. **Approve what was used.** `approveLine` approves a material line; `voidLine` voids a line.
 7. **What is owed.** `unbilled` lists it by job with totals; `exportUnbilled` downloads it as a CSV.
-   `jobSummary` shows a job, its visits and crew, variations and lines without prices.
+   A billed line is left out, and one on a draft invoice says "on a draft invoice". `jobSummary`
+   shows a job, its visits and crew, variations and lines without prices.
+8. **Invoice the job.** `invoice.fromRecord` with the job (or some of its lines) makes the draft;
+   `invoice.addLine` with a line adds one more; `invoice.issue` bills them; `invoice.void` gives
+   them back.
 
 ## What is built
 
@@ -124,8 +142,9 @@ tools `enquire`, `jobSummary`, `recordAcceptance`, `bookVisit`, `moveVisit`,
 `cancelVisit`, `assignCrew`, `removeCrew`, `myVisits`, `myJob`, `markOnTheWay`, `markOnSite`,
 `markDone`, `markMissed`, `addMaterial`, `addLine`, `editLine`, `approveLine`, `voidLine`,
 `proposeVariation`, `approveVariation`, `declineVariation`, `withdrawVariation`, `unbilled` and
-`exportUnbilled`.
+`exportUnbilled`; and its lines billable by stage 35's invoices.
 
 Not in the code yet: clocking in and out, time on a job and labour lines from it; the customer's
 acceptance, approval and sign-off and their private link; access notes; notices to the customer
-and staff; photos and files; the office, crew and My account screens; and invoicing.
+and staff; photos and files; the office, crew and My account screens; quotes made from a job; and
+labour lines covering time.

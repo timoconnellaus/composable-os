@@ -96,6 +96,12 @@ Time can be recorded against the record (see WorkedOnSpec, ADR 0850): a job. Its
 
 Declared as `workedOn: WorkedOnSpec` on an object. Declared by: no shipped pack.
 
+## billable
+
+Its records are lines an invoice can take, once (see BillableSpec, ADR 0757): a job's lines. The host claims a record when it is put on a draft invoice, bills it when the invoice is issued and gives it back when the invoice is voided.
+
+Declared as `billable: BillableSpec` on an object. Declared by: [`jobs.line`](/packs/jobs/data-model/).
+
 ## team
 
 Who on the staff looks after the Person a record is about (see TeamSpec, ADR 0831): the accounts in its user fields while it is live. A pack role's `looksAfter` reaches records only for those People (ADR 0889). Only shipped extensions and an org's own may declare it.

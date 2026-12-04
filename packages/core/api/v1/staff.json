@@ -48403,6 +48403,27 @@
                   "id"
                 ]
               },
+              "billable": {
+                "description": "Invoices only (invoice.addLine): a billable record, such as a job's line. The host writes the line from it (its description, quantity, unit, price before tax and tax code) and holds it on this invoice; give nothing else but a discount",
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "An object whose records are billable lines: jobs.line"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ]
+              },
               "description": {
                 "description": "What it is, as printed. A record's line defaults to its title",
                 "type": "string",
@@ -49630,6 +49651,27 @@
                     "id"
                   ]
                 },
+                "billable": {
+                  "description": "Invoices only (invoice.addLine): a billable record, such as a job's line. The host writes the line from it (its description, quantity, unit, price before tax and tax code) and holds it on this invoice; give nothing else but a discount",
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "description": "An object whose records are billable lines: jobs.line"
+                    },
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "id"
+                  ]
+                },
                 "description": {
                   "description": "What it is, as printed. A record's line defaults to its title",
                   "type": "string",
@@ -50368,6 +50410,523 @@
         "additionalProperties": false
       },
       "invalidates": []
+    },
+    {
+      "name": "invoice.fromRecord",
+      "description": "Invoice a record's billable lines (\"Invoice this job\"): a draft invoice about the record holding every one of its lines ready to bill and on no other invoice (or only the lineIds named), in the order they were made. On a fixed-price job those are its approved estimate and variation lines; on a time and materials job its approved labour and material lines. Each line takes the record line's description, quantity, unit and price before tax, and its tax code's rate (else the default rate); its words and numbers are not changed on the draft (a discount may be added). It bills the job's organisation with its customer as contact, else the customer; staff may change whom it bills on the draft. A line with no price is refused, naming it. Lines on the draft are held there: no other invoice takes them until they are removed or the draft deleted. Issuing it bills them. Needs the permission to write invoices and the one that reads the record's prices. Amounts are integers in the currency's minor unit.",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "about": {
+            "type": "object",
+            "properties": {
+              "object": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64
+              }
+            },
+            "required": [
+              "object",
+              "id"
+            ],
+            "description": "The record whose lines are invoiced: a job"
+          },
+          "lineIds": {
+            "description": "Only these of its lines; left out, every one ready to bill",
+            "minItems": 1,
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        },
+        "required": [
+          "about"
+        ]
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "issued",
+              "sent",
+              "part_paid",
+              "paid",
+              "credited",
+              "void"
+            ]
+          },
+          "number": {
+            "description": "Given when sent or issued; null on a draft",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "type": "string"
+          },
+          "taxMode": {
+            "type": "string",
+            "enum": [
+              "exclusive",
+              "inclusive"
+            ]
+          },
+          "billTo": {
+            "type": "object",
+            "properties": {
+              "personId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "organisationId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "printed": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "address": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "taxNumber": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "email": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "address",
+                      "taxNumber",
+                      "email"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "As printed, fixed when sent or issued"
+              }
+            },
+            "required": [
+              "personId",
+              "organisationId",
+              "printed"
+            ],
+            "additionalProperties": false
+          },
+          "siteAddress": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "about": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "position": {
+                  "type": "number"
+                },
+                "description": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "number"
+                },
+                "unit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "unitPrice": {
+                  "type": "number",
+                  "description": "For one, in minor units, as the document's amounts are typed"
+                },
+                "taxRate": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "key": {
+                          "type": "string"
+                        },
+                        "label": {
+                          "type": "string"
+                        },
+                        "rate": {
+                          "type": "number"
+                        }
+                      },
+                      "required": [
+                        "key",
+                        "label",
+                        "rate"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "discount": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "kind": {
+                          "type": "string",
+                          "enum": [
+                            "amount",
+                            "percent"
+                          ]
+                        },
+                        "value": {
+                          "type": "number"
+                        },
+                        "reason": {
+                          "type": "string"
+                        },
+                        "amount": {
+                          "type": "number",
+                          "description": "What it took off, in minor units"
+                        }
+                      },
+                      "required": [
+                        "kind",
+                        "value",
+                        "reason",
+                        "amount"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "net": {
+                  "type": "number"
+                },
+                "tax": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                },
+                "source": {
+                  "type": "string",
+                  "enum": [
+                    "record",
+                    "custom",
+                    "deduction"
+                  ]
+                },
+                "item": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string"
+                        },
+                        "id": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "position",
+                "description",
+                "quantity",
+                "unit",
+                "unitPrice",
+                "taxRate",
+                "discount",
+                "net",
+                "tax",
+                "total",
+                "source",
+                "item"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "netTotal": {
+            "type": "number"
+          },
+          "taxTotal": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          },
+          "taxByRate": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "key": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                },
+                "rate": {
+                  "type": "number"
+                },
+                "net": {
+                  "type": "number"
+                },
+                "tax": {
+                  "type": "number"
+                },
+                "total": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "key",
+                "label",
+                "rate",
+                "net",
+                "tax",
+                "total"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "version": {
+            "type": "number",
+            "description": "Moves with every write"
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "standard",
+              "deposit",
+              "final"
+            ]
+          },
+          "quoteId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "orderId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paymentTermsDays": {
+            "type": "number"
+          },
+          "issuedOn": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "dueOn": {
+            "description": "Set on a draft, or worked out at issue from the terms",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "allowPartPayments": {
+            "type": "boolean"
+          },
+          "remindersPaused": {
+            "type": "boolean"
+          },
+          "money": {
+            "description": "Once issued (invoice.get): its order's money",
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "paid": {
+                    "type": "number"
+                  },
+                  "credited": {
+                    "type": "number",
+                    "description": "What credit notes took off what was owed"
+                  },
+                  "refunded": {
+                    "type": "number",
+                    "description": "What has gone back, confirmed or recorded"
+                  },
+                  "balance": {
+                    "type": "number",
+                    "description": "What is still owed: total less paid less credited"
+                  },
+                  "owedBack": {
+                    "type": "number",
+                    "description": "What credit notes give back that has not gone back yet, nor waits for approval"
+                  },
+                  "orderState": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "paid",
+                  "credited",
+                  "refunded",
+                  "balance",
+                  "owedBack",
+                  "orderState"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "number",
+          "currency",
+          "taxMode",
+          "billTo",
+          "siteAddress",
+          "about",
+          "title",
+          "notes",
+          "lines",
+          "netTotal",
+          "taxTotal",
+          "total",
+          "taxByRate",
+          "version",
+          "createdAt",
+          "updatedAt",
+          "kind",
+          "quoteId",
+          "orderId",
+          "paymentTermsDays",
+          "issuedOn",
+          "dueOn",
+          "allowPartPayments",
+          "remindersPaused"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "invoice.events",
+        "invoice.get",
+        "invoice.list",
+        "invoice.settings.get"
+      ]
     },
     {
       "name": "invoice.get",
@@ -82791,6 +83350,27 @@
                   "id"
                 ]
               },
+              "billable": {
+                "description": "Invoices only (invoice.addLine): a billable record, such as a job's line. The host writes the line from it (its description, quantity, unit, price before tax and tax code) and holds it on this invoice; give nothing else but a discount",
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80,
+                    "description": "An object whose records are billable lines: jobs.line"
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ]
+              },
               "description": {
                 "description": "What it is, as printed. A record's line defaults to its title",
                 "type": "string",
@@ -83516,6 +84096,27 @@
                       "minLength": 1,
                       "maxLength": 80,
                       "description": "A sellable object: a pass type, a ticket type"
+                    },
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    }
+                  },
+                  "required": [
+                    "object",
+                    "id"
+                  ]
+                },
+                "billable": {
+                  "description": "Invoices only (invoice.addLine): a billable record, such as a job's line. The host writes the line from it (its description, quantity, unit, price before tax and tax code) and holds it on this invoice; give nothing else but a discount",
+                  "type": "object",
+                  "properties": {
+                    "object": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 80,
+                      "description": "An object whose records are billable lines: jobs.line"
                     },
                     "id": {
                       "type": "string",
@@ -96232,7 +96833,7 @@
     },
     {
       "name": "schema.objects",
-      "description": "List every object in the field registry (core objects and extension objects) with their fields: name, label, type, filterability, sortability, whether computed, and type options (select choices, relation target, formula expression), and the archetype an object took (staged, held, scheduled) with which of its fields plays each of the archetype's parts. Use it before record.* and list filters. Read-only.",
+      "description": "List every object in the field registry (core objects and extension objects) with their fields: name, label, type, filterability, sortability, whether computed, and type options (select choices, relation target, formula expression), and the archetype an object took (staged, held, scheduled) with which of its fields plays each of the archetype's parts and which of the archetype's states each of its own states plays (a scheduled object's scheduled, done or cancelled; several of its states may play one). Use it before record.* and list filters. Read-only.",
       "risk": "read",
       "audiences": [
         "staff"
@@ -96756,6 +97357,15 @@
                           "type": "string"
                         },
                         "fields": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {
+                            "type": "string"
+                          }
+                        },
+                        "states": {
                           "type": "object",
                           "propertyNames": {
                             "type": "string"
@@ -123975,7 +124585,7 @@
     },
     {
       "name": "x.jobs.exportUnbilled",
-      "description": "What is owed and not yet billed, as a CSV file for the accounting system: one row per approved line that is owed (unbilled's), amounts in minor units of the base currency before tax. At most 500 lines; truncated says when there were more. A person only, and every download is in the audit log. (Extension tool from Jobs 0.1.0.)",
+      "description": "What is owed and not yet billed, as a CSV file for the accounting system: one row per approved line that is owed (unbilled's), amounts in minor units of the base currency before tax, a line on a draft invoice saying so in its status. At most 500 lines; truncated says when there were more. A person only, and every download is in the audit log. (Extension tool from Jobs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -125402,7 +126012,7 @@
     },
     {
       "name": "x.jobs.unbilled",
-      "description": "What is owed and not yet billed, by job: on a fixed-price job its approved estimate and variation lines, on a time and materials job its approved labour and material lines. Each line's amount and each job's total are integers in minor units of the base currency (cents), before tax. One job with jobId, else every job, at most 500 lines (truncated says when there were more). Read-only. (Extension tool from Jobs 0.1.0.)",
+      "description": "What is owed and not yet billed, by job: on a fixed-price job its approved estimate and variation lines, on a time and materials job its approved labour and material lines. A billed line is not listed; one on a draft invoice says so. Each line's amount and each job's total are integers in minor units of the base currency (cents), before tax. One job with jobId, else every job, at most 500 lines (truncated says when there were more). Read-only. (Extension tool from Jobs 0.1.0.)",
       "risk": "read",
       "audiences": [
         "staff"
@@ -125495,6 +126105,20 @@
                           "string",
                           "null"
                         ]
+                      },
+                      "onInvoice": {
+                        "description": "The draft invoice holding it, or null: not on one yet",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "status": {
+                        "description": "\"on a draft invoice\" while a draft invoice holds it; null otherwise",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
                       }
                     },
                     "required": [
@@ -125505,7 +126129,9 @@
                       "unit",
                       "unitPrice",
                       "amount",
-                      "taxCode"
+                      "taxCode",
+                      "onInvoice",
+                      "status"
                     ],
                     "additionalProperties": false
                   }
@@ -125542,7 +126168,7 @@
     },
     {
       "name": "x.jobs.voidLine",
-      "description": "Voids a draft or approved line: it no longer counts. A billed line is given back only when its invoice is voided. An assistant's call waits for a person. (Extension tool from Jobs 0.1.0.)",
+      "description": "Voids a draft or approved line: it no longer counts. A line on an invoice is refused (on_invoice, naming it) until it is taken off the draft; a billed line is given back only when its invoice is voided. An assistant's call waits for a person. (Extension tool from Jobs 0.1.0.)",
       "risk": "write",
       "audiences": [
         "staff"

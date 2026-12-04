@@ -100,15 +100,20 @@ provideRunnerClientScope(workerEnv);
 // A client product's label (issue #155), for the notifications and pages the runner sends.
 setProductLabel(clientNameOf(workerEnv));
 
-// The deployment's preset (stage 79 step 4): a single client's menu; a many-client host reads each
-// client's from its scope instead.
-setDeployedProduct(workerEnv);
+// The deployment's product (stage 79 step 4, stage 81): a single client's packs ("*") and parts; a
+// many-client host reads each client's from its scope instead. A bespoke product's menu
+// (COS_PRODUCT_DEFINITION) is set on cos-app alone, which builds menus: this one never reads it.
+void setDeployedProduct({
+  COS_PRODUCT: (workerEnv as unknown as Record<string, unknown>).COS_PRODUCT,
+  COS_PRESET: (workerEnv as unknown as Record<string, unknown>).COS_PRESET,
+});
 setDeployedTestEnvironment(workerEnv);
 
 // A pack the deploy named and this release does not carry is said at boot, in the logs, and by
 // ping (so /api/health is degraded), never dropped in silence (shipped-list.ts).
 const bootPacksProblem = packsProblem(
   (workerEnv as unknown as Record<string, string | undefined>).COS_PACKS,
+  workerEnv,
 );
 if (bootPacksProblem) console.error(`cos-runner: ${bootPacksProblem}`);
 
@@ -193,7 +198,7 @@ export class ClientRunner implements RunnerRpc {
   }
 
   async ping(): Promise<PingResult> {
-    const problem = packsProblem(this.#env.COS_PACKS);
+    const problem = packsProblem(this.#env.COS_PACKS, this.#env);
     if (problem) {
       console.error(`cos-runner: ${problem}`);
       throw new Error(problem);

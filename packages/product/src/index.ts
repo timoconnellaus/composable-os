@@ -43,11 +43,15 @@ export interface HostDefinition {
     name: string;
   };
   /**
-   * The preset a single-client deployment of this product takes when its `COS_PRESET` var is
-   * unset (stage 79 step 4, ADR 1000): the id of one of the release's presets (`gym`, `crm`;
-   * `@composable-os/products`, checked by core's tests). Left out, no preset: the menu is built from the
-   * packs' suggestions. A host of many clients never reads it: each client has its own setting.
+   * The product a single-client deployment of this host runs when its `COS_PRODUCT` var is unset
+   * (stage 81 step 6, ADR 1002): the id of one of the release's products (`gym`, `crm`;
+   * `@composable-os/products`, checked by core's tests). Its packs are what the deployment's
+   * `COS_PACKS="*"` installs, and its menu is the deployment's. Left out, no product: the menu is
+   * built from the packs' suggestions and `*` is the host's `packs`. A host of many clients never
+   * reads it: each client names its own (`COS_PRODUCT`).
    */
+  defaultProduct?: string;
+  /** What `defaultProduct` was called before stage 81 step 6 (a preset): read for one release. */
   preset?: string;
 }
 
@@ -100,10 +104,21 @@ export function defineHost(definition: HostDefinition): HostDefinition {
   if (monthly !== undefined && !(Number.isFinite(monthly) && monthly >= 0 && monthly <= 10_000)) {
     fail("buildMonthlyUsd must be a number of US dollars from 0 to 10000");
   }
-  if (definition.preset !== undefined && !/^[a-z][a-z0-9]*$/.test(definition.preset)) {
-    fail("preset must be a preset's id (lowercase letters and digits)");
+  if (
+    definition.defaultProduct !== undefined &&
+    definition.preset !== undefined &&
+    definition.defaultProduct !== definition.preset
+  ) {
+    fail("defaultProduct and preset (its old name) differ");
   }
-  return definition;
+  const defaultProduct = definition.defaultProduct ?? definition.preset;
+  if (defaultProduct !== undefined && !/^[a-z][a-z0-9]*$/.test(defaultProduct)) {
+    fail("defaultProduct must be a product's id (lowercase letters and digits)");
+  }
+  // Both names carry it for one release: code written before the rename reads `preset`.
+  return defaultProduct === undefined
+    ? definition
+    : { ...definition, defaultProduct, preset: defaultProduct };
 }
 
 /**
@@ -134,6 +149,31 @@ export function mobileRole(entry: string | MobileRole): { role: string; grants: 
     : { role: entry.role, grants: [...(entry.grants ?? [])] };
 }
 
+/** One thing a tab of a bespoke menu shows (a product's `PlaceItem`, `@composable-os/products`). */
+export type ClientMenuItem =
+  | { screen: string }
+  | { list: string; view?: string }
+  | { core: string };
+
+/** One tab of a bespoke menu's place: one item, or several parts under one label. */
+export type ClientMenuTab =
+  | (ClientMenuItem & { label?: string })
+  | { label: string; parts: ClientMenuItem[] };
+
+/**
+ * A bespoke product's menu (stage 81 step 6): the shape of a product's `Menu`
+ * (`@composable-os/products`, which this package cannot import: client repositories import this
+ * one alone). The products package's check holds it to the packs.
+ */
+export interface ClientMenu {
+  places: { key: string; label: string; icon: string; group?: string; holds: ClientMenuTab[] }[];
+  menus: Record<string, string[]>;
+  absorbs?: Record<string, string>;
+  settings?: Record<string, { packs?: string[]; lists?: string[] }>;
+  leaves?: string[];
+  recordTabs?: Record<string, { key: string; label: string }[]>;
+}
+
 export interface ClientProductDefinition {
   /** The company's product, lowercase: names its Workers (`<id>-web`) and the repo. */
   id: string;
@@ -149,6 +189,15 @@ export interface ClientProductDefinition {
   };
   /** The release's packs that are on (`deals`, `leads`, …). Empty: base records only. */
   packs: string[];
+  /**
+   * A bespoke product's menu (stage 81 step 6, ADR 1002): the places, their tabs, each role's
+   * menu, Settings by place and record tabs, in the shape a product's menu has
+   * (`@composable-os/products`). Started with `cos product copy gym`, which writes the gym's here,
+   * and changed freely. `cos deploy` checks it against the release's packs and the repository's
+   * own extensions, pins it by hash beside them (COS_PRODUCT_DEFINITION) and the host builds
+   * menus from it. Left out: the menu is built from the packs' suggestions.
+   */
+  menu?: ClientMenu;
   /**
    * The web app, if the repo has one: its folder, its Worker's name, its hostname (else
    * workers.dev) and where its generated client is (default `src/client`).
@@ -683,6 +732,14 @@ export function defineClientProduct(definition: ClientProductDefinition): Client
   for (const pack of definition.packs) if (!NAME.test(pack)) fail(`pack ${pack} is not an id`);
   if (new Set(definition.packs).size !== definition.packs.length) fail("a pack is listed twice");
   if (definition.web && !NAME.test(definition.web.worker)) fail("web.worker must be a Worker name");
+  if (definition.menu !== undefined) {
+    // Its shape only: cos deploy holds it to the release's packs and the own extensions.
+    const { places, menus } = definition.menu as Partial<ClientMenu>;
+    if (!Array.isArray(places) || places.length === 0) fail("menu.places has at least one place");
+    if (typeof menus !== "object" || menus === null || Array.isArray(menus)) {
+      fail("menu.menus gives each role its places");
+    }
+  }
   const seenRoles = new Set<string>();
   for (const entry of definition.mobile?.roles ?? []) {
     const { role, grants } = mobileRole(entry);

@@ -224,6 +224,10 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // Each kind's document row (2: quote, invoice), its lines (2) and a line's document (2), and
   // the bill-to's affiliation (1). Step 2 read these through a table map the test did not see.
   "invoices/drafts.ts": [7, WHY.documents],
+  // A billable record's claims with their invoice's number and status (stage 39 step 8, ADR
+  // 0757): host code deciding whether a record may be taken, billed or released, after the
+  // record itself was read through the seam.
+  "invoices/billable.ts": [1, WHY.documents],
   "invoices/numbering.ts": [1, WHY.invoices],
   // Stage 35 step 6 (ADR 0736): the quote a revision replaces, a quote by its link's token, and
   // the sent quotes past valid-until (the minute's one indexed read, also in schedule.ts).

@@ -427,6 +427,16 @@
     "titleField": "title"
   },
   "bookings.class": {
+    "archetype": {
+      "fields": {
+        "starts": "startsAt",
+        "ends": "endsAt",
+        "zone": "timezone",
+        "type": "classType",
+        "staff": "staffMember"
+      },
+      "name": "scheduled"
+    },
     "byHand": {
       "fields": [
         "classType",
@@ -1524,6 +1534,28 @@
           "booked"
         ],
         "waived": "paidOtherwise"
+      }
+    },
+    "archetype": {
+      "fields": {
+        "starts": "startsAt",
+        "ends": "endsAt",
+        "zone": "timezone",
+        "type": "service",
+        "staff": "staffMember"
+      },
+      "name": "scheduled",
+      "states": {
+        "attended": "done",
+        "booked": "scheduled",
+        "cancelled_by_us": "cancelled",
+        "excused": "cancelled",
+        "expired": "cancelled",
+        "late_cancelled": "cancelled",
+        "moved": "cancelled",
+        "no_show": "done",
+        "pending": "scheduled",
+        "unpaid": "scheduled"
       }
     },
     "byHand": {
@@ -6440,6 +6472,18 @@
     "titleField": "name"
   },
   "jobs.visit": {
+    "archetype": {
+      "fields": {
+        "type": "visitType"
+      },
+      "name": "scheduled",
+      "states": {
+        "booked": "scheduled",
+        "missed": "done",
+        "on_site": "scheduled",
+        "on_the_way": "scheduled"
+      }
+    },
     "calendar": {
       "date": "starts",
       "end": "ends"
@@ -6806,6 +6850,37 @@
     ]
   },
   "jobs.line": {
+    "billable": {
+      "billTo": {
+        "organisation": "organisation",
+        "person": "customer"
+      },
+      "billed": "billed",
+      "claimable": "approved",
+      "description": "description",
+      "invoice": "invoice",
+      "invoicedAt": "invoicedAt",
+      "of": "job",
+      "permission": "jobs:prices",
+      "quantity": "quantity",
+      "takes": {
+        "by": "billing",
+        "field": "kind",
+        "when": {
+          "fixed": [
+            "estimate",
+            "variation"
+          ],
+          "time_and_materials": [
+            "labour",
+            "material"
+          ]
+        }
+      },
+      "taxCode": "taxCode",
+      "unit": "unit",
+      "unitPrice": "unitPrice"
+    },
     "description": "Something quoted, added, used or owed on a job: an estimate line, a variation's line, a material used or labour. Written by the pack's tools while a draft; approved, voided and billed only by its tools and the host.",
     "fields": {
       "description": {
@@ -6919,6 +6994,16 @@
       "recordedByName": {
         "label": "Recorded by (name)",
         "readOnly": true,
+        "type": "text"
+      },
+      "invoice": {
+        "description": "The invoice holding the line, a draft or issued one. Set by the host when the line is put on an invoice, cleared when it is taken off or the invoice is voided.",
+        "format": "record",
+        "label": "Invoice",
+        "readOnly": true,
+        "refersTo": [
+          "invoice"
+        ],
         "type": "text"
       },
       "requestKey": {

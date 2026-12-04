@@ -19,6 +19,10 @@ model from the builder. Don't trust its PR description: check.
      cases apart: a test that would still pass if the code took the wrong branch (the same
      packs on both sides, one record where order matters, a value that is also the default)
      proves nothing. Name the case it can't tell apart.
+   - The PR body lists each new test with the break it caught (the wrong branch the builder put
+     in the code to see it fail). Check the list against the diff: every new test has a break
+     listed, and the break is one the test's data really tells apart. A new test with no break
+     listed is a bounce: name the test.
    - No assertion waits on timing or order that isn't guaranteed.
    - No test was weakened to pass.
 4. **Verdict:**
