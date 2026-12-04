@@ -438,7 +438,11 @@ Spec proposed (2026-12-01). Each build step changes its own line here (CONTRIBUT
   and the fleet workflow's `client-product-set`; the staging run, moving the first client, is the
   owner's. No migration, no ADR. Runner main module 7,390 KiB of 7,680
 
-- **Step 6** — not built — needs: step 3 — Single-client hosts and a bespoke product in its own account
+- **Step 6** — built — PR #723 — Single-client hosts and a bespoke product in its own account:
+  `defaultProduct` on a host (`preset` still read) and `COS_PACKS="*"` as the deployment's
+  product's packs; `menu` in a client repository's `product.ts`, `cos product copy <product>`,
+  `checkBespokeProduct` at `cos deploy`, pinned by hash in BLOBS (`product-definitions/`) and named
+  by `COS_PRODUCT_DEFINITION`, read and checked by `setDeployedProduct`. No migration, no ADR
 
 - **Step 7** — not built — needs: step 6, stage 75 step 1 — A bespoke client on the shared host
 
