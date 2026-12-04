@@ -257,7 +257,13 @@ export function tableRows(page: Page) {
     .locator("tbody tr:not(:has([data-testid=empty-state]))");
 }
 
-/** Drags `source` onto `target`; on phones (touch) uses the card's own "Move to" menu instead. */
+/**
+ * Drags `source` onto `target`; on phones (touch) uses the card's own "Move to" menu instead.
+ *
+ * On desktop a native drag can miss when the board re-renders under it (its groups and counts
+ * load separately), so it drags again until the card is in `target`. A drop that opens the
+ * "missing field" dialog took: it is never dragged again, and the caller answers the dialog.
+ */
 export async function moveCard(page: Page, source: Locator, target: Locator, menuChoice: string) {
   if (isPhone(page)) {
     // The menu can re-render while the board settles; reopen it until the choice takes.
@@ -269,5 +275,14 @@ export async function moveCard(page: Page, source: Locator, target: Locator, men
     }).toPass({ timeout: 20_000 });
     return;
   }
-  await source.dragTo(target);
+  // The card's title (its first line) finds it again once it is in the target column.
+  await expect(source).toBeVisible();
+  const cardText = (await source.innerText()).split("\n")[0]?.trim() ?? "";
+  const landed = target.getByTestId("board-card").filter({ hasText: cardText });
+  const ask = page.getByTestId("missing-field-dialog");
+  await expect(async () => {
+    if (await ask.isVisible()) return;
+    if ((await landed.count()) === 0) await source.dragTo(target, { timeout: 5_000 });
+    await expect(landed.or(ask).first()).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
 }
