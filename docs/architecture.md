@@ -202,8 +202,12 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
   added before stage 81 keeps its `COS_PACKS` and `COS_PRESET` rows until `cos client product
   set` moves it (step 5: before and after compared, `setClientProduct` writing all four rows in
   one registry batch); a
-  single-client deployment's menu follows its `COS_PRODUCT` var (`COS_PRESET` still read), else
-  its product's `preset`.
+  single-client deployment's menu and its `COS_PACKS="*"` follow its `COS_PRODUCT` var
+  (`COS_PRESET` still read), else its host's `defaultProduct` (stage 81 step 6). A client
+  repository's bespoke product (`menu` in its `product.ts`, started by `cos product copy gym`) is
+  checked by `cos deploy` (`checkBespokeProduct`), pinned by hash in BLOBS beside its own
+  extensions (`COS_PRODUCT_DEFINITION`) and read by cos-app at its first request
+  (`setDeployedProduct`, refused when it does not match its hash).
   A fleet is installed as the **hosted product** (`hosts/composable/host.ts`, the owner's
   decision of 2026-11-27), not the CRM: `cos fleet install --host composable` takes that
   product's bundle (`composable-os-composable-<version>.tar.gz`) from a published, attested

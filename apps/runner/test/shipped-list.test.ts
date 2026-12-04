@@ -1,7 +1,9 @@
 // What a deployment installs as shipped (stage 24, ADR 0422): the packs its product lists
 // (COS_PACKS) and the org's own extensions, pinned by hash in BLOBS (COS_ORG_EXTENSIONS).
+
 import { createExecutionContext } from "cloudflare:test";
 import { env } from "cloudflare:workers";
+import { productById } from "@composable-os/products";
 import { describe, expect, it, vi } from "vitest";
 import {
   devOrgPacks,
@@ -62,6 +64,30 @@ describe("the packs a deployment installs", () => {
     expect(optional("lifecycle", "lifecycle")).toBeUndefined();
     expect(optional("content,programs", "content")).toBeUndefined();
     expect(optional("content,programs", "programs")).toBeUndefined();
+  });
+
+  it("a single-client host takes its default product's packs; its COS_PRODUCT var overrides it (stage 81 step 6)", async () => {
+    // The CRM host's default product is the CRM: "*" is its three packs, lifecycle still an
+    // admin's choice, as before.
+    const crm = productById("crm")?.packs ?? [];
+    expect((await shippedExtensions({})).map((p) => p.id).sort()).toEqual([...crm].sort());
+    expect(
+      (await shippedExtensions({ COS_PRODUCT: "crm" })).find((p) => p.id === "lifecycle"),
+    ).toMatchObject({ optional: true });
+    // COS_PRODUCT=gym: the gym product's packs, every one installed (a product names them).
+    const gym = productById("gym")?.packs ?? [];
+    const listed = await shippedExtensions({ COS_PRODUCT: "gym" });
+    expect(listed.map((p) => p.id).sort()).toEqual([...gym].sort());
+    expect(listed.filter((p) => p.optional)).toEqual([]);
+    expect(
+      listedPacks("*", { COS_PRODUCT: "gym" })
+        .map((p) => p.id)
+        .sort(),
+    ).toEqual([...gym].sort());
+    // An explicit list is still the list, whatever the product.
+    expect(
+      (await shippedExtensions({ COS_PACKS: "deals", COS_PRODUCT: "gym" })).map((p) => p.id),
+    ).toEqual(["deals"]);
   });
 
   it("a pack the client's product dropped is in the list as retired, after its packs (stage 81 step 4)", async () => {

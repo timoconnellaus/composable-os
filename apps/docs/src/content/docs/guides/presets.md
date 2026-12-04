@@ -266,9 +266,32 @@ release does not have is refused.
   (stage 81 step 5), which refuses when anything the client sees would change.
   Each client's menu and packs follow its own product, never another client's. A client added
   before stage 81 reads its old `COS_PRESET` row until it is moved.
-- **A single-client deployment:** its `COS_PRODUCT` var (`COS_PRESET` still read), else its host's default, `preset` in
-  `hosts/<id>/host.ts` (`crm` for the CRM).
+- **A single-client deployment:** its `COS_PRODUCT` var (`COS_PRESET` still read), else its host's
+  default, `defaultProduct` in `hosts/<id>/host.ts` (`crm` for the CRM; `preset`, its old name,
+  still read). Its packs follow too: `COS_PACKS="*"` installs that product's packs (stage 81 step 6).
+- **A client repository's own account:** a bespoke product (below).
 - **None set:** the menu is built from the packs' suggestions alone.
+
+## A bespoke product in a client repository
+
+A company whose menu must differ from every product's has a product of its own, in its own
+repository (stage 81 step 6, ADR 1002). Its `product.ts` (`defineClientProduct`) may hold a
+`menu`, the same shape as a product's:
+
+```sh
+pnpm cos product copy gym   # writes the gym's menu into product.ts and lists the gym's packs
+```
+
+The copy is the company's own: change its places, tabs, role menus and record tabs freely. `cos
+product copy` refuses a product the platform does not ship and a `product.ts` that has a menu
+already. `cos deploy` checks the menu before anything changes (`checkBespokeProduct`: its shape,
+nothing held twice, and every pack it names listed in `packs` and carried by the release, or one of
+the repository's own extensions, whose lists and screens must exist), pins it by hash in the BLOBS
+bucket beside the own extensions (`product-definitions/<sha256>.json`) and names it on the host
+(`COS_PRODUCT_DEFINITION`). The host reads it at its first request, checks it against the hash and
+its shape, and builds every menu from it; one refused leaves the host with no product, never
+another's. Take the menu out of `product.ts` and the next deploy clears it: the menu is built from
+the packs' suggestions again. On the shared host this is stage 81 step 7, not built yet.
 
 Nothing of a preset is stored per client, its words included: changing a menu or its words is a
 change to the product and a release. A business whose words differ needs a product of its own

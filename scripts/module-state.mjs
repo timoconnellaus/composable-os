@@ -286,6 +286,18 @@ export const MODULE_STATE = {
     "independent",
     "the deployment's own product (its COS_PRODUCT var, or COS_PRESET), read only where no client scope is held: a single client; on a many-client host each client's comes from its scope",
   ],
+  "packages/core/src/product.ts#deployedDefinition": [
+    "independent",
+    "the deployment's own bespoke product, read from BLOBS by the hash its COS_PRODUCT_DEFINITION var pins (stage 81 step 6), read only where no client scope is held: a single client",
+  ],
+  "packages/core/src/product.ts#definitionRefused": [
+    "independent",
+    "whether the deployment's own pinned product was refused (it then runs with none), read only where no client scope is held: a single client",
+  ],
+  "apps/app/src/server.ts#productRead": [
+    "independent",
+    "the one read of the deployment's own pinned product (COS_PRODUCT_DEFINITION, stage 81 step 6) per isolate; a many-client host's clients name theirs in their scope",
+  ],
 
   // --- packages/product and packages/sdk -----------------------------------------------------
   "packages/product/src/node.ts#warned": [

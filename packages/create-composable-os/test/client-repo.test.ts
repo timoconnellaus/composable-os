@@ -407,6 +407,129 @@ describe("cos deploy", () => {
 });
 
 /** product.ts with these packs on. */
+// Stage 81 step 6 (ADR 1002): a bespoke product in its own account. `cos product copy gym` starts
+// product.ts's menu from the gym's; `cos deploy` checks it against the release's packs and the
+// repository's own extensions, pins it by hash in BLOBS beside them and names it on the host.
+describe("a bespoke product's menu", () => {
+  const definitionOf = (hash: string) =>
+    JSON.parse(
+      decode(
+        world.cf.r2Objects.get(`shop-blobs/product-definitions/${hash}.json`) ?? new Uint8Array(),
+      ),
+    );
+  const pinned = (): string =>
+    String(world.cf.liveBinding("shop-app", "COS_PRODUCT_DEFINITION")?.text ?? "");
+
+  it("cos product copy gym writes the gym's menu and packs into product.ts", async () => {
+    await publish("1.0.0");
+    const dir = await created();
+    const copied = await cos("product", "copy", "gym");
+    expect(copied.code, copied.output).toBe(0);
+    expect(copied.output).toContain("Copied the Gym product's menu");
+    const text = read(dir, "product.ts");
+    expect(text).toContain("menu:");
+    expect(text).toContain('"label": "Classes"');
+    expect(text).toContain('packs: ["bookings","content","courses"');
+  });
+
+  it("refuses a product the platform does not ship, and a product.ts with a menu already", async () => {
+    await publish("1.0.0");
+    const dir = await created();
+    const before = read(dir, "product.ts");
+    const unknown = await cos("product", "copy", "salon");
+    expect(unknown.code).toBe(1);
+    expect(unknown.output).toContain('The platform ships no product "salon"');
+    expect(read(dir, "product.ts")).toBe(before);
+    expect((await cos("product", "copy", "gym")).code).toBe(0);
+    const after = read(dir, "product.ts");
+    const again = await cos("product", "copy", "crm");
+    expect(again.code).toBe(1);
+    expect(again.output).toContain("product.ts has a menu already");
+    expect(read(dir, "product.ts")).toBe(after);
+  });
+
+  it("deploy pins the menu by hash as COS_PRODUCT_DEFINITION; the same menu, the same hash", async () => {
+    await publish("1.0.0");
+    await created();
+    expect((await cos("product", "copy", "gym")).code).toBe(0);
+    const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
+    expect(deployed.code, deployed.output).toBe(0);
+    const hash = pinned();
+    expect(hash).toMatch(/^[0-9a-f]{64}$/);
+    const definition = definitionOf(hash);
+    expect(definition).toMatchObject({ id: "shop", label: "Shop" });
+    expect(definition.menu.places[0]).toMatchObject({ key: "today", label: "Today" });
+    expect(definition.packs).toContain("programs");
+    const again = await cos("deploy", "--skip-build", "--no-typecheck");
+    expect(again.code, again.output).toBe(0);
+    expect(pinned()).toBe(hash);
+  });
+
+  it("refuses a menu naming a pack product.ts does not list, with no call to Cloudflare", async () => {
+    await publish("1.0.0");
+    const dir = await created();
+    expect((await cos("product", "copy", "gym")).code).toBe(0);
+    writeFileSync(
+      join(dir, "product.ts"),
+      read(dir, "product.ts").replace('"list": "bookings.appointment"', '"list": "deals.deal"'),
+    );
+    world.cf.calls.length = 0;
+    const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
+    expect(deployed.code).toBe(1);
+    expect(deployed.output).toContain("names pack deals, which product.ts does not list");
+    expect(deployed.output).toContain("nothing was deployed");
+    expect(world.cf.calls).toEqual([]);
+  });
+
+  it("accepts a menu holding the repository's own extension's list", async () => {
+    await publish("1.0.0");
+    const dir = await created();
+    mkdirSync(join(dir, "extensions", "renewals"), { recursive: true });
+    writeFileSync(
+      join(dir, "extensions", "renewals", "index.ts"),
+      `import { defineExtension } from "@composable-os/sdk";
+export default defineExtension({
+  id: "renewals",
+  version: "1.0.0",
+  contractVersion: 1,
+  label: "Renewals",
+  objects: {
+    renewal: {
+      label: "Renewal",
+      plural: "Renewals",
+      titleField: "name",
+      fields: { name: { type: "text", label: "Name", required: true } },
+    },
+  },
+});
+`,
+    );
+    writeFileSync(
+      join(dir, "product.ts"),
+      read(dir, "product.ts").replace(
+        /packs: \[[^\]]*\],/,
+        `packs: [],\n  menu: { places: [{ key: "today", label: "Today", icon: "sun", holds: [{ core: "today" }] }, { key: "renewals", label: "Renewals", icon: "repeat", holds: [{ list: "renewals.renewal" }] }], menus: { admin: ["today", "renewals"] } },`,
+      ),
+    );
+    const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
+    expect(deployed.code, deployed.output).toBe(0);
+    expect(definitionOf(pinned()).menu.places[1].holds).toEqual([{ list: "renewals.renewal" }]);
+  });
+
+  it("a menu taken out of product.ts clears the pinned one", async () => {
+    await publish("1.0.0");
+    const dir = await created();
+    const plain = read(dir, "product.ts");
+    expect((await cos("product", "copy", "gym")).code).toBe(0);
+    expect((await cos("deploy", "--skip-build", "--no-typecheck")).code).toBe(0);
+    expect(pinned()).toMatch(/^[0-9a-f]{64}$/);
+    writeFileSync(join(dir, "product.ts"), plain);
+    const deployed = await cos("deploy", "--skip-build", "--no-typecheck");
+    expect(deployed.code, deployed.output).toBe(0);
+    expect(pinned()).toBe("");
+  });
+});
+
 function setPacks(dir: string, packs: string[]) {
   writeFileSync(
     join(dir, "product.ts"),
