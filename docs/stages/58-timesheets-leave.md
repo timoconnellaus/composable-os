@@ -90,7 +90,7 @@ builds is in [Step 7: the Jobs seam](#step-7-the-jobs-seam-amended-2026-12-04); 
 
 - **Step 6** — not built — needs: step 5 — Screens: My time; leave in My time off and Time off; Time to approve, Differences, Leave types and balances, Pay's additions; stage 47 declarations
 
-- **Step 7** — built — PR #TBD — The Jobs seam
+- **Step 7** — built — PR #755 — The Jobs seam
   (branch `factory/s58-7`; no migration; dated notes on ADRs 0850 and 0851): `workedOn` on an
   object on stages (`live: ["open"]`, the record's stage type read with it, `not_live` once won or
   lost); `partOf` as a path of up to three `personApproves` relations (`packages/sdk/src/worked-on.ts`),
