@@ -960,7 +960,7 @@ describe("the CSV of what is unbilled (AC 16)", () => {
     );
     expect(out.contentType).toBe("text/csv");
     expect(out.csv.split("\r\n")[0]).toBe(
-      "job_id,job,billing,line_id,kind,description,quantity,unit,unit_price,amount_minor,tax_code,item_code",
+      "job_id,job,billing,line_id,kind,description,quantity,unit,unit_price,amount_minor,tax_code,item_code,status",
     );
     expect(out.lines).toBeGreaterThan(0);
     const rows = await env.DB.prepare(

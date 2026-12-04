@@ -182,6 +182,8 @@ export async function runTransition<P extends Placement>(
   before: Record<string, unknown> | null,
   written: Record<string, unknown>,
   by: Mover,
+  /** Host facts the host withdraws in this write, by name (ADR 0757); only with `by: "host"`. */
+  withdraws: readonly string[] = [],
 ): Promise<TransitionOutcome> {
   const values: Record<string, unknown> = {};
   const after: Record<string, unknown> = { ...(before ?? {}), ...written };
@@ -227,11 +229,21 @@ export async function runTransition<P extends Placement>(
   lifecycle.follow?.(write, placement, moved);
 
   // Required fields: everything the position needs when entering it (or creating in it);
-  // afterwards only fields this write changes (so an edit cannot empty them).
+  // afterwards only fields this write changes (so an edit cannot empty them). Platform code that
+  // withdraws a fact it set, naming it (`withdraws`), empties it without moving the record (ADR
+  // 0750 amended by ADR 0757: an invoice voided clears a job's invoicedAt, and the job stays in
+  // Invoiced for the office to move); any other write, the host's included, cannot.
   const required = [...new Set(placement.requires)].filter((field) =>
     object.fields.some((f) => f.name === field),
   );
-  const checked = moved || before === null ? required : required.filter(write.changed);
+  const checked =
+    moved || before === null
+      ? required
+      : required.filter(
+          (field) =>
+            write.changed(field) &&
+            !(by === "host" && withdraws.includes(field) && hostFact(object, field)),
+        );
   const missing = checked.filter((field) => isEmptyValue(after[field]));
   if (missing.length) {
     // A required read-only field is a fact the host sets (ADR 0750: a quote's acceptance, a

@@ -3232,7 +3232,7 @@ _Avoid_: payroll, wages; timesheet (a person's time entries in a period, below, 
 
 ### Time entry
 
-, **Timesheet** and **Worked on** (stage 58, built in steps 1, 2 and 5: ADRs 0850, 0851)
+, **Timesheet** and **Worked on** (stage 58, built in steps 1, 2, 5 and 7: ADRs 0850, 0851)
 
 A **time entry** is one stretch of time a staff member worked: a start and a finish, unpaid break
 minutes they entered, against one of their own shifts, a job (a record whose object declares
@@ -3249,7 +3249,10 @@ someone counted by time with nothing recorded), **unrostered** (time with no shi
 ends, it is marked **finish missing** and its person told; no finish is invented. Two entries of
 one person never overlap, refused by the database. A person's **timesheet** for a pay period is
 their time entries in it: a view, not a record. A job keeps no hours of its own: its time is the
-entries against it. Personal: in no `rec_*` view, read and changed by the person, never an AI.
+entries against it, and against each crew place whose visit's job it is (**part of**), read by
+whoever holds the job's **readers** permission. A job on stages takes time while its stage is open.
+Where no Rostering is installed, those readers are its approvers, and time is recorded against jobs
+only. Personal: in no `rec_*` view, read and changed by the person, never an AI.
 Recorded once the business switches it on (Rostering's **records time** setting); every morning
 from 07:00 each approver is told in one notice how many entries wait.
 _Avoid_: shift (the plan, not what was worked), clock-in record, time spent
@@ -3646,6 +3649,19 @@ A numbered document that reduces what an invoice asks for, in part or in full (`
 `invoices:credit`, it takes off what is still owed first (the order's `credited`), then gives back
 what was paid, the way it came, never more than was paid (ADR 0735).
 _Avoid_: refund for it (a refund is money going back, which a credit note may cause)
+
+### Billable
+
+(record)
+
+A record an invoice can take as a line, once, declared `billable` by its object (a job's line,
+stage 39 step 8, ADR 0757). "Invoice this job" (`invoice.fromRecord`) or `invoice.addLine`
+writes the invoice line from the record and **claims** it in the same batch
+(`core_billable_claim`: the database refuses a second claim, so two drafts never hold one line).
+Issuing the invoice bills it (the record moves to `billed`, the job gets `invoicedAt`); taking it
+off the draft gives it back; a void, or a credit note for the whole line, releases it (unbilled
+again). While on an invoice, the pack cannot void it (`on_invoice`).
+_Avoid_: claim for this outside invoices (a **claim** is places taken from a capacity)
 
 ### Void
 

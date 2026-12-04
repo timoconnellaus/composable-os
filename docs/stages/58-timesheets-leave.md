@@ -99,7 +99,18 @@ builds is in [Step 7: the Jobs seam](#step-7-the-jobs-seam-amended-2026-12-04); 
 
 - **Step 6** — not built — needs: step 5 — Screens: My time; leave in My time off and Time off; Time to approve, Differences, Leave types and balances, Pay's additions; stage 47 declarations
 
-- **Step 7** — not built — needs: step 1 — The Jobs seam: `workedOn` on stages, `partOf` as a path, the declaring pack's tools and approvers; a test pack; `forRecord`
+- **Step 7** — built — PR #755 — The Jobs seam
+  (branch `factory/s58-7`; no migration; dated notes on ADRs 0850 and 0851): `workedOn` on an
+  object on stages (`live: ["open"]`, the record's stage type read with it, `not_live` once won or
+  lost); `partOf` as a path of up to three `personApproves` relations (`packages/sdk/src/worked-on.ts`),
+  followed by the host when it reads (`staffing/time.ts`, `partOfPath`, `recordTime`); the
+  clocking operations called from a shipped pack declaring `workedOn`, against its own pack's
+  records and other work only (`other_pack`); with no pack declaring the roster's rules, recording
+  on against `workedOn` records only and approval, rejection, reopening and `waiting` by holders of
+  the object's `readers` (`staffing/rosterers.ts`, `holdsPackPermission`); the tool-only
+  `staffing.time.forRecord`. Tests: `packages/core/test/staffing-time-jobs.test.ts` (without
+  Rostering, the test pack, the hand-worked fixture and the statement count) and
+  `staffing-time-jobs-rostering.test.ts` (with it).
 
 - **Step 8** — not built — needs: step 6, the first client — The first client: hours and leave recorded, leave types and balances entered, a fortnight recorded, the export checked
 

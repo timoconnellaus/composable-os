@@ -13,12 +13,20 @@
 // the person is told when their time is rejected or approved changed, never why in the notice.
 import { z } from "zod";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
+import { getObject, listObjects } from "../fields/index.ts";
 import { newId } from "../ids.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { jsonList } from "../records/common.ts";
 import { isTimezone } from "../settings.ts";
 import { whenOf } from "../staffing/offers.ts";
-import { actingAccount, mayRoster, queueNotice, rosterers } from "../staffing/rosterers.ts";
+import {
+  actingAccount,
+  holdsPackPermission,
+  mayRoster,
+  packPermissionHolders,
+  queueNotice,
+  rosterers,
+} from "../staffing/rosterers.ts";
 import {
   addDays,
   changedOne,
@@ -28,6 +36,7 @@ import {
   isoOf,
   overlapOf,
   RANGE_MAX_DAYS,
+  recordTime,
   resolveAgainst,
   type StoredEntry,
   secondsOf,
@@ -41,6 +50,7 @@ import {
   entrySchema,
   itemOf,
   rowOf,
+  type TimeCall,
   unchanged,
   zones,
 } from "./staffing-time.ts";
@@ -57,39 +67,105 @@ export const APPROVE_MAX = 100;
 
 // --- Who calls ------------------------------------------------------------------------------------
 
-async function assertApprover(ctx: HandlerContext, what: string): Promise<void> {
-  if (!(await mayRoster(ctx))) {
-    throw new ForbiddenError(`Only someone who approves time may ${what}.`, { rule: "rostering" });
+/**
+ * The `readers` permissions of the `workedOn` objects (by registry name), for approval where no
+ * pack declares the roster's rules (stage 58 step 7): a crew place's own, as declared.
+ */
+const readersOf = (object: string | null) =>
+  object ? (getObject(object)?.workedOn?.readers ?? null) : null;
+
+/** The `workedOn` objects whose `readers` the caller holds. */
+async function heldObjects(ctx: HandlerContext): Promise<string[]> {
+  const me = actingAccount(ctx);
+  const out: string[] = [];
+  const held = new Map<string, boolean>();
+  for (const o of listObjects()) {
+    const readers = o.workedOn?.readers;
+    if (!readers) continue;
+    if (!held.has(readers)) held.set(readers, await holdsPackPermission(ctx.db, me, readers));
+    if (held.get(readers)) out.push(o.name);
+  }
+  return out;
+}
+
+/**
+ * Refuses a caller who does not approve time: where a pack declares the roster's rules, anyone
+ * who does not roster (decision 12); where none does (step 7), anyone who holds the `readers`
+ * permission of no `workedOn` object, and, given the entries, of any one entry's object.
+ */
+async function assertApprover(
+  ctx: HandlerContext,
+  call: TimeCall,
+  what: string,
+  entries?: readonly StoredEntry[],
+): Promise<void> {
+  const refuse = () =>
+    new ForbiddenError(`Only someone who approves time may ${what}.`, { rule: "rostering" });
+  if (call.rostering) {
+    if (!(await mayRoster(ctx))) throw refuse();
+    return;
+  }
+  const held = await heldObjects(ctx);
+  if (!held.length) throw refuse();
+  for (const e of entries ?? []) {
+    if (!e.against_object || !held.includes(e.against_object)) throw refuse();
   }
 }
 
 /**
  * Nobody decides their own time (decision 12), except an admin when nobody else may approve: then
- * it is approved by themselves, and the entry says so.
+ * it is approved by themselves, and the entry says so. Where no pack declares the roster's rules,
+ * "anybody else" is another holder of the entries' objects' `readers`.
  */
-async function assertNotOwn(ctx: HandlerContext, accounts: Iterable<string>): Promise<void> {
+async function assertNotOwn(
+  ctx: HandlerContext,
+  call: TimeCall,
+  entries: readonly StoredEntry[],
+): Promise<void> {
   const me = actingAccount(ctx);
-  if (![...accounts].includes(me)) return;
+  if (!entries.some((e) => e.account_id === me)) return;
   const role = await ctx.db
     .selectFrom("core_user")
     .select("role")
     .where("id", "=", me)
     .executeTakeFirst();
-  const others = (await rosterers(ctx.db)).filter((r) => r !== me);
+  const readers = [
+    ...new Set(
+      entries.flatMap((e) => {
+        const r = e.account_id === me ? readersOf(e.against_object) : null;
+        return r ? [r] : [];
+      }),
+    ),
+  ];
+  const others = call.rostering
+    ? (await rosterers(ctx.db)).filter((r) => r !== me)
+    : await packPermissionHolders(ctx.db, readers, me);
   if (role?.role === "admin" && others.length === 0) return;
   throw new ForbiddenError("Nobody approves their own time: someone else who approves time does.", {
     rule: "own_time",
   });
 }
 
-/** Whose time a read covers: anyone's (or one person's) for an approver, the caller's otherwise. */
-async function readerOf(ctx: HandlerContext, account: string | undefined) {
+/**
+ * Whose time a read covers: anyone's (or one person's) for an approver, the caller's otherwise.
+ * Where no pack declares the roster's rules, a holder of `workedOn` objects' `readers` reads the
+ * entries against those objects (`objects`), and no one else's.
+ */
+async function readerOf(
+  ctx: HandlerContext,
+  call: TimeCall,
+  account: string | undefined,
+): Promise<{ account?: string; objects?: string[] }> {
   const me = actingAccount(ctx);
-  if (await mayRoster(ctx)) return account;
+  if (call.rostering && (await mayRoster(ctx))) return account ? { account } : {};
+  if (!call.rostering) {
+    const objects = await heldObjects(ctx);
+    if (objects.length) return { ...(account ? { account } : {}), objects };
+  }
   if (account !== undefined && account !== me) {
     throw new ForbiddenError("You read your own time only.", { rule: "rostering" });
   }
-  return me;
+  return { account: me };
 }
 
 /** A read's local dates: `to` defaults to today, `from` to RANGE_MAX_DAYS before it. */
@@ -266,13 +342,13 @@ export const staffingTimeWaiting = defineOperation({
   auditReads: true,
   auditSummary: (output) => ({ entries: output.items.length }),
   async handler(input, ctx) {
-    await assertTimeCall(ctx, "staffing.time.waiting");
-    const account = await readerOf(ctx, input.account);
+    const call = await assertTimeCall(ctx, "staffing.time.waiting");
+    const reader = await readerOf(ctx, call, input.account);
     const { from, to } = await rangeOf(ctx, input);
     const found = await differencesOf(ctx, {
       from,
       to,
-      ...(account ? { account } : {}),
+      ...reader,
       states: ["waiting"],
       notRecorded: false,
     });
@@ -299,10 +375,10 @@ export const staffingTimeDifferences = defineOperation({
   auditReads: true,
   auditSummary: (output) => ({ items: output.items.length }),
   async handler(input, ctx) {
-    await assertTimeCall(ctx, "staffing.time.differences");
-    const account = await readerOf(ctx, input.account);
+    const call = await assertTimeCall(ctx, "staffing.time.differences");
+    const reader = await readerOf(ctx, call, input.account);
     const { from, to } = await rangeOf(ctx, input);
-    const found = await differencesOf(ctx, { from, to, ...(account ? { account } : {}) });
+    const found = await differencesOf(ctx, { from, to, ...reader });
     return out(from, to, found);
   },
 });
@@ -341,8 +417,8 @@ export const staffingTimeApprove = defineOperation({
     changed: output.approved.filter((e) => e.recorded !== null).length,
   }),
   async handler(input, ctx) {
-    await assertTimeCall(ctx, "staffing.time.approve");
-    await assertApprover(ctx, "approve time");
+    const call = await assertTimeCall(ctx, "staffing.time.approve");
+    await assertApprover(ctx, call, "approve time");
     const ids = [...new Set(input.ids)];
     const changes = new Map<string, z.infer<typeof changeInput>>();
     for (const c of input.changes ?? []) {
@@ -357,11 +433,9 @@ export const staffingTimeApprove = defineOperation({
       changes.set(c.id, c);
     }
     const entries = await entriesOf(ctx, ids);
+    await assertApprover(ctx, call, "approve time", entries);
     for (const e of entries) assertWaiting(e);
-    await assertNotOwn(
-      ctx,
-      entries.map((e) => e.account_id),
-    );
+    await assertNotOwn(ctx, call, entries);
     const { org } = await zones(ctx);
     const me = actingAccount(ctx);
     const now = secondsOf(ctx.now);
@@ -476,11 +550,12 @@ export const staffingTimeReject = defineOperation({
   redact: ["why"],
   auditSummary: (output) => ({ entry: output.entry.id, account: output.entry.account }),
   async handler(input, ctx) {
-    await assertTimeCall(ctx, "staffing.time.reject");
-    await assertApprover(ctx, "send back time");
+    const call = await assertTimeCall(ctx, "staffing.time.reject");
+    await assertApprover(ctx, call, "send back time");
     const [entry] = (await entriesOf(ctx, [input.id])) as [StoredEntry];
+    await assertApprover(ctx, call, "send back time", [entry]);
     assertWaiting(entry);
-    await assertNotOwn(ctx, [entry.account_id]);
+    await assertNotOwn(ctx, call, [entry]);
     await assertPeriodOpen(ctx, entry.starts);
     const set = {
       state: "rejected" as const,
@@ -523,9 +598,10 @@ export const staffingTimeReopen = defineOperation({
   redact: ["why"],
   auditSummary: (output) => ({ entry: output.entry.id, account: output.entry.account }),
   async handler(input, ctx) {
-    await assertTimeCall(ctx, "staffing.time.reopen");
-    await assertApprover(ctx, "reopen time");
+    const call = await assertTimeCall(ctx, "staffing.time.reopen");
+    await assertApprover(ctx, call, "reopen time");
     const [entry] = (await entriesOf(ctx, [input.id])) as [StoredEntry];
+    await assertApprover(ctx, call, "reopen time", [entry]);
     if (entry.state !== "approved") {
       throw new ConflictError("Only an approved entry is reopened.", {
         rule: "time_not_approved",
@@ -533,7 +609,7 @@ export const staffingTimeReopen = defineOperation({
         state: entry.state,
       });
     }
-    await assertNotOwn(ctx, [entry.account_id]);
+    await assertNotOwn(ctx, call, [entry]);
     await assertPeriodOpen(ctx, entry.starts);
     const set = {
       state: "waiting" as const,
@@ -583,8 +659,8 @@ export const staffingTimeEnterFor = defineOperation({
   redact: ["note", "why"],
   auditSummary: (output) => ({ id: output.id, account: output.entry.account }),
   async handler(input, ctx) {
-    await assertTimeCall(ctx, "staffing.time.enterFor");
-    await assertApprover(ctx, "enter time for someone else");
+    const call = await assertTimeCall(ctx, "staffing.time.enterFor");
+    await assertApprover(ctx, call, "enter time for someone else");
     const me = actingAccount(ctx);
     if (input.account === me) {
       throw new ValidationError("Enter your own time with staffing.time.enter", {
@@ -599,6 +675,13 @@ export const staffingTimeEnterFor = defineOperation({
     const breakMins = input.breakMinutes ?? 0;
     const date = await checkEntered(ctx, starts, ends, breakMins, org);
     const against = input.against ? await resolveAgainst(ctx, input.account, input.against) : null;
+    // Where no pack declares the roster's rules, time is entered against a job whose readers the
+    // caller holds, never as other work (nobody would approve it).
+    if (!call.rostering) {
+      await assertApprover(ctx, call, "enter time for someone else", [
+        { against_object: against?.object ?? null } as StoredEntry,
+      ]);
+    }
     await assertFree(ctx, input.account, starts, ends);
     const id = newId("timeEntry");
     const values = {
@@ -625,6 +708,85 @@ export const staffingTimeEnterFor = defineOperation({
   },
 });
 
+// --- A record's time (stage 58 step 7) -----------------------------------------------------------
+
+export const staffingTimeForRecord = defineOperation({
+  name: "staffing.time.forRecord",
+  description:
+    "Tool-only (the tool of the pack that declares the object's workedOn): the time recorded " +
+    "against one record (a job), and against each crew place whose partOf leads to it now: " +
+    "each entry's person (name), local date, minutes and state, and the total of approved " +
+    "minutes. Waiting and rejected entries are listed, never totalled. No note, reason or " +
+    "approver. For a person holding the object's readers permission, never an assistant. " +
+    "Read-only.",
+  input: z.object({ object: z.string().min(1).max(81), id: entityId }),
+  output: z.object({
+    object: z.string(),
+    id: z.string(),
+    items: z.array(
+      z.object({
+        id: z.string(),
+        account: z.string(),
+        name: z.string(),
+        localDate: z.string(),
+        minutes: z
+          .number()
+          .int()
+          .nullable()
+          .describe("Whole minutes less the break; null while open"),
+        state: z.enum(["open", "waiting", "approved", "rejected"]),
+        against: z
+          .object({ object: z.string(), id: z.string() })
+          .describe("The record itself, or a crew place counting to it"),
+      }),
+    ),
+    approvedMinutes: z.number().int().describe("The total of the approved entries' minutes"),
+  }),
+  permission: "records:read",
+  risk: "read",
+  toolOnly: true,
+  mcp: { expose: false },
+  auditReads: true,
+  auditSummary: (output) => ({
+    object: output.object,
+    id: output.id,
+    entries: output.items.length,
+  }),
+  async handler(input, ctx) {
+    await assertTimeCall(ctx, "staffing.time.forRecord");
+    const object = getObject(input.object);
+    const declared = object?.workedOn;
+    if (!object || !declared) {
+      throw new ValidationError(`${input.object} is not something time is recorded against`, {
+        field: "object",
+        rule: "not_worked_on",
+      });
+    }
+    // Through the declaring pack's own tool, for a person holding its readers permission.
+    if (ctx.extension?.id !== object.extension) {
+      throw new ForbiddenError("A record's time is read through its own pack's tools.", {
+        rule: "other_pack",
+      });
+    }
+    if (!(await holdsPackPermission(ctx.db, actingAccount(ctx), declared.readers))) {
+      throw new ForbiddenError("Only someone who reads this time may read it.", {
+        rule: "readers",
+      });
+    }
+    const items = await recordTime(ctx.db, object, input.id);
+    if (!items) throw new NotFoundError(input.object, input.id);
+    return {
+      object: object.name,
+      id: input.id,
+      items,
+      approvedMinutes: items.reduce(
+        (sum, e) => sum + (e.state === "approved" ? (e.minutes ?? 0) : 0),
+        0,
+      ),
+    };
+  },
+});
+
 export const staffingTimeApproveOperations = [
   staffingTimeWaiting,
   staffingTimeDifferences,
@@ -632,4 +794,5 @@ export const staffingTimeApproveOperations = [
   staffingTimeReject,
   staffingTimeReopen,
   staffingTimeEnterFor,
+  staffingTimeForRecord,
 ] as const;

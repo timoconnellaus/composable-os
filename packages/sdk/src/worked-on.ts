@@ -12,16 +12,21 @@ import type { ExtensionManifest, FieldManifest, ObjectManifest } from "./manifes
  * time is the entries against it, read through the host (the same entries pay counts), never a
  * second "time spent" record, and never in a `rec_*` view.
  *
- * - `live`: the states of the object's `states` in which time may be recorded against it. A
- *   record in any other state, or in the Trash, takes no new time.
+ * - `live`: the states of the object's `states` in which time may be recorded against it. On an
+ *   object with `stages` (ADR 0100) and no `states`, `["open"]`: time is recorded while the
+ *   record's stage is of type open, never once it is won or lost (stage 58 step 7). A record in
+ *   any other state or stage, or in the Trash, takes no new time.
  * - `title`: a field of this object, shown on the entry, the timesheet and the export.
  * - `kind` (optional): a relation (one record) of this object, shown as the export's kind.
  * - `place` (optional): a field, or `relation.field`, shown beside the entry.
  * - `readers`: a permission of this extension's tools: who reads the time recorded against a
  *   record (person, date, minutes and state; never a note).
- * - `partOf` (optional), on a `staffed` object only (a scheduled visit to a site): a relation (one
- *   record) to another of this extension's objects that declares `workedOn` (the job); time
- *   recorded against the visit also counts to it.
+ * - `partOf` (optional), on a `staffed` object only (a crew place on a visit): a relation (one
+ *   record) to another of this extension's objects that declares `workedOn` (the job), or a path
+ *   of at most three such relations, dot-separated, by the mine reach's rules (ADR 0755):
+ *   `"visit.job"`, each relation on a path `personApproves`, ending at an object that declares
+ *   `workedOn` and no `partOf` of its own. Time recorded against the crew place also counts to
+ *   the record the path leads to now (the host follows it when it reads; nothing is copied).
  *
  * Only shipped packs and the org's own extensions declare it: time worked feeds pay.
  */
@@ -36,6 +41,9 @@ export interface WorkedOnSpec {
 
 const fieldName = z.string().max(40);
 
+/** The most relations `partOf` walks: a crew place to its visit to its job (ADR 0755's limit). */
+export const PART_OF_MAX = 3;
+
 export const workedOnManifestSchema = z
   .object({
     live: z.array(z.string().min(1).max(100)).min(1).max(20),
@@ -43,7 +51,7 @@ export const workedOnManifestSchema = z
     kind: fieldName.optional(),
     place: z.string().max(81).optional(),
     readers: z.string().max(80),
-    partOf: fieldName.optional(),
+    partOf: z.string().max(122).optional(),
   })
   .strict();
 export type WorkedOnManifest = z.infer<typeof workedOnManifestSchema>;
@@ -61,10 +69,20 @@ export function checkObjectWorkedOn(
   const own = (o: ObjectManifest, local: string): FieldManifest | undefined =>
     Object.hasOwn(o.fields, local) ? o.fields[local] : undefined;
 
-  // The states in which time may be recorded against it.
+  // The states (or, on an object on stages, the stage type) in which time may be recorded.
   const states = object.states;
-  if (!states) {
-    contract(`${at}.live`, `${name} must declare states: time is recorded in some of them`);
+  if (!states && object.stages) {
+    if (declared.live.length !== 1 || declared.live[0] !== "open") {
+      contract(
+        `${at}.live`,
+        `${name} is on stages: live is ["open"] (time is recorded while its stage is open)`,
+      );
+    }
+  } else if (!states) {
+    contract(
+      `${at}.live`,
+      `${name} must declare states or stages: time is recorded in some of them`,
+    );
   } else {
     const field = own(object, states.field);
     const values = new Set((field?.options ?? []).map((o) => o.value));
@@ -115,19 +133,46 @@ export function checkObjectWorkedOn(
     );
   }
 
-  // What a staffed visit's time also counts to.
+  // What a staffed crew place's time also counts to: a relation, or a path of relations.
   if (declared.partOf !== undefined) {
     if (!object.staffed) {
       contract(`${at}.partOf`, `Only a shift (an object that declares staffed) is part of a job`);
     }
-    const via = own(object, declared.partOf);
-    const target = via?.type === "relation" && !via.many ? via.to : undefined;
-    const local = target?.startsWith(`${m.id}.`) ? target.slice(m.id.length + 1) : undefined;
-    const job = local && Object.hasOwn(m.objects, local) ? m.objects[local] : undefined;
-    if (!job || local === name || !job.workedOn || job.workedOn.partOf !== undefined) {
+    const steps = declared.partOf.split(".");
+    const path = steps.length > 1;
+    if (steps.length > PART_OF_MAX) {
+      contract(`${at}.partOf`, `A path walks at most ${PART_OF_MAX} relations`);
+      return;
+    }
+    const PERSON =
+      "must be a field a person approves (personApproves): it decides whose readers read the time";
+    let current: ObjectManifest | undefined = object;
+    let currentName = name;
+    for (const step of steps) {
+      const via: FieldManifest | undefined = current ? own(current, step) : undefined;
+      const target: string | undefined = via?.type === "relation" && !via.many ? via.to : undefined;
+      const local: string | undefined = target?.startsWith(`${m.id}.`)
+        ? target.slice(m.id.length + 1)
+        : undefined;
+      const next: ObjectManifest | undefined =
+        local && Object.hasOwn(m.objects, local) ? m.objects[local] : undefined;
+      if (!via || !next || !local) {
+        contract(
+          `${at}.partOf`,
+          `"${step}" must be a relation field (one record) of ${currentName} to another of this extension's objects`,
+        );
+        return;
+      }
+      if (path && via.personApproves !== true) {
+        contract(`${at}.partOf`, `"${step}" of ${currentName} ${PERSON}`);
+      }
+      current = next;
+      currentName = local;
+    }
+    if (currentName === name || !current?.workedOn || current.workedOn.partOf !== undefined) {
       contract(
         `${at}.partOf`,
-        `"${declared.partOf}" must be a relation field (one record) to another of this extension's objects that declares workedOn`,
+        `"${declared.partOf}" must lead to another of this extension's objects that declares workedOn (and no partOf of its own)`,
       );
     }
   }

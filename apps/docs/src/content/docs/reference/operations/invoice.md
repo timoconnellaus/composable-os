@@ -26,6 +26,9 @@ Add a line to a draft invoice: a record for sale (item: its object and id), pric
 | `line.item` | object |   |   | A record for sale: the host reads its price. Left out: a typed line |
 | `line.item.object` | string | yes | min length 1, max length 80 | A sellable object: a pass type, a ticket type |
 | `line.item.id` | string | yes | min length 1, max length 64 |   |
+| `line.billable` | object |   |   | Invoices only (invoice.addLine): a billable record, such as a job's line. The host writes the line from it (its description, quantity, unit, price before tax and tax code) and holds it on this invoice; give nothing else but a discount |
+| `line.billable.object` | string | yes | min length 1, max length 80 | An object whose records are billable lines: jobs.line |
+| `line.billable.id` | string | yes | min length 1, max length 64 |   |
 | `line.description` | string |   | min length 1, max length 500 | What it is, as printed. A record's line defaults to its title |
 | `line.quantity` | number |   | &gt; 0, ≤ 10000, default `1` | How many: up to three decimals, for hours and metres |
 | `line.unit` | string or null |   |   | hours, m, each |
@@ -234,6 +237,9 @@ Start an invoice as a draft: whom it is for (a Person, or an Organisation with i
 | `lines[].item` | object |   |   | A record for sale: the host reads its price. Left out: a typed line |
 | `lines[].item.object` | string | yes | min length 1, max length 80 | A sellable object: a pass type, a ticket type |
 | `lines[].item.id` | string | yes | min length 1, max length 64 |   |
+| `lines[].billable` | object |   |   | Invoices only (invoice.addLine): a billable record, such as a job's line. The host writes the line from it (its description, quantity, unit, price before tax and tax code) and holds it on this invoice; give nothing else but a discount |
+| `lines[].billable.object` | string | yes | min length 1, max length 80 | An object whose records are billable lines: jobs.line |
+| `lines[].billable.id` | string | yes | min length 1, max length 64 |   |
 | `lines[].description` | string |   | min length 1, max length 500 | What it is, as printed. A record's line defaults to its title |
 | `lines[].quantity` | number |   | &gt; 0, ≤ 10000, default `1` | How many: up to three decimals, for hours and metres |
 | `lines[].unit` | string or null |   |   | hours, m, each |
@@ -377,6 +383,100 @@ The document event log, oldest first after a cursor: one row per quote sent, inv
 | `items[].at` | string | yes |   |   |
 | `items[].byUser` | string or null | yes |   |   |
 | `last` | number | yes |   | The last seq returned (after, when none): the next call's after |
+
+## invoice.fromRecord
+
+Invoice a record's billable lines ("Invoice this job"): a draft invoice about the record holding every one of its lines ready to bill and on no other invoice (or only the lineIds named), in the order they were made. On a fixed-price job those are its approved estimate and variation lines; on a time and materials job its approved labour and material lines. Each line takes the record line's description, quantity, unit and price before tax, and its tax code's rate (else the default rate); its words and numbers are not changed on the draft (a discount may be added). It bills the job's organisation with its customer as contact, else the customer; staff may change whom it bills on the draft. A line with no price is refused, naming it. Lines on the draft are held there: no other invoice takes them until they are removed or the draft deleted. Issuing it bills them. Needs the permission to write invoices and the one that reads the record's prices. Amounts are integers in the currency's minor unit.
+
+|  |  |
+| --- | --- |
+| Permission | `invoices:write` |
+| Risk | `write` |
+| Audiences | `staff` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `about` | object | yes |   | The record whose lines are invoiced: a job |
+| `about.object` | string | yes | min length 1, max length 80 |   |
+| `about.id` | string | yes | min length 1, max length 64 |   |
+| `lineIds` | array of string |   | at least 1, at most 50 | Only these of its lines; left out, every one ready to bill |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `state` | `"draft"`, `"issued"`, `"sent"`, `"part_paid"`, `"paid"`, `"credited"`, `"void"` | yes |   |   |
+| `number` | string or null | yes |   | Given when sent or issued; null on a draft |
+| `currency` | string | yes |   |   |
+| `taxMode` | `"exclusive"`, `"inclusive"` | yes |   |   |
+| `billTo` | object | yes |   |   |
+| `billTo.personId` | string or null | yes |   |   |
+| `billTo.organisationId` | string or null | yes |   |   |
+| `billTo.printed` | object or null | yes |   | As printed, fixed when sent or issued |
+| `billTo.printed.name` | string or null | yes |   |   |
+| `billTo.printed.address` | string or null | yes |   |   |
+| `billTo.printed.taxNumber` | string or null | yes |   |   |
+| `billTo.printed.email` | string or null | yes |   |   |
+| `siteAddress` | string or null | yes |   |   |
+| `about` | object or null | yes |   |   |
+| `about.object` | string | yes |   |   |
+| `about.id` | string | yes |   |   |
+| `title` | string or null | yes |   |   |
+| `notes` | string or null | yes |   |   |
+| `lines` | array of object | yes |   |   |
+| `lines[].id` | string | yes |   |   |
+| `lines[].position` | number | yes |   |   |
+| `lines[].description` | string | yes |   |   |
+| `lines[].quantity` | number | yes |   |   |
+| `lines[].unit` | string or null | yes |   |   |
+| `lines[].unitPrice` | number | yes |   | For one, in minor units, as the document's amounts are typed |
+| `lines[].taxRate` | object or null | yes |   |   |
+| `lines[].taxRate.key` | string | yes |   |   |
+| `lines[].taxRate.label` | string | yes |   |   |
+| `lines[].taxRate.rate` | number | yes |   |   |
+| `lines[].discount` | object or null | yes |   |   |
+| `lines[].discount.kind` | `"amount"`, `"percent"` | yes |   |   |
+| `lines[].discount.value` | number | yes |   |   |
+| `lines[].discount.reason` | string | yes |   |   |
+| `lines[].discount.amount` | number | yes |   | What it took off, in minor units |
+| `lines[].net` | number | yes |   |   |
+| `lines[].tax` | number | yes |   |   |
+| `lines[].total` | number | yes |   |   |
+| `lines[].source` | `"record"`, `"custom"`, `"deduction"` | yes |   |   |
+| `lines[].item` | object or null | yes |   |   |
+| `lines[].item.object` | string | yes |   |   |
+| `lines[].item.id` | string | yes |   |   |
+| `netTotal` | number | yes |   |   |
+| `taxTotal` | number | yes |   |   |
+| `total` | number | yes |   |   |
+| `taxByRate` | array of object | yes |   |   |
+| `taxByRate[].key` | string | yes |   |   |
+| `taxByRate[].label` | string | yes |   |   |
+| `taxByRate[].rate` | number | yes |   |   |
+| `taxByRate[].net` | number | yes |   |   |
+| `taxByRate[].tax` | number | yes |   |   |
+| `taxByRate[].total` | number | yes |   |   |
+| `version` | number | yes |   | Moves with every write |
+| `createdAt` | string | yes |   |   |
+| `updatedAt` | string | yes |   |   |
+| `kind` | `"standard"`, `"deposit"`, `"final"` | yes |   |   |
+| `quoteId` | string or null | yes |   |   |
+| `orderId` | string or null | yes |   |   |
+| `paymentTermsDays` | number | yes |   |   |
+| `issuedOn` | string or null | yes |   |   |
+| `dueOn` | string or null | yes |   | Set on a draft, or worked out at issue from the terms |
+| `allowPartPayments` | boolean | yes |   |   |
+| `remindersPaused` | boolean | yes |   |   |
+| `money` | object or null |   |   | Once issued (invoice.get): its order's money |
+| `money.paid` | number | yes |   |   |
+| `money.credited` | number | yes |   | What credit notes took off what was owed |
+| `money.refunded` | number | yes |   | What has gone back, confirmed or recorded |
+| `money.balance` | number | yes |   | What is still owed: total less paid less credited |
+| `money.owedBack` | number | yes |   | What credit notes give back that has not gone back yet, nor waits for approval |
+| `money.orderState` | string | yes |   |   |
 
 ## invoice.get
 

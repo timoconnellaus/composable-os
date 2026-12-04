@@ -377,6 +377,14 @@ async function prepareValues(
         { field: name, rule: "times_follow" },
       );
     }
+    // The invoice holding a billable record (ADR 0757) is the host's alone: set and cleared by the
+    // invoice operations, never by a write, the declaring extension's own tools included.
+    if (!hostCode && object.billable?.invoice === name) {
+      throw new ValidationError(
+        `${object.name}.${name} is set by the host and cannot be written: it names the invoice holding the line`,
+        { field: name, rule: "billable_invoice" },
+      );
+    }
     if (!hostCode && hostFilled(object).has(name)) {
       throw new ValidationError(`${object.name}.${name} is set by the host and cannot be written`, {
         field: name,
@@ -1343,6 +1351,8 @@ export async function updateRecord(
     copied?: Record<string, MarkSource[]>;
     /** The record import writes it (`record.import`): someone moving over (issue #281). */
     imported?: boolean;
+    /** Host facts platform code withdraws without moving the record (ADR 0757). */
+    withdraws?: readonly string[];
   } = {},
 ): Promise<boolean> {
   const before = await loadRecord(ctx, object, id);
@@ -1412,6 +1422,7 @@ export async function updateRecord(
   const outcome = await applyTransition(ctx, object, id, before.values, valuesOf(prepared), {
     by,
     imported: options.imported,
+    withdraws: by === "host" ? options.withdraws : undefined,
   });
   const spent = await spenderWrite(
     ctx,

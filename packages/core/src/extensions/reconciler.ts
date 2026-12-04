@@ -754,6 +754,7 @@ export function planFromState(
       ...(object.recurring ? { recurring: object.recurring } : {}),
       ...(object.staffed ? { staffed: object.staffed } : {}),
       ...(object.workedOn ? { workedOn: object.workedOn } : {}),
+      ...(object.billable ? { billable: object.billable } : {}),
       ...(object.occupies ? { occupies: object.occupies } : {}),
       ...(object.located ? { located: object.located } : {}),
       ...(object.agree?.length ? { agree: object.agree } : {}),

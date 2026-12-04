@@ -6,6 +6,7 @@ import type { AcknowledgeSpec } from "./acknowledge.ts";
 import type { AgreementsSpec, HealthNotesSpec } from "./agreements.ts";
 import type { AllowanceSpec } from "./allowance.ts";
 import type { AutomationSpec } from "./automation.ts";
+import type { BillableSpec } from "./billable.ts";
 import type { CalendarEntrySpec } from "./calendar-entry.ts";
 import type { CapacitySpec, ClaimsSpec } from "./capacity.ts";
 import type { ChecklistsSpec } from "./checklists.ts";
@@ -376,6 +377,12 @@ export interface ObjectSpec {
    * staff's time entries against it, read through the host; it keeps no hours of its own.
    */
   workedOn?: WorkedOnSpec;
+  /**
+   * Its records are lines an invoice can take, once (see BillableSpec, ADR 0757): a job's lines.
+   * The host claims a record when it is put on a draft invoice, bills it when the invoice is
+   * issued and gives it back when the invoice is voided.
+   */
+  billable?: BillableSpec;
   /**
    * Who on the staff looks after the Person a record is about (see TeamSpec, ADR 0831): the
    * accounts in its user fields while it is live. A pack role's `looksAfter` reaches records

@@ -2310,6 +2310,42 @@ Tool-only (a shipped pack's tool): enter time someone else worked (they forgot, 
 | `entry.recorded.breakMinutes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `entry.reopenedWhy` | string or null | yes |   |   |
 
+## staffing.time.forRecord
+
+Tool-only (the tool of the pack that declares the object's workedOn): the time recorded against one record (a job), and against each crew place whose partOf leads to it now: each entry's person (name), local date, minutes and state, and the total of approved minutes. Waiting and rejected entries are listed, never totalled. No note, reason or approver. For a person holding the object's readers permission, never an assistant. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Also | called only from a tool's run (`toolOnly`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 |   |
+| `id` | string | yes | min length 1, max length 64 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes |   |   |
+| `id` | string | yes |   |   |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].account` | string | yes |   |   |
+| `items[].name` | string | yes |   |   |
+| `items[].localDate` | string | yes |   |   |
+| `items[].minutes` | integer or null | yes |   | Whole minutes less the break; null while open |
+| `items[].state` | `"open"`, `"waiting"`, `"approved"`, `"rejected"` | yes |   |   |
+| `items[].against` | object | yes |   | The record itself, or a crew place counting to it |
+| `items[].against.object` | string | yes |   |   |
+| `items[].against.id` | string | yes |   |   |
+| `approvedMinutes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | The total of the approved entries' minutes |
+
 ## staffing.time.mine
 
 Tool-only (a shipped pack's tool): your own time: the entry you have open, the shift a start would propose now, and your entries from `from` to `to` (local dates of their start, default the last 14 days; at most 62 days). Yours only. Read-only.
