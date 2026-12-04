@@ -34,7 +34,8 @@ export default defineConfig({
   globalSetup: "./e2e/global-setup.ts",
   // The first page load on a cold `vite dev` can take a while (dependency optimisation).
   expect: { timeout: 15_000 },
-  timeout: 90_000,
+  // A walkthrough holds on each scene's caption and result (e2e/factory-scene.ts), so it gets longer.
+  timeout: walkthrough ? 240_000 : 90_000,
   use: {
     baseURL,
     trace: "retain-on-failure",
