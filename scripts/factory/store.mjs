@@ -34,6 +34,9 @@ export function shared() {
   );
 }
 
+// The browser slots' folder (slots.mjs), beside the state.
+export const browserSlots = () => join(shared(), "browser-slots");
+
 export const paths = {
   state: () => join(shared(), "state.json"),
   scenarios: (id) => join(home(), "scenarios", id),

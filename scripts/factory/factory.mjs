@@ -14,6 +14,8 @@
 //                         reconciles after each batch and every 30 minutes; --merge merges what is
 //                         ready, --feed starts the next; --poll reconciles every <s> (120) instead
 //   feed [--dry-run]      start the next item when the line has room (ranked stages, pulled steps)
+//   parallel <n>          how many items are worked at once
+//   browsers <n>          how many browser runs (e2e, pictures, scenario runs) at once
 //   screens proved|wait   whether feed may take screen steps
 //   merge <id>            merge, if the verdict and green CI are both for the PR's latest commit
 //   rework <id> --by <#> --cause <class>   record rework on a merged item (a bug, a follow-up, a revert)
@@ -81,7 +83,8 @@ import {
   walkthroughProblem,
 } from "./scenarios.mjs";
 import { standIn } from "./session.mjs";
-import { home, itemAt, load, paths, save, shared } from "./store.mjs";
+import { takeSlot } from "./slots.mjs";
+import { browserSlots, home, itemAt, load, paths, save, shared } from "./store.mjs";
 
 // The checkout the factory reads specs, roles and docs from. The installed copy (`factory install`)
 // is told it by the shim, so item workspaces branched from an older main still get today's rules.
@@ -1070,13 +1073,47 @@ const commands = {
     const item = itemAt(load(), process.cwd());
     if (!item) throw new TransitionError("factory browser runs in an item's workspace");
     const run = browserCommand(rest, { home: home() });
+    // Chromium runs take one of the owner's browser slots (slots.mjs); each slot has its own
+    // e2e port, so two runs never meet on one dev server.
+    const slot = run.browser
+      ? takeSlot(browserSlots(), load().browsers ?? 2, { label: item.id })
+      : null;
     console.log(`running ${run.show} (the factory's home stays hidden)`);
-    const r = spawnSync(run.command, run.args, {
-      cwd: item.worktree,
-      stdio: "inherit",
-      env: { ...process.env, ...run.env, PATH: `${dirname(process.execPath)}:${process.env.PATH}` },
-    });
-    process.exitCode = r.status ?? 1;
+    try {
+      const r = spawnSync(run.command, run.args, {
+        cwd: item.worktree,
+        stdio: "inherit",
+        env: {
+          ...process.env,
+          ...run.env,
+          ...(slot ? { E2E_PORT: String(5200 + slot.index) } : {}),
+          PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
+        },
+      });
+      process.exitCode = r.status ?? 1;
+    } finally {
+      slot?.release();
+    }
+  },
+
+  // How many items are worked at once, and how many of their browser runs (e2e, pictures,
+  // scenario runs) may run at once: `factory parallel 10`, `factory browsers 2`.
+  parallel(f) {
+    const n = Number(f._[0]);
+    if (!Number.isInteger(n) || n < 1) throw new Error("factory parallel <n>, n at least 1");
+    const s = load();
+    s.parallel = n;
+    save(s);
+    console.log(`${n} items at a time; browser runs ${s.browsers ?? 2} at a time`);
+  },
+
+  browsers(f) {
+    const n = Number(f._[0]);
+    if (!Number.isInteger(n) || n < 1) throw new Error("factory browsers <n>, n at least 1");
+    const s = load();
+    s.browsers = n;
+    save(s);
+    console.log(`browser runs ${n} at a time; ${s.parallel} items at a time`);
   },
 
   screens(f) {
@@ -1547,7 +1584,7 @@ main: ${m.mainGreen} of the last finished CI runs green`);
       return;
     }
     console.log(
-      `line ${s.line} · ${s.parallel} at a time · ranking ${s.ranking.join(", ") || "none"}`,
+      `line ${s.line} · ${s.parallel} at a time · browsers ${s.browsers ?? 2} at a time · ranking ${s.ranking.join(", ") || "none"}`,
     );
     const items = order(open(s), s.ranking);
     if (!items.length) console.log("No open items.");

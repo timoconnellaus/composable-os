@@ -59,8 +59,9 @@ workspace, and each role runs as a session tab in it, taking turns.
 
 **Order** (`factory next`, `factory queue`): bugs first, then factory fixes from a retro, then
 items the owner marks urgent, then stages in the owner's ranking (dragged into order in kim, or `factory rank 91 29 …`), then
-step number. The factory runs one item at a time (`parallel` in the state file), and the owner
-raises that number when ready. Two rules shape the ranking (`plan.mjs`, agreed 2026-12-03):
+step number. The factory works `parallel` items at once (`factory parallel 10`, the owner's
+setting since 2026-12-04), and runs at most `browsers` of their browser runs at once (`factory
+browsers 2`, the default): see "Browser work runs through the factory". Two rules shape the ranking (`plan.mjs`, agreed 2026-12-03):
 
 - **A started stage is finished first.** A ranked stage with built steps or items goes before
   every ranked stage not yet started.
@@ -126,6 +127,9 @@ only those files.
   the factory runs only those commands in the item's workspace, under its own macOS sandbox
   (`scripts/factory/browser.mjs`). That sandbox hides the factory's home as the session's does,
   but doesn't limit the network (the owner's choice, 2026-12-04).
+  e2e runs, pictures and the factory's own scenario runs each take one of `browsers` slots
+  (`slots.mjs`) and wait for a free one, so many sessions can work while only two drive
+  Chromium. Each slot has its own e2e port.
 
 ## Design
 
