@@ -13,6 +13,7 @@
 //   - while a record stays in a state, the fields every move into that state requires cannot be
 //     emptied.
 import { moveOrigins } from "@composable-os/sdk";
+import { assertChecklistDoneFor } from "../checklists/index.ts";
 import type { ObjectDefinition, StatesDefinition, WindowDefinition } from "../fields/types.ts";
 import { type HandlerContext, personsTool } from "../operation.ts";
 import { guardStatement } from "../recurring/bookkeeping.ts";
@@ -259,6 +260,8 @@ export function statesLifecycle(object: ObjectDefinition, states: StatesDefiniti
       // What every create must give (ADR 0764), on top of what the state it is made in holds.
       const made = before === null ? [...(states.create?.requires ?? [])] : [];
       if (createdIn) {
+        // Made straight into a state its checklist must be done for (ADR 0861).
+        await assertChecklistDoneFor(write.ctx, o, write.id, after, to);
         return { ...base, by: createdIn, requires: [...held(toId), ...made] };
       }
       // Staying where it is: nothing to allow, and what the state holds stays filled.
@@ -317,10 +320,20 @@ export function statesLifecycle(object: ObjectDefinition, states: StatesDefiniti
           originPosition,
         );
       }
+      // A move its checklist must be done for (ADR 0861): refused until the record's run is done,
+      // for every writer, the host included.
+      await assertChecklistDoneFor(write.ctx, o, write.id, after, to);
+      // The host moving a live record whose run was missed to the declared state (ADR 0861): the
+      // declaration is its licence for that declared move, whoever else the move names.
+      const missed =
+        write.by === "host" &&
+        o.checklists?.onMissed === toId &&
+        o.checklists.live.includes(origin);
+      const by: readonly Mover[] = byTool ? [...move.by, "staff"] : move.by;
       return {
         ...base,
         from: originPosition,
-        by: byTool ? [...move.by, "staff"] : move.by,
+        by: missed && !by.includes("host") ? [...by, "host"] : by,
         requires: [...(move.requires ?? []), ...made],
       };
     },

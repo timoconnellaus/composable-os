@@ -351,6 +351,16 @@ export default defineExtension({
           onSite: "present",
         },
       },
+      // Who else is on a job besides its customer (ADR 1141, the trades brief): the agency or
+      // property manager who sent it, the landlord who pays, the tenant who lets the crew in.
+      parties: {
+        roles: [
+          { value: "agency", label: "Agency" },
+          { value: "propertyManager", label: "Property manager" },
+          { value: "landlord", label: "Landlord" },
+          { value: "tenant", label: "Tenant" },
+        ],
+      },
       fields: {
         title: { type: "text", label: "Title", required: true },
         customer: {

@@ -194,6 +194,8 @@ export interface ObjectDefinitionJson {
         states?: Record<string, string> | undefined;
       }
     | undefined;
+  /** The roles parties can have on its records (stage 89 step 5, ADR 1141). */
+  parties?: { roles: { value: string; label: string }[] };
 }
 
 export type FieldDefinitionJson = FieldManifest & {
@@ -1182,6 +1184,9 @@ function checklistsDefinition(
       opens: declared.opens,
       closes: declared.closes,
       live: [...declared.live],
+      ...(declared.oversees ? { oversees: declared.oversees } : {}),
+      ...(declared.requiredFor ? { requiredFor: [...declared.requiredFor] } : {}),
+      ...(declared.onMissed ? { onMissed: declared.onMissed } : {}),
     },
   };
 }
@@ -1633,6 +1638,7 @@ export function buildRegistry(state: SchemaState): Map<string, ObjectDefinition>
       ...(object.definition.byHand ? { byHand: object.definition.byHand } : {}),
       ...(object.definition.calendar ? { calendar: object.definition.calendar } : {}),
       ...(object.definition.archetype ? { archetype: object.definition.archetype } : {}),
+      ...(object.definition.parties ? { parties: object.definition.parties } : {}),
       ...(object.definition.requireOneOf?.length
         ? { requireOneOf: object.definition.requireOneOf }
         : {}),

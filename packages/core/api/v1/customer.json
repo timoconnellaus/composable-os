@@ -1324,7 +1324,7 @@
           },
           "channel": {
             "type": "string",
-            "enum": ["web", "app", "paper", "desk"]
+            "enum": ["web", "app", "paper", "desk", "link"]
           },
           "acceptedAt": {
             "type": "string"
@@ -1555,7 +1555,7 @@
                 },
                 "channel": {
                   "type": "string",
-                  "enum": ["web", "app", "paper", "desk"]
+                  "enum": ["web", "app", "paper", "desk", "link"]
                 },
                 "acceptedAt": {
                   "type": "string"
@@ -5943,6 +5943,183 @@
       "invalidates": []
     },
     {
+      "name": "quote.accept",
+      "description": "Accept a quote from its link, as its customer: give the quote's id and the link's token, the version of the business's quote terms you read, the name you type, and a signature when the terms are agreed to by drawing. Recorded for good as the customer's acceptance of the terms, with the quote as it was shown; a copy is emailed. A quote that asks for a deposit has its deposit invoice issued at once. A quote past its valid-until cannot be accepted.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "quoteId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The quote's id (qt_…)"
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "The token from the quote's link, as the customer's email gave it"
+          },
+          "versionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The quote terms' version you read (agv_…)"
+          },
+          "typedName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The name the person typed beside the box: personal data, never shown to an AI"
+          },
+          "signature": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "type": "number",
+                "const": 1000
+              },
+              "height": {
+                "type": "number",
+                "const": 400
+              },
+              "strokes": {
+                "minItems": 1,
+                "maxItems": 30,
+                "type": "array",
+                "items": {
+                  "minItems": 1,
+                  "maxItems": 5000,
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 400
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                }
+              }
+            },
+            "required": ["width", "height", "strokes"],
+            "additionalProperties": false,
+            "description": "A drawn signature as strokes in a 1000 by 400 box: personal data"
+          }
+        },
+        "required": ["quoteId", "token", "versionId", "typedName"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "quoteId": {
+            "type": "string"
+          },
+          "number": {
+            "type": ["string", "null"]
+          },
+          "state": {
+            "type": "string",
+            "enum": ["accepted", "declined"]
+          },
+          "acceptanceId": {
+            "type": "string"
+          },
+          "depositInvoice": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "number": {
+                    "type": ["string", "null"]
+                  },
+                  "total": {
+                    "type": "number"
+                  }
+                },
+                "required": ["id", "number", "total"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The deposit invoice issued with the acceptance, when the quote asks for one"
+          }
+        },
+        "required": ["quoteId", "number", "state", "acceptanceId", "depositInvoice"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "quote.decline",
+      "description": "Decline a quote from its link, as its customer, with your reason if you want to give one. The business is told. A quote past its valid-until has already lapsed.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "quoteId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The quote's id (qt_…)"
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "The token from the quote's link, as the customer's email gave it"
+          },
+          "reason": {
+            "description": "Why, for the business",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": ["quoteId", "token"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "quoteId": {
+            "type": "string"
+          },
+          "number": {
+            "type": ["string", "null"]
+          },
+          "state": {
+            "type": "string",
+            "enum": ["accepted", "declined"]
+          }
+        },
+        "required": ["quoteId", "number", "state"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
       "name": "stock.get",
       "description": "How many of a thing in stock there are (a variant of an item in a shop). Staff get on hand (sold ones gone), held (by orders being paid for), available (on hand less held) and the reorder level, and the last five movements. Customers and the public get only what the object shows: in stock or sold out, a low-stock warning, or the number available. Read-only; holds nothing.",
       "risk": "read",
@@ -9466,6 +9643,82 @@
       },
       "invalidates": [],
       "pack": "courses"
+    },
+    {
+      "name": "x.equipment.reportFaultAsMember",
+      "description": "Report a problem with a piece of equipment, as a signed-in member: which item (one the business lists for members), what is wrong and how bad (safety_risk, not_working, worn). Do not describe an injury: tell a member of staff. The staff are told at once and look at it; nothing is taken out of use by a member's report. One open report per member per item: reporting the same item again while staff have not closed the first answers with it (alreadyReported). An item that is not listed, or not there, is not found. Your reports and their state are in My reports (my.list of equipment.fault). (Extension tool from Equipment 0.1.0.)",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "description": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 2000
+          },
+          "severity": {
+            "type": "string",
+            "enum": ["safety_risk", "not_working", "worn"]
+          }
+        },
+        "required": ["itemId", "description", "severity"],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "faultId": {
+            "type": "string"
+          },
+          "itemId": {
+            "type": "string"
+          },
+          "alreadyReported": {
+            "type": "boolean",
+            "description": "You had already reported a problem with this item that staff have not closed: that report stands, and no second one is made"
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["reported", "acknowledged", "fixed", "not_a_fault", "duplicate"]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": ["faultId", "itemId", "alreadyReported", "state", "message"],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "me.agreements.due",
+        "me.agreements.get",
+        "me.agreements.list",
+        "me.agreements.pdf",
+        "me.attention",
+        "me.birthday.get",
+        "me.calendarFeed.status",
+        "me.contact.choices",
+        "me.family",
+        "me.get",
+        "me.portal",
+        "me.sessions.list",
+        "my.get",
+        "my.list"
+      ],
+      "pack": "equipment"
     },
     {
       "name": "x.forms.form",

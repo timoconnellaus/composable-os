@@ -157,6 +157,9 @@ describe("default closed (criterion 1)", () => {
       "order.removeCode",
       "order.start",
       "order.view",
+      // Stage 35 step 6 (ADR 0736): the quote's customer accepts or declines it by its link.
+      "quote.accept",
+      "quote.decline",
       // Stage 37 step 1 (ADR 0680): whether a thing in stock can be bought, by its `show`.
       "stock.get",
       // Stage 32a (ADR 0485): a payer starts, reads, cancels and resumes their own
@@ -205,6 +208,9 @@ describe("default closed (criterion 1)", () => {
       "order.removeCode",
       "order.start",
       "order.view",
+      // Stage 35 step 6 (ADR 0736): a quote's link, without an account.
+      "quote.accept",
+      "quote.decline",
       "stock.get",
       // Stage 32a (ADR 0485): a guest subscribes on the provider's page.
       "subscription.start",
@@ -575,6 +581,10 @@ describe("the closed handler context (ADR 0413)", () => {
       "order.view",
       // Stage 43 step 3 (ADR 0581): a practitioner's own account row, read by the principal's id.
       "practitioner.me",
+      // Stage 35 step 6 (ADR 0736): the quote read by its token's hash, its acceptance and deposit
+      // invoice written by the host (the bill-to read org-wide).
+      "quote.accept",
+      "quote.decline",
       // Stage 49 step 4 (ADR 0763): free times read open hours, time off and the time and room
       // claims, core tables, and answer only when someone is free.
       "staffing.free",

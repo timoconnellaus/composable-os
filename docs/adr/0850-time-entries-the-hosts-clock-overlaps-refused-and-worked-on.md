@@ -119,3 +119,32 @@ races, as the shift claim does.
   `finishMissingHours` (number settings), each `personApproves`.
 - Jobs (stage 39) declares `workedOn` on its job and reads its time through the host; its spec must
   use this shape or amend it here.
+
+## Amended 2026-12-04 (stage 58 step 7, the Jobs seam)
+
+Stage 39 (Jobs) needed four things the declaration above did not allow; step 7 built them:
+
+- **`workedOn` on an object on stages** (ADR 0100): `live` is `["open"]`, and time is recorded
+  against a record while its stage's type is open, never won or lost (`not_live`, read with the
+  record when an entry is started, entered or corrected). The contract check refuses any other
+  `live` on a stages object, and `workedOn` on an object with neither states nor stages.
+- **`partOf` as a path**: a relation, as before, or up to three relations (`"visit.job"`), by the
+  mine reach's rules (ADR 0755): each a one-record relation between the pack's own objects, each
+  `personApproves` on a path of more than one, ending at an object of the pack that declares
+  `workedOn` and has no `partOf` of its own. The host follows it when it reads, never copying it
+  onto an entry: a visit moved to another job moves its time; a visit in the Trash leads nowhere.
+- **The declaring pack's tools call the clocking operations** (`clockIn`, `clockOut`, `enter`,
+  `edit`, `withdraw`, `mine`) for the verified person, by every rule above; such a pack records
+  against its own pack's records and other work only (`other_pack`). A shipped pack that declares
+  neither the roster's rules nor `workedOn` is not offered them. Where no pack declares the
+  roster's rules, recording is on for time against a `workedOn` record (no setting, the default
+  numbers) and other work or a plain shift is refused (`time_not_recorded`): nobody would approve
+  it. Where Rostering is installed, its `recordsTime` switches all recording, as before.
+- **`staffing.time.forRecord { object, id }`** (tool-only, read, audited as a read): for a person
+  holding the object's `readers` (an admin, a grant or a pack role's), through the declaring
+  pack's own tool: each entry against the record and against each crew place whose path leads to
+  it now (person's name, local date, minutes, state; never a note, why or approver) and the total
+  of approved minutes. A record of an object without `workedOn` is `not_worked_on`; one in the
+  Trash is not found. One statement reads the entries and names, its bound values the same
+  whatever the number of crew places.
+

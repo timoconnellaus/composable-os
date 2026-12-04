@@ -40,13 +40,16 @@ which a pack cannot hook.
   [`agreements`](/reference/behaviours/#agreements) behaviour on one of its objects (buying a
   membership or a pass, a booking, buying a ticket or a course). The business attaches its
   documents to points; nothing is needed anywhere until a person publishes a document and attaches
-  it.
+  it. The platform has one point of its own, "Accepting a quote" (`quote`), for the business's quote
+  terms: they are agreed to with each quote, from its link, and are never due for anyone.
 - **What is due**: the one question, "what must this Person still agree to for this point". It is
   asked by the orders pipeline when an order or a subscription starts and by the transition engine
   when a record enters a declared state, and guarded at commit.
 - **Acceptance**: a row nobody can change: the version and the hash of what was shown, who it is
   for, who agreed (the person, a guardian, a guest with an order, or staff from paper), how (typed
-  name, drawn signature as its strokes, paper, or in person at the desk) and when.
+  name, drawn signature as its strokes, paper, or in person at the desk) and when. A quote's
+  customer accepting from its link is their own acceptance on the `link` channel, with the quote as
+  it was shown kept beside it and covered by the hash.
 - **Health answers**: a health document's answers, in their own table that no `rec_*` view,
   search, export, dashboard or AI reads. A coach's class list shows only a yes or no "health note"
   ([`healthNotes`](/reference/behaviours/#healthnotes)); reading the answers needs a permission and
@@ -71,7 +74,8 @@ which a pack cannot hook.
   [operations](/capabilities/agreements/operations/) named `agreement.*` (staff), `me.agreements.*`
   (a signed-in customer), `desk.*` (the tablet) and `handover.*` (the hand-over page).
 - **Packs declare points**: Memberships (plans, pass types, passes), Bookings (a booking),
-  Ticketing (ticket types) and Courses (courses, bundles and plans). See the
+  Ticketing (ticket types) and Courses (courses, bundles and plans). The platform declares `quote`
+  on its Quote record (Invoices: `quote.accept`). See the
   [behaviour's reference](/reference/behaviours/#agreements) for each declaration.
 - **Enforcement is in the host**: the orders pipeline, `startSubscription` and the transition
   engine ask what is due, and the write's batch carries a guard, so a document published or

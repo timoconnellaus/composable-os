@@ -281,6 +281,11 @@ export interface ObjectDefinition {
   byHand?: ByHandDefinition;
   /** Extension objects: the archetype it took and its field map (stage 89, ADR 1140), a mark only. */
   archetype?: ArchetypeMark;
+  /**
+   * Extension objects: the roles a person or an organisation can have on its records (stage 89
+   * step 5, ADR 1141). Only an object declaring them has parties (`party.*`).
+   */
+  parties?: { roles: readonly { value: string; label: string }[] };
   /** The date its records are about, which a calendar lays them out by (ADR 1051). */
   calendar?: { date: string; end?: string | undefined } | undefined;
   /**
@@ -922,6 +927,12 @@ export interface ChecklistsDefinition {
   opens: string;
   closes: string;
   live: readonly string[];
+  /** Who oversees its runs (ADR 0861): a restricted permission of the pack; absent, who rosters. */
+  oversees?: string | undefined;
+  /** States a record enters only once its run is done (ADR 0861). */
+  requiredFor?: readonly string[] | undefined;
+  /** The state the host moves a live record to when its run is closed missed (ADR 0861). */
+  onMissed?: string | undefined;
 }
 
 /**

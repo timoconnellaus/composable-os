@@ -107,7 +107,7 @@ A piece of work for a customer, or an internal project, moving through the stage
 | Title field | `title` |
 | Listed in | the menu, in its suggested place |
 | Suggested place | `jobs`, position 30 |
-| Behaviours | [`stages`](/reference/behaviours/#stages), [`agreements`](/reference/behaviours/#agreements), [`unique`](/reference/behaviours/#unique) |
+| Behaviours | [`stages`](/reference/behaviours/#stages), [`agreements`](/reference/behaviours/#agreements), [`parties`](/reference/behaviours/#parties), [`unique`](/reference/behaviours/#unique) |
 | Indexes | `stage`; `pipeline, status`; `status, updatedAt`; `customer`; `site`; `organisation`; `owner, status` |
 | Owner field | `owner` |
 
@@ -233,6 +233,26 @@ A piece of work for a customer, or an internal project, moving through the stage
       },
       "onSite": "present"
     }
+  },
+  "parties": {
+    "roles": [
+      {
+        "value": "agency",
+        "label": "Agency"
+      },
+      {
+        "value": "propertyManager",
+        "label": "Property manager"
+      },
+      {
+        "value": "landlord",
+        "label": "Landlord"
+      },
+      {
+        "value": "tenant",
+        "label": "Tenant"
+      }
+    ]
   },
   "unique": [
     {

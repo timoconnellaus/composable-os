@@ -10,6 +10,7 @@
 // operations redact them (`redact`), and every message names the rule only.
 import type { CoreDatabase } from "@composable-os/db";
 import { type Compilable, type CompiledQuery, type Kysely, sql } from "kysely";
+import { sha256Hex } from "../digest.ts";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../errors.ts";
 import { newId } from "../ids.ts";
 import { notifyStatements } from "../notifications/send.ts";
@@ -36,7 +37,7 @@ export interface AcceptRequest {
   /** The customer account that agreed (self or guardian), or null. */
   accountId?: string | null;
   email?: string | null;
-  channel: "web" | "app" | "paper" | "desk";
+  channel: "web" | "app" | "paper" | "desk" | "link";
   /**
    * At the desk (stage 44 step 6, ADR 0649): the session it was made in, which names the staff
    * account that started it and the enrolled device. The database requires it, claimed and
@@ -55,6 +56,12 @@ export interface AcceptRequest {
   };
   /** The staff user who typed in a paper form's answers. */
   enteredBy?: string | null;
+  /**
+   * What was shown with the version, filled in by the host (stage 35 step 6, ADR 0736): a quote's
+   * number, lines and totals, for a document attached at the `quote` point. Kept as the
+   * acceptance's `context`, and covered by `shown_hash` (`shownHash`).
+   */
+  context?: unknown;
   /**
    * The same person agreeing to the same version again (with the same answers) records nothing
    * and sends nothing: the existing acceptance is the answer (review of PR #274, 7b).
@@ -116,6 +123,14 @@ export async function healthYesNotice(
     now,
   );
   return plan.statements;
+}
+
+/**
+ * What an acceptance's `shown_hash` covers (ADR 0736): the version's hash alone, or with the
+ * context shown beside it, the SHA-256 of the version's hash, a newline and the context's JSON.
+ */
+export async function shownHash(versionHash: string, context: string | null): Promise<string> {
+  return context === null ? versionHash : sha256Hex(`${versionHash}\n${context}`);
 }
 
 export async function planAcceptance(
@@ -285,13 +300,15 @@ export async function planAcceptance(
   }
 
   const id = newId("agreementAcceptance");
+  const context = request.context === undefined ? null : JSON.stringify(request.context);
   const statements: (Compilable | CompiledQuery)[] = [
     agreementsGuard(rev),
     db.insertInto("core_agreement_acceptance").values({
       id,
       document_id: version.document_id,
       version_id: version.id,
-      shown_hash: version.hash,
+      shown_hash: await shownHash(version.hash, context),
+      context,
       person_id: request.personId,
       by: request.by,
       agent_person_id: request.by === "guardian" ? (request.agentPersonId ?? null) : null,

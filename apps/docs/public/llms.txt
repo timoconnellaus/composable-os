@@ -16,7 +16,7 @@
 - [Client apps and blocks](https://docs.composableos.dev/guides/client-apps-and-blocks/): A company's own web and mobile apps, the typed client, and blocks copied with cos add.
 - [Deploying](https://docs.composableos.dev/guides/deploying/): Installing a product, a company's own repository and cos deploy, upgrades and rollback.
 - [Extensions and packs](https://docs.composableos.dev/guides/extensions/): What an extension declares, how a pack is made, and how both are checked.
-- [Presets](https://docs.composableos.dev/guides/presets/): How a preset gives a kind of business its menu, record tabs and Settings, how one is written, and how a client picks it.
+- [Products](https://docs.composableos.dev/guides/products/): What a product is (its packs, menu and words), how one is written and changed, how a client names one and adds to it, and a bespoke product in a client repository.
 
 ## Packs
 
@@ -62,7 +62,7 @@
 - [Deals: operations and tools](https://docs.composableos.dev/packs/deals/tools/)
 - [Equipment: data model](https://docs.composableos.dev/packs/equipment/data-model/)
 - [Equipment: decisions](https://docs.composableos.dev/packs/equipment/decisions/)
-- [Equipment](https://docs.composableos.dev/packs/equipment/): A register of what a business owns and looks after, with tags, suppliers, costs and warranties; faults reported by staff; items taken out of service by any staff member and put back by a manager.
+- [Equipment](https://docs.composableos.dev/packs/equipment/): A register of what a business owns and looks after, with tags, suppliers, costs and warranties; faults reported by staff and signed-in members; items taken out of service by any staff member and put back by a manager; members see what is out of order.
 - [Equipment: messages](https://docs.composableos.dev/packs/equipment/messages/)
 - [Equipment: permissions and roles](https://docs.composableos.dev/packs/equipment/permissions/)
 - [Equipment: screens](https://docs.composableos.dev/packs/equipment/screens/)
@@ -203,6 +203,12 @@
 - [Booking system copy: operations](https://docs.composableos.dev/capabilities/outside/operations/)
 - [Booking system copy: permissions](https://docs.composableos.dev/capabilities/outside/permissions/)
 - [Booking system copy: screens](https://docs.composableos.dev/capabilities/outside/screens/)
+- [Parties: behaviours](https://docs.composableos.dev/capabilities/parties/behaviours/)
+- [Parties: decisions](https://docs.composableos.dev/capabilities/parties/decisions/)
+- [Parties](https://docs.composableos.dev/capabilities/parties/): People and organisations on a record in a role its object declares, one core record read the same way on every object.
+- [Parties: operations](https://docs.composableos.dev/capabilities/parties/operations/)
+- [Parties: permissions](https://docs.composableos.dev/capabilities/parties/permissions/)
+- [Parties: screens](https://docs.composableos.dev/capabilities/parties/screens/)
 - [Screen versions: behaviours](https://docs.composableos.dev/capabilities/screen-versions/behaviours/)
 - [Screen versions: decisions](https://docs.composableos.dev/capabilities/screen-versions/decisions/)
 - [Screen versions](https://docs.composableos.dev/capabilities/screen-versions/): A client's built screens stored in the host as versions that never change once sealed, checked file by file, kept apart per client.
@@ -458,6 +464,7 @@
 - [organisation.* operations](https://docs.composableos.dev/reference/operations/organisation/): The core operations named organisation.*
 - [outbound.* operations](https://docs.composableos.dev/reference/operations/outbound/): The core operations named outbound.*
 - [outside.* operations](https://docs.composableos.dev/reference/operations/outside/): The core operations named outside.*
+- [party.* operations](https://docs.composableos.dev/reference/operations/party/): The core operations named party.*
 - [person.* operations](https://docs.composableos.dev/reference/operations/person/): The core operations named person.*
 - [personCode.* operations](https://docs.composableos.dev/reference/operations/personcode/): The core operations named personCode.*
 - [places.* operations](https://docs.composableos.dev/reference/operations/places/): The core operations named places.*

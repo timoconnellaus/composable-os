@@ -1323,6 +1323,22 @@ export interface CoreRecordFileTable {
   attached_at: Defaulted<string | null>;
 }
 
+/**
+ * Migration 1830 (stage 89 step 5, ADR 1141): a person or an organisation on a record, in a role
+ * the record's object declares (`parties: { roles }`).
+ */
+export interface CorePartyTable {
+  id: string;
+  object_type: string;
+  record_id: string;
+  person_id: Defaulted<string | null>;
+  organisation_id: Defaulted<string | null>;
+  role: string;
+  note: Defaulted<string | null>;
+  added_by: Defaulted<string | null>;
+  created_at: string;
+}
+
 /** Migration 1231 (stage 56, ADR 0831): a staff account that looks after a Person. */
 export interface CorePersonCarerTable {
   id: string;
@@ -1651,7 +1667,8 @@ export interface CoreAgreementAcceptanceTable {
   email: Defaulted<string | null>;
   how: "typed" | "drawn" | "paper";
   typed_name: string | null;
-  channel: "web" | "app" | "paper" | "desk";
+  /** `link`: the quote's customer by its emailed link (stage 35 step 6, migration 1032). */
+  channel: "web" | "app" | "paper" | "desk" | "link";
   desk_session_id: Defaulted<string | null>;
   accepted_at: string;
   signed_on: Defaulted<string | null>;
@@ -2400,6 +2417,8 @@ export interface CoreQuoteTable extends DocumentColumns {
   decline_reason: Defaulted<string | null>;
   withdrawn_at: Defaulted<string | null>;
   expired_at: Defaulted<string | null>;
+  /** Migration 1032: the SHA-256 of the link's token, given at send; never the token itself. */
+  token_hash: Defaulted<string | null>;
 }
 
 /** Migration 1030: an invoice. Once issued, the database refuses any change to what it says. */
@@ -2873,6 +2892,39 @@ export interface CorePayLineTable {
   list_taken: number | null;
   marked_by: string | null;
   flagged: number;
+  /**
+   * Migration 1272 (stage 58 step 3, ADR 0852): where its minutes came from. A line locked before
+   * it reads as a roster line, nothing recorded.
+   */
+  source: Generated<"roster" | "entry">;
+  /** Shift plus set-up and pack-down minutes; null on a line locked before migration 1272. */
+  rostered_minutes: number | null;
+  recorded_minutes: Generated<number>;
+  break_minutes: Generated<number>;
+  /** How many approved entries it counts. */
+  entries: Generated<number>;
+  /** 1: a by-time shift with no approved entry, counted from the roster and for review. */
+  not_recorded: Generated<number>;
+  /** Who approved its entries (names). */
+  approved_by: string | null;
+}
+
+/** Migration 1272 (stage 58 step 3, ADR 0852): one approved leave day in a locked pay period. */
+export interface CorePayLeaveLineTable {
+  period_id: string;
+  n: number;
+  account_id: string;
+  name: string;
+  email: string;
+  request_id: string;
+  local_date: string;
+  type_id: string;
+  type_name: string;
+  paid: number;
+  unit: "hours" | "days";
+  /** Minutes for an hours type, hundredths of a day for a days type. */
+  amount: number;
+  approved_by: string | null;
 }
 
 /** Migration 1150 (stage 52 step 1, ADR 0790): one version of one closed month. */
@@ -5049,6 +5101,7 @@ export interface CoreDatabase {
   core_note_kind: CoreNoteKindTable;
   core_record_file: CoreRecordFileTable;
   core_record_file_guard: { rule: string; ok: number };
+  core_party: CorePartyTable;
   core_agreement_document: CoreAgreementDocumentTable;
   core_agreement_version: CoreAgreementVersionTable;
   core_agreement_point: CoreAgreementPointTable;
@@ -5127,6 +5180,7 @@ export interface CoreDatabase {
   core_staff_not_worked: CoreStaffNotWorkedTable;
   core_pay_period: CorePayPeriodTable;
   core_pay_line: CorePayLineTable;
+  core_pay_leave_line: CorePayLeaveLineTable;
   core_finance_period: CoreFinancePeriodTable;
   core_finance_entry: CoreFinanceEntryTable;
   core_finance_entry_line: CoreFinanceEntryLineTable;

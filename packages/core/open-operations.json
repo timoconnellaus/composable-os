@@ -573,6 +573,26 @@
       }
     },
     {
+      "name": "quote.accept",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "write",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "write",
+        "addressCounts": "invalid"
+      }
+    },
+    {
+      "name": "quote.decline",
+      "audiences": ["staff", "customer", "public"],
+      "risk": "write",
+      "hostInternal": true,
+      "perAddress": {
+        "tier": "write",
+        "addressCounts": "invalid"
+      }
+    },
+    {
       "name": "staffing.free",
       "audiences": ["staff", "customer", "public"],
       "risk": "read",
@@ -791,6 +811,12 @@
       "audiences": ["customer"],
       "risk": "read",
       "pack": "courses"
+    },
+    {
+      "name": "x.equipment.reportFaultAsMember",
+      "audiences": ["customer"],
+      "risk": "write",
+      "pack": "equipment"
     },
     {
       "name": "x.forms.form",

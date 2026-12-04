@@ -36,7 +36,10 @@ These components are also the web base layer a client app copies (`blocks/ui-*`,
 A block needs a component that is not there yet: add it here (or take it from shadcn), name it in
 `COMPONENTS` in `blocks/web-base.mjs`, run the generator, and add its preview
 (`apps/screens/previews/ui-<name>.tsx`). Never write a component in `blocks/ui-*`, and never
-hand-write in a screen an element one of these holds.
+hand-write in a screen an element one of these holds. `pnpm lint` refuses, in a web block or the
+app, a hand-written `<select>`, `<textarea>`, `<table>`, `<input>` or `<button>`, a `<label>`, an
+error line (`role="alert"`, or words in the destructive colour) or an `aria-pressed` button
+(`scripts/check-shared-parts.mjs`), and a block whose `dependsOn` does not match its imports (`scripts/check-blocks.mjs`).
 
 Money, dates and clock times are written with the display helpers (`formatMinor`, `formatDay`,
 `formatClock` and the rest, `packages/sdk/src/display.ts`, from `@composable-os/client`), never a

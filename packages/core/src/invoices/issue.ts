@@ -41,6 +41,7 @@ import { loadDiscountLimit, loadOrderCurrency } from "../orders/settings.ts";
 import { holdsPermission } from "../principals.ts";
 import { loadGeneralSettings } from "../settings.ts";
 import { addLocalDays, localDateStart, localDay, parseLocalDate } from "../time/local.ts";
+import { SYSTEM_USER } from "../users.ts";
 import { billOnIssue } from "./billable.ts";
 import {
   auditSnapshot,
@@ -118,7 +119,7 @@ export async function invoiceDiscountsWithinLimit(
 }
 
 /** The business's local day for `now`, and the last instant of a local date, in its timezone. */
-async function businessDays(db: Kysely<CoreDatabase>, now: string) {
+export async function businessDays(db: Kysely<CoreDatabase>, now: string) {
   const zone = (await loadGeneralSettings(db)).timezone || "UTC";
   return {
     today: localDay(now, zone).date,
@@ -135,8 +136,14 @@ async function businessDays(db: Kysely<CoreDatabase>, now: string) {
   };
 }
 
-/** The bill-to as it is printed, fixed at issue: whom it is for, their address and email. */
-async function billToPrinted(ctx: HandlerContext, doc: InvoiceRow) {
+/**
+ * The bill-to as it is printed, fixed at issue (or a quote's at send): whom it is for, their
+ * address and email.
+ */
+export async function billToPrinted(
+  ctx: HandlerContext,
+  doc: Pick<InvoiceRow, "person_id" | "organisation_id">,
+) {
   // Through the seam, as the staff caller reads them (checkBillTo has read both already).
   const person = (await ctx.records.get("person", doc.person_id as string)).values;
   const text = (value: unknown) =>
@@ -274,7 +281,13 @@ export async function issueInvoice(
   ctx: HandlerContext,
   doc: InvoiceRow,
   lines: readonly LineRow[],
+  /**
+   * `host`: the host issues it itself (a quote's deposit invoice, in its acceptance's batch,
+   * stage 35 step 6): written as the system's, and its event names no staff account.
+   */
+  options: { host?: boolean } = {},
 ): Promise<IssuedInvoice> {
+  const by = options.host ? SYSTEM_USER.id : ctx.user.id;
   requireDraft("invoice", doc);
   if (!doc.person_id) {
     throw new ValidationError("An invoice is issued to someone: give it whom it bills (billTo)", {
@@ -406,7 +419,7 @@ export async function issueInvoice(
     order_id: orderId,
     business: businessSnapshot(settings),
     updated_at: ctx.now,
-    updated_by: ctx.user.id,
+    updated_by: by,
     ...printed,
   };
   // The number first, then the order: the database makes an invoice's order only once the
@@ -440,7 +453,7 @@ export async function issueInvoice(
       amount: doc.total,
       currency: doc.currency,
       at: ctx.now,
-      byUser: ctx.user.id,
+      byUser: options.host ? null : ctx.user.id,
     }),
   );
   // The billable records it holds are billed, and what they belong to invoiced (ADR 0757).

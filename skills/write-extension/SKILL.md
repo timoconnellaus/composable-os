@@ -41,10 +41,15 @@ Read these before writing. They are the source of truth; this skill only gives t
    and its name must equal the id. An object may not take a core name (`person`, `task`, ...).
 3. **Create the package.** Copy `package.json`, `tsconfig.json` and `vitest.config.ts` from
    `packs/lifecycle/`, rename the package `@composable-os/pack-<id>`, then run `pnpm install`.
-   Add the id to `packs` in the host's definition (`hosts/<host>/host.ts`): only the
-   packs a host lists are bundled into its release, and each is installed in every deployment
-   of that host at boot. A product (`products/<id>/product.ts`) that should run it lists it in
-   its own `packs` too, and must list it if its menu names it (step 8). Keep `composableOs.optional: true` in `package.json` unless the
+   Add the id to `packs` in the hosted product's definition (`hosts/composable/host.ts`), or to
+   `HOSTED_PACKS_LEFT_OUT` there with the reason it is left out:
+   `scripts/release/test/hosted-product.test.ts` fails on a pack in neither. A host's `packs` are
+   what a client with no product is offered; a pack the CRM host should offer goes in the `packs`
+   of `hosts/crm/host.ts` too. Every release carries every pack in `packs/` (stage 81, ADR
+   1002); what a business runs is its product's. A product (`products/<id>/product.ts`) that should run it lists it in its
+   `packs` (and in its `packs` in `products/released.json`), and must list it if its menu names
+   it (step 8); each client of that product installs it at its next request. A client whose
+   product does not list it gets it only as an addition (`COS_ADDITIONS`). Keep `composableOs.optional: true` in `package.json` unless the
    request says everyone gets it: an optional extension does nothing until an admin installs it,
    so say that when you report the work.
    **Declare its tier** in `defineExtension`: `tier: "general"` when a business of a different
@@ -132,17 +137,32 @@ Read these before writing. They are the source of truth; this skill only gives t
    key: naming another extension's object is the dependency, and that extension must be installed
    first. See Leads: `fields["deals.deal"]`, and `@composable-os/pack-deals` in its
    `devDependencies` for tests.
+
+   **People on a record in a role are parties, not an object of yours** (ADR 1141). When a record
+   has people on it besides its customer (a job's tenant and landlord, a deal's decision maker,
+   a matter's other side), declare the roles on the object:
+   `parties: { roles: [{ value: "tenant", label: "Tenant" }, …] }` (values camelCase and unique).
+   Don't write a "participant" object with a role and a relation to person: parties are one core
+   record the person page and cross-object searches read, with `party.add`, `party.remove` and
+   `party.list` on any object that declares roles, granted by that object (`permissions.write`
+   to add or remove, as `record.*` is). To move an existing participant-like object onto parties,
+   retire it from the manifest and name it in `parties.carry: { from, record, person (or
+   organisation), role, note? }`: the upgrade that hides it carries its live records once, and
+   `extension.check` counts them first. See Deals.
 6. **Declare permissions**, the least that works. Your own objects need none. `read` and `write`
    name other objects, `operations` names operations exactly, and any of them needs `"ops"` in
    `modules`. Views, tabs and panels over other objects need no permission; only code does.
    Never list `record.*`, `my.*` or `state.resolve` in `operations`: they are granted by object,
-   and a listed one reaches every object. A field or setting only a person should change (a
+   and a listed one reaches every object (so are `party.*` calls naming a record's object). A field or setting only a person should change (a
    gym's booking rules) is `personApproves: true`: anyone else's write of it waits for a person's
    approval (not a tool's `humanOnly`, which refuses everyone else). A
    customer field set only when the record is made (a booking's class) goes in
    `customer.createOnly` (ADR 0507). A record its customer may take back (a logged set ticked by
    mistake) declares `customer.delete: true`, and the tool puts it in the Trash with `my.delete`
-   (ADR 0414, amended); without it a customer deletes nothing.
+   (ADR 0414, amended); without it a customer deletes nothing. When it was made is the record's
+   own `createdAt`: list it in `customer.read`, never add a field that copies it (ADR 0862). A
+   field the customer's tool sets once and nobody changes after (what a report says) stays
+   read-only and goes in the tool's `customerFields`: the tool sets it when it makes the record.
 7. **Add indexes and seeds.** One index for each field a list filters or sorts by. `seed` for
    set-up records people will then edit (Deals: `objects.pipeline.seed`, `objects.stage.seed`).
 8. **Show it.** `place: { key, order }` suggests the place the object's list goes in (ADR 1000):
@@ -154,7 +174,7 @@ Read these before writing. They are the source of truth; this skill only gives t
    `navigation: "settings"`, with the `place` their list sits under in Settings. `settingsPlace`
    names the place your `settings` are about. `nav`, `navigation: "main"` and `navigationOrder`
    are refused. Where a place sits is the product's **menu** (`menu` in `products/<id>/product.ts`,
-   `docs/guides/presets.md`): for a pack a product lists, add each new screen and list to that
+   `docs/guides/products.md`): for a pack a product lists, add each new screen and list to that
    menu (or its `menu.leaves`) in the same change, or the products' check (`checkProduct`,
    `products/src/check.ts`) fails. Then `owner`; `views` for saved lists and boards; `recordTabs` and `recordPanels` to show your
    records on another record's page: each record tab (and a record screen's `record`) names the

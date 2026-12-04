@@ -457,7 +457,13 @@ function packRoleRefusal(role: HeldPackRole, op: AnyOperation): ForbiddenError {
 /** The object an operation reads or writes, for extension permission checks. */
 export function operationObject(op: AnyOperation, input: unknown): string | null {
   // state.resolve reads one object's record as the write would (ADR 0507): granted by object.
-  if (op.name.startsWith("record.") || op.name.startsWith("my.") || op.name === "state.resolve") {
+  // party.* is about the record it names (ADR 1141): granted by its object, as record.* is.
+  if (
+    op.name.startsWith("record.") ||
+    op.name.startsWith("my.") ||
+    op.name.startsWith("party.") ||
+    op.name === "state.resolve"
+  ) {
     const object = (input as { object?: unknown } | null)?.object;
     return typeof object === "string" ? object : null;
   }

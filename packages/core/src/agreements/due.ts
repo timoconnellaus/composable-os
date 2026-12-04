@@ -61,7 +61,17 @@ interface Attached {
   versions: Map<string, { number: number; effectiveFrom: string }>;
 }
 
-/** The live documents attached to `point` (or to any point), with what is in effect. */
+/**
+ * Points whose documents are agreed to once per document they come with, never once per person:
+ * the platform's `quote` point (stage 35 step 6, ADR 0736), whose terms are accepted with each
+ * quote. They are never "due" for anyone, so asking about every point leaves them out.
+ */
+export const PER_DOCUMENT_POINTS: readonly string[] = Object.freeze(["quote"]);
+
+/**
+ * The live documents attached to `point` (or to any point a person is asked about: every one but
+ * `PER_DOCUMENT_POINTS` and the points asked for a record), with what is in effect.
+ */
 export async function attachedDocuments(db: Db, point: string | null): Promise<Attached[]> {
   let query = db
     .selectFrom("core_agreement_point as p")
@@ -69,18 +79,14 @@ export async function attachedDocuments(db: Db, point: string | null): Promise<A
     .select(["d.id", "d.kind", "d.agree_from", "d.current_version_id", "p.point"])
     .where("d.state", "=", "live")
     .where("d.current_version_id", "is not", null);
-  if (point !== null) query = query.where("p.point", "=", point);
   // A point asked for a record (ADR 0753) is never due for a person: it is asked of one record.
-  const recordPoints = [
-    ...new Set(
-      listObjects()
-        .filter((o) => o.agreements?.record)
-        .map((o) => o.agreements?.point as string),
-    ),
-  ];
-  if (point === null && recordPoints.length) {
-    query = query.where("p.point", "not in", recordPoints);
-  }
+  const recordPoints = listObjects()
+    .filter((o) => o.agreements?.record)
+    .map((o) => o.agreements?.point as string);
+  query =
+    point !== null
+      ? query.where("p.point", "=", point)
+      : query.where("p.point", "not in", [...new Set([...PER_DOCUMENT_POINTS, ...recordPoints])]);
   const rows = await query.orderBy("d.created_at").orderBy("d.id").execute();
   const ids = [...new Set(rows.map((r) => r.id))];
   if (!ids.length) return [];

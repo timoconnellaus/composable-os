@@ -273,6 +273,8 @@ the next agreed brief can test them, not built:
    `party.remove` and `party.list` run on any object that declares it, with that object's read and
    update permissions, and refuse a role the object does not declare (tests).
 3. The record page shows its parties; the person page shows "On these records" across objects.
+   *Split out (owner, 2026-12-04): built as its own screens item, issue #720, after a mockup round;
+   step 5 builds criteria 1, 2 and 4.*
 4. Deals' participants are carried over by a pack data step (dry run counted first; a test that
    every participant's deal, person and role survive) and `deals.participant` is retired; Jobs
    declares agency, property manager, landlord and tenant.
@@ -339,8 +341,12 @@ parallel).
   onto scheduled, done or cancelled, several sharing one; the mark and `schema.objects` carry it); class, appointment and visit (with its crew places) adopt it,
   their snapshot diff the mark only; ADR 1140 amended, no migration
 
-- **Step 5** — not built — Parties, a core record;
-  Deals' participants moved onto it; Jobs' roles
+- **Step 5** — built — PR #726 — Parties, a core record: `core_party` (migration 1830),
+  `parties: { roles }` checked by `validateManifest`, `party.add`, `party.remove` and `party.list`
+  granted by the object, erase, merge and the Trash; Deals' participants carried by the pack data
+  step `parties.carry` (counted by the dry run first) and `deals.participant` retired, Leads'
+  convert adding a party; Jobs' four roles; the parties capability overview; ADR 1141 amended
+  (criterion 3, the screens, split out to issue #720, owner 2026-12-04)
 
 - **Step 6** — not built — needs: step 2, step 3, step 4, stage 86 step 1 — Roles and screen
   bindings named by each archetype

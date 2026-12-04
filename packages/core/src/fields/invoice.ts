@@ -108,6 +108,10 @@ export const quoteObject = defineObject({
   source: "rec_quote",
   titleField: "number",
   defaultSort: { field: "createdAt", direction: "desc" },
+  // The platform's own agreement point (stage 35 step 6, ADR 0736): the business attaches its quote
+  // terms here, and the customer accepts them with each quote, by its link. Never "due" for a
+  // person (agreements/due.ts, PER_DOCUMENT_POINTS): no purchase or booking asks it.
+  agreements: { point: "quote", label: "Accepting a quote", suggests: ["terms"] },
   fields: [
     { name: "id", label: "ID", type: "id", column: "id", filterable: true, sortable: true },
     text("number", "Number", "number"),

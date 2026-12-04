@@ -11,14 +11,41 @@ is `create-composable-os` (its command is `cos`). Site: composableos.dev.
 _Avoid_: framework, engine
 
 **Product**
-A named composition: which packs are on, the org's own extensions, names and branding, and (from
-stage 24) client apps. Stage 81 (ADR 1002) makes a product what a business runs (its packs, its
-menu and its words) and calls what is deployed the **host**; until its step 2 the packs and names
-are in the host definition, `hosts/<id>/host.ts`, and in a client repo's `product.ts`. The CRM
-is sold to many orgs; Ghetto Movement (stage 27) is a product for one org. Nothing in the data
-model knows about products. Stage 91 (ADR 1160) widens it to the whole composition: also its
-glossary and messages, starters, **product setup**, the switchable parts of packs it turns on
-(`features`), the order of its objects' bindings (`bindings`), a demo dataset and **scenarios**.
+What one kind of business runs, built once in code (stage 81, ADR 1002, as built): "the gym
+product" is one definition, `products/<id>/product.ts` (`defineProduct`, `@composable-os/products`),
+and every client of that kind runs it. It holds its **packs**, its **menu** (stage 79's places,
+tabs, each role's menu, record tabs and Settings by place, ADR 1000) and its **words**; stage 91
+(ADR 1160) adds its **product setup**, the switchable parts it turns on (`features`), the order of
+its objects' bindings (`bindings`), a demo dataset and **scenarios**. `gym` and `crm` ship, each
+held by `checkProduct` to every pack the release carries; a pack a product drops is **retired**,
+never silently removed (`products/released.json`). A client names its product once
+(`COS_PRODUCT`, `cos client add --product`) and its **additions** apart; the host derives its
+packs and its menu, and nothing else of the product is copied onto the client, so a change to a
+product reaches every client of it at the next release. A single-client host takes its host's
+`defaultProduct` (`crm` for the CRM). A client that needs something taken away or renamed is
+**bespoke**, with a product of its own. What is deployed is the **host**, not a product (before
+stage 81 a "product" was the deployment's names, now the **host definition**). Nothing in the data
+model knows about products: packs stay general and never know which product they are in.
+_Avoid_: preset (its menu), template, plan, edition; product, for what is deployed
+
+**Addition** (stage 81, ADR 1002)
+What one client has beyond its product: a pack the release carries and the product does not list
+(with what it requires), a switchable part of one of its packs (`<pack>:<part>`), or the client's
+own extensions (`COS_ORG_EXTENSIONS`). Held in the registry as `COS_ADDITIONS`
+(`cos client add --add`, `cos client setting set <client> COS_ADDITIONS …`). Additions only add: there is no setting
+that removes, renames or reorders anything of the product, one already in the product or not
+carried is refused, and an addition is never taken away (only wider). What it offers is placed
+by `places.mine` where it suggests. A client with additions is still a client of its product.
+_Avoid_: customisation, override, extra
+
+**Bespoke** (stage 81, ADR 1002)
+A client whose product cannot be a shipped product plus additions (something taken away, renamed
+or reordered): it has a product of its own in its own client repository, `menu` in its
+`product.ts` (`defineClientProduct`, started by `cos product copy gym`), checked by `cos deploy`
+(`checkBespokeProduct`) and pinned by hash beside its own extensions (`COS_PRODUCT_DEFINITION`).
+Built on the client's own account (step 6); on the shared host it is stage 81 step 7, not built.
+The registry row's `tier` (`standard` or `bespoke`) records which a client is.
+_Avoid_: custom product, fork
 
 **Host definition**
 What a **host** is deployed as (stage 81, ADR 1002): `hosts/<id>/host.ts` (`defineHost`,
@@ -2359,7 +2386,9 @@ One record that a person agreed to one version of a document: by themselves, by 
 a dependant, by a **guest** with their order (the Person's from the verified payment), or **recorded
 from paper** by a person on the staff (shown as that, never as the member's own), or **at the desk**
 on the business's tablet in a session a person on the staff started (the member's own, shown as
-"agreed in person on the business's device"). It holds the version and the hash of what was shown,
+"agreed in person on the business's device"), or **by a quote's link** (stage 35 step 6: the quote's
+customer accepting its terms, channel `link`, with the quote as shown as its context, ADR 0736). It
+holds the version and the hash of what was shown,
 who, how (typed, drawn, paper) and when; never the device or internet address. Nobody can change it:
 the database refuses every statement but setting its Person (settlement, merge) and clearing who
 it names (erase), ADR 0642. A drawn **signature** is kept as its strokes. It is
@@ -2662,9 +2691,17 @@ why); locking again makes a new version. It is exported as CSV for payroll. No r
 Read only with `rostering:pay` (admins and by grant), by a person, never an assistant. Each staff
 member also sees **their own** totals and lines for a period (Rostering's `myPay`, the owner's
 decision of 2026-11-24): the same figures, nothing about anyone else, never through an assistant.
+**From recorded hours** (stage 58 step 3, ADR 0852): from a date the business sets (Rostering's
+"Pay counts recorded hours from", empty by default), a person counted by time is paid from their
+approved time entries: a shift with approved entries counts their minutes less breaks (no set-up or
+pack-down added), a shift with none counts its rostered time and is flagged **not recorded**, and
+an approved entry with no shift (a job, other work) is a line of its own. Each line says its
+**source** (the roster or entries). Every approved leave day is a **leave line**, in its own section
+and in no total. A period is not locked while an entry or a leave request in it waits; after the
+lock they never change.
 _Avoid_: payroll, wages; timesheet (a person's time entries in a period, below, not the period)
 
-**Time entry**, **Timesheet** and **Worked on** (stage 58, built in steps 1 and 2: ADRs 0850, 0851)
+**Time entry**, **Timesheet** and **Worked on** (stage 58, built in steps 1, 2 and 7: ADRs 0850, 0851)
 A **time entry** is one stretch of time a staff member worked: a start and a finish, unpaid break
 minutes they entered, against one of their own shifts, a job (a record whose object declares
 **`workedOn`**: time can be recorded against it) or nothing (**other work**). **Clocked** when they
@@ -2680,7 +2717,10 @@ someone counted by time with nothing recorded), **unrostered** (time with no shi
 ends, it is marked **finish missing** and its person told; no finish is invented. Two entries of
 one person never overlap, refused by the database. A person's **timesheet** for a pay period is
 their time entries in it: a view, not a record. A job keeps no hours of its own: its time is the
-entries against it. Personal: in no `rec_*` view, read and changed by the person, never an AI.
+entries against it, and against each crew place whose visit's job it is (**part of**), read by
+whoever holds the job's **readers** permission. A job on stages takes time while its stage is open.
+Where no Rostering is installed, those readers are its approvers, and time is recorded against jobs
+only. Personal: in no `rec_*` view, read and changed by the person, never an AI.
 _Avoid_: shift (the plan, not what was worked), clock-in record, time spent
 
 **Checklist** (stage 45, built in step 4b: ADR 0650)
@@ -2693,13 +2733,19 @@ behalf**, with why: shown as "ticked by X for Y", never as the person's own. Mar
 never changes; one not done by then is **missed**, and the rosterers are told. A **correction** is a
 note someone who rosters adds beside a closed run. Read only by the run's person and people who
 roster, never by other staff or an AI; templates are read by everyone.
+A record's checklist may name **who oversees** it (ADR 0861): a restricted permission of its pack
+(Equipment's managers). Its holders and the admins then take every place people who roster have
+above, for that record's runs; where none is named, it is those who roster. A declaration may also
+hold a record until its run is done (an **inspection**, a maintenance that carries a checklist,
+cannot be marked done with it untouched), and move it to a missed state when its run is missed.
 A checklist may also be **done on its own** (ADR 0651): a **schedule** on the template (the days of
 the week it is due in the business's time zone, a time it is due by, and who may do it: everyone on
 staff, a role or pack role, or a grant). Each due day gets one **day's run**, open for that local
 day, ticked by anyone who may do it; whoever ticks the last step **finishes** it; not finished by
 the end of the day, it is missed. Those who **manage checklists** (`checklists:write`) see how each
 day went and may tick for someone. Its screens are the Daily checklists pack's.
-_Avoid_: task list, to-do (a task is something else), inspection, daily task
+_Avoid_: task list, to-do (a task is something else), inspection (a maintenance that carries a
+checklist, not the checklist itself), daily task
 
 **Finance period**, **Close**, **Book entry** and **Day summary** (stage 52, steps 1 and 3 built:
 ADRs 0790, 0791 and 0796)
@@ -2992,7 +3038,12 @@ _Avoid_: tax rate (the provider sets rates), tax class
 An offer of work or goods at stated prices, valid until a date, accepted or declined by the
 customer. A core record (`core_quote`, `qt_…`): a draft has no number and staff change it freely;
 once sent it has its number and nothing it says changes (a new quote replaces it). Stage 35, ADR
-0730.
+0730. Sending it (`quote.send`) makes the token its link carries, kept only as a hash; whoever
+holds the link accepts it as its customer by agreeing to the business's quote terms (an
+**Acceptance** at the platform's `quote` point, channel `link`, with the quote as shown as its
+context) or declines it. A quote asking for a deposit issues its deposit invoice as it is accepted.
+States: draft, sent, then accepted, declined, expired (past valid-until) or withdrawn (by staff, or
+by sending the quote that revises it). ADR 0736.
 _Avoid_: estimate (Jobs' estimate lines are what a quote is made from)
 
 **Invoice**

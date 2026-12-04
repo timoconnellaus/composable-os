@@ -3970,6 +3970,37 @@
     ],
     "label": "Deal",
     "owner": "owner",
+    "parties": {
+      "carry": {
+        "from": "participant",
+        "note": "note",
+        "person": "person",
+        "record": "deal",
+        "role": "role"
+      },
+      "roles": [
+        {
+          "label": "Decision maker",
+          "value": "decisionMaker"
+        },
+        {
+          "label": "Champion",
+          "value": "champion"
+        },
+        {
+          "label": "Influencer",
+          "value": "influencer"
+        },
+        {
+          "label": "User",
+          "value": "user"
+        },
+        {
+          "label": "Other",
+          "value": "other"
+        }
+      ]
+    },
     "place": {
       "key": "sales",
       "order": 20
@@ -4002,67 +4033,6 @@
       "organisation"
     ],
     "titleField": "name"
-  },
-  "deals.participant": {
-    "description": "A person involved in a deal, and their role in it.",
-    "fields": {
-      "role": {
-        "label": "Role",
-        "options": [
-          {
-            "label": "Decision maker",
-            "value": "decisionMaker"
-          },
-          {
-            "label": "Champion",
-            "value": "champion"
-          },
-          {
-            "label": "Influencer",
-            "value": "influencer"
-          },
-          {
-            "label": "User",
-            "value": "user"
-          },
-          {
-            "label": "Other",
-            "value": "other"
-          }
-        ],
-        "required": true,
-        "type": "select"
-      },
-      "deal": {
-        "label": "Deal",
-        "required": true,
-        "to": "deals.deal",
-        "type": "relation"
-      },
-      "person": {
-        "label": "Person",
-        "required": true,
-        "to": "person",
-        "type": "relation"
-      },
-      "note": {
-        "label": "Note",
-        "type": "text"
-      }
-    },
-    "icon": "users",
-    "indexes": [
-      [
-        "deal"
-      ],
-      [
-        "person"
-      ]
-    ],
-    "label": "Deal participant",
-    "navigation": "none",
-    "plural": "Deal participants",
-    "titleField": "role"
   },
   "equipment.item": {
     "byHand": {
@@ -4196,8 +4166,13 @@
       },
       "listForMembers": {
         "default": "not_listed",
-        "description": "Whether members may see it in the out-of-order list. Not listed until someone chooses; retiring an item unlists it.",
+        "description": "Whether members may see it in the out-of-order list and report a fault on it. Not listed until someone chooses; after the item is added only a manager changes it (setListed); retiring an item unlists it.",
         "label": "Listed for members",
+        "lockedIn": [
+          "in_service",
+          "out_of_service",
+          "retired"
+        ],
         "options": [
           {
             "label": "Listed",
@@ -4270,6 +4245,10 @@
       ],
       [
         "warrantyUntil"
+      ],
+      [
+        "listForMembers",
+        "state"
       ]
     ],
     "label": "Item",
@@ -4279,6 +4258,21 @@
       "order": 70
     },
     "plural": "Equipment",
+    "signedIn": {
+      "read": [
+        "name",
+        "category",
+        "place",
+        "state",
+        "outSince"
+      ],
+      "when": {
+        "field": "listForMembers",
+        "in": [
+          "listed"
+        ]
+      }
+    },
     "states": {
       "field": "state",
       "initial": "in_service",
@@ -4341,7 +4335,18 @@
     ]
   },
   "equipment.fault": {
-    "description": "A report that something is wrong with an item: what is wrong and how bad. Reported by staff, then acknowledged and closed as fixed, not a fault or a duplicate by a manager.",
+    "customer": {
+      "field": "reporter",
+      "read": [
+        "item",
+        "description",
+        "severity",
+        "state",
+        "createdAt"
+      ],
+      "write": []
+    },
+    "description": "A report that something is wrong with an item: what is wrong and how bad. Reported by staff or a signed-in member, then acknowledged and closed as fixed, not a fault or a duplicate by a manager.",
     "fields": {
       "title": {
         "label": "Title",
@@ -4398,6 +4403,13 @@
         "snapshotOf": "reportedBy",
         "type": "text"
       },
+      "reporter": {
+        "description": "The signed-in member who reported it, set by the host.",
+        "label": "Reported by member",
+        "readOnly": true,
+        "to": "person",
+        "type": "relation"
+      },
       "reportKey": {
         "description": "Set by the report: the same report again, or a retry, finds this fault while it is open.",
         "internal": true,
@@ -4453,6 +4465,10 @@
       [
         "state",
         "severity"
+      ],
+      [
+        "reporter",
+        "createdAt"
       ]
     ],
     "label": "Fault",
@@ -6375,6 +6391,26 @@
     ],
     "label": "Job",
     "owner": "owner",
+    "parties": {
+      "roles": [
+        {
+          "label": "Agency",
+          "value": "agency"
+        },
+        {
+          "label": "Property manager",
+          "value": "propertyManager"
+        },
+        {
+          "label": "Landlord",
+          "value": "landlord"
+        },
+        {
+          "label": "Tenant",
+          "value": "tenant"
+        }
+      ]
+    },
     "place": {
       "key": "jobs",
       "order": 30

@@ -93,7 +93,7 @@ export interface AcceptanceSummary {
   personId: string | null;
   by: "self" | "guardian" | "guest" | "paper";
   how: "typed" | "drawn" | "paper";
-  channel: "web" | "app" | "paper" | "desk";
+  channel: "web" | "app" | "paper" | "desk" | "link";
   acceptedAt: string;
   /** The guardian who agreed, shown only to that guardian. */
   agentPersonId: string | null;

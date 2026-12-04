@@ -22,6 +22,8 @@ import { getObject } from "../fields/index.ts";
 import type { Filter } from "../filter.ts";
 import { defineOperation } from "../operation.ts";
 import { currentProduct } from "../product.ts";
+import { assertRecordedFrom } from "../staffing/pay.ts";
+import { recordedFromDeclaration } from "../staffing/rosterers.ts";
 import { rowUserId } from "../users.ts";
 import { objectViewSpecSchema, validateViewSpec, viewObjectName } from "../views/spec.ts";
 import { type MyScreen, screensMine } from "./screens.ts";
@@ -499,6 +501,16 @@ export const extensionSettingsUpdate = defineOperation({
         throw new ValidationError(`Invalid value for ${setting.label}`, { field: name });
       }
       next[name] = value;
+    }
+    // Where pay counts recorded hours from (stage 58, ADR 0852): a date after the last locked pay
+    // period, so nothing a locked period counted moves.
+    const recordedFrom = await recordedFromDeclaration(ctx.db);
+    if (
+      recordedFrom?.extension === ext.id &&
+      Object.hasOwn(input.values, recordedFrom.setting) &&
+      input.values[recordedFrom.setting] !== (stored?.value ?? {})[recordedFrom.setting]
+    ) {
+      await assertRecordedFrom(ctx.db, input.values[recordedFrom.setting]);
     }
     ctx.write(
       ctx.db

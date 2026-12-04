@@ -58,3 +58,19 @@ the last rename was done.
 - Supersedes the naming parts of ADR 0190.
 - Open: the licence for screens copied into client repos (ADR 0401). Open: where the hosted CRM is
   served from, and the relationshiposcrm.com domain.
+
+## Note, 2026-12-04 (stage 81, ADR 1002)
+- **"Product" now means what a business runs, as this ADR first said.** Stage 81 (ADR 1002) built
+  it: a product is its packs, its menu and its words, in `products/<id>/product.ts`
+  (`defineProduct`, `@composable-os/products`); `gym` and `crm` ship. What the code had called
+  a product (a deployment's Workers and resources, update repository, billing page and label) is
+  the **host**, `hosts/<id>/host.ts` (`defineHost`, `HostDefinition`, `@composable-os/hosts`,
+  `COS_HOST`, `--host`): `crm` and `composable`. So "the CRM is the first product, defined in
+  `products/crm`" is now two things: the CRM product (`products/crm/product.ts`) and the CRM host
+  (`hosts/crm/host.ts`, whose `defaultProduct` is `crm`).
+- **A deployment is named for its host,** not its product: `crm-app` comes from the host
+  definition. The ids already written into published releases and deployment state (`product` in
+  a manifest and a state, `composable-os-<id>-<version>`) and the npm package
+  `@composable-os/product` keep their names, so every published release still verifies.
+- **The org's own extensions are an addition**, not part of a product: a client is a product plus
+  its additions (ADR 1002 decision 3), and one that needs something taken away is bespoke.

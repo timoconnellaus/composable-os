@@ -30,3 +30,9 @@ packages/db/src/generated/
 apps/checks/work/
 # The checks server and job, bundled (apps/checks/scripts/build.mjs)
 apps/checks/bundle/
+
+# A factory session's working notes (docs/factory/roles/builder.md), never committed.
+/notes.md
+
+# pnpm puts its store here when a session runs without the user's pnpm settings
+.pnpm-store/

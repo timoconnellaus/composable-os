@@ -10,7 +10,7 @@ in the [glossary](../../CONTEXT.md).
 
 ## The host
 
-One deployment of a product is a set of trusted Workers in one Cloudflare account, holding one
+A host, what is deployed (`hosts/<id>/host.ts`, stage 81), is a set of trusted Workers in one Cloudflare account, holding one
 organisation's data ([ADR 0001](../adr/0001-self-hosted-single-org.md)):
 
 - the **app Worker**: the staff UI, `/mcp`, the operations registry and approval pipeline, and the
@@ -51,11 +51,12 @@ An extension adds objects, fields, views, tools, automations and dashboards thro
 The staff admin is a short menu of **places** in the business's words (Today, Classes, Members), each
 holding a few tabs: pack screens, lists and core pages
 ([ADR 1000](../adr/1000-places-and-presets-how-a-business-sees-the-admin.md)). Packs suggest a place
-for what they offer; a **preset** per kind of business arranges them, chosen per client by
-`COS_PRESET` (see [Presets](presets.md)). The host decides each person's menu (`places.mine`),
-holding only what they may open, so a coach sees the preset's coach menu and nothing that would
-refuse them. A record page has a few named tabs, each a question about the record, that packs add
-sections to. Settings has three sections: Your business (grouped like the menu), People and access,
+for what they offer; a **product** per kind of business arranges them in its menu (stage 81,
+[ADR 1002](../adr/1002-products-built-once-added-to-or-bespoke.md)). A client names its product
+with `COS_PRODUCT` (see [Products](products.md)); `COS_PRESET`, the old setting, is still read for
+a client not yet moved. The host decides each person's menu (`places.mine`), holding only what
+they may open, so a coach sees the product's coach menu and nothing that would refuse them. A
+record page has a few named tabs, each a question about the record, that packs add sections to. Settings has three sections: Your business (grouped like the menu), People and access,
 and Platform for admins.
 
 ## Gatekeepers
@@ -67,8 +68,12 @@ contract is in the [reference](/reference/gatekeepers/).
 
 ## Products and releases
 
-A **product** is a named composition of packs, written once in its product definition
-([ADR 0400](../adr/0400-a-general-host-and-products.md)); see [Solutions](/solutions/). A
-release bundles every Worker, the migrations and every pack, verified by checksum and build
+A **product** is what one kind of business runs, built once in code: its packs, its menu and its
+words, in `products/<id>/product.ts` ([ADR 0400](../adr/0400-a-general-host-and-products.md),
+[ADR 1002](../adr/1002-products-built-once-added-to-or-bespoke.md)); see [Solutions](/solutions/)
+and [Products](products.md). Every client of a product runs it, and a change to it reaches them all
+at the next release. A client may have **additions** (an extra pack, its own extensions), which
+only add; a client that needs something taken away or renamed is **bespoke**, with a product of
+its own in its own repository. A release bundles every Worker, the migrations and every pack, verified by checksum and build
 attestation before the `cos` command installs or upgrades a deployment. See
 [Deploying](deploying.md).

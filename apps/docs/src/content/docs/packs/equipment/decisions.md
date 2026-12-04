@@ -10,6 +10,9 @@ The decisions this pack rests on, as recorded in the repository's ADRs.
 
 | ADR | Decision |
 | --- | --- |
+| [ADR 0402](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0402-staff-and-customers.md) | Staff and customers are different principals |
+| [ADR 0414](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0414-pack-tools-run-as-the-customer.md) | A pack's tool called by a customer runs as that customer |
+| [ADR 0447](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0447-the-signed-in-scope.md) | The signed-in scope, and what a customer's write may point at |
 | [ADR 0502](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0502-declared-uniqueness.md) | Declared uniqueness, refused by a partial unique index |
 | [ADR 0513](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0513-a-granted-holder-keeps-what-it-was-granted.md) | A granted holder keeps what it was granted: the Trash, moves only a person's tool makes, and its terms |
 | [ADR 0552](https://github.com/timoconnellaus/composable-os/blob/main/docs/adr/0552-a-tool-a-person-approves.md) | A tool a person approves (`personApproves` on a tool) |

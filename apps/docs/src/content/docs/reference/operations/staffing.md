@@ -1265,8 +1265,20 @@ Tool-only (a shipped pack's tool): the caller's own totals for one pay period (t
 | `lines[].listTaken` | boolean or null | yes |   | Null: this kind of shift keeps no list |
 | `lines[].flagged` | boolean | yes |   | Someone other than you took its list: whoever handles pay checks it |
 | `lines[].clockChange` | string or null | yes |   | It crosses a clock change: its minutes are the time worked |
+| `lines[].source` | `"roster"`, `"entry"` |   |   |   |
+| `lines[].rosteredMinutes` | integer |   | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `lines[].recordedMinutes` | integer |   | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `lines[].breakMinutes` | integer |   | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `lines[].entries` | integer |   | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `lines[].notRecorded` | boolean |   |   | Nothing approved was recorded for this shift: counted as rostered, for review |
 | `minutes` | integer or null | yes |   |   |
 | `hours` | string or null | yes |   |   |
+| `leave` | array of object | yes |   | Their own approved leave days in the period |
+| `leave[].localDate` | string | yes |   |   |
+| `leave[].type` | string | yes |   |   |
+| `leave[].paid` | boolean | yes |   |   |
+| `leave[].unit` | `"hours"`, `"days"` | yes |   |   |
+| `leave[].amount` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Minutes for an hours type, hundredths of a day for days |
 
 ## staffing.myPay.periods
 
@@ -1693,8 +1705,34 @@ Tool-only (a shipped pack's tool): one pay period's totals, per counted person a
 | `lines[].listTaken` | boolean or null | yes |   | Null: this kind of shift keeps no list |
 | `lines[].markedBy` | string or null | yes |   | Who took its list |
 | `lines[].flagged` | boolean | yes |   | Someone other than its person took its list: review it |
+| `lines[].source` | `"roster"`, `"entry"` | yes |   | Where its minutes came from: the roster, or approved time entries |
+| `lines[].rosteredMinutes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | The shift's minutes with set-up and pack-down |
+| `lines[].recordedMinutes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Its approved entries' minutes, before breaks |
+| `lines[].breakMinutes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `lines[].entries` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | How many approved entries it counts |
+| `lines[].notRecorded` | boolean | yes |   | Paid from recorded hours, but nothing approved was recorded: counted as rostered |
+| `lines[].approvedBy` | string or null | yes |   | Who approved its entries |
+| `lines[].forReview` | boolean | yes |   | Flagged, not recorded, or not worked with an entry |
 | `minutes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `hours` | string | yes |   |   |
+| `leave` | array of object | yes |   | Approved leave days in the period, anyone's |
+| `leave[].account` | string | yes |   |   |
+| `leave[].name` | string | yes |   |   |
+| `leave[].email` | string | yes |   |   |
+| `leave[].request` | string | yes |   |   |
+| `leave[].localDate` | string | yes |   |   |
+| `leave[].typeId` | string | yes |   |   |
+| `leave[].type` | string | yes |   | The leave type's name |
+| `leave[].paid` | boolean | yes |   | A label for payroll, never a rate |
+| `leave[].unit` | `"hours"`, `"days"` | yes |   |   |
+| `leave[].amount` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | Approved, in the type's unit: minutes for hours, hundredths of a day for days |
+| `leave[].approvedBy` | string or null | yes |   |   |
+| `waiting` | object or null | yes |   | An open period: the time entries open or waiting, per person, and the leave requests not yet decided, which its lock waits for. Null when locked |
+| `waiting.entries` | array of object | yes |   |   |
+| `waiting.entries[].account` | string | yes |   |   |
+| `waiting.entries[].name` | string | yes |   |   |
+| `waiting.entries[].count` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
+| `waiting.leave` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 
 ## staffing.people
 
@@ -2308,6 +2346,42 @@ Tool-only (a shipped pack's tool): enter time someone else worked (they forgot, 
 | `entry.recorded.endsAt` | string | yes |   |   |
 | `entry.recorded.breakMinutes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 |   |
 | `entry.reopenedWhy` | string or null | yes |   |   |
+
+## staffing.time.forRecord
+
+Tool-only (the tool of the pack that declares the object's workedOn): the time recorded against one record (a job), and against each crew place whose partOf leads to it now: each entry's person (name), local date, minutes and state, and the total of approved minutes. Waiting and rejected entries are listed, never totalled. No note, reason or approver. For a person holding the object's readers permission, never an assistant. Read-only.
+
+|  |  |
+| --- | --- |
+| Permission | `records:read` |
+| Risk | `read` |
+| Audiences | `staff` |
+| Also | called only from a tool's run (`toolOnly`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes | min length 1, max length 81 |   |
+| `id` | string | yes | min length 1, max length 64 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `object` | string | yes |   |   |
+| `id` | string | yes |   |   |
+| `items` | array of object | yes |   |   |
+| `items[].id` | string | yes |   |   |
+| `items[].account` | string | yes |   |   |
+| `items[].name` | string | yes |   |   |
+| `items[].localDate` | string | yes |   |   |
+| `items[].minutes` | integer or null | yes |   | Whole minutes less the break; null while open |
+| `items[].state` | `"open"`, `"waiting"`, `"approved"`, `"rejected"` | yes |   |   |
+| `items[].against` | object | yes |   | The record itself, or a crew place counting to it |
+| `items[].against.object` | string | yes |   |   |
+| `items[].against.id` | string | yes |   |   |
+| `approvedMinutes` | integer | yes | ≥ -9007199254740991, ≤ 9007199254740991 | The total of the approved entries' minutes |
 
 ## staffing.time.mine
 

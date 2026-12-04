@@ -129,7 +129,7 @@ export async function generate({ root, markdownOnly = false, config = defaultCon
   for (const id of packIds) {
     const has = Boolean(ctx.packOverviews[id]);
     if (!has && !config.overviewsPending[id]) {
-      problems.push(`packs/${id}: has no docs/overview.md (write one: AGENTS.md, "The docs site")`);
+      problems.push(`packs/${id}: has no docs/overview.md (write one: apps/docs/README.md, Rules)`);
     }
     if (has && config.overviewsPending[id]) {
       problems.push(

@@ -20,6 +20,7 @@ import type { FieldFormat } from "./manifest.ts";
 import type { MeasureSpec } from "./measures.ts";
 import type { MineSpec } from "./mine.ts";
 import type { OccupiesSpec } from "./occupies.ts";
+import type { PartiesSpec } from "./parties.ts";
 import type { RecurringScheduleSpec } from "./recurring.ts";
 import type { RoutineMailModule, RoutineMailSpec } from "./routine-mail.ts";
 import type { SellableSpec } from "./sellable.ts";
@@ -422,11 +423,21 @@ export interface ObjectSpec {
    */
   intake?: IntakeSpec;
   /**
-   * A checklist the record's person ticks off (see ChecklistsSpec, ADR 0650): a run of the
-   * template its `template` field names, made by the host, ticked by the person (or by someone who
-   * rosters, for them), never changed once done, read only by the person and those who roster.
+   * A checklist the record's person ticks off (see ChecklistsSpec, ADRs 0650 and 0861): a run of
+   * the template its `template` field names, made by the host, ticked by the person (or by whoever
+   * oversees it, for them), never changed once done, read only by the person and whoever oversees
+   * it (its `oversees` permission's holders, else those who roster). It may hold the record out of
+   * some states until the run is done (`requiredFor`) and move it on when the run is missed
+   * (`onMissed`).
    */
   checklists?: ChecklistsSpec;
+  /**
+   * The roles a person or an organisation can have on this object's records (see PartiesSpec,
+   * ADR 1141): a job's tenant, a deal's decision maker. Parties are a core record, read the same
+   * way on every object; `party.add`, `party.remove` and `party.list` run on an object that
+   * declares them, with its own read and write permissions. Being a party gives no access.
+   */
+  parties?: PartiesSpec;
   /**
    * The record's owner: a `user` field of this object (ADR 0246, stage 14). Assignment rules set
    * it when a record is created without one, and stage 14's visibility policies read it.
@@ -435,7 +446,8 @@ export interface ObjectSpec {
   /**
    * The object's customer (ADR 0402): whose record it is, and what that customer may read and
    * write, field by field. `field` is a relation to one person. A signed-in customer sees only
-   * records where it is their own Person, and of those only the fields in `read`. Fields in
+   * records where it is their own Person, and of those only the fields in `read`; `read` may also
+   * name the record's own `createdAt` and `updatedAt`, which the host sets (ADR 0862). Fields in
    * `write` (a subset of `read`) are the ones they may set. Left out, the object does not exist
    * for customers. Only shipped extensions and an org's own may declare it; a runtime extension
    * fails `check`.
@@ -864,7 +876,9 @@ export interface ToolSpec<In extends z.ZodType = z.ZodType, Out extends z.ZodTyp
   /**
    * Fields this tool may set on a customer's own records beyond the object's `customer.write`,
    * by object: a cancel tool lists `{ "shop.order": ["status"] }`. Never the customer field and
-   * never `id`. The host allows exactly these, for calls made by this tool (ADR 0414).
+   * never `id`. The host allows exactly these, for calls made by this tool (ADR 0414). A
+   * read-only field listed here the tool sets only when it makes the record, never on a change,
+   * and never a holder's term or a fact a stage waits on (ADR 0862).
    */
   customerFields?: Readonly<Record<string, readonly string[]>>;
   /**

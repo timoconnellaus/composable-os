@@ -37,7 +37,7 @@ One acceptance in full, for a person on the staff: the version shown, the name t
 | `personId` | string or null | yes |   |   |
 | `by` | `"self"`, `"guardian"`, `"guest"`, `"paper"` | yes |   |   |
 | `how` | `"typed"`, `"drawn"`, `"paper"` | yes |   |   |
-| `channel` | `"web"`, `"app"`, `"paper"`, `"desk"` | yes |   |   |
+| `channel` | `"web"`, `"app"`, `"paper"`, `"desk"`, `"link"` | yes |   |   |
 | `acceptedAt` | string | yes |   |   |
 | `agentPersonId` | string or null | yes |   | The guardian who agreed for a dependant |
 | `recordedBy` | string or null | yes |   | Paper: the staff user who recorded it |
@@ -139,7 +139,7 @@ The acceptances people made, newest first: by document, version, who agreed (the
 | `documentId` | string |   | min length 1, max length 64 | Only this document's |
 | `versionId` | string |   | min length 1, max length 64 | Only this version's |
 | `by` | `"self"`, `"guardian"`, `"guest"`, `"paper"` |   |   |   |
-| `channel` | `"web"`, `"app"`, `"paper"`, `"desk"` |   |   | Only those made this way: desk is at the desk |
+| `channel` | `"web"`, `"app"`, `"paper"`, `"desk"`, `"link"` |   |   | Only those made this way: desk is at the desk |
 | `deviceId` | string |   | min length 1, max length 64 | At the desk: only those made on this enrolled device (dev_…) |
 | `startedBy` | string |   | min length 1, max length 64 | At the desk: only those in sessions this staff user started (usr_…) |
 | `mark` | `"changed_recently"`, `"created_that_day"`, `"staff_address"` |   |   | At the desk: only those with this mark |
@@ -162,7 +162,7 @@ The acceptances people made, newest first: by document, version, who agreed (the
 | `items[].personId` | string or null | yes |   |   |
 | `items[].by` | `"self"`, `"guardian"`, `"guest"`, `"paper"` | yes |   |   |
 | `items[].how` | `"typed"`, `"drawn"`, `"paper"` | yes |   |   |
-| `items[].channel` | `"web"`, `"app"`, `"paper"`, `"desk"` | yes |   |   |
+| `items[].channel` | `"web"`, `"app"`, `"paper"`, `"desk"`, `"link"` | yes |   |   |
 | `items[].acceptedAt` | string | yes |   |   |
 | `items[].agentPersonId` | string or null | yes |   | The guardian who agreed for a dependant |
 | `items[].recordedBy` | string or null | yes |   | Paper: the staff user who recorded it |
@@ -887,7 +887,7 @@ Find acceptances kept after their person was erased, by the address the copy wen
 | `items[].versionNumber` | number | yes |   |   |
 | `items[].by` | `"self"`, `"guardian"`, `"guest"`, `"paper"` | yes |   |   |
 | `items[].how` | `"typed"`, `"drawn"`, `"paper"` | yes |   |   |
-| `items[].channel` | `"web"`, `"app"`, `"paper"`, `"desk"` | yes |   |   |
+| `items[].channel` | `"web"`, `"app"`, `"paper"`, `"desk"`, `"link"` | yes |   |   |
 | `items[].acceptedAt` | string | yes |   |   |
 | `items[].erasedAt` | string | yes |   |   |
 | `items[].until` | string or null | yes |   | When the purge deletes it; null: not while on hold |
@@ -1057,7 +1057,7 @@ A Person's agreements, as the Person page shows them: each document attached any
 | `acceptances[].personId` | string or null | yes |   |   |
 | `acceptances[].by` | `"self"`, `"guardian"`, `"guest"`, `"paper"` | yes |   |   |
 | `acceptances[].how` | `"typed"`, `"drawn"`, `"paper"` | yes |   |   |
-| `acceptances[].channel` | `"web"`, `"app"`, `"paper"`, `"desk"` | yes |   |   |
+| `acceptances[].channel` | `"web"`, `"app"`, `"paper"`, `"desk"`, `"link"` | yes |   |   |
 | `acceptances[].acceptedAt` | string | yes |   |   |
 | `acceptances[].agentPersonId` | string or null | yes |   | The guardian who agreed for a dependant |
 | `acceptances[].recordedBy` | string or null | yes |   | Paper: the staff user who recorded it |

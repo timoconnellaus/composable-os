@@ -2,10 +2,11 @@
 
 Status: accepted, 2026-12-01 (the owner's interview of that day, and his agreement to the spec
 [`docs/stages/81-products.md`](../stages/81-products.md) the same day, as the coordinator relayed
-it). Being built: stage 81 step 1, the host, is the first. Amends ADRs
+it). Built by stage 81 steps 1 to 6 and 8 (see "As built" below); step 7, a bespoke client on
+the shared host, is not built. Amends ADRs
 [0400](0400-a-general-host-and-products.md) (products), [0618](0618-the-operators-commands-for-a-host-of-many-clients.md)
 (the operator's settings) and [1000](1000-places-and-presets-how-a-business-sees-the-admin.md)
-(presets; decision 3, words per client) once built, each with a dated note. Builds on ADRs
+(presets; decision 3, words per client), each with a dated note of 2026-12-04. Builds on ADRs
 [0420](0420-packs-as-packages-as-built.md), [0422](0422-client-repos-and-one-command-as-built.md), [0617](0617-module-state-per-client-and-the-creator-checked-video-host.md)
 and [0980](0980-general-and-domain-packs.md).
 
@@ -95,3 +96,48 @@ The owner wants three cases (2026-12-01):
   (decision 7).
 - **Starting a product** (CRM, Gym, Nothing) is offered only while a business has published
   nothing; the operator makes invited businesses on `blank`, people and organisations only.
+
+## As built, 2026-12-04 (stage 81)
+
+What each step of [stage 81](../stages/81-products.md) built:
+
+- **Step 1, the host (PR #601).** `ProductDefinition`, `defineProduct`, `products/<id>/product.ts`,
+  `@composable-os/products`, `products/active`, `COS_PRODUCT` (the build's) and `--product` became
+  `HostDefinition`, `defineHost`, `hosts/<id>/host.ts`, `@composable-os/hosts`, `hosts/active`,
+  `COS_HOST` and `--host`; the old flag, variable and export were read for one release with a
+  warning. The wire ids (`product` in a release's manifest and a deployment's state,
+  `composable-os-<id>-<version>`) and the npm package `@composable-os/product` kept their names;
+  `pnpm lint` refuses the old names elsewhere.
+- **Step 2, products in code (PR #612).** `@composable-os/products` at `products/`:
+  `defineProduct` and `Product` (`packs`, `menu`, `words`), `products/gym` and `products/crm`
+  (the stage 79 presets plus their packs), `checkProduct` (a menu naming an unlisted pack, a
+  missing requirement, and everything `checkPreset` checked) and `currentProduct`.
+- **Step 3, a client is a product plus additions (PR #613).** The client settings `COS_PRODUCT`
+  (required at `cos client add --product`), `COS_ADDITIONS` (only wider) and `COS_CLIENT_NAME`
+  (`--name`; migration 1590 renamed the `COS_PRODUCT_LABEL` rows); `COS_PACKS` derived by the
+  client's environment (`clientPacks`); the client scope carries its product; export, import and
+  the fleet workflow carry them.
+- **Step 4, a release changes a product (PR #615).** `retired` packs (`COS_RETIRED_PACKS`,
+  derived: updated where installed, installed nowhere else), `products/released.json` and
+  `checkHistory`, the client kit's `products.json`, and `cos fleet upgrade`'s check refusing a
+  release that lacks a client's product or additions; a two-client test counts each client's
+  statements.
+- **Step 5, the first client moves (PR #627).** `cos client product set <id> <product>
+  [--dry-run]`: before and after compared (packs, menu, name), refused on any difference except
+  the additions it lists, written by `setClientProduct` in one registry batch; the fleet
+  workflow's `client-product-set`, confirm required. The staging run that moves the first client
+  is the owner's.
+- **Step 6, single-client hosts and a bespoke product in its own account (PR #723).** A host's
+  `defaultProduct` (`crm` for the CRM; `preset` still read), overridden by the deployment's
+  `COS_PRODUCT` var, and `COS_PACKS="*"` as that product's packs; `menu` in a client
+  repository's `product.ts`, `cos product copy <product>`, `checkBespokeProduct` at `cos deploy`,
+  pinned by hash in BLOBS (`product-definitions/`) and named by `COS_PRODUCT_DEFINITION`, read
+  and checked by the host (`setDeployedProduct`).
+- **Step 7, a bespoke client on the shared host: not built.** It waits for stage 75 step 1's way
+  of delivering a client's code; until then a bespoke product runs only on a client's own
+  account, and the self-serve form (the amendment above, stage 87) is the shared host's way to a
+  product of a business's own.
+- **Step 8, docs and these notes.** ADRs 0400, 0618 and 1000 carry dated notes of 2026-12-04;
+  `docs/architecture.md`, `CONTEXT.md` (Product, Host definition, Addition, Bespoke),
+  `docs/deploying.md`, the [Products guide](../guides/products.md) (was the presets guide), the
+  skills and the generated docs say what was built.
