@@ -1,0 +1,1517 @@
+{
+  "id": "deals",
+  "version": "1.2.0",
+  "contractVersion": 1,
+  "label": "Deals",
+  "description": "Deals moving through pipelines of stages, with stage rules, probabilities, stage history and the people involved.",
+  "tier": "general",
+  "permissions": {
+    "read": ["organisation", "person", "activity"],
+    "write": ["task"],
+    "operations": ["query.sql", "notification.send"],
+    "modules": ["ops", "log"]
+  },
+  "objects": {
+    "pipeline": {
+      "label": "Pipeline",
+      "plural": "Pipelines",
+      "icon": "kanban",
+      "titleField": "name",
+      "description": "A sales process: an ordered set of stages deals move through.",
+      "fields": {
+        "name": {
+          "type": "text",
+          "label": "Name",
+          "required": true
+        },
+        "position": {
+          "type": "number",
+          "label": "Order"
+        },
+        "description": {
+          "type": "longText",
+          "label": "Description"
+        }
+      },
+      "place": {
+        "key": "sales"
+      },
+      "navigation": "settings",
+      "indexes": [["position"]],
+      "byHand": {
+        "label": "New pipeline",
+        "fields": ["name"]
+      },
+      "seed": {
+        "newBusiness": {
+          "name": "New business",
+          "position": 1
+        },
+        "renewals": {
+          "name": "Renewals",
+          "position": 2
+        }
+      }
+    },
+    "stage": {
+      "label": "Stage",
+      "plural": "Stages",
+      "icon": "list-ordered",
+      "titleField": "name",
+      "description": "One step of a pipeline: its order, whether deals in it are open, won or lost, the default probability, and the deal fields required to enter it (stage rules).",
+      "fields": {
+        "name": {
+          "type": "text",
+          "label": "Name",
+          "required": true
+        },
+        "pipeline": {
+          "type": "relation",
+          "label": "Pipeline",
+          "required": true,
+          "to": "deals.pipeline"
+        },
+        "position": {
+          "type": "number",
+          "label": "Order",
+          "required": true
+        },
+        "type": {
+          "type": "select",
+          "label": "Type",
+          "required": true,
+          "options": [
+            {
+              "value": "open",
+              "label": "Open"
+            },
+            {
+              "value": "won",
+              "label": "Won",
+              "color": "green"
+            },
+            {
+              "value": "lost",
+              "label": "Lost",
+              "color": "red"
+            }
+          ]
+        },
+        "probability": {
+          "type": "percent",
+          "label": "Default probability"
+        },
+        "requiredFields": {
+          "type": "multiSelect",
+          "label": "Required to enter",
+          "description": "What a deal must have to enter this stage.",
+          "options": [
+            {
+              "value": "value",
+              "label": "Value"
+            },
+            {
+              "value": "expectedClose",
+              "label": "Expected close"
+            },
+            {
+              "value": "owner",
+              "label": "Owner"
+            },
+            {
+              "value": "organisation",
+              "label": "Organisation"
+            },
+            {
+              "value": "source",
+              "label": "Source"
+            },
+            {
+              "value": "nextStep",
+              "label": "Next step"
+            },
+            {
+              "value": "nextStepDate",
+              "label": "Next step date"
+            },
+            {
+              "value": "lostReason",
+              "label": "Lost reason"
+            }
+          ]
+        }
+      },
+      "place": {
+        "key": "sales"
+      },
+      "navigation": "settings",
+      "indexes": [["pipeline", "position"]],
+      "byHand": {
+        "label": "New stage",
+        "fields": ["name", "pipeline", "type", "position"]
+      },
+      "seed": {
+        "nbLead": {
+          "name": "Lead",
+          "pipeline": {
+            "seed": "newBusiness"
+          },
+          "position": 1,
+          "type": "open",
+          "probability": 10,
+          "requiredFields": []
+        },
+        "nbQualified": {
+          "name": "Qualified",
+          "pipeline": {
+            "seed": "newBusiness"
+          },
+          "position": 2,
+          "type": "open",
+          "probability": 25,
+          "requiredFields": ["owner"]
+        },
+        "nbProposal": {
+          "name": "Proposal",
+          "pipeline": {
+            "seed": "newBusiness"
+          },
+          "position": 3,
+          "type": "open",
+          "probability": 50,
+          "requiredFields": ["value", "expectedClose"]
+        },
+        "nbNegotiation": {
+          "name": "Negotiation",
+          "pipeline": {
+            "seed": "newBusiness"
+          },
+          "position": 4,
+          "type": "open",
+          "probability": 75,
+          "requiredFields": ["value", "expectedClose", "organisation"]
+        },
+        "nbWon": {
+          "name": "Won",
+          "pipeline": {
+            "seed": "newBusiness"
+          },
+          "position": 5,
+          "type": "won",
+          "probability": 100,
+          "requiredFields": ["value"]
+        },
+        "nbLost": {
+          "name": "Lost",
+          "pipeline": {
+            "seed": "newBusiness"
+          },
+          "position": 6,
+          "type": "lost",
+          "probability": 0,
+          "requiredFields": []
+        },
+        "rnUpcoming": {
+          "name": "Upcoming renewal",
+          "pipeline": {
+            "seed": "renewals"
+          },
+          "position": 1,
+          "type": "open",
+          "probability": 60,
+          "requiredFields": ["organisation"]
+        },
+        "rnInDiscussion": {
+          "name": "Renewal in discussion",
+          "pipeline": {
+            "seed": "renewals"
+          },
+          "position": 2,
+          "type": "open",
+          "probability": 75,
+          "requiredFields": ["value"]
+        },
+        "rnCommitted": {
+          "name": "Renewal committed",
+          "pipeline": {
+            "seed": "renewals"
+          },
+          "position": 3,
+          "type": "open",
+          "probability": 90,
+          "requiredFields": ["value", "expectedClose"]
+        },
+        "rnRenewed": {
+          "name": "Renewed",
+          "pipeline": {
+            "seed": "renewals"
+          },
+          "position": 4,
+          "type": "won",
+          "probability": 100,
+          "requiredFields": ["value"]
+        },
+        "rnChurned": {
+          "name": "Churned",
+          "pipeline": {
+            "seed": "renewals"
+          },
+          "position": 5,
+          "type": "lost",
+          "probability": 0,
+          "requiredFields": []
+        }
+      }
+    },
+    "deal": {
+      "label": "Deal",
+      "plural": "Deals",
+      "icon": "handshake",
+      "titleField": "name",
+      "description": "A potential sale moving through a pipeline.",
+      "fields": {
+        "name": {
+          "type": "text",
+          "label": "Name",
+          "required": true
+        },
+        "value": {
+          "type": "currency",
+          "label": "Value",
+          "description": "In the deployment's base currency (Settings → General)."
+        },
+        "pipeline": {
+          "type": "relation",
+          "label": "Pipeline",
+          "description": "Defaults to the Default pipeline setting (New business).",
+          "to": "deals.pipeline"
+        },
+        "stage": {
+          "type": "relation",
+          "label": "Stage",
+          "description": "Defaults to the pipeline's first stage. What a stage requires applies on entering it.",
+          "track": "timeline",
+          "to": "deals.stage"
+        },
+        "status": {
+          "type": "select",
+          "label": "Status",
+          "description": "Open, won or lost: the type of the deal's stage.",
+          "readOnly": true,
+          "options": [
+            {
+              "value": "open",
+              "label": "Open"
+            },
+            {
+              "value": "won",
+              "label": "Won",
+              "color": "green"
+            },
+            {
+              "value": "lost",
+              "label": "Lost",
+              "color": "red"
+            }
+          ]
+        },
+        "expectedClose": {
+          "type": "date",
+          "label": "Expected close"
+        },
+        "probability": {
+          "type": "percent",
+          "label": "Probability",
+          "description": "Follows the stage's default unless set by hand."
+        },
+        "probabilityOverridden": {
+          "type": "boolean",
+          "label": "Probability set by hand",
+          "description": "Clear it to go back to the stage's default probability."
+        },
+        "weightedValue": {
+          "type": "formula",
+          "label": "Weighted value",
+          "expression": "round(coalesce(value, 0) * coalesce(probability, 0) / 100, 2)"
+        },
+        "owner": {
+          "type": "user",
+          "label": "Owner"
+        },
+        "organisation": {
+          "type": "relation",
+          "label": "Organisation",
+          "to": "organisation"
+        },
+        "source": {
+          "type": "select",
+          "label": "Source",
+          "options": [
+            {
+              "value": "inbound",
+              "label": "Inbound"
+            },
+            {
+              "value": "outbound",
+              "label": "Outbound"
+            },
+            {
+              "value": "referral",
+              "label": "Referral"
+            },
+            {
+              "value": "partner",
+              "label": "Partner"
+            },
+            {
+              "value": "event",
+              "label": "Event"
+            },
+            {
+              "value": "existing",
+              "label": "Existing customer"
+            },
+            {
+              "value": "other",
+              "label": "Other"
+            }
+          ]
+        },
+        "lostReason": {
+          "type": "select",
+          "label": "Lost reason",
+          "description": "Required to move a deal to a lost stage.",
+          "options": [
+            {
+              "value": "price",
+              "label": "Price"
+            },
+            {
+              "value": "competitor",
+              "label": "Went with a competitor"
+            },
+            {
+              "value": "noBudget",
+              "label": "No budget"
+            },
+            {
+              "value": "noDecision",
+              "label": "No decision"
+            },
+            {
+              "value": "timing",
+              "label": "Timing"
+            },
+            {
+              "value": "productFit",
+              "label": "Product fit"
+            },
+            {
+              "value": "other",
+              "label": "Other"
+            }
+          ]
+        },
+        "nextStep": {
+          "type": "text",
+          "label": "Next step"
+        },
+        "nextStepDate": {
+          "type": "date",
+          "label": "Next step date"
+        },
+        "closedAt": {
+          "type": "datetime",
+          "label": "Closed",
+          "description": "Set when the deal enters a won or lost stage; cleared when it reopens.",
+          "readOnly": true
+        }
+      },
+      "place": {
+        "key": "sales",
+        "order": 20
+      },
+      "indexes": [
+        ["stage"],
+        ["pipeline", "status"],
+        ["status", "expectedClose"],
+        ["status", "closedAt"],
+        ["organisation"],
+        ["owner", "status"],
+        ["status", "updatedAt"]
+      ],
+      "timelineLinks": ["organisation"],
+      "stages": {
+        "field": "stage",
+        "stage": {
+          "type": "type",
+          "order": "position",
+          "requiredFields": "requiredFields",
+          "probability": "probability",
+          "group": "pipeline"
+        },
+        "group": "pipeline",
+        "probability": {
+          "field": "probability",
+          "overridden": "probabilityOverridden"
+        },
+        "closedDate": "closedAt",
+        "status": "status",
+        "defaultGroupSetting": "defaultPipeline",
+        "requiredByType": {
+          "lost": ["lostReason"]
+        }
+      },
+      "owner": "owner",
+      "byHand": {
+        "label": "New deal",
+        "fields": ["name", "organisation", "value", "pipeline", "expectedClose", "owner"]
+      },
+      "archetype": {
+        "name": "staged"
+      }
+    },
+    "participant": {
+      "label": "Deal participant",
+      "plural": "Deal participants",
+      "icon": "users",
+      "titleField": "role",
+      "description": "A person involved in a deal, and their role in it.",
+      "fields": {
+        "role": {
+          "type": "select",
+          "label": "Role",
+          "required": true,
+          "options": [
+            {
+              "value": "decisionMaker",
+              "label": "Decision maker"
+            },
+            {
+              "value": "champion",
+              "label": "Champion"
+            },
+            {
+              "value": "influencer",
+              "label": "Influencer"
+            },
+            {
+              "value": "user",
+              "label": "User"
+            },
+            {
+              "value": "other",
+              "label": "Other"
+            }
+          ]
+        },
+        "deal": {
+          "type": "relation",
+          "label": "Deal",
+          "required": true,
+          "to": "deals.deal"
+        },
+        "person": {
+          "type": "relation",
+          "label": "Person",
+          "required": true,
+          "to": "person"
+        },
+        "note": {
+          "type": "text",
+          "label": "Note"
+        }
+      },
+      "navigation": "none",
+      "indexes": [["deal"], ["person"]]
+    }
+  },
+  "fields": {},
+  "views": {
+    "myOpenDeals": {
+      "label": "My open deals",
+      "object": "deals.deal",
+      "filter": {
+        "and": [
+          {
+            "field": "status",
+            "op": "eq",
+            "value": "open"
+          },
+          {
+            "field": "owner",
+            "op": "eq",
+            "value": {
+              "$relative": "me"
+            }
+          }
+        ]
+      },
+      "sort": {
+        "field": "expectedClose",
+        "direction": "asc"
+      },
+      "columns": ["name", "stage", "value", "probability", "expectedClose", "owner", "organisation"]
+    },
+    "closingThisMonth": {
+      "label": "Closing this month",
+      "object": "deals.deal",
+      "filter": {
+        "and": [
+          {
+            "field": "status",
+            "op": "eq",
+            "value": "open"
+          },
+          {
+            "field": "expectedClose",
+            "op": "gte",
+            "value": {
+              "$relative": "startOfMonth"
+            }
+          },
+          {
+            "field": "expectedClose",
+            "op": "lt",
+            "value": {
+              "$relative": "startOfNextMonth"
+            }
+          }
+        ]
+      },
+      "sort": {
+        "field": "expectedClose",
+        "direction": "asc"
+      },
+      "columns": ["name", "stage", "value", "probability", "expectedClose", "owner", "organisation"]
+    },
+    "wonThisQuarter": {
+      "label": "Won this quarter",
+      "object": "deals.deal",
+      "filter": {
+        "and": [
+          {
+            "field": "status",
+            "op": "eq",
+            "value": "won"
+          },
+          {
+            "field": "closedAt",
+            "op": "gte",
+            "value": {
+              "$relative": "startOfQuarter"
+            }
+          },
+          {
+            "field": "closedAt",
+            "op": "lt",
+            "value": {
+              "$relative": "startOfNextQuarter"
+            }
+          }
+        ]
+      },
+      "sort": {
+        "field": "closedAt",
+        "direction": "desc"
+      },
+      "columns": ["name", "value", "closedAt", "owner", "organisation", "pipeline"]
+    },
+    "pipelineBoard": {
+      "label": "Pipeline board",
+      "object": "deals.deal",
+      "type": "board",
+      "sort": {
+        "field": "expectedClose",
+        "direction": "asc"
+      },
+      "groupBy": "stage",
+      "sumField": "value",
+      "cardFields": ["value", "organisation", "expectedClose", "owner"]
+    }
+  },
+  "recordTabs": {
+    "organisationDeals": {
+      "label": "Deals",
+      "on": "organisation",
+      "view": {
+        "type": "table",
+        "object": "deals.deal",
+        "relation": "organisation",
+        "sort": {
+          "field": "expectedClose",
+          "direction": "desc"
+        },
+        "columns": ["name", "stage", "value", "expectedClose", "owner", "status"]
+      },
+      "tab": "sales",
+      "order": 20
+    },
+    "personDeals": {
+      "label": "Deals",
+      "on": "person",
+      "view": {
+        "type": "table",
+        "object": "deals.participant",
+        "relation": "person",
+        "columns": ["deal", "role", "note"]
+      },
+      "tab": "sales",
+      "order": 20
+    },
+    "dealPeople": {
+      "label": "People",
+      "on": "deals.deal",
+      "view": {
+        "type": "table",
+        "object": "deals.participant",
+        "relation": "deal",
+        "columns": ["person", "role", "note"]
+      },
+      "tab": "people",
+      "order": 10
+    }
+  },
+  "recordPanels": {
+    "organisationOpenDeals": {
+      "label": "Open deals",
+      "on": "organisation",
+      "view": {
+        "type": "table",
+        "object": "deals.deal",
+        "relation": "organisation",
+        "filter": {
+          "field": "status",
+          "op": "eq",
+          "value": "open"
+        },
+        "sort": {
+          "field": "expectedClose",
+          "direction": "asc"
+        },
+        "columns": ["name", "stage", "value"]
+      },
+      "order": 100
+    }
+  },
+  "settings": {
+    "defaultPipeline": {
+      "type": "text",
+      "label": "Default pipeline",
+      "description": "The pipeline (by name or id) a new deal goes in when none is chosen.",
+      "default": "New business"
+    }
+  },
+  "settingsPlace": "sales",
+  "dashboards": {
+    "salesOverview": {
+      "title": "Sales overview",
+      "description": "Open pipeline, forecast, wins and win rate across your deals.",
+      "home": true,
+      "filters": [
+        {
+          "type": "dateRange",
+          "id": "date",
+          "label": "Closed",
+          "default": "this_quarter"
+        },
+        {
+          "type": "user",
+          "id": "owner",
+          "label": "Owner",
+          "default": "anyone"
+        }
+      ],
+      "widgets": [
+        {
+          "id": "won",
+          "type": "kpi",
+          "title": "Won",
+          "description": "Value of deals won in the period, against the previous period.",
+          "sql": "SELECT coalesce(sum(d.value), 0) AS value, count(*) AS deals FROM rec_x_deals_deal d WHERE d.status = 'won' AND d.closed_at >= :date_from AND d.closed_at < :date_to AND (:owner IS NULL OR d.owner = :owner)",
+          "mapping": {
+            "value": "value"
+          },
+          "options": {
+            "format": "currency",
+            "compare": true
+          },
+          "clickThrough": {
+            "object": "deals.deal",
+            "filter": {
+              "and": [
+                {
+                  "field": "status",
+                  "op": "eq",
+                  "value": "won"
+                },
+                {
+                  "field": "closedAt",
+                  "op": "gte",
+                  "value": {
+                    "$param": "date_from"
+                  }
+                },
+                {
+                  "field": "closedAt",
+                  "op": "lt",
+                  "value": {
+                    "$param": "date_to"
+                  }
+                },
+                {
+                  "field": "owner",
+                  "op": "eq",
+                  "value": {
+                    "$param": "owner"
+                  }
+                }
+              ]
+            }
+          },
+          "layout": {
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "id": "win-rate",
+          "type": "kpi",
+          "title": "Win rate",
+          "description": "Deals won out of deals closed (won or lost) in the period.",
+          "sql": "SELECT CASE WHEN count(*) = 0 THEN NULL ELSE round(100.0 * sum(d.status = 'won') / count(*), 1) END AS value, count(*) AS deals FROM rec_x_deals_deal d WHERE d.status IN ('won', 'lost') AND d.closed_at >= :date_from AND d.closed_at < :date_to AND (:owner IS NULL OR d.owner = :owner)",
+          "mapping": {
+            "value": "value"
+          },
+          "options": {
+            "format": "percent",
+            "compare": true
+          },
+          "clickThrough": {
+            "object": "deals.deal",
+            "filter": {
+              "and": [
+                {
+                  "field": "status",
+                  "op": "in",
+                  "value": ["won", "lost"]
+                },
+                {
+                  "field": "closedAt",
+                  "op": "gte",
+                  "value": {
+                    "$param": "date_from"
+                  }
+                },
+                {
+                  "field": "closedAt",
+                  "op": "lt",
+                  "value": {
+                    "$param": "date_to"
+                  }
+                },
+                {
+                  "field": "owner",
+                  "op": "eq",
+                  "value": {
+                    "$param": "owner"
+                  }
+                }
+              ]
+            }
+          },
+          "layout": {
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "id": "average-deal",
+          "type": "kpi",
+          "title": "Average deal size",
+          "description": "Average value of deals won in the period.",
+          "sql": "SELECT round(avg(d.value), 2) AS value, count(*) AS deals FROM rec_x_deals_deal d WHERE d.status = 'won' AND d.closed_at >= :date_from AND d.closed_at < :date_to AND (:owner IS NULL OR d.owner = :owner)",
+          "mapping": {
+            "value": "value"
+          },
+          "options": {
+            "format": "currency",
+            "compare": true
+          },
+          "clickThrough": {
+            "object": "deals.deal",
+            "filter": {
+              "and": [
+                {
+                  "field": "status",
+                  "op": "eq",
+                  "value": "won"
+                },
+                {
+                  "field": "closedAt",
+                  "op": "gte",
+                  "value": {
+                    "$param": "date_from"
+                  }
+                },
+                {
+                  "field": "closedAt",
+                  "op": "lt",
+                  "value": {
+                    "$param": "date_to"
+                  }
+                },
+                {
+                  "field": "owner",
+                  "op": "eq",
+                  "value": {
+                    "$param": "owner"
+                  }
+                }
+              ]
+            }
+          },
+          "layout": {
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "id": "open-pipeline",
+          "type": "kpi",
+          "title": "Open pipeline",
+          "description": "Value of all open deals (not limited to the period).",
+          "sql": "SELECT coalesce(sum(d.value), 0) AS value, count(*) AS deals FROM rec_x_deals_deal d WHERE d.status = 'open' AND (:owner IS NULL OR d.owner = :owner)",
+          "mapping": {
+            "value": "value"
+          },
+          "options": {
+            "format": "currency",
+            "compare": false
+          },
+          "clickThrough": {
+            "object": "deals.deal",
+            "filter": {
+              "and": [
+                {
+                  "field": "status",
+                  "op": "eq",
+                  "value": "open"
+                },
+                {
+                  "field": "owner",
+                  "op": "eq",
+                  "value": {
+                    "$param": "owner"
+                  }
+                }
+              ]
+            }
+          },
+          "layout": {
+            "w": 3,
+            "h": 1
+          }
+        },
+        {
+          "id": "pipeline-by-stage",
+          "type": "bar",
+          "title": "Open pipeline by stage",
+          "sql": "SELECT s.id AS stage_id, p.name || ': ' || s.name AS label, count(*) AS deals,\n  coalesce(sum(d.value), 0) AS value\nFROM rec_x_deals_deal d\nJOIN rec_x_deals_stage s ON s.id = d.stage\nJOIN rec_x_deals_pipeline p ON p.id = s.pipeline\nWHERE d.status = 'open' AND (:owner IS NULL OR d.owner = :owner)\nGROUP BY s.id, p.name, s.name, p.position, s.position\nORDER BY p.position, p.name, s.position",
+          "mapping": {
+            "x": "label",
+            "y": "value"
+          },
+          "options": {
+            "orientation": "horizontal",
+            "format": "currency"
+          },
+          "clickThrough": {
+            "object": "deals.deal",
+            "filter": {
+              "and": [
+                {
+                  "field": "status",
+                  "op": "eq",
+                  "value": "open"
+                },
+                {
+                  "field": "stage",
+                  "op": "eq",
+                  "value": {
+                    "$row": "stage_id"
+                  }
+                },
+                {
+                  "field": "owner",
+                  "op": "eq",
+                  "value": {
+                    "$param": "owner"
+                  }
+                }
+              ]
+            }
+          },
+          "layout": {
+            "w": 6,
+            "h": 3
+          }
+        },
+        {
+          "id": "weighted-forecast",
+          "type": "bar",
+          "title": "Weighted forecast by close month",
+          "description": "Open deals by expected close month: value × probability.",
+          "sql": "SELECT month, round(sum(weighted), 2) AS weighted, count(*) AS deals,\n  month || '-01' AS month_start, date(month || '-01', '+1 month') AS month_end\nFROM (\n  SELECT substr(d.expected_close, 1, 7) AS month,\n    coalesce(d.value, 0) * coalesce(d.probability, 0) / 100.0 AS weighted\n  FROM rec_x_deals_deal d\n  WHERE d.status = 'open' AND d.expected_close >= '0000-01-01' AND (:owner IS NULL OR d.owner = :owner)\n)\nGROUP BY month ORDER BY month",
+          "mapping": {
+            "x": "month",
+            "y": "weighted"
+          },
+          "options": {
+            "format": "currency"
+          },
+          "clickThrough": {
+            "object": "deals.deal",
+            "filter": {
+              "and": [
+                {
+                  "field": "status",
+                  "op": "eq",
+                  "value": "open"
+                },
+                {
+                  "field": "expectedClose",
+                  "op": "gte",
+                  "value": {
+                    "$row": "month_start"
+                  }
+                },
+                {
+                  "field": "expectedClose",
+                  "op": "lt",
+                  "value": {
+                    "$row": "month_end"
+                  }
+                },
+                {
+                  "field": "owner",
+                  "op": "eq",
+                  "value": {
+                    "$param": "owner"
+                  }
+                }
+              ]
+            }
+          },
+          "layout": {
+            "w": 6,
+            "h": 3
+          }
+        },
+        {
+          "id": "deals-by-owner",
+          "type": "leaderboard",
+          "title": "Open pipeline by owner",
+          "sql": "SELECT d.owner AS owner_id, u.name AS label, coalesce(sum(d.value), 0) AS value,\n  count(*) AS deals\nFROM rec_x_deals_deal d JOIN rec_user u ON u.id = d.owner\nWHERE d.status = 'open' AND (:owner IS NULL OR d.owner = :owner)\nGROUP BY d.owner, u.name ORDER BY value DESC, label",
+          "mapping": {
+            "label": "label",
+            "value": "value"
+          },
+          "options": {
+            "format": "currency",
+            "limit": 10
+          },
+          "clickThrough": {
+            "object": "deals.deal",
+            "filter": {
+              "and": [
+                {
+                  "field": "status",
+                  "op": "eq",
+                  "value": "open"
+                },
+                {
+                  "field": "owner",
+                  "op": "eq",
+                  "value": {
+                    "$row": "owner_id"
+                  }
+                }
+              ]
+            }
+          },
+          "layout": {
+            "w": 6,
+            "h": 3
+          }
+        },
+        {
+          "id": "won-by-month",
+          "type": "bar",
+          "title": "Won by month",
+          "sql": "SELECT month, coalesce(sum(value), 0) AS value, count(*) AS deals,\n  month || '-01T00:00:00.000Z' AS month_start,\n  strftime('%Y-%m-%dT%H:%M:%fZ', month || '-01', '+1 month') AS month_end\nFROM (\n  SELECT substr(d.closed_at, 1, 7) AS month, d.value AS value\n  FROM rec_x_deals_deal d\n  WHERE d.status = 'won' AND d.closed_at >= :date_from AND d.closed_at < :date_to AND (:owner IS NULL OR d.owner = :owner)\n)\nGROUP BY month ORDER BY month",
+          "mapping": {
+            "x": "month",
+            "y": "value"
+          },
+          "options": {
+            "format": "currency"
+          },
+          "clickThrough": {
+            "object": "deals.deal",
+            "filter": {
+              "and": [
+                {
+                  "field": "status",
+                  "op": "eq",
+                  "value": "won"
+                },
+                {
+                  "field": "closedAt",
+                  "op": "gte",
+                  "value": {
+                    "$param": "date_from"
+                  }
+                },
+                {
+                  "field": "closedAt",
+                  "op": "lt",
+                  "value": {
+                    "$param": "date_to"
+                  }
+                },
+                {
+                  "field": "owner",
+                  "op": "eq",
+                  "value": {
+                    "$param": "owner"
+                  }
+                },
+                {
+                  "field": "closedAt",
+                  "op": "gte",
+                  "value": {
+                    "$row": "month_start"
+                  }
+                },
+                {
+                  "field": "closedAt",
+                  "op": "lt",
+                  "value": {
+                    "$row": "month_end"
+                  }
+                }
+              ]
+            }
+          },
+          "layout": {
+            "w": 6,
+            "h": 3
+          }
+        }
+      ]
+    },
+    "pipelineHealth": {
+      "title": "Pipeline health",
+      "description": "Stalled deals, slipped close dates and how long deals sit in each stage.",
+      "filters": [
+        {
+          "type": "user",
+          "id": "owner",
+          "label": "Owner",
+          "default": "anyone"
+        }
+      ],
+      "widgets": [
+        {
+          "id": "slipped",
+          "type": "kpi",
+          "title": "Slipped close dates",
+          "description": "Open deals whose expected close date has passed.",
+          "sql": "SELECT count(*) AS value, count(*) AS deals FROM rec_x_deals_deal d WHERE d.status = 'open' AND d.expected_close < :today AND (:owner IS NULL OR d.owner = :owner)",
+          "mapping": {
+            "value": "value"
+          },
+          "options": {
+            "compare": false
+          },
+          "clickThrough": {
+            "object": "deals.deal",
+            "filter": {
+              "and": [
+                {
+                  "field": "status",
+                  "op": "eq",
+                  "value": "open"
+                },
+                {
+                  "field": "expectedClose",
+                  "op": "lt",
+                  "value": {
+                    "$param": "today"
+                  }
+                },
+                {
+                  "field": "owner",
+                  "op": "eq",
+                  "value": {
+                    "$param": "owner"
+                  }
+                }
+              ]
+            }
+          },
+          "layout": {
+            "w": 6,
+            "h": 1
+          }
+        },
+        {
+          "id": "slipped-value",
+          "type": "kpi",
+          "title": "Value at risk",
+          "description": "Value of open deals whose expected close date has passed.",
+          "sql": "SELECT coalesce(sum(d.value), 0) AS value, count(*) AS deals FROM rec_x_deals_deal d WHERE d.status = 'open' AND d.expected_close < :today AND (:owner IS NULL OR d.owner = :owner)",
+          "mapping": {
+            "value": "value"
+          },
+          "options": {
+            "format": "currency",
+            "compare": false
+          },
+          "clickThrough": {
+            "object": "deals.deal",
+            "filter": {
+              "and": [
+                {
+                  "field": "status",
+                  "op": "eq",
+                  "value": "open"
+                },
+                {
+                  "field": "expectedClose",
+                  "op": "lt",
+                  "value": {
+                    "$param": "today"
+                  }
+                },
+                {
+                  "field": "owner",
+                  "op": "eq",
+                  "value": {
+                    "$param": "owner"
+                  }
+                }
+              ]
+            }
+          },
+          "layout": {
+            "w": 6,
+            "h": 1
+          }
+        },
+        {
+          "id": "time-in-stage",
+          "type": "bar",
+          "title": "Days in current stage (open deals)",
+          "sql": "SELECT s.id AS stage_id, p.name || ': ' || s.name AS label,\n  round(avg(h.days_in_stage), 1) AS days, count(*) AS deals\nFROM rec_stage_history h\nJOIN rec_x_deals_deal d ON d.id = h.record_id AND d.stage = h.stage_id\nJOIN rec_x_deals_stage s ON s.id = h.stage_id\nJOIN rec_x_deals_pipeline p ON p.id = s.pipeline\nWHERE h.object_type = 'deals.deal' AND h.left_at IS NULL AND d.status = 'open' AND (:owner IS NULL OR d.owner = :owner)\nGROUP BY s.id, p.name, s.name, p.position, s.position\nORDER BY p.position, p.name, s.position",
+          "mapping": {
+            "x": "label",
+            "y": "days"
+          },
+          "options": {
+            "orientation": "horizontal"
+          },
+          "clickThrough": {
+            "object": "deals.deal",
+            "filter": {
+              "and": [
+                {
+                  "field": "status",
+                  "op": "eq",
+                  "value": "open"
+                },
+                {
+                  "field": "stage",
+                  "op": "eq",
+                  "value": {
+                    "$row": "stage_id"
+                  }
+                },
+                {
+                  "field": "owner",
+                  "op": "eq",
+                  "value": {
+                    "$param": "owner"
+                  }
+                }
+              ]
+            }
+          },
+          "layout": {
+            "w": 6,
+            "h": 3
+          }
+        },
+        {
+          "id": "stalled",
+          "type": "table",
+          "title": "Stalled deals",
+          "description": "Open deals with no activity in 14 days, the longest quiet first.",
+          "sql": "SELECT d.id AS id, d.name AS deal, s.name AS stage, d.value AS value,\n  d.expected_close AS expected_close, u.name AS owner\nFROM rec_x_deals_deal d\nJOIN rec_x_deals_stage s ON s.id = d.stage\nLEFT JOIN rec_user u ON u.id = d.owner\nWHERE d.status = 'open' AND (:owner IS NULL OR d.owner = :owner)\n  AND d.created_at < strftime('%Y-%m-%dT%H:%M:%fZ', :now, '-14 days')\n  AND NOT EXISTS (\n    SELECT 1 FROM rec_activity_link l JOIN rec_activity a ON a.id = l.activity_id\n    WHERE l.object_type = 'deals.deal' AND l.record_id = d.id\n      AND a.occurred_at >= strftime('%Y-%m-%dT%H:%M:%fZ', :now, '-14 days'))\n  AND NOT EXISTS (\n    SELECT 1 FROM rec_stage_history h\n    WHERE h.object_type = 'deals.deal' AND h.record_id = d.id\n      AND h.entered_at >= strftime('%Y-%m-%dT%H:%M:%fZ', :now, '-14 days'))\nORDER BY d.updated_at, d.id",
+          "mapping": {
+            "columns": ["deal", "stage", "value", "expected_close", "owner"]
+          },
+          "options": {
+            "limit": 20
+          },
+          "clickThrough": {
+            "object": "deals.deal",
+            "filter": {
+              "field": "id",
+              "op": "eq",
+              "value": {
+                "$row": "id"
+              }
+            }
+          },
+          "layout": {
+            "w": 6,
+            "h": 3
+          }
+        },
+        {
+          "id": "slipped-list",
+          "type": "table",
+          "title": "Slipped close dates",
+          "sql": "SELECT d.id AS id, d.name AS deal, d.expected_close AS expected_close, d.value AS value,\n  u.name AS owner\nFROM rec_x_deals_deal d LEFT JOIN rec_user u ON u.id = d.owner\nWHERE d.status = 'open' AND d.expected_close < :today AND (:owner IS NULL OR d.owner = :owner)\nORDER BY d.expected_close, d.id",
+          "mapping": {
+            "columns": ["deal", "expected_close", "value", "owner"]
+          },
+          "options": {
+            "limit": 20
+          },
+          "clickThrough": {
+            "object": "deals.deal",
+            "filter": {
+              "field": "id",
+              "op": "eq",
+              "value": {
+                "$row": "id"
+              }
+            }
+          },
+          "layout": {
+            "w": 6,
+            "h": 3
+          }
+        }
+      ]
+    }
+  },
+  "tools": {
+    "stageMetrics": {
+      "description": "Time in stage and velocity for a deal pipeline, from stage history: for each stage how many deals entered it, how many are in it now, and the average days deals spent in it; and for won deals how many were won, the average days from entering the pipeline to being won, and their total value. Optionally only stage entries since a date. Read-only.",
+      "risk": "read",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "pipelineId": {
+            "type": "string",
+            "minLength": 1,
+            "description": "The pipeline (deals.pipeline record id)"
+          },
+          "since": {
+            "description": "Only count stage entries on or after this date (YYYY-MM-DD)",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}"
+          }
+        },
+        "required": ["pipelineId"]
+      },
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "pipelineId": {
+            "type": "string"
+          },
+          "stages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "stageId": {
+                  "type": "string"
+                },
+                "stage": {
+                  "type": "string"
+                },
+                "type": {
+                  "type": "string"
+                },
+                "entered": {
+                  "type": "number"
+                },
+                "current": {
+                  "type": "number"
+                },
+                "avgDaysInStage": {
+                  "type": ["number", "null"]
+                },
+                "avgDaysBeforeMovingOn": {
+                  "type": ["number", "null"]
+                }
+              },
+              "required": [
+                "stageId",
+                "stage",
+                "type",
+                "entered",
+                "current",
+                "avgDaysInStage",
+                "avgDaysBeforeMovingOn"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "velocity": {
+            "type": "object",
+            "properties": {
+              "won": {
+                "type": "number"
+              },
+              "avgDaysToWin": {
+                "type": ["number", "null"]
+              },
+              "wonValue": {
+                "type": "number"
+              }
+            },
+            "required": ["won", "avgDaysToWin", "wonValue"],
+            "additionalProperties": false
+          }
+        },
+        "required": ["pipelineId", "stages", "velocity"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "automations": {
+    "stalledDeal": {
+      "label": "Stalled deal follow-up",
+      "description": "Every morning, an open deal with no changes or activity for 14 days gets a follow-up task for its owner, unless it already has an open one.",
+      "trigger": {
+        "type": "schedule",
+        "cron": "0 8 * * *"
+      },
+      "steps": [
+        {
+          "name": "createFollowUps",
+          "label": "Create follow-up tasks for stalled deals",
+          "reads": ["deals.deal", "activity", "task"],
+          "writes": [
+            {
+              "object": "task",
+              "titles": ["Follow up: <deal name>"]
+            }
+          ],
+          "calls": ["query.sql"]
+        }
+      ]
+    },
+    "wonOnboarding": {
+      "label": "Won deal → onboarding",
+      "description": "When a deal is won, creates three onboarding tasks for its owner and tells them. Three days later, if any are still open, tells the owner's manager (the admins, as users have no manager field).",
+      "trigger": {
+        "type": "fieldChanged",
+        "object": "deals.deal",
+        "field": "stage",
+        "to": {
+          "stageType": "won"
+        }
+      },
+      "steps": [
+        {
+          "name": "createTasks",
+          "label": "Create onboarding tasks",
+          "writes": [
+            {
+              "object": "task",
+              "count": 3,
+              "titles": ["Kick-off call", "Send welcome pack", "Set up account"],
+              "assignTo": {
+                "field": "owner"
+              },
+              "linkedToTrigger": true
+            }
+          ]
+        },
+        {
+          "name": "notifyOwner",
+          "notifies": [
+            {
+              "to": {
+                "field": "owner"
+              },
+              "message": "Deal won 🎉 onboarding tasks created"
+            }
+          ]
+        },
+        {
+          "name": "wait",
+          "kind": "sleep",
+          "duration": "3 days"
+        },
+        {
+          "name": "anyOpen",
+          "label": "Any onboarding task still open?",
+          "kind": "condition",
+          "clause": "any of those tasks are still open"
+        },
+        {
+          "name": "notifyManager",
+          "reads": ["task"],
+          "notifies": [
+            {
+              "to": {
+                "managerOf": "owner"
+              },
+              "message": "Onboarding not started for {record}"
+            }
+          ]
+        }
+      ]
+    },
+    "closeDatePassed": {
+      "label": "Close date passed",
+      "description": "The day after an open deal's expected close date, reminds its owner to update the date or close the deal.",
+      "trigger": {
+        "type": "dateRelative",
+        "object": "deals.deal",
+        "field": "expectedClose",
+        "offsetDays": 1
+      },
+      "conditions": {
+        "field": "status",
+        "op": "eq",
+        "value": "open"
+      },
+      "steps": [
+        {
+          "name": "notifyOwner",
+          "notifies": [
+            {
+              "to": {
+                "field": "owner"
+              },
+              "message": "{record}: the expected close date has passed"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "roles": {}
+}
