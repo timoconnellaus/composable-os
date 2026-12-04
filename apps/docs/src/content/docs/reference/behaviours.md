@@ -148,7 +148,7 @@ Declared as `checklists: ChecklistsSpec` on an object. Declared by: [`jobs.assig
 
 The object's customer (ADR 0402): whose record it is, and what that customer may read and write, field by field. `field` is a relation to one person. A signed-in customer sees only records where it is their own Person, and of those only the fields in `read`. Fields in `write` (a subset of `read`) are the ones they may set. Left out, the object does not exist for customers. Only shipped extensions and an org's own may declare it; a runtime extension fails `check`.
 
-Declared as `customer: CustomerSpec` on an object. Declared by: [`bookings.booking`](/packs/bookings/data-model/), [`courses.enrolment`](/packs/courses/data-model/), [`courses.progress`](/packs/courses/data-model/), [`memberships.membership`](/packs/memberships/data-model/), [`memberships.pass`](/packs/memberships/data-model/), [`programs.assignment`](/packs/programs/data-model/), [`programs.session`](/packs/programs/data-model/), [`programs.log`](/packs/programs/data-model/), [`shop.shipment`](/packs/shop/data-model/), [`ticketing.ticket`](/packs/ticketing/data-model/).
+Declared as `customer: CustomerSpec` on an object. Declared by: [`bookings.booking`](/packs/bookings/data-model/), [`courses.enrolment`](/packs/courses/data-model/), [`courses.progress`](/packs/courses/data-model/), [`equipment.fault`](/packs/equipment/data-model/), [`memberships.membership`](/packs/memberships/data-model/), [`memberships.pass`](/packs/memberships/data-model/), [`programs.assignment`](/packs/programs/data-model/), [`programs.session`](/packs/programs/data-model/), [`programs.log`](/packs/programs/data-model/), [`shop.shipment`](/packs/shop/data-model/), [`ticketing.ticket`](/packs/ticketing/data-model/).
 
 ## public
 
@@ -160,7 +160,7 @@ Declared as `public: PublicSpec` on an object. Declared by: [`bookings.room`](/p
 
 What every signed-in customer may read of this object (ADR 0447), whoever's record it is: the fields in `read`, of the records that meet `when` (the shape of `public.when`), or of every live record without it. Beside a `customer` declaration it shares those records with every signed-in customer while each still reads and writes their own as before (a class's sessions beside a client's own); on its own it opens the records to read only (an exercise bank). Never read by the public. Only shipped extensions and an org's own may declare it.
 
-Declared as `signedIn: SignedInSpec` on an object. Declared by: [`bookings.classtype`](/packs/bookings/data-model/), [`programs.exercise`](/packs/programs/data-model/), [`programs.assignment`](/packs/programs/data-model/), [`programs.session`](/packs/programs/data-model/).
+Declared as `signedIn: SignedInSpec` on an object. Declared by: [`bookings.classtype`](/packs/bookings/data-model/), [`equipment.item`](/packs/equipment/data-model/), [`programs.exercise`](/packs/programs/data-model/), [`programs.assignment`](/packs/programs/data-model/), [`programs.session`](/packs/programs/data-model/).
 
 ## customerVia
 

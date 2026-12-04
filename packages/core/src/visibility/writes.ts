@@ -166,7 +166,7 @@ export interface RecordWriter {
     ctx: HandlerContext,
     object: ObjectDefinition,
     values: Record<string, unknown>,
-    options?: { seamSet?: ReadonlySet<string> },
+    options?: { seamSet?: ReadonlySet<string>; toolSet?: ReadonlySet<string> },
   ): Promise<string>;
   update(
     ctx: HandlerContext,
@@ -385,8 +385,13 @@ export async function createVisible(
   };
   // For a dependant, the final check (assertVisibleWrites) adds the link's guard to the batch.
   const create = recordWriter.create;
-  const seamSet = new Set(madeBy ? [madeBy] : []);
-  const id = await recording(writer, (host) => create(host, object, owned, { seamSet }));
+  // Whose it is is the seam's to set (so the field may be read-only to everyone else), as is who
+  // made it. The fields the calling tool lists in customerFields are its extension's own to set
+  // when the record is made, read-only ones included (ADR 0862, stage 59 step 5).
+  const seamSet = new Set([scope.declaration.field, ...(madeBy ? [madeBy] : [])]);
+  const widened = writer.widened?.get(object.name);
+  const toolSet = new Set(Object.keys(plain).filter((field) => widened?.has(field)));
+  const id = await recording(writer, (host) => create(host, object, owned, { seamSet, toolSet }));
   writer.host.write(...restrictedWrites(writer.host, object, id, restricted));
   return { id };
 }

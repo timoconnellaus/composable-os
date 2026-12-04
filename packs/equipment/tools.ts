@@ -441,6 +441,7 @@ async function recordFault(
         description: input.description,
         severity: input.severity,
         reportKey,
+        reportedAt: new Date().toISOString(),
         reportedBy: staff?.userId ?? null,
         reportedByName: staff?.name || null,
       },
@@ -864,5 +865,141 @@ export const correctTag = defineTool({
       values: { tag: input.tag },
     });
     return { itemId: input.itemId, tag: text(after.values.tag) };
+  },
+});
+
+// --- Listed for members ---------------------------------------------------------------------------
+
+export const setListed = defineTool({
+  description:
+    "List an item for members, or stop listing it: a listed item is in the members' Out of order " +
+    "list while it is out of service (its name, category, place, state and since when, nothing " +
+    "else), and members may report a fault on it. Not listed, members see nothing of it. Once an " +
+    "item is added only a manager (equipment:manage) changes this, so nobody hides an item that " +
+    "must not be used from members. A retired item is never listed. The assistant, an MCP client " +
+    "or an automation may ask, and it waits for a person to approve it.",
+  input: z.object({ itemId: ids, listed: z.boolean() }),
+  output: z.object({ itemId: z.string(), listForMembers: z.enum(["listed", "not_listed"]) }),
+  risk: "write",
+  permission: MANAGE,
+  personApproves: true,
+  async handler(input, ctx) {
+    const now = await readItem(ctx, input.itemId);
+    const state = text(now.values.state) ?? "";
+    if (state === "retired" && input.listed) {
+      throw new OpsCallError("conflict", "The item is retired: it is not listed for members", {
+        reason: "retired",
+        state,
+      });
+    }
+    const value = input.listed ? "listed" : "not_listed";
+    await ctx.ops.call<HostRecord>("record.update", {
+      object: ITEM,
+      id: input.itemId,
+      // Only while it is in the state just read (ADR 0865): a retirement landing first wins.
+      while: state,
+      values: { listForMembers: value },
+    });
+    return { itemId: input.itemId, listForMembers: value as "listed" | "not_listed" };
+  },
+});
+
+// --- A member's report (customer) -----------------------------------------------------------------
+
+/** Who a member is, as the host says: the Person they are signed in as (ADR 0540). */
+interface MemberShape {
+  self: { personId: string };
+}
+
+const OPEN = ["reported", "acknowledged"];
+
+/** A member's open report on an item, through their own records (my.list): the seam's rows only. */
+async function memberOpenReport(ctx: ExtensionContext, itemId: string) {
+  return (
+    await ctx.ops.call<{ items: HostRecord[] }>("my.list", {
+      object: FAULT,
+      filter: {
+        and: [
+          { field: "item", op: "eq", value: itemId },
+          { field: "state", op: "in", value: OPEN },
+        ],
+      },
+      sort: { field: "reportedAt", direction: "desc" },
+      limit: 1,
+    })
+  ).items[0];
+}
+
+const memberReportOutput = z.object({
+  faultId: z.string(),
+  itemId: z.string(),
+  alreadyReported: z
+    .boolean()
+    .describe(
+      "You had already reported a problem with this item that staff have not closed: that report " +
+        "stands, and no second one is made",
+    ),
+  state: z.enum(FAULT_STATES).nullable(),
+  message: z.string(),
+});
+
+export const reportFaultAsMember = defineTool({
+  description:
+    "Report a problem with a piece of equipment, as a signed-in member: which item (one the " +
+    "business lists for members), what is wrong and how bad (safety_risk, not_working, worn). " +
+    "Do not describe an injury: tell a member of staff. The staff are told at once and look at " +
+    "it; nothing is taken out of use by a member's report. One open report per member per item: " +
+    "reporting the same item again while staff have not closed the first answers with it " +
+    "(alreadyReported). An item that is not listed, or not there, is not found. Your reports and " +
+    "their state are in My reports (my.list of equipment.fault).",
+  input: z.object({
+    itemId: ids,
+    description: z.string().trim().min(3).max(2000),
+    severity: z.enum(SEVERITIES),
+  }),
+  output: memberReportOutput,
+  risk: "write",
+  audiences: ["customer"],
+  // The fields the report sets beyond whose it is (which the host sets to the caller): what it is
+  // about and says, read-only to everyone else once made, and the key that makes it once.
+  customerFields: { [FAULT]: ["item", "description", "severity", "reportKey", "reportedAt"] },
+  async handler(input, ctx) {
+    const answer = (fault: HostRecord, again: boolean) => {
+      const state = (text(fault.values.state) as (typeof FAULT_STATES)[number] | null) ?? null;
+      return {
+        faultId: fault.id,
+        itemId: input.itemId,
+        alreadyReported: again,
+        state,
+        message: again
+          ? "You have already reported a problem with this item. The staff have it."
+          : "Thanks: the staff have been told.",
+      };
+    };
+    const earlier = await memberOpenReport(ctx, input.itemId);
+    if (earlier) return answer(earlier, true);
+    // Whose it is comes from the host (the caller's own Person), never from the input. The key
+    // holds one open report per member per item, also when two calls make it at once.
+    const { self } = await ctx.ops.call<MemberShape>("me.family", {});
+    const reportKey = `m:${self.personId}:${input.itemId}`;
+    try {
+      // The host sets the reporter to the caller, and refuses an item the member cannot read (not
+      // listed, retired or not there) as not found (ADR 0447).
+      const made = await ctx.ops.call<HostRecord>("my.create", {
+        object: FAULT,
+        values: {
+          item: input.itemId,
+          description: input.description,
+          severity: input.severity,
+          reportKey,
+          reportedAt: new Date().toISOString(),
+        },
+      });
+      return answer(made, false);
+    } catch (error) {
+      const raced = isConflict(error) ? await memberOpenReport(ctx, input.itemId) : undefined;
+      if (raced) return answer(raced, true);
+      throw error;
+    }
   },
 });

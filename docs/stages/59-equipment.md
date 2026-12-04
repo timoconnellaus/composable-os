@@ -68,7 +68,18 @@ them): decisions 1 to 10 below. Nothing waits for an interview. Roadmap stage 59
 
 - **Step 4** — not built — needs: step 1, step 2, step 3 — Service plans and maintenance, inspections
 
-- **Step 5** — not built — needs: step 3 — The member's report, Out of order, My reports (reviewed)
+- **Step 5** — built — PR #PRNUM — The member's report, Out of order, My reports (reviewed)
+  (`factory/s59-5`): `reportFaultAsMember` (customer, over `my.create`; the host sets the
+  fault's new `reporter`; one open report per member per item by the report key; an unlisted,
+  retired or missing item not found; the item left in service); the item's `signedIn` read (name,
+  category, place, state, since; listed items only) for the Out of order list; the fault's
+  `customer` read for My reports (with a new `reportedAt`); `listForMembers` changed after an item
+  is added only by the manager's `setListed` (`lockedIn`); the automation `memberReport` telling
+  the keeper or the admins. Platform: a customer's tool sets the read-only fields it lists in
+  `customerFields` on create, and a read-only customer field is the seam's
+  (`operations/record.ts`, `visibility/writes.ts`). Tests in
+  `apps/runner/test/equipment-members.test.ts` and `packs/equipment/test/`. No migration; ADR 0862
+  amended. Left: the blocks and the My account section (step 7).
 
 - **Step 6** — not built — needs: step 3 — Automations, dashboard, views
 

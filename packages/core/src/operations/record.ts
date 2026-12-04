@@ -312,7 +312,12 @@ async function prepareValues(
   object: ObjectDefinition,
   values: Record<string, unknown>,
   mode: "create" | "update",
-  options: { checkReferences?: boolean; by?: Mover; seamSet?: ReadonlySet<string> } = {},
+  options: {
+    checkReferences?: boolean;
+    by?: Mover;
+    seamSet?: ReadonlySet<string>;
+    toolSet?: ReadonlySet<string>;
+  } = {},
 ): Promise<PreparedValue[]> {
   const prepared: PreparedValue[] = [];
   for (const [name, value] of Object.entries(values)) {
@@ -393,7 +398,18 @@ async function prepareValues(
     // A publishable record's author's fields (ADR 0810): theirs alone, never staff's or an AI's,
     // the declaring extension's own code included.
     assertAuthorWrite(ctx, object, name, hostCode);
-    if (field.readOnly && !ownCode && !hostCode) {
+    // A read-only field a customer's tool lists in its customerFields (ADR 0414, amended by ADR
+    // 0862 for stage 59 step 5), set when the tool makes the customer's record through the seam:
+    // the declaring extension's own code writing its own field (customerFields names only that
+    // extension's objects), as its staff tools do. Never a holder's term or a fact a stage waits
+    // on, and never after the record is made.
+    const toolCode =
+      mode === "create" &&
+      options.toolSet?.has(name) === true &&
+      field.fieldType !== "formula" &&
+      field.extension !== undefined &&
+      !term;
+    if (field.readOnly && !ownCode && !hostCode && !toolCode) {
       throw new ValidationError(
         field.fieldType === "formula"
           ? `${object.name}.${name} is computed and cannot be set`
@@ -792,6 +808,8 @@ export async function createRecord(
     recurringConfirm?: number | undefined;
     /** Fields the visibility seam itself sets for a customer (`guardians.madeBy`, ADR 0540). */
     seamSet?: ReadonlySet<string>;
+    /** Read-only fields the customer's tool sets through the seam (its customerFields). */
+    toolSet?: ReadonlySet<string>;
     /** Fields the host copies from other records (ADR 0590): their marks are the sources'. */
     copied?: Record<string, MarkSource[]>;
     /** Fields the host generates itself, not anyone's words (a ticket's code): `default`. */
