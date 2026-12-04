@@ -4,6 +4,9 @@
 // one shows here, object by object, in the PR that makes it; the test fails on any change until
 // the snapshot is updated (`pnpm --filter @composable-os/products exec vitest run -u`).
 //
+// scripts/check-generated.mjs runs it from `pnpm lint` with `--update=none`, so a stale snapshot
+// fails lint too; EXPANDED_OBJECTS_SNAPSHOT points it at a copy, for that script's own test.
+//
 // Keys are sorted, except an object's fields, whose order is the order forms and tables show.
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -33,6 +36,7 @@ it("every shipped pack object's expanded manifest is the committed one", async (
     }
   }
   await expect(`${JSON.stringify(objects, null, 2)}\n`).toMatchFileSnapshot(
-    join(root, "products/test/__snapshots__/expanded-objects.json"),
+    process.env.EXPANDED_OBJECTS_SNAPSHOT ||
+      join(root, "products/test/__snapshots__/expanded-objects.json"),
   );
 });
