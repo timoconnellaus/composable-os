@@ -82,26 +82,12 @@ function roleLabel(object: ObjectDefinition | undefined, role: string): string {
   return object?.parties?.roles.find((r) => r.value === role)?.label ?? role;
 }
 
-/** The display names of the people and organisations of `rows`. */
-async function partyNames(ctx: Reader, rows: readonly PartyRow[]): Promise<Map<string, string>> {
+/** The display names of the people and organisations of `rows`, as `liveParties` read them. */
+function partyNames(rows: readonly (PartyRow & { who_name?: string | null })[]) {
   const names = new Map<string, string>();
-  const people = [...new Set(rows.flatMap((r) => (r.person_id ? [r.person_id] : [])))];
-  const orgs = [...new Set(rows.flatMap((r) => (r.organisation_id ? [r.organisation_id] : [])))];
-  if (people.length) {
-    const found = await ctx.db
-      .selectFrom("core_person")
-      .select(["id", "display_name"])
-      .where("id", "in", jsonList(people))
-      .execute();
-    for (const p of found) names.set(p.id, p.display_name);
-  }
-  if (orgs.length) {
-    const found = await ctx.db
-      .selectFrom("core_organisation")
-      .select(["id", "name"])
-      .where("id", "in", jsonList(orgs))
-      .execute();
-    for (const o of found) names.set(o.id, o.name);
+  for (const row of rows) {
+    const id = row.person_id ?? row.organisation_id;
+    if (id && row.who_name) names.set(id, row.who_name);
   }
   return names;
 }
@@ -142,15 +128,10 @@ const PARTY_COLUMNS = [
 function liveParties(ctx: Reader) {
   return ctx.db
     .selectFrom("core_party as p")
-    .leftJoin("core_person as per", "per.id", "p.person_id")
-    .leftJoin("core_organisation as org", "org.id", "p.organisation_id")
+    .leftJoin(visibleSource(ctx, "person", "per"), "per.id", "p.person_id")
+    .leftJoin(visibleSource(ctx, "organisation", "org"), "org.id", "p.organisation_id")
     .select(PARTY_COLUMNS)
-    .where((eb) =>
-      eb.or([
-        eb.and([eb("p.person_id", "is not", null), eb("per.deleted_at", "is", null)]),
-        eb.and([eb("p.organisation_id", "is not", null), eb("org.deleted_at", "is", null)]),
-      ]),
-    )
+    .select((eb) => eb.fn.coalesce("per.display_name", "org.name").as("who_name"))
     .where((eb) => eb.or([eb("per.id", "is not", null), eb("org.id", "is not", null)]));
 }
 
@@ -332,7 +313,7 @@ export const partyList = defineOperation({
         .orderBy("p.created_at")
         .orderBy("p.id")
         .execute();
-      const names = await partyNames(ctx, rows);
+      const names = partyNames(rows);
       return { items: rows.map((row) => toParty(row, names, record.title)) };
     }
     const rows = await liveParties(ctx)
@@ -365,7 +346,7 @@ export const partyList = defineOperation({
       }
     }
     const shown = rows.filter((row) => titles.has(`${row.object_type}\n${row.record_id}`));
-    const names = await partyNames(ctx, shown);
+    const names = partyNames(shown);
     return {
       items: shown.map((row) =>
         toParty(row, names, titles.get(`${row.object_type}\n${row.record_id}`) ?? null),

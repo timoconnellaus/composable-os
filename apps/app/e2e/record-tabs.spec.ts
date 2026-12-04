@@ -5,7 +5,8 @@
 //
 // The e2e server runs hosts/crm, so this is the crm preset's contact page, with the packs the
 // crm installs (Leads adds to Sales; a person's deals are parties since stage 89 step 5, drawn
-// on the person page by issue #720). The gym preset's member page (Overview,
+// on the person page by issue #720, so Sales holds one pack's section here: sections from several
+// packs under one tab are proven at the host, packages/core/test/record-tabs.test.ts). The gym preset's member page (Overview,
 // Bookings, Training, Payments, Messages, Paperwork) is proven at the host
 // (packages/core/test/record-tabs.test.ts) and seen on staging under COS_PRESET=gym.
 import { expect, test } from "@playwright/test";
@@ -31,12 +32,10 @@ test("a contact's page shows the preset's tabs, joined sections and old links", 
   );
   await expect(page.getByRole("form", { name: "Add activity" })).toBeVisible();
 
-  // Sales holds what the packs add: Leads' list, under its heading.
+  // Sales holds what the packs add: Leads' list, alone, so drawn without a section heading.
   await page.getByRole("tab", { name: "Sales" }).click();
   await expect(page).toHaveURL(/tab=sales/);
-  const sales = page.getByTestId("record-tab-sales");
-  await expect(sales.getByTestId("record-section-leads.personLeads")).toBeVisible();
-  await expect(sales.getByRole("heading", { name: "Leads" })).toBeVisible();
+  await expect(page.getByRole("tabpanel", { name: "Sales" })).toContainText("No leads yet");
 
   // Overview holds what needs attention; a task added there is counted on the tab.
   await page.getByRole("tab", { name: "Overview" }).click();
