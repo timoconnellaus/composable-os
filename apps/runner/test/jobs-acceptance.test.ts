@@ -481,6 +481,18 @@ describe("starting the hand-over (AC 1, 2, 10, 11)", () => {
         run("x.jobs.startApproval", { variationId, customerPresent: true }, staff(crew)),
       ),
     ).toMatchObject({ rule: "no_address" });
+    // A sign-off as well (AC 8): its copy has nowhere to go.
+    const finished = await newJob("No address, finished", {}, noMail);
+    await run(
+      "x.jobs.writeWorkDone",
+      { jobId: finished, workDone: "Rewired the kitchen" },
+      staff(crew),
+    );
+    expect(
+      await refusal(run("x.jobs.startSignOff", { jobId: finished }, staff(crew))),
+    ).toMatchObject({
+      rule: "no_address",
+    });
   });
 });
 

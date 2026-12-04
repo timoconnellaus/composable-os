@@ -13,8 +13,10 @@
 // kept beyond the form's own memory.
 //
 // Screen kind: a day's-work screen (docs/screen-standards.md), one task at a time, at phone width
-// first. UI rules: U5 (one primary action per step), U12 (people's words, never keys), U20 (money
-// and dates through the display helpers).
+// first (D4); D1, D3, D5 and D6 do not apply to one record's page. UI rules: U10 (phone first,
+// 44px targets), U12 and U14 (the customer's work in their words, never keys or ids), U18 (says
+// what happened: "Approved: please hand the phone back"), U19 (a refusal says what to do). Money
+// and dates come from the display helpers.
 import type { AgreeInput, AgreementVersion } from "@composable-os/client";
 import { formatDayTime, formatMajor, formatMinor, NetworkError } from "@composable-os/client";
 import { Button } from "@composable-os/ui/components/button";
