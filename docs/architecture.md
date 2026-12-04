@@ -558,7 +558,7 @@ How stage 3a built it ([ADR 0040](adr/0040-extension-runtime-build.md)):
   stage fields wired to the `stages` behaviour) is taken by Deals and Jobs. The object carries a mark (`archetype: { name, fields }`, its field map) through its
   definition to `schema.objects`. Every shipped object's expanded manifest is snapshot-tested
   (`products/test/__snapshots__/expanded-objects.json`), so an archetype change shows its effect on
-  each object. **Parties** (ADR 1141) are a core record, `core_party`, on any object that declares
+  each object; `pnpm lint` fails while it is stale (`scripts/check-generated.mjs`). **Parties** (ADR 1141) are a core record, `core_party`, on any object that declares
   its roles.
 - **`places.mine`** (stage 79 step 5; `packages/core/src/operations/places.ts`, the arranging in
   `packages/core/src/places.ts`): the caller's menu, the one answer the sidebar, a place's tab
