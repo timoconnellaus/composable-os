@@ -1324,7 +1324,7 @@
           },
           "channel": {
             "type": "string",
-            "enum": ["web", "app", "paper", "desk"]
+            "enum": ["web", "app", "paper", "desk", "link"]
           },
           "acceptedAt": {
             "type": "string"
@@ -1555,7 +1555,7 @@
                 },
                 "channel": {
                   "type": "string",
-                  "enum": ["web", "app", "paper", "desk"]
+                  "enum": ["web", "app", "paper", "desk", "link"]
                 },
                 "acceptedAt": {
                   "type": "string"
@@ -5938,6 +5938,183 @@
           "discount",
           "lines"
         ],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "quote.accept",
+      "description": "Accept a quote from its link, as its customer: give the quote's id and the link's token, the version of the business's quote terms you read, the name you type, and a signature when the terms are agreed to by drawing. Recorded for good as the customer's acceptance of the terms, with the quote as it was shown; a copy is emailed. A quote that asks for a deposit has its deposit invoice issued at once. A quote past its valid-until cannot be accepted.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "quoteId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The quote's id (qt_…)"
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "The token from the quote's link, as the customer's email gave it"
+          },
+          "versionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The quote terms' version you read (agv_…)"
+          },
+          "typedName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The name the person typed beside the box: personal data, never shown to an AI"
+          },
+          "signature": {
+            "type": "object",
+            "properties": {
+              "width": {
+                "type": "number",
+                "const": 1000
+              },
+              "height": {
+                "type": "number",
+                "const": 400
+              },
+              "strokes": {
+                "minItems": 1,
+                "maxItems": 30,
+                "type": "array",
+                "items": {
+                  "minItems": 1,
+                  "maxItems": 5000,
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "prefixItems": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000
+                      },
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 400
+                      }
+                    ],
+                    "items": false,
+                    "minItems": 2,
+                    "maxItems": 2
+                  }
+                }
+              }
+            },
+            "required": ["width", "height", "strokes"],
+            "additionalProperties": false,
+            "description": "A drawn signature as strokes in a 1000 by 400 box: personal data"
+          }
+        },
+        "required": ["quoteId", "token", "versionId", "typedName"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "quoteId": {
+            "type": "string"
+          },
+          "number": {
+            "type": ["string", "null"]
+          },
+          "state": {
+            "type": "string",
+            "enum": ["accepted", "declined"]
+          },
+          "acceptanceId": {
+            "type": "string"
+          },
+          "depositInvoice": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "number": {
+                    "type": ["string", "null"]
+                  },
+                  "total": {
+                    "type": "number"
+                  }
+                },
+                "required": ["id", "number", "total"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The deposit invoice issued with the acceptance, when the quote asks for one"
+          }
+        },
+        "required": ["quoteId", "number", "state", "acceptanceId", "depositInvoice"],
+        "additionalProperties": false
+      },
+      "invalidates": []
+    },
+    {
+      "name": "quote.decline",
+      "description": "Decline a quote from its link, as its customer, with your reason if you want to give one. The business is told. A quote past its valid-until has already lapsed.",
+      "risk": "write",
+      "audiences": ["customer"],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "quoteId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "The quote's id (qt_…)"
+          },
+          "token": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "The token from the quote's link, as the customer's email gave it"
+          },
+          "reason": {
+            "description": "Why, for the business",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000
+          }
+        },
+        "required": ["quoteId", "token"],
+        "additionalProperties": false
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "quoteId": {
+            "type": "string"
+          },
+          "number": {
+            "type": ["string", "null"]
+          },
+          "state": {
+            "type": "string",
+            "enum": ["accepted", "declined"]
+          }
+        },
+        "required": ["quoteId", "number", "state"],
         "additionalProperties": false
       },
       "invalidates": []

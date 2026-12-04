@@ -218,6 +218,7 @@ export * from "./invites.ts";
 export { eventStatement, INVOICE_EVENTS } from "./invoices/events.ts";
 export { INVOICE_LINE_OBJECT } from "./invoices/issue.ts";
 export { formatNumber, numberStatements, SERIES } from "./invoices/numbering.ts";
+export { runQuotesDue } from "./invoices/schedule.ts";
 export { DEFAULT_INVOICE_SETTINGS, loadInvoiceSettings } from "./invoices/settings.ts";
 export {
   depositShares,
