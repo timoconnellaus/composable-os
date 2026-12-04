@@ -1253,14 +1253,27 @@ const commands = {
             });
             return { status: r.status ?? 1, output: `${r.stdout ?? ""}${r.stderr ?? ""}` };
           };
-          let r = go(command, args);
           // A sandbox can't be applied inside another: when the factory itself already runs in
           // one (a session's sandbox, as when its tests run in a session), sandbox-exec exits 71
-          // before the guard starts. That sandbox already hides the factory's home, so the
-          // guard runs plainly there. The real call, from outside any sandbox, is unchanged.
-          if (command === "sandbox-exec" && r.status === 71 && /sandbox_apply/.test(r.output))
-            r = go(plain()[0], plain().slice(1));
-          return r;
+          // with sandbox_apply. That sandbox already hides the factory's home, so the guard runs
+          // plainly there. Whether a sandbox can be applied is decided by a probe the workspace
+          // can't touch (the same profile, /usr/bin/true, outside the workspace), never by the
+          // guard's own run: its status and output are the workspace's code (a .pnpmfile.cjs can
+          // print sandbox_apply and exit 71), and a plain run again would show it the home.
+          if (command === "sandbox-exec") {
+            const probe = spawnSync(
+              "/usr/bin/sandbox-exec",
+              [...args.slice(0, 2), "/usr/bin/true"],
+              {
+                cwd: "/",
+                encoding: "utf8",
+              },
+            );
+            if (probe.status === 71 && /sandbox_apply/.test(`${probe.stdout}${probe.stderr}`))
+              [command, ...args] = plain();
+            else command = "/usr/bin/sandbox-exec";
+          }
+          return go(command, args);
         },
       });
       if (problem) throw new TransitionError(`not yet: ${problem}`);

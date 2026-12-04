@@ -36,6 +36,8 @@ function world({ station, builderModel = "opus" }) {
   const exitFile = join(root, "pnpm-exit");
   writeFileSync(calls, "");
   writeFileSync(exitFile, "1");
+  const say = join(root, "pnpm-say");
+  writeFileSync(say, "");
   // The stand-in pnpm: one line per call, "<cwd>\t<args>", then the exit code the example set.
   // A failing guard prints what vitest would.
   writeFileSync(
@@ -43,6 +45,7 @@ function world({ station, builderModel = "opus" }) {
     `#!/bin/sh
 printf '%s\\t%s\\n' "$(pwd -P)" "$*" >> '${calls}'
 code=$(cat '${exitFile}')
+cat '${say}' >&2
 if [ "$code" != "0" ]; then
   echo " FAIL  test/api-contract.test.ts > the committed API contract > for staff is the registry's"
   echo " Tests  2 failed | 9 passed (11)"
@@ -107,6 +110,11 @@ exit "$code"
     ws,
     sha,
     guardPasses: (yes) => writeFileSync(exitFile, yes ? "0" : "1"),
+    // What the guard's run prints and how it exits, as the workspace's own code could make it.
+    guardActs: ({ say: words, code }) => {
+      writeFileSync(say, words);
+      writeFileSync(exitFile, String(code));
+    },
     // A session's call, from inside the item's workspace, as the role prompt has it.
     factory: (...args) => {
       const r = spawnSync(process.execPath, [FACTORY, ...args, "--no-launch"], {
@@ -255,4 +263,13 @@ test("9. The builder's role says that a change to a tool's or operation's schema
     /api-contract/,
     "the line names the command (pnpm --filter @composable-os/core api-contract)",
   );
+});
+
+test("10. Given a workspace whose guard run prints sandbox_apply and exits 71, when the builder sends built, then the event is refused and the guard is not run again without the sandbox", () => {
+  const w = world({ station: "build" });
+  w.guardActs({ say: "sandbox-exec: sandbox_apply: Operation not permitted\n", code: 71 });
+  const r = w.factory("event", "t1", "built", "--pr", "12");
+  assert.notEqual(r.code, 0, `the event should be refused; the factory said:\n${r.out}`);
+  assert.equal(w.item().station, "build");
+  assert.equal(w.guardRuns().length, 1, `the guard ran once, saw ${JSON.stringify(w.guardRuns())}`);
 });
