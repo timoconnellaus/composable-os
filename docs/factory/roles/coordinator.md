@@ -69,8 +69,22 @@ Never answer a gate yourself.
 ## Retros
 
 When the last step of a stage merges, or any rework is recorded, start a retro session
-(`docs/factory/roles/retro.md`) in a new workspace. Each fix the owner picks becomes a `factory`
-issue, which goes before the next feature's items.
+(`docs/factory/roles/retro.md`) in a new workspace. Each fix the owner picks becomes an issue
+where it belongs (retro.md, "Where a fix goes"):
+
+- **An engine fix** (stations, events, the guard, sessions, kim, anything in Keep it moving's
+  `factory/`): an issue in Keep it moving, `gh issue create -R timoconnellaus/keep-it-moving
+  --label factory …`. This factory does not queue it: never `factory add issue` an engine fix,
+  since this repository holds no engine code to change.
+- **A fix to this project's own rules** (`.factory/config.mjs`, `docs/factory/` role briefs and
+  README, the screen checks, project scripts such as a command the config names): a `factory` and
+  `factory-fix` issue here, in composable-os, which goes before the next feature's items.
+- **A fix that needs both** is two issues. This repo's issue waits on the engine's (its body says
+  `Waits on: timoconnellaus/keep-it-moving#<n>`): don't add it as an item until that one is closed.
+
+Before you add any `factory-fix` issue as an item, check where its fix belongs. If it changes the
+engine, move it to Keep it moving (`gh issue transfer`, or open it there and close this one with a
+link) instead of queuing it here.
 
 ## Never
 

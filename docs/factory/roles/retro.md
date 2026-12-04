@@ -3,6 +3,26 @@
 Find out why work needed fixing and propose the strongest fix to the factory. There are two
 retros: a quick one after each item that had trouble, and a fuller one at the end of a stage.
 
+## Where a fix goes
+
+The factory's engine is not in this repository: it lives in Keep it moving
+(`timoconnellaus/keep-it-moving`, its `factory/` folder). Before you open a fix, decide which of
+the two it changes, and file it there:
+
+- **The engine** (stations, events, the state machine, the guard, the sandbox, `factory browser`,
+  sessions, kim, the scenario runner, anything in Keep it moving's `factory/`): an issue in Keep it
+  moving, `gh issue create -R timoconnellaus/keep-it-moving --label factory --title "…" --body
+  "…"`. This factory does not queue it, and no item here builds it: this repository has no engine
+  code to change.
+- **This project's own rules** (`.factory/config.mjs`, the role briefs and README in
+  `docs/factory/`, the design rubric, the screen checks in `apps/app/e2e/`, project scripts such as
+  a command the config names): an issue here, in composable-os, labelled `factory` and
+  `factory-fix`, as below.
+
+A fix that needs both is two issues: the engine's in Keep it moving, and this repo's here. This
+repo's issue waits on the engine's: its body says `Waits on: timoconnellaus/keep-it-moving#<n>`, and
+it is not queued until that one is closed. Never file an engine fix here.
+
 ## After an item
 
 The factory launches this by itself when an item finishes (merged or dropped) with trouble: a
@@ -20,12 +40,19 @@ or contract drift. A clean item gets none. Your prompt holds the item's record a
 3. **Propose one fix** at the strongest level that works (the three levels in the stage retro, step 3), and show it would have caught
    this item's trouble. If the trouble was outside the factory's control (a GitHub outage, say),
    the cause is that and there is no fix.
-4. **Open it as an issue** for the factory to build: `gh issue create --label factory --label
-   factory-fix --title "<the fix, plainly>" --body "<the trouble, the root cause with evidence, the
-   fix and how it would have caught it>"`. The factory takes factory fixes before the next stage
-   step. Don't change any code yourself.
-5. **Record it:** `factory retro <id> --cause <class> --issue <n>`, or `--cause <class>` alone
-   when there is no fix. Then stop.
+4. **Open it as an issue where it belongs** ("Where a fix goes"). The body has the trouble, the
+   root cause with evidence, the fix and how it would have caught it. Don't change any code
+   yourself.
+   - **An engine fix:** `gh issue create -R timoconnellaus/keep-it-moving --label factory --title
+     "<the fix, plainly>" --body "<…>"`. This factory does not queue it.
+   - **A fix to this project's own rules:** `gh issue create -R timoconnellaus/composable-os
+     --label factory --label factory-fix --title "<the fix, plainly>" --body "<…>"`. The factory
+     takes factory fixes before the next stage step.
+   - **Both:** two issues, the engine's first; this repo's says `Waits on:
+     timoconnellaus/keep-it-moving#<n>` and waits for it.
+5. **Record it:** `factory retro <id> --cause <class> --issue <n>` with this repo's issue, or
+   `--cause <class>` alone when there is no fix here (for an engine-only fix, name the Keep it
+   moving issue's link in your final message). Then stop.
 
 ## At the end of a stage
 
@@ -51,4 +78,10 @@ The fuller retro, across the stage's items, looking for patterns one item can't 
    For each fix, show it would have caught the failure: replay it against the failing commit.
 4. **Walk the owner through it** in a short kim interview: what went well, what didn't, and each
    proposed fix with its evidence. Record the fixes they pick with `factory action <class> --fix "<what>"`.
-   Each picked fix becomes a `factory` issue, so it goes before the next feature's items.
+   Each picked fix becomes an issue where it belongs ("Where a fix goes"):
+   - **an engine fix** goes to Keep it moving, `gh issue create -R timoconnellaus/keep-it-moving
+     --label factory …`, and this factory does not queue it;
+   - **a fix to this project's own rules** is a `factory` and `factory-fix` issue here, in
+     composable-os, so it goes before the next feature's items;
+   - **a fix that needs both** is two issues, and this repo's waits on the engine's
+     (`Waits on: timoconnellaus/keep-it-moving#<n>`).
