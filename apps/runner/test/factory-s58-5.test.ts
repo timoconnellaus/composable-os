@@ -269,9 +269,9 @@ describe("leave through Rostering's tools (stage 58 step 5)", () => {
     const pending = await run<{ items: { id: string }[] }>("x.rostering.leavePending", {}, staff());
     expect(pending.items.map((r) => r.id)).toContain(asked.request.id);
     expect(await code(run("x.rostering.leavePending", {}, asUser(mia)))).toBe("forbidden");
-    expect(await code(run("x.rostering.approveLeave", { id: asked.request.id }, asUser(mia)))).toBe(
-      "forbidden",
-    );
+    expect(
+      await code(run("x.rostering.approveLeave", { id: asked.request.id }, asUser(mia))),
+    ).toBe("forbidden");
     await run("x.rostering.approveLeave", { id: asked.request.id }, staff());
     const mine = await run<{ items: Request[] }>("x.rostering.myLeave", {}, asUser(mia));
     expect(mine.items.find((r) => r.id === asked.request.id)?.state).toBe("approved");
