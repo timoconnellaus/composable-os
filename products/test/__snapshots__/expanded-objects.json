@@ -427,6 +427,16 @@
     "titleField": "title"
   },
   "bookings.class": {
+    "archetype": {
+      "fields": {
+        "starts": "startsAt",
+        "ends": "endsAt",
+        "zone": "timezone",
+        "type": "classType",
+        "staff": "staffMember"
+      },
+      "name": "scheduled"
+    },
     "byHand": {
       "fields": [
         "classType",
@@ -1524,6 +1534,20 @@
           "booked"
         ],
         "waived": "paidOtherwise"
+      }
+    },
+    "archetype": {
+      "fields": {
+        "starts": "startsAt",
+        "ends": "endsAt",
+        "zone": "timezone",
+        "type": "service",
+        "staff": "staffMember"
+      },
+      "name": "scheduled",
+      "states": {
+        "done": "attended",
+        "scheduled": "booked"
       }
     },
     "byHand": {
@@ -6440,6 +6464,15 @@
     "titleField": "name"
   },
   "jobs.visit": {
+    "archetype": {
+      "fields": {
+        "type": "visitType"
+      },
+      "name": "scheduled",
+      "states": {
+        "scheduled": "booked"
+      }
+    },
     "calendar": {
       "date": "starts",
       "end": "ends"

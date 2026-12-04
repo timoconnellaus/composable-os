@@ -184,7 +184,13 @@ export interface ObjectDefinitionJson {
   byHand?: ByHandDefinition;
   calendar?: { date: string; end?: string | undefined };
   /** The archetype it took (stage 89, ADR 1140), as declared. */
-  archetype?: { name: string; fields?: Record<string, string> | undefined };
+  archetype?:
+    | {
+        name: string;
+        fields?: Record<string, string> | undefined;
+        states?: Record<string, string> | undefined;
+      }
+    | undefined;
 }
 
 export type FieldDefinitionJson = FieldManifest & {

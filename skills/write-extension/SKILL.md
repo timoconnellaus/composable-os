@@ -79,9 +79,9 @@ Read these before writing. They are the source of truth; this skill only gives t
    is an SDK function returning the parts of an object of one shape, already right: its fields,
    behaviours, and what goes with them. Each is `archetypes.<name>` from `@composable-os/sdk`;
    `packages/sdk/src/archetypes/list.ts` lists the ones built: staged (a record moving through
-   pipelines of stages an admin edits: a deal, a job). Stage 89 builds held (something a person
-   holds for a period: a membership, a pass, an enrolment) and scheduled (a booked time staff
-   work: a class, a visit) next.
+   pipelines of stages an admin edits: a deal, a job) and scheduled (a booked time staff work: a
+   class, an appointment, a visit). Stage 89 builds held (something a person holds for a period:
+   a membership, a pass, an enrolment) next.
    - Take one when the object *is* that shape, so features written once against the shape (the
      person page's "What they hold", a board by stage) work for it. Don't take one for a few of
      its fields; write those by hand.
@@ -101,6 +101,18 @@ Read these before writing. They are the source of truth; this skill only gives t
    - A new object uses the archetype's field names. An object that already holds data keeps its
      own: map them in the archetype's options (`fields: { holder: "person" }`) and keep the field
      order it had with `order: [ … ]`, so no data moves and nothing on screen changes.
+   - An object that already holds data and has its own states (who may cancel, and when)
+     keeps them with a states map: `states: { scheduled: "booked", done: "attended", cancelled:
+     "cancelled" }` names its own state for each of the archetype's, every one, each once. The
+     object then declares its own state field and `states`, and names its live states in the
+     behaviours the archetype wired (`staffed: { live: [ … ] }`); `adopt` refuses a map naming a
+     state the object does not have, and the mark carries the map.
+   - Scheduled: `archetypes.scheduled({ object: "<id>.<object>", type: { to: "<id>.<kind>",
+     label }, staff: { one: "<the object's person field>" } | { crew: "<child object>", tools },
+     room: "<its room relation>" })`. With `one`, the record is its person's shift; with `crew`,
+     `adoptAlongside` gives the child object, each record a crew member's place at the record's
+     time, so the host refuses anyone booked in two places at once. `packs/bookings/index.ts`
+     (class, appointment) and `packs/jobs/index.ts` (visit) are the examples.
    - When the object needs to differ in a part the archetype gives, don't adopt it: write the
      object by hand.
    - Every shipped object's expanded manifest is in `products/test/__snapshots__/expanded-objects.json`.

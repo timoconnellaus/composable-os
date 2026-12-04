@@ -27,4 +27,26 @@ export function checkArchetypeMark(
     }
     seen.add(field);
   }
+  const states = Object.entries(mark.states ?? {});
+  if (!states.length) return;
+  const machine = object.states;
+  const select = machine ? object.fields[machine.field] : undefined;
+  const values = new Set(
+    select?.type === "select" ? (select.options ?? []).map((o) => o.value) : [],
+  );
+  const played = new Set<string>();
+  for (const [state, value] of states) {
+    if (!machine) {
+      contract(`${path}.states.${state}`, `${name} has no states for "${value}" to be one of`);
+    } else if (!values.has(value)) {
+      contract(
+        `${path}.states.${state}`,
+        `"${value}" is not a state of ${name}'s ${machine.field}`,
+      );
+    }
+    if (played.has(value)) {
+      contract(`${path}.states.${state}`, `"${value}" already plays another state`);
+    }
+    played.add(value);
+  }
 }

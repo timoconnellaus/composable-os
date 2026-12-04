@@ -120,6 +120,55 @@ const staged = archetypes.staged({
   requirable: REQUIRABLE,
 });
 
+/**
+ * A visit is a booked time its crew works (the scheduled archetype, ADR 1140): its own states,
+ * booked its scheduled; its times, type and crew a person's to change.
+ */
+const scheduled = archetypes.scheduled({
+  object: VISIT,
+  type: { to: "jobs.visittype", label: "Visit type" },
+  staff: { crew: "assignment", tools: ["removeCrew"] },
+  personApproves: true,
+  fields: { type: "visitType" },
+  states: { scheduled: "booked", done: "done", cancelled: "cancelled" },
+});
+
+/**
+ * A crew member's place on a visit, as the archetype gives it: a shift at the visit's time,
+ * copied by the host (ADR 0751), cancelled with its visit (ADR 0507), one place a person.
+ */
+const crew = adoptAlongside(scheduled, {
+  objects: {
+    assignment: {
+      label: "Crew place",
+      plural: "Crew places",
+      icon: "user-check",
+      description:
+        "One person's place on a visit: a shift at the visit's time, on the roster and in their " +
+        "calendar. Cancelled with its visit, or when the person is taken off it.",
+      fields: {
+        lead: {
+          type: "boolean",
+          label: "Leads the visit",
+          description: "The person the customer deals with on the day.",
+        },
+      },
+      staffed: {
+        // Its title names the customer's job: other staff see the visit type on the roster.
+        private: true,
+      },
+      checklists: {
+        template: "visitType.checklist",
+        who: "staff",
+        opens: "starts",
+        closes: "ends",
+        live: PLACE_LIVE,
+      },
+      order: ["title", "visit", "staff", "lead", "visitType", "starts", "ends", "zone", "state"],
+    },
+  },
+});
+
 const setup = adoptAlongside(staged, {
   objects: {
     pipeline: {
@@ -434,20 +483,19 @@ export default defineExtension({
         clean: { name: "Clean", defaultMinutes: 180 },
       },
     },
-    visit: {
+    // A booked time at a job's site with its crew (the scheduled archetype, ADR 1140): its title,
+    // times, zone, visit type and calendar; each crew place a shift at its time (`crew`). It keeps
+    // its own states (on the way, on site, missed), booked its scheduled.
+    visit: adopt(scheduled, {
       label: "Visit",
       plural: "Visits",
       icon: "calendar-clock",
-      titleField: "title",
-      // What its records are about in time: its list's calendar (ADR 1051).
-      calendar: { date: "starts", end: "ends" },
       titleDefault: { from: ["job"], suffix: "visit" },
       description:
         "One booked time at a job's site, with its crew. Moving it moves everyone on it; it is " +
         "marked on the way, on site and done by the crew, or cancelled by the office.",
       place: { key: "jobs", order: 32 },
       fields: {
-        title: { type: "text", label: "Title" },
         // What decides a crew account's reach (ADR 0755): the job a visit is for and its times
         // are a person's to change, and the job is set only when the visit is booked.
         job: {
@@ -457,16 +505,6 @@ export default defineExtension({
           readOnly: true,
           personApproves: true,
         },
-        visitType: {
-          type: "relation",
-          label: "Visit type",
-          to: "jobs.visittype",
-          required: true,
-          personApproves: true,
-        },
-        starts: { type: "datetime", label: "Starts", required: true, personApproves: true },
-        ends: { type: "datetime", label: "Ends", required: true, personApproves: true },
-        zone: { type: "timezone", label: "Time zone" },
         arrivalWindow: {
           type: "text",
           label: "Arrival window",
@@ -526,78 +564,21 @@ export default defineExtension({
           },
         ],
       },
-    },
-    assignment: {
-      label: "Crew place",
-      plural: "Crew places",
-      icon: "user-check",
-      titleField: "title",
-      titleDefault: { from: ["visit"], suffix: "crew" },
-      description:
-        "One person's place on a visit: a shift at the visit's time, on the roster and in their " +
-        "calendar. Cancelled with its visit, or when the person is taken off it.",
-      navigation: "none",
-      fields: {
-        title: { type: "text", label: "Title" },
-        visit: {
-          type: "relation",
-          label: "Visit",
-          to: "jobs.visit",
-          required: true,
-          personApproves: true,
-        },
-        staff: { type: "user", label: "Who", required: true, personApproves: true },
-        lead: {
-          type: "boolean",
-          label: "Leads the visit",
-          description: "The person the customer deals with on the day.",
-        },
-        // The visit's, copied by the host (ADR 0751); never written by anyone else.
-        visitType: { type: "relation", label: "Visit type", to: "jobs.visittype", readOnly: true },
-        starts: { type: "datetime", label: "Starts", readOnly: true, personApproves: true },
-        ends: { type: "datetime", label: "Ends", readOnly: true, personApproves: true },
-        zone: { type: "timezone", label: "Time zone", readOnly: true },
-        state: {
-          type: "select",
-          label: "State",
-          default: "booked",
-          personApproves: true,
-          options: [
-            { value: "booked", label: "Booked", color: "blue" },
-            { value: "cancelled", label: "Cancelled", color: "gray" },
-          ],
-        },
-      },
-      indexes: [["visit"], ["staff", "starts"], ["state", "starts"]],
-      // One place a person on a visit.
-      unique: [{ fields: ["visit", "staff"], states: ["booked"] }],
-      states: {
-        field: "state",
-        initial: "booked",
-        moves: [
-          { from: "booked", to: "cancelled", by: ["host"], tools: ["removeCrew"], final: true },
-        ],
-        follows: { relation: "visit", when: { cancelled: "cancelled" }, from: ["booked"] },
-      },
-      staffed: {
-        who: { field: "staff" },
-        starts: "starts",
-        ends: "ends",
-        zone: "zone",
-        kind: "visitType",
-        live: PLACE_LIVE,
-        // Its title names the customer's job: other staff see the visit type on the roster.
-        private: true,
-        timesFrom: "visit",
-      },
-      checklists: {
-        template: "visitType.checklist",
-        who: "staff",
-        opens: "starts",
-        closes: "ends",
-        live: PLACE_LIVE,
-      },
-    },
+      order: [
+        "title",
+        "job",
+        "visitType",
+        "starts",
+        "ends",
+        "zone",
+        "arrivalWindow",
+        "crewNotes",
+        "state",
+        "requestKey",
+      ],
+    }),
+    // Each crew member's place on a visit, the archetype's crew (`staff.crew`).
+    ...crew.objects,
     line: {
       label: "Job line",
       plural: "Job lines",

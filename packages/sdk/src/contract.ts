@@ -15,6 +15,7 @@ import type { FieldTypeName } from "./field-types.ts";
 import type { IntakeSpec } from "./intake.ts";
 import type { JourneySignalSpec } from "./journey-signals.ts";
 import type { AgreeSpec, LocatedSpec } from "./located.ts";
+import type { FieldFormat } from "./manifest.ts";
 import type { MeasureSpec } from "./measures.ts";
 import type { MineSpec } from "./mine.ts";
 import type { OccupiesSpec } from "./occupies.ts";
@@ -119,6 +120,20 @@ interface FieldBase {
    * none; a category is not one.
    */
   board?: boolean;
+  /**
+   * How a value reads to a person (ADR 0023, amended 2026-11-30): `timeOfDay` or `weekday` on a
+   * number, `order` or `record` (with `refersTo`) on a text holding an id, `region` or `postcode`
+   * (with `countryField`). Storage, validation and filters are the type's.
+   */
+  format?: FieldFormat;
+  /** With `format: "record"`: the objects whose record the id names. */
+  refersTo?: readonly string[];
+  /** With a `region` or `postcode` format: this object's `country` field. */
+  countryField?: string;
+  /** A text that keeps a user's or a related record's name as it was then (ADR 0023). */
+  snapshotOf?: string;
+  /** The host's own bookkeeping, never shown on the generic pages (ADR 0023). */
+  internal?: boolean;
 }
 
 export type SelectOption =
@@ -508,7 +523,8 @@ export interface ObjectSpec {
    * The archetype the object took (stage 89, ADR 1140), set by `adopt`, never written by hand:
    * its name, and which of the object's fields plays each of the archetype's parts where the names
    * differ (a membership's `person` is a held object's `holder`). A part not in `fields` is the
-   * field of its own name. The host reads it only as a mark: nothing is inherited at run time.
+   * field of its own name; `states` does the same for the archetype's states (a states map). The
+   * host reads it only as a mark: nothing is inherited at run time.
    */
   archetype?: ArchetypeMark;
 }
@@ -518,6 +534,12 @@ export interface ArchetypeMark {
   name: string;
   /** The archetype's part → the object's field playing it, only where the two names differ. */
   fields?: Readonly<Record<string, string>>;
+  /**
+   * The archetype's state → the object's own state playing it, only where the two differ (an
+   * appointment's `booked` is a scheduled object's `scheduled`). Set by a states map: the object
+   * keeps its own state machine, and a state not listed is the object's state of its own name.
+   */
+  states?: Readonly<Record<string, string>>;
 }
 
 /** How a person makes a record by hand (ADR 1050). */

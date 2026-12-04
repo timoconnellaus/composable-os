@@ -2390,10 +2390,17 @@ export const objectInfoSchema = z.object({
     .nullable(),
   /**
    * The archetype it took (stage 89, ADR 1140): its name, and which of its fields plays each of
-   * the archetype's parts where the names differ (a part not listed is the field of its name).
-   * Null: written by hand.
+   * the archetype's parts where the names differ (a part not listed is the field of its name),
+   * and, with a states map, which of its own states plays each of the archetype's where they
+   * differ (an appointment's `booked` is `scheduled`). Null: written by hand.
    */
-  archetype: z.object({ name: z.string(), fields: z.record(z.string(), z.string()) }).nullable(),
+  archetype: z
+    .object({
+      name: z.string(),
+      fields: z.record(z.string(), z.string()),
+      states: z.record(z.string(), z.string()).optional(),
+    })
+    .nullable(),
 });
 export type ObjectInfo = z.infer<typeof objectInfoSchema>;
 
@@ -2436,7 +2443,11 @@ export function objectInfo(object: ObjectDefinition): ObjectInfo {
     titleDefaultFrom: [...(object.titleDefault?.from ?? [])],
     layouts: objectLayouts(object),
     archetype: object.archetype
-      ? { name: object.archetype.name, fields: { ...(object.archetype.fields ?? {}) } }
+      ? {
+          name: object.archetype.name,
+          fields: { ...(object.archetype.fields ?? {}) },
+          ...(object.archetype.states ? { states: { ...object.archetype.states } } : {}),
+        }
       : null,
     byHand: object.byHand
       ? {
@@ -2485,8 +2496,9 @@ export const schemaObjects = defineOperation({
     "List every object in the field registry (core objects and extension objects) with their " +
     "fields: name, label, type, filterability, sortability, whether computed, and type options " +
     "(select choices, relation target, formula expression), and the archetype an object took " +
-    "(staged, held, scheduled) with which of its fields plays each of the archetype's parts. Use " +
-    "it before record.* and list filters. Read-only.",
+    "(staged, held, scheduled) with which of its fields plays each of the archetype's parts and " +
+    "which of its states plays each of the archetype's (a scheduled object's scheduled, done and " +
+    "cancelled). Use it before record.* and list filters. Read-only.",
   input: z.object({ object: objectName.optional() }),
   output: z.object({ objects: z.array(objectInfoSchema) }),
   permission: "records:read",

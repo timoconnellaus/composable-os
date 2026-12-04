@@ -51,3 +51,22 @@ have, and a second place for rules to hide.
 - Archetypes are below packs and have no tier: a general or a domain pack may take any of them.
 - An object that needs to differ from its archetype in a part it took does not adopt it; it writes
   that object by hand, as today.
+
+## Amended 2026-12-04: a states map (stage 89 step 4)
+
+Scheduled is the first archetype whose adopters' state machines differ by domain: a class is
+cancelled by the host or one tool until it ends, an appointment has eleven states and late
+cancels, a visit is moved on the way and on site by the crew's tools. Their states, moves and
+windows cannot be the archetype's and stay unchanged. So decision 5 gains a second map:
+
+- **A states map.** An object already holding data gives `states: { scheduled: "booked", … }`,
+  naming its own state for every one of the archetype's, each once. It then keeps its own state
+  field and machine (the archetype gives none), and names its live states in the behaviours the
+  archetype wired. `adopt` refuses a map naming a state the object does not have, and
+  `validateManifest` checks the mark the same way. The mark carries it as
+  `archetype: { name, fields, states }`, renamed states only, as for fields, so a feature written
+  against the archetype reads a cancelled appointment and a cancelled visit alike. A new object
+  takes the archetype's own states and may add to them.
+- **Parts the object plays.** An archetype may leave a part to the object's own field, named by an
+  option (a class's coach, its room) or, with a states map, its state field: `adopt` checks the
+  object declares it, and the mark names it like any mapped part.

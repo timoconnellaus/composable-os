@@ -156,7 +156,11 @@ expanded manifests unchanged except the tabs the person page now draws once.
 
 ### Scheduled
 
-`archetypes.scheduled({ type?, staff, room? })` returns:
+`archetypes.scheduled({ object, type, staff, room?, zoneRequired?, personApproves?, noun? })`
+returns (as built in step 4: `type` is `{ to, label }` and required, as a shift needs a kind; an
+object holding data gives a states map, `states: { scheduled: "booked", done: "attended",
+cancelled: "cancelled" }`, and keeps its own state field and machine, as their moves and windows
+differ by domain; ADR 1140, amended 2026-12-04):
 
 - on the object: `starts`, `ends`, `zone`, `title`, a state (scheduled, done, cancelled, with a
   cancelled reason) and the moves between them, which an object may add to (Jobs' on the way and
