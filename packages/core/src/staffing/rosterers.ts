@@ -24,7 +24,7 @@ import { ForbiddenError } from "../errors.ts";
 import { notifyStatements } from "../notifications/send.ts";
 import type { NotificationLink } from "../notifications/types.ts";
 import type { HandlerContext } from "../operation.ts";
-import { parseGrants } from "../pack-roles.ts";
+import { loadStaffRights, parseGrants } from "../pack-roles.ts";
 import { jsonList } from "../records/common.ts";
 import { extensionSettingValues } from "../records/windows.ts";
 
@@ -183,6 +183,76 @@ export function mayRoster(ctx: HandlerContext): Promise<boolean> {
  */
 export async function rosteringDeclared(db: Kysely<CoreDatabase>): Promise<boolean> {
   return (await declarations(db)).length > 0;
+}
+
+/** The installed, active, shipped packs that declare the roster's rules (Rostering), by id. */
+export async function rosteringPacks(db: Kysely<CoreDatabase>): Promise<string[]> {
+  return (await declarations(db)).map((d) => d.extension);
+}
+
+/**
+ * Whether the staff account `account` holds the pack permission `permission` (a `workedOn`
+ * object's `readers`, stage 58 step 7): an active person who is an admin, who was granted it, or
+ * whose pack role holds it. A permission every member's role reaches is not "held" here: who
+ * reads and approves a job's time is someone chosen for it.
+ */
+export async function holdsPackPermission(
+  db: Kysely<CoreDatabase>,
+  account: string,
+  permission: string,
+): Promise<boolean> {
+  const row = await db
+    .selectFrom("core_user")
+    .select(["role", "kind", "deactivated_at"])
+    .where("id", "=", account)
+    .executeTakeFirst();
+  if (!row || row.kind !== "human" || row.deactivated_at) return false;
+  if (row.role === "admin") return true;
+  const rights = await loadStaffRights(db, account);
+  return (
+    rights.grants.includes(permission) || (rights.packRole?.permissions ?? []).includes(permission)
+  );
+}
+
+/**
+ * The active people other than `except` holding any of `permissions` (as `holdsPackPermission`
+ * says): admins, those granted one, and those whose pack role holds one.
+ */
+export async function packPermissionHolders(
+  db: Kysely<CoreDatabase>,
+  permissions: readonly string[],
+  except: string,
+): Promise<string[]> {
+  const rows = await db
+    .selectFrom("core_user")
+    .select(["id", "role", "granted_permissions", "pack_role"])
+    .where("kind", "=", "human")
+    .where("deactivated_at", "is", null)
+    .where("id", "!=", except)
+    .where((eb) =>
+      eb.or([
+        eb("role", "=", "admin"),
+        eb("granted_permissions", "is not", null),
+        eb("pack_role", "is not", null),
+      ]),
+    )
+    .orderBy("id")
+    .limit(500)
+    .execute();
+  const out: string[] = [];
+  for (const r of rows) {
+    if (
+      r.role === "admin" ||
+      parseGrants(r.granted_permissions).some((p) => permissions.includes(p))
+    ) {
+      out.push(r.id);
+      continue;
+    }
+    if (!r.pack_role) continue;
+    const held = (await loadStaffRights(db, r.id)).packRole?.permissions ?? [];
+    if (held.some((p) => permissions.includes(p))) out.push(r.id);
+  }
+  return out;
 }
 
 /**
