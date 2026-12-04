@@ -7,7 +7,7 @@
 // The bucket here answers for any key that names the hash, so the test fixes the object's shape
 // (the product as JSON, its bytes hashing to the var) and not where in BLOBS it is kept.
 import { env } from "cloudflare:workers";
-import { gym } from "@composable-os/products";
+import { gym, type Product } from "@composable-os/products";
 import { screenGateFingerprint, toManifest } from "@composable-os/sdk";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -53,7 +53,7 @@ function bucketWith(hash: string, bytes: Uint8Array) {
 
 /** The gym's menu made a studio's own: Members renamed Clients, Events before Classes. */
 function studio(label = "Clients") {
-  const menu = structuredClone(gym.menu) as typeof gym.menu;
+  const menu = structuredClone(gym.menu) as Product["menu"];
   for (const place of menu.places) if (place.key === "members") place.label = label;
   const admin = menu.menus.admin ?? [];
   admin.splice(admin.indexOf("events"), 1);

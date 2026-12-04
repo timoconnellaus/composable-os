@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { repositoryPackIds } from "@composable-os/product/packs";
-import { gym } from "@composable-os/products";
+import { gym, type Product } from "@composable-os/products";
 import { buildFixtureRelease } from "@composable-os/release/testing";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { collectClientKit } from "../../../scripts/release/client-kit.ts";
@@ -81,7 +81,7 @@ function setProduct(dir: string, packs: string[], menu?: unknown) {
 
 /** The gym's menu, made the studio's own: Members renamed Clients, Events before Classes. */
 function studioMenu() {
-  const menu = structuredClone(gym.menu) as typeof gym.menu;
+  const menu = structuredClone(gym.menu) as Product["menu"];
   for (const place of menu.places) if (place.key === "members") place.label = "Clients";
   const admin = menu.menus.admin ?? [];
   const events = admin.indexOf("events");
@@ -119,7 +119,8 @@ export default defineExtension({
   );
 }
 
-const appVar = (name: string) => world.cf.liveBinding("studio-app", name)?.text ?? "";
+const appVar = (name: string) =>
+  (world.cf.liveBinding("studio-app", name)?.text as string | undefined) ?? "";
 
 /** The objects in the host's BLOBS bucket whose key names this hash. */
 const pinned = (hash: string) =>
