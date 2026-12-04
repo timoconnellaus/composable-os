@@ -12,6 +12,11 @@
 //                            device role does not hold
 //   GET  /live               a screen's live socket (stage 83, ADR 1030): its first message is a
 //                            ticket a device's live read answered with
+//   GET  /accept             the page handed to a customer on the business's phone (stage 39 step
+//                            4, ADR 0753): one record to approve or sign off, opened once by the
+//                            token in its URL's fragment
+//   POST /api/desk/<call>    its calls: handover.open, handover.show, handover.accept,
+//                            handover.decline, each on that one hand-over by its own cookie
 //
 // and the build's static files (answered before the Worker runs). Everything else is not found
 // here: no admin page, server function, HTTP surface, MCP or sign-in. The staff origin serves none
@@ -59,6 +64,8 @@ import { type ApiEnv, connectionAddress, outsideContext } from "./api.ts";
 
 export const DEVICE_COOKIE = "__Host-cos-desk-device";
 export const SESSION_COOKIE = "__Host-cos-desk-session";
+/** The hand-over page's cookie (ADR 0753): one record's page, until it ends. */
+export const HANDOVER_COOKIE = "__Host-cos-handover";
 
 /** The calls the desk origin answers, and nothing else. */
 export const DESK_CALLS = new Set([
@@ -69,6 +76,10 @@ export const DESK_CALLS = new Set([
   "desk.accept",
   "desk.heartbeat",
   "desk.finish",
+  "handover.open",
+  "handover.show",
+  "handover.accept",
+  "handover.decline",
 ]);
 
 /**
@@ -79,7 +90,7 @@ export const DEVICE_CALL_RE =
   /^(?:device\.heartbeat|x\.[a-z][a-z0-9]{1,29}\.[a-z][a-zA-Z0-9]{0,39})$/;
 
 /** The desk's own pages. */
-export const DESK_PAGES = new Set(["/desk", "/enrol"]);
+export const DESK_PAGES = new Set(["/desk", "/enrol", "/accept"]);
 
 /** Paths that belong to the desk origin, which the staff origin answers as not found. */
 export function isDeskPath(pathname: string): boolean {
@@ -92,6 +103,8 @@ export function isDeskPath(pathname: string): boolean {
 const DEVICE_MAX_AGE = 400 * 24 * 60 * 60;
 /** A session never outlives its 20 minutes. */
 const SESSION_MAX_AGE = 20 * 60;
+/** A hand-over ends 15 minutes after its start: its cookie with it. */
+const HANDOVER_MAX_AGE = 15 * 60;
 
 const PUBLIC: PublicPrincipal = Object.freeze({ kind: "public" });
 /** A device call: which device, the pipeline reads from its credential (ADR 0781). */
@@ -220,10 +233,11 @@ export async function handleDesk(
       throw new ValidationError("The request body is not JSON");
     }
     const jar = cookies(request);
-    const issued: { credential?: string; token?: string | null } = {};
+    const issued: { credential?: string; token?: string | null; handover?: string | null } = {};
     const deskRequest: DeskRequest = {
       credential: jar.get(DEVICE_COOKIE) ?? null,
       token: jar.get(SESSION_COOKIE) ?? null,
+      handover: jar.get(HANDOVER_COOKIE) ?? null,
       userAgent: request.headers.get("user-agent"),
       address,
       issue: (set) => Object.assign(issued, set),
@@ -259,6 +273,8 @@ export async function handleDesk(
     }
     if (issued.token !== undefined)
       set.push(setCookie(SESSION_COOKIE, issued.token, SESSION_MAX_AGE));
+    if (issued.handover !== undefined)
+      set.push(setCookie(HANDOVER_COOKIE, issued.handover, HANDOVER_MAX_AGE));
     return reply(dataReply(data, ticket), set);
   } catch (error) {
     // A session the host ended (or a device it revoked) clears the token on the tablet too.
@@ -267,7 +283,9 @@ export async function handleDesk(
     const clear =
       rule === "desk_session_ended" || rule === "device_not_enrolled"
         ? [setCookie(SESSION_COOKIE, null, 0)]
-        : [];
+        : rule === "handover_ended"
+          ? [setCookie(HANDOVER_COOKIE, null, 0)]
+          : [];
     return reply(errorReply(error, true), clear);
   }
 }

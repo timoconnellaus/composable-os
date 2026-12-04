@@ -301,6 +301,13 @@ export async function queueEraseAgreements(
       ctx.db,
     ),
     sql`DELETE FROM core_agreement_minor WHERE person_id IN ${people}`.compile(ctx.db),
+    // Their acceptances of records (ADR 0753): kept detached as evidence, as a document's; a copy
+    // not yet gone is never sent (migration 1070's erase trigger). A hand-over open for them ends.
+    sql`UPDATE core_record_acceptance SET person_id = NULL, account_id = NULL,
+        erased_at = coalesce(erased_at, ${ctx.now}) WHERE person_id IN ${people}`.compile(ctx.db),
+    sql`UPDATE core_record_handover SET person_id = NULL, email = NULL, token_hash = NULL,
+        ended_at = coalesce(ended_at, ${ctx.now}), end_reason = coalesce(end_reason, 'erased')
+      WHERE person_id IN ${people}`.compile(ctx.db),
     // Their desk signing sessions (stage 44 step 6, ADR 0649): an open one ends now; every one is
     // kept detached with the acceptances it made, without them or the address it pinned. As a
     // child a session listed, they leave its list.
@@ -372,6 +379,15 @@ export function queueMergeAgreements(
     sql`INSERT OR IGNORE INTO core_agreement_minor (person_id, set_by, set_at) SELECT ${survivorId}, set_by, set_at FROM core_agreement_minor WHERE person_id = ${mergedId}`.compile(
       ctx.db,
     ),
+    // Acceptances of records and hand-overs (ADR 0753): whose they are follows them.
+    ctx.db
+      .updateTable("core_record_acceptance")
+      .set({ person_id: survivorId })
+      .where("person_id", "=", mergedId),
+    ctx.db
+      .updateTable("core_record_handover")
+      .set({ person_id: survivorId })
+      .where("person_id", "=", mergedId),
     // Desk signing sessions (ADR 0649): whom they were for, as a signer or a child listed.
     ctx.db
       .updateTable("core_agreement_desk_session")

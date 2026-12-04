@@ -23,6 +23,7 @@ type Rows = Record<string, ({ id: string } & Record<string, unknown>)[]>;
 function hostWith(
   records: Rows = {},
   sql: (input: Record<string, unknown>) => unknown = () => ({ rows: [] }),
+  operations: Record<string, (input: Record<string, unknown>) => unknown> = {},
 ) {
   const calls: Record<string, unknown>[] = [];
   const host = createTestHost(extension, {
@@ -32,6 +33,7 @@ function hostWith(
         calls.push(input);
         return sql(input);
       },
+      ...operations,
     },
   });
   return { host, calls };
@@ -153,6 +155,8 @@ describe("the Jobs pack (test host)", () => {
       "recordAcceptance",
       "approveVariation",
       "declineVariation",
+      "startApproval",
+      "startSignOff",
       "markOnTheWay",
       "markOnSite",
       "markDone",
@@ -577,27 +581,168 @@ describe("variations", () => {
     expect(again).toEqual({ ...out, existing: true });
   });
 
-  it("approveVariation and declineVariation record the office's decision; withdrawVariation withdraws", async () => {
+  it("approveVariation and declineVariation ask the host to record the office's decision; withdrawVariation withdraws", async () => {
     for (const [tool, to] of [
       ["approveVariation", "approved"],
       ["declineVariation", "declined"],
       ["withdrawVariation", "withdrawn"],
     ] as const) {
-      const { host } = hostWith({
-        [VARIATION]: [{ id: "var_1", job: "job_1", state: "proposed" }],
-      });
-      await host.runTool(
+      const asked: Record<string, unknown>[] = [];
+      const { host } = hostWith(
+        { [VARIATION]: [{ id: "var_1", job: "job_1", state: "proposed" }] },
+        undefined,
+        {
+          // The host's part (ADR 0753): the acceptance, the move and the copy, in one write.
+          "agreement.record.office": (input) => {
+            asked.push(input);
+            const row = host.records.get(VARIATION)?.get("var_1") as Record<string, unknown>;
+            Object.assign(row, { state: to, decidedBy: "office", decidedByName: "Admin" });
+            return { acceptanceId: "rac_1", decision: input.decision };
+          },
+        },
+      );
+      const out = await host.runTool<{ state: string }>(
         tool,
         tool === "withdrawVariation"
           ? { variationId: "var_1" }
           : { variationId: "var_1", note: "On the phone" },
       );
-      const row = rowOf(host, VARIATION, "var_1");
-      expect(row.state, tool).toBe(to);
+      expect(rowOf(host, VARIATION, "var_1").state, tool).toBe(to);
+      expect(out.state, tool).toBe(to);
       if (tool !== "withdrawVariation") {
-        expect(row).toMatchObject({ decidedBy: "office", decidedByName: "Admin" });
+        expect(asked).toEqual([
+          {
+            object: VARIATION,
+            id: "var_1",
+            decision: to === "approved" ? "accepted" : "declined",
+            note: "On the phone",
+          },
+        ]);
       }
     }
+  });
+});
+
+describe("the customer's approval and sign-off on the business's phone (step 4)", () => {
+  const started: Record<string, unknown>[] = [];
+  const handoverOp = {
+    "agreement.record.handover": (input: Record<string, unknown>) => {
+      started.push(input);
+      return { handoverId: "rho_1", url: "https://desk.example.com/accept#t", endsAt: "later" };
+    },
+  };
+  const rows = (job: Record<string, unknown>, extra: Rows = {}): Rows => ({
+    ...base(),
+    [JOB]: [{ ...base()[JOB]?.[0], ...job } as { id: string }],
+    ...extra,
+  });
+  const refusedWith = async (call: Promise<unknown>) => {
+    try {
+      await call;
+    } catch (error) {
+      return (error as { details?: { rule?: string } }).details?.rule;
+    }
+    throw new Error("expected a refusal");
+  };
+
+  it("startApproval asks the host for the page once every line of a fixed-price job is priced", async () => {
+    const variation = { id: "var_1", job: "job_1", state: "proposed" };
+    const line = (unitPrice: number | null) => ({
+      id: "ln_1",
+      job: "job_1",
+      variation: "var_1",
+      kind: "variation",
+      description: "Extra socket",
+      quantity: 1,
+      unitPrice,
+      state: "draft",
+    });
+    const unpriced = hostWith(
+      rows({}, { [VARIATION]: [variation], [LINE]: [line(null)] }),
+      undefined,
+      handoverOp,
+    );
+    expect(
+      await refusedWith(
+        unpriced.host.runTool("startApproval", { variationId: "var_1", customerPresent: true }),
+      ),
+    ).toBe("not_priced");
+    // Time and materials: unpriced lines are charged at the job's rates.
+    started.length = 0;
+    const tm = hostWith(
+      rows({ billing: "time_and_materials" }, { [VARIATION]: [variation], [LINE]: [line(null)] }),
+      undefined,
+      handoverOp,
+    );
+    const out = await tm.host.runTool("startApproval", {
+      variationId: "var_1",
+      customerPresent: true,
+    });
+    expect(out).toEqual({ url: "https://desk.example.com/accept#t", endsAt: "later" });
+    expect(started).toEqual([{ object: VARIATION, id: "var_1", customerPresent: true }]);
+    const lost = hostWith(
+      rows({ status: "lost" }, { [VARIATION]: [variation], [LINE]: [line(10)] }),
+      undefined,
+      handoverOp,
+    );
+    expect(
+      await refusedWith(
+        lost.host.runTool("startApproval", { variationId: "var_1", customerPresent: true }),
+      ),
+    ).toBe("lost");
+  });
+
+  it("startSignOff needs the work done, no variation waiting and a job not signed off", async () => {
+    const cases: [Record<string, unknown>, Rows, string][] = [
+      [{}, {}, "no_work_done"],
+      [{ workDone: "Rewired", signedOffAt: "2026-12-01T00:00:00.000Z" }, {}, "already_signed_off"],
+      [
+        { workDone: "Rewired" },
+        { [VARIATION]: [{ id: "var_1", job: "job_1", state: "proposed" }] },
+        "variation_waiting",
+      ],
+      [{ workDone: "Rewired", status: "lost" }, {}, "lost"],
+    ];
+    for (const [job, extra, rule] of cases) {
+      const { host } = hostWith(rows(job, extra), undefined, handoverOp);
+      expect(await refusedWith(host.runTool("startSignOff", { jobId: "job_1" })), rule).toBe(rule);
+    }
+    started.length = 0;
+    const { host } = hostWith(
+      rows(
+        { workDone: "Rewired" },
+        { [VARIATION]: [{ id: "var_1", job: "job_1", state: "approved" }] },
+      ),
+      undefined,
+      handoverOp,
+    );
+    await host.runTool("startSignOff", { jobId: "job_1" });
+    expect(started).toEqual([{ object: JOB, id: "job_1" }]);
+  });
+
+  it("writeWorkDone writes what was done", async () => {
+    const { host } = hostWith(base());
+    await host.runTool("writeWorkDone", { jobId: "job_1", workDone: "Rewired the kitchen" });
+    expect(rowOf(host, JOB, "job_1").workDone).toBe("Rewired the kitchen");
+  });
+
+  it("declares the two record points, asked for each record", () => {
+    const { host } = hostWith();
+    const { job, variation } = host.manifest.objects;
+    expect(variation?.agreements).toMatchObject({
+      point: "variation",
+      record: {
+        customer: "job.customer",
+        holds: { fields: ["title", "why", "askedBy"], lists: ["lines"] },
+        onSite: "customer",
+        office: true,
+      },
+    });
+    expect(job?.agreements).toMatchObject({
+      point: "signoff",
+      record: { customer: "customer", holds: { fields: ["title", "workDone"] }, onSite: "present" },
+    });
+    expect(job?.agreements?.record?.decline).toBeUndefined();
   });
 });
 

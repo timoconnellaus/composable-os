@@ -25,7 +25,7 @@ import type { AgreementPdf } from "@composable-os/pdf";
 // download route's, never core's.
 import { AGREEMENT_PDF_PAGE_LIMIT, fitsAgreementPdf } from "@composable-os/pdf/estimate";
 import { productName } from "@composable-os/product";
-import { formatDayTime } from "@composable-os/sdk/display";
+import { formatDayTime, formatMajor, formatMinor } from "@composable-os/sdk/display";
 import { type Kysely, sql } from "kysely";
 import { NotFoundError, OperationError } from "../errors.ts";
 import type { IntegrationRuntime } from "../integrations/runtime.ts";
@@ -571,6 +571,25 @@ async function adminNotice(
  * turned down.
  */
 export async function sendAgreementCopies(
+  deps: CopyDeps,
+  options: { acceptanceIds?: readonly string[] } = {},
+): Promise<CopyRun> {
+  // A document's acceptances and a record's (ADR 0753) each go by their own rows; ids say which.
+  const ids = options.acceptanceIds;
+  const records = ids ? ids.filter((id) => id.startsWith("rac_")) : undefined;
+  const documents = ids ? ids.filter((id) => !id.startsWith("rac_")) : undefined;
+  const first = await sendDocumentCopies(deps, documents ? { acceptanceIds: documents } : {});
+  const second = await sendRecordCopies(deps, records ? { acceptanceIds: records } : {});
+  return {
+    sent: first.sent + second.sent,
+    waiting: first.waiting + second.waiting,
+    failed: first.failed + second.failed,
+    retrying: first.retrying + second.retrying,
+    notSetUp: first.notSetUp ?? second.notSetUp,
+  };
+}
+
+async function sendDocumentCopies(
   deps: CopyDeps,
   options: { acceptanceIds?: readonly string[] } = {},
 ): Promise<CopyRun> {
@@ -1191,4 +1210,364 @@ export async function paperCopyAddress(db: Db, personId: string): Promise<string
     .orderBy("position")
     .executeTakeFirst();
   return email?.email ?? null;
+}
+
+// --- The copy of an acceptance of a record (stage 39 step 4, ADR 0753) ---------------------------
+//
+// The same mail, the same gatekeeper and the same rules as a document's copy (above), for an
+// acceptance of a record (core_record_copy, migration 1070): a PDF of exactly what was shown (the
+// snapshot) and the business's wording, to the customer's address, for every channel (the phone,
+// the link, the account, and the office's record of the customer's word, which says so).
+
+/** The words of one value as shown. */
+function shownText(
+  value: { value: unknown; text?: string; type: string },
+  currency: string,
+  timezone: string,
+): string {
+  if (value.value === null || value.value === undefined || value.value === "") return "—";
+  if (value.text) return value.text;
+  if (value.type === "currency" && typeof value.value === "number") {
+    return formatMajor(value.value, currency);
+  }
+  if (value.type === "datetime" && typeof value.value === "string") {
+    return localTime(value.value, timezone);
+  }
+  return String(value.value);
+}
+
+const oneLine = (text: string, max: number) =>
+  text
+    .replace(/[\r\n\t]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max) || "—";
+
+/** The snapshot as the PDF's rich text: what was shown, section by section. */
+export function snapshotBlocks(
+  snapshot: import("./record.ts").Snapshot,
+  currency: string,
+  timezone: string,
+): unknown[] {
+  const text = (t: string) => ({ type: "text", text: t.slice(0, 5000) || "—" });
+  const say = (v: { value: unknown; text?: string; type: string }) =>
+    shownText(v, currency, timezone);
+  const blocks: unknown[] = [
+    { type: "heading", level: 2, content: [text(snapshot.title ?? snapshot.label)] },
+  ];
+  for (const from of snapshot.from) {
+    const values = from.fields.map(say).filter((t) => t !== "—");
+    blocks.push({
+      type: "paragraph",
+      content: [text(`${from.label}: `), text(values.join(", ") || "—")],
+    });
+  }
+  for (const field of snapshot.fields) {
+    blocks.push({ type: "paragraph", content: [text(`${field.label}: `), text(say(field))] });
+  }
+  for (const list of snapshot.lists) {
+    blocks.push({ type: "heading", level: 3, content: [text(list.label)] });
+    if (list.items.length) {
+      blocks.push({
+        type: "list",
+        style: "bullet",
+        items: list.items.map((item) => ({
+          content: [
+            text(
+              item.fields
+                .map((f) => `${f.label}: ${say(f)}`)
+                .join(" · ")
+                .slice(0, 5000),
+            ),
+          ],
+        })),
+      });
+    } else {
+      blocks.push({ type: "paragraph", content: [text("None.")] });
+    }
+    if (list.total) {
+      blocks.push({
+        type: "paragraph",
+        content: [
+          text(
+            list.total.minor === null
+              ? "Charged at the job's rates."
+              : `Total: ${formatMinor(list.total.minor, list.total.currency)}`,
+          ),
+        ],
+      });
+    }
+  }
+  return blocks;
+}
+
+/** How an acceptance of a record was made, in words every screen, mail and PDF use. */
+export async function recordAcceptanceWords(
+  db: Db,
+  a: {
+    decision: string;
+    by: string;
+    channel: string;
+    typed_name: string | null;
+    person_id: string | null;
+    started_by: string | null;
+    recorded_by: string | null;
+    accepted_at: string;
+  },
+): Promise<string> {
+  const { timezone } = await businessName(db);
+  const users = [a.started_by, a.recorded_by].filter((u): u is string => !!u);
+  const names = new Map(
+    users.length
+      ? (
+          await db.selectFrom("core_user").select(["id", "name"]).where("id", "in", users).execute()
+        ).map((u) => [u.id, u.name])
+      : [],
+  );
+  const customer = a.person_id
+    ? ((
+        await db
+          .selectFrom("core_person")
+          .select("display_name")
+          .where("id", "=", a.person_id)
+          .executeTakeFirst()
+      )?.display_name ?? ERASED)
+    : ERASED;
+  const verb = a.decision === "declined" ? "Declined" : a.by === "present" ? "Signed" : "Approved";
+  const staff = (id: string | null) => (id ? (names.get(id) ?? "a person on the staff") : "");
+  const on = localTime(a.accepted_at, timezone);
+  if (a.channel === "office") {
+    return `Recorded by ${staff(a.recorded_by)} on the customer's word on ${on}`;
+  }
+  if (a.channel === "handover" && a.by === "present") {
+    return `${verb} on site by ${a.typed_name ?? ERASED} on the business's phone, started by ${staff(a.started_by)}, on ${on}`;
+  }
+  if (a.channel === "handover") {
+    return `${verb} on site by ${customer}${a.typed_name ? `, typed as ${a.typed_name},` : ""} on the business's phone, started by ${staff(a.started_by)}, who confirmed it was them, on ${on}`;
+  }
+  return `${verb} by ${customer} ${a.channel === "link" ? "by their link" : "in their account"} on ${on}`;
+}
+
+/** The copy's subject, text and the gatekeeper's `agreement` values, for a record's acceptance. */
+export async function recordCopyMessage(
+  db: Db,
+  acceptanceId: string,
+): Promise<{ subject: string; text: string; agreement: AgreementDocument & { summary: string } }> {
+  const a = await db
+    .selectFrom("core_record_acceptance")
+    .selectAll()
+    .where("id", "=", acceptanceId)
+    .executeTakeFirst();
+  if (!a) throw new NotFoundError("acceptance", acceptanceId);
+  const snapshot = JSON.parse(a.snapshot) as import("./record.ts").Snapshot;
+  const settings = await loadGeneralSettings(db);
+  const { name: business, timezone } = await businessName(db);
+  const wording = a.version_id ? await versionDocument(db, a.version_id) : null;
+  const how = await recordAcceptanceWords(db, a);
+  const title = oneLine(`${snapshot.label}: ${snapshot.title ?? ""}`, 200);
+  const signature = a.signature ? (JSON.parse(a.signature) as Signature) : undefined;
+  const body = [
+    ...snapshotBlocks(snapshot, settings.baseCurrency, timezone),
+    ...(wording ? [{ type: "divider" }, ...wording.body.blocks] : []),
+  ];
+  const record = [
+    { label: "How", value: oneLine(how, 2000) },
+    ...(a.typed_name ? [{ label: "Name typed", value: oneLine(a.typed_name, 2000) }] : []),
+    ...(a.note
+      ? [{ label: a.channel === "office" ? "Note" : "Reason", value: oneLine(a.note, 2000) }]
+      : []),
+    { label: "What was shown (SHA-256)", value: a.fingerprint },
+  ];
+  const decided = a.decision === "declined" ? "declined" : "accepted";
+  const lines = [
+    `This is your copy of "${title}", ${decided} at ${business}.`,
+    "",
+    `${how}.`,
+    "",
+    "What was shown is attached as a PDF, with the business's wording.",
+    "",
+    a.channel === "office"
+      ? `If you did not say so, reply to this email or tell ${business}.`
+      : `If this was not you, reply to this email or tell ${business}.`,
+  ];
+  return {
+    subject: `${business}: your copy of ${title}`.replace(/[\r\n]+/g, " ").slice(0, 300),
+    text: lines.join("\n"),
+    agreement: {
+      business,
+      title,
+      versionNumber: wording?.versionNumber ?? 1,
+      versionHash: a.fingerprint,
+      body: { blocks: body },
+      tickLabel:
+        wording?.tickLabel ??
+        "Recorded by the office on the customer's word: the customer did not sign it.",
+      record,
+      ...(signature ? { signature } : {}),
+      acceptanceId: a.id,
+      summary: `${decided}, ${utcTime(a.accepted_at)}`,
+    },
+  };
+}
+
+/**
+ * Sends the record copies that are due, as `sendAgreementCopies` does a document's: claimed one
+ * at a time, retried with the same key, never sent twice. Called by it, so the minute cron and
+ * `sendCopiesNow` send both.
+ */
+export async function sendRecordCopies(
+  deps: CopyDeps,
+  options: { acceptanceIds?: readonly string[] } = {},
+): Promise<CopyRun> {
+  const run: CopyRun = { sent: 0, waiting: 0, failed: 0, retrying: 0, notSetUp: null };
+  const db = deps.db;
+  const now = deps.clock?.() ?? new Date();
+  const at = now.toISOString();
+  if (options.acceptanceIds && !options.acceptanceIds.length) return run;
+  const call = deps.integrations?.callAsHost?.bind(deps.integrations);
+  if (!call) {
+    run.notSetUp = "the integration host is not reachable here";
+    return run;
+  }
+  const settings = await loadDeliverySettings(db);
+  const resolved = settings.email
+    ? await resolveChannelTarget(db, "email", settings.email)
+    : { problem: "no email channel is set in Settings, Notification delivery" };
+  if ("problem" in resolved) {
+    run.notSetUp = resolved.problem;
+    return run;
+  }
+  const due: string[] = [];
+  for (const state of OPEN_STATES) {
+    if (due.length >= SWEEP) break;
+    let query = db
+      .selectFrom("core_record_copy")
+      .select("acceptance_id")
+      .where("state", "=", state)
+      .where("next_at", "<=", at)
+      .orderBy("next_at")
+      .limit(SWEEP - due.length);
+    if (options.acceptanceIds)
+      query = query.where("acceptance_id", "in", [...options.acceptanceIds]);
+    for (const row of await query.execute()) due.push(row.acceptance_id);
+  }
+  for (const id of due) {
+    const { rows } = await sql<{ send_key: string; attempts: number; to_address: string | null }>`
+      UPDATE core_record_copy
+      SET state = 'sending', claimed_at = ${at}, next_at = ${later(now, STALE_MS)},
+        attempts = attempts + 1
+      WHERE acceptance_id = ${id} AND state IN ('queued', 'sending', 'waiting')
+        AND next_at <= ${at}
+      RETURNING send_key, attempts, to_address`.execute(db);
+    const claimed = rows[0];
+    if (!claimed) continue;
+    const settle = (set: {
+      state: "queued" | "sent" | "waiting" | "failed" | "cancelled";
+      error?: CopyError | null;
+      attempts?: number;
+      next_at: string | null;
+      send_key?: string;
+      pending_action_id?: string | null;
+      sent_at?: string | null;
+    }) =>
+      db
+        .updateTable("core_record_copy")
+        .set({ claimed_at: null, ...set })
+        .where("acceptance_id", "=", id)
+        .where("state", "=", "sending")
+        .execute();
+    if (!claimed.to_address) {
+      await settle({ state: "cancelled", next_at: null });
+      continue;
+    }
+    let message: Awaited<ReturnType<typeof recordCopyMessage>>;
+    try {
+      message = await recordCopyMessage(db, id);
+    } catch {
+      await settle({ state: "failed", error: "not_drawable", next_at: null });
+      run.failed += 1;
+      continue;
+    }
+    let result: Awaited<ReturnType<NonNullable<IntegrationRuntime["callAsHost"]>>>;
+    try {
+      result = await call({
+        connectionId: resolved.target.connectionId,
+        resource: resolved.target.resource,
+        method: "send",
+        args: [
+          {
+            to: [claimed.to_address],
+            subject: message.subject,
+            text: message.text,
+            agreement: message.agreement,
+            idempotencyKey: claimed.send_key,
+          },
+        ],
+        purpose: "agreements",
+      });
+    } catch (error) {
+      const category = errorCategory(errorText(error));
+      if (category === "queue_full") {
+        await settle({
+          state: "queued",
+          error: category,
+          next_at: later(now, QUEUE_FULL_WAIT_MS),
+          attempts: claimed.attempts - 1,
+        });
+        run.retrying += 1;
+      } else if (
+        category === "invalid" ||
+        category === "turned_down" ||
+        claimed.attempts >= MAX_ATTEMPTS
+      ) {
+        await settle({ state: "failed", error: category, next_at: null });
+        run.failed += 1;
+      } else {
+        await settle({ state: "queued", error: category, next_at: retryAt(claimed.attempts, now) });
+        run.retrying += 1;
+      }
+      continue;
+    }
+    const pending = result.pending[0];
+    const failed = result.failed?.[0];
+    const receipt = result.value as { status?: unknown } | null;
+    if (result.applied.length || receipt?.status === "sent") {
+      await settle({ state: "sent", sent_at: at, error: null, next_at: null });
+      run.sent += 1;
+    } else if (result.denied?.length) {
+      await settle({ state: "failed", error: "floor_denied", next_at: null });
+      run.failed += 1;
+    } else if (pending) {
+      await settle({
+        state: "waiting",
+        pending_action_id: pending.actionId,
+        error: null,
+        next_at: askAgainAt(claimed.attempts, now),
+      });
+      run.waiting += 1;
+    } else if (failed?.outcome === "retryable" && claimed.attempts < MAX_ATTEMPTS) {
+      await settle({
+        state: "queued",
+        error: "rate_limited",
+        next_at: retryAt(claimed.attempts, now),
+        send_key: `${copyKey(id)}:${claimed.attempts + 1}`,
+      });
+      run.retrying += 1;
+    } else if (failed) {
+      await settle({
+        state: "failed",
+        error: failed.outcome === "unknown" ? "outcome_unknown" : "refused",
+        next_at: null,
+      });
+      run.failed += 1;
+    } else {
+      await settle({
+        state: "waiting",
+        error: "not_decided",
+        next_at: askAgainAt(claimed.attempts, now),
+      });
+      run.waiting += 1;
+    }
+  }
+  return run;
 }

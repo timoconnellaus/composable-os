@@ -1698,6 +1698,69 @@ export interface CoreAgreementMinorTable {
  * Migration 0858 (stage 44 step 6, ADR 0649): one Person signing on the business's enrolled
  * tablet, in a session a person on the staff started. The code and the token as HMACs only.
  */
+/** A hand-over on the business's phone (migration 1070, ADR 0753): one record, one use. */
+export interface CoreRecordHandoverTable {
+  id: string;
+  object: string;
+  record_id: string;
+  point: string;
+  started_by: string;
+  customer_present: Defaulted<number>;
+  person_id: string | null;
+  email: string | null;
+  started_at: string;
+  ends_at: string;
+  token_hash: string | null;
+  opened_at: Defaulted<string | null>;
+  session_hash: Defaulted<string | null>;
+  ended_at: Defaulted<string | null>;
+  end_reason: Defaulted<"accepted" | "declined" | "replaced" | "expired" | "erased" | null>;
+}
+
+/** An acceptance of a record (migration 1070, ADR 0753): nobody changes what it says. */
+export interface CoreRecordAcceptanceTable {
+  id: string;
+  object: string;
+  record_id: string;
+  point: string;
+  decision: "accepted" | "declined";
+  fingerprint: string;
+  /** The canonical JSON of what was shown. */
+  snapshot: string;
+  document_id: string | null;
+  version_id: string | null;
+  person_id: string | null;
+  by: "self" | "customer" | "present" | "office";
+  how: "typed" | "drawn" | "office";
+  channel: "handover" | "link" | "account" | "office";
+  typed_name: string | null;
+  /** A drawn signature's JSON. */
+  signature: string | null;
+  note: string | null;
+  handover_id: string | null;
+  started_by: string | null;
+  recorded_by: string | null;
+  account_id: Defaulted<string | null>;
+  email: string | null;
+  accepted_at: string;
+  erased_at: Defaulted<string | null>;
+}
+
+/** The copy of an acceptance of a record (migration 1070): only how sending went changes. */
+export interface CoreRecordCopyTable {
+  acceptance_id: string;
+  to_address: string | null;
+  state: "queued" | "sending" | "sent" | "waiting" | "failed" | "cancelled";
+  send_key: string;
+  attempts: Defaulted<number>;
+  queued_at: string;
+  next_at: string | null;
+  claimed_at: Defaulted<string | null>;
+  sent_at: Defaulted<string | null>;
+  pending_action_id: Defaulted<string | null>;
+  error: Defaulted<string | null>;
+}
+
 export interface CoreAgreementDeskSessionTable {
   id: string;
   person_id: string | null;
@@ -4980,6 +5043,10 @@ export interface CoreDatabase {
   core_agreement_minor: CoreAgreementMinorTable;
   core_restricted_value: CoreRestrictedValueTable;
   core_agreement_desk_session: CoreAgreementDeskSessionTable;
+  core_record_handover: CoreRecordHandoverTable;
+  core_record_acceptance: CoreRecordAcceptanceTable;
+  core_record_copy: CoreRecordCopyTable;
+  core_record_accept_guard: { acceptance_id: string };
   core_device: CoreDeviceTable;
   core_device_guard: { device_id: string; credential_hash: string };
   core_agreement_desk_guard: { session_id: string; device_id: string };

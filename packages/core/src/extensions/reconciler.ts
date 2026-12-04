@@ -22,6 +22,7 @@ import {
   type ObjectManifest,
 } from "@composable-os/sdk";
 import { CompiledQuery, type Kysely, sql } from "kysely";
+import { createHoldTriggers, dropHoldTriggers, type HoldTables } from "../agreements/hold-sql.ts";
 import { dropAllowanceStatements, termsSyncStatements } from "../allowance/index.ts";
 import { releaseAllClaimsStatements } from "../capacity/claimants.ts";
 import { backfillCounters, dropCapacityStatements } from "../capacity/records.ts";
@@ -1255,6 +1256,8 @@ export function planFromState(
   const occupies = occupiesPlan(current, next, ext, now);
   // The agree rules (ADR 0911) the same way: dropped before, built after, the table changes.
   const agree = agreePlan(current, next, ext);
+  // The hold on what an acceptance of a record covers (ADR 0753) the same way.
+  const hold = holdPlan(current, next, ext);
   const plan = finishPlan(
     db,
     ext,
@@ -1264,10 +1267,12 @@ export function planFromState(
       ...staffed.drops,
       ...occupies.drops,
       ...agree.drops,
+      ...hold.drops,
       ...tableDdl,
       ...staffed.creates,
       ...occupies.creates,
       ...agree.creates,
+      ...hold.creates,
     ],
     [
       ...dataStatements,
@@ -2202,6 +2207,55 @@ function agreePlan(current: SchemaState, next: SchemaState, ext: string) {
     if (object.extensionId !== ext || object.status !== "active") continue;
     const t = agreeTables(next, object);
     if (t) creates.push(...createAgreeTriggers(t));
+  }
+  return { drops, creates };
+}
+
+/**
+ * The tables and columns an object's record point holds once accepted (ADR 0753), from a schema
+ * state, or null when it declares none or a field it names has no column.
+ */
+function holdTables(state: SchemaState, object: ObjectState): HoldTables | null {
+  const declared = object.definition.agreements?.record;
+  if (!declared) return null;
+  const field = (o: ObjectState, local: string) =>
+    state.fields.find(
+      (f) =>
+        f.object === o.name &&
+        f.extensionId === o.extensionId &&
+        f.localName === local &&
+        f.tableName === o.tableName &&
+        f.status === "active",
+    )?.columnName;
+  const columns = declared.holds.fields.map((f) => field(object, f));
+  if (columns.some((c) => !c)) return null;
+  const lists: HoldTables["lists"][number][] = [];
+  for (const name of declared.holds.lists ?? []) {
+    const list = declared.shows.lists?.find((l) => l.name === name);
+    const child = list
+      ? state.objects.find((o) => o.name === list.object && o.status === "active")
+      : undefined;
+    if (!list || !child) return null;
+    const via = field(child, list.via);
+    const held = list.fields.map((f) => field(child, f));
+    if (!via || held.some((c) => !c)) return null;
+    lists.push({ table: child.tableName, via, columns: held as string[] });
+  }
+  return { object: object.name, table: object.tableName, columns: columns as string[], lists };
+}
+
+/** What a reconcile of `ext` does to the holds: dropped before the tables change, built after. */
+function holdPlan(current: SchemaState, next: SchemaState, ext: string) {
+  const drops: string[] = [];
+  const creates: string[] = [];
+  for (const object of current.objects.filter((o) => o.extensionId === ext)) {
+    const t = holdTables(current, object);
+    if (t) drops.push(...dropHoldTriggers(t));
+  }
+  for (const object of next.objects) {
+    if (object.extensionId !== ext || object.status !== "active") continue;
+    const t = holdTables(next, object);
+    if (t) creates.push(...createHoldTriggers(t));
   }
   return { drops, creates };
 }

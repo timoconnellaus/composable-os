@@ -201,6 +201,8 @@ export interface RunState {
   roleTodayAt?: string;
   /** The carried clock the run's caller runs at (ADR 1060): every call of the run runs at it. */
   carriedAt?: string;
+  /** The desk origin's address (ADR 0753), from the run's caller: where a hand-over page is. */
+  deskOrigin?: string;
   /**
    * The calling staff account's pack role limit to the People it looks after (ADR 0889): the
    * run's record reads and writes of these objects reach those People's records only.
@@ -481,6 +483,7 @@ export class RunHost extends RpcTarget {
             ...(run.roleWrites ? { roleWrites: run.roleWrites } : {}),
             // The carried clock (ADR 1060): the run's, from its caller; the pipeline checks it.
             ...(run.carriedAt ? { carriedAt: run.carriedAt } : {}),
+            ...(run.deskOrigin ? { deskOrigin: run.deskOrigin } : {}),
             // Who stands behind what the tool writes (ADR 0590): its caller, not the extension.
             ...this.#marks(),
             ...this.#collect(),

@@ -123,6 +123,10 @@ export const ID_PREFIXES = {
   agreementAcceptance: "aga",
   /** A desk signing session on the business's enrolled tablet (stage 44 step 6, ADR 0649). */
   agreementDeskSession: "ads",
+  /** One acceptance of a record (a variation, a sign-off), never changed (stage 39, ADR 0753). */
+  recordAcceptance: "rac",
+  /** A one-time page on the business's phone for one record's acceptance (ADR 0753). */
+  recordHandover: "rho",
   /** A device a human admin enrolled as the business's own (stage 51, ADR 0780). */
   device: "dev",
   /** A shift offered for someone else to take (stage 45, ADR 0623). */

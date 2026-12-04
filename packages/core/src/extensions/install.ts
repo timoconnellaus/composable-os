@@ -414,6 +414,16 @@ function outsideDeclarations(manifest: ExtensionManifest): CheckIssue[] {
         message: `A runtime extension cannot read restricted fields (${operation}). ${why}`,
       });
     }
+    // A customer's acceptance of a record, on the business's phone or the office's record of their
+    // word (stage 39 step 4, ADR 0753): only reviewed pack code starts or records one.
+    if (operation === "agreement.record.handover" || operation === "agreement.record.office") {
+      issues.push({
+        stage: "contract",
+        code: "outside_audience",
+        path: `permissions.operations.${i}`,
+        message: `A runtime extension cannot ask for or record a customer's acceptance (${operation}). ${why}`,
+      });
+    }
     // A health mark is health information (stage 44, ADR 0643): only reviewed pack code asks.
     if (operation === "agreement.listHealthNotes") {
       issues.push({

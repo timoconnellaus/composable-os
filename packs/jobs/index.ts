@@ -22,13 +22,18 @@
 //     only while it is a draft; approving, voiding and billing it are moves only tools or the host
 //     make (ADR 0513), so an approved line cannot be edited, re-pointed or put in the Trash by a
 //     record write (ADR 0863);
-//   - a variation is approved before the work: by the office on the customer's word (a person's
-//     own act, recorded as the office's), its lines approved or voided with it by the host.
+//   - a variation is approved before the work: by the job's customer on the business's phone or
+//     by the office on their word (a person's own act, recorded as the office's), its lines
+//     approved or voided with it by the host;
+//   - the customer approves a variation and signs finished work off at two record points
+//     (`agreements.record`, stage 39 step 4, ADR 0753), asked for each record: the host keeps a
+//     fingerprint of exactly what was shown, sets the decision's facts in the same write, holds
+//     what was accepted against every writer, and emails the customer a copy.
 // The pipeline, the stage and a job's stage fields are the staged archetype's (stage 89, ADR 1140),
 // which Deals takes too. The tools in tools.ts compose the host's operations and add no rule of their own.
 //
-// Not in this step: the time tools and `workedOn`/`partOf` (stage 58 step 7), the acceptance of a
-// record (step 4), the customer's link and anything open to customers (step 6), blocks, screens,
+// Not in this step: the time tools and `workedOn`/`partOf` (stage 58 step 7), the customer's link
+// and anything open to customers (step 6), blocks, screens,
 // mail and photos (step 7), `billable` and invoices (step 8). Access notes wait for a field only
 // some staff read (ADR 0756).
 import { adopt, adoptAlongside, archetypes, defineExtension } from "@composable-os/sdk";
@@ -61,12 +66,15 @@ import {
   recordAcceptance,
   removeCrew,
   SITE,
+  startApproval,
+  startSignOff,
   unbilled,
   VARIATION,
   VISIT,
   VISIT_TYPE,
   voidLine,
   withdrawVariation,
+  writeWorkDone,
 } from "./tools.ts";
 
 /** Job fields a stage can require on entering it (the stage's `requiredFields` options). */
@@ -207,7 +215,12 @@ export default defineExtension({
     // query.sql: what is unbilled, over the rec_* views (one statement). person and
     // organisation: a job's customer and organisation.
     read: ["person", "organisation"],
-    operations: ["query.sql"],
+    operations: [
+      "query.sql",
+      "agreement.record.handover",
+      "agreement.record.office",
+      "agreement.record.acceptances",
+    ],
     modules: ["ops"],
   },
   // Prices, costs and margins are the office's (decision 5): admins, and whoever an admin grants
@@ -247,6 +260,42 @@ export default defineExtension({
         "its pipeline. Charged at a fixed price (the accepted estimate and approved variations) " +
         "or by the time and materials used.",
       place: { key: "jobs", order: 30 },
+      // The customer signs the finished work off (stage 39 step 4, ADR 0753): asked for each job,
+      // on the business's phone (whoever is there for them) or by their link. It covers what was
+      // done, where and when, and the changes they approved: no prices, no lines.
+      agreements: {
+        point: "signoff",
+        label: "Signing off finished work",
+        suggests: ["terms"],
+        record: {
+          customer: "customer",
+          shows: {
+            fields: ["title", "workDone"],
+            from: [
+              { relation: "site", fields: ["line1", "line2", "suburb", "region", "postcode"] },
+            ],
+            lists: [
+              {
+                name: "visits",
+                object: "jobs.visit",
+                via: "job",
+                states: ["done"],
+                fields: ["starts", "ends"],
+              },
+              {
+                name: "variations",
+                object: "jobs.variation",
+                via: "job",
+                states: ["approved"],
+                fields: ["title"],
+              },
+            ],
+          },
+          holds: { fields: ["title", "workDone"] },
+          accept: { at: "signedOffAt" },
+          onSite: "present",
+        },
+      },
       fields: {
         title: { type: "text", label: "Title", required: true },
         customer: {
@@ -282,6 +331,13 @@ export default defineExtension({
           description: "The charge-out rate its labour is priced at unless changed.",
         },
         description: { type: "longText", label: "Description" },
+        workDone: {
+          type: "longText",
+          label: "Work done",
+          description:
+            "What was done, in the customer's words: written by the crew or the office before " +
+            "the customer signs the work off, and held once they have.",
+        },
         // The host's facts (ADR 0750): set by the act they record, never by a move or a form.
         acceptedAt: {
           type: "datetime",
@@ -339,6 +395,7 @@ export default defineExtension({
         "defaultRate",
         "owner",
         "description",
+        "workDone",
         "lostReason",
         "closedAt",
         "acceptedAt",
@@ -743,6 +800,49 @@ export default defineExtension({
         "A change to agreed work: why, who asked, and its lines. Approved before the work is " +
         "done, by the customer or by the office on the customer's word (recorded as which).",
       navigation: "none",
+      // The customer approves extra cost before the work (stage 39 step 4, ADR 0753): asked for
+      // each variation, only of the job's customer, on the business's phone or by their link, or
+      // recorded by the office on their word. What they approved is then held.
+      agreements: {
+        point: "variation",
+        label: "Approving a change to the work",
+        suggests: ["terms"],
+        record: {
+          customer: "job.customer",
+          shows: {
+            fields: ["title", "why", "askedBy"],
+            from: [{ relation: "job", fields: ["title"] }],
+            lists: [
+              {
+                name: "lines",
+                object: "jobs.line",
+                via: "variation",
+                states: ["draft", "approved"],
+                fields: ["description", "quantity", "unit", "unitPrice"],
+                total: { quantity: "quantity", price: "unitPrice" },
+              },
+            ],
+          },
+          holds: { fields: ["title", "why", "askedBy"], lists: ["lines"] },
+          while: ["proposed"],
+          accept: {
+            state: "approved",
+            at: "decidedAt",
+            by: "decidedBy",
+            name: "decidedByName",
+            note: "decisionNote",
+          },
+          decline: {
+            state: "declined",
+            at: "decidedAt",
+            by: "decidedBy",
+            name: "decidedByName",
+            note: "decisionNote",
+          },
+          onSite: "customer",
+          office: true,
+        },
+      },
       fields: {
         title: { type: "text", label: "Title", required: true },
         job: { type: "relation", label: "Job", to: "jobs.job", readOnly: true },
@@ -1001,6 +1101,9 @@ export default defineExtension({
     approveVariation,
     declineVariation,
     withdrawVariation,
+    writeWorkDone,
+    startApproval,
+    startSignOff,
     unbilled,
     exportUnbilled,
   },

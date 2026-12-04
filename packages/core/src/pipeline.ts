@@ -206,6 +206,11 @@ export interface InvocationContext {
    */
   carriedAt?: string | undefined;
   /**
+   * The desk origin's address (ADR 0753), without its secret: set by the host on a tool run's
+   * calls (from its caller's `desk`). Read from `desk` when that is given.
+   */
+  deskOrigin?: string | undefined;
+  /**
    * Set by platform code only (the minute cron's timed moves, ADR 0841): the records state
    * cascades may still move, shared by every call made with it. Absent: each call has its own,
    * FOLLOWERS_MAX.
@@ -1235,6 +1240,9 @@ async function invokeOnce<O extends AnyOperation>(
     ...(ctx.hostMail ? { hostMail: ctx.hostMail } : {}),
     // A staff call is never the desk origin's own: only the secret and the origin go through.
     ...(ctx.desk ? { desk: { secret: ctx.desk.secret, origin: ctx.desk.origin } } : {}),
+    ...((ctx.desk?.origin ?? ctx.deskOrigin)
+      ? { deskOrigin: (ctx.desk?.origin ?? ctx.deskOrigin) as string }
+      : {}),
     ...(ctx.personCodes ? { personCodes: ctx.personCodes } : {}),
     ...(ctx.intake ? { intake: ctx.intake } : {}),
     ...(ctx.guesses ? { guesses: ctx.guesses } : {}),
@@ -1344,6 +1352,10 @@ async function invokeOnce<O extends AnyOperation>(
       ...(ctx.voice ? { voice: ctx.voice } : {}),
       ...(ctx.agentJobs ? { agentJobs: ctx.agentJobs } : {}),
       ...(ctx.personCodes ? { personCodes: ctx.personCodes } : {}),
+      // Where a hand-over page is (ADR 0753), for a pack's tool starting one: the address only.
+      ...((ctx.desk?.origin ?? ctx.deskOrigin)
+        ? { deskOrigin: (ctx.desk?.origin ?? ctx.deskOrigin) as string }
+        : {}),
       // An approved update or rollback is applied through here (approval.approve).
       ...(ctx.updater ? { updater: ctx.updater } : {}),
       // A call an approved action makes: checked against the reviewed preview, and its changes

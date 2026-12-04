@@ -15,6 +15,7 @@
 import type { CoreDatabase } from "@composable-os/db";
 import { CompiledQuery, type Kysely, sql } from "kysely";
 import { ValidationError } from "../errors.ts";
+import { listObjects } from "../fields/index.ts";
 import { jsonList } from "../records/common.ts";
 import { dependantsSql, GUARDIAN_LINK } from "../visibility/guardians.ts";
 import { readRev } from "./documents.ts";
@@ -69,6 +70,17 @@ export async function attachedDocuments(db: Db, point: string | null): Promise<A
     .where("d.state", "=", "live")
     .where("d.current_version_id", "is not", null);
   if (point !== null) query = query.where("p.point", "=", point);
+  // A point asked for a record (ADR 0753) is never due for a person: it is asked of one record.
+  const recordPoints = [
+    ...new Set(
+      listObjects()
+        .filter((o) => o.agreements?.record)
+        .map((o) => o.agreements?.point as string),
+    ),
+  ];
+  if (point === null && recordPoints.length) {
+    query = query.where("p.point", "not in", recordPoints);
+  }
   const rows = await query.orderBy("d.created_at").orderBy("d.id").execute();
   const ids = [...new Set(rows.map((r) => r.id))];
   if (!ids.length) return [];

@@ -53,6 +53,11 @@ export interface ToolCaller {
    */
   carriedAt?: string;
   /**
+   * The desk origin of the deployment (ADR 0753), when it has one: a tool starts the customer's
+   * page on the business's phone there. Its address only: the desk's secret stays with the host.
+   */
+  deskOrigin?: string;
+  /**
    * The staff caller's pack role limit to the People they look after (ADR 0889): the run's
    * record reads and writes of these objects reach those People's records only.
    */
