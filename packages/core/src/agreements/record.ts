@@ -232,7 +232,15 @@ export async function readShown(db: Db, rp: RecordPoint, id: string): Promise<Re
       checks.push({
         source: child.source,
         id: String(r.id),
-        columns: [...fields.map((f) => [column(f), r[column(f)]] as [string, unknown]), [via, id]],
+        // Its state too: a record replaced by a corrected copy (the old one voided, the new one
+        // in its place) keeps the count, so the state is what tells the batch it changed.
+        columns: [
+          ...fields.map((f) => [column(f), r[column(f)]] as [string, unknown]),
+          [via, id],
+          ...(stateField && states
+            ? [[column(stateField), r[column(stateField)]] as [string, unknown]]
+            : []),
+        ],
       });
       return { id: String(r.id), fields: fields.map((f) => shown(f, r[column(f)])) };
     });

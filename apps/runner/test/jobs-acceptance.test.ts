@@ -637,6 +637,41 @@ describe("the page on the business's phone (AC 3, 4, 5, 6)", () => {
     expect((await get(VARIATION, variationId)).values.state).toBe("approved");
   });
 
+  it("the accepting batch writes nothing when a covered value changed after it was read", async () => {
+    // A change between the read and the write (a race the page cannot stage): the batch itself
+    // re-checks every covered value, so the acceptance is not written.
+    const { readShown, recordPointOf, acceptanceStatements } = await import(
+      "../../../packages/core/src/agreements/record.ts"
+    );
+    const jobId = await newJob("Changed in the race");
+    const { variationId, lineId } = await newVariation(jobId, 100);
+    const rp = recordPointOf(VARIATION);
+    if (!rp) throw new Error("no record point");
+    const batchFor = async (read: Awaited<ReturnType<typeof readShown>>) => {
+      const { statements } = acceptanceStatements(db.query, {
+        rp,
+        read,
+        decision: "accepted",
+        by: "office",
+        channel: "office",
+        how: "office",
+        personId: customer,
+        email: customerEmail,
+        wording: null,
+        recordedBy: admin.id,
+        now: new Date().toISOString(),
+      });
+      return db.batch(statements);
+    };
+    const stale = await readShown(db.query, rp, variationId);
+    await run("x.jobs.editLine", { lineId, unitPrice: 140 }, staff(pricer));
+    await expect(batchFor(stale)).rejects.toThrow(/core_record_changed/);
+    expect(await acceptancesOf(variationId)).toEqual([]);
+    // Read again, the same batch is written.
+    await batchFor(await readShown(db.query, rp, variationId));
+    expect(await acceptancesOf(variationId)).toHaveLength(1);
+  });
+
   it("declining records the decision with the reason and voids the lines", async () => {
     const jobId = await newJob("Decline");
     const { variationId, lineId } = await newVariation(jobId);
@@ -706,7 +741,8 @@ describe("the page on the business's phone (AC 3, 4, 5, 6)", () => {
       }>()
     ).results
       .map((c) => c.name)
-      .filter((c) => c !== "id");
+      // A new id and no request key, so nothing but the hold could refuse it.
+      .filter((c) => c !== "id" && c !== "request_key");
     await expect(
       env.DB.prepare(
         `INSERT INTO x_jobs_line (id, ${columns.join(", ")}) SELECT ?, ${columns.join(", ")} FROM x_jobs_line WHERE id = ?`,
