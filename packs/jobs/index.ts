@@ -29,8 +29,8 @@
 //
 // Not in this step: the time tools and `workedOn`/`partOf` (stage 58 step 7), the acceptance of a
 // record (step 4), the customer's link and anything open to customers (step 6), blocks, screens,
-// mail and photos (step 7), `billable` and invoices (step 8). Access notes wait for a field only
-// some staff read (ADR 0756).
+// mail and photos (step 7). Access notes wait for a field only some staff read (ADR 0756).
+// Lines are `billable` (step 8, ADR 0757): stage 35's invoices take approved lines, once.
 import { adopt, adoptAlongside, archetypes, defineExtension } from "@composable-os/sdk";
 import {
   addLine,
@@ -683,6 +683,16 @@ export default defineExtension({
         },
         recordedBy: { type: "user", label: "Recorded by", readOnly: true },
         recordedByName: { type: "text", label: "Recorded by (name)", readOnly: true },
+        invoice: {
+          type: "text",
+          label: "Invoice",
+          readOnly: true,
+          format: "record",
+          refersTo: ["invoice"],
+          description:
+            "The invoice holding the line, a draft or issued one. Set by the host when the line " +
+            "is put on an invoice, cleared when it is taken off or the invoice is voided.",
+        },
         requestKey: {
           type: "text",
           label: "Request key",
@@ -703,6 +713,32 @@ export default defineExtension({
       },
       indexes: [["job", "kind", "state"], ["variation"], ["state", "kind"]],
       unique: [{ fields: ["requestKey"] }],
+      // What an invoice takes (ADR 0757): an approved line, once. A fixed-price job bills its
+      // estimate and variation lines, a time and materials job its labour and material lines.
+      // The host claims the line when it is put on a draft invoice, bills it when the invoice is
+      // issued (setting the job's invoicedAt), and gives it back when the invoice is voided.
+      billable: {
+        of: "job",
+        billTo: { person: "customer", organisation: "organisation" },
+        invoicedAt: "invoicedAt",
+        description: "description",
+        quantity: "quantity",
+        unit: "unit",
+        unitPrice: "unitPrice",
+        taxCode: "taxCode",
+        claimable: "approved",
+        billed: "billed",
+        invoice: "invoice",
+        takes: {
+          by: "billing",
+          field: "kind",
+          when: {
+            fixed: ["estimate", "variation"],
+            time_and_materials: ["labour", "material"],
+          },
+        },
+        permission: PRICES,
+      },
       states: {
         field: "state",
         initial: "draft",

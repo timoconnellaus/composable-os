@@ -16,10 +16,22 @@
 // one.
 import { sql } from "kysely";
 import { z } from "zod";
-import { ConflictError, ValidationError } from "../errors.ts";
+import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
+import { getObject } from "../fields/index.ts";
 import { INVOICE_KINDS, TAX_MODES } from "../fields/invoice.ts";
 import { filterSchema } from "../filter.ts";
 import { newId } from "../ids.ts";
+import {
+  billablesOf,
+  billToOf,
+  claimOfLine,
+  giveBack,
+  lineFrom,
+  requireBillablePermission,
+  takeAll,
+  takeOne,
+  writeClaims,
+} from "../invoices/billable.ts";
 import { creditRefunds } from "../invoices/credit.ts";
 import {
   aboutSchema,
@@ -85,6 +97,8 @@ import { notifyStatements } from "../notifications/send.ts";
 import { defineOperation, type HandlerContext } from "../operation.ts";
 import { loadOrderRow, owedOn } from "../orders/orders.ts";
 import { loadOrderCurrency } from "../orders/settings.ts";
+import { orgReader } from "../visibility/index.ts";
+import { loadRecord } from "./record.ts";
 
 const quoteId = z.string().min(1).max(64).describe("The quote's id (qt_…)");
 const invoiceId = z.string().min(1).max(64).describe("The invoice's id (inv_…)");
@@ -366,6 +380,141 @@ export const invoiceCreate = defineOperation({
   },
 });
 
+// --- Billable records: a job's lines (stage 39 step 8, ADR 0757) ------------------------------
+
+/** `invoice.addLine` with a billable record: the line written from it, and the record held. */
+async function addBillableLine(
+  ctx: HandlerContext,
+  doc: InvoiceRow,
+  settings: InvoiceSettings,
+  before: readonly LineRow[],
+  input: z.infer<typeof lineInputSchema>,
+  position: number,
+) {
+  const given = (["item", "description", "unit", "unitPrice", "taxRate"] as const).filter(
+    (key) => input[key] !== undefined,
+  );
+  if (given.length) {
+    throw new ValidationError(
+      "A billable record's line is written from the record: give it nothing but a discount",
+      { field: given[0], rule: "from_billable" },
+    );
+  }
+  const { record } = await takeOne(ctx, input.billable as { object: string; id: string });
+  const taken = lineFrom(ctx, doc, settings, record, position);
+  const line = input.discount
+    ? changedLine(taken.line, { discount: input.discount }, settings, doc.tax_mode)
+    : taken.line;
+  const out = writeDraft(ctx, "invoice", doc, {}, before, [...before, line]);
+  await writeClaims(ctx, [taken.claim]);
+  return out;
+}
+
+export const invoiceFromRecord = defineOperation({
+  name: "invoice.fromRecord",
+  description:
+    'Invoice a record\'s billable lines ("Invoice this job"): a draft invoice about the record ' +
+    "holding every one of its lines ready to bill and on no other invoice (or only the lineIds " +
+    "named), in the order they were made. On a fixed-price job those are its approved estimate " +
+    "and variation lines; on a time and materials job its approved labour and material lines. " +
+    "Each line takes the record line's description, quantity, unit and price before tax, and " +
+    "its tax code's rate (else the default rate); its words and numbers are not changed on the " +
+    "draft (a discount may be added). It bills the job's organisation with its customer as " +
+    "contact, else the customer; staff may change whom it bills on the draft. A line with no " +
+    "price is refused, naming it. Lines on the draft are held there: no other invoice takes them " +
+    "until they are removed or the draft deleted. Issuing it bills them. Needs the permission to " +
+    "write invoices and the one that reads the record's prices. Amounts are integers in the " +
+    "currency's minor unit.",
+  input: z.object({
+    about: aboutSchema.describe("The record whose lines are invoiced: a job"),
+    lineIds: z
+      .array(z.string().min(1).max(64))
+      .min(1)
+      .max(DOCUMENT_MAX_LINES)
+      .optional()
+      .describe("Only these of its lines; left out, every one ready to bill"),
+  }),
+  output: invoiceOutput,
+  permission: "invoices:write",
+  risk: "write",
+  async handler(input, ctx) {
+    const currency = await currencyOrRefuse(ctx);
+    const settings = await loadInvoiceSettings(ctx.db);
+    // The record, as the caller may read it.
+    const about = await checkAbout(ctx, input.about);
+    const parentObject = getObject(about.about_object);
+    const objects = billablesOf(about.about_object);
+    const first = objects[0];
+    if (!parentObject || !first) {
+      throw new ValidationError(`An invoice takes no lines from ${input.about.object}`, {
+        field: "about",
+        rule: "not_billable",
+      });
+    }
+    for (const object of objects) requireBillablePermission(ctx, object.billable);
+    const parent = await loadRecord(orgReader(ctx.db), parentObject, about.about_id);
+    if (!parent) throw new NotFoundError(input.about.object, input.about.id);
+    const billTo = billToOf(first, parent);
+    const records = await takeAll(ctx, parentObject, parent, input.lineIds);
+    requireRoom("invoice", [], records.length);
+    const bill = await checkBillTo(ctx, billTo);
+    const id = newId(KIND_TABLES.invoice.id);
+    const base = {
+      id,
+      state: "draft",
+      number: null,
+      number_seq: null,
+      currency,
+      tax_mode: settings.amountsIncludeTax ? "inclusive" : "exclusive",
+      bill_to_name: null,
+      bill_to_address: null,
+      bill_to_tax_number: null,
+      bill_to_email: null,
+      site_address: null,
+      ...about,
+      title: parent.title ? parent.title.slice(0, 200) : null,
+      notes: null,
+      created_at: ctx.now,
+      created_by: ctx.user.id,
+      updated_at: ctx.now,
+      updated_by: ctx.user.id,
+      version: 0,
+      ...INVOICE_DEFAULTS,
+      ...bill,
+      payment_terms_days: settings.paymentTermsDays,
+    };
+    const draft = {
+      ...base,
+      net_total: 0,
+      tax_total: 0,
+      total: 0,
+      tax_by_rate: "[]",
+    } as unknown as InvoiceRow;
+    const taken = records.map((record, position) =>
+      lineFrom(ctx, draft, settings, record, position),
+    );
+    const lines = taken.map((t) => t.line);
+    requireOrderRoom(draft, lines);
+    const row = { ...base, ...totalsOf(lines) };
+    ctx.write(
+      ctx.db.insertInto("core_invoice").values(row as never),
+      ...lineWrites(ctx.db, "invoice", [], lines),
+    );
+    await writeClaims(
+      ctx,
+      taken.map((t) => t.claim),
+    );
+    const doc = row as unknown as InvoiceRow;
+    ctx.recordChange({
+      object: "invoice",
+      id,
+      action: "create",
+      after: { ...auditSnapshot(doc, lines), about: input.about },
+    });
+    return presentInvoice(doc, lines);
+  },
+});
+
 // --- Changing a draft -----------------------------------------------------------------------
 
 async function updateDraft(
@@ -478,6 +627,9 @@ function addLineOperation<K extends DraftKind>(kind: K) {
       requireRoom(kind, before, 1);
       const settings = await loadInvoiceSettings(ctx.db);
       const position = before.reduce((max, l) => Math.max(max, l.position + 1), 0);
+      if (kind === "invoice" && input.line.billable) {
+        return addBillableLine(ctx, doc as InvoiceRow, settings, before, input.line, position);
+      }
       const line = await newLine(ctx, kind, doc, settings, input.line, position);
       if (line.source === "record") await checkRecordLines(ctx, doc.currency, [...before, line]);
       return writeDraft(ctx, kind, doc, {}, before, [...before, line]);
@@ -503,6 +655,18 @@ function updateLineOperation<K extends DraftKind>(kind: K) {
       checkVersion(doc, input.version);
       if (!Object.values(input.change).some((v) => v !== undefined)) {
         throw new ValidationError(NO_CHANGE);
+      }
+      // A billable record's line keeps its words and numbers (ADR 0757): a discount, or its place.
+      if (kind === "invoice" && (await claimOfLine(ctx.db, line.id))) {
+        const words = (["description", "quantity", "unit", "unitPrice", "taxRate"] as const).filter(
+          (key) => input.change[key] !== undefined,
+        );
+        if (words.length) {
+          throw new ValidationError(
+            "This line comes from a billable record: its words and numbers are the record's. Give a discount, or remove the line and correct the record",
+            { field: words[0], rule: "from_billable" },
+          );
+        }
       }
       const settings = await loadInvoiceSettings(ctx.db);
       const changed = changedLine(line, input.change, settings, doc.tax_mode);
@@ -536,6 +700,8 @@ function removeLineOperation<K extends DraftKind>(kind: K) {
       const { doc, lines, line } = await loadLine(ctx.db, kind, input.lineId, ctx);
       requireDraft(kind, doc);
       checkVersion(doc, input.version);
+      // A billable record on it is given back (ADR 0757), its claim deleted before the line.
+      if (kind === "invoice") await giveBack(ctx, doc.id, [line.id]);
       return writeDraft(
         ctx,
         kind,
@@ -566,6 +732,14 @@ function deleteOperation<K extends DraftKind>(kind: K) {
       const t = KIND_TABLES[kind];
       // biome-ignore lint/suspicious/noExplicitAny: the quote and invoice tables share these columns.
       const loose = ctx.db as any;
+      // The billable records on it are given back (ADR 0757), their claims deleted first.
+      if (kind === "invoice") {
+        await giveBack(
+          ctx,
+          doc.id,
+          lines.map((l) => l.id),
+        );
+      }
       ctx.write(
         // First the version read, moved by one: a draft changed meanwhile (a line added, sent or
         // issued) fails the whole batch here (core_document_stale), so nothing is deleted from a
@@ -1020,6 +1194,7 @@ export const invoiceOperations = [
   getOperation("quote"),
   listOperation("quote"),
   invoiceCreate,
+  invoiceFromRecord,
   invoiceUpdate,
   addLineOperation("invoice"),
   updateLineOperation("invoice"),

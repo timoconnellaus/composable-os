@@ -35,7 +35,13 @@ import {
 import { viewRow } from "../orders/sellable.ts";
 import { orgReader, type Viewer, visibleSource } from "../visibility/index.ts";
 import { type InvoiceSettings, rateFor, type TaxRate } from "./settings.ts";
-import { type Discount, documentTotals, lineAmounts, unitPriceFromRecord } from "./tax.ts";
+import {
+  type Discount,
+  documentTotals,
+  lineAmounts,
+  unitPriceFromNet,
+  unitPriceFromRecord,
+} from "./tax.ts";
 
 /**
  * The most lines a document holds: an order's (an issued invoice is one order line per line,
@@ -134,6 +140,19 @@ export const lineInputSchema = z.object({
     })
     .optional()
     .describe("A record for sale: the host reads its price. Left out: a typed line"),
+  billable: z
+    .object({
+      object: z
+        .string()
+        .min(1)
+        .max(80)
+        .describe("An object whose records are billable lines: jobs.line"),
+      id: z.string().min(1).max(64),
+    })
+    .optional()
+    .describe(
+      "Invoices only (invoice.addLine): a billable record, such as a job's line. The host writes the line from it (its description, quantity, unit, price before tax and tax code) and holds it on this invoice; give nothing else but a discount",
+    ),
   description: z
     .string()
     .trim()
@@ -603,7 +622,7 @@ function liveRate(settings: InvoiceSettings, key: string | null | undefined): Ta
 }
 
 /** A line's amounts and rate columns, from its terms and the document's mode. */
-function priced(
+export function priced(
   line: Omit<LineRow, "discount" | "line_net" | "line_tax" | "line_total">,
   mode: TaxMode,
 ): LineRow {
@@ -709,6 +728,12 @@ export async function newLine(
     source_category: null,
     created_at: ctx.now,
   };
+  if (input.billable) {
+    throw new ValidationError(
+      "A billable record's line is added on its own with invoice.addLine, or with invoice.fromRecord",
+      { field: "billable", rule: "billable_invoice_only" },
+    );
+  }
   if (input.item) {
     if (input.unitPrice !== undefined) {
       throw new ValidationError(
@@ -822,7 +847,13 @@ export function repriced(lines: readonly LineRow[], mode: TaxMode): LineRow[] {
           { ...line, unit_price: unitPriceFromRecord(line.source_price, line.tax_rate, mode) },
           mode,
         )
-      : priced(line, mode),
+      : // A billable record's line keeps its price before tax (ADR 0757).
+        line.source === "custom" && line.source_price !== null
+        ? priced(
+            { ...line, unit_price: unitPriceFromNet(line.source_price, line.tax_rate, mode) },
+            mode,
+          )
+        : priced(line, mode),
   );
 }
 

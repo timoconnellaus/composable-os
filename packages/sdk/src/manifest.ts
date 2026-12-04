@@ -20,6 +20,7 @@ import { checkArchetypeMark } from "./archetypes/mark.ts";
 import { automationManifestSchema } from "./automation.ts";
 import { checkAutomation, laterObject } from "./automation-check.ts";
 import { checkObjectBehaviour } from "./behaviour.ts";
+import { billableManifestSchema, checkObjectBillable } from "./billable.ts";
 import { checkObjectByHand } from "./by-hand.ts";
 import { calendarEntryManifestSchema, checkObjectCalendarEntry } from "./calendar-entry.ts";
 import {
@@ -400,6 +401,7 @@ const objectManifestSchema = z.object({
   recurring: recurringManifestSchema.optional(),
   staffed: staffedManifestSchema.optional(),
   workedOn: workedOnManifestSchema.optional(),
+  billable: billableManifestSchema.optional(),
   team: teamManifestSchema.optional(),
   occupies: occupiesManifestSchema.optional(),
   located: locatedManifestSchema.optional(),
@@ -2273,6 +2275,7 @@ function validateWhole(
     checkObjectRecurring(m, name, object, contract);
     checkObjectStaffed(m, name, object, contract);
     checkObjectWorkedOn(m, name, object, contract);
+    checkObjectBillable(m, name, object, contract);
     checkObjectTeam(m, name, object, contract);
     checkObjectOccupies(m, name, object, contract);
     checkObjectLocated(m, name, object, contract);

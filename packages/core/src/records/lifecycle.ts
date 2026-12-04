@@ -33,6 +33,11 @@ export interface TransitionOptions {
   cache?: StageCache | undefined;
   /** The record import (`record.import`, a person's door) is writing it: someone moving over. */
   imported?: boolean | undefined;
+  /**
+   * Host facts platform code withdraws in this write without moving the record (ADR 0757: an
+   * invoice voided clears a job's invoicedAt). Only with `by: "host"`.
+   */
+  withdraws?: readonly string[] | undefined;
 }
 
 /**
@@ -145,7 +150,16 @@ export async function applyTransition(
 ): Promise<TransitionOutcome> {
   const run = async <P extends Placement>(lifecycle: Lifecycle<P>) => {
     assertClaimRelationKept(object, before, written);
-    const outcome = await runTransition(lifecycle, ctx, object, id, before, written, options.by);
+    const outcome = await runTransition(
+      lifecycle,
+      ctx,
+      object,
+      id,
+      before,
+      written,
+      options.by,
+      options.withdraws,
+    );
     assertGuestHeld(object, { ...(before ?? {}), ...written, ...outcome.values });
     // Nobody books without the agreements they need (stage 44 step 3, ADR 0644): a caller's
     // record entering a state its agreement point lists, for every actor on every path; never

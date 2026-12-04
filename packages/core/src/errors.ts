@@ -882,6 +882,17 @@ export function toOperationError(error: unknown): OperationError {
       reason: "not_full",
     });
   }
+  // A billable record taken by a second invoice at the same moment (migration 1070, ADR 0757):
+  // the claim's primary key refuses it; nothing of this batch was written.
+  if (
+    message.includes("UNIQUE constraint failed: core_billable_claim") ||
+    message.includes("core_billable_claim")
+  ) {
+    return new ConflictError(
+      "A line was put on another invoice at the same moment: it is on that one now. Look again.",
+      { rule: "already_claimed" },
+    );
+  }
   // Quotes, invoices and credit notes (migration 1030, ADR 0730): an issued document nobody
   // changes; a draft changed by someone else since it was read; a number given out of turn; a
   // series changed meanwhile; the event log, insert only.

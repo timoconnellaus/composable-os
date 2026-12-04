@@ -1161,8 +1161,9 @@ export const approveLine = defineTool({
 
 export const voidLine = defineTool({
   description:
-    "Voids a draft or approved line: it no longer counts. A billed line is given back only when " +
-    "its invoice is voided. An assistant's call waits for a person.",
+    "Voids a draft or approved line: it no longer counts. A line on an invoice is refused " +
+    "(on_invoice, naming it) until it is taken off the draft; a billed line is given back only " +
+    "when its invoice is voided. An assistant's call waits for a person.",
   input: z.object({ lineId: id }),
   output: lineOut,
   risk: "write",
@@ -1358,7 +1359,12 @@ interface UnbilledRow {
   amount: number;
   taxCode: string | null;
   itemCode: string | null;
+  /** The draft invoice holding it (ADR 0757), or null: a billed line is not unbilled. */
+  onInvoice: string | null;
 }
+
+/** What a line on a draft invoice says, in what is unbilled and the CSV. */
+export const ON_DRAFT = "on a draft invoice";
 
 /**
  * The approved, unbilled lines that are owed, one statement: on a fixed-price job its estimate and
@@ -1378,7 +1384,7 @@ async function unbilledRows(
         "l.kind AS kind, l.description AS description, l.quantity AS quantity, l.unit AS unit, " +
         "l.unit_price AS unit_price, " +
         "CAST(round(round(coalesce(l.quantity, 0) * coalesce(l.unit_price, 0) * 100, 6)) AS INTEGER) AS amount, " +
-        "l.tax_code AS tax_code, l.item_code AS item_code " +
+        "l.tax_code AS tax_code, l.item_code AS item_code, l.invoice AS invoice " +
         "FROM rec_x_jobs_line l JOIN rec_x_jobs_job j ON j.id = l.job " +
         "WHERE l.state = 'approved' AND (" +
         "(coalesce(j.billing, 'fixed') = 'fixed' AND l.kind IN ('estimate', 'variation')) OR " +
@@ -1404,6 +1410,7 @@ async function unbilledRows(
       amount: Number(r.amount ?? 0),
       taxCode: text(r.tax_code),
       itemCode: text(r.item_code),
+      onInvoice: text(r.invoice),
     })),
   };
 }
@@ -1411,7 +1418,8 @@ async function unbilledRows(
 export const unbilled = defineTool({
   description:
     "What is owed and not yet billed, by job: on a fixed-price job its approved estimate and " +
-    "variation lines, on a time and materials job its approved labour and material lines. Each " +
+    "variation lines, on a time and materials job its approved labour and material lines. A " +
+    "billed line is not listed; one on a draft invoice says so. Each " +
     "line's amount and each job's total are integers in minor units of the base currency " +
     "(cents), before tax. One job with jobId, else every job, at most 500 lines (truncated " +
     "says when there were more). Read-only.",
@@ -1433,6 +1441,14 @@ export const unbilled = defineTool({
             unitPrice: z.number().nullable(),
             amount: z.number().int(),
             taxCode: z.string().nullable(),
+            onInvoice: z
+              .string()
+              .nullable()
+              .describe("The draft invoice holding it, or null: not on one yet"),
+            status: z
+              .string()
+              .nullable()
+              .describe(`"${ON_DRAFT}" while a draft invoice holds it; null otherwise`),
           }),
         ),
       }),
@@ -1472,6 +1488,8 @@ export const unbilled = defineTool({
         unitPrice: r.unitPrice,
         amount: r.amount,
         taxCode: r.taxCode,
+        onInvoice: r.onInvoice,
+        status: r.onInvoice ? ON_DRAFT : null,
       });
       jobs.set(r.jobId, job);
     }
@@ -1506,13 +1524,14 @@ const CSV_COLUMNS = [
   "amount_minor",
   "tax_code",
   "item_code",
+  "status",
 ];
 
 export const exportUnbilled = defineTool({
   description:
     "What is owed and not yet billed, as a CSV file for the accounting system: one row per " +
     "approved line that is owed (unbilled's), amounts in minor units of the base currency " +
-    "before tax. At most 500 lines; truncated says when there were more. A person only, and " +
+    "before tax, a line on a draft invoice saying so in its status. At most 500 lines; truncated says when there were more. A person only, and " +
     "every download is in the audit log.",
   input: z.object({ jobId: id.optional() }),
   output: z.object({
@@ -1543,6 +1562,7 @@ export const exportUnbilled = defineTool({
         r.amount,
         r.taxCode,
         r.itemCode,
+        r.onInvoice ? ON_DRAFT : null,
       ]
         .map(cell)
         .join(","),

@@ -926,8 +926,28 @@ The answers for steps 4, 6 and 8 were agreed with the owner in an interview on 2
 - **Step 7** — not built — needs: step 5, stage 47, stage 48, stage 56 step 3 — Blocks and
   screens: office, crew, the My account section and attention kinds, photos, routine and host mail
 
-- **Step 8** — not built — needs: stage 35 step 3, step 5 — `billable` and
-  invoicing a job's lines
+- **Step 8** — built — PR #NNN — `billable` and invoicing a job's lines (branch
+  `factory/s39-8`). SDK `billable.ts`: an object declares its records lines an invoice takes once
+  (`of`, `billTo`, `invoicedAt`, the line's fields, `claimable` and `billed` states with both
+  moves the host's, `takes` by a select of what they belong to, a host-only `invoice` field, a
+  restricted `permission`), checked by the contract and refused to a runtime extension. Core
+  `invoices/billable.ts`: `invoice.fromRecord { about, lineIds? }` and `invoice.addLine`'s
+  `billable` source write a typed invoice line from the record (its price before tax kept in
+  `source_price`, re-priced when the draft's tax mode changes; its rate the tax code's live rate,
+  else the default; `not_priced`, `not_claimable`, `already_claimed`, `no_bill_to`) and claim it
+  in the draft's batch (`core_billable_claim`, migration 1070, primary key per record; errors.ts
+  answers a race as `already_claimed`); `invoice.updateLine` refuses its words and numbers
+  (`from_billable`); removing the line or deleting the draft gives it back; `invoice.issue` bills
+  the records and sets `invoicedAt`; a void, a credit note crediting a line in full, or one
+  leaving the invoice credited in full releases them and clears `invoicedAt` once no live invoice
+  holds the job's lines, telling the person who acted and the admins; a move hook refuses taking a
+  claimed record out of `approved` (`on_invoice`). Platform: the host may withdraw a host fact it
+  names (`withdraws`, ADR 0750 amended) without moving the record. Jobs: `jobs.line` declares
+  `billable` with `jobs:prices` and gains `invoice`; `unbilled` and the CSV mark a line on a draft
+  invoice (a `status` column). ADR 0757. Migration 1070. Tests:
+  `apps/runner/test/jobs-billable.test.ts` (step 8's criteria 1 to 8), `packages/sdk/test/billable.test.ts`,
+  `packs/jobs/test/jobs.test.ts`. Left: labour lines covering time (step 8b), a quote from a job
+  (step 9), the job's invoice screens (step 7).
 
 - **Step 8b** — not built — needs: step 8, stage 58 step 7 — Time on a job and
   labour from it
