@@ -79,7 +79,7 @@ runs it for this project from any checkout or item workspace of this repository.
   sessions at list prices before it is held, and every session runs in Claude Code's code mode.
 
   The factory proposes changes to this table from the measures. The owner approves each one.
-- **The owner's settings:** ten items at a time (`factory parallel 10`, since 2026-12-04), and two
+- **The owner's settings:** three items at a time (`factory parallel 3`, since 2026-12-04), and two
   browser runs at once.
 
 ## Design
