@@ -11,14 +11,41 @@ is `create-composable-os` (its command is `cos`). Site: composableos.dev.
 _Avoid_: framework, engine
 
 **Product**
-A named composition: which packs are on, the org's own extensions, names and branding, and (from
-stage 24) client apps. Stage 81 (ADR 1002) makes a product what a business runs (its packs, its
-menu and its words) and calls what is deployed the **host**; until its step 2 the packs and names
-are in the host definition, `hosts/<id>/host.ts`, and in a client repo's `product.ts`. The CRM
-is sold to many orgs; Ghetto Movement (stage 27) is a product for one org. Nothing in the data
-model knows about products. Stage 91 (ADR 1160) widens it to the whole composition: also its
-glossary and messages, starters, **product setup**, the switchable parts of packs it turns on
-(`features`), the order of its objects' bindings (`bindings`), a demo dataset and **scenarios**.
+What one kind of business runs, built once in code (stage 81, ADR 1002, as built): "the gym
+product" is one definition, `products/<id>/product.ts` (`defineProduct`, `@composable-os/products`),
+and every client of that kind runs it. It holds its **packs**, its **menu** (stage 79's places,
+tabs, each role's menu, record tabs and Settings by place, ADR 1000) and its **words**; stage 91
+(ADR 1160) adds its **product setup**, the switchable parts it turns on (`features`), the order of
+its objects' bindings (`bindings`), a demo dataset and **scenarios**. `gym` and `crm` ship, each
+held by `checkProduct` to every pack the release carries; a pack a product drops is **retired**,
+never silently removed (`products/released.json`). A client names its product once
+(`COS_PRODUCT`, `cos client add --product`) and its **additions** apart; the host derives its
+packs and its menu, and nothing else of the product is copied onto the client, so a change to a
+product reaches every client of it at the next release. A single-client host takes its host's
+`defaultProduct` (`crm` for the CRM). A client that needs something taken away or renamed is
+**bespoke**, with a product of its own. What is deployed is the **host**, not a product (before
+stage 81 a "product" was the deployment's names, now the **host definition**). Nothing in the data
+model knows about products: packs stay general and never know which product they are in.
+_Avoid_: preset (its menu), template, plan, edition; product, for what is deployed
+
+**Addition** (stage 81, ADR 1002)
+What one client has beyond its product: a pack the release carries and the product does not list
+(with what it requires), a switchable part of one of its packs (`<pack>:<part>`), or the client's
+own extensions (`COS_ORG_EXTENSIONS`). Held in the registry as `COS_ADDITIONS`
+(`cos client add --add`, `cos client setting set <client> COS_ADDITIONS …`). Additions only add: there is no setting
+that removes, renames or reorders anything of the product, one already in the product or not
+carried is refused, and an addition is never taken away (only wider). What it offers is placed
+by `places.mine` where it suggests. A client with additions is still a client of its product.
+_Avoid_: customisation, override, extra
+
+**Bespoke** (stage 81, ADR 1002)
+A client whose product cannot be a shipped product plus additions (something taken away, renamed
+or reordered): it has a product of its own in its own client repository, `menu` in its
+`product.ts` (`defineClientProduct`, started by `cos product copy gym`), checked by `cos deploy`
+(`checkBespokeProduct`) and pinned by hash beside its own extensions (`COS_PRODUCT_DEFINITION`).
+Built on the client's own account (step 6); on the shared host it is stage 81 step 7, not built.
+The registry row's `tier` (`standard` or `bespoke`) records which a client is.
+_Avoid_: custom product, fork
 
 **Host definition**
 What a **host** is deployed as (stage 81, ADR 1002): `hosts/<id>/host.ts` (`defineHost`,
