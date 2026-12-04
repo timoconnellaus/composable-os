@@ -14,7 +14,7 @@ import type {
 import type { Compilable, Kysely, Selectable } from "kysely";
 import { z } from "zod";
 import { ConflictError, NotFoundError, ValidationError } from "../errors.ts";
-import { getObject } from "../fields/index.ts";
+import { getObject, listObjects } from "../fields/index.ts";
 import {
   creditNoteObject,
   type InvoiceKind,
@@ -35,7 +35,13 @@ import {
 import { viewRow } from "../orders/sellable.ts";
 import { orgReader, type Viewer, visibleSource } from "../visibility/index.ts";
 import { type InvoiceSettings, rateFor, type TaxRate } from "./settings.ts";
-import { type Discount, documentTotals, lineAmounts, unitPriceFromRecord } from "./tax.ts";
+import {
+  type Discount,
+  documentTotals,
+  lineAmounts,
+  unitPriceFromNet,
+  unitPriceFromRecord,
+} from "./tax.ts";
 
 /**
  * The most lines a document holds: an order's (an issued invoice is one order line per line,
@@ -134,6 +140,19 @@ export const lineInputSchema = z.object({
     })
     .optional()
     .describe("A record for sale: the host reads its price. Left out: a typed line"),
+  billable: z
+    .object({
+      object: z
+        .string()
+        .min(1)
+        .max(80)
+        .describe("An object whose records are billable lines: jobs.line"),
+      id: z.string().min(1).max(64),
+    })
+    .optional()
+    .describe(
+      "Invoices only (invoice.addLine): a billable record, such as a job's line. The host writes the line from it (its description, quantity, unit, price before tax and tax code) and holds it on this invoice; give nothing else but a discount",
+    ),
   description: z
     .string()
     .trim()
@@ -540,10 +559,47 @@ export function requireDraft(kind: DraftKind, doc: DocumentRow): void {
 
 // --- Checking what a draft names ------------------------------------------------------------
 
-/** The bill-to exists and is out of the Trash; an organisation always has its contact Person. */
+/**
+ * The record the document is about (a job) names this organisation and this Person together, in
+ * the fields its billable lines declare as whom they bill (ADR 0757): the job's own pairing of a
+ * customer with their organisation stands for the link, as the job already shows that Person the
+ * work done for the organisation.
+ */
+async function pairedByAbout(
+  ctx: HandlerContext,
+  billTo: { personId: string; organisationId: string },
+  about: { about_object: string | null; about_id: string | null },
+): Promise<boolean> {
+  if (!about.about_object || !about.about_id) return false;
+  const declared = listObjects()
+    .map((o) => o.billable)
+    .filter((b) => b?.ofObject === about.about_object && b.billTo.organisation);
+  if (!declared.length) return false;
+  // A record gone to the Trash, or one this caller may not read, pairs nobody.
+  const record = await ctx.records
+    .get(about.about_object, about.about_id)
+    .catch((error: unknown) => {
+      if (error instanceof NotFoundError) return null;
+      throw error;
+    });
+  if (!record) return false;
+  return declared.some(
+    (b) =>
+      b?.billTo.organisation &&
+      record.values[b.billTo.person] === billTo.personId &&
+      record.values[b.billTo.organisation] === billTo.organisationId,
+  );
+}
+
+/**
+ * The bill-to exists and is out of the Trash; an organisation always has its contact Person: one
+ * currently at it, or the one the record the document is about (`about`, a job) names as the
+ * organisation's customer.
+ */
 export async function checkBillTo(
   ctx: HandlerContext,
   billTo: z.infer<typeof billToSchema>,
+  about?: { about_object: string | null; about_id: string | null },
 ): Promise<{ person_id: string; organisation_id: string | null }> {
   await ctx.records.get("person", billTo.personId);
   if (billTo.organisationId) {
@@ -558,7 +614,15 @@ export async function checkBillTo(
       .where("is_current", "=", 1)
       .where("deleted_at", "is", null)
       .executeTakeFirst();
-    if (!link) {
+    const paired =
+      !link &&
+      about &&
+      (await pairedByAbout(
+        ctx,
+        { personId: billTo.personId, organisationId: billTo.organisationId },
+        about,
+      ));
+    if (!link && !paired) {
       throw new ValidationError(
         "The contact Person is not someone at this organisation: link them to it first",
         { field: "billTo", rule: "contact_not_at_organisation" },
@@ -603,7 +667,7 @@ function liveRate(settings: InvoiceSettings, key: string | null | undefined): Ta
 }
 
 /** A line's amounts and rate columns, from its terms and the document's mode. */
-function priced(
+export function priced(
   line: Omit<LineRow, "discount" | "line_net" | "line_tax" | "line_total">,
   mode: TaxMode,
 ): LineRow {
@@ -709,6 +773,12 @@ export async function newLine(
     source_category: null,
     created_at: ctx.now,
   };
+  if (input.billable) {
+    throw new ValidationError(
+      "A billable record's line is added on its own with invoice.addLine, or with invoice.fromRecord",
+      { field: "billable", rule: "billable_invoice_only" },
+    );
+  }
   if (input.item) {
     if (input.unitPrice !== undefined) {
       throw new ValidationError(
@@ -822,7 +892,13 @@ export function repriced(lines: readonly LineRow[], mode: TaxMode): LineRow[] {
           { ...line, unit_price: unitPriceFromRecord(line.source_price, line.tax_rate, mode) },
           mode,
         )
-      : priced(line, mode),
+      : // A billable record's line keeps its price before tax (ADR 0757).
+        line.source === "custom" && line.source_price !== null
+        ? priced(
+            { ...line, unit_price: unitPriceFromNet(line.source_price, line.tax_rate, mode) },
+            mode,
+          )
+        : priced(line, mode),
   );
 }
 

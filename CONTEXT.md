@@ -2994,6 +2994,16 @@ A numbered document that reduces what an invoice asks for, in part or in full (`
 what was paid, the way it came, never more than was paid (ADR 0735).
 _Avoid_: refund for it (a refund is money going back, which a credit note may cause)
 
+**Billable** (record)
+A record an invoice can take as a line, once, declared `billable` by its object (a job's line,
+stage 39 step 8, ADR 0757). "Invoice this job" (`invoice.fromRecord`) or `invoice.addLine`
+writes the invoice line from the record and **claims** it in the same batch
+(`core_billable_claim`: the database refuses a second claim, so two drafts never hold one line).
+Issuing the invoice bills it (the record moves to `billed`, the job gets `invoicedAt`); taking it
+off the draft gives it back; a void, or a credit note for the whole line, releases it (unbilled
+again). While on an invoice, the pack cannot void it (`on_invoice`).
+_Avoid_: claim for this outside invoices (a **claim** is places taken from a capacity)
+
 **Void** (an invoice)
 A full credit note on an issued invoice nothing was paid on, issued at once: the invoice is `void`,
 its order cancelled and its places given back (`invoice.void`, ADR 0735).

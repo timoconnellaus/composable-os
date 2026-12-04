@@ -32,6 +32,7 @@ import { askSameRefundAgain, refundablePayments, requestRefund } from "../orders
 import { loadGeneralSettings } from "../settings.ts";
 import { localDay } from "../time/local.ts";
 import { orgReader, type Viewer, visibleSource } from "../visibility/index.ts";
+import { releaseOnCredit } from "./billable.ts";
 import {
   DOCUMENT_MAX_LINES,
   documentObject,
@@ -798,6 +799,23 @@ export async function issueCreditNote(
       rule: "credit_beyond_paid",
     });
   }
+
+  // The billable records it releases (ADR 0757): every one on a void or an invoice credited in
+  // full; otherwise each whose line is now credited in full. They are unbilled again.
+  const before = await creditedSoFar(ctx, invoice.id, note.id);
+  const creditedMilli = new Map<string, number>();
+  for (const [lineId, line] of before.byLine) creditedMilli.set(lineId, line.milli);
+  for (const line of noteLines) {
+    if (!line.credits_line_id) continue;
+    creditedMilli.set(
+      line.credits_line_id,
+      (creditedMilli.get(line.credits_line_id) ?? 0) + line.quantity_milli,
+    );
+  }
+  await releaseOnCredit(ctx, invoice, invoiceLines, {
+    whole: cancelled || Boolean(options.voiding) || before.total + credit >= invoice.total,
+    creditedMilli,
+  });
 
   // The invoice moved with its order's write above (its version, and `credited` or `void` when
   // credited in full with nothing paid; otherwise its money state follows its order).
