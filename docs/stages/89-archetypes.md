@@ -249,6 +249,8 @@ the next agreed brief can test them, not built:
    `party.remove` and `party.list` run on any object that declares it, with that object's read and
    update permissions, and refuse a role the object does not declare (tests).
 3. The record page shows its parties; the person page shows "On these records" across objects.
+   *Split out (owner, 2026-12-04): built as its own screens item, issue #720, after a mockup round;
+   step 5 builds criteria 1, 2 and 4.*
 4. Deals' participants are carried over by a pack data step (dry run counted first; a test that
    every participant's deal, person and role survive) and `deals.participant` is retired; Jobs
    declares agency, property manager, landlord and tenant.
@@ -311,7 +313,8 @@ parallel).
 - **Step 4** — not built — needs: step 1 — Scheduled, adopted by Bookings and Jobs
 
 - **Step 5** — not built — Parties, a core record;
-  Deals' participants moved onto it; Jobs' roles
+  Deals' participants moved onto it; Jobs' roles (criterion 3, the screens, split out to issue #720,
+  owner 2026-12-04)
 
 - **Step 6** — not built — needs: step 2, step 3, step 4, stage 86 step 1 — Roles and screen
   bindings named by each archetype
