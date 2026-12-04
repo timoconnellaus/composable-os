@@ -257,7 +257,14 @@ export function tableRows(page: Page) {
     .locator("tbody tr:not(:has([data-testid=empty-state]))");
 }
 
-/** Drags `source` onto `target`; on phones (touch) uses the card's own "Move to" menu instead. */
+/**
+ * Drags `source` onto `target`; on phones (touch) uses the card's own "Move to" menu instead.
+ *
+ * On desktop it first waits for the board to settle (no column still loading its cards or its
+ * count), since a native drag that starts while the board re-renders can miss. It then drags
+ * with the mouse, and again if the card is not in `target`. A drop that opens the "missing
+ * field" dialog took: it is never dragged again, and the caller answers the dialog.
+ */
 export async function moveCard(page: Page, source: Locator, target: Locator, menuChoice: string) {
   if (isPhone(page)) {
     // The menu can re-render while the board settles; reopen it until the choice takes.
@@ -269,5 +276,53 @@ export async function moveCard(page: Page, source: Locator, target: Locator, men
     }).toPass({ timeout: 20_000 });
     return;
   }
-  await source.dragTo(target);
+  // The card's title (its link) finds it again once it is in the target column.
+  const title = source.getByRole("link").first();
+  await expect(title).toBeVisible();
+  const cardText = (await title.textContent())?.trim() ?? "";
+  // An empty filter would match any card already in the target column.
+  expect(cardText, "the card has a title to find it by").not.toBe("");
+  const landed = target.getByTestId("board-card").filter({ hasText: cardText });
+  const ask = page.getByTestId("missing-field-dialog");
+  const board = page.getByTestId("board");
+  await expect(board.locator("[data-slot=skeleton]")).toHaveCount(0);
+  await expect(board.getByTestId("board-column-count").filter({ hasText: "…" })).toHaveCount(0);
+  let tries = 0;
+  await expect(async () => {
+    if (await ask.isVisible()) return;
+    if ((await landed.count()) === 0) {
+      if (tries++ < 2) await source.dragTo(target, { timeout: 5_000 });
+      else await dispatchDrag(page, source, target);
+    }
+    await expect(landed.or(ask).first()).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 25_000 });
+}
+
+/**
+ * The last resort, after two mouse drags missed: a mouse drag that began while the board
+ * re-rendered can leave the browser's drag session stuck, so later ones never start. It sends the
+ * card and the column the events a mouse drag fires, sharing one DataTransfer, and counts only
+ * where a mouse drag could do the same: the card must be draggable, and the column must accept
+ * the card on dragover (its handler calls preventDefault) before the drop is sent.
+ */
+async function dispatchDrag(page: Page, source: Locator, target: Locator) {
+  await page.mouse.up();
+  await expect(source, "the card can be dragged").toHaveAttribute("draggable", "true");
+  const column = await target.elementHandle({ timeout: 5_000 });
+  const accepted = await source.evaluate((card, to) => {
+    const dataTransfer = new DataTransfer();
+    const fire = (element: Element, type: string) => {
+      const event = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer });
+      element.dispatchEvent(event);
+      return event;
+    };
+    fire(card, "dragstart");
+    fire(to, "dragenter");
+    const accepts = fire(to, "dragover").defaultPrevented;
+    if (accepts) fire(to, "drop");
+    fire(card, "dragend");
+    return accepts;
+  }, column);
+  await column.dispose();
+  expect(accepted, "the column accepts the dragged card").toBe(true);
 }
