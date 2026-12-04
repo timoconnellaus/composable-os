@@ -38,7 +38,7 @@ const session = archetypes.scheduled({
   type: { to: KIND, label: "Service" },
   staff: { one: "coach" },
   fields: { starts: "startsAt", ends: "endsAt", type: "service" },
-  states: { scheduled: "booked", done: "attended", cancelled: "cancelled" },
+  states: { booked: "scheduled", attended: "done", cancelled: "cancelled" },
 });
 
 const manifest = toManifest(
@@ -162,7 +162,7 @@ describe("schema.objects", () => {
     expect((await read(SESSION))?.archetype).toEqual({
       name: "scheduled",
       fields: { starts: "startsAt", ends: "endsAt", type: "service", staff: "coach" },
-      states: { scheduled: "booked", done: "attended" },
+      states: { booked: "scheduled", attended: "done" },
     });
     expect((await read(PLACE))?.archetype).toBeNull();
   });

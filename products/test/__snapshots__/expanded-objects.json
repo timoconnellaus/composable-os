@@ -1546,8 +1546,8 @@
       },
       "name": "scheduled",
       "states": {
-        "done": "attended",
-        "scheduled": "booked"
+        "attended": "done",
+        "booked": "scheduled"
       }
     },
     "byHand": {
@@ -6470,7 +6470,7 @@
       },
       "name": "scheduled",
       "states": {
-        "scheduled": "booked"
+        "booked": "scheduled"
       }
     },
     "calendar": {

@@ -15,8 +15,8 @@
 //
 // The record's state: a new object takes the archetype's (scheduled, done, cancelled, with why it
 // was cancelled, and the moves between them), and may add states and moves. An object already
-// holding data gives a states map instead (`states: { scheduled: "booked", done: "attended",
-// cancelled: "cancelled" }`): it keeps its own state field and machine (who may cancel, and when,
+// holding data gives a states map instead (`states: { booked: "scheduled", attended: "done",
+// cancelled: "cancelled" }`, its own state to the archetype's): it keeps its own state field and machine (who may cancel, and when,
 // differ by domain), the map says which of its states is which, and the mark carries it, so a
 // feature written against the archetype reads a cancelled appointment and a cancelled visit alike.
 // Its `staffed` and `occupies` then name their live states themselves.
@@ -238,7 +238,8 @@ export function scheduled(
     fields?: Partial<
       Record<"title" | "starts" | "ends" | "zone" | "type" | "state" | "cancelledReason", string>
     >;
-    states?: Readonly<Record<State, string>>;
+    /** The object's own state → the archetype's state it plays (`booked: "scheduled"`). */
+    states?: Readonly<Record<string, State>>;
   },
 ) {
   localName(options.object);

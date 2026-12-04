@@ -62,7 +62,7 @@ export interface ArchetypePart {
   /** Each of the archetype's parts → the field playing it on this object. */
   fields: Readonly<Record<string, string>>;
   /**
-   * A states map (ADR 1140): each of the archetype's states → the object's own state playing it.
+   * A states map (ADR 1140): each of the object's own states → the archetype's state it plays.
    * Given, the object keeps its own state field and machine, and the map says which of its states
    * is which (an appointment's `booked` is `scheduled`); `adopt` checks each is one of them.
    */
@@ -209,7 +209,8 @@ export function adopt(part: ArchetypePart, own: AdoptOwn): ObjectSpec {
   }
   if (part.states) checkStatesMap(part.name, part.states, merged);
   const renamed = Object.entries(part.fields).filter(([from, to]) => from !== to);
-  const states = Object.entries(part.states ?? {}).filter(([from, to]) => from !== to);
+  // A state that plays the archetype's state of its own name is left out, as a field is.
+  const states = Object.entries(part.states ?? {}).filter(([own, as]) => own !== as);
   const archetype: ArchetypeMark = {
     name: part.name,
     ...(renamed.length ? { fields: Object.fromEntries(renamed) } : {}),
@@ -232,11 +233,11 @@ function checkStatesMap(
   }
   const field = object.fields[machine.field];
   const values = new Set(field?.type === "select" ? field.options.map(optionValue) : []);
-  const missing = Object.entries(map).filter(([, value]) => !values.has(value));
+  const missing = Object.entries(map).filter(([state]) => !values.has(state));
   if (missing.length) {
     throw new Error(
       `adopt(${archetype}): the states map names ${missing
-        .map(([state, value]) => `"${value}" (for ${state})`)
+        .map(([state, as]) => `"${state}" (as ${as})`)
         .join(", ")}, not a state of the object's ${machine.field}`,
     );
   }
@@ -368,8 +369,9 @@ const NAME_RE = /^[a-z][a-zA-Z0-9]{0,39}$/;
  * `optional` parts may be left to the object: one the build does not declare is played by the
  * object's own field when the field map names it (`adopt` checks the object has it), and is left
  * out otherwise. `states` are the archetype's own states: an object already holding data gives a
- * states map (`states: { scheduled: "booked" }`), naming its own state for every one, and keeps
- * its own state machine; `build` gets the map (undefined without one) to name them.
+ * states map from its own states to the archetype's (`states: { booked: "scheduled", … }`),
+ * every one of the archetype's played once, and keeps its own state machine; `build` gets the
+ * map turned round (the archetype's state → the object's; undefined without one) to name them.
  */
 export function defineArchetype<
   Part extends string,
@@ -380,6 +382,7 @@ export function defineArchetype<
   parts: readonly Part[];
   optional?: readonly Part[];
   states?: readonly State[];
+  /** `states`: each of the archetype's states → the object's own state playing it. */
   build: (
     options: Options,
     field: (part: Part) => string,
@@ -394,7 +397,8 @@ export function defineArchetype<
 }): (
   options: Options & {
     fields?: Partial<Record<Part, string>>;
-    states?: Readonly<Record<State, string>>;
+    /** The object's own state → the archetype's state it plays. */
+    states?: Readonly<Record<string, State>>;
   },
 ) => ArchetypePart {
   if (!NAME_RE.test(definition.name)) {
@@ -435,7 +439,7 @@ export function defineArchetype<
     return {
       name: definition.name,
       fields: played,
-      ...(states ? { states } : {}),
+      ...(options.states ? { states: { ...options.states } } : {}),
       object,
       ...(alongside ? { alongside } : {}),
     };
@@ -444,32 +448,43 @@ export function defineArchetype<
 
 const STATE_RE = /^\S{1,100}$/;
 
-/** A states map, checked: one of the object's own states for every one of the archetype's. */
+/**
+ * A states map, checked: each of the object's states it names plays one of the archetype's, and
+ * every one of the archetype's is played, once. Returned turned round, for `build`: the
+ * archetype's state → the object's state playing it.
+ */
 function statesMap<State extends string>(
   archetype: string,
   own: readonly State[] | undefined,
-  map: Readonly<Record<State, string>>,
+  map: Readonly<Record<string, State>>,
 ): Readonly<Record<State, string>> {
   const states: readonly string[] = own ?? [];
-  const unknown = Object.keys(map).filter((s) => !states.includes(s));
+  const unknown = Object.entries<string>(map).filter(([, as]) => !states.includes(as));
   if (unknown.length) {
     throw new Error(
-      `The ${archetype} archetype has no state ${unknown.map((s) => `"${s}"`).join(", ")} to map (its states: ${
-        states.join(", ") || "none"
-      })`,
+      `The ${archetype} archetype has no state ${unknown
+        .map(([state, as]) => `"${as}" (for ${state})`)
+        .join(", ")} (its states: ${states.join(", ") || "none"})`,
     );
   }
-  const missing = states.filter((s) => !Object.hasOwn(map, s));
+  const bad = Object.keys(map).filter((s) => !STATE_RE.test(s));
+  if (bad.length) {
+    throw new Error(`A states map's keys are the object's states: ${JSON.stringify(bad)}`);
+  }
+  const turned: Record<string, string> = {};
+  for (const [state, as] of Object.entries<string>(map)) {
+    if (Object.hasOwn(turned, as)) {
+      throw new Error(
+        `The ${archetype} archetype's state "${as}" is played by one of the object's states, not two: ${JSON.stringify(map)}`,
+      );
+    }
+    turned[as] = state;
+  }
+  const missing = states.filter((s) => !Object.hasOwn(turned, s));
   if (missing.length) {
     throw new Error(
-      `A states map names the object's own state for every one of the ${archetype} archetype's: it leaves out ${missing.join(", ")}`,
+      `A states map names the object's own state for every one of the ${archetype} archetype's: none plays ${missing.join(", ")}`,
     );
   }
-  const values = Object.values<string>(map);
-  if (new Set(values).size !== values.length || values.some((v) => !STATE_RE.test(v))) {
-    throw new Error(
-      `The ${archetype} archetype's states need distinct states of the object: ${JSON.stringify(map)}`,
-    );
-  }
-  return { ...map };
+  return turned as Record<State, string>;
 }

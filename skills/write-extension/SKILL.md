@@ -102,8 +102,9 @@ Read these before writing. They are the source of truth; this skill only gives t
      own: map them in the archetype's options (`fields: { holder: "person" }`) and keep the field
      order it had with `order: [ … ]`, so no data moves and nothing on screen changes.
    - An object that already holds data and has its own states (who may cancel, and when)
-     keeps them with a states map: `states: { scheduled: "booked", done: "attended", cancelled:
-     "cancelled" }` names its own state for each of the archetype's, every one, each once. The
+     keeps them with a states map: `states: { booked: "scheduled", attended: "done", cancelled:
+     "cancelled" }` maps each of its own states onto the archetype's, every one of the
+     archetype's played once. The
      object then declares its own state field and `states`, and names its live states in the
      behaviours the archetype wired (`staffed: { live: [ … ] }`); `adopt` refuses a map naming a
      state the object does not have, and the mark carries the map.

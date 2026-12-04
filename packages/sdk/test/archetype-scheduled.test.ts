@@ -1,9 +1,9 @@
 // The scheduled archetype (stage 89 step 4, ADR 1140): a pack made only from
 // `archetypes.scheduled` is a valid manifest, with one person on the record (`staff.one`) or a
 // crew of places (`staff.crew`, given with the pack by `adoptAlongside`); a field map keeps an
-// object's own names; a states map keeps its own state machine, names which of its states plays
-// each of the archetype's and is carried by the mark; a states map that names a state the
-// archetype or the object does not have is refused by name.
+// object's own names; a states map keeps its own state machine, maps each of its states onto the
+// archetype's (its state → the archetype's) and is carried by the mark; a states map that names a
+// state the archetype or the object does not have is refused by name.
 import { describe, expect, it } from "vitest";
 import {
   adopt,
@@ -210,7 +210,7 @@ describe("a states map", () => {
     type: { to: "works.kind", label: "Visit type" },
     staff: { crew: "place" },
     fields: { starts: "startsAt", ends: "endsAt", type: "visitType" },
-    states: { scheduled: "booked", done: "finished", cancelled: "called_off" },
+    states: { booked: "scheduled", finished: "done", called_off: "cancelled" },
   } as const;
   const own = {
     label: "Visit",
@@ -262,7 +262,7 @@ describe("a states map", () => {
     expect(visit.archetype).toEqual({
       name: "scheduled",
       fields: { starts: "startsAt", ends: "endsAt", type: "visitType" },
-      states: { scheduled: "booked", done: "finished", cancelled: "called_off" },
+      states: { booked: "scheduled", finished: "done", called_off: "cancelled" },
     });
     // A crew place is cancelled with its visit, by the visit's own cancelled state.
     expect(manifest?.objects.place?.states?.follows?.when).toEqual({ called_off: "cancelled" });
@@ -278,7 +278,7 @@ describe("a states map", () => {
     const visit = adopt(
       archetypes.scheduled({
         ...options,
-        states: { scheduled: "booked", done: "finished", cancelled: "cancelled" },
+        states: { booked: "scheduled", finished: "done", cancelled: "cancelled" },
       }),
       {
         ...own,
@@ -290,7 +290,7 @@ describe("a states map", () => {
         },
       },
     );
-    expect(visit.archetype?.states).toEqual({ scheduled: "booked", done: "finished" });
+    expect(visit.archetype?.states).toEqual({ booked: "scheduled", finished: "done" });
   });
 
   it("is refused for a state the archetype does not have", () => {
@@ -299,34 +299,39 @@ describe("a states map", () => {
         ...options,
         states: { ...options.states, missed: "missed" } as never,
       }),
-    ).toThrow('The scheduled archetype has no state "missed" to map');
+    ).toThrow('The scheduled archetype has no state "missed" (for missed)');
   });
 
   it("is refused when it leaves out one of the archetype's states", () => {
     expect(() =>
       archetypes.scheduled({
         ...options,
-        states: { scheduled: "booked", done: "finished" } as never,
+        states: { booked: "scheduled", finished: "done" },
       }),
-    ).toThrow("it leaves out cancelled");
+    ).toThrow("none plays cancelled");
   });
 
-  it("is refused when two of the archetype's states are one of the object's", () => {
+  it("is refused when two of the object's states play one of the archetype's", () => {
     expect(() =>
       archetypes.scheduled({
         ...options,
-        states: { scheduled: "booked", done: "booked", cancelled: "called_off" },
+        states: {
+          booked: "scheduled",
+          on_site: "scheduled",
+          finished: "done",
+          called_off: "cancelled",
+        },
       }),
-    ).toThrow("distinct states of the object");
+    ).toThrow('state "scheduled" is played by one of the object\'s states, not two');
   });
 
   it("is refused by adopt when it names a state the object does not have", () => {
     const scheduled = archetypes.scheduled({
       ...options,
-      states: { scheduled: "booked", done: "attended", cancelled: "called_off" },
+      states: { booked: "scheduled", attended: "done", called_off: "cancelled" },
     });
     expect(() => adopt(scheduled, own)).toThrow(
-      `the states map names "attended" (for done), not a state of the object's state`,
+      `the states map names "attended" (as done), not a state of the object's state`,
     );
   });
 
@@ -337,7 +342,7 @@ describe("a states map", () => {
     ).toThrow("a states map names the object's own states, and it declares none");
   });
 
-  it("is checked in a manifest: each state is one of the object's, once", () => {
+  it("is checked in a manifest: each key one of the object's states, each value the archetype's, once", () => {
     const scheduled = archetypes.scheduled(options);
     const crew = adoptAlongside(scheduled, {
       objects: { place: { label: "Crew place", plural: "Crew places" } },
@@ -352,10 +357,14 @@ describe("a states map", () => {
       }),
     );
     const visit = manifest.objects.visit as { archetype: { states: Record<string, string> } };
-    visit.archetype.states = { scheduled: "booked", done: "missed", cancelled: "booked" };
+    visit.archetype.states = { booked: "scheduled", teleported: "done", on_site: "scheduled" };
     expect(validateManifest(manifest).issues.map((i) => `${i.path}: ${i.message}`)).toEqual([
-      `objects.visit.archetype.states.done: "missed" is not a state of visit's state`,
-      `objects.visit.archetype.states.cancelled: "booked" already plays another state`,
+      `objects.visit.archetype.states.teleported: "teleported" is not a state of visit's state`,
+      `objects.visit.archetype.states.on_site: "scheduled" is already played by another state`,
+    ]);
+    visit.archetype.states = { booked: "scheduled", finished: "finished" };
+    expect(validateManifest(manifest).issues.map((i) => `${i.path}: ${i.message}`)).toEqual([
+      `objects.visit.archetype.states.finished: "finished" is not one of the scheduled archetype's states (scheduled, done, cancelled)`,
     ]);
   });
 });

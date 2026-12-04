@@ -130,7 +130,7 @@ const scheduled = archetypes.scheduled({
   staff: { crew: "assignment", tools: ["removeCrew"] },
   personApproves: true,
   fields: { type: "visitType" },
-  states: { scheduled: "booked", done: "done", cancelled: "cancelled" },
+  states: { booked: "scheduled", done: "done", cancelled: "cancelled" },
 });
 
 /**

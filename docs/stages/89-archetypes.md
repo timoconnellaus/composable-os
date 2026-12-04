@@ -165,7 +165,8 @@ states? })` returns (as built in step 4; ADR 1140, amended 2026-12-04):
 - a state, in one of two ways. A new object takes the archetype's: scheduled, done and cancelled,
   with why it was cancelled, the moves from scheduled to done and to cancelled, and states and
   moves it may add. An object already holding data gives a states map instead (`states:
-  { scheduled: "booked", done: "attended", cancelled: "cancelled" }`) and keeps its own state
+  { booked: "scheduled", attended: "done", cancelled: "cancelled" }`, each of its own states onto
+  the archetype's) and keeps its own state
   field and machine, as who may cancel, and when, differ by domain; the mark carries the map to
   `schema.objects`, so a feature reads a cancelled appointment and a cancelled visit alike;
 - staff, as one of two forms the code already has: `staff: { one: "<relation>" }` (a person on the
@@ -328,7 +329,7 @@ parallel).
 - **Step 4** — built — PR #724 — `archetypes.scheduled` (title, starts, ends, zone, its kind,
   the calendar; `staff.one` its person's shift, `staff.crew` a crew of places given with the
   pack, each a shift at its time cancelled with it; `occupies` a room) and a states map (an object
-  holding data keeps its own state machine and names its scheduled, done and cancelled; the mark
+  holding data keeps its own state machine and maps its states onto scheduled, done and cancelled; the mark
   and `schema.objects` carry it); class, appointment and visit (with its crew places) adopt it,
   their snapshot diff the mark only; ADR 1140 amended, no migration
 

@@ -1,10 +1,19 @@
 // The archetype mark's contract check (stage 89, ADR 1140), called by validateManifest for every
 // declared object. `adopt` refuses an object that names an archetype's part again when the pack
 // is loaded (its merged object can no longer tell); what a manifest shows is checked here: the
-// mark names an archetype, and each part it maps is played by a field of the object, once.
+// mark names an archetype, each part it maps is played by a field of the object, once, and each
+// of the object's states it maps plays one of the archetype's states, each played once.
 import type { ObjectManifest } from "../manifest.ts";
 
 const NAME_RE = /^[a-z][a-zA-Z0-9]{0,39}$/;
+
+/**
+ * Each archetype that has states of its own, and those states: what a states map's values may be
+ * (the object's own state → the archetype's state it plays).
+ */
+export const ARCHETYPE_STATES: Readonly<Record<string, readonly string[]>> = {
+  scheduled: ["scheduled", "done", "cancelled"],
+};
 
 export function checkArchetypeMark(
   name: string,
@@ -31,22 +40,29 @@ export function checkArchetypeMark(
   if (!states.length) return;
   const machine = object.states;
   const select = machine ? object.fields[machine.field] : undefined;
-  const values = new Set(
-    select?.type === "select" ? (select.options ?? []).map((o) => o.value) : [],
-  );
+  const own = new Set(select?.type === "select" ? (select.options ?? []).map((o) => o.value) : []);
+  const archetypes = ARCHETYPE_STATES[mark.name] ?? [];
   const played = new Set<string>();
-  for (const [state, value] of states) {
+  for (const [state, as] of states) {
     if (!machine) {
-      contract(`${path}.states.${state}`, `${name} has no states for "${value}" to be one of`);
-    } else if (!values.has(value)) {
+      contract(`${path}.states.${state}`, `${name} has no states for "${state}" to be one of`);
+    } else if (!own.has(state)) {
       contract(
         `${path}.states.${state}`,
-        `"${value}" is not a state of ${name}'s ${machine.field}`,
+        `"${state}" is not a state of ${name}'s ${machine.field}`,
       );
     }
-    if (played.has(value)) {
-      contract(`${path}.states.${state}`, `"${value}" already plays another state`);
+    if (!archetypes.includes(as)) {
+      contract(
+        `${path}.states.${state}`,
+        archetypes.length
+          ? `"${as}" is not one of the ${mark.name} archetype's states (${archetypes.join(", ")})`
+          : `the ${mark.name} archetype has no states for "${as}" to be one of`,
+      );
     }
-    played.add(value);
+    if (played.has(as)) {
+      contract(`${path}.states.${state}`, `"${as}" is already played by another state`);
+    }
+    played.add(as);
   }
 }

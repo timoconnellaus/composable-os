@@ -185,7 +185,7 @@ const APPOINTMENT_SCHEDULED = archetypes.scheduled({
   room: "room",
   zoneRequired: true,
   fields: { ...SCHEDULED_FIELDS, type: "service" },
-  states: { scheduled: "booked", done: "attended", cancelled: "cancelled" },
+  states: { booked: "scheduled", attended: "done", cancelled: "cancelled" },
 });
 
 /**
