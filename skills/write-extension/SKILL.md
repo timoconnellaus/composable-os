@@ -113,8 +113,9 @@ Read these before writing. They are the source of truth; this skill only gives t
      mark's map only for what it names (each key a state of the object, each value one of the
      archetype's); covering every state is `adopt`'s check, when the pack is loaded.
    - Scheduled: `archetypes.scheduled({ object: "<id>.<object>", type: { to: "<id>.<kind>",
-     label }, staff: { one: "<the object's person field>" } | { crew: "<child object>", tools },
-     room: "<its room relation>" })`. With `one`, the record is its person's shift; with `crew`,
+     label? }, staff: { one: "<the object's person field>" } | { crew: "<child object>", tools },
+     room: "<its room relation>" })`; `type` may be just `"<id>.<kind>"`, and without a label its
+     field is "Type". A record always has a kind (a shift needs one). With `one`, the record is its person's shift; with `crew`,
      `adoptAlongside` gives the child object, each record a crew member's place at the record's
      time, so the host refuses anyone booked in two places at once. `packs/bookings/index.ts`
      (class, appointment) and `packs/jobs/index.ts` (visit) are the examples.

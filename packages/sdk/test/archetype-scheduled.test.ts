@@ -189,6 +189,47 @@ describe("archetypes.scheduled with a crew", () => {
     expect(place?.archetype).toBeUndefined();
   });
 
+  it("takes its kind with no label, as a full name or { to }, the field then called Type", () => {
+    for (const type of ["works.kind", { to: "works.kind" }] as const) {
+      const bare = archetypes.scheduled({ object: "works.visit", type, staff: { crew: "place" } });
+      const { issues, manifest } = validateManifest(
+        toManifest(
+          defineExtension({
+            id: "works",
+            version: "1.0.0",
+            contractVersion: 1,
+            permissions: {},
+            objects: {
+              kind,
+              visit: adopt(bare, { label: "Visit", plural: "Visits" }),
+              ...adoptAlongside(bare).objects,
+            },
+          }),
+        ),
+      );
+      expect(issues).toEqual([]);
+      for (const object of ["visit", "place"]) {
+        expect(manifest?.objects[object]?.fields.type).toMatchObject({
+          type: "relation",
+          label: "Type",
+          to: "works.kind",
+        });
+      }
+    }
+  });
+
+  it("refuses a record with no kind by name, as a shift needs one", () => {
+    for (const type of [undefined, "kind", { to: "" }]) {
+      expect(() =>
+        archetypes.scheduled({
+          object: "works.visit",
+          type: type as never,
+          staff: { crew: "place" },
+        }),
+      ).toThrow("`type` names the record's kind");
+    }
+  });
+
   it("is a whole pack taken alone, in every shape its options make", () => {
     const room = { ...kind, label: "Room", plural: "Rooms" };
     const shapes = {

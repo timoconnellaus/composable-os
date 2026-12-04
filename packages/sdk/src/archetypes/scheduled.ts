@@ -34,8 +34,12 @@ import { type ArchetypeObject, defineArchetype } from "./adopt.ts";
 export interface ScheduledOptions {
   /** The scheduled object's full name, `<pack>.<object>`: what a crew place relates to. */
   object: string;
-  /** Its kind: the set-up object it is of (`bookings.classtype`), and the field's label. */
-  type: { to: string; label: string };
+  /**
+   * Its kind, which a shift needs: the set-up object it is of, as its full name
+   * (`"bookings.classtype"`) or with the field's label (`{ to: "jobs.visittype", label: "Visit
+   * type" }`); left without a label, the field is "Type".
+   */
+  type: string | { to: string; label?: string };
   /**
    * Who works it: `one`, the record's own field naming its person (a relation to a staff profile
    * holding an account, or a user field); or `crew`, the name in the pack of the child object
@@ -74,11 +78,14 @@ const localName = (object: string) => {
   return object.slice(dot + 1);
 };
 
-const approves = (o: ScheduledOptions) => (o.personApproves ? { personApproves: true } : {});
+/** The options with the kind resolved to its object and label. */
+type Resolved = Omit<ScheduledOptions, "type"> & { type: { to: string; label: string } };
+
+const approves = (o: Resolved) => (o.personApproves ? { personApproves: true } : {});
 
 const base = defineArchetype<
   "title" | "starts" | "ends" | "zone" | "type" | "state" | "cancelledReason" | "staff" | "room",
-  ScheduledOptions,
+  Resolved,
   State
 >({
   name: "scheduled",
@@ -250,6 +257,13 @@ export function scheduled(
   },
 ) {
   localName(options.object);
+  const given = options.type as ScheduledOptions["type"] | undefined;
+  const kind = typeof given === "string" ? { to: given } : given;
+  if (!kind || typeof kind.to !== "string" || kind.to.indexOf(".") < 1) {
+    throw new Error(
+      'scheduled: `type` names the record\'s kind, a shift needs one: "<pack>.<object>" or { to: "<pack>.<object>", label? }',
+    );
+  }
   const named = options.fields ?? {};
   for (const part of ["staff", "room"]) {
     if (Object.hasOwn(named, part)) {
@@ -258,6 +272,7 @@ export function scheduled(
   }
   return base({
     ...options,
+    type: { to: kind.to, label: kind.label ?? "Type" },
     fields: {
       ...named,
       ...("one" in options.staff ? { staff: options.staff.one } : {}),

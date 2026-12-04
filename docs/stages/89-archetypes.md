@@ -160,8 +160,10 @@ expanded manifests unchanged except the tabs the person page now draws once.
 states? })` returns (as built in step 4; ADR 1140, amended 2026-12-04):
 
 - on the object: `title`, `starts`, `ends`, `zone` (required when `zoneRequired`), and `type`, a
-  required relation to the object's set-up kind (`type: { to, label }`: a class type, a service, a
-  visit type), as a shift needs a kind; its list's calendar on `starts` and `ends`;
+  required relation to the object's set-up kind (a class type, a service, a visit type), as a
+  shift needs a kind: `type` is its full name (`"<pack>.<object>"`) or `{ to, label? }`, the
+  field called "Type" when no label is given, on the record and on a crew place alike; a call
+  with no kind is refused by name; its list's calendar on `starts` and `ends`;
 - a state, in one of two ways. A new object takes the archetype's: scheduled, done and cancelled,
   with why it was cancelled, the moves from scheduled to done and to cancelled, and states and
   moves it may add. An object already holding data gives a states map instead (`states:
