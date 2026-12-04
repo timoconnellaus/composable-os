@@ -1,6 +1,7 @@
 // Stage 16 (ADR 0247): a merge re-points extension relations to the survivor, generically from
-// core_extension_fields: Deals' deal.organisation and participant.person, and a fixture
-// extension declaring single and many relations to people (acceptance criterion 6).
+// core_extension_fields: Deals' deal.organisation, and a fixture extension declaring single and
+// many relations to people (acceptance criterion 6). A deal's people are its parties (ADR 1141),
+// which follow a merged person too.
 import { env } from "cloudflare:workers";
 import deals from "@composable-os/pack-deals";
 import { toManifest } from "@composable-os/sdk";
@@ -72,7 +73,7 @@ describe("merge re-points extension relations", () => {
     expect((await values("deals.deal", deal.id)).organisation).toBe(survivor.id);
   });
 
-  it("deal participants, and any extension relation to people, follow a merged person", async () => {
+  it("a deal's parties, and any extension relation to people, follow a merged person", async () => {
     const survivor = await invoke("person.create", { displayName: unique("P ") }, context(member));
     const merged = await invoke("person.create", { displayName: unique("P ") }, context(member));
     const bystander = await invoke("person.create", { displayName: unique("B ") }, context(member));
@@ -81,12 +82,9 @@ describe("merge re-points extension relations", () => {
       { object: "deals.deal", values: { name: unique("Deal ") } },
       context(member),
     );
-    const participant = await invoke(
-      "record.create",
-      {
-        object: "deals.participant",
-        values: { role: "champion", deal: deal.id, person: merged.id },
-      },
+    await invoke(
+      "party.add",
+      { object: "deals.deal", recordId: deal.id, personId: merged.id, role: "champion" },
       context(member),
     );
     const ticket = await invoke(
@@ -103,7 +101,12 @@ describe("merge re-points extension relations", () => {
     );
     await invoke("person.merge", { survivorId: survivor.id, mergedId: merged.id }, context(member));
 
-    expect((await values("deals.participant", participant.id)).person).toBe(survivor.id);
+    const { items } = (await invoke(
+      "party.list",
+      { object: "deals.deal", recordId: deal.id },
+      context(member),
+    )) as { items: { personId: string; role: string }[] };
+    expect(items.map((p) => [p.personId, p.role])).toEqual([[survivor.id, "champion"]]);
     const t = await values(`${ext}.ticket`, ticket.id);
     expect(t.contact).toBe(survivor.id);
     // The merged id becomes the survivor's, once, keeping the order.

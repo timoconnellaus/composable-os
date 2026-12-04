@@ -32,7 +32,7 @@ export default defineExtension({
     "qualified or disqualified, and converted into deals. Requires Deals.",
   permissions: {
     read: ["person", "organisation", "deals.pipeline", "deals.stage"],
-    write: ["person", "deals.deal", "deals.participant"],
+    write: ["person", "deals.deal"],
     operations: ["notification.send", "extensionSettings.list"],
     modules: ["ops", "log"],
   },

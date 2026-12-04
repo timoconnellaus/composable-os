@@ -65,6 +65,7 @@ import {
 } from "../records/erase.ts";
 import { personSubject } from "../records/erase-subject.ts";
 import { countLinks, queueClearTags, queueMoveLinks } from "../records/links.ts";
+import { queueMoveParties } from "../records/parties.ts";
 import {
   dependantsLeftAlone,
   planMergeLinks,
@@ -1349,6 +1350,8 @@ export const personMerge = defineOperation({
     after.tags = await queueSetTags(ctx, "person", survivor.id, [...survivor.tags, ...merged.tags]);
     queueClearTags(ctx, "person", merged.id);
     queueMoveLinks(ctx, "person", merged.id, survivor.id);
+    // Its parties move too (ADR 1141): on each record, in the same role, once.
+    queueMoveParties(ctx, "person", merged.id, survivor.id);
     // Their conversations follow the Person (stage 36, ADR 0740); a concurrent inbox write
     // that read the old version fails, not this.
     ctx.write(

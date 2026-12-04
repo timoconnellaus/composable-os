@@ -1,7 +1,7 @@
 # Deals (shipped extension)
 
-Pipelines of ordered, typed stages; deals that move through them; and the people on each deal
-(ADR 0026). It is built only on the public contract (`@composable-os/sdk`) and runs through the same runtime
+Pipelines of ordered, typed stages; deals that move through them; and the people on each deal,
+its parties (ADR 0026, ADR 1141). It is built only on the public contract (`@composable-os/sdk`) and runs through the same runtime
 and permission model as AI-written extensions, as principal `extension:deals`. The pipeline, the
 stage and a deal's pipeline, stage, status, closed date, lost reason and owner are the staged
 archetype's (`archetypes.staged`, ADR 1140), which Jobs takes too.
@@ -13,7 +13,6 @@ archetype's (`archetypes.staged`, ADR 1140), which Jobs takes too.
 | `deals.pipeline` | A sales process: name, order, description | `navigation: "settings"`; seeded: New business, Renewals |
 | `deals.stage` | A pipeline step: name, pipeline, order, type (`open`/`won`/`lost`), default probability, required fields | `navigation: "settings"`; seeded (below) |
 | `deals.deal` | name, value (base currency), pipeline (default: the Default pipeline setting), stage, status, expected close, probability, probability set by hand, weighted value (formula), owner, organisation, source, lost reason, next step and date, closed (the won/lost date) | stage behaviour, `timelineLinks: ["organisation"]`, 7 indexes |
-| `deals.participant` | A person on a deal and their role (decision maker, champion, influencer, user, other) | `navigation: "none"` |
 
 Seeded stages (stage rules in brackets):
 
@@ -71,8 +70,13 @@ and activity links by record.
   Closing this month, Won this quarter (relative values, ADR 0103), and Pipeline board (a board by
   stage summing value; dragging a card runs the stage rules, and a refusal asks for the missing
   field, e.g. the lost reason, then retries).
-- **Record tabs and panels** (ADR 0058): Deals on organisation pages (tab) and an Open deals panel;
-  Deals on person pages (the deals they take part in, with their role); People on a deal.
+- **Record tabs and panels** (ADR 0058): Deals on organisation pages (tab) and an Open deals panel.
+- **People on a deal** are its parties (ADR 1141), a core record: a person or an organisation in
+  one of the deal's roles (decision maker, champion, influencer, user, other), with a note, through
+  `party.add`, `party.remove` and `party.list`. The old `deals.participant` object is retired: the
+  upgrade that retires it carries every live participant (its deal, person, role and note) onto
+  the deal's parties once (`parties.carry`, counted by `extension.check` first) and hides the
+  object, its rows kept. Leads' convert puts the lead's person on the deal as a party.
 - **Settings** (Settings → Your business → Sales): Default pipeline (by name or id; "New business"), used
   when a deal is created without a pipeline or stage.
 - **Dashboards** (read-only, copyable; ADR 0103):

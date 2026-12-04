@@ -219,6 +219,7 @@ function objectOf(operation: string, input: Record<string, unknown>): string | n
   if (
     operation.startsWith("record.") ||
     operation.startsWith("my.") ||
+    operation.startsWith("party.") ||
     operation === "state.resolve"
   )
     return typeof input.object === "string" ? input.object : null;
@@ -610,6 +611,79 @@ export function createTestHost(extension: Extension, options: TestHostOptions = 
         nextCursor: null,
       };
     },
+  });
+
+  // Parties (ADR 1141), in the party operations' shape, kept in `records.get("party")`. A role is
+  // checked against this extension's own objects' `parties`; another pack's object is taken as
+  // declaring whatever role a test uses.
+  const partyRoles = (object: string): readonly { value: string; label: string }[] | null => {
+    if (!object.startsWith(`${manifest.id}.`)) return null;
+    const own = manifest.objects[object.slice(manifest.id.length + 1)];
+    if (!own?.parties) {
+      throw new ExtensionToolError("invalid_input", `${object} declares no parties`);
+    }
+    return own.parties.roles;
+  };
+  const partyShape = (row: Values) => ({
+    recordTitle: null,
+    personId: null,
+    organisationId: null,
+    name: null,
+    note: null,
+    addedBy: "usr_admin",
+    ...row,
+    roleLabel: String(row.role),
+  });
+  Object.assign(builtIn, {
+    "party.add": (input: Record<string, unknown>) => {
+      const object = String(input.object);
+      const roles = partyRoles(object);
+      if (roles && !roles.some((r) => r.value === input.role)) {
+        throw new ExtensionToolError("invalid_input", `"${input.role}" is not a role on ${object}`);
+      }
+      if ((input.personId === undefined) === (input.organisationId === undefined)) {
+        throw new ExtensionToolError("invalid_input", "Give a personId or an organisationId");
+      }
+      const who = input.personId ?? input.organisationId;
+      const taken = [...table("party").values()].some(
+        (p) =>
+          p.object === object &&
+          p.recordId === input.recordId &&
+          (p.personId ?? p.organisationId) === who &&
+          p.role === input.role,
+      );
+      if (taken) throw new ExtensionToolError("conflict", "Already a party in that role");
+      sequence += 1;
+      const row: Values = {
+        id: `pty_test${sequence}`,
+        object,
+        recordId: String(input.recordId),
+        personId: input.personId ?? null,
+        organisationId: input.organisationId ?? null,
+        role: String(input.role),
+        note: input.note ?? null,
+        createdAt: new Date().toISOString(),
+      };
+      table("party").set(row.id, row);
+      return partyShape(row);
+    },
+    "party.remove": (input: Record<string, unknown>) => {
+      if (!table("party").delete(String(input.id))) {
+        throw new ExtensionToolError("not_found", `No party with id ${input.id}`);
+      }
+      return { id: input.id, removed: true };
+    },
+    "party.list": (input: Record<string, unknown>) => ({
+      items: [...table("party").values()]
+        .filter((p) =>
+          input.personId !== undefined
+            ? p.personId === input.personId
+            : input.organisationId !== undefined
+              ? p.organisationId === input.organisationId
+              : p.object === input.object && p.recordId === input.recordId,
+        )
+        .map(partyShape),
+    }),
   });
 
   // notification.send: resolves recipients like the host (managerOf → the admins, with a note,

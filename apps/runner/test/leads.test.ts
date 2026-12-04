@@ -54,12 +54,14 @@ async function dealsOfLead(leadId: string) {
   return page.items;
 }
 
+/** The people on a deal: its parties (ADR 1141), as values for the checks below. */
 async function participants(dealId: string) {
-  const page = await call<{ items: Rec[] }>(admin, "record.list", {
-    object: "deals.participant",
-    filter: { field: "deal", op: "eq", value: dealId },
-  });
-  return page.items;
+  const page = await call<{ items: { personId: string | null; role: string }[] }>(
+    admin,
+    "party.list",
+    { object: "deals.deal", recordId: dealId },
+  );
+  return page.items.map((p) => ({ values: { person: p.personId, role: p.role } }));
 }
 
 beforeAll(async () => {

@@ -302,6 +302,16 @@ export default defineExtension({
         "its pipeline. Charged at a fixed price (the accepted estimate and approved variations) " +
         "or by the time and materials used.",
       place: { key: "jobs", order: 30 },
+      // Who else is on a job besides its customer (ADR 1141, the trades brief): the agency or
+      // property manager who sent it, the landlord who pays, the tenant who lets the crew in.
+      parties: {
+        roles: [
+          { value: "agency", label: "Agency" },
+          { value: "propertyManager", label: "Property manager" },
+          { value: "landlord", label: "Landlord" },
+          { value: "tenant", label: "Tenant" },
+        ],
+      },
       fields: {
         title: { type: "text", label: "Title", required: true },
         customer: {

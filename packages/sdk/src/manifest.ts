@@ -63,6 +63,7 @@ import {
 import { measureIssues, measuresManifestSchema } from "./measures.ts";
 import { checkRoleMine, mineManifestSchema } from "./mine.ts";
 import { checkObjectOccupies, occupiesManifestSchema } from "./occupies.ts";
+import { checkObjectParties, partiesManifestSchema } from "./parties.ts";
 import { declaredPath, mergeParts, partIssues } from "./parts.ts";
 import { checkObjectRecurring, recurringManifestSchema } from "./recurring.ts";
 import { renamedMessage } from "./renamed.ts";
@@ -412,6 +413,8 @@ const objectManifestSchema = z.object({
   calendarEntry: calendarEntryManifestSchema.optional(),
   intake: intakeManifestSchema.optional(),
   checklists: checklistsManifestSchema.optional(),
+  /** The roles parties can have on its records (stage 89 step 5, ADR 1141). */
+  parties: partiesManifestSchema.optional(),
   owner: z.string().max(40).optional(),
   customer: z
     .object({
@@ -2270,6 +2273,7 @@ function validateWhole(
     checkFields(`${path}.fields`, `${m.id}.${name}`, object.fields, env);
     checkObjectBehaviour(m, name, object, contract);
     checkArchetypeMark(name, object, contract);
+    checkObjectParties(m.objects, name, object, contract);
     checkObjectCapacity(m, name, object, contract);
     checkObjectSellable(m, name, object, contract);
     checkObjectStock(m, name, object, contract);

@@ -27,6 +27,7 @@ import {
   subjectMatcher,
   mentionsSql as termsMentioned,
 } from "./erase-subject.ts";
+import { queueEraseParties } from "./parties.ts";
 import { queueEraseRestricted } from "./restricted.ts";
 
 export interface StoreSubject {
@@ -416,6 +417,9 @@ export async function queueEraseExtensions(ctx: HandlerContext, s: StoreSubject)
       ),
     );
   }
+
+  // Parties (ADR 1141): the subject's own, those on the records deleted above, and notes naming them.
+  rows += await queueEraseParties(ctx, s, deleted);
 
   // 3. Free text in any extension table that mentions a term (not names: not known to be about
   // them). Linear in the extension tables' size; erase is rare and admin-run.

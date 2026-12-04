@@ -137,11 +137,23 @@ Read these before writing. They are the source of truth; this skill only gives t
    key: naming another extension's object is the dependency, and that extension must be installed
    first. See Leads: `fields["deals.deal"]`, and `@composable-os/pack-deals` in its
    `devDependencies` for tests.
+
+   **People on a record in a role are parties, not an object of yours** (ADR 1141). When a record
+   has people on it besides its customer (a job's tenant and landlord, a deal's decision maker,
+   a matter's other side), declare the roles on the object:
+   `parties: { roles: [{ value: "tenant", label: "Tenant" }, …] }` (values camelCase and unique).
+   Don't write a "participant" object with a role and a relation to person: parties are one core
+   record the person page and cross-object searches read, with `party.add`, `party.remove` and
+   `party.list` on any object that declares roles, granted by that object (`permissions.write`
+   to add or remove, as `record.*` is). To move an existing participant-like object onto parties,
+   retire it from the manifest and name it in `parties.carry: { from, record, person (or
+   organisation), role, note? }`: the upgrade that hides it carries its live records once, and
+   `extension.check` counts them first. See Deals.
 6. **Declare permissions**, the least that works. Your own objects need none. `read` and `write`
    name other objects, `operations` names operations exactly, and any of them needs `"ops"` in
    `modules`. Views, tabs and panels over other objects need no permission; only code does.
    Never list `record.*`, `my.*` or `state.resolve` in `operations`: they are granted by object,
-   and a listed one reaches every object. A field or setting only a person should change (a
+   and a listed one reaches every object (so are `party.*` calls naming a record's object). A field or setting only a person should change (a
    gym's booking rules) is `personApproves: true`: anyone else's write of it waits for a person's
    approval (not a tool's `humanOnly`, which refuses everyone else). A
    customer field set only when the record is made (a booking's class) goes in
