@@ -63,7 +63,8 @@ runs it for this project from any checkout or item workspace of this repository.
 
   | Job | Model |
   |---|---|
-  | Intake, item contract, retro root cause | Opus |
+  | Intake, item contract | Opus |
+  | Retro root cause | Sonnet (for cost, 2026-12-04) |
   | Building: plumbing, operations, importers, migrations | Opus |
   | Building: screens, components | Fable (`factory add … --builder fable`) |
   | Verifier | the other model from the builder, always a fresh session |
