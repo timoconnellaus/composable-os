@@ -25,7 +25,7 @@ describe("a single-client host's product", () => {
     const ids = await installs({ COS_PACKS: "*", COS_PRODUCT: "gym" });
     expect(ids).toEqual([...gym.packs].sort());
     // None of the CRM's packs the gym does not list.
-    for (const pack of crm.packs.filter((p) => !gym.packs.includes(p))) {
+    for (const pack of crm.packs.filter((p) => !(gym.packs as readonly string[]).includes(p))) {
       expect(ids).not.toContain(pack);
     }
   });
