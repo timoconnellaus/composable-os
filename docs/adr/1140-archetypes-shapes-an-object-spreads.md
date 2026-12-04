@@ -66,9 +66,9 @@ windows cannot be the archetype's and stay unchanged. So decision 5 gains a seco
   field and machine (the archetype gives none), and names its live states in the behaviours the
   archetype wired. `adopt` refuses a map naming a state the object does not have, leaving one of
   its states out (one named as the archetype's state, which no other plays, plays that one), or
-  leaving one of the archetype's unplayed, and `validateManifest` checks the mark the same way
-  (each key one of the object's states, each value one of the archetype's, every state of the
-  object playing one and every one of the archetype's played). Where several states play
+  leaving one of the archetype's unplayed, where the pack is loaded. `validateManifest` checks
+  the mark's map only for what it names (each key one of the object's states, each value one of
+  the archetype's), so a mark naming some of the object's states is valid. Where several states play
   cancelled, a crew place follows each of them. The mark carries it as
   `archetype: { name, fields, states }`, the object's state → the archetype's, renamed states only, as for fields, so a feature written
   against the archetype reads a cancelled appointment and a cancelled visit alike. A new object

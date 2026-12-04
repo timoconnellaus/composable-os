@@ -109,7 +109,9 @@ Read these before writing. They are the source of truth; this skill only gives t
      the archetype's state and no other plays it. The
      object then declares its own state field and `states`, and names its live states in the
      behaviours the archetype wired (`staffed: { live: [ … ] }`); `adopt` refuses a map naming a
-     state the object does not have, and the mark carries the map.
+     state the object does not have, and the mark carries the map. `validateManifest` checks a
+     mark's map only for what it names (each key a state of the object, each value one of the
+     archetype's); covering every state is `adopt`'s check, when the pack is loaded.
    - Scheduled: `archetypes.scheduled({ object: "<id>.<object>", type: { to: "<id>.<kind>",
      label }, staff: { one: "<the object's person field>" } | { crew: "<child object>", tools },
      room: "<its room relation>" })`. With `one`, the record is its person's shift; with `crew`,

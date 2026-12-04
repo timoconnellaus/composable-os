@@ -550,12 +550,9 @@ describe("a states map", () => {
     };
     expect(issues()).toEqual([
       `objects.visit.archetype.states.finished: "finished" is not one of the scheduled archetype's states (scheduled, done, cancelled)`,
-      `objects.visit.archetype.states: none of visit's states plays done`,
     ]);
-    // A state left out of the map, not named as one of the archetype's, plays none.
-    visit.archetype.states = { booked: "scheduled", finished: "done", called_off: "cancelled" };
-    expect(issues()).toEqual([
-      `objects.visit.archetype.states: visit's state "on_site" plays none of the scheduled archetype's states (scheduled, done, cancelled)`,
-    ]);
+    // A mark may name some of the object's states: covering every one is adopt's check.
+    visit.archetype.states = { booked: "scheduled", finished: "done" };
+    expect(issues()).toEqual([]);
   });
 });

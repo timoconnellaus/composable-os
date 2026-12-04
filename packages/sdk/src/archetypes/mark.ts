@@ -2,9 +2,9 @@
 // declared object. `adopt` refuses an object that names an archetype's part again when the pack
 // is loaded (its merged object can no longer tell); what a manifest shows is checked here: the
 // mark names an archetype, each part it maps is played by a field of the object, once, and each
-// of the object's states it maps plays one of the archetype's states (several may share one); with
-// a states map, every state of the object plays one (a state left out of the map is the
-// archetype's state of its own name), and every one of the archetype's is played.
+// of the object's states it maps plays one of the archetype's states (several may share one). A
+// mark may name some of the object's states: that the map covers every state, and that every one
+// of the archetype's states is played, is `adopt`'s check, made where the pack is loaded.
 import type { ObjectManifest } from "../manifest.ts";
 
 const NAME_RE = /^[a-z][a-zA-Z0-9]{0,39}$/;
@@ -61,26 +61,5 @@ export function checkArchetypeMark(
           : `the ${mark.name} archetype has no states for "${as}" to be one of`,
       );
     }
-  }
-  if (!machine || !archetypes.length) return;
-  // A state the map leaves out plays the archetype's state of its own name, so it must be one.
-  const map = mark.states ?? {};
-  const played = new Set<string>();
-  for (const state of own) {
-    const as = Object.hasOwn(map, state) ? map[state] : state;
-    if (!archetypes.includes(as ?? "")) {
-      if (!Object.hasOwn(map, state)) {
-        contract(
-          `${path}.states`,
-          `${name}'s state "${state}" plays none of the ${mark.name} archetype's states (${archetypes.join(", ")})`,
-        );
-      }
-      continue;
-    }
-    played.add(as as string);
-  }
-  const none = archetypes.filter((as) => !played.has(as));
-  if (none.length) {
-    contract(`${path}.states`, `none of ${name}'s states plays ${none.join(", ")}`);
   }
 }
