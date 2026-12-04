@@ -146,7 +146,7 @@ Declared as `checklists: ChecklistsSpec` on an object. Declared by: [`jobs.assig
 
 ## customer
 
-The object's customer (ADR 0402): whose record it is, and what that customer may read and write, field by field. `field` is a relation to one person. A signed-in customer sees only records where it is their own Person, and of those only the fields in `read`. Fields in `write` (a subset of `read`) are the ones they may set. Left out, the object does not exist for customers. Only shipped extensions and an org's own may declare it; a runtime extension fails `check`.
+The object's customer (ADR 0402): whose record it is, and what that customer may read and write, field by field. `field` is a relation to one person. A signed-in customer sees only records where it is their own Person, and of those only the fields in `read`; `read` may also name the record's own `createdAt` and `updatedAt`, which the host sets (ADR 0862). Fields in `write` (a subset of `read`) are the ones they may set. Left out, the object does not exist for customers. Only shipped extensions and an org's own may declare it; a runtime extension fails `check`.
 
 Declared as `customer: CustomerSpec` on an object. Declared by: [`bookings.booking`](/packs/bookings/data-model/), [`courses.enrolment`](/packs/courses/data-model/), [`courses.progress`](/packs/courses/data-model/), [`equipment.fault`](/packs/equipment/data-model/), [`memberships.membership`](/packs/memberships/data-model/), [`memberships.pass`](/packs/memberships/data-model/), [`programs.assignment`](/packs/programs/data-model/), [`programs.session`](/packs/programs/data-model/), [`programs.log`](/packs/programs/data-model/), [`shop.shipment`](/packs/shop/data-model/), [`ticketing.ticket`](/packs/ticketing/data-model/).
 

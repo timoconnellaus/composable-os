@@ -161,7 +161,7 @@ A report that something is wrong with an item: what is wrong and how bad. Report
 | Listed in | the menu, in its suggested place |
 | Suggested place | `equipment`, position 71 |
 | Behaviours | [`customer`](/reference/behaviours/#customer), [`unique`](/reference/behaviours/#unique), [`states`](/reference/behaviours/#states) |
-| Indexes | `item, state`; `state, severity`; `reporter, reportedAt` |
+| Indexes | `item, state`; `state, severity`; `reporter, createdAt` |
 
 ### Fields
 
@@ -174,7 +174,6 @@ A report that something is wrong with an item: what is wrong and how bad. Report
 | `photo` | `image` | Photo |   |   |   |
 | `reportedBy` | `user` | Reported by |   | read-only | The staff member who reported it, set by the report. |
 | `reportedByName` | `text` | Reported by |   | read-only |   |
-| `reportedAt` | `datetime` | Reported at |   | read-only | When it was reported, set by the report. |
 | `reporter` | `relation` | Reported by member |   | to `person`; read-only | The signed-in member who reported it, set by the host. |
 | `reportKey` | `text` | Report key |   | read-only | Set by the report: the same report again, or a retry, finds this fault while it is open. |
 | `state` | `select` | State |   | one of `reported`, `acknowledged`, `fixed`, `not_a_fault`, `duplicate`; default `"reported"` |   |
@@ -199,7 +198,7 @@ A report that something is wrong with an item: what is wrong and how bad. Report
       "description",
       "severity",
       "state",
-      "reportedAt"
+      "createdAt"
     ],
     "write": []
   },
