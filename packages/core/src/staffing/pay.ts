@@ -1330,6 +1330,25 @@ export function periodFingerprint(range: PeriodRange): string[] {
 /** A leave request's dates span at most this many days (MAX_LEAVE_DAYS in leave.ts). */
 const LEAVE_SPAN_DAYS = 62;
 
+// What the lock guards to be none in its own batch (ADR 0852): entries open or waiting in the
+// period and requests not yet decided with a date in it. waitingIn says whose before the batch;
+// these hold the refusal under a race, when an entry is opened or reopened, or leave requested,
+// after that read (the fingerprint's latest change is to the millisecond, so it alone can miss one).
+export function waitingQueries(range: PeriodRange): string[] {
+  const from = literal(daysFrom(range.start, -1));
+  const to = literal(daysFrom(range.end, 1));
+  const earliest = literal(daysFrom(range.start, -LEAVE_SPAN_DAYS));
+  return [
+    "SELECT count(*) FROM core_time_entry WHERE " +
+      `local_date >= ${from} AND local_date <= ${to} ` +
+      `AND starts >= ${range.starts} AND starts < ${range.ends} ` +
+      "AND state IN ('open', 'waiting')",
+    "SELECT count(*) FROM core_leave_request WHERE state = 'requested' " +
+      `AND start_date >= ${earliest} AND start_date <= ${literal(range.end)} ` +
+      `AND end_date >= ${literal(range.start)}`,
+  ];
+}
+
 /**
  * What still waits in a period, which its lock refuses (ADR 0852): time entries open or waiting
  * (per person, how many) and leave requests not yet decided with a date in it. Read through the

@@ -62,7 +62,10 @@ its export, byte for byte.
   saying how many and whose, to the pay holder) or a leave request with a date in it is not yet
   decided (`leave_waiting`). Its fingerprint adds the period's entries, its leave requests, days and
   the ledger's entries for them, the leave types and the settings: anything written between the
-  read and the batch fails the lock whole. After it, triggers refuse every insert, replace, update
+  read and the batch fails the lock whole. The fingerprint is read before what waits, and the batch
+  also guards that no entry in the period is open or waiting and no request with a date in it is
+  requested, so an entry opened or reopened, or leave asked for, while the lock runs refuses it
+  (`roster_changed`) rather than being locked undecided. After it, triggers refuse every insert, replace, update
   and delete of an entry dated in the period, of a leave request or day with a date in it, and of
   the ledger's entries for such a request (`pay_period_locked`). They are created after each table's
   own triggers, so SQLite fires them first and the refusal says it is the lock.

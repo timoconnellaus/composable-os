@@ -46,6 +46,7 @@ import {
   type StoredPeriod,
   totalsOf,
   waitingIn,
+  waitingQueries,
 } from "../staffing/pay.ts";
 import {
   actingAccount,
@@ -737,9 +738,14 @@ export const staffingPayPeriodLock = defineOperation({
         { rule: "pay_period_held" },
       );
     }
+    // What the lines are read from, read first and guarded in the batch: a write in between
+    // fails the lock whole (roster_changed), so the lines are exactly the roster it locks. Read
+    // before what still waits, so an entry opened or leave requested after that read fails too.
+    const fingerprint = periodFingerprint(range);
+    const values = await readFingerprint(ctx, fingerprint);
     // Nothing frozen by the lock is left undecided (ADR 0852): every time entry dated in it is
     // finished and decided, and every leave request with a date in it decided. Said to the pay
-    // holder only: how many, and whose entries.
+    // holder only: how many, and whose entries; and guarded in the batch to stay none.
     const waiting = await waitingIn(ctx, range);
     if (waiting.entries.length) {
       const count = waiting.entries.reduce((sum, e) => sum + e.count, 0);
@@ -755,15 +761,18 @@ export const staffingPayPeriodLock = defineOperation({
         { rule: "leave_waiting", count: waiting.leave },
       );
     }
-    // What the lines are read from, read first and guarded in the batch: a write in between
-    // fails the lock whole (roster_changed), so the lines are exactly the roster it locks.
-    const fingerprint = periodFingerprint(range);
-    const values = await readFingerprint(ctx, fingerprint);
     const lines = await periodLines(ctx, range);
     const leave = await periodLeave(ctx, range);
     const id = newId("payPeriod");
     const version = (last?.version ?? 0) + 1;
-    ctx.write(...fingerprintGuards(fingerprint, values));
+    const none = waitingQueries(range);
+    ctx.write(
+      ...fingerprintGuards(fingerprint, values),
+      ...fingerprintGuards(
+        none,
+        none.map(() => 0),
+      ),
+    );
     ctx.write(
       ctx.db.insertInto("core_pay_period").values({
         id,

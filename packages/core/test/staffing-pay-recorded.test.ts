@@ -12,6 +12,7 @@
 // Entries and leave are written as the operations leave them (their own tests are
 // staffing-time*.test.ts and staffing-leave.test.ts); every clock is injected.
 import { env } from "cloudflare:workers";
+import { createCrmDb } from "@composable-os/db";
 import { beforeAll, describe, expect, it } from "vitest";
 import { type ActingUser, invokeByName } from "../src/index.ts";
 import { extId, manifest, reconcile } from "./extension-helpers.ts";
@@ -811,6 +812,102 @@ describe("the lock (criterion 8)", () => {
     expect((await refusal(pay("staffing.payPeriod.lock", { start: START }))).details).toMatchObject(
       { rule: "leave_waiting", count: 1 },
     );
+    await env.DB.prepare(
+      "UPDATE core_leave_request SET state = 'declined', decided_by = ?, decided_at = ? WHERE id = ?",
+    )
+      .bind(admin.id, BEFORE, asked)
+      .run();
+  });
+
+  // Another writer commits right after the lock has read what still waits (its leave count), before
+  // its batch: the lock is refused whole, and what was written stays as written.
+  function racing(write: () => Promise<unknown>) {
+    const fire = { done: false };
+    const db = new Proxy(env.DB, {
+      get(target, prop) {
+        if (prop === "prepare") {
+          return (query: string) => {
+            if (
+              !fire.done &&
+              query.includes('from "core_leave_request"') &&
+              query.includes('"state" = ?')
+            ) {
+              fire.done = true;
+              return {
+                bind: (...args: unknown[]) => ({
+                  all: async () => {
+                    const result = await target
+                      .prepare(query)
+                      .bind(...args)
+                      .all();
+                    await write();
+                    return result;
+                  },
+                }),
+              };
+            }
+            return target.prepare(query);
+          };
+        }
+        const value = Reflect.get(target, prop);
+        return typeof value === "function" ? value.bind(target) : value;
+      },
+    });
+    return { fire, ctx: { ...tool(admin), db: createCrmDb(db as D1Database) } };
+  }
+  const periods = async () =>
+    (
+      await env.DB.prepare("SELECT count(*) AS n FROM core_pay_period WHERE start_date = ?")
+        .bind(START)
+        .first<{ n: number }>()
+    )?.n;
+
+  it("is refused when an entry is opened after it read what waits", async () => {
+    const di = people.Di?.id as string;
+    let opened = "";
+    const { fire, ctx } = racing(async () => {
+      opened = await entry(di, "2026-04-25T09:00", null, { state: "open" });
+    });
+    const e = await refusal(invokeByName("staffing.payPeriod.lock", { start: START }, ctx));
+    expect(fire.done).toBe(true);
+    expect(e.details?.rule).toBe("roster_changed");
+    expect(await periods()).toBe(0);
+    expect(
+      await env.DB.prepare("SELECT state FROM core_time_entry WHERE id = ?").bind(opened).first(),
+    ).toEqual({ state: "open" });
+    await env.DB.prepare("DELETE FROM core_time_entry WHERE id = ?").bind(opened).run();
+  });
+
+  it("is refused when an approved entry is reopened after it read what waits, in the same millisecond", async () => {
+    // Its latest change is left as it was, so only the guard that nothing waits can see it.
+    const approved = await env.DB.prepare(
+      "SELECT id FROM core_time_entry WHERE state = 'approved' AND local_date >= ? AND local_date <= '2026-04-26' ORDER BY id LIMIT 1",
+    )
+      .bind(START)
+      .first<{ id: string }>();
+    const id = approved?.id as string;
+    const { fire, ctx } = racing(() =>
+      env.DB.prepare("UPDATE core_time_entry SET state = 'waiting' WHERE id = ?").bind(id).run(),
+    );
+    const e = await refusal(invokeByName("staffing.payPeriod.lock", { start: START }, ctx));
+    expect(fire.done).toBe(true);
+    expect(e.details?.rule).toBe("roster_changed");
+    expect(await periods()).toBe(0);
+    await env.DB.prepare("UPDATE core_time_entry SET state = 'approved' WHERE id = ?")
+      .bind(id)
+      .run();
+  });
+
+  it("is refused when leave is requested after it read what waits", async () => {
+    const di = people.Di?.id as string;
+    let asked = "";
+    const { fire, ctx } = racing(async () => {
+      asked = await leave(di, "lvt_annual", [["2026-04-26", 120]], "requested");
+    });
+    const e = await refusal(invokeByName("staffing.payPeriod.lock", { start: START }, ctx));
+    expect(fire.done).toBe(true);
+    expect(e.details?.rule).toBe("roster_changed");
+    expect(await periods()).toBe(0);
     await env.DB.prepare(
       "UPDATE core_leave_request SET state = 'declined', decided_by = ?, decided_at = ? WHERE id = ?",
     )
