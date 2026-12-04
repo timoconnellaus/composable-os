@@ -264,12 +264,16 @@ describe("the manifest", () => {
         matchMinutes: "matchMinutes",
         enterDays: "enterDays",
         finishMissingHours: "finishMissingHours",
+        recordedFrom: "recordedFrom",
       },
     });
     // The pay period: fortnightly by default, from a date the business sets; a person's to change.
     expect(m.settings.payPeriod).toMatchObject({ default: "fortnightly", personApproves: true });
     expect(m.settings.payPeriodStart?.personApproves).toBe(true);
     expect(m.settings.payPeriodDay?.personApproves).toBe(true);
+    // Pay counts recorded hours from a date (stage 58, ADR 0852): empty by default, a person's.
+    expect(m.settings.recordedFrom).toMatchObject({ type: "text", personApproves: true });
+    expect(m.settings.recordedFrom?.default).toBeUndefined();
     // The shift is a staffed record; the series makes it, 8 weeks ahead unless the setting says.
     expect(m.objects.shift?.staffed).toMatchObject({ who: { field: "staff" }, kind: "duty" });
     expect(m.objects.dutyseries?.recurring).toMatchObject({

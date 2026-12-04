@@ -2164,6 +2164,21 @@ verified caller only (`periodLines` narrowed to one account, or the locked lines
 through the pack that declares the pay periods, a person only, never an AI, with no one else's
 lines, who took a class's list or why a shift was not worked; audited as which period.
 
+**Pay from recorded hours** (stage 58 step 3, [ADR 0852](adr/0852-pay-counts-approved-recorded-hours.md),
+`staffing/pay.ts`, `operations/staffing-pay.ts`, migration 1272): from the declaring pack's
+`staffing.settings.recordedFrom` date (empty: the roster, exactly as before; settable only after the
+last locked period ends), a by-time person's shift with approved entries is counted from them
+(minutes less breaks, `source: entry`), one with none from the roster and flagged `notRecorded`, and
+an approved entry with no shift of theirs is a line of its own (a `workedOn` record's title and
+kind, or "Other work"). The entries are read once by local date and the period's instants. Each
+line keeps its rostered, recorded and break minutes, entries and approvers (`core_pay_line`'s added
+columns, read as roster lines on versions locked before); every approved leave day is a leave line
+(`core_pay_leave_line` at the lock). The lock is refused while an entry is open or waiting
+(`time_waiting`) or a leave request undecided (`leave_waiting`), fingerprints the entries, leave and
+settings, and triggers then refuse every change to an entry, leave request, day or the ledger's
+entry for one dated in the period. The export gains columns at each line's end and a leave section
+once the business pays from recorded hours or has a leave type, else is byte for byte as before.
+
 **Leave** (stage 58 step 4, [ADR 0853](adr/0853-leave-types-requests-the-balance-ledger-and-approved-leave-as-unavailability.md),
 `packages/core/src/staffing/leave.ts`, `operations/staffing-leave.ts`, migration 1271): leave types
 the business sets (`core_leave_type`: hours or days, keeps a balance or not, below zero warned or
@@ -2652,7 +2667,16 @@ restricted, `humanOnly`); `retire` a manager's. A fault is triaged by a manager 
 each close with why; `reportFaultOnly` reports without taking anything out, which the assistant
 may do. Why an item is out and a fault's severity and words are read-only but to the tools
 (`correctOutReason`, `correctFault` for a manager), and the Trash is held to the moves (ADR 0863).
-The register is one `query.sql` statement whatever its size. It adds no rule.
+The register is one `query.sql` statement whatever its size. It adds no rule. Step 5 opens it to
+signed-in members (reviewed, ADR 0402): every signed-in member reads the items listed for them
+(`signedIn`: name, category, place, state, since; `listForMembers` changed after the item is added
+only by a manager's `setListed`), so the Out of order list is `my.list` of the listed items out of
+service; a member reports a fault on a listed item with `reportFaultAsMember` (over `my.create`,
+the host setting the reporter, one open report per member per item by its key) and reads their
+own reports (`customer` on the fault); the pack's automation tells the keeper, or the admins. A
+read-only field a customer's tool lists in its `customerFields` is that extension's own to set when
+the tool makes the record through the seam (never on a change), a read-only customer field is the
+seam's, and a customer declaration's `read` may name the record's own `createdAt` and `updatedAt`.
 
 **The Jobs pack** (stage 39 step 5, [ADR 0756](adr/0756-the-jobs-pack.md), `packs/jobs`). A job
 (`jobs.job`) on `stages` (seeded Trades and Projects pipelines), whose Accepted, Signed off and
@@ -3891,7 +3915,7 @@ client's copy of its block exports what the release declares, says which copy is
 | Daily checklists | no objects: screens and tools over the host's tool-only day-run operations (`checklist.today`, `.day`, `.dayTick`, `.dayDone`, `.days`), tools open to every staff account (`anyStaff`) or held to `checklists:write` (`corePermission`) | built (checklists on their own, [ADR 0651](adr/0651-checklists-on-their-own-a-schedule-a-run-a-day-and-who-may-do-it.md), [ADR 0652](adr/0652-a-tool-for-every-staff-account-and-a-tool-held-to-a-core-permission.md)): Today's checklists (web and the app) and Checklist history; requires nothing |
 | Forms | `publishable` with a slug and no public half, `intake` (form and submission), `states` (moves into and out of spam only by `personApproves` tools), a status, dates, cap and address a person approves, an old address that redirects, a setting a person approves, a low-rating automation, routine mail (the receipt) | stage 29: step 3 built (forms and submissions, the inbox's tools, views among them "Asked to hear from us", the hourly cap setting, the low-rating notice, the staff form kind, [ADR 0726](adr/0726-the-forms-pack-forms-submissions-and-who-reads-them.md)); step 5 built (personal links, answered with `link` or `linkId`, and the receipt, ADRs 0723 and 0724); step 4 built (the form page `/f/<slug>` and `/form` on the host and through the binding, the `forms-form` and `forms-native-form` blocks and the headless entry, ADR 0728); Leads as a destination, erase, and the screens and dashboard to come |
 | Shop | `sellable.goods` (sold where its item says) with `stock` and a reorder level told to `shop:stock`, `sellable.delivery` with seeded options and a shipment `grants`, `publishable` items, `public` with a list of conditions and `via` alone, a buyer's `customer` read of their shipments, prices a person approves, supplier fields on Organisation, a pack role (`shop.stockroom`), grantable permissions | stage 37: step 5 built (items, variants, delivery options, shipments, supplier fields, the stockroom role, the country setting, views, the Shop dashboard, the stock and shipment tools, [ADR 0689](adr/0689-the-shop-pack-and-public-reads-through-a-public-record.md)); purchase orders, receipts, counts and write-offs, recorded returns and routine mail, blocks and screens, and the import to come |
-| Equipment | `unique` (an item's tag), `states` whose moves only the pack's tools make (out of service by `takeOut` and `reportFault`, `personApproves`; back by `putBack`, `humanOnly`; retired by `retire`; a fault's triage), grantable and restricted permissions (`equipment:report`, `equipment:manage`) | stage 59: step 1 built (the interval rule in `recurring`, [ADR 0860](adr/0860-the-interval-rule-in-recurring.md)); step 3 built (items, faults, the tag, out of service and back, the staff tools, [ADR 0862](adr/0862-the-equipment-pack.md)); overseers, service plans, maintenance and inspections, the member's report, automations, the dashboard and the blocks to come |
+| Equipment | `unique` (an item's tag), `states` whose moves only the pack's tools make (out of service by `takeOut` and `reportFault`, `personApproves`; back by `putBack`, `humanOnly`; retired by `retire`; a fault's triage), grantable and restricted permissions (`equipment:report`, `equipment:manage`) | stage 59: step 1 built (the interval rule in `recurring`, [ADR 0860](adr/0860-the-interval-rule-in-recurring.md)); step 3 built (items, faults, the tag, out of service and back, the staff tools, [ADR 0862](adr/0862-the-equipment-pack.md)); step 5 built (the member's report, the listed items members read, My reports, the notice of a member's report); overseers, service plans, maintenance and inspections, the other automations, the dashboard and the blocks to come |
 | Jobs | `stages` with host facts (ADR 0750), `staffed` with `timesFrom` (ADR 0751), `billable` lines (ADR 0757), `states` whose moves only the pack's tools or the host make (visits, crew places, lines, variations) with `follows`, `checklists`, `unique`, read-only fields only the tools write, a pack role with `mine` (`jobs.crew`, ADR 0755), restricted and grantable `jobs:prices`, a read tool audited on every call | stage 39: steps 1 to 3 built (host facts, times that follow, the mine reach); step 5 built (the pack's spine, [ADR 0756](adr/0756-the-jobs-pack.md)); step 8 built (`billable`, [ADR 0757](adr/0757-billable-lines-taken-once-released-on-void.md)); time, the acceptance of a record, the customer's link and screens to come |
 | Memberships | `allowance` (holders, paying for Bookings' classes and, when they say they pay for sessions, its appointments by service: stage 49, [ADR 0764](adr/0764-appointments-in-the-bookings-pack.md)), recurring billing with `recurring.grants` and `recurring.pause`, `sellable.onePerPerson`, `humanOnly` tools, `requires: ["bookings"]` | stage 32b: steps 5 to 7 built (the behaviour, the pack, plan changes and pauses, the dashboard, views and blocks); the import (step 8) to come |
 

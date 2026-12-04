@@ -142,7 +142,10 @@ Read these before writing. They are the source of truth; this skill only gives t
    customer field set only when the record is made (a booking's class) goes in
    `customer.createOnly` (ADR 0507). A record its customer may take back (a logged set ticked by
    mistake) declares `customer.delete: true`, and the tool puts it in the Trash with `my.delete`
-   (ADR 0414, amended); without it a customer deletes nothing.
+   (ADR 0414, amended); without it a customer deletes nothing. When it was made is the record's
+   own `createdAt`: list it in `customer.read`, never add a field that copies it (ADR 0862). A
+   field the customer's tool sets once and nobody changes after (what a report says) stays
+   read-only and goes in the tool's `customerFields`: the tool sets it when it makes the record.
 7. **Add indexes and seeds.** One index for each field a list filters or sorts by. `seed` for
    set-up records people will then edit (Deals: `objects.pipeline.seed`, `objects.stage.seed`).
 8. **Show it.** `place: { key, order }` suggests the place the object's list goes in (ADR 1000):

@@ -183,6 +183,12 @@ The person of a shift booked at free times (`staffed.open`, an appointment) is n
 set: whoever may write it names its provider. A coach profile's account and a series' person stay
 rosterers'. See [ADR 0764](0764-appointments-in-the-bookings-pack.md).
 
+## Amended 2026-12-04 (stage 58 step 3, ADR 0852)
+Rostering gains the setting `recordedFrom` ("Pay counts recorded hours from", a date, empty by
+default, a person approves it), declared in `staffing.settings` beside the pay period's. It may be
+set only to a date after the last locked pay period ends. See
+[ADR 0852](0852-pay-counts-approved-recorded-hours.md).
+
 ## Amended 2026-12-04 (stage 58 step 5, ADRs 0850, 0851 and 0853)
 Rostering gains the tools over the host's time and leave operations: the team's (`clockIn`,
 `clockOut`, `enterTime`, `editTime`, `withdrawTime`, `myTime`, `leaveTypes`, `requestLeave`,

@@ -121208,6 +121208,58 @@
       "pack": "equipment"
     },
     {
+      "name": "x.equipment.setListed",
+      "description": "List an item for members, or stop listing it: a listed item is in the members' Out of order list while it is out of service (its name, category, place, state and since when, nothing else), and members may report a fault on it. Not listed, members see nothing of it. Once an item is added only a manager (equipment:manage) changes this, so nobody hides an item that must not be used from members. A retired item is never listed. The assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.1.0.)",
+      "risk": "write",
+      "audiences": [
+        "staff"
+      ],
+      "kind": "mutation",
+      "input": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "listed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "itemId",
+          "listed"
+        ],
+        "additionalProperties": {}
+      },
+      "output": {
+        "type": "object",
+        "properties": {
+          "itemId": {
+            "type": "string"
+          },
+          "listForMembers": {
+            "type": "string",
+            "enum": [
+              "listed",
+              "not_listed"
+            ]
+          }
+        },
+        "required": [
+          "itemId",
+          "listForMembers"
+        ],
+        "additionalProperties": false
+      },
+      "invalidates": [
+        "x.equipment.item",
+        "x.equipment.register"
+      ],
+      "pack": "equipment"
+    },
+    {
       "name": "x.equipment.takeOut",
       "description": "Take an item out of service, with why it must not be used: any staff member may (decision 4). Only from in service; an item already out of service or retired is refused with its state. Only a manager puts it back (putBack). A person's act: the assistant, an MCP client or an automation may ask, and it waits for a person to approve it. (Extension tool from Equipment 0.1.0.)",
       "risk": "write",

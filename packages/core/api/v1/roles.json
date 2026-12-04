@@ -336,6 +336,7 @@
         "x.equipment.correctTag",
         "x.equipment.putBack",
         "x.equipment.retire",
+        "x.equipment.setListed",
         "x.equipment.triage"
       ]
     },

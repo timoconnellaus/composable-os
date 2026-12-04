@@ -548,6 +548,18 @@ export default defineExtension({
       max: 24,
       personApproves: true,
     },
+    // Pay counts approved recorded hours from this date (stage 58, ADR 0852): empty, pay counts
+    // the roster as it always has. Only a date after the last locked pay period ends.
+    recordedFrom: {
+      type: "text",
+      label: "Pay counts recorded hours from",
+      description:
+        "From this date (YYYY-MM-DD), staff paid by the hour are paid from the hours they " +
+        "recorded and had approved; a shift with nothing recorded counts its rostered time and " +
+        "is flagged for review. Leave it empty to pay from the roster. It must be after the last " +
+        "locked pay period ends.",
+      personApproves: true,
+    },
   },
   // The host's roster rules read these (ADRs 0626 and 0627): who rosters, who handles pay, and
   // the settings above.
@@ -564,6 +576,7 @@ export default defineExtension({
       matchMinutes: "matchMinutes",
       enterDays: "enterDays",
       finishMissingHours: "finishMissingHours",
+      recordedFrom: "recordedFrom",
     },
   },
   // Someone rostered who has no other access (a cleaner): the roster and their own shifts, offers

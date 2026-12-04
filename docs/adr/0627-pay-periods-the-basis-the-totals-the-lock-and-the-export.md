@@ -216,3 +216,15 @@ shown to two decimals; the payroll file keeps each person's staff email; a chang
 the day after the last locked period ends; before a lock only rosterers change a started shift's
 times or a kind's set-up and pack-down minutes; and, with a pack declaring who rosters, only
 rosterers change who is on a shift, a class's coach included (ADR 0626).
+
+## Amended 2026-12-04 (stage 58 step 3, ADR 0852)
+
+From a date the business sets (Rostering's `recordedFrom`, empty by default), a person counted by
+time is paid from their approved time entries: a shift with approved entries counts their minutes
+less breaks (no set-up or pack-down added), a shift with none counts its rostered time and is
+flagged not recorded, and an approved entry with no shift is a line of its own. Every approved leave
+day is a leave line, stored at the lock in `core_pay_leave_line`. The lock waits for every entry and
+leave request in the period, and afterwards refuses changes to them. The export gains columns at
+each line's end and a leave section once the business pays from recorded hours or has a leave type;
+until then it is byte for byte as before. See
+[ADR 0852](0852-pay-counts-approved-recorded-hours.md).

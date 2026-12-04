@@ -113,7 +113,8 @@ This pack sets the host's roster rules (`staffing`).
     "recordsTime": "recordsTime",
     "matchMinutes": "matchMinutes",
     "enterDays": "enterDays",
-    "finishMissingHours": "finishMissingHours"
+    "finishMissingHours": "finishMissingHours",
+    "recordedFrom": "recordedFrom"
   }
 }
 ```

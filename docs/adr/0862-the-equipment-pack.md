@@ -189,3 +189,65 @@ the register one statement's read at 20 items and at 500. Each rule, taken out, 
   service" rule.
 - A member without `equipment:manage` may therefore set an item's tag when adding it, and not
   change it afterwards.
+
+## Amended 2026-12-04, stage 59 step 5: what members see and the one thing they write
+This opens the pack to customers, a reviewed change (ADR 0402): one signed-in read, one read of a
+member's own records and one customer write.
+- **Members read the listed items** (`signedIn` on `equipment.item`, ADR 0447): name, category,
+  place, state and since when it is out of service, while `listForMembers` is listed. Never the
+  cost, supplier, tag, notes, keeper, who has it or why it is out. The Out of order list is that
+  read filtered to out of service (`my.list`); no tool. An index on `[listForMembers, state]` keeps
+  it the same statements at 500 items as at 20.
+- **Who lists an item is a manager, once it is added.** The question left open above: hiding a
+  machine that must not be used from members is not a register detail. `listForMembers` is
+  `lockedIn` every state (ADR 0865): given when the item is added (the form, the import), then
+  changed only by `setListed` (`equipment:manage`, `personApproves`, never listing a retired item)
+  and by `retire`, which unlists it.
+- **A member's report** is `reportFaultAsMember` (`audiences: ["customer"]`, write) over
+  `my.create`. The fault gains `reporter` (a relation to a Person, read-only: the seam sets it to
+  the caller, and no staff write re-points it at another member). When it was reported is the
+  record's own `createdAt`: the contract now lets a customer declaration's `read` name the
+  record's `createdAt` and `updatedAt`, which the host sets, so no pack copies them into a field
+  of its own (`packages/sdk/src/manifest.ts`; the seam already read them as fields with a
+  column). The host refuses an
+  item the member cannot read (not listed, retired, not there) as not found, as for every pack's
+  customer write (ADR 0447). Nothing is taken out of use (decision 3).
+- **Rate limits.** Per member, the host's own limit on a customer's calls of one operation
+  (`customer:<id>:<operation>`, `customers/limits.ts`). Per item, one open report per member per
+  item: the report key is `m:<person>:<item>`, unique among open faults, so a second report by the
+  same member on the same item while staff have not closed the first answers with it
+  (`alreadyReported`), also when two calls race. Another member's report on the same item is their
+  own; staff close duplicates. A limit across all members on one item would need a host rate limit
+  keyed by record, which no pack can declare; it was not needed for the floor's case (one broken
+  bike, several members), which `duplicate` triage covers.
+- **My reports** is the member's own faults (`customer: { field: "reporter", read: [item,
+  description, severity, state, createdAt], write: [] }`, as the spec has it): nothing of a report is theirs to change
+  once made; staff's fields (why it was closed, who on the staff reported, the photo) are never
+  read.
+- **How the seam's create and the read-only fields fit** (left open above). The spec's
+  `customer.write: [item, description, severity]` with `createOnly` cannot stand: a customer
+  declaration may not list a read-only field, and those three stay read-only to staff (a safety
+  risk is never quietly lowered). Instead the tool lists them in its `customerFields`, and the
+  platform now lets a customer's tool set, when it makes the record through the seam, a read-only
+  field it lists there (`record.ts`, `toolSet` from `visibility/writes.ts`, on a create and an
+  update alike, and the record code allows it on a create only): the declaring
+  extension's own code writing its own field, as its staff tools do (ADR 0246). Never a holder's
+  term or a fact a stage waits on (ADR 0513, 0750), never on an update, and `customerFields` names
+  only the declaring extension's objects. The customer field itself is the seam's to set, so it
+  may be read-only.
+- **The manager is told** (decision 3, criterion 8): the automation `memberReport` tells the
+  item's keeper, or the admins when it has none, when a fault with a reporter is made, a safety
+  risk saying so in the title. Staff reports' notices, overdue maintenance and warranties remain
+  step 6's.
+- **Who made a report the assistant made** (left for step 5 above) is unchanged: members make
+  reports only through their own signed-in calls, never through the assistant, so nothing a member
+  reads depends on it; step 6's notice decides it for staff reports.
+
+Proof: `apps/runner/test/equipment-members.test.ts` (the report made as the member's, the item
+left in service, My reports, one open report per member per item, refused on an unlisted or
+retired item, the reporter and state not the member's to set and not staff's to re-point, the
+keeper or the admins told, the Out of order read's fields and its statements at 500 items, the
+listing a manager's), `packs/equipment/test/equipment.test.ts`, the platform rule's limits in
+`packages/core/test/customer-tool-fields.test.ts` (set on create; refused on an update through the
+same tool, for a read-only field the tool does not list and for a stage's fact; the read-only
+customer field set to the caller) and the contract's in `packages/sdk/test/customer-read.test.ts`.

@@ -3228,6 +3228,14 @@ why); locking again makes a new version. It is exported as CSV for payroll. No r
 Read only with `rostering:pay` (admins and by grant), by a person, never an assistant. Each staff
 member also sees **their own** totals and lines for a period (Rostering's `myPay`, the owner's
 decision of 2026-11-24): the same figures, nothing about anyone else, never through an assistant.
+**From recorded hours** (stage 58 step 3, ADR 0852): from a date the business sets (Rostering's
+"Pay counts recorded hours from", empty by default), a person counted by time is paid from their
+approved time entries: a shift with approved entries counts their minutes less breaks (no set-up or
+pack-down added), a shift with none counts its rostered time and is flagged **not recorded**, and
+an approved entry with no shift (a job, other work) is a line of its own. Each line says its
+**source** (the roster or entries). Every approved leave day is a **leave line**, in its own section
+and in no total. A period is not locked while an entry or a leave request in it waits; after the
+lock they never change.
 _Avoid_: payroll, wages; timesheet (a person's time entries in a period, below, not the period)
 
 ### Time entry
