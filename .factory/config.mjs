@@ -34,9 +34,8 @@ export default {
     byWork: {
       screens: { designer: "fable", design: "fable", builder: "opus" },
       risky: { builder: "opus" },
-      // Opus again (owner, 2026-12-04); small routine work goes to Sonnet with Opus advice once
-      // the engine takes a row per size (kim #118).
-      routine: { builder: "opus" },
+      // Opus, except small routine work: Sonnet with Opus advice (owner, 2026-12-04).
+      routine: { builder: "opus", small: { builder: "sonnet", advisor: "opus" } },
       docs: { builder: "sonnet" },
     },
     bySize: { large: { builder: "opus" } },
