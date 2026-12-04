@@ -6,8 +6,14 @@
 //   setting `cos client add --product gym` writes), carried on the client scope by the entry that
 //   decided the client. Never another client's, and never the host's default. A client not yet
 //   given a product (stage 81 step 5 moves it) is read from its old `COS_PRESET`.
-// - On a single-client deployment, the deployment's `COS_PRODUCT` var (its old `COS_PRESET`
-//   still read), else its host's default (`preset` in `hosts/<id>/host.ts`, `crm` for the CRM).
+// - On a single-client deployment (stage 81 step 6):
+//   - a bespoke product, when the deployment pins one: `COS_PRODUCT_DEFINITION`, the sha256 of
+//     `product-definitions/<sha256>.json` in BLOBS, which `cos deploy` writes from a client
+//     repository's `product.ts` with a `menu` (checked there first). Read once per isolate, checked
+//     against the hash and its shape; anything else is refused (`setDeployedProduct` rejects) and
+//     the deployment runs with no product, never with one it was not given;
+//   - else the deployment's `COS_PRODUCT` var (its old `COS_PRESET` still read);
+//   - else its host's default product (`defaultProduct` in `hosts/<id>/host.ts`, `crm` for the CRM).
 //
 // Unset means no product: the menu is built from the packs' suggestions. A value the release has
 // no product for is none too; the registry refuses one when it is written.
@@ -15,12 +21,19 @@
 import { host } from "@composable-os/hosts/active";
 import { type Product, productById } from "@composable-os/products";
 import { clientScopesHeld, currentClientScope } from "./client-scope.ts";
+import { sha256Hex } from "./digest.ts";
 
 /** The deploy-time variable and client setting that names the product. */
 export const PRODUCT_VAR = "COS_PRODUCT";
 
 /** What named it before stage 81 step 3 (a preset): read until every client is moved. */
 export const PRESET_VAR = "COS_PRESET";
+
+/** The deploy-time variable that pins a bespoke product by hash (stage 81 step 6). */
+export const PRODUCT_DEFINITION_VAR = "COS_PRODUCT_DEFINITION";
+
+/** The BLOBS key of the bespoke product with this hash (beside `org-extensions/<sha256>.json`). */
+export const productDefinitionKey = (sha256: string) => `product-definitions/${sha256}.json`;
 
 /** An environment's product id, `COS_PRODUCT` else `COS_PRESET`, trimmed; null when unset. */
 export function productIdOf(env: object): string | null {
@@ -32,16 +45,112 @@ export function productIdOf(env: object): string | null {
   return null;
 }
 
+/** The hash an environment pins its bespoke product by, trimmed; null when unset. */
+export function productDefinitionOf(env: object): string | null {
+  const value = (env as Record<string, unknown>)[PRODUCT_DEFINITION_VAR];
+  return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+const isStrings = (value: unknown): value is string[] =>
+  Array.isArray(value) && value.every((v) => typeof v === "string");
+
+/**
+ * The bespoke product in a pinned definition, or why it is refused. `cos deploy` writes the
+ * product (`id`, `label`, `packs`, `menu`); a definition may also be `{ product }`. Its menu was
+ * held to the release's packs and the repository's own extensions by the deploy's check; here its
+ * shape is checked, and `places.mine` shows of it only what is installed and the caller may open.
+ */
+export function parseBespokeProduct(value: unknown): Product | string {
+  const product = isRecord(value) && isRecord(value.product) ? value.product : value;
+  if (!isRecord(product)) return "it is not a product";
+  if (typeof product.id !== "string" || !/^[a-z][a-z0-9-]*$/.test(product.id)) {
+    return "its id is not a product id";
+  }
+  if (typeof product.label !== "string" || !product.label.trim()) return "it has no label";
+  if (!isStrings(product.packs)) return "its packs are not a list of pack ids";
+  const menu = product.menu;
+  if (!isRecord(menu)) return "it has no menu";
+  if (!Array.isArray(menu.places) || menu.places.length === 0) return "its menu has no place";
+  for (const place of menu.places) {
+    if (
+      !isRecord(place) ||
+      typeof place.key !== "string" ||
+      typeof place.label !== "string" ||
+      typeof place.icon !== "string" ||
+      !Array.isArray(place.holds)
+    ) {
+      return "a place of its menu is not a place (key, label, icon, holds)";
+    }
+  }
+  if (!isRecord(menu.menus) || !Object.values(menu.menus).every(isStrings)) {
+    return "its menu's role menus are not lists of place keys";
+  }
+  for (const key of ["absorbs", "settings", "recordTabs"] as const) {
+    if (menu[key] !== undefined && !isRecord(menu[key])) return `its menu's ${key} is not a map`;
+  }
+  if (menu.leaves !== undefined && !isStrings(menu.leaves))
+    return "its menu's leaves is not a list";
+  if (product.words !== undefined && !isRecord(product.words)) return "its words are not a map";
+  return product as unknown as Product;
+}
+
 // Set once per isolate by the host Worker's entry: the deployment's own value, never a client's.
 let deployedProduct: string | null = null;
+/** The deployment's bespoke product, read from BLOBS; null when it pins none. */
+let deployedDefinition: Product | null = null;
+/** The deployment pins a bespoke product it could not read: it runs with no product. */
+let definitionRefused = false;
 
-/** Called once per isolate by a Worker's entry, with its environment (a single client's). */
-export function setDeployedProduct(env: object | null): void {
+interface DefinitionEnv {
+  BLOBS?: { get(key: string): Promise<{ arrayBuffer(): Promise<ArrayBuffer> } | null> };
+}
+
+/**
+ * Called once per isolate by a Worker's entry, with its environment (a single client's). Its
+ * `COS_PRODUCT` is taken at once. When it pins a bespoke product (`COS_PRODUCT_DEFINITION`), the
+ * returned promise reads it from BLOBS and checks it: it rejects when the object is missing, does
+ * not match its hash or is not a product, and the deployment then runs with no product until a
+ * later call reads it. A Worker reads BLOBS only inside a request, so the entry awaits this there.
+ */
+export async function setDeployedProduct(env: object | null): Promise<void> {
   deployedProduct = env ? productIdOf(env) : null;
+  deployedDefinition = null;
+  definitionRefused = false;
+  const hash = env ? productDefinitionOf(env) : null;
+  if (!hash) return;
+  definitionRefused = true;
+  if (!/^[0-9a-f]{64}$/.test(hash)) throw new Error(`${PRODUCT_DEFINITION_VAR} is not a sha256`);
+  const blobs = (env as DefinitionEnv).BLOBS;
+  if (!blobs) throw new Error(`${PRODUCT_DEFINITION_VAR} is set and there is no BLOBS bucket`);
+  const object = await blobs.get(productDefinitionKey(hash));
+  if (!object) throw new Error(`The product ${hash} is not in BLOBS: run cos deploy`);
+  const bytes = await object.arrayBuffer();
+  if ((await sha256Hex(bytes)) !== hash) {
+    throw new Error(`The product in BLOBS does not match ${PRODUCT_DEFINITION_VAR}: refused`);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    throw new Error(`The product ${hash} in BLOBS is not JSON: refused`);
+  }
+  const product = parseBespokeProduct(parsed);
+  if (typeof product === "string") throw new Error(`The product ${hash} is refused: ${product}`);
+  deployedDefinition = product;
+  definitionRefused = false;
+}
+
+/** The product a single-client deployment runs under: what `setDeployedProduct` was given. */
+export function deployedProductNow(): Product | null {
+  if (deployedDefinition) return deployedDefinition;
+  if (definitionRefused) return null;
+  return productById(deployedProduct ?? host.defaultProduct ?? host.preset);
 }
 
 /** The product the code runs under, or null for none. */
 export function currentProduct(): Product | null {
   if (clientScopesHeld()) return productById(currentClientScope()?.product);
-  return productById(deployedProduct ?? host.preset);
+  return deployedProductNow();
 }

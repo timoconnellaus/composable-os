@@ -202,8 +202,12 @@ One **D1** database per deployment, with real tables ([ADR 0002](adr/0002-d1-rea
   added before stage 81 keeps its `COS_PACKS` and `COS_PRESET` rows until `cos client product
   set` moves it (step 5: before and after compared, `setClientProduct` writing all four rows in
   one registry batch); a
-  single-client deployment's menu follows its `COS_PRODUCT` var (`COS_PRESET` still read), else
-  its product's `preset`.
+  single-client deployment's menu and its `COS_PACKS="*"` follow its `COS_PRODUCT` var
+  (`COS_PRESET` still read), else its host's `defaultProduct` (stage 81 step 6). A client
+  repository's bespoke product (`menu` in its `product.ts`, started by `cos product copy gym`) is
+  checked by `cos deploy` (`checkBespokeProduct`), pinned by hash in BLOBS beside its own
+  extensions (`COS_PRODUCT_DEFINITION`) and read by cos-app at its first request
+  (`setDeployedProduct`, refused when it does not match its hash).
   A fleet is installed as the **hosted product** (`hosts/composable/host.ts`, the owner's
   decision of 2026-11-27), not the CRM: `cos fleet install --host composable` takes that
   product's bundle (`composable-os-composable-<version>.tar.gz`) from a published, attested
@@ -3705,7 +3709,7 @@ reached by links and search only, and a pack's settings name the place they are 
 `navigation: "main"` and `navigationOrder` on an object) by name. `screens.mine` and
 `schema.objects` carry the suggestion (`place`), and a screen's placement is not part of its gate
 fingerprint. The admin's sidebar renders `places.mine` (step 6, `components/app-sidebar.tsx`):
-one entry per place in the preset's order, a place of several tabs showing them as a strip over
+one entry per place in the order of the role's menu (a shipped preset's follows its places'), a place of several tabs showing them as a strip over
 the page (`components/places/place-tabs.tsx`, links to today's routes, so URLs do not change; a
 list opened on a saved view by `?view=` applies that view), the approvals count on the place
 holding Approvals and the duplicates count on the place holding Duplicates, and no entry for the
