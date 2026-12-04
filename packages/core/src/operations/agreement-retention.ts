@@ -157,7 +157,7 @@ const keptItem = z.object({
   versionNumber: z.number(),
   by: z.enum(["self", "guardian", "guest", "paper"]),
   how: z.enum(["typed", "drawn", "paper"]),
-  channel: z.enum(["web", "app", "paper", "desk"]),
+  channel: z.enum(["web", "app", "paper", "desk", "link"]),
   acceptedAt: z.string(),
   erasedAt: z.string(),
   until: z.string().nullable().describe("When the purge deletes it; null: not while on hold"),

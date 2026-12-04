@@ -262,6 +262,22 @@ export const quoteOutput = documentBase.extend({
   deposit: z.object({ kind: z.enum(["none", "amount", "percent"]), value: z.number().nullable() }),
   replacesQuoteId: z.string().nullable(),
   sentAt: z.string().nullable(),
+  acceptanceId: z
+    .string()
+    .nullable()
+    .optional()
+    .describe(
+      "Once accepted: the customer's acceptance of the quote terms (an agreement acceptance)",
+    ),
+  acceptedAt: z.string().nullable().optional(),
+  declinedAt: z.string().nullable().optional(),
+  declineReason: z
+    .string()
+    .nullable()
+    .optional()
+    .describe("Why the customer declined, as they put it"),
+  withdrawnAt: z.string().nullable().optional(),
+  expiredAt: z.string().nullable().optional(),
 });
 
 export const invoiceOutput = documentBase.extend({
@@ -375,6 +391,12 @@ export function presentQuote(
     deposit: { kind: doc.deposit_kind, value: doc.deposit_value },
     replacesQuoteId: doc.replaces_quote_id,
     sentAt: doc.sent_at,
+    acceptanceId: doc.acceptance_id,
+    acceptedAt: doc.accepted_at,
+    declinedAt: doc.declined_at,
+    declineReason: doc.decline_reason,
+    withdrawnAt: doc.withdrawn_at,
+    expiredAt: doc.expired_at,
   };
 }
 

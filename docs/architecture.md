@@ -3559,8 +3559,24 @@ newest payment first: a provider's through the refund approval, a recorded one o
 records it paid back (`order.recordRefund`), each a `core_credit_note_refund` row given back,
 asked or owed; a provider's refund rejected, expired or failed is owed and asked for again
 (`creditNote.askRefundAgain`); never more than was paid, and `order.refund` refuses an invoice's
-applied payments. `invoice.void` is a full credit note on an unpaid invoice. Quotes' acceptance, sending and reminders, the customer's side and the
-Invoicing pack are the later steps (`docs/stages/35-invoices-quotes.md`).
+applied payments. `invoice.void` is a full credit note on an unpaid invoice. **Quotes and
+acceptance** (step 6, [ADR 0736](adr/0736-accepting-a-quote-is-an-agreement-acceptance.md),
+`invoices/quotes.ts`, `operations/quote.ts`): `quote.send` (`invoices:send`; an AI asks, a person
+approves) numbers the quote, fixes its bill-to as printed and its valid-until, logs `sent` and keeps
+only the SHA-256 of a new 256-bit token for its link (`core_quote.token_hash`, migration 1032),
+refused while no quote terms are attached at the platform's `quote` point (`no_wording`).
+`quote.accept` and `quote.decline` are public (reviewed), never queued, rate limited per address
+with wrong tokens counting, `actors: ["human"]`, never staff's: a wrong quote, a wrong token or a
+quote no longer sent is one `not_found`, and only a matching token hears `quote_expired`. Accepting
+is a stage 44 acceptance of the quote terms by the quote's customer (`by: "self"`, channel `link`,
+no account, the bill-to's printed email), with the quote as shown as its `context` under
+`shown_hash`; in the same batch the quote is `accepted`, a deposit invoice is issued by the host
+(the quote's tax by rate in proportion to the deposit), the copy is queued and staff are told.
+`quote.withdraw`, `quote.reviseAs` (sending the revision withdraws the old in its batch, refused
+if it was accepted meanwhile) and `quote.expireDue` (the minute cron's `runQuotesDue`) end a
+quote's link. The `quote` point is never "due" for a person (`PER_DOCUMENT_POINTS`). The PDF and
+the email, reminders, the customer's side and the Invoicing pack are the later steps
+(`docs/stages/35-invoices-quotes.md`).
 
 **Accounting sync** (stage 61, [spec](stages/61-accounting-sync.md)) sends the host's own money
 to the books a human admin connected, through the accounting contract (ADR 0880); core owns it

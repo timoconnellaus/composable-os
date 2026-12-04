@@ -61,3 +61,10 @@ and carry the guard. Shipped points: `membership` (`memberships.plan`, `membersh
 (`bookings.booking`, `enter: ["booked", "waiting"]`), `event` (`ticketing.tickettype`) and `course`
 (`courses.course`, `courses.bundle`, `courses.plan`). A point that goes away on a pack upgrade is
 still the reconciler's work named in the spec (not built here).
+
+Amended 2026-12-04 (stage 35 step 6, [ADR 0736](0736-accepting-a-quote-is-an-agreement-acceptance.md)):
+the platform declares a point of its own on a base record, `quote` on Quote ("Accepting a quote"),
+and `agreementPoints` lists base objects' points beside installed packs'. Its documents (the
+business's quote terms) are agreed to once per quote, by its link, never once per person: asking
+about every point (`me.agreements.due`, the `agree` attention) leaves it out
+(`PER_DOCUMENT_POINTS` in `agreements/due.ts`).

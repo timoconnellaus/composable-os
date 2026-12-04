@@ -225,6 +225,10 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   // the bill-to's affiliation (1). Step 2 read these through a table map the test did not see.
   "invoices/drafts.ts": [7, WHY.documents],
   "invoices/numbering.ts": [1, WHY.invoices],
+  // Stage 35 step 6 (ADR 0736): the quote a revision replaces, a quote by its link's token, and
+  // the sent quotes past valid-until (the minute's one indexed read, also in schedule.ts).
+  "invoices/quotes.ts": [3, WHY.documents],
+  "invoices/schedule.ts": [1, WHY.documents],
   "notifications/delivery.ts": [1, WHY.org],
   "notifications/digest-content.ts": [4, WHY.org],
   // Journeys (stage 53 step 3, ADR 0800): a manual entry reads whether each Person it is about to
@@ -263,6 +267,8 @@ const REMAINING: Record<string, [reads: number, why: Why]> = {
   "operations/me-phone.ts": [1, WHY.part],
   "operations/organisation.ts": [9, WHY.write],
   "operations/person.ts": [7, WHY.write],
+  // Stage 35 step 6: the deposit invoice's number and total, after an acceptance by the link.
+  "operations/quote.ts": [1, WHY.documents],
   // Stage 79 step 12: a coach's basics read a note's link to its one Person, a part of the note
   // read through the seam's note scope (`visibleTable(ctx, "activity")`).
   "operations/person-basics.ts": [1, WHY.part],

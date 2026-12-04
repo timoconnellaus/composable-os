@@ -152,3 +152,10 @@ record's delete trigger to allow exactly that, once its signature, answers and c
 A buyer's acceptance on a paid order nobody settled may be marked erased once erase cleared the
 order's address. A kept one is read only by staff with `agreements:manage` (`agreement.kept.find`,
 `agreement.acceptance.get`, `agreement.acceptance.pdf`).
+
+Amended 2026-12-04 (stage 35 step 6, [ADR 0736](0736-accepting-a-quote-is-an-agreement-acceptance.md)):
+an acceptance's channel may be `link`, the quote's customer by the quote's emailed link (`by:
+"self"`, no account). An acceptance of a document attached at the `quote` point carries the quote
+as shown as its `context` (JSON), and its `shown_hash` is then the SHA-256 of the version's hash,
+a newline and that context (`shownHash` in `agreements/accept.ts`); the insert trigger allows a
+context only there (migration 1032, which makes the table again for the new channel).

@@ -2869,7 +2869,9 @@ One record that a person agreed to one version of a document: by themselves, by 
 a dependant, by a **guest** with their order (the Person's from the verified payment), or **recorded
 from paper** by a person on the staff (shown as that, never as the member's own), or **at the desk**
 on the business's tablet in a session a person on the staff started (the member's own, shown as
-"agreed in person on the business's device"). It holds the version and the hash of what was shown,
+"agreed in person on the business's device"), or **by a quote's link** (stage 35 step 6: the quote's
+customer accepting its terms, channel `link`, with the quote as shown as its context, ADR 0736). It
+holds the version and the hash of what was shown,
 who, how (typed, drawn, paper) and when; never the device or internet address. Nobody can change it:
 the database refuses every statement but setting its Person (settlement, merge) and clearing who
 it names (erase), ADR 0642. A drawn **signature** is kept as its strokes. It is
@@ -3622,7 +3624,12 @@ _Avoid_: tax rate (the provider sets rates), tax class
 An offer of work or goods at stated prices, valid until a date, accepted or declined by the
 customer. A core record (`core_quote`, `qt_…`): a draft has no number and staff change it freely;
 once sent it has its number and nothing it says changes (a new quote replaces it). Stage 35, ADR
-0730.
+0730. Sending it (`quote.send`) makes the token its link carries, kept only as a hash; whoever
+holds the link accepts it as its customer by agreeing to the business's quote terms (an
+**Acceptance** at the platform's `quote` point, channel `link`, with the quote as shown as its
+context) or declines it. A quote asking for a deposit issues its deposit invoice as it is accepted.
+States: draft, sent, then accepted, declined, expired (past valid-until) or withdrawn (by staff, or
+by sending the quote that revises it). ADR 0736.
 _Avoid_: estimate (Jobs' estimate lines are what a quote is made from)
 
 ### Invoice

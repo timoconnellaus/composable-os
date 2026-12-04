@@ -4,7 +4,7 @@ title: Invoices
 summary: Quotes, invoices and credit notes with numbers nobody reuses and documents nobody changes. An issued invoice is an order, paid online or recorded by a person, and put right with a credit note.
 stage: 35
 spec: docs/stages/35-invoices-quotes.md
-adrs: [0730, 0731, 0732, 0733, 0735, 0737]
+adrs: [0730, 0731, 0732, 0733, 0735, 0736, 0737]
 operations: [invoice., quote., creditNote.]
 ---
 
@@ -39,26 +39,39 @@ business to confirm with its accountant.
   amount at one of its rates. It takes off what is still owed first, then gives back what was paid,
   the way it came.
 - **Void**: a full credit note on an invoice nothing was paid on.
-- **Event log**: every issue, payment applied or reversed, credit, refund confirmed, paid back and
-  void, in order, written in the same write as the event, never changed.
+- **Event log**: every issue, send, payment applied or reversed, credit, refund confirmed, paid
+  back and void, in order, written in the same write as the event, never changed.
+- **Sent quote**: a quote with its number (`Q-0041`) and a link only its customer is given: a token
+  of which the host keeps only a hash. It is accepted or declined from that link, withdrawn by
+  staff, replaced by a revision, or expires after its valid-until.
+- **Quote terms**: the business's own document, attached at the "Accepting a quote" agreement
+  point. Accepting a quote is agreeing to them (a typed name, or a drawn signature, as the document
+  says), recorded as an agreement acceptance with the quote as it was shown.
+- **Deposit invoice**: issued by the host as a quote asking for a deposit is accepted, its tax the
+  quote's in proportion to the deposit.
 
 ## How the pieces fit
 
 - **Platform code** in `packages/core/src/invoices/`: `drafts.ts` (drafts and their lines),
-  `issue.ts` (an invoice issued as an order), `credit.ts` (credit notes and void), `tax.ts`, `numbering.ts`, `events.ts`, `settings.ts`.
+  `issue.ts` (an invoice issued as an order), `credit.ts` (credit notes and void), `quotes.ts`
+  (sending, the link, acceptance, the deposit invoice), `schedule.ts` (expiry, each minute), `tax.ts`, `numbering.ts`, `events.ts`, `settings.ts`.
+  Accepting a quote goes through the agreements code (`packages/core/src/agreements/accept.ts`).
   Money moves only through the order code in `packages/core/src/orders/`: `createOrder` starts the
   order, stage 34's `applyOtherPayment` records a payment, and the existing refund approval gives
   money back.
-- **Tables**: `core_quote`, `core_invoice`, `core_credit_note` and their lines,
+- **Tables**: `core_quote` (with its link's `token_hash`), `core_invoice`, `core_credit_note` and their lines,
   `core_document_counter`, `core_invoice_event`, `core_credit_note_refund`, and `invoice_id` and
   `credited` on `core_order`. Triggers refuse any change to an issued document, any number out of
   turn, any change to an invoice's order's price, and anything that would credit more than is owed.
 - **Reads for reports**: `rec_quote`, `rec_invoice` and `rec_credit_note` carry numbers, states,
   dates, amounts and the bill-to's ids, never addresses, notes or bank details.
-- **Who**: `invoices:write` (drafts), `invoices:send` (issue; part payments), `invoices:credit`
+- **Who**: `invoices:write` (drafts), `invoices:send` (send, withdraw and revise a quote; issue;
+  part payments), `invoices:credit`
   (issue a credit note, void; a person only) and `invoices:payments` (record and reverse a payment,
   the event log; restricted, a person only). All are admins' by default and granted one by one. A
-  line discount also needs `orders:discount`. Everything here is for staff only.
+  line discount also needs `orders:discount`. Everything here is for staff only, but accepting and
+  declining a quote, which only the holder of its link does, as its customer: never staff, an AI,
+  an MCP client or an extension.
 
 ## Main flows
 
@@ -82,14 +95,22 @@ business to confirm with its accountant.
 6. **Approve.** Issuing, a payment, a credit note and a void each name the version of the document
    they were read at, so a person who approves one approves what was asked: the document changed
    since, it is refused.
+7. **Quote.** Staff write a draft quote and send it (`quote.send`; an AI asks, a person approves):
+   it takes its number, its bill-to as printed and its valid-until, once the business's quote terms
+   are published. The customer accepts it from its link (`quote.accept`, with the terms' capture)
+   or declines it with a reason (`quote.decline`), and staff are told; a deposit it asks for is
+   invoiced at once. Staff withdraw it (`quote.withdraw`) or revise it (`quote.reviseAs`, then send
+   the revision, which withdraws the old one). One past its valid-until cannot be accepted and
+   expires.
 5. **Read.** Staff read documents (`invoice.get` with its money, `invoice.list`, `creditNote.get`,
    `creditNote.list`) and the event log by cursor (`invoice.events`).
 
 ## What is built
 
-Stage 35's steps 1 to 5: the PDF writer, the records, numbering, settings and drafts, issuing as an
-order, recorded payments and their reversal, credit notes and void.
+Stage 35's steps 1 to 6: the PDF writer, the records, numbering, settings and drafts, issuing as an
+order, recorded payments and their reversal, credit notes and void, and quotes: sending, accepting
+and declining by the link, withdrawing, revising, expiry and the deposit invoice.
 
-Not in the code yet: sending and reminders, quotes' acceptance and deposits, the customer's pages
-and My account, the Invoicing pack's price list and screens, and erase and retention (steps 6 to
-11).
+Not in the code yet: the quote's and invoice's email and PDF attachment, reminders, the final
+invoice made from a quote, the customer's pages and My account, the Invoicing pack's price list and
+screens, and erase and retention (steps 7 to 11).

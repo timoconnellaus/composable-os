@@ -94,8 +94,18 @@ customer's own (`self`) with channel `link`, as stage 39 records one. See "Step 
   invoice's version moves with every money act; REPLACE guarded; a refund that may have reached the
   provider asked again as the same refund; one unconfirmed in five days owed and staff told
 
-- **Step 6** — not built — needs: step 2, step 3 — Quotes and acceptance: sending without the
-  email, accept and decline by the link's token, withdraw, revise, expiry, the deposit invoice
+- **Step 6** — built — PR #TBD — Quotes and acceptance (migration 1032, ADR 0736, ADRs 0641 and
+  0642 amended): `quote.send` without the email (number, bill-to as printed, valid-until, the
+  link's token kept as a SHA-256 only, `sent` logged; `no_wording` without quote terms; an AI asks),
+  the platform's `quote` point on Quote (never due for a person), `quote.accept` and
+  `quote.decline` by the token (public, reviewed; never staff or an AI; one `not_found` for
+  everything the token cannot decide, `quote_expired` once it matches), the acceptance `by: "self"`
+  on the new channel `link` with the quote as its `context` under `shown_hash` (the acceptances'
+  table made again for the channel), the deposit invoice issued by the host in the accepting batch,
+  staff told, `quote.withdraw`, `quote.reviseAs` (sending the revision withdraws the old, refused if
+  it was accepted meanwhile) and `quote.expireDue` on the minute cron (`runQuotesDue`).
+  `invoice.fromQuote` and the final invoice's deduction lines are not in this step (step 2's note
+  named it; "Step 6 in detail" does not)
 
 - **Step 7** — not built — needs: step 1, step 2, step 6 — Sending (the PDF and the email added to
   `quote.send`), the `invoice` attachment, reminders

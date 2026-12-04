@@ -6,6 +6,44 @@ sidebar:
 editUrl: false
 ---
 
+## quote.accept
+
+Accept a quote from its link, as its customer: give the quote's id and the link's token, the version of the business's quote terms you read, the name you type, and a signature when the terms are agreed to by drawing. Recorded for good as the customer's acceptance of the terms, with the quote as it was shown; a copy is emailed. A quote that asks for a deposit has its deposit invoice issued at once. A quote past its valid-until cannot be accepted.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff`, `customer`, `public` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `quoteId` | string | yes | min length 1, max length 64 | The quote's id (qt_…) |
+| `token` | string | yes | min length 1, max length 128 | The token from the quote's link, as the customer's email gave it |
+| `versionId` | string | yes | min length 1, max length 64 | The quote terms' version you read (agv_…) |
+| `typedName` | string | yes | min length 1, max length 200 | The name the person typed beside the box: personal data, never shown to an AI |
+| `signature` | object |   |   | A drawn signature as strokes in a 1000 by 400 box: personal data |
+| `signature.width` | `1000` | yes |   |   |
+| `signature.height` | `400` | yes |   |   |
+| `signature.strokes` | array of array of array of any | yes | at least 1, at most 30 |   |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `quoteId` | string | yes |   |   |
+| `number` | string or null | yes |   |   |
+| `state` | `"accepted"`, `"declined"` | yes |   |   |
+| `acceptanceId` | string | yes |   |   |
+| `depositInvoice` | object or null | yes |   | The deposit invoice issued with the acceptance, when the quote asks for one |
+| `depositInvoice.id` | string | yes |   |   |
+| `depositInvoice.number` | string or null | yes |   |   |
+| `depositInvoice.total` | number | yes |   |   |
+
 ## quote.addLine
 
 Add a line to a draft quote: a record for sale (item: its object and id), priced by the host from the record, or a typed line (description, quantity, unit, unitPrice in minor units, as the quote's amounts are typed). Each line has a tax rate (a key from the invoice settings; left out, the default; null, no tax) and an optional discount (an amount or a percentage, with why), taken off before the tax. The host works out the line's tax, rounded half up, and the quote's totals by rate. At most 50 lines.
@@ -101,6 +139,12 @@ Add a line to a draft quote: a record for sale (item: its object and id), priced
 | `deposit.value` | number or null | yes |   |   |
 | `replacesQuoteId` | string or null | yes |   |   |
 | `sentAt` | string or null | yes |   |   |
+| `acceptanceId` | string or null |   |   | Once accepted: the customer's acceptance of the quote terms (an agreement acceptance) |
+| `acceptedAt` | string or null |   |   |   |
+| `declinedAt` | string or null |   |   |   |
+| `declineReason` | string or null |   |   | Why the customer declined, as they put it |
+| `withdrawnAt` | string or null |   |   |   |
+| `expiredAt` | string or null |   |   |   |
 
 ## quote.create
 
@@ -209,6 +253,40 @@ Start a quote as a draft: whom it is for (a Person, or an Organisation with its 
 | `deposit.value` | number or null | yes |   |   |
 | `replacesQuoteId` | string or null | yes |   |   |
 | `sentAt` | string or null | yes |   |   |
+| `acceptanceId` | string or null |   |   | Once accepted: the customer's acceptance of the quote terms (an agreement acceptance) |
+| `acceptedAt` | string or null |   |   |   |
+| `declinedAt` | string or null |   |   |   |
+| `declineReason` | string or null |   |   | Why the customer declined, as they put it |
+| `withdrawnAt` | string or null |   |   |   |
+| `expiredAt` | string or null |   |   |   |
+
+## quote.decline
+
+Decline a quote from its link, as its customer, with your reason if you want to give one. The business is told. A quote past its valid-until has already lapsed.
+
+|  |  |
+| --- | --- |
+| Permission | `records:write` |
+| Risk | `write` |
+| Audiences | `staff`, `customer`, `public` |
+| Actors | `human` |
+| Also | host-internal (`hostInternal`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `quoteId` | string | yes | min length 1, max length 64 | The quote's id (qt_…) |
+| `token` | string | yes | min length 1, max length 128 | The token from the quote's link, as the customer's email gave it |
+| `reason` | string |   | min length 1, max length 1000 | Why, for the business |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `quoteId` | string | yes |   |   |
+| `number` | string or null | yes |   |   |
+| `state` | `"accepted"`, `"declined"` | yes |   |   |
 
 ## quote.delete
 
@@ -233,6 +311,28 @@ Delete a draft quote and its lines, for good. Only a draft: a quote that has a n
 | --- | --- | --- | --- | --- |
 | `id` | string | yes |   |   |
 | `deleted` | `true` | yes |   |   |
+
+## quote.expireDue
+
+Platform use only: the sent quotes whose valid-until has passed become expired (the minute cron). No input names a quote.
+
+|  |  |
+| --- | --- |
+| Permission | `invoices:send` |
+| Risk | `write` |
+| Audiences | `staff` |
+| Actors | `automation` |
+| Also | a host step: never queued for review when the host itself calls it (`hostStep`); not offered to MCP clients (`mcp.expose: false`) |
+
+### Input
+
+No fields.
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `expired` | array of string | yes |   |   |
 
 ## quote.get
 
@@ -315,6 +415,12 @@ One quote with its lines, totals by rate, whom it bills and (once sent) its numb
 | `deposit.value` | number or null | yes |   |   |
 | `replacesQuoteId` | string or null | yes |   |   |
 | `sentAt` | string or null | yes |   |   |
+| `acceptanceId` | string or null |   |   | Once accepted: the customer's acceptance of the quote terms (an agreement acceptance) |
+| `acceptedAt` | string or null |   |   |   |
+| `declinedAt` | string or null |   |   |   |
+| `declineReason` | string or null |   |   | Why the customer declined, as they put it |
+| `withdrawnAt` | string or null |   |   |   |
+| `expiredAt` | string or null |   |   |   |
 
 ## quote.list
 
@@ -441,6 +547,191 @@ Remove a line from a draft quote. The others close up, and the totals are worked
 | `deposit.value` | number or null | yes |   |   |
 | `replacesQuoteId` | string or null | yes |   |   |
 | `sentAt` | string or null | yes |   |   |
+| `acceptanceId` | string or null |   |   | Once accepted: the customer's acceptance of the quote terms (an agreement acceptance) |
+| `acceptedAt` | string or null |   |   |   |
+| `declinedAt` | string or null |   |   |   |
+| `declineReason` | string or null |   |   | Why the customer declined, as they put it |
+| `withdrawnAt` | string or null |   |   |   |
+| `expiredAt` | string or null |   |   |   |
+
+## quote.reviseAs
+
+Revise a sent quote: copy it into a new draft that replaces it ("replaces Q-0041"), to change and send. The sent quote stands until the new one is sent, which withdraws it in the same step; if the customer accepted it meanwhile, the new one cannot be sent. Returns the new draft.
+
+|  |  |
+| --- | --- |
+| Permission | `invoices:send` |
+| Risk | `write` |
+| Audiences | `staff` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | The quote's id (qt_…) |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `state` | `"draft"`, `"sent"`, `"accepted"`, `"declined"`, `"expired"`, `"withdrawn"` | yes |   |   |
+| `number` | string or null | yes |   | Given when sent or issued; null on a draft |
+| `currency` | string | yes |   |   |
+| `taxMode` | `"exclusive"`, `"inclusive"` | yes |   |   |
+| `billTo` | object | yes |   |   |
+| `billTo.personId` | string or null | yes |   |   |
+| `billTo.organisationId` | string or null | yes |   |   |
+| `billTo.printed` | object or null | yes |   | As printed, fixed when sent or issued |
+| `billTo.printed.name` | string or null | yes |   |   |
+| `billTo.printed.address` | string or null | yes |   |   |
+| `billTo.printed.taxNumber` | string or null | yes |   |   |
+| `billTo.printed.email` | string or null | yes |   |   |
+| `siteAddress` | string or null | yes |   |   |
+| `about` | object or null | yes |   |   |
+| `about.object` | string | yes |   |   |
+| `about.id` | string | yes |   |   |
+| `title` | string or null | yes |   |   |
+| `notes` | string or null | yes |   |   |
+| `lines` | array of object | yes |   |   |
+| `lines[].id` | string | yes |   |   |
+| `lines[].position` | number | yes |   |   |
+| `lines[].description` | string | yes |   |   |
+| `lines[].quantity` | number | yes |   |   |
+| `lines[].unit` | string or null | yes |   |   |
+| `lines[].unitPrice` | number | yes |   | For one, in minor units, as the document's amounts are typed |
+| `lines[].taxRate` | object or null | yes |   |   |
+| `lines[].taxRate.key` | string | yes |   |   |
+| `lines[].taxRate.label` | string | yes |   |   |
+| `lines[].taxRate.rate` | number | yes |   |   |
+| `lines[].discount` | object or null | yes |   |   |
+| `lines[].discount.kind` | `"amount"`, `"percent"` | yes |   |   |
+| `lines[].discount.value` | number | yes |   |   |
+| `lines[].discount.reason` | string | yes |   |   |
+| `lines[].discount.amount` | number | yes |   | What it took off, in minor units |
+| `lines[].net` | number | yes |   |   |
+| `lines[].tax` | number | yes |   |   |
+| `lines[].total` | number | yes |   |   |
+| `lines[].source` | `"record"`, `"custom"`, `"deduction"` | yes |   |   |
+| `lines[].item` | object or null | yes |   |   |
+| `lines[].item.object` | string | yes |   |   |
+| `lines[].item.id` | string | yes |   |   |
+| `netTotal` | number | yes |   |   |
+| `taxTotal` | number | yes |   |   |
+| `total` | number | yes |   |   |
+| `taxByRate` | array of object | yes |   |   |
+| `taxByRate[].key` | string | yes |   |   |
+| `taxByRate[].label` | string | yes |   |   |
+| `taxByRate[].rate` | number | yes |   |   |
+| `taxByRate[].net` | number | yes |   |   |
+| `taxByRate[].tax` | number | yes |   |   |
+| `taxByRate[].total` | number | yes |   |   |
+| `version` | number | yes |   | Moves with every write |
+| `createdAt` | string | yes |   |   |
+| `updatedAt` | string | yes |   |   |
+| `validUntil` | string or null | yes |   |   |
+| `deposit` | object | yes |   |   |
+| `deposit.kind` | `"none"`, `"amount"`, `"percent"` | yes |   |   |
+| `deposit.value` | number or null | yes |   |   |
+| `replacesQuoteId` | string or null | yes |   |   |
+| `sentAt` | string or null | yes |   |   |
+| `acceptanceId` | string or null |   |   | Once accepted: the customer's acceptance of the quote terms (an agreement acceptance) |
+| `acceptedAt` | string or null |   |   |   |
+| `declinedAt` | string or null |   |   |   |
+| `declineReason` | string or null |   |   | Why the customer declined, as they put it |
+| `withdrawnAt` | string or null |   |   |   |
+| `expiredAt` | string or null |   |   |   |
+
+## quote.send
+
+Send a draft quote: it takes the next number of the quote series (Q-0041), its bill-to as printed, its valid-until (the draft's, or today plus the settings' validity) and the token its link carries, which only the customer's email will show. From then on it is never changed: it is withdrawn, or revised as a new quote. A draft that revises a sent quote withdraws that one in the same step, and is refused if it was accepted meanwhile. Refused without lines, without whom it is for, past its valid-until, and while the business has no quote terms published (Settings, Agreements: the customer accepts them with the quote). An AI assistant can ask; a person approves. Returns the quote.
+
+|  |  |
+| --- | --- |
+| Permission | `invoices:send` |
+| Risk | `outbound` |
+| Audiences | `staff` |
+| Actors | `human`, `assistant`, `mcp` |
+| Also | always reviewed when called by `assistant`, `mcp` (`alwaysReview`) |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | The quote's id (qt_…) |
+| `version` | integer | yes | ≥ 0, ≤ 9007199254740991 | The version you read (from quote.get): required, so what is approved is what was asked; one changed since is refused |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `state` | `"draft"`, `"sent"`, `"accepted"`, `"declined"`, `"expired"`, `"withdrawn"` | yes |   |   |
+| `number` | string or null | yes |   | Given when sent or issued; null on a draft |
+| `currency` | string | yes |   |   |
+| `taxMode` | `"exclusive"`, `"inclusive"` | yes |   |   |
+| `billTo` | object | yes |   |   |
+| `billTo.personId` | string or null | yes |   |   |
+| `billTo.organisationId` | string or null | yes |   |   |
+| `billTo.printed` | object or null | yes |   | As printed, fixed when sent or issued |
+| `billTo.printed.name` | string or null | yes |   |   |
+| `billTo.printed.address` | string or null | yes |   |   |
+| `billTo.printed.taxNumber` | string or null | yes |   |   |
+| `billTo.printed.email` | string or null | yes |   |   |
+| `siteAddress` | string or null | yes |   |   |
+| `about` | object or null | yes |   |   |
+| `about.object` | string | yes |   |   |
+| `about.id` | string | yes |   |   |
+| `title` | string or null | yes |   |   |
+| `notes` | string or null | yes |   |   |
+| `lines` | array of object | yes |   |   |
+| `lines[].id` | string | yes |   |   |
+| `lines[].position` | number | yes |   |   |
+| `lines[].description` | string | yes |   |   |
+| `lines[].quantity` | number | yes |   |   |
+| `lines[].unit` | string or null | yes |   |   |
+| `lines[].unitPrice` | number | yes |   | For one, in minor units, as the document's amounts are typed |
+| `lines[].taxRate` | object or null | yes |   |   |
+| `lines[].taxRate.key` | string | yes |   |   |
+| `lines[].taxRate.label` | string | yes |   |   |
+| `lines[].taxRate.rate` | number | yes |   |   |
+| `lines[].discount` | object or null | yes |   |   |
+| `lines[].discount.kind` | `"amount"`, `"percent"` | yes |   |   |
+| `lines[].discount.value` | number | yes |   |   |
+| `lines[].discount.reason` | string | yes |   |   |
+| `lines[].discount.amount` | number | yes |   | What it took off, in minor units |
+| `lines[].net` | number | yes |   |   |
+| `lines[].tax` | number | yes |   |   |
+| `lines[].total` | number | yes |   |   |
+| `lines[].source` | `"record"`, `"custom"`, `"deduction"` | yes |   |   |
+| `lines[].item` | object or null | yes |   |   |
+| `lines[].item.object` | string | yes |   |   |
+| `lines[].item.id` | string | yes |   |   |
+| `netTotal` | number | yes |   |   |
+| `taxTotal` | number | yes |   |   |
+| `total` | number | yes |   |   |
+| `taxByRate` | array of object | yes |   |   |
+| `taxByRate[].key` | string | yes |   |   |
+| `taxByRate[].label` | string | yes |   |   |
+| `taxByRate[].rate` | number | yes |   |   |
+| `taxByRate[].net` | number | yes |   |   |
+| `taxByRate[].tax` | number | yes |   |   |
+| `taxByRate[].total` | number | yes |   |   |
+| `version` | number | yes |   | Moves with every write |
+| `createdAt` | string | yes |   |   |
+| `updatedAt` | string | yes |   |   |
+| `validUntil` | string or null | yes |   |   |
+| `deposit` | object | yes |   |   |
+| `deposit.kind` | `"none"`, `"amount"`, `"percent"` | yes |   |   |
+| `deposit.value` | number or null | yes |   |   |
+| `replacesQuoteId` | string or null | yes |   |   |
+| `sentAt` | string or null | yes |   |   |
+| `acceptanceId` | string or null |   |   | Once accepted: the customer's acceptance of the quote terms (an agreement acceptance) |
+| `acceptedAt` | string or null |   |   |   |
+| `declinedAt` | string or null |   |   |   |
+| `declineReason` | string or null |   |   | Why the customer declined, as they put it |
+| `withdrawnAt` | string or null |   |   |   |
+| `expiredAt` | string or null |   |   |   |
 
 ## quote.update
 
@@ -538,6 +829,12 @@ Change a draft quote: whom it is for, the site address, what it is about, title,
 | `deposit.value` | number or null | yes |   |   |
 | `replacesQuoteId` | string or null | yes |   |   |
 | `sentAt` | string or null | yes |   |   |
+| `acceptanceId` | string or null |   |   | Once accepted: the customer's acceptance of the quote terms (an agreement acceptance) |
+| `acceptedAt` | string or null |   |   |   |
+| `declinedAt` | string or null |   |   |   |
+| `declineReason` | string or null |   |   | Why the customer declined, as they put it |
+| `withdrawnAt` | string or null |   |   |   |
+| `expiredAt` | string or null |   |   |   |
 
 ## quote.updateLine
 
@@ -632,3 +929,99 @@ Change a line of a draft quote: its description, quantity, unit, unit price (a t
 | `deposit.value` | number or null | yes |   |   |
 | `replacesQuoteId` | string or null | yes |   |   |
 | `sentAt` | string or null | yes |   |   |
+| `acceptanceId` | string or null |   |   | Once accepted: the customer's acceptance of the quote terms (an agreement acceptance) |
+| `acceptedAt` | string or null |   |   |   |
+| `declinedAt` | string or null |   |   |   |
+| `declineReason` | string or null |   |   | Why the customer declined, as they put it |
+| `withdrawnAt` | string or null |   |   |   |
+| `expiredAt` | string or null |   |   |   |
+
+## quote.withdraw
+
+Withdraw a sent quote: the customer can no longer accept or decline it from its link. To offer something different, revise it (quote.reviseAs) and send the new one, which withdraws it for you. Returns the quote.
+
+|  |  |
+| --- | --- |
+| Permission | `invoices:send` |
+| Risk | `write` |
+| Audiences | `staff` |
+
+### Input
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes | min length 1, max length 64 | The quote's id (qt_…) |
+| `version` | integer |   | ≥ 0, ≤ 9007199254740991 | The version you read (from quote.get): required, so what is approved is what was asked; one changed since is refused |
+| `reason` | string |   | min length 1, max length 500 | Why, for the timeline |
+
+### Output
+
+| Field | Type | Required | Limits | Description |
+| --- | --- | --- | --- | --- |
+| `id` | string | yes |   |   |
+| `state` | `"draft"`, `"sent"`, `"accepted"`, `"declined"`, `"expired"`, `"withdrawn"` | yes |   |   |
+| `number` | string or null | yes |   | Given when sent or issued; null on a draft |
+| `currency` | string | yes |   |   |
+| `taxMode` | `"exclusive"`, `"inclusive"` | yes |   |   |
+| `billTo` | object | yes |   |   |
+| `billTo.personId` | string or null | yes |   |   |
+| `billTo.organisationId` | string or null | yes |   |   |
+| `billTo.printed` | object or null | yes |   | As printed, fixed when sent or issued |
+| `billTo.printed.name` | string or null | yes |   |   |
+| `billTo.printed.address` | string or null | yes |   |   |
+| `billTo.printed.taxNumber` | string or null | yes |   |   |
+| `billTo.printed.email` | string or null | yes |   |   |
+| `siteAddress` | string or null | yes |   |   |
+| `about` | object or null | yes |   |   |
+| `about.object` | string | yes |   |   |
+| `about.id` | string | yes |   |   |
+| `title` | string or null | yes |   |   |
+| `notes` | string or null | yes |   |   |
+| `lines` | array of object | yes |   |   |
+| `lines[].id` | string | yes |   |   |
+| `lines[].position` | number | yes |   |   |
+| `lines[].description` | string | yes |   |   |
+| `lines[].quantity` | number | yes |   |   |
+| `lines[].unit` | string or null | yes |   |   |
+| `lines[].unitPrice` | number | yes |   | For one, in minor units, as the document's amounts are typed |
+| `lines[].taxRate` | object or null | yes |   |   |
+| `lines[].taxRate.key` | string | yes |   |   |
+| `lines[].taxRate.label` | string | yes |   |   |
+| `lines[].taxRate.rate` | number | yes |   |   |
+| `lines[].discount` | object or null | yes |   |   |
+| `lines[].discount.kind` | `"amount"`, `"percent"` | yes |   |   |
+| `lines[].discount.value` | number | yes |   |   |
+| `lines[].discount.reason` | string | yes |   |   |
+| `lines[].discount.amount` | number | yes |   | What it took off, in minor units |
+| `lines[].net` | number | yes |   |   |
+| `lines[].tax` | number | yes |   |   |
+| `lines[].total` | number | yes |   |   |
+| `lines[].source` | `"record"`, `"custom"`, `"deduction"` | yes |   |   |
+| `lines[].item` | object or null | yes |   |   |
+| `lines[].item.object` | string | yes |   |   |
+| `lines[].item.id` | string | yes |   |   |
+| `netTotal` | number | yes |   |   |
+| `taxTotal` | number | yes |   |   |
+| `total` | number | yes |   |   |
+| `taxByRate` | array of object | yes |   |   |
+| `taxByRate[].key` | string | yes |   |   |
+| `taxByRate[].label` | string | yes |   |   |
+| `taxByRate[].rate` | number | yes |   |   |
+| `taxByRate[].net` | number | yes |   |   |
+| `taxByRate[].tax` | number | yes |   |   |
+| `taxByRate[].total` | number | yes |   |   |
+| `version` | number | yes |   | Moves with every write |
+| `createdAt` | string | yes |   |   |
+| `updatedAt` | string | yes |   |   |
+| `validUntil` | string or null | yes |   |   |
+| `deposit` | object | yes |   |   |
+| `deposit.kind` | `"none"`, `"amount"`, `"percent"` | yes |   |   |
+| `deposit.value` | number or null | yes |   |   |
+| `replacesQuoteId` | string or null | yes |   |   |
+| `sentAt` | string or null | yes |   |   |
+| `acceptanceId` | string or null |   |   | Once accepted: the customer's acceptance of the quote terms (an agreement acceptance) |
+| `acceptedAt` | string or null |   |   |   |
+| `declinedAt` | string or null |   |   |   |
+| `declineReason` | string or null |   |   | Why the customer declined, as they put it |
+| `withdrawnAt` | string or null |   |   |   |
+| `expiredAt` | string or null |   |   |   |
