@@ -447,7 +447,7 @@ Spec proposed (2026-12-01). Each build step changes its own line here (CONTRIBUT
 
 - **Step 7** — not built — needs: step 6, stage 75 step 1 — A bespoke client on the shared host
 
-- **Step 8** — built — PR #PRNUM — Docs and the ADR notes: dated notes on ADRs 0400, 0618 and 1000,
+- **Step 8** — built — PR #759 — Docs and the ADR notes: dated notes on ADRs 0400, 0618 and 1000,
   ADR 1002's "As built"; `CONTEXT.md` (Product rewritten, Addition and Bespoke added),
   `docs/architecture.md` (`hosts/` in the layout), the presets guide renamed
   `docs/guides/products.md`, the skills and the generated docs. `SITE.md` checked: no claim
